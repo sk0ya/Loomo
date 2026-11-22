@@ -185,8 +185,7 @@
     <!-- PDF 本文の検索（Search/PdfTextExtractor）。純 .NET（ネイティブ依存なし）・MIT。 -->
     <PackageReference Include="PdfPig" Version="0.1.16" />
     <!-- Azure DevOps へ職場のアカウントでサインインする（Work Items・PR・CI の印）。公式の Azure DevOps MCP サーバーと同じ MSAL。
-         Windows のアカウント（WAM）が使えればそれ、だめならブラウザ。トークンの置き場は Extensions.Msal（DPAPI で暗号化）。 -->
-    <PackageReference Include="Microsoft.Identity.Client.Broker" Version="4.92.0" />
+         サインインは普段のブラウザで（MCP サーバーを使っている PC で出ているのと同じ画面）。トークンの置き場は Extensions.Msal（DPAPI で暗号化）。 -->
     <PackageReference Include="Microsoft.Identity.Client.Extensions.Msal" Version="4.92.0" />
   </ItemGroup>
 

@@ -196,7 +196,7 @@ public sealed partial class WorkItemsViewModel : ObservableObject, IHarnessTicke
         OnPropertyChanged(nameof(SignInButtonText));
     }
 
-    /// <summary>サインインの画面（Windows のアカウント選択かブラウザ）を出し、入れたら読み直す。</summary>
+    /// <summary>普段のブラウザでサインインのページを開き、入れたら読み直す。</summary>
     [RelayCommand]
     private async Task SignInAsync()
     {

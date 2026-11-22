@@ -105,7 +105,7 @@
                            FontSize="{DynamicResource Fs12}" Foreground="{DynamicResource Fg}" />
                 <Button HorizontalAlignment="Left" Style="{StaticResource FlatButton}"
                         Content="{Binding SignInButtonText}" Command="{Binding SignInCommand}"
-                        ToolTip="Windows のアカウント選択（使えなければブラウザ）でサインインします。次の起動からは自動で入ります"
+                        ToolTip="普段のブラウザでサインインのページを開きます。次の起動からは自動で入ります"
                         AutomationProperties.AutomationId="WorkItemsSignInButton" />
             </StackPanel>
         </Border>
@@ -149,7 +149,7 @@
                        Visibility="{Binding IsSignedIn, Converter={StaticResource BoolToVis}}">
                 <Button DockPanel.Dock="Right" Margin="6,0,0,0" Style="{StaticResource SecondaryButton}"
                         Content="サインアウト" Command="{Binding SignOutCommand}"
-                        ToolTip="このアカウントを Loomo から外します（Windows のアカウントはそのまま）"
+                        ToolTip="このアカウントを Loomo から外します（ブラウザのサインインはそのまま）"
                         AutomationProperties.AutomationId="WorkItemsSignOutButton" />
                 <TextBlock Text="{Binding SignedInAccount}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                            FontSize="{DynamicResource Fs12}" Foreground="{DynamicResource Fg}"
