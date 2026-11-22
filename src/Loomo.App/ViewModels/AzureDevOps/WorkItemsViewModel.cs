@@ -116,7 +116,10 @@ public sealed partial class WorkItemFilterOption(string value, bool isChecked, A
 /// <summary>
 /// サイドバーの Work Items（ActivityBar の 📋）。<b>TaskAzure と同じ方式</b>：設定の組織 URL・プロジェクトで
 /// 自分に割り当たっている未完了の Work Item を引き、設定した PR 対象（プロジェクト/リポジトリ）から自分の進行中の PR を引いて
-/// 紐づく Work Item の下に添える。PAT は環境変数 ADO_PAT → 資格情報マネージャー ADO_PAT を読むだけ（<see cref="AzureDevOpsPatStore"/>）。
+/// 紐づく Work Item の下に添える。
+/// <para>認証は<b>職場のアカウントでのサインイン</b>（<see cref="AzureDevOpsSignIn"/>：Azure DevOps MCP サーバーと同じ MSAL）が先。
+/// サインインしていなければ予備として PAT（環境変数 ADO_PAT → 資格情報マネージャー ADO_PAT、<see cref="AzureDevOpsPatStore"/>）を読む。
+/// PAT は古い値が混ざる・期限が切れると一覧が止まったので、PAT で読んでいる間はサインインを勧める帯を出す。</para>
 /// </summary>
 public sealed partial class WorkItemsViewModel : ObservableObject, IHarnessTicketDirectory
 {
@@ -126,6 +129,7 @@ public sealed partial class WorkItemsViewModel : ObservableObject, IHarnessTicke
     private readonly LoomoSettings _settings;
     private readonly SettingsStore _settingsStore;
     private readonly AzureDevOpsPatStore _pats;
+    private readonly AzureDevOpsSignIn _signIn;
     private readonly AzureDevOpsWorkItemClient _client;
     private IReadOnlyList<WorkItemListEntry> _entries = [];
     private CancellationTokenSource? _loading;
@@ -141,13 +145,118 @@ public sealed partial class WorkItemsViewModel : ObservableObject, IHarnessTicke
     private bool _batchingOptions;
 
     public WorkItemsViewModel(LoomoSettings settings, SettingsStore settingsStore,
-        AzureDevOpsPatStore pats, AzureDevOpsWorkItemClient client)
+        AzureDevOpsPatStore pats, AzureDevOpsSignIn signIn, AzureDevOpsWorkItemClient client)
     {
         _settings = settings;
         _settingsStore = settingsStore;
         _pats = pats;
+        _signIn = signIn;
         _client = client;
+        var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+        _signIn.Changed += (_, _) => dispatcher.BeginInvoke(NotifySignInChanged);
         LoadSettingsInputs();
+    }
+
+    // ===== サインイン（職場のアカウント） =====
+
+    /// <summary>サインインしているアカウント。していなければ空。</summary>
+    public string SignedInAccount => _signIn.Account;
+
+    public bool IsSignedIn => _signIn.IsSignedIn;
+
+    /// <summary>サインインを勧める帯を出すか：一度読みに行ってサインインしていなかった、またはサインインのトークンが受け付けられなかった。</summary>
+    public bool ShowSignIn => _checkedSignIn && (!_signIn.IsSignedIn || _signInRejected);
+
+    /// <summary>帯の説明の1行。</summary>
+    public string SignInHint => _signInRejected
+        ? $"{_signIn.Account} では読めませんでした。別のアカウントでサインインしてください。"
+        : _usingPat
+            ? "いまは PAT（ADO_PAT）で読んでいます。サインインすると PAT の期限切れで止まらなくなります。"
+            : "Azure DevOps に職場のアカウントで入ります。";
+
+    public string SignInButtonText => _signInRejected ? "別のアカウントでサインイン" : "Microsoft アカウントでサインイン";
+
+    [ObservableProperty] private bool _isSigningIn;
+
+    /// <summary>一度でも読みに行った（それまではサインインの帯を出さない）。</summary>
+    private bool _checkedSignIn;
+
+    /// <summary>サインインのトークンで 401 などが返った（別のテナント・権限なし）。</summary>
+    private bool _signInRejected;
+
+    /// <summary>最後に読めたのが PAT の予備だった。</summary>
+    private bool _usingPat;
+
+    private void NotifySignInChanged()
+    {
+        OnPropertyChanged(nameof(SignedInAccount));
+        OnPropertyChanged(nameof(IsSignedIn));
+        OnPropertyChanged(nameof(ShowSignIn));
+        OnPropertyChanged(nameof(SignInHint));
+        OnPropertyChanged(nameof(SignInButtonText));
+    }
+
+    /// <summary>サインインの画面（Windows のアカウント選択かブラウザ）を出し、入れたら読み直す。</summary>
+    [RelayCommand]
+    private async Task SignInAsync()
+    {
+        if (IsSigningIn) return;
+        IsSigningIn = true;
+        try
+        {
+            var owner = System.Windows.Application.Current?.MainWindow is { } window
+                ? new System.Windows.Interop.WindowInteropHelper(window).Handle
+                : IntPtr.Zero;
+            await _signIn.SignInAsync(owner, CancellationToken.None);
+            _signInRejected = false;
+            NotifySignInChanged();
+        }
+        catch (AzureDevOpsException ex)
+        {
+            ErrorText = ex.Message;
+            return;
+        }
+        finally { IsSigningIn = false; }
+        await RefreshAsync();
+    }
+
+    /// <summary>サインアウト（次からは PAT の予備か、サインインし直し）。</summary>
+    [RelayCommand]
+    private async Task SignOutAsync()
+    {
+        await _signIn.SignOutAsync();
+        _signInRejected = false;
+        NotifySignInChanged();
+        await RefreshAsync();
+    }
+
+    private const string SignInSourcePrefix = "サインイン ";
+
+    /// <summary>試す認証の順：サインインできていればそのトークンだけ。していなければ PAT の候補（前回受け付けられたものを先）。</summary>
+    private async Task<IReadOnlyList<PatCandidate>> AuthCandidatesAsync(TaskAzureSettings? taskAzure, CancellationToken token)
+    {
+        _checkedSignIn = true;
+        if (await _signIn.TryGetHeaderSilentAsync(token) is { } bearer)
+            return [new PatCandidate(bearer.Parameter ?? "", SignInSourcePrefix + _signIn.Account, bearer)];
+        return OrderCandidates(_pats.FindCandidates(taskAzure?.PatEnvVarName));
+    }
+
+    private static bool IsSignInCandidate(PatCandidate candidate) => candidate.Header is not null;
+
+    private void NoteWorkingCandidate(PatCandidate candidate)
+    {
+        if (IsSignInCandidate(candidate))
+            _signInRejected = false;
+        else
+            _workingPatSource = candidate.Source;
+        _usingPat = !IsSignInCandidate(candidate);
+        NotifySignInChanged();
+    }
+
+    private static string NoCredentialMessage(TaskAzureSettings? taskAzure)
+    {
+        var name = taskAzure?.PatEnvVarName ?? AzureDevOpsPatStore.EnvironmentVariable;
+        return $"サインインしていません。上の「Microsoft アカウントでサインイン」を押してください（PAT で読むなら環境変数 {name} か Windows 資格情報マネージャーの {name}）。";
     }
 
     /// <summary>いま見せている行（フィルター後）。</summary>
@@ -287,19 +396,16 @@ public sealed partial class WorkItemsViewModel : ObservableObject, IHarnessTicke
             .Select(t => new AzureDevOpsPrTarget(t.Project.Trim(), t.Repository.Trim())).ToList();
         if (targets.Count == 0)
             throw new AzureDevOpsException("PR を引くリポジトリ（PR 対象）が設定されていません。Work Items ペインの設定で足してください。");
-        var candidates = OrderCandidates(_pats.FindCandidates(taskAzure?.PatEnvVarName));
+        var candidates = await AuthCandidatesAsync(taskAzure, cancellationToken);
         if (candidates.Count == 0)
-        {
-            var name = taskAzure?.PatEnvVarName ?? AzureDevOpsPatStore.EnvironmentVariable;
-            throw new AzureDevOpsException($"PAT が取得できませんでした。環境変数 {name} または Windows 資格情報マネージャー（{name}）に PAT を設定してください。");
-        }
+            throw new AzureDevOpsException(NoCredentialMessage(taskAzure));
         foreach (var candidate in candidates)
         {
-            var auth = AzureDevOpsPatStore.CreateHeader(candidate.Pat);
+            var auth = candidate.Header ?? AzureDevOpsPatStore.CreateHeader(candidate.Pat);
             try
             {
                 await _client.GetCurrentUserIdAsync(organizationUrl, auth, cancellationToken);
-                _workingPatSource = candidate.Source;
+                if (!IsSignInCandidate(candidate)) _workingPatSource = candidate.Source;
                 return new AzureDevOpsConnection(organizationUrl, targets, auth);
             }
             catch (AzureDevOpsException ex) when (ex.IsAuthentication && candidate != candidates[^1])
@@ -475,13 +581,12 @@ public sealed partial class WorkItemsViewModel : ObservableObject, IHarnessTicke
             OrganizationName = project;
             settingsHint = DifferenceFromTaskAzure(taskAzure, organizationUrl, project);
 
-            var candidates = OrderCandidates(_pats.FindCandidates(taskAzure?.PatEnvVarName));
+            var candidates = await AuthCandidatesAsync(taskAzure, token);
+            NotifySignInChanged();
             if (candidates.Count == 0)
             {
                 StatusText = "";
-                var name = taskAzure?.PatEnvVarName ?? AzureDevOpsPatStore.EnvironmentVariable;
-                ErrorText = $"PAT が取得できませんでした。環境変数 {name} または"
-                    + $" Windows 資格情報マネージャー（{name}）に PAT を設定してください。";
+                ErrorText = NoCredentialMessage(taskAzure);
                 return;
             }
 
@@ -494,11 +599,11 @@ public sealed partial class WorkItemsViewModel : ObservableObject, IHarnessTicke
             foreach (var candidate in candidates)
             {
                 tried.Add(candidate);
-                auth = AzureDevOpsPatStore.CreateHeader(candidate.Pat);
+                auth = candidate.Header ?? AzureDevOpsPatStore.CreateHeader(candidate.Pat);
                 try
                 {
                     items = await _client.GetMyWorkItemsAsync(organizationUrl, project, auth, token);
-                    _workingPatSource = candidate.Source;
+                    NoteWorkingCandidate(candidate);
                     break;
                 }
                 catch (AzureDevOpsException ex) when (ex.IsAuthentication && candidate != candidates[^1])
@@ -538,11 +643,16 @@ public sealed partial class WorkItemsViewModel : ObservableObject, IHarnessTicke
         {
             // どんな失敗でもアプリは落とさない（⟳・F5 の非同期コマンドから例外が漏れると落ちる）。
             StatusText = "";
+            if (ex is AzureDevOpsException { IsAuthentication: true } && triedPats.Any(IsSignInCandidate))
+            {
+                _signInRejected = true;
+                NotifySignInChanged();
+            }
             var message = ex switch
             {
                 TaskCanceledException => "Azure DevOps への接続がタイムアウトしました。",
                 AzureDevOpsException { IsAuthentication: true } when triedPats.Count > 0
-                    => $"{ex.Message}\n試した PAT: {string.Join("、", triedPats.Select(c => c.Source))}",
+                    => $"{ex.Message}\n試したもの: {string.Join("、", triedPats.Select(c => c.Source))}",
                 _ => ex.Message,
             };
             ErrorText = settingsHint is null ? message : $"{message}\n{settingsHint}";

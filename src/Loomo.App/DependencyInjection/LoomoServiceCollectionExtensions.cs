@@ -206,8 +206,9 @@ internal static class LoomoServiceCollectionExtensions
         services.AddSingleton(sp => new ActivityBarViewModel(
             sp.GetRequiredService<LoomoSettings>(),
             sp.GetRequiredService<SettingsStore>()));
-        // Azure DevOps の Work Items（サイドバーの面・ActivityBar の 📋）。PAT は TaskAzure と同じ場所から読む。
+        // Azure DevOps の Work Items（サイドバーの面・ActivityBar の 📋）。職場のアカウントでサインイン（AzureDevOpsSignIn）、していなければ PAT を TaskAzure と同じ場所から読む。
         services.AddSingleton<AzureDevOpsPatStore>();
+        services.AddSingleton(_ => new AzureDevOpsSignIn());
         services.AddSingleton(_ => new AzureDevOpsWorkItemClient());
         services.AddSingleton<WorkItemsViewModel>();
         // ハーネスペインがチケット（AB#…）の題と開き先を引く（§37.3.2）。同じインスタンス＝読み込み済みの一覧を使う。

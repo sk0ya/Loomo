@@ -8,8 +8,9 @@ using System.Text;
 
 namespace sk0ya.Loomo.Services;
 
-/// <summary>PAT の候補1つと、どこから取ったか（人に見せる一言）。</summary>
-public sealed record PatCandidate(string Pat, string Source);
+/// <summary>PAT の候補1つと、どこから取ったか（人に見せる一言）。<paramref name="Header"/> があればそれを送る
+/// （サインインのトークン。<see cref="AzureDevOpsSignIn"/>）。無ければ PAT から Basic を作る。</summary>
+public sealed record PatCandidate(string Pat, string Source, AuthenticationHeaderValue? Header = null);
 
 /// <summary>
 /// Azure DevOps の PAT（個人用アクセストークン）。TaskAzure と同じ場所・同じ順で探す：
