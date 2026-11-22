@@ -57,9 +57,25 @@ public partial class ShellWindow {
             await _workspaceTransition.WhenSettledAsync();
             await Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
         }
+        await StartClaudeInNewTabAsync(worktreePath, WorkTicketStart.PowerShellClaudeCommand(prompt));
+    }
 
+    /// <summary>TABS の右クリック：そのターミナルと同じフォルダーの新しいタブで Claude Code を起こす。
+    /// フォルダーの決め方は「新しいタブ」と同じ。</summary>
+    private async Task StartClaudeBesideTerminalTabAsync(Guid sourceTabId) {
+        var source = _terminalTabs.FirstOrDefault(t => t.Id == sourceTabId);
+        if (source is null)
+            return;   // メニューを開いている間に閉じられた
+        var directory = WorkspaceSessionCoordinator.ResolveWorkingDirectory(
+            source.View.WorkingDirectory,
+            _activeWorkspace?.RootPath ?? _terminal.CurrentDirectory) ?? _terminal.CurrentDirectory;
+        await StartClaudeInNewTabAsync(directory, "claude");
+    }
+
+    /// <summary>新しいタブを作り、シェルが最初のプロンプトを出してから 1 行を送る。</summary>
+    private async Task StartClaudeInNewTabAsync(string directory, string commandLine) {
         SetPaneVisible(PaneKind.Terminal, true);
-        var tab = CreateTerminalTab(worktreePath, focusOnStart: true);
+        var tab = CreateTerminalTab(directory, focusOnStart: true);
         _terminalTabs.Add(tab);
         _vm.Tabs.AddTerminalTab(tab.Id, "Claude Code", false);
         ActivateTerminalTab(tab.Id);
@@ -69,7 +85,7 @@ public partial class ShellWindow {
             ToastService.Error("ターミナルの準備が間に合わなかったので、Claude Code は起動しませんでした。");
             return;
         }
-        tab.View.SendTerminalInput(WorkTicketStart.PowerShellClaudeCommand(prompt) + "\r");
+        tab.View.SendTerminalInput(commandLine + "\r");
         FocusPane(PaneKind.Terminal);
     }
 

@@ -359,6 +359,9 @@ public sealed partial class TabsViewModel : ObservableObject
     /// <summary>「メモ…」：Terminal タブのメモを書く・消す（§24.73）。</summary>
     public event EventHandler<TabEntryViewModel>? TabNoteRequested;
 
+    /// <summary>「新しいタブで Claude Code を起動」：Terminal タブと同じフォルダーの新しいタブで起動する。</summary>
+    public event EventHandler<TabEntryViewModel>? ClaudeInNewTabRequested;
+
     /// <summary>「切り替えずに覗く」：Terminal タブの画面の末尾を見て 1 行送る（§24.108）。窓の中身は ShellWindow が作って <see cref="Peek"/> に入れる。</summary>
     public event EventHandler<TabEntryViewModel>? TerminalPeekRequested;
 
@@ -1164,6 +1167,13 @@ public sealed partial class TabsViewModel : ObservableObject
             TabNoteRequested?.Invoke(this, tab);
     }
 
+    [RelayCommand]
+    private void StartClaudeInNewTab(TabEntryViewModel? tab)
+    {
+        if (tab is { CanRename: true })
+            ClaudeInNewTabRequested?.Invoke(this, tab);
+    }
+
     /// <summary>行の右クリック「ピン留め／ピン留めを外す」（§24.29）。</summary>
     public event EventHandler<TabEntryViewModel>? TabPinToggled;
 
@@ -1230,6 +1240,44 @@ public sealed partial class TabsViewModel : ObservableObject
     {
         if (tab?.FilePath is { Length: > 0 } path)
             ClipboardText.Set(path);
+    }
+
+    /// <summary>所属するワークスペースフォルダーからの相対パスを写す。マルチルートでは所属フォルダーが基準、どこにも属さなければフルパスのまま（ツリーの「相対パス」と同じ）。</summary>
+    [RelayCommand]
+    private void CopyRelativePath(TabEntryViewModel? tab)
+    {
+        if (tab?.FilePath is not { Length: > 0 } path)
+            return;
+        var folder = _workspace?.FolderFor(path);
+        ClipboardText.Set(folder is null ? path : Path.GetRelativePath(folder, path));
+    }
+
+    [RelayCommand]
+    private void CopyFileName(TabEntryViewModel? tab)
+    {
+        if (tab?.FilePath is { Length: > 0 } path)
+            ClipboardText.Set(Path.GetFileName(path));
+    }
+
+    [RelayCommand]
+    private void CopyFolderPath(TabEntryViewModel? tab)
+    {
+        if (tab?.FilePath is { Length: > 0 } path && Path.GetDirectoryName(path) is { Length: > 0 } folder)
+            ClipboardText.Set(folder);
+    }
+
+    [RelayCommand]
+    private void CopyBrowserTitle(TabEntryViewModel? tab)
+    {
+        if (!string.IsNullOrWhiteSpace(tab?.Title))
+            ClipboardText.Set(tab.Title.Trim());
+    }
+
+    [RelayCommand]
+    private void CopyBrowserDomain(TabEntryViewModel? tab)
+    {
+        if (tab?.BrowserDomain is { Length: > 0 } domain)
+            ClipboardText.Set(domain);
     }
 
     /// <summary>ブラウザのタブの URL を写す（§24.46）。タブを前に出さずに済む。</summary>

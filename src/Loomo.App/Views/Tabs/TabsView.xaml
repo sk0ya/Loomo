@@ -141,44 +141,16 @@
                         <MenuItem Header="新しいタブ"
                                   Command="{Binding PlacementTarget.Tag.NewTabCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                   CommandParameter="{Binding Kind}" />
+                        <!-- ターミナルだけ：この行と同じフォルダーの新しいタブで起動する。動いているタブへは打ち込まない。 -->
+                        <MenuItem Header="新しいタブで Claude Code を起動"
+                                  Visibility="{Binding CanRename, Converter={StaticResource BoolToVis}}"
+                                  Command="{Binding PlacementTarget.Tag.StartClaudeInNewTabCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                  CommandParameter="{Binding}" />
                         <Separator />
-                        <MenuItem Header="閉じる"
-                                  Command="{Binding PlacementTarget.Tag.CloseTabCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
-                                  CommandParameter="{Binding}" />
-                        <MenuItem Header="他のタブを閉じる"
-                                  Command="{Binding PlacementTarget.Tag.CloseOtherTabsCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
-                                  CommandParameter="{Binding}" />
-                        <!-- 並び（番号の並び・§24.47）で前後をまとめて閉じる（§24.89）。縦の一覧でも横の帯でも同じ意味になるよう「左右」とは言わない。 -->
-                        <MenuItem Header="これより後のタブを閉じる"
-                                  Command="{Binding PlacementTarget.Tag.CloseTabsAfterCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
-                                  CommandParameter="{Binding}" />
-                        <MenuItem Header="これより前のタブを閉じる"
-                                  Command="{Binding PlacementTarget.Tag.CloseTabsBeforeCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
-                                  CommandParameter="{Binding}" />
-                        <MenuItem Header="すべて閉じる"
-                                  Command="{Binding PlacementTarget.Tag.CloseAllTabsCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
-                                  CommandParameter="{Binding}" />
-                        <!-- 閉じずに棚へ（§24.29）。戻すと同じ場所が戻る。ターミナルは下げない。 -->
-                        <MenuItem Header="棚へ下げる"
-                                  Visibility="{Binding CanShelve, Converter={StaticResource BoolToVis}}"
-                                  Command="{Binding PlacementTarget.Tag.ShelveTabCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
-                                  CommandParameter="{Binding}" />
-                        <!-- ピン留めは上限の枚数に数えず、自動では棚へ下げない（何枚でもよい）。 -->
-                        <MenuItem x:Name="PinMenuItem" Header="ピン留め"
-                                  Visibility="{Binding CanShelve, Converter={StaticResource BoolToVis}}"
-                                  Command="{Binding PlacementTarget.Tag.TogglePinTabCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
-                                  CommandParameter="{Binding}">
-                            <MenuItem.Style>
-                                <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsPinned}" Value="True">
-                                            <Setter Property="Header" Value="ピン留めを外す" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </MenuItem.Style>
-                        </MenuItem>
-                        <Separator />
+                        <!-- ターミナルだけ：前に出さずに画面の末尾を見て 1 行送る（§24.108） -->
+                        <MenuItem Header="切り替えずに覗く"
+                                  Visibility="{Binding CanRename, Converter={StaticResource BoolToVis}}"
+                                  Click="OnPeekMenuClick" />
                         <MenuItem Header="別ウィンドウで開く"
                                   Command="{Binding PlacementTarget.Tag.DetachTabCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                   CommandParameter="{Binding}" />
@@ -196,45 +168,95 @@
                                   SubmenuOpened="OnWorktreeSubmenuOpened">
                             <MenuItem Header="{x:Static local:TabsView.OtherRoomSearchingHeader}" IsEnabled="False" />
                         </MenuItem>
-                        <!-- ターミナルだけ：人が付けた名前は「名前 · シェルのタイトル」として見出しに出る -->
-                        <MenuItem Header="名前を付ける…"
-                                  Visibility="{Binding CanRename, Converter={StaticResource BoolToVis}}"
-                                  Command="{Binding PlacementTarget.Tag.RenameTabCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
-                                  CommandParameter="{Binding}" />
-                        <!-- ターミナルだけ：覚え書き（§24.73）。行の 3 行目とツールチップに出る -->
-                        <!-- ターミナルだけ：前に出さずに画面の末尾を見て 1 行送る（§24.108） -->
-                        <MenuItem Header="切り替えずに覗く"
-                                  Visibility="{Binding CanRename, Converter={StaticResource BoolToVis}}"
-                                  Click="OnPeekMenuClick" />
-                        <MenuItem Header="メモ…"
-                                  Visibility="{Binding CanRename, Converter={StaticResource BoolToVis}}"
-                                  Command="{Binding PlacementTarget.Tag.EditTabNoteCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
-                                  CommandParameter="{Binding}" />
-                        <!-- ターミナルだけ：色の印（§24.63）。子は開いたときに今の色へ合わせて作る。空の子は ▸ を出すための仮置き。 -->
-                        <MenuItem Header="色"
-                                  Visibility="{Binding CanRename, Converter={StaticResource BoolToVis}}"
-                                  SubmenuOpened="OnColorSubmenuOpened">
-                            <MenuItem IsEnabled="False" />
+                        <Separator Visibility="{Binding CanRename, Converter={StaticResource BoolToVis}}" />
+                        <!-- ターミナルだけ：タブを見分けるための印をまとめる。 -->
+                        <MenuItem Header="名前・色・メモ" Visibility="{Binding CanRename, Converter={StaticResource BoolToVis}}">
+                            <!-- ターミナルだけ：人が付けた名前は「名前 · シェルのタイトル」として見出しに出る -->
+                            <MenuItem Header="名前を付ける…"
+                                      Command="{Binding PlacementTarget.Tag.RenameTabCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                      CommandParameter="{Binding}" />
+                            <!-- ターミナルだけ：色の印（§24.63）。子は開いたときに今の色へ合わせて作る。空の子は ▸ を出すための仮置き。 -->
+                            <MenuItem Header="色"
+                                      SubmenuOpened="OnColorSubmenuOpened">
+                                <MenuItem IsEnabled="False" />
+                            </MenuItem>
+                            <!-- ターミナルだけ：覚え書き（§24.73）。行の 3 行目とツールチップに出る -->
+                            <MenuItem Header="メモ…"
+                                      Command="{Binding PlacementTarget.Tag.EditTabNoteCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                      CommandParameter="{Binding}" />
+                        </MenuItem>
+                        <Separator Visibility="{Binding CanShelve, Converter={StaticResource BoolToVis}}" />
+                        <!-- ピン留めは上限の枚数に数えず、自動では棚へ下げない（何枚でもよい）。 -->
+                        <MenuItem x:Name="PinMenuItem" Header="ピン留め"
+                                  Visibility="{Binding CanShelve, Converter={StaticResource BoolToVis}}"
+                                  Command="{Binding PlacementTarget.Tag.TogglePinTabCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                  CommandParameter="{Binding}">
+                            <MenuItem.Style>
+                                <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsPinned}" Value="True">
+                                            <Setter Property="Header" Value="ピン留めを外す" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </MenuItem.Style>
                         </MenuItem>
                         <!-- ブラウザだけ：前に出さずに URL・リンクを写す（§24.46） -->
                         <Separator Visibility="{Binding BrowserUrl, Converter={StaticResource NonEmptyToVis}}" />
-                        <MenuItem Header="URL をコピー"
-                                  Visibility="{Binding BrowserUrl, Converter={StaticResource NonEmptyToVis}}"
-                                  Command="{Binding PlacementTarget.Tag.CopyBrowserUrlCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
-                                  CommandParameter="{Binding}" />
-                        <MenuItem Header="リンクをコピー（Markdown / HTML）"
-                                  Visibility="{Binding BrowserUrl, Converter={StaticResource NonEmptyToVis}}"
-                                  Command="{Binding PlacementTarget.Tag.CopyBrowserLinkCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
-                                  CommandParameter="{Binding}" />
+                        <MenuItem Header="コピー" Visibility="{Binding BrowserUrl, Converter={StaticResource NonEmptyToVis}}">
+                            <MenuItem Header="URL"
+                                      Command="{Binding PlacementTarget.Tag.CopyBrowserUrlCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                      CommandParameter="{Binding}" />
+                            <MenuItem Header="リンク（Markdown / HTML）"
+                                      Command="{Binding PlacementTarget.Tag.CopyBrowserLinkCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                      CommandParameter="{Binding}" />
+                            <MenuItem Header="タイトル"
+                                      Command="{Binding PlacementTarget.Tag.CopyBrowserTitleCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                      CommandParameter="{Binding}" />
+                            <MenuItem Header="ドメイン"
+                                      Command="{Binding PlacementTarget.Tag.CopyBrowserDomainCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                      CommandParameter="{Binding}" />
+                        </MenuItem>
                         <Separator Visibility="{Binding FilePath, Converter={StaticResource NonEmptyToVis}}" />
-                        <MenuItem Header="パスをコピー"
-                                  Visibility="{Binding FilePath, Converter={StaticResource NonEmptyToVis}}"
-                                  Command="{Binding PlacementTarget.Tag.CopyPathCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
-                                  CommandParameter="{Binding}" />
+                        <!-- 呼び名はファイルツリーの「フルパス／相対パス／名前」に揃える。 -->
+                        <MenuItem Header="コピー" Visibility="{Binding FilePath, Converter={StaticResource NonEmptyToVis}}">
+                            <MenuItem Header="フルパス"
+                                      Command="{Binding PlacementTarget.Tag.CopyPathCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                      CommandParameter="{Binding}" />
+                            <MenuItem Header="相対パス"
+                                      Command="{Binding PlacementTarget.Tag.CopyRelativePathCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                      ToolTip="所属するワークスペースフォルダーからの相対パス"
+                                      CommandParameter="{Binding}" />
+                            <MenuItem Header="名前"
+                                      Command="{Binding PlacementTarget.Tag.CopyFileNameCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                      CommandParameter="{Binding}" />
+                            <MenuItem Header="フォルダーのパス"
+                                      Command="{Binding PlacementTarget.Tag.CopyFolderPathCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                      CommandParameter="{Binding}" />
+                        </MenuItem>
                         <MenuItem Header="エクスプローラーで表示"
                                   Visibility="{Binding FilePath, Converter={StaticResource NonEmptyToVis}}"
                                   Command="{Binding PlacementTarget.Tag.RevealInExplorerCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                   CommandParameter="{Binding}" />
+                        <!-- 閉じる系は子へまとめる。前後は並び（番号の並び・§24.47）で閉じる（§24.89）。縦の一覧でも横の帯でも同じ意味になるよう「左右」とは言わない。 -->
+                        <Separator />
+                        <MenuItem Header="閉じる">
+                            <MenuItem Header="このタブ"
+                                      Command="{Binding PlacementTarget.Tag.CloseTabCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                      CommandParameter="{Binding}" />
+                            <MenuItem Header="他のタブ"
+                                      Command="{Binding PlacementTarget.Tag.CloseOtherTabsCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                      CommandParameter="{Binding}" />
+                            <MenuItem Header="これより前のタブ"
+                                      Command="{Binding PlacementTarget.Tag.CloseTabsBeforeCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                      CommandParameter="{Binding}" />
+                            <MenuItem Header="これより後のタブ"
+                                      Command="{Binding PlacementTarget.Tag.CloseTabsAfterCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                      CommandParameter="{Binding}" />
+                            <MenuItem Header="すべて"
+                                      Command="{Binding PlacementTarget.Tag.CloseAllTabsCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                      CommandParameter="{Binding}" />
+                        </MenuItem>
                     </ContextMenu>
                 </Border.ContextMenu>
                 <Grid>
