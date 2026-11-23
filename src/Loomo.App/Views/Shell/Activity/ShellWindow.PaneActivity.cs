@@ -72,11 +72,16 @@ public partial class ShellWindow {
         if (_paneActivity.TerminalProgressChanged(tabId, progress))
             UpdatePaneActivityBadge(PaneKind.Terminal);
     }
+    /// <summary>ベル・通知・人を待ち始めた申告（§24.35）。見ていないタブなら袖に印を残す。
+    /// Loomo が裏なら、<b>見えているタブで鳴っても</b>タスクバーを点滅させる——ペインが見えていても、
+    /// 人がほかのアプリにいるなら誰も見ていない（kitty 0.51.0 の「OS の窓にフォーカスが無ければ、前のウィンドウのベルにも印」）。
+    /// 点滅は Loomo が前に出たら止まる（<see cref="FlashwTimerNoFg"/>）。</summary>
     private void OnTerminalBellRang(Guid tabId) {
-        if (!_paneActivity.TerminalBellRang(tabId, IsTerminalPaneWatched()))
-            return;
-        UpdatePaneActivityBadge(PaneKind.Terminal);
-        if (!IsActive)
+        var watched = IsTerminalPaneWatched();
+        var marked = _paneActivity.TerminalBellRang(tabId, watched);
+        if (marked)
+            UpdatePaneActivityBadge(PaneKind.Terminal);
+        if (!IsActive && TerminalBellFlash.ShouldFlash(marked, watched))
             FlashTaskbarUntilForeground();
     }
     /// <summary>ターミナルの進捗を Loomo のタスクバーのボタンにも出す（§24.35）。Loomo の外で作業していても見える。</summary>

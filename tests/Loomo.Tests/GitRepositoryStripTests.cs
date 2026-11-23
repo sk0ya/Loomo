@@ -20,6 +20,43 @@ public sealed class GitRepositoryStripTests : IDisposable
     }
 
     [Fact]
+    public void 同じ名前のフォルダーだけ親フォルダーを前に足して見分ける()
+    {
+        var names = GitRepositoryStripViewModel.DistinctNames(new[]
+        {
+            @"C:\Projects\Loomo", @"D:\wt\Loomo", @"C:\Projects\Editor",
+        });
+
+        Assert.Equal(new[] { "Projects/Loomo", "wt/Loomo", "Editor" }, names);
+    }
+
+    [Fact]
+    public void 親も同じ名前なら更に遡る()
+    {
+        var names = GitRepositoryStripViewModel.DistinctNames(new[]
+        {
+            @"C:\a\src\app", @"C:\b\src\app",
+        });
+
+        Assert.Equal(new[] { "a/src/app", "b/src/app" }, names);
+    }
+
+    [Fact]
+    public async Task 帯の上の段は同じ名前を見分け_管理外の印は後ろに残す()
+    {
+        var first = Repo(Path.Combine("one", "app"));
+        var second = Dir(Path.Combine("two", "app"));
+        var (git, workspace) = NewGit(first, second);
+        var strip = new GitRepositoryStripViewModel(git, workspace);
+        await strip.RebuildCompleted;
+
+        var items = strip.Build(workspace.Folders, git.Repositories.Repositories);
+
+        Assert.Equal("one/app", items[0].Label);
+        Assert.Equal("two/app（Git 管理外）", items[1].Label);
+    }
+
+    [Fact]
     public async Task 帯はフォルダーの順に_リポジトリと管理外のフォルダーと入れ子のリポジトリを並べる()
     {
         var app = Repo("app");

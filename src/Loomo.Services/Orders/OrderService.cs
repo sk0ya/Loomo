@@ -139,6 +139,8 @@ public sealed class OrderService
                 throw new OrderException("裏のワークツリーを作れませんでした: " + added.Output.Trim());
             result = result with { Branch = branch, Worktree = worktree, BaseCommit = baseCommit };
             PutResult(workspaceFolder, result);
+            // Git に載らない手元の設定（.env など）も持っていく——無いと裏でビルドも実行も、動きの録画もできない。
+            var carried = await CarryLocalFilesAsync(repo, worktree, cancel).ConfigureAwait(false);
 
             var prompt = order.Prompt + (string.IsNullOrWhiteSpace(note) ? "" : "\n\n---\n" + note);
             prompt += "\n\n（Loomo の言いつけとして、人間のいない裏のワークツリーで動いています。終わったら、何をしたかを短くまとめてください。"
@@ -148,7 +150,7 @@ public sealed class OrderService
             if (summary.Length > 4000)
                 summary = summary[..4000] + "…";
 
-            await GitAsync(worktree, cancel, "add", "-A").ConfigureAwait(false);
+            await GitAsync(worktree, cancel, AddAllArgs(carried)).ConfigureAwait(false);
             var commit = await GitAsync(worktree, cancel, "-c", "user.name=Loomo", "-c", "user.email=loomo@localhost",
                 "commit", "-q", "--no-verify", "-m", $"言いつけ「{orderId}」の仕上がり").ConfigureAwait(false);
             var tip = (await GitAsync(worktree, cancel, "rev-parse", "HEAD").ConfigureAwait(false)).Output.Trim();
@@ -249,6 +251,29 @@ public sealed class OrderService
         foreach (var stale in Results(workspaceFolder).Where(r => r.Status == OrderResult.Running))
             PutResult(workspaceFolder, stale with { Status = OrderResult.Failed, Summary = "Loomo が途中で終わりました" });
     }
+
+    /// <summary>裏のワークツリーへ、§24.48 の「引き継ぐもの」（リポジトリの設定 <c>loomo.worktreecarry</c>）のうち<b>ファイルだけ</b>を写す。
+    /// 写したもの（ワークツリーの中の相対パス）を返す。
+    /// <para>フォルダーは持っていかない。Git ペインから作るワークツリーではフォルダーをジャンクションにするが、言いつけでそれをすると、
+    /// 裏の Claude の <c>npm install</c> などがリンクの先（人間の作業ツリーの <c>node_modules</c>）を書き換える。
+    /// 言いつけは採るまで人間の作業ツリーに触れない約束（§44.4）。依存は裏で入れ直してもらう。</para></summary>
+    internal static async Task<IReadOnlyList<string>> CarryLocalFilesAsync(string repo, string worktree, CancellationToken cancel)
+    {
+        var config = await GitAsync(repo, cancel, "config", "--get", GitWorktreeCarryOver.ConfigKey).ConfigureAwait(false);
+        if (config.ExitCode != 0)
+            return [];
+        var files = GitWorktreeCarryOver.Parse(config.Output)
+            .Where(entry => File.Exists(Path.Combine(repo, entry)))
+            .ToList();
+        if (files.Count == 0)
+            return [];
+        return GitWorktreeCarryOver.Apply(repo, worktree, files, recordFile: null, createJunction: (_, _) => false).Copied;
+    }
+
+    /// <summary>仕上がりをまとめる <c>git add</c>。写した手元の設定は外す——Git に載っていないものが仕上がりのコミットに入ると、
+    /// 採ったときに人間の作業ツリーの同じファイルとぶつかる。</summary>
+    internal static string[] AddAllArgs(IReadOnlyList<string> carried)
+        => ["add", "-A", "--", ".", .. carried.Select(entry => ":(exclude,literal)" + entry.Replace('\\', '/'))];
 
     private static async Task CleanupAsync(string repo, string? worktree, string? branch)
     {

@@ -289,6 +289,38 @@ public sealed class MotionAndOrderTests : IDisposable
     }
 
     [Fact]
+    public async Task 裏のワークツリーへ手元の設定ファイルだけ写し_仕上がりには入れず_フォルダーは繋がない()
+    {
+        InitRepo();
+        File.WriteAllText(Path.Combine(_repo, ".env"), "SECRET=1\n");                // Git に載らない手元の設定
+        Directory.CreateDirectory(Path.Combine(_repo, "node_modules", "pkg"));
+        File.WriteAllText(Path.Combine(_repo, "node_modules", "pkg", "index.js"), "x");
+        Git(_repo, "config", "loomo.worktreecarry", ".env; node_modules");
+        bool? sawEnv = null, sawModules = null;
+        var orders = Orders((folder, _) =>
+        {
+            sawEnv = File.Exists(Path.Combine(folder, ".env"));
+            sawModules = Directory.Exists(Path.Combine(folder, "node_modules"));
+            File.WriteAllText(Path.Combine(folder, "a.txt"), "one\ntwo\nthree\n");
+            return Task.FromResult(0);
+        });
+        orders.Save(_repo, Order());
+
+        var result = await orders.RunAsync(_repo, "tidy", null, null, CancellationToken.None);
+
+        Assert.Equal(OrderResult.Done, result.Status);
+        Assert.True(sawEnv);
+        Assert.False(sawModules);                 // 繋ぐと裏の npm install が人間の node_modules を書き換える
+        Assert.Equal(1, result.Files);            // .env は仕上がりのコミットに入らない
+
+        var taken = await orders.TakeAsync(_repo, result.Id, CancellationToken.None);
+
+        Assert.Equal(OrderResult.Taken, taken.Status);
+        Assert.Equal("SECRET=1\n", File.ReadAllText(Path.Combine(_repo, ".env")));
+        Assert.True(File.Exists(Path.Combine(_repo, "node_modules", "pkg", "index.js")));
+    }
+
+    [Fact]
     public async Task ぶつかる仕上がりは採らずに_ファイルを挙げて断る()
     {
         InitRepo();
