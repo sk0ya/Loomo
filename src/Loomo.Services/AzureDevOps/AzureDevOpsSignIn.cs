@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Http.Headers;
@@ -11,11 +12,13 @@ namespace sk0ya.Loomo.Services;
 
 /// <summary>
 /// Azure DevOps へ職場のアカウントでサインインする（Entra ID のトークン）。<b>公式の Azure DevOps MCP サーバー
-/// （microsoft/azure-devops-mcp の <c>src/oauth.ts</c>）と同じ形</b>：同じクライアント ID・<c>common</c> の入口・
-/// Azure DevOps のスコープ・覚えたアカウントで黙って取り、だめなら<b>普段のブラウザでサインインのページを開く</b>
-/// （prompt は指定しない＝ブラウザがサインイン済みならアカウントを選ぶだけ）。
-/// <para>MCP サーバーは WAM（Windows のアカウント選択）を「入っていれば」使うが、それは任意の依存で、実際の PC では
-/// ブラウザが開いている。はじめ WAM を先にしたら MCP と違う画面が出たので、ブラウザだけにした（2026-11-22）。</para>
+/// （microsoft/azure-devops-mcp の <c>src/oauth.ts</c>・<c>src/org-tenants.ts</c>）と同じ形</b>：同じクライアント ID・
+/// <b>組織のテナントの入口</b>（<see cref="AzureDevOpsOrgTenant"/>。分からなければ <c>common</c>）・Azure DevOps のスコープ・
+/// 覚えたアカウントで黙って取り、だめなら<b>普段のブラウザでサインインのページを開く</b>（prompt は指定しない）。
+/// <para>入口を <c>common</c> 固定にしていたため、ゲストで入っている組織などでは MCP サーバーと違うテナントのトークンになり、
+/// 受け付けられなかった（2026-11-23）。入口は組織ごとに引く。</para>
+/// <para>MCP サーバーは WAM（Windows のアカウント選択）を先に試すが、msal-node は WAM の対話に窓のハンドルを要し、
+/// oauth.ts は渡していないので必ず失敗してブラウザへ倒れる。実際に出るのはブラウザなので、ブラウザだけにした（2026-11-22）。</para>
 /// <para>PAT は人が作って置き直すもので、古い値が混ざったり期限が切れたりすると一覧が黙って止まった。トークンは MSAL が裏で
 /// 取り直すので、一度サインインすれば起動し直しても・長く起動していても通る。</para>
 /// <para>トークンの置き場は <c>%LOCALAPPDATA%/Loomo/azure-devops/msal.cache</c>（Extensions.Msal が DPAPI で暗号化する）。
@@ -27,14 +30,15 @@ public sealed class AzureDevOpsSignIn
     /// <summary>Azure DevOps MCP サーバーのクライアント ID（oauth.ts の clientId）。</summary>
     private const string ClientId = "0d50963b-7bb9-4fe7-94c7-a99af00b5136";
 
-    private const string Authority = "https://login.microsoftonline.com/common";
-
     /// <summary>Azure DevOps のリソース（oauth.ts の azureDevOpsScopes）。</summary>
     private static readonly string[] Scopes = ["499b84ac-1321-427f-aa17-267ca6975798/.default"];
 
     private readonly string _cacheDirectory;
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private IPublicClientApplication? _app;
+    /// <summary>入口（authority）ごとのアプリ。トークンの置き場は共有する。</summary>
+    private readonly Dictionary<string, IPublicClientApplication> _apps = new(StringComparer.OrdinalIgnoreCase);
+    private MsalCacheHelper? _cacheHelper;
+    private bool _cacheHelperTried;
 
     public AzureDevOpsSignIn(string? cacheDirectory = null)
     {
@@ -53,13 +57,15 @@ public sealed class AzureDevOpsSignIn
     /// <summary>
     /// 画面を出さずにトークンを取る（前にサインインしていれば、期限が来ても MSAL が取り直す）。
     /// サインインしていない・取り直せない（パスワードの変更・条件付きアクセスなど）なら null。
+    /// <paramref name="organizationUrl"/> は読む組織（入口のテナントを決める）。
     /// </summary>
-    public async Task<AuthenticationHeaderValue?> TryGetHeaderSilentAsync(CancellationToken cancellationToken)
+    public async Task<AuthenticationHeaderValue?> TryGetHeaderSilentAsync(string organizationUrl, CancellationToken cancellationToken)
     {
+        var authority = await AuthorityAsync(organizationUrl, cancellationToken).ConfigureAwait(false);
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var app = await ApplicationAsync().ConfigureAwait(false);
+            var app = await ApplicationAsync(authority).ConfigureAwait(false);
             var account = (await app.GetAccountsAsync().ConfigureAwait(false)).FirstOrDefault();
             if (account is not null)
             {
@@ -84,12 +90,13 @@ public sealed class AzureDevOpsSignIn
     /// <paramref name="parentWindow"/> は今は使わない（ブラウザは別の窓）。取り消した・失敗したら
     /// <see cref="AzureDevOpsException"/>（文言は人に見せる一言）。
     /// </summary>
-    public async Task<AuthenticationHeaderValue> SignInAsync(IntPtr parentWindow, CancellationToken cancellationToken)
+    public async Task<AuthenticationHeaderValue> SignInAsync(string organizationUrl, IntPtr parentWindow, CancellationToken cancellationToken)
     {
+        var authority = await AuthorityAsync(organizationUrl, cancellationToken);
         await _gate.WaitAsync(cancellationToken);
         try
         {
-            var app = await ApplicationAsync();
+            var app = await ApplicationAsync(authority);
             try
             {
                 var result = await app.AcquireTokenInteractive(Scopes)
@@ -115,7 +122,8 @@ public sealed class AzureDevOpsSignIn
         await _gate.WaitAsync();
         try
         {
-            var app = await ApplicationAsync();
+            // 置き場は共有なので、どの入口のアプリから外しても全部消える。まだ一つも作っていなければ common で開く。
+            var app = _apps.Values.FirstOrDefault() ?? await ApplicationAsync(AzureDevOpsOrgTenant.AuthorityFor(null));
             foreach (var account in await app.GetAccountsAsync())
             {
                 try { await app.RemoveAsync(account); }
@@ -140,16 +148,31 @@ public sealed class AzureDevOpsSignIn
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    private async Task<IPublicClientApplication> ApplicationAsync()
+    /// <summary>組織の入口（MCP サーバーの index.ts：<c>getOrgTenant(orgName)</c> → <c>new OAuthAuthenticator(tenantId)</c>）。</summary>
+    private static async Task<string> AuthorityAsync(string organizationUrl, CancellationToken cancellationToken)
     {
-        if (_app is not null) return _app;
-        _app = PublicClientApplicationBuilder.Create(ClientId)
-            .WithAuthority(Authority)
+        var organization = AzureDevOpsOrgTenant.OrganizationName(organizationUrl);
+        var tenantId = organization is null
+            ? null
+            : await AzureDevOpsOrgTenant.GetAsync(organization, cancellationToken).ConfigureAwait(false);
+        return AzureDevOpsOrgTenant.AuthorityFor(tenantId);
+    }
+
+    private async Task<IPublicClientApplication> ApplicationAsync(string authority)
+    {
+        if (_apps.TryGetValue(authority, out var existing)) return existing;
+        var app = PublicClientApplicationBuilder.Create(ClientId)
+            .WithAuthority(authority)
             .WithRedirectUri("http://localhost")
             .Build();
-        var helper = await CreateCacheHelperAsync().ConfigureAwait(false);
-        helper?.RegisterCache(_app.UserTokenCache);
-        return _app;
+        if (!_cacheHelperTried)
+        {
+            _cacheHelperTried = true;
+            _cacheHelper = await CreateCacheHelperAsync().ConfigureAwait(false);
+        }
+        _cacheHelper?.RegisterCache(app.UserTokenCache);
+        _apps[authority] = app;
+        return app;
     }
 
     private async Task<MsalCacheHelper?> CreateCacheHelperAsync()

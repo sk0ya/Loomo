@@ -207,7 +207,8 @@ public sealed partial class WorkItemsViewModel : ObservableObject, IHarnessTicke
             var owner = System.Windows.Application.Current?.MainWindow is { } window
                 ? new System.Windows.Interop.WindowInteropHelper(window).Handle
                 : IntPtr.Zero;
-            await _signIn.SignInAsync(owner, CancellationToken.None);
+            var organizationUrl = AzureDevOpsWorkItemClient.NormalizeOrganizationUrl(_settings.AzureDevOps.OrganizationUrl);
+            await _signIn.SignInAsync(organizationUrl, owner, CancellationToken.None);
             _signInRejected = false;
             NotifySignInChanged();
         }
@@ -233,10 +234,10 @@ public sealed partial class WorkItemsViewModel : ObservableObject, IHarnessTicke
     private const string SignInSourcePrefix = "サインイン ";
 
     /// <summary>試す認証の順：サインインできていればそのトークンだけ。していなければ PAT の候補（前回受け付けられたものを先）。</summary>
-    private async Task<IReadOnlyList<PatCandidate>> AuthCandidatesAsync(TaskAzureSettings? taskAzure, CancellationToken token)
+    private async Task<IReadOnlyList<PatCandidate>> AuthCandidatesAsync(string organizationUrl, TaskAzureSettings? taskAzure, CancellationToken token)
     {
         _checkedSignIn = true;
-        if (await _signIn.TryGetHeaderSilentAsync(token) is { } bearer)
+        if (await _signIn.TryGetHeaderSilentAsync(organizationUrl, token) is { } bearer)
             return [new PatCandidate(bearer.Parameter ?? "", SignInSourcePrefix + _signIn.Account, bearer)];
         return OrderCandidates(_pats.FindCandidates(taskAzure?.PatEnvVarName));
     }
@@ -396,7 +397,7 @@ public sealed partial class WorkItemsViewModel : ObservableObject, IHarnessTicke
             .Select(t => new AzureDevOpsPrTarget(t.Project.Trim(), t.Repository.Trim())).ToList();
         if (targets.Count == 0)
             throw new AzureDevOpsException("PR を引くリポジトリ（PR 対象）が設定されていません。Work Items ペインの設定で足してください。");
-        var candidates = await AuthCandidatesAsync(taskAzure, cancellationToken);
+        var candidates = await AuthCandidatesAsync(organizationUrl, taskAzure, cancellationToken);
         if (candidates.Count == 0)
             throw new AzureDevOpsException(NoCredentialMessage(taskAzure));
         foreach (var candidate in candidates)
@@ -581,7 +582,7 @@ public sealed partial class WorkItemsViewModel : ObservableObject, IHarnessTicke
             OrganizationName = project;
             settingsHint = DifferenceFromTaskAzure(taskAzure, organizationUrl, project);
 
-            var candidates = await AuthCandidatesAsync(taskAzure, token);
+            var candidates = await AuthCandidatesAsync(organizationUrl, taskAzure, token);
             NotifySignInChanged();
             if (candidates.Count == 0)
             {
