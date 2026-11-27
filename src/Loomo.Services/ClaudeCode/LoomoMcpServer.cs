@@ -48,6 +48,12 @@ public interface ILoomoRoomHost
     /// <summary>ブラウザのペインのページのエラー・警告（ローカルのページだけ・§45.5 P2）。読むだけ。</summary>
     Task<LoomoRoomResult> BrowserErrorsAsync() => Task.FromResult(new LoomoRoomResult(false, "Not available in this build."));
 
+    /// <summary>ターミナルに<b>新しい</b>タブを足し、<paramref name="command"/> があれば最初のプロンプトのあとに 1 行だけ実行する
+    /// （§43.6 D の 2 段目）。既存のタブには打たない・前に出さない・フォーカスを奪わない。<paramref name="directory"/> は
+    /// ワークスペースの中のフォルダー（null ならプライマリ）。引数の形は <see cref="LoomoMcpTools"/> が確かめてから渡す。</summary>
+    Task<LoomoRoomResult> OpenTerminalAsync(string? directory, string? command, string? name)
+        => Task.FromResult(new LoomoRoomResult(false, "Not available in this build."));
+
     /// <summary>
     /// 橋が名乗った居場所（環境変数のタブ・claude から上へたどった PID）から、この Loomo の客か・どのタブかを決める
     /// （§45.3 P0b・P0c）。自分のタブのシェルが祖先に無ければ null——橋は次の Loomo へ尋ねる。サーバーのスレッドから呼ばれる。
@@ -469,7 +475,8 @@ public sealed class LoomoMcpTools(ILoomoRoomHost host)
 {
     public const string Instructions =
         "Loomo is the room (editor, browser, diff panes) the user is sitting in while talking to you. "
-        + "These tools put something in front of the user so they can look at it; they never type, close or rearrange anything. "
+        + "These tools put something in front of the user so they can look at it; they never close or rearrange anything, "
+        + "and the only thing they type is the one command you give open_terminal, into the new tab it opens. "
         + "Use them sparingly, when pointing at a specific place is clearer than describing it: at most one or two per reply. "
         + "When the user asks for a small tool, view or dashboard inside the room, grow a \"viewer\": call viewer_guide, write the files it describes, then call show_viewer.";
 
@@ -523,7 +530,21 @@ public sealed class LoomoMcpTools(ILoomoRoomHost host)
             "Read how Loomo records the workspace's \"motion\" (command output, test outcomes, pictures) after each of your turns, "
             + "where the probes file is and which probes exist. Call it when the user asks to watch a build, tests or a screen as a probe. Read-only.",
             new JsonObject()),
+        Tool("open_terminal",
+            "Add a new tab to Loomo's terminal pane (PowerShell) in a workspace folder, and optionally run one command in it, "
+            + "for something the user will want to watch or keep using: a dev server, a watch build, a long test run. "
+            + "Never types into an existing tab; the new tab is not brought to the front and keyboard focus stays where it was. "
+            + "Use your own Bash tool for commands whose output you need; this tab's output does not come back to you.",
+            new JsonObject
+            {
+                ["cwd"] = new JsonObject { ["type"] = "string", ["description"] = "Folder to start in: absolute, or relative to the workspace. Optional (the workspace's primary folder)." },
+                ["command"] = new JsonObject { ["type"] = "string", ["description"] = $"One PowerShell command line to run once the shell is ready (no line breaks, at most {MaxTerminalCommandLength} characters). Optional." },
+                ["name"] = new JsonObject { ["type"] = "string", ["description"] = $"Short tab name, e.g. \"dev server\" (at most {MaxTerminalTabNameLength} characters). Optional." },
+            }),
     ];
+
+    public const int MaxTerminalCommandLength = 1000;
+    public const int MaxTerminalTabNameLength = 40;
 
     public async Task<LoomoRoomResult> CallAsync(string name, JsonObject? arguments)
     {
@@ -555,6 +576,8 @@ public sealed class LoomoMcpTools(ILoomoRoomHost host)
                     if (Text(arguments, "id") is not { Length: > 0 } viewer)
                         return new LoomoRoomResult(false, "id is required.");
                     return await host.ShowViewerAsync(viewer).ConfigureAwait(false);
+                case "open_terminal":
+                    return await OpenTerminalAsync(arguments).ConfigureAwait(false);
                 default:
                     return new LoomoRoomResult(false, $"Unknown tool: {name}");
             }
@@ -564,6 +587,22 @@ public sealed class LoomoMcpTools(ILoomoRoomHost host)
             return new LoomoRoomResult(false, $"Loomo could not do that: {ex.Message}");
         }
     }
+
+    /// <summary>打つのは 1 行だけ：改行・制御文字があれば断る（改行は Enter になり、2 つ目のコマンドが黙って走る）。</summary>
+    private Task<LoomoRoomResult> OpenTerminalAsync(JsonObject? arguments)
+    {
+        var command = Blank(Text(arguments, "command"));
+        if (command is not null && (command.Any(char.IsControl) || command.Length > MaxTerminalCommandLength))
+            return Task.FromResult(new LoomoRoomResult(false,
+                $"command must be a single line without control characters, at most {MaxTerminalCommandLength} characters."));
+        var name = Blank(Text(arguments, "name"));
+        if (name is not null && (name.Any(char.IsControl) || name.Length > MaxTerminalTabNameLength))
+            return Task.FromResult(new LoomoRoomResult(false,
+                $"name must be a single line, at most {MaxTerminalTabNameLength} characters."));
+        return host.OpenTerminalAsync(Blank(Text(arguments, "cwd")), command, name);
+    }
+
+    private static string? Blank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
     private static JsonObject Tool(string name, string description, JsonObject properties, params string[] required) => new()
     {

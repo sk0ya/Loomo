@@ -39,7 +39,7 @@ public sealed class LoomoMcpServerTests : IDisposable
         Assert.Equal(HttpStatusCode.Accepted, note.StatusCode);
 
         var list = await PostAsync(client, server.Url, new { jsonrpc = "2.0", id = 2, method = "tools/list" });
-        Assert.Equal(["show_file", "show_url", "show_changes", "viewer_guide", "show_viewer", "debug_state", "browser_errors", "what_human_sees", "motion_guide"],
+        Assert.Equal(["show_file", "show_url", "show_changes", "viewer_guide", "show_viewer", "debug_state", "browser_errors", "what_human_sees", "motion_guide", "open_terminal"],
             list.GetProperty("result").GetProperty("tools").EnumerateArray().Select(tool => tool.GetProperty("name").GetString()));
 
         var call = await PostAsync(client, server.Url, new
@@ -84,6 +84,27 @@ public sealed class LoomoMcpServerTests : IDisposable
         var failed = await tools.CallAsync("show_changes", null);
         Assert.False(failed.Ok);
         Assert.Contains("Loomo could not do that", failed.Message);
+    }
+
+    [Fact]
+    public async Task ターミナルの道具は_1_行のコマンドだけを_空白を落としてホストへ渡す()
+    {
+        var tools = new LoomoMcpTools(_host);
+
+        Assert.True((await tools.CallAsync("open_terminal", null)).Ok);
+        Assert.True((await tools.CallAsync("open_terminal", new() { ["cwd"] = " frontend ", ["command"] = "  npm run dev  ", ["name"] = "dev server" })).Ok);
+        Assert.True((await tools.CallAsync("open_terminal", new() { ["command"] = "   ", ["name"] = "" })).Ok);
+        Assert.Equal([("terminal", "||", 0), ("terminal", "frontend|npm run dev|dev server", 0), ("terminal", "||", 0)], _host.Calls);
+
+        // 改行は Enter になり 2 つ目のコマンドが黙って走るので、打つ前に断る。長すぎるもの・制御文字の入った名前も。
+        _host.Calls.Clear();
+        Assert.False((await tools.CallAsync("open_terminal", new() { ["command"] = "npm test\r\nRemove-Item x" })).Ok);
+        Assert.False((await tools.CallAsync("open_terminal", new() { ["command"] = "echo a\nb" })).Ok);
+        Assert.False((await tools.CallAsync("open_terminal", new() { ["command"] = "echo \u001b[2J" })).Ok);
+        Assert.False((await tools.CallAsync("open_terminal", new() { ["command"] = new string('x', LoomoMcpTools.MaxTerminalCommandLength + 1) })).Ok);
+        Assert.False((await tools.CallAsync("open_terminal", new() { ["name"] = "a\tb" })).Ok);
+        Assert.False((await tools.CallAsync("open_terminal", new() { ["name"] = new string('n', LoomoMcpTools.MaxTerminalTabNameLength + 1) })).Ok);
+        Assert.Empty(_host.Calls);
     }
 
     [Fact]
@@ -145,6 +166,12 @@ public sealed class LoomoMcpServerTests : IDisposable
         {
             Calls.Add(("viewer", id, 0));
             return Task.FromResult(new LoomoRoomResult(true, "shown"));
+        }
+
+        public Task<LoomoRoomResult> OpenTerminalAsync(string? directory, string? command, string? name)
+        {
+            Calls.Add(("terminal", $"{directory}|{command}|{name}", 0));
+            return Task.FromResult(new LoomoRoomResult(true, "opened"));
         }
 
         public Task<LoomoRoomResult> ShowChangesAsync()
