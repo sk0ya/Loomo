@@ -25,10 +25,15 @@ public class PaletteSearchCoordinatorTests
         public List<ContentSearchHit> Contents = new();
         public Exception? Throw;
 
+        public string? LastQuery;
+        public string? LastRoot;
+
         public async Task<IReadOnlyList<FileSearchHit>> FindFilesAsync(
             string query, int max, CancellationToken ct, string? searchRoot = null)
         {
             FindCalls++;
+            LastQuery = query;
+            LastRoot = searchRoot;
             if (Throw is not null) throw Throw;
             await Task.Delay(Latency, ct);
             return Files;
@@ -71,6 +76,19 @@ public class PaletteSearchCoordinatorTests
         Assert.Equal("Shell.cs", outcome.Items[0].Title);
         // 待ちに入る前に「検索中…」を同期で返すので、UI は空白のまま固まらない。
         Assert.Equal(new[] { "検索中…" }, status);
+    }
+
+    [Fact]
+    public async Task File_scope_searches_under_its_root_with_the_rest_of_the_query()
+    {
+        var search = new FakeSearch { Files = { new FileSearchHit(@"C:\w\src\View.cs", "View.cs", 0) } };
+
+        var outcome = await Create(search).SearchAsync(PaletteQuery.Parse("/./view"), Noop, _ => { },
+            new PaletteFileScope(@"C:\w\src", "view", null), "src");
+
+        Assert.Equal("view", search.LastQuery);
+        Assert.Equal(@"C:\w\src", search.LastRoot);
+        Assert.Equal("1 件（src の下）", outcome!.Status);
     }
 
     [Fact]

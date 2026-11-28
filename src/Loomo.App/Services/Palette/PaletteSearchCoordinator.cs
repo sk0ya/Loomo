@@ -67,8 +67,11 @@ public sealed class PaletteSearchCoordinator
     /// スレッド（＝UI）で「検索中…」を出せる。戻り値 null は「追い越された／キャンセルされた」で、
     /// このときは一覧も状態も触らないのが正しい。
     /// </summary>
+    /// <param name="fileScope">ファイル検索を <c>./</c>・<c>../</c> で見ているファイルのフォルダーへ絞るとき（<see cref="PaletteFileScope"/>）。</param>
+    /// <param name="scopeLabel">絞った起点の見せ方（状態の行に「（src/Foo の下）」と添える）。</param>
     public async Task<PaletteSearchOutcome?> SearchAsync(
-        PaletteQuery query, Func<PaletteTarget, Action> jump, Action<string> onStatus)
+        PaletteQuery query, Func<PaletteTarget, Action> jump, Action<string> onStatus,
+        PaletteFileScope? fileScope = null, string? scopeLabel = null)
     {
         CancelSearch();
         if (!query.IsNavigation || query.Mode is PaletteMode.All or PaletteMode.Line)
@@ -88,14 +91,17 @@ public sealed class PaletteSearchCoordinator
             var items = query.Mode switch
             {
                 PaletteMode.File => PaletteNavigationItems.ForFiles(
-                    await _search.FindFilesAsync(query.Text, PaletteNavigationItems.MaxResults, ct), jump),
+                    await _search.FindFilesAsync(fileScope?.Query ?? query.Text, PaletteNavigationItems.MaxResults, ct,
+                        fileScope?.Root), jump),
                 PaletteMode.Text => PaletteNavigationItems.ForText(
                     await _search.GrepAsync(query.Text,
                         new GrepOptions(MaxResults: PaletteNavigationItems.MaxResults), ct),
                     query.Text, jump),
                 _ => PaletteNavigationItems.ForLocations(await _symbolSearch(query.Text, ct), jump),
             };
-            return ct.IsCancellationRequested ? null : new PaletteSearchOutcome(items, StatusFor(query, items.Count));
+            return ct.IsCancellationRequested
+                ? null
+                : new PaletteSearchOutcome(items, FileStatusFor(query, items.Count, fileScope, scopeLabel));
         }
         catch (OperationCanceledException) { return null; }
         catch (Exception ex)
@@ -104,6 +110,20 @@ public sealed class PaletteSearchCoordinator
                 ? null
                 : new PaletteSearchOutcome(Array.Empty<PaletteCommand>(), $"検索に失敗しました: {ex.Message}");
         }
+    }
+
+    /// <summary>ファイル検索の状態の行。起点で絞っていればそこを添え、何も打っていなければ <c>./</c> の使い方を添える
+    /// （気づけなければ無いのと同じ）。ファイル以外は <see cref="StatusFor"/> のまま。</summary>
+    internal static string FileStatusFor(PaletteQuery query, int count, PaletteFileScope? fileScope, string? scopeLabel)
+    {
+        var status = StatusFor(query, count);
+        if (query.Mode != PaletteMode.File)
+            return status;
+        if (fileScope?.Note is { } note)
+            return $"{status} ― {note}";
+        if (fileScope?.Root is not null)
+            return string.IsNullOrEmpty(scopeLabel) ? status : $"{status}（{scopeLabel} の下）";
+        return query.Text.Length == 0 && count > 0 ? $"{status} ― ./ と打つと、見ているファイルのフォルダーから探せます" : status;
     }
 
     /// <summary>コマンド・ファイル・全文・シンボルを同時に検索し、結果を種別ごとにまとめて返す。</summary>

@@ -14,7 +14,8 @@ internal sealed class CommandPaletteSearchPresenter(
         Action<PaletteMode> setHint,
         string? activeFilePath,
         Func<string, string> toDisplayPath,
-        Func<IReadOnlyList<PaletteCommand>> terminalCommands)
+        Func<IReadOnlyList<PaletteCommand>> terminalCommands,
+        Func<string, string?>? folderFor = null)
     {
         var query = PaletteQuery.Parse(input);
         setHint(query.Mode);
@@ -39,6 +40,13 @@ internal sealed class CommandPaletteSearchPresenter(
                     activeFilePath, query.LineNumber, toDisplayPath, jump);
                 ShowItems(result.Items, "");
                 status.Text = result.Status;
+                break;
+            case PaletteMode.File when folderFor is not null
+                                       && PaletteFileScope.Resolve(query.Text, activeFilePath, folderFor) is { } scope:
+                // ./・../ で始まれば、見ているファイルのフォルダーの下だけを探す（PaletteFileScope）。
+                await ShowSearchOutcomeAsync(
+                    search.SearchAsync(query, jump, message => status.Text = message,
+                        scope, scope.Root is { } root ? toDisplayPath(root) : null), query);
                 break;
             default:
                 await ShowSearchOutcomeAsync(

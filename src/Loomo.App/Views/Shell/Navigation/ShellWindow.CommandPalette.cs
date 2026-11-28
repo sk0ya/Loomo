@@ -151,7 +151,7 @@ public partial class ShellWindow {
     private void RefilterPalette()
         => _ = PaletteSearchPresentation.RefilterAsync(
             PaletteInput.Text, _paletteCommands, SetPaletteHint,
-            ActiveEditorFilePath(), _workspace.ToDisplayPath, BuildRecentTerminalPaletteCommands);
+            ActiveEditorFilePath(), _workspace.ToDisplayPath, BuildRecentTerminalPaletteCommands, _workspace.FolderFor);
     private string? ActiveEditorFilePath()
         => EditorTabNavigationPolicy.ActiveFilePath(_activeEditorTab);
     /// <summary>確定（Enter／クリック）で実際に飛ぶ。プレビューで見ていた場所と同じ <see cref="PaletteTarget"/>
