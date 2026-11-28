@@ -45,7 +45,9 @@ public sealed class ClaudeSessionWorkTests : IDisposable
 
         var work = ClaudeSessionWorkReader.Parse(lines);
 
-        Assert.Equal(["1a2b3c4", "9f8e7d6"], work.Commits);
+        Assert.Equal(["1a2b3c4", "9f8e7d6"], work.Commits.Select(c => c.Hash));
+        Assert.All(work.Commits, c => Assert.Equal(@"C:\repo", c.Directory));
+        Assert.Equal([@"C:\repo\a.cs"], work.WrittenFiles);
         Assert.False(work.LastTurnChanged);   // 最後の頼みごとは読んだだけ（git でない echo は数えない）
         Assert.Equal(@"C:\repo\.claude\worktrees\wt", work.Cwd);   // 会話の途中で移った先
     }
@@ -82,7 +84,7 @@ public sealed class ClaudeSessionWorkTests : IDisposable
 
         // 記録の最初のハッシュは amend で消えた（どこからも辿れない）もの。
         var scope = await ClaudeWorkScopeResolver.ResolveAsync(git,
-            new ClaudeSessionWork(["deadbee", first[..7], "0000000"], true, Path.Combine(repo, "sub")));
+            new ClaudeSessionWork([new("deadbee", null), new(first[..7], null), new("0000000", null)], true, Path.Combine(repo, "sub")));
 
         Assert.NotNull(scope);
         Assert.Equal(repo, scope.RepositoryRoot);
@@ -106,7 +108,7 @@ public sealed class ClaudeSessionWorkTests : IDisposable
         var made = Git(worktree, "rev-parse", "--short", "HEAD").Trim();
         var git = new GitService(new FakeWorkspaceService(repo));
 
-        var scope = await ClaudeWorkScopeResolver.ResolveAsync(git, new ClaudeSessionWork([made], true, worktree));
+        var scope = await ClaudeWorkScopeResolver.ResolveAsync(git, new ClaudeSessionWork([new(made, null)], true, worktree));
 
         Assert.NotNull(scope);
         Assert.Equal(worktree, scope.RepositoryRoot);
@@ -114,6 +116,70 @@ public sealed class ClaudeSessionWorkTests : IDisposable
         Assert.Equal("wt-feature", scope.Label);
         Assert.Equal(Git(repo, "rev-parse", "HEAD").Trim(), scope.StartCommit);
         Assert.Equal(1, scope.CommitCount);
+    }
+
+    [Fact]
+    public async Task 作業フォルダーとは別のリポジトリ_ワークツリー_git_の外に書いた会話は_場所ごとに範囲を持つ()
+    {
+        // ハーネスのリポジトリで動かし、成果物は別のリポジトリ（product）とそのワークツリー（wt-api）へ。
+        var harness = Repo("harness");
+        var product = Repo("product");
+        var productStart = Git(product, "rev-parse", "HEAD").Trim();
+        var worktree = Path.Combine(_root, "wt-api");
+        Git(product, "worktree", "add", "-q", "-b", "api", worktree);
+        var worktreeStart = Git(worktree, "rev-parse", "HEAD").Trim();
+        Commit(product, "lib.cs", "product の変更");
+        var productCommit = Git(product, "rev-parse", "--short", "HEAD").Trim();
+        Commit(worktree, "api.cs", "api の変更");
+        var worktreeCommit = Git(worktree, "rev-parse", "--short", "HEAD").Trim();
+        File.WriteAllText(Path.Combine(product, "lib.cs"), "作業中");
+        var plain = Path.Combine(_root, "notes");
+        Directory.CreateDirectory(plain);
+        var lines = new[]
+        {
+            Prompt("作って", harness),
+            ToolUse("w1", "Write", new { file_path = Path.Combine(product, "lib.cs") }),
+            ToolResult("w1", "ok"),
+            ToolUse("g1", "Bash", new { command = $"git -C \"{product}\" commit -am x" }),
+            ToolResult("g1", $"[main {productCommit}] product の変更"),
+            ToolUse("w2", "Edit", new { file_path = Path.Combine(worktree, "api.cs") }),
+            ToolResult("w2", "ok"),
+            ToolUse("g2", "Bash", new { command = $"cd {worktree.Replace('\\', '/')} && git commit -am y" }),
+            ToolResult("g2", $"[api {worktreeCommit}] api の変更"),
+            ToolUse("w3", "Write", new { file_path = Path.Combine(plain, "memo.md") }),
+            ToolResult("w3", "ok"),
+        };
+        var work = ClaudeSessionWorkReader.Parse(lines);
+        Assert.Equal(product, work.Commits[0].Directory);
+        Assert.Equal(worktree, work.Commits[1].Directory);
+
+        var places = await ClaudeWorkScopeResolver.ResolveAllAsync(new GitService(new FakeWorkspaceService(harness)), work);
+
+        // 作業フォルダー（harness）には書いていないので出ない。product・ワークツリーの順（触った順）。
+        Assert.Equal([product, worktree], places.Repositories.Select(s => s.RepositoryRoot));
+        var p = places.Repositories[0];
+        Assert.Equal(productStart, p.StartCommit);
+        Assert.False(p.IsWorktree);
+        Assert.Equal(Git(product, "symbolic-ref", "--short", "HEAD").Trim(), p.Branch);
+        Assert.Single(p.SessionCommits);
+        var w = places.Repositories[1];
+        Assert.True(w.IsWorktree);
+        Assert.Equal(worktreeStart, w.StartCommit);
+        Assert.Equal("wt-api", w.Label);
+        Assert.Equal([Path.Combine(plain, "memo.md")], places.OutsideGitFiles);
+    }
+
+    [Fact]
+    public async Task 消したワークツリーは見つからない場所として残す()
+    {
+        var gone = Path.Combine(_root, "deleted-wt");
+        var work = new ClaudeSessionWork([], true, null) { WrittenFiles = [Path.Combine(gone, "a.cs")] };
+        Directory.CreateDirectory(gone);
+        File.WriteAllText(Path.Combine(gone, ".git"), "gitdir: C:/nowhere/.git/worktrees/deleted-wt");
+
+        var places = await ClaudeWorkScopeResolver.ResolveAllAsync(new GitService(new FakeWorkspaceService(_root)), work);
+
+        Assert.True(Assert.Single(places.Repositories).Missing);
     }
 
     private static string Prompt(string text, string cwd)

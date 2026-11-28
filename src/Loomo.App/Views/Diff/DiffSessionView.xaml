@@ -496,6 +496,23 @@
                         <TextBlock Text="コミット" FontSize="{DynamicResource Fs12}" FontWeight="SemiBold" VerticalAlignment="Center"
                                    Foreground="{DynamicResource Fg}" />
                     </DockPanel>
+                    <!-- 同じ会話で触ったほかの場所（リポジトリ・ワークツリー、§15.4.1）。2 つ以上のときだけ。押すとその場所の範囲へ移る。 -->
+                    <ItemsControl DockPanel.Dock="Top" Margin="6,2,6,2" ItemsSource="{Binding ScopeChoices}" Focusable="False"
+                                  Visibility="{Binding HasScopeChoices, Converter={StaticResource BoolToVis}}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <ToggleButton Style="{StaticResource PaneHeaderGhostToggle}" Content="{Binding Name}"
+                                              ToolTip="{Binding ToolTip}" IsChecked="{Binding IsCurrent, Mode=OneWay}"
+                                              Command="{Binding DataContext.SwitchScopeCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                              CommandParameter="{Binding}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                     <TextBlock DockPanel.Dock="Top" Margin="8,0,8,2" Text="{Binding CommitPickerCaption}" TextWrapping="Wrap"
                                FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource FgDim}"
                                Visibility="{Binding CommitPickerCaption, Converter={StaticResource NonEmptyToVis}}" />
@@ -516,6 +533,12 @@
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <DockPanel>
+                                    <!-- この会話で Claude が作ったコミットの印（人や別の会話のコミットと見分ける）。 -->
+                                    <Border DockPanel.Dock="Right" Margin="6,0,0,0" Padding="4,0" CornerRadius="3" VerticalAlignment="Center"
+                                            BorderBrush="{DynamicResource Accent}" BorderThickness="1"
+                                            Visibility="{Binding IsSessionCommit, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="Claude" FontSize="{DynamicResource Fs10}" Foreground="{DynamicResource Fg}" />
+                                    </Border>
                                     <TextBlock DockPanel.Dock="Left" Text="{Binding ShortHash}" Margin="0,0,8,0" VerticalAlignment="Center"
                                                FontFamily="Cascadia Mono, Consolas" FontSize="{DynamicResource Fs11}"
                                                Foreground="{DynamicResource FgDim}"

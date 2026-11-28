@@ -173,6 +173,27 @@ public sealed class ClaudeProvenanceIndex
         }
     }
 
+    /// <summary>
+    /// 記録 1 つの書き込みを、ワークスペースの索引を通さずに読む（古い順）。ワークスペースの外で作業した会話の書き込み
+    /// （git の外に書いたファイルを前と後で見せる・§15.4.1）に使う。読めなければ空。UI スレッドから呼ばないこと。
+    /// </summary>
+    public static IReadOnlyList<ClaudeWrite> ReadSessionWrites(string sessionId, string transcriptPath)
+    {
+        try
+        {
+            var info = new FileInfo(transcriptPath);
+            if (!info.Exists)
+                return [];
+            var file = new ClaudeTranscriptFile(sessionId, info.FullName, info.Length, info.LastWriteTimeUtc, [], 0);
+            return ReadWrites(file).Values.SelectMany(list => list)
+                .OrderBy(write => write.At ?? DateTimeOffset.MinValue).ThenBy(write => write.SourceLine).ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
     /// <summary>記録 1 つ（とそのサブエージェント）から、ファイルごとの書き込みを読む。</summary>
     internal static Dictionary<string, List<ClaudeWrite>> ReadWrites(ClaudeTranscriptFile file)
     {

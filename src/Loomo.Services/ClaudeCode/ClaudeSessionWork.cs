@@ -9,15 +9,23 @@ using System.Text.RegularExpressions;
 namespace sk0ya.Loomo.Services.ClaudeCode;
 
 /// <summary>
-/// Claude Code のセッションの記録から読んだ「この会話でしたこと」（§15.4）：作ったコミット（古い順・短いハッシュのまま）、
-/// 最後の頼みごとのターンでファイルを変えたか、最後に居たフォルダー。
+/// Claude Code のセッションの記録から読んだ「この会話でしたこと」（§15.4）：作ったコミット（古い順・短いハッシュのまま・作った場所）、
+/// 書いたファイル（古い順）、最後の頼みごとのターンでファイルを変えたか、最後に居たフォルダー。
 /// <para>コミットは Bash の結果に git が書く <c>[main abc1234] 件名</c> から拾う——記録に残っているので、
 /// セッションを再開しても同じ答えになる（再開した時点の HEAD を起点にすると、それより前の分が抜ける）。</para>
+/// <para>作業フォルダーとは別のリポジトリ（ハーネスのリポジトリで動かし、成果物は別のリポジトリ・ワークツリーへ）にも書くので、
+/// 場所はコミットごと・ファイルごとに持つ（§15.4.1）。</para>
 /// </summary>
-public sealed record ClaudeSessionWork(IReadOnlyList<string> Commits, bool LastTurnChanged, string? Cwd)
+public sealed record ClaudeSessionWork(IReadOnlyList<ClaudeCommitMade> Commits, bool LastTurnChanged, string? Cwd)
 {
     public static readonly ClaudeSessionWork Empty = new([], false, null);
+
+    /// <summary>書いたファイル（成功した Edit・Write・MultiEdit・NotebookEdit。古い順・重複なし・絶対パス）。</summary>
+    public IReadOnlyList<string> WrittenFiles { get; init; } = [];
 }
+
+/// <summary>会話で作ったコミット。<paramref name="Directory"/> は git を動かした場所（<c>-C</c>・<c>cd … &amp;&amp;</c>・その時の cwd）。</summary>
+public sealed record ClaudeCommitMade(string Hash, string? Directory);
 
 /// <summary><see cref="ClaudeSessionWork"/> を記録（jsonl）から読む。頼みごとの見分けは
 /// <c>ClaudeTranscriptParser</c> と同じ考え（文字の本文を持つ user・メタは除く）で、ツールの結果の本文も読む。</summary>
@@ -38,6 +46,15 @@ public static class ClaudeSessionWorkReader
     /// ——<c>echo '[main abc1234] …'</c> のような文字を出すだけのコマンドを拾わないように。</summary>
     private static readonly Regex CommittingGit = new(
         @"\bgit\b[^|;&\r\n]*?\b(commit|cherry-pick|merge|revert|rebase|am)\b", RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+    /// <summary><c>git -C &lt;dir&gt;</c> の場所。</summary>
+    private static readonly Regex GitDashC = new(
+        @"\bgit\s+-C\s+(?:""(?<d>[^""]+)""|'(?<d>[^']+)'|(?<d>[^\s;&|]+))", RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+    /// <summary>コマンドの頭の <c>cd &lt;dir&gt; &amp;&amp;</c>（<c>;</c>・pushd・Set-Location も）。</summary>
+    private static readonly Regex LeadingCd = new(
+        @"^\s*(?:cd|pushd|Set-Location)\s+(?:""(?<d>[^""]+)""|'(?<d>[^']+)'|(?<d>[^\s;&|]+))\s*(?:&&|;)",
+        RegexOptions.CultureInvariant | RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     /// <summary>記録を読む。読めなければ <see cref="ClaudeSessionWork.Empty"/>。UI スレッドから呼ばないこと（数 MB になり得る）。</summary>
     public static ClaudeSessionWork Read(string transcriptPath)
@@ -60,10 +77,13 @@ public static class ClaudeSessionWorkReader
             yield return line;
     }
 
+    private sealed record ToolUse(string Name, bool IsGit, string? Directory, string? FilePath);
+
     public static ClaudeSessionWork Parse(IEnumerable<string> lines)
     {
-        var commits = new List<string>();
-        var tools = new Dictionary<string, (string Name, bool IsGit)>(StringComparer.Ordinal);
+        var commits = new List<ClaudeCommitMade>();
+        var written = new List<string>();
+        var tools = new Dictionary<string, ToolUse>(StringComparer.Ordinal);
         var changed = false;
         string? cwd = null;
         foreach (var line in lines)
@@ -91,9 +111,11 @@ public static class ClaudeSessionWorkReader
                         {
                             if (Text(item, "type") != "tool_use" || Text(item, "id") is not { } id || Text(item, "name") is not { } name)
                                 continue;
-                            var isGit = name == "Bash" && item.TryGetProperty("input", out var input)
-                                && Text(input, "command") is { } command && CommittingGit.IsMatch(command);
-                            tools[id] = (name, isGit);
+                            item.TryGetProperty("input", out var input);
+                            var command = name == "Bash" ? Text(input, "command") : null;
+                            var isGit = command is not null && CommittingGit.IsMatch(command);
+                            var file = WritingTools.Contains(name) ? Text(input, "file_path") ?? Text(input, "notebook_path") : null;
+                            tools[id] = new ToolUse(name, isGit, isGit ? GitDirectory(command!, cwd) : null, Absolute(file, cwd));
                         }
                         break;
                     case "user":
@@ -111,14 +133,18 @@ public static class ClaudeSessionWorkReader
                                 continue;
                             var failed = item.TryGetProperty("is_error", out var error) && error.ValueKind == JsonValueKind.True;
                             if (WritingTools.Contains(tool.Name) && !failed)
+                            {
                                 changed = true;
+                                if (tool.FilePath is { } path && !written.Contains(path, StringComparer.OrdinalIgnoreCase))
+                                    written.Add(path);
+                            }
                             if (!tool.IsGit)
                                 continue;
                             foreach (Match match in CommitLine.Matches(ResultText(item)))
                             {
                                 var hash = match.Groups["hash"].Value;
-                                if (!commits.Contains(hash, StringComparer.Ordinal))
-                                    commits.Add(hash);
+                                if (!commits.Any(c => c.Hash == hash))
+                                    commits.Add(new ClaudeCommitMade(hash, tool.Directory));
                                 changed = true;
                             }
                         }
@@ -126,7 +152,39 @@ public static class ClaudeSessionWorkReader
                 }
             }
         }
-        return new ClaudeSessionWork(commits, changed, cwd);
+        return new ClaudeSessionWork(commits, changed, cwd) { WrittenFiles = written };
+    }
+
+    /// <summary>git を動かした場所：<c>-C</c> → 頭の <c>cd</c> → その時の cwd。相対なら cwd から。</summary>
+    private static string? GitDirectory(string command, string? cwd)
+    {
+        var match = GitDashC.Match(command);
+        if (!match.Success)
+            match = LeadingCd.Match(command);
+        return match.Success ? Absolute(match.Groups["d"].Value, cwd) : cwd;
+    }
+
+    /// <summary>記録のパスを Windows の絶対パスへ（Git Bash の <c>/c/x</c> も）。読めなければ null。</summary>
+    internal static string? Absolute(string? path, string? cwd)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return null;
+        var value = path.Trim();
+        if (value.Length >= 3 && value[0] == '/' && char.IsLetter(value[1]) && value[2] == '/')
+            value = $"{char.ToUpperInvariant(value[1])}:{value[2..]}";
+        try
+        {
+            if (!Path.IsPathRooted(value))
+            {
+                if (cwd is null) return null;
+                value = Path.Combine(cwd, value);
+            }
+            return Path.GetFullPath(value);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
     }
 
     /// <summary>人の頼みごとか（文字の本文を持つ user で、メタ・ツールの結果ではない）。</summary>

@@ -18,12 +18,22 @@ public sealed class ClaudeChangesNoticeScene : IScene
 
     public string Name => "claude-changes-notice";
     public string Description => "ターミナルの札「Claude が変更しました」（コミットあり・なし・長い名前・閉じた）";
-    public Size Size => new(760, 260);
+    public Size Size => new(760, 440);
+
+    private static ClaudeWorkScope Scope(string root, string label, bool worktree, int commits, string? branch = "main", bool missing = false)
+        => new(root, "0123456789abcdef0123456789abcdef01234567", label, worktree, commits)
+        {
+            Branch = branch, Missing = missing,
+            SessionCommits = Enumerable.Range(0, commits).Select(i => $"{i:x40}").ToList(),
+        };
+
+    private static Dictionary<string, int> Counts(params (string Root, int Files)[] counts)
+        => counts.ToDictionary(c => c.Root, c => c.Files, StringComparer.OrdinalIgnoreCase);
 
     public FrameworkElement Build()
     {
         _vm.ShowFor(_tab);
-        _vm.Post(_tab, new ClaudeWorkScope(@"C:\Projects\Loomo", "0123456789abcdef0123456789abcdef01234567", "main", false, 3), 7);
+        _vm.Post(_tab, new ClaudeWorkPlaces([Scope(@"C:\Projects\Loomo", "Loomo", false, 3)], []), Counts((@"C:\Projects\Loomo", 7)));
         var host = new Grid();
         host.SetResourceReference(Panel.BackgroundProperty, "Bg");
         host.Children.Add(new ClaudeChangesNoticeView
@@ -37,10 +47,16 @@ public sealed class ClaudeChangesNoticeScene : IScene
     public IEnumerable<SceneStep> Steps(FrameworkElement root) =>
     [
         new SceneStep("no-commits", () => _vm.Post(_tab,
-            new ClaudeWorkScope(@"C:\Projects\Loomo", "0123456789abcdef0123456789abcdef01234567", "feature/diff-commit-picker", false, 0), 2)),
-        new SceneStep("long-worktree", () => _vm.Post(_tab,
-            new ClaudeWorkScope(@"C:\Projects\Loomo\.claude\worktrees\x", "0123456789abcdef0123456789abcdef01234567",
-                "diff-commit-picker-and-terminal-notice-for-claude-changes", true, 12), 48)),
+            new ClaudeWorkPlaces([Scope(@"C:\Projects\Loomo", "Loomo", false, 0, "feature/diff-commit-picker")], []), Counts((@"C:\Projects\Loomo", 2)))),
+        new SceneStep("places", () => _vm.Post(_tab, new ClaudeWorkPlaces(
+            [
+                Scope(@"C:\Work\harness", "harness", false, 0),
+                Scope(@"C:\Work\product-b", "product-b", false, 2, "feature/very-long-branch-name-for-the-new-api"),
+                Scope(@"C:\Work\product-b-wt\diff-commit-picker-and-terminal-notice", "diff-commit-picker-and-terminal-notice", true, 1),
+                Scope(@"C:\Work\gone-wt", "gone-wt", true, 0, missing: true),
+            ], [@"C:\Users\me\notes\memo.md", @"C:\Users\me\notes\todo.md"]),
+            Counts((@"C:\Work\harness", 1), (@"C:\Work\product-b", 5), (@"C:\Work\product-b-wt\diff-commit-picker-and-terminal-notice", 12)))),
+        new SceneStep("places-viewed", () => _vm.ShowPlaceCommand.Execute(_vm.Places[1])),
         new SceneStep("closed", () => _vm.CloseCommand.Execute(null)),
     ];
 }

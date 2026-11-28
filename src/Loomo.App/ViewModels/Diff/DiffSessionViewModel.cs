@@ -477,10 +477,14 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
     /// ここが1本でないと「ペインが隠れていたら別ウィンドウ」が出し先ごとに別機能になってしまう。
     /// ペインの表示・フォーカス・窓を開くのは呼び出し側（ShellWindow）の仕事。
     /// </summary>
+    /// <summary>最後に開いた要求（窓のタブ名をいま見ているものに合わせる——コミット一覧で場所を移ると変わる）。</summary>
+    [ObservableProperty] private DiffOpenTarget? _lastTarget;
+
     public Task ShowAsync(DiffOpenTarget target)
     {
         // 外から来た要求は、コミット一覧の範囲を作り直す（一覧の中で選び直すのはこの入口を通らない）。
         ResetCommitScope();
+        LastTarget = target;
         switch (target)
         {
             case DiffOpenTarget.CommitScope scope:

@@ -23,7 +23,11 @@ public sealed partial class DiffCommitRow : ObservableObject
     public bool IsWorking => Kind == DiffCommitRowKind.Working;
     /// <summary>いまの範囲の外（「もっと前」で足した行）。薄く出す。</summary>
     public bool IsOutsideScope => Kind == DiffCommitRowKind.Earlier;
-    public string ToolTipText => IsWorking ? "まだコミットしていない変更（ステージ済みも含む）" : $"{Hash}\n{Subject}\n{Detail}";
+    public string ToolTipText => IsWorking ? "まだコミットしていない変更（ステージ済みも含む）"
+        : $"{Hash}\n{Subject}\n{Detail}{(IsSessionCommit ? "\nこの会話で Claude が作ったコミット" : "")}";
+
+    /// <summary>この会話で Claude が作ったコミット（札・<c>show_diff</c> から開いたときだけ分かる）。印を付ける。</summary>
+    public bool IsSessionCommit { get; init; }
 
     [ObservableProperty] private bool _isSelected;
 
@@ -40,7 +44,14 @@ public enum DiffCommitRowKind
 
 /// <summary>コミット一覧の範囲：<see cref="Root"/> の <see cref="Start"/>（含まない）から <see cref="Tip"/> まで、
 /// <see cref="IncludesWorking"/> なら作業中の状態まで。<see cref="Caption"/> は起点の説明（オーバーレイの見出しの下）。</summary>
-internal sealed record DiffCommitScope(string Root, string Start, string Tip, bool IncludesWorking, string Label, string Caption);
+internal sealed record DiffCommitScope(string Root, string Start, string Tip, bool IncludesWorking, string Label, string Caption)
+{
+    /// <summary>この会話で Claude が作ったコミット（印を付ける）。</summary>
+    public IReadOnlySet<string> SessionCommits { get; init; } = new HashSet<string>();
+}
+
+/// <summary>コミット一覧の見出しに並べる「同じ会話で触った場所」の 1 つ（§15.4.1）。</summary>
+public sealed record DiffScopeChoice(string Name, string ToolTip, bool IsCurrent, DiffOpenTarget.CommitScope Target);
 
 public sealed partial class DiffSessionViewModel
 {
@@ -57,6 +68,20 @@ public sealed partial class DiffSessionViewModel
     private bool _applyingScope;
 
     public ObservableCollection<DiffCommitRow> CommitRows { get; } = new();
+
+    /// <summary>同じ会話で触った場所（2 つ以上のときだけ見出しに出す）。</summary>
+    public ObservableCollection<DiffScopeChoice> ScopeChoices { get; } = new();
+
+    public bool HasScopeChoices => ScopeChoices.Count > 1;
+
+    /// <summary>ほかの場所へ移る：その場所の範囲を開き直し、一覧は開いたままにする（続けて選べるように）。</summary>
+    [RelayCommand]
+    private async Task SwitchScopeAsync(DiffScopeChoice? choice)
+    {
+        if (choice is null || choice.IsCurrent) return;
+        await ShowAsync(choice.Target);
+        IsCommitPickerOpen = true;
+    }
 
     [ObservableProperty] private bool _isCommitPickerOpen;
 
@@ -105,6 +130,8 @@ public sealed partial class DiffSessionViewModel
         _commitRowsGeneration++;
         _commitPickTimer?.Stop();
         ReplaceCommitRows([]);
+        ScopeChoices.Clear();
+        OnPropertyChanged(nameof(HasScopeChoices));
         ScopeCommitCount = null;
         IsWholeScopeShown = true;
         CommitPickerCaption = "";
@@ -130,8 +157,19 @@ public sealed partial class DiffSessionViewModel
         var caption = target.Caption ?? (target.ToRef is null
             ? $"{DiffOpenTarget.Short(start)} のあとから作業中の変更まで"
             : $"{DiffOpenTarget.Short(start)} のあとから {DiffOpenTarget.Short(tip)} まで");
-        _scope = new DiffCommitScope(target.RepositoryRoot, start, tip, target.ToRef is null, target.Label, caption);
+        _scope = new DiffCommitScope(target.RepositoryRoot, start, tip, target.ToRef is null, target.Label, caption)
+        {
+            SessionCommits = target.SessionCommits.ToHashSet(StringComparer.OrdinalIgnoreCase),
+        };
         CommitPickerCaption = caption;
+        foreach (var place in target.Places)
+        {
+            ScopeChoices.Add(new DiffScopeChoice(
+                place.PlaceName.Length > 0 ? place.PlaceName : place.Label, place.RepositoryRoot,
+                string.Equals(place.RepositoryRoot, target.RepositoryRoot, StringComparison.OrdinalIgnoreCase),
+                place with { Places = target.Places }));
+        }
+        OnPropertyChanged(nameof(HasScopeChoices));
         ApplyWholeScope();
         _ = LoadCommitRowsAsync();   // 数をトグルに出すため、閉じたままでも読んでおく
     }
@@ -180,7 +218,7 @@ public sealed partial class DiffSessionViewModel
         if (generation != _commitRowsGeneration) return;
         _earlierLoaded += EarlierPage;
         foreach (var row in rows.Where(r => r.IsCommit))
-            AddCommitRow(ToRow(row, DiffCommitRowKind.Earlier));
+            AddCommitRow(ToRow(row, DiffCommitRowKind.Earlier, scope.SessionCommits));
         CommitPickerMessage = "";   // 「この範囲にコミットはありません」は前を足したら役目を終える
     }
 
@@ -208,7 +246,7 @@ public sealed partial class DiffSessionViewModel
         var rows = new List<DiffCommitRow>();
         if (scope.IncludesWorking)
             rows.Add(new DiffCommitRow { Kind = DiffCommitRowKind.Working, Subject = "作業中の変更（コミット前）" });
-        rows.AddRange(commits.Where(c => c.IsCommit).Select(c => ToRow(c, DiffCommitRowKind.Commit)));
+        rows.AddRange(commits.Where(c => c.IsCommit).Select(c => ToRow(c, DiffCommitRowKind.Commit, scope.SessionCommits)));
         _earlierLoaded = 0;
         ReplaceCommitRows(rows);
         ScopeCommitCount = rows.Count(r => r.Kind == DiffCommitRowKind.Commit);
@@ -252,8 +290,9 @@ public sealed partial class DiffSessionViewModel
         return new DiffCommitScope(root, start, head, true, "", caption);
     }
 
-    private static DiffCommitRow ToRow(GitLogRow row, DiffCommitRowKind kind) => new()
+    private static DiffCommitRow ToRow(GitLogRow row, DiffCommitRowKind kind, IReadOnlySet<string> sessionCommits) => new()
     {
+        IsSessionCommit = row.Hash is { } hash && sessionCommits.Contains(hash),
         Kind = kind,
         Hash = row.Hash,
         ShortHash = row.ShortHash ?? DiffOpenTarget.Short(row.Hash),

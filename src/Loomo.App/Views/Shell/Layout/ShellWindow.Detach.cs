@@ -241,11 +241,11 @@ public partial class ShellWindow {
         // 「…@ハッシュ」のままにすると、作業ツリーを見ているのにコミットを見ているように名乗っていた。
         vm.PropertyChanged += (_, e) => {
             if (e.PropertyName is not (nameof(DiffSessionViewModel.SelectedFile)
-                or nameof(DiffSessionViewModel.GitTargetLabel))) return;
+                or nameof(DiffSessionViewModel.GitTargetLabel) or nameof(DiffSessionViewModel.LastTarget))) return;
             if (vm.SelectedFile is not { } file) return;
             item.Title = file.Comparison is { } compare
                 ? new DiffOpenTarget.Comparison(compare).WindowTitle    // 比較は左右の名前で名乗る
-                : target.TitleFor(file.FullPath, vm.GitTargetLabel);
+                : (vm.LastTarget ?? target).TitleFor(file.FullPath, vm.GitTargetLabel);
             item.Icon = _tabIcons.GetFileIcon(file.FullPath);
         };
         _ = ShowDiffInWindowAsync(vm, target);

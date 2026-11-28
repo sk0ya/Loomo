@@ -520,7 +520,7 @@ public sealed class LoomoMcpTools(ILoomoRoomHost host)
             + "(default: your working folder). Does not take keyboard focus.",
             new JsonObject
             {
-                ["folder"] = new JsonObject { ["type"] = "string", ["description"] = "Repository or worktree folder: absolute, or relative to the workspace. Optional." },
+                ["folder"] = new JsonObject { ["type"] = "string", ["description"] = "Repository or worktree folder: absolute, or relative to the workspace. Outside the workspace, only your working folder or a repository you changed in this conversation. Optional (with several changed repositories, the reply lists the others)." },
                 ["commit"] = new JsonObject { ["type"] = "string", ["description"] = "Show only this commit (hash, branch, tag, HEAD~1 ...). Optional; not with from/to." },
                 ["from"] = new JsonObject { ["type"] = "string", ["description"] = "Start point (exclusive): hash, branch, tag. Optional." },
                 ["to"] = new JsonObject { ["type"] = "string", ["description"] = "End point: hash, branch, tag, or \"working\" for the uncommitted state (default). Optional." },

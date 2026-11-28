@@ -126,6 +126,15 @@ public abstract record DiffOpenTarget
     public sealed record CommitScope(string RepositoryRoot, string FromRef, string? ToRef, string Label, string? Caption = null) : DiffOpenTarget
     {
         public override string TitleFor(string? path) => Trim(WithFile(path, $" ⇄ {Label}"));
+
+        /// <summary>同じ会話で触ったほかの場所（自分も含む・§15.4.1）。コミット一覧の見出しで切り替えられる。2 つ以上のときだけ出す。</summary>
+        public IReadOnlyList<CommitScope> Places { get; init; } = [];
+
+        /// <summary>この会話で Claude が作ったコミット（完全なハッシュ）。コミット一覧で印を付ける。</summary>
+        public IReadOnlyCollection<string> SessionCommits { get; init; } = [];
+
+        /// <summary>場所の切り替えに出す短い名前（リポジトリ・ワークツリーの名前）。</summary>
+        public string PlaceName { get; init; } = "";
     }
 
     /// <summary>タブ名の上限。日本語混じりでも一目で読める程度に詰める。</summary>

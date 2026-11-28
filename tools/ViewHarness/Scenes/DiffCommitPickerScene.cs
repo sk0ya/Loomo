@@ -47,7 +47,17 @@ public sealed class DiffCommitPickerScene : IScene
             new GitCompareBaseViewModel(git));
         var view = new DiffSessionView { DataContext = _vm };
         view.ShowStandaloneToolbar();
-        OnUi(() => _ = _vm.ShowAsync(new DiffOpenTarget.CommitScope(_repo, _start, null, "Claude の変更")));
+        // 同じ会話で触ったほかの場所（別のリポジトリ・ワークツリー）と、Claude が作ったコミットの印も出す（§15.4.1）。
+        var made = Git("log", "-2", "--format=%H").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var here = new DiffOpenTarget.CommitScope(_repo, _start, null, "Claude の変更",
+            "この会話で Claude が作ったコミット（起点のあと）と作業中の変更") { PlaceName = "harness・main", SessionCommits = made };
+        var places = new[]
+        {
+            here,
+            here with { PlaceName = "product-b・feature/api" },
+            here with { PlaceName = "diff-commit-picker（ワークツリー）" },
+        };
+        OnUi(() => _ = _vm.ShowAsync(here with { Places = places }));
         return view;
     }
 

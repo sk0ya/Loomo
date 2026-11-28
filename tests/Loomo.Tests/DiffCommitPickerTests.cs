@@ -105,6 +105,49 @@ public sealed class DiffCommitPickerTests : IDisposable
     });
 
     [Fact]
+    public void 会話で触ったほかの場所へ切り替えられ_Claude_が作ったコミットに印が付く() => RunSta(() =>
+    {
+        var other = _repo + "-other";
+        Directory.CreateDirectory(other);
+        ClaudeSessionWorkTests.Git(other, "init", "-q");
+        File.WriteAllText(Path.Combine(other, "x.txt"), "x");
+        ClaudeSessionWorkTests.Git(other, "add", "x.txt");
+        ClaudeSessionWorkTests.Git(other, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "x");
+        var otherStart = ClaudeSessionWorkTests.Git(other, "rev-parse", "HEAD").Trim();
+        File.WriteAllText(Path.Combine(other, "y.txt"), "作業中");
+        try
+        {
+            var claudeMade = Git("rev-parse", "HEAD~1").Trim();   // 「c を足す」
+            var here = new DiffOpenTarget.CommitScope(_repo, _start, null, "ここ") { PlaceName = "here", SessionCommits = [claudeMade] };
+            var there = new DiffOpenTarget.CommitScope(other, otherStart, null, "あちら") { PlaceName = "there" };
+            var vm = CreateViewModel();
+            var show = vm.ShowAsync(here with { Places = [here, there] });
+            PumpUntil(() => show.IsCompleted && vm.ScopeCommitCount == 3);
+
+            Assert.True(vm.HasScopeChoices);
+            Assert.Equal(["here", "there"], vm.ScopeChoices.Select(c => c.Name));
+            Assert.True(vm.ScopeChoices[0].IsCurrent);
+            Assert.Equal(["c を足す"], vm.CommitRows.Where(r => r.IsSessionCommit).Select(r => r.Subject));
+
+            var move = vm.SwitchScopeCommand.ExecuteAsync(vm.ScopeChoices[1]);
+            PumpUntil(() => move.IsCompleted && vm.Files.Count == 1 && vm.Files[0].DisplayPath == "y.txt");
+            Assert.True(vm.IsCommitPickerOpen);
+            Assert.True(vm.ScopeChoices[1].IsCurrent);
+            Assert.Equal(2, vm.ScopeChoices.Count);   // 移った先でもほかの場所へ戻れる
+        }
+        finally
+        {
+            try
+            {
+                foreach (var file in Directory.EnumerateFiles(other, "*", SearchOption.AllDirectories))
+                    File.SetAttributes(file, FileAttributes.Normal);
+                Directory.Delete(other, recursive: true);
+            }
+            catch { }
+        }
+    });
+
+    [Fact]
     public void 起点が見つからなければ理由を出したまま止まる() => RunSta(() =>
     {
         var vm = CreateViewModel();
