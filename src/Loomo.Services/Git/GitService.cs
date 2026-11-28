@@ -616,6 +616,10 @@ public sealed class GitService
     public Task<IReadOnlyDictionary<string, string>> GetRenameTrailAsync(string relativePath) =>
         _history.GetRenameTrailAsync(relativePath);
 
+    /// <summary>1 コミットが触ったファイル（最初の親との差）。比較の進み具合・中止の札は使わない（コミット帯のホバーで引くので、
+    /// 表示中の比較を止めたり帯の文言を書き換えたりしない、§15.4）。</summary>
+    public Task<GitCompareChanges> GetCommitFilesAsync(string hash) => _history.GetRangeChangesAsync(null, hash);
+
     /// <summary>コミット範囲の変更ファイル一覧（失敗・中止は理由付き）。</summary>
     public Task<GitCompareChanges> GetRangeChangesAsync(string? fromHash, string toHash)
     {

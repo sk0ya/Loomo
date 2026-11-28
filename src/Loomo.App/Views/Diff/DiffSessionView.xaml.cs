@@ -97,7 +97,6 @@ public partial class DiffSessionView : UserControl, IDisposable
             _documentBuildController.ScheduleUnified,
             ScheduleSide);
         DataContextChanged += OnDataContextChanged;
-        PreviewMouseDown += OnPreviewMouseDownOutsideCommitPicker;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
     }
@@ -200,10 +199,6 @@ public partial class DiffSessionView : UserControl, IDisposable
             HighlightChangeFilter();
         if (e.PropertyName == nameof(DiffSessionViewModel.CurrentChangeAnchor) && sender is DiffSessionViewModel vm)
             OnCurrentChangeAnchorChanged(vm.CurrentChangeAnchor);
-        // コミット一覧を開いた・中身が届いた：一覧へ焦点を置く（↑↓・Shift+↑↓ ですぐ選べるように）。
-        if (e.PropertyName is nameof(DiffSessionViewModel.IsCommitPickerOpen) or nameof(DiffSessionViewModel.ScopeCommitCount)
-            && sender is DiffSessionViewModel { IsCommitPickerOpen: true })
-            FocusCommitPickerList();
     }
 
     /// <summary>↑↓ の現在ブロックが変わった：左右並びは枠を描き直す。外れた（-1）ときは統合表示の帯も消す
@@ -250,46 +245,23 @@ public partial class DiffSessionView : UserControl, IDisposable
     }
 
     /// <summary>絞り込み欄の Esc で語を消す（欄にフォーカスがあるときだけ・ペインの Esc は奪わない）。</summary>
-    /// <summary>コミット一覧（§15.4）の中の Esc：閉じて、開いたトグルへ焦点を戻す（キーボードだけで行き来できるように）。</summary>
-    private void OnCommitPickerKeyDown(object sender, KeyEventArgs e)
+    /// <summary>コミット帯（§15.4）の中の Esc：選んだコミットを外して全体へ戻す（帯は出したまま・焦点も帯に残す）。
+    /// 何も選んでいなければ奪わない（ペインの Esc に任せる）。</summary>
+    private void OnCommitStripKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Escape || Vm is not { } vm) return;
-        vm.IsCommitPickerOpen = false;
-        CommitPickerToggle.Focus();
+        if (e.Key != Key.Escape || Vm is not { IsWholeScopeShown: false } vm) return;
+        vm.ShowWholeScopeCommand.Execute(null);
         e.Handled = true;
     }
 
-    /// <summary>コミット一覧を開いたら、選んでいる行（無ければ先頭）へ焦点を置く——↑↓ と Shift+↑↓ ですぐ選べるように。</summary>
-    private void FocusCommitPickerList()
+    /// <summary>点にカーソルが載った：そのコミットが触ったファイルの行に色を付ける。</summary>
+    private void OnCommitDotMouseEnter(object sender, MouseEventArgs e)
     {
-        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
-        {
-            if (Vm?.IsCommitPickerOpen != true || CommitPickerList.Items.Count == 0) return;
-            var index = Math.Max(0, CommitPickerList.SelectedIndex);
-            if (CommitPickerList.ItemContainerGenerator.ContainerFromIndex(index) is ListBoxItem item)
-                item.Focus();
-            else
-                CommitPickerList.Focus();
-        });
+        if (Vm is { } vm && sender is FrameworkElement { DataContext: DiffCommitRow row })
+            _ = vm.PreviewCommitFilesAsync(row);
     }
 
-    /// <summary>コミット一覧の外を押したら閉じる（一覧を開いたトグル自身は、トグルが閉じる）。</summary>
-    private void OnPreviewMouseDownOutsideCommitPicker(object sender, MouseButtonEventArgs e)
-    {
-        if (Vm is not { IsCommitPickerOpen: true } vm || e.OriginalSource is not DependencyObject source) return;
-        if (IsWithin(source, CommitPickerOverlay) || IsWithin(source, CommitPickerToggle)) return;
-        vm.IsCommitPickerOpen = false;
-    }
-
-    private static bool IsWithin(DependencyObject source, DependencyObject container)
-    {
-        for (var current = source; current is not null;
-             current = current is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(current) : LogicalTreeHelper.GetParent(current))
-        {
-            if (ReferenceEquals(current, container)) return true;
-        }
-        return false;
-    }
+    private void OnCommitStripMouseLeave(object sender, MouseEventArgs e) => _ = Vm?.PreviewCommitFilesAsync(null);
 
     private void OnChangeFilterKeyDown(object sender, KeyEventArgs e)
     {

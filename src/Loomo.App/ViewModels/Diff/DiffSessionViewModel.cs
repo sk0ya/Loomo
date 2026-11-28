@@ -678,10 +678,13 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
     {
         get
         {
-            var head = Source == DiffSource.Compare ? $"比較（{_comparisons.Count}件）" : "変更ファイル";
-            head = ActiveChangeFilter is { } term ? $"{head}・「{term}」を含む {Files.Count}/{_unfilteredFileCount}" : head;
+            // 「変更ファイル」とは書かない（一覧そのものが見えているので言うことが無い）。言うことがあるときだけ並べる。
+            var parts = new List<string>(3);
+            if (Source == DiffSource.Compare) parts.Add($"比較（{_comparisons.Count}件）");
+            if (ActiveChangeFilter is { } term) parts.Add($"「{term}」を含む {Files.Count}/{_unfilteredFileCount}");
             // 見た数（§24.107）。見たものが無いうちは何も足さない。
-            return _viewedSummary.Length > 0 ? $"{head}・{_viewedSummary}" : head;
+            if (_viewedSummary.Length > 0) parts.Add(_viewedSummary);
+            return string.Join("・", parts);
         }
     }
 
@@ -1038,6 +1041,8 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
 
         ReplaceFileTree(tree);
         TrackOtherRepositories();
+        EnsureCommitRowsLoaded();
+        OnPropertyChanged(nameof(CommitStripSummary));
         DiffFileItem? reselect = null;
         foreach (var item in items)
         {

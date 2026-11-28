@@ -22,7 +22,7 @@ public sealed class DiffCommitPickerScene : IScene
     private string _start = "";
 
     public string Name => "diff-commit-picker";
-    public string Description => "Diff のコミット一覧（閉じた・開いた・1 つ・範囲・もっと前・コミット無し）";
+    public string Description => "Diff のコミット帯（出した・ホバー・1 つ・範囲・もっと前・コミット無し）";
     public Size Size => new(980, 560);
 
     public FrameworkElement Build()
@@ -65,8 +65,10 @@ public sealed class DiffCommitPickerScene : IScene
     // ハーネスの手順はディスパッチャーの外で呼ばれるので、そのままだと await のあとがスレッドプールで部品に触ってしまう。
     public IEnumerable<SceneStep> Steps(FrameworkElement root) =>
     [
-        new SceneStep("open", () => OnUi(() => _vm!.IsCommitPickerOpen = true)),
-        new SceneStep("one", () => OnUi(() => _vm!.CommitRows.First(r => r.Subject.StartsWith("Diff のコミット一覧")).IsSelected = true)),
+        new SceneStep("strip", () => { }),
+        new SceneStep("hover", () => OnUi(() => _ = _vm!.PreviewCommitFilesAsync(_vm.CommitRows.First(r => r.Subject == "テストを足す")))),
+        new SceneStep("one", () => OnUi(() => { _ = _vm!.PreviewCommitFilesAsync(null); }) ),
+        new SceneStep("one-picked", () => OnUi(() => _vm!.CommitRows.First(r => r.Subject.StartsWith("Diff のコミット一覧")).IsSelected = true)),
         new SceneStep("range", () => OnUi(() =>
         {
             _vm!.CommitRows.First(r => r.IsWorking).IsSelected = true;
@@ -77,7 +79,7 @@ public sealed class DiffCommitPickerScene : IScene
         new SceneStep("no-commits", () => OnUi(() =>
         {
             _ = _vm!.ShowAsync(new DiffOpenTarget.CommitScope(_repo, "HEAD", null, "Claude の変更"));
-            _vm.IsCommitPickerOpen = true;
+            _vm.IsCommitPickerOpen = true;   // 作業中だけなら帯は出ない。見出しの「コミット」で出した状態
         })),
     ];
 

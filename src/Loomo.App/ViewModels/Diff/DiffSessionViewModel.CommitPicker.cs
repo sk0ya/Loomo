@@ -21,6 +21,10 @@ public sealed partial class DiffCommitRow : ObservableObject
     /// <summary>最初の親（範囲の起点に使う）。根のコミットなら null。</summary>
     public string? FirstParent { get; init; }
     public bool IsWorking => Kind == DiffCommitRowKind.Working;
+    /// <summary>範囲に入るコミット（帯で塗りの点にする）。</summary>
+    public bool IsCommitKind => Kind == DiffCommitRowKind.Commit;
+    /// <summary>読み上げの名前（点は文字を持たないので、件名を名乗らせる）。</summary>
+    public string AccessibleName => ToString();
     /// <summary>いまの範囲の外（「もっと前」で足した行）。薄く出す。</summary>
     public bool IsOutsideScope => Kind == DiffCommitRowKind.Earlier;
     public string ToolTipText => IsWorking ? "まだコミットしていない変更（ステージ済みも含む）"
@@ -88,7 +92,6 @@ public sealed partial class DiffSessionViewModel
             return;
         }
         await ShowAsync(choice.Target);
-        IsCommitPickerOpen = true;
     }
 
     [ObservableProperty] private bool _isCommitPickerOpen;
@@ -121,14 +124,76 @@ public sealed partial class DiffSessionViewModel
     /// <summary>一覧を引き直している世代（開き直し・範囲の差し替えで古い読み込みを捨てる）。</summary>
     private int _commitRowsGeneration;
 
+    /// <summary>人が帯を畳んだ（コミットが届いても勝手に出し直さない）。外から別の差分が来ても保つ。</summary>
+    private bool _stripCollapsedByUser;
+    /// <summary>コミットが届いたので帯を出している最中（人が出した・畳んだとは数えない）。</summary>
+    private bool _autoShowingStrip;
+    /// <summary>いまの表示から範囲を決めようとした（決められなかったときに、読み直しのたびに git を呼ばない）。</summary>
+    private bool _scopeDeriveTried;
+
     partial void OnIsCommitPickerOpenChanged(bool value)
     {
-        if (value)
+        if (!_autoShowingStrip)
+            _stripCollapsedByUser = !value;
+        if (value && CommitRows.Count == 0)
             _ = LoadCommitRowsAsync();
     }
 
     [RelayCommand]
     private void CloseCommitPicker() => IsCommitPickerOpen = false;
+
+    /// <summary>
+    /// コミット帯（§15.4）は差分の上に出しっぱなしにする：一覧が組み上がるたびに呼ばれ、範囲がまだ無ければいまの表示から決めて
+    /// コミットを読む（一度試したら、外から別の差分が来るまで試し直さない）。
+    /// </summary>
+    private void EnsureCommitRowsLoaded()
+    {
+        if (Source != DiffSource.Git || _scope is not null || _scopeDeriveTried) return;
+        _scopeDeriveTried = true;
+        _ = LoadCommitRowsAsync();
+    }
+
+    /// <summary>帯の右の一言：いま見ている範囲と、その中のファイルの数。</summary>
+    public string CommitStripSummary
+    {
+        get
+        {
+            if (CommitRows.Count == 0) return "";
+            var head = IsWholeScopeShown
+                ? (ScopeCommitCount is > 0 and var n ? $"全体（{n} コミット{(CommitRows.Any(r => r.IsWorking) ? "＋作業中" : "")}）" : "作業中の変更")
+                : GitTargetLabel;
+            return Files.Count > 0 ? $"{head} · {Files.Count} ファイル" : head;
+        }
+    }
+
+    private readonly Dictionary<string, IReadOnlySet<string>> _commitFilesCache = new(StringComparer.OrdinalIgnoreCase);
+    private DiffCommitRow? _hoveredCommit;
+
+    /// <summary>
+    /// 帯の点にカーソルが載った：そのコミットが触ったファイルの行に色を付ける（絞り込みはしない）。null で消す。
+    /// 作業中の行なら作業ツリーの項目。触ったファイルは 1 コミットにつき 1 回だけ引いて覚える。
+    /// </summary>
+    internal async Task PreviewCommitFilesAsync(DiffCommitRow? row)
+    {
+        _hoveredCommit = row;
+        IReadOnlySet<string>? touched = null;
+        if (row is { IsWorking: true })
+            touched = Files.Where(f => f.Entry is not null).Select(f => f.FullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        else if (row is { Hash: { } hash } && _scope is { } scope)
+        {
+            if (!_commitFilesCache.TryGetValue(hash, out touched))
+            {
+                var changes = await _git.ForRepository(scope.Root).GetCommitFilesAsync(hash);
+                touched = changes.Files
+                    .Select(f => System.IO.Path.GetFullPath(System.IO.Path.Combine(scope.Root, f.Path)))
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                _commitFilesCache[hash] = touched;
+            }
+            if (!ReferenceEquals(_hoveredCommit, row)) return;   // 待つ間に別の点へ移った
+        }
+        foreach (var leaf in DiffFileTreeNode.Leaves(FileTree))
+            leaf.IsTouchedByHoveredCommit = touched is not null && touched.Contains(System.IO.Path.GetFullPath(leaf.File!.FullPath));
+    }
 
     /// <summary>外から別の差分が来た：範囲を捨てる（一覧は次に開いたとき、いまの表示から作り直す）。</summary>
     private void ResetCommitScope()
@@ -144,7 +209,10 @@ public sealed partial class DiffSessionViewModel
         IsWholeScopeShown = true;
         CommitPickerCaption = "";
         CommitPickerMessage = "";
-        IsCommitPickerOpen = false;
+        _scopeDeriveTried = false;
+        _commitFilesCache.Clear();
+        _hoveredCommit = null;
+        OnPropertyChanged(nameof(CommitStripSummary));
     }
 
     /// <summary>札・<c>show_diff</c> から：範囲を決めて全体を出す。起点が解決できなければ理由を出したまま止める。</summary>
@@ -228,6 +296,7 @@ public sealed partial class DiffSessionViewModel
         foreach (var row in rows.Where(r => r.IsCommit))
             AddCommitRow(ToRow(row, DiffCommitRowKind.Earlier, scope.SessionCommits));
         CommitPickerMessage = "";   // 「この範囲にコミットはありません」は前を足したら役目を終える
+        OnPropertyChanged(nameof(CommitStripSummary));
     }
 
     /// <summary>一覧を開いた・範囲が決まった：範囲のコミットを引き直す。範囲がまだなければいまの表示から決める。</summary>
@@ -261,6 +330,14 @@ public sealed partial class DiffSessionViewModel
         CommitPickerMessage = ScopeCommitCount == 0
             ? "この範囲にコミットはありません。「もっと前」で前のコミットから選べます。"
             : "";
+        // コミットがあれば帯を出す（人が畳んでいたら出さない）。作業中の変更だけなら、場所を取らないよう出さない。
+        if (ScopeCommitCount > 0 && !_stripCollapsedByUser && !IsCommitPickerOpen)
+        {
+            _autoShowingStrip = true;
+            try { IsCommitPickerOpen = true; }
+            finally { _autoShowingStrip = false; }
+        }
+        OnPropertyChanged(nameof(CommitStripSummary));
     }
 
     /// <summary>いまの表示から範囲を決める（一覧を開いたときに、札・<c>show_diff</c> 以外の開き方で）。</summary>
@@ -419,6 +496,7 @@ public sealed partial class DiffSessionViewModel
         }
         OnPropertyChanged(nameof(CanOpenCommitInGit));
         UpdateCanDiscard();
+        OnPropertyChanged(nameof(CommitStripSummary));   // 読み込みを待たずに、選んだ範囲を帯の右へ
         if (!IsGitMode)
             IsGitMode = true;
         else

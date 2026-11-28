@@ -85,23 +85,50 @@ public sealed class DiffCommitPickerTests : IDisposable
     });
 
     [Fact]
-    public void 外から別の差分を開くと範囲を捨て_一覧は今の表示から作り直す() => RunSta(() =>
+    public void 外から別の差分を開くと範囲を捨て_帯は今の表示から作り直す() => RunSta(() =>
     {
         var vm = CreateViewModel();
         var show = vm.ShowAsync(new DiffOpenTarget.CommitScope(_repo, _start, null, "Claude の変更"));
         PumpUntil(() => show.IsCompleted && vm.ScopeCommitCount == 3);
-        vm.IsCommitPickerOpen = true;
+        Assert.True(vm.IsCommitPickerOpen);   // コミットがあれば帯は出ている
+
+        // 開き直さなくても、いま見ている 1 コミットが範囲になって帯に並ぶ。
+        var head = Git("rev-parse", "HEAD").Trim();
+        var other = vm.ShowAsync(new DiffOpenTarget.CommitRange(null, head, "d"));
+        PumpUntil(() => other.IsCompleted && vm.Files.Count == 1 && vm.ScopeCommitCount == 1);
+        Assert.Equal("d を足す", Assert.Single(vm.CommitRows).Subject);
+        Assert.True(vm.IsCommitPickerOpen);
+    });
+
+    [Fact]
+    public void 人が畳んだ帯は_コミットが届いても出し直さない() => RunSta(() =>
+    {
+        var vm = CreateViewModel();
+        var show = vm.ShowAsync(new DiffOpenTarget.CommitScope(_repo, _start, null, "Claude の変更"));
+        PumpUntil(() => show.IsCompleted && vm.ScopeCommitCount == 3 && vm.IsCommitPickerOpen);
+        vm.IsCommitPickerOpen = false;
 
         var head = Git("rev-parse", "HEAD").Trim();
         var other = vm.ShowAsync(new DiffOpenTarget.CommitRange(null, head, "d"));
-        PumpUntil(() => other.IsCompleted && vm.Files.Count == 1);
+        PumpUntil(() => other.IsCompleted && vm.ScopeCommitCount == 1);
         Assert.False(vm.IsCommitPickerOpen);
-        Assert.Null(vm.ScopeCommitCount);
+    });
 
-        // 開き直すと、いま見ている 1 コミットが範囲になる。
-        vm.IsCommitPickerOpen = true;
-        PumpUntil(() => vm.ScopeCommitCount == 1);
-        Assert.Equal("d を足す", Assert.Single(vm.CommitRows).Subject);
+    [Fact]
+    public void 点にカーソルを載せると_そのコミットが触ったファイルの行に印が付く() => RunSta(() =>
+    {
+        var vm = CreateViewModel();
+        var show = vm.ShowAsync(new DiffOpenTarget.CommitScope(_repo, _start, null, "Claude の変更"));
+        PumpUntil(() => show.IsCompleted && vm.ScopeCommitCount == 3 && vm.Files.Count == 4);
+
+        var preview = vm.PreviewCommitFilesAsync(vm.CommitRows.Single(r => r.Subject == "c を足す"));
+        PumpUntil(() => preview.IsCompleted);
+        Assert.Equal(["c.txt"], DiffFileTreeNode.Leaves(vm.FileTree).Where(n => n.IsTouchedByHoveredCommit).Select(n => n.File!.DisplayPath));
+        Assert.Equal(4, vm.Files.Count);   // 絞り込みはしない
+
+        var clear = vm.PreviewCommitFilesAsync(null);
+        PumpUntil(() => clear.IsCompleted);
+        Assert.DoesNotContain(DiffFileTreeNode.Leaves(vm.FileTree), n => n.IsTouchedByHoveredCommit);
     });
 
     [Fact]

@@ -47,6 +47,15 @@ public sealed class DiffFileTreeNode : ObservableObject
         set => SetProperty(ref _isExpanded, value);
     }
 
+    private bool _isTouchedByHoveredCommit;
+
+    /// <summary>コミット帯（§15.4）でカーソルを載せているコミットが、このファイルを触ったか（行に色を付けるだけ・絞り込みはしない）。</summary>
+    public bool IsTouchedByHoveredCommit
+    {
+        get => _isTouchedByHoveredCommit;
+        set => SetProperty(ref _isTouchedByHoveredCommit, value);
+    }
+
     private DiffViewedState _viewedState;
 
     /// <summary>このファイルをもう読んだか（§24.107）。VM が一覧を組むたび・読み直すたびにパッチの指紋で決め直す。</summary>
