@@ -12,6 +12,8 @@ public class TrailLogicTests
     [InlineData("restore --staged file.cs", "unstage", "アンステージ")]
     [InlineData("switch -c feature", "branch-create", "ブランチ作成: feature")]
     [InlineData("merge --abort", "merge", "マージ中止")]
+    [InlineData("--literal-pathspecs restore --staged a[1].txt", "unstage", "アンステージ")]
+    [InlineData("--literal-pathspecs clean -fd -- u[1].txt", "discard", "変更を破棄")]
     public void Git_operations_are_classified(string command, string key, string label)
         => Assert.Equal((key, label), TrailLogic.DescribeGitOperation(command));
 

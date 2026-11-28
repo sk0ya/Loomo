@@ -55,7 +55,7 @@ public sealed class GitHistoryService
         if (string.IsNullOrWhiteSpace(relativePath))
             return new Dictionary<string, string>();
         var result = await _runner
-            .RunAsync("log", "--follow", "--format=%H", "--name-status", "--", relativePath)
+            .RunAsync(GitCompareArgs.LiteralPathspecs, "log", "--follow", "--format=%H", "--name-status", "--", relativePath)
             .ConfigureAwait(false);
         return result.Success
             ? GitRenameTrail.Parse(result.Output, relativePath)
@@ -199,7 +199,7 @@ public sealed class GitHistoryService
         bool ignoreWhitespace = false)
     {
         var unified = $"--unified={contextLines}";
-        var args = new List<string>();
+        var args = new List<string> { GitCompareArgs.LiteralPathspecs };
         if (fromHash is null)
             args.AddRange(new[]
                 { "diff-tree", "--root", "-p", unified, "-m", "--first-parent", "--no-commit-id", toHash });

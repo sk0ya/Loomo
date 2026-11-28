@@ -159,7 +159,10 @@ public static class TrailLogic
 
     public static (string Key, string Label) DescribeGitOperation(string command)
     {
-        var parts = command.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        // サブコマンドの前の大域オプション（--literal-pathspecs など）は読み飛ばす。
+        var parts = command.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .SkipWhile(part => part.StartsWith("--", StringComparison.Ordinal))
+            .ToArray();
         if (parts.Length == 0)
             return ("", "");
         var sub = parts[0];

@@ -114,10 +114,11 @@ public static class ClaudeWorkScopeResolver
             return new Located(found.Root, found.IsWorktree, null);
         var relative = Path.GetRelativePath(found.Root, gone).Replace('\\', '/');
         var repository = git.For(found.Root);
-        var inHead = await repository.RunAsync("ls-tree", "--name-only", "HEAD", "--", relative).ConfigureAwait(false);
+        // パスはそのまま読ませる（glob にすると、消えた a[1] を a1 があるせいで「まだある」と取り違える）。
+        var inHead = await repository.RunAsync(GitCompareArgs.LiteralPathspecs, "ls-tree", "--name-only", "HEAD", "--", relative).ConfigureAwait(false);
         if (inHead.Success && inHead.Output.Trim().Length > 0)
             return new Located(found.Root, found.IsWorktree, null);
-        var inIndex = await repository.RunAsync("ls-files", "--", relative).ConfigureAwait(false);
+        var inIndex = await repository.RunAsync(GitCompareArgs.LiteralPathspecs, "ls-files", "--", relative).ConfigureAwait(false);
         return inIndex.Success && inIndex.Output.Trim().Length > 0
             ? new Located(found.Root, found.IsWorktree, null)
             : new Located(null, false, gone);

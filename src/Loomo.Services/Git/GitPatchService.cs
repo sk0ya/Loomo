@@ -120,11 +120,12 @@ public sealed class GitPatchService
                 read = await RunAsync(root, env, "read-tree", "--empty").ConfigureAwait(false);
             if (!read.Success)
                 return read;
-            var add = await RunAsync(root, env, ["add", "-A", "--", .. paths]).ConfigureAwait(false);
+            // パスはそのまま読ませる（glob にすると a[1].txt を選んで a1.txt まで運ぶ）。
+            var add = await RunAsync(root, env, [GitCompareArgs.LiteralPathspecs, "add", "-A", "--", .. paths]).ConfigureAwait(false);
             if (!add.Success)
                 return add;
             return await RunAsync(root, env,
-                ["diff", "--cached", "--binary", "--no-color", "--no-ext-diff", "--no-textconv",
+                [GitCompareArgs.LiteralPathspecs, "diff", "--cached", "--binary", "--no-color", "--no-ext-diff", "--no-textconv",
                  $"--output={outputPath}", "--", .. paths]).ConfigureAwait(false);
         }
         finally
@@ -181,7 +182,7 @@ public sealed class GitPatchService
             return check;
         if (indexedPaths.Count > 0)
         {
-            var reset = await _runner.RunAsync(["reset", "-q", "--", .. indexedPaths]).ConfigureAwait(false);
+            var reset = await _runner.RunAsync([GitCompareArgs.LiteralPathspecs, "reset", "-q", "--", .. indexedPaths]).ConfigureAwait(false);
             if (!reset.Success)
                 return reset;
         }

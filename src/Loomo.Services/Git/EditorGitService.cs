@@ -119,7 +119,7 @@ public sealed class EditorGitService : IEditorGitService
         if (FileFolder(filePath) is not { } folder || RepositoryRoot(folder) is null)
             return "(no file or not a git repository)";
         // --follow：改名で履歴が切れると、blame が指すコミットが一覧に無くなる。
-        var args = new List<string> { "log", "--oneline", "--follow" };
+        var args = new List<string> { GitCompareArgs.LiteralPathspecs, "log", "--oneline", "--follow" };
         if (count is > 0)
             args.Add($"-{count}");
         args.Add("--");

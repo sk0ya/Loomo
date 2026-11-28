@@ -214,7 +214,8 @@ public sealed class GitRebaseService
 
         var pathArgs = new List<string> { "--" };
         pathArgs.AddRange(selected);
-        var dirty = await _runner.RunAsync(["status", "--porcelain", .. pathArgs]).ConfigureAwait(false);
+        // パスはそのまま読ませる（glob にすると a[1].txt を選んで a1.txt までコミットから外す）。
+        var dirty = await _runner.RunAsync([GitCompareArgs.LiteralPathspecs, "status", "--porcelain", .. pathArgs]).ConfigureAwait(false);
         if (!dirty.Success) return dirty;
         if (!string.IsNullOrWhiteSpace(dirty.Output))
             return new GitCommandResult(-1, "",
@@ -225,7 +226,7 @@ public sealed class GitRebaseService
         {
             // パッチは git に直接ファイルへ書かせる——標準出力を文字列で受けると UTF-8 以外の本文が化ける。
             var diff = await _runner.RunAsync(
-                ["diff-tree", "-p", "--binary", "--no-commit-id", "--root", $"--output={patchFile}", target, .. pathArgs])
+                [GitCompareArgs.LiteralPathspecs, "diff-tree", "-p", "--binary", "--no-commit-id", "--root", $"--output={patchFile}", target, .. pathArgs])
                 .ConfigureAwait(false);
             if (!diff.Success) return diff;
 

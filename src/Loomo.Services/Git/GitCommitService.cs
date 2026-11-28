@@ -7,9 +7,13 @@ using System.Threading.Tasks;
 
 namespace sk0ya.Loomo.Services;
 
-/// <summary>リポジトリ初期化、ステージ、変更破棄、コミットを行う。</summary>
+/// <summary>リポジトリ初期化、ステージ、変更破棄、コミットを行う。
+/// パスを渡す操作には必ず <see cref="Literal"/> を付ける——付けないと git はパスを glob としても読み、
+/// <c>a[1].txt</c> の破棄が <c>a1.txt</c> の変更まで捨てる（未追跡なら <c>clean</c> が消す）。</summary>
 public sealed class GitCommitService
 {
+    private const string Literal = GitCompareArgs.LiteralPathspecs;
+
     private readonly GitRootState _rootState;
     private readonly GitCommandRunner _runner;
     private readonly GitMutationExecutor _mutations;
@@ -25,12 +29,12 @@ public sealed class GitCommitService
     public Task<GitCommandResult> InitializeAsync() => _mutations.ExecuteAsync("init");
 
     public Task<GitCommandResult> StageAsync(string path) =>
-        _mutations.ExecuteAsync("add", "-A", "--", path);
+        _mutations.ExecuteAsync(Literal, "add", "-A", "--", path);
 
     public Task<GitCommandResult> StageAllAsync() => _mutations.ExecuteAsync("add", "-A");
 
     public Task<GitCommandResult> UnstageAsync(string path) =>
-        _mutations.ExecuteAsync("restore", "--staged", "--", path);
+        _mutations.ExecuteAsync(Literal, "restore", "--staged", "--", path);
 
     public Task<GitCommandResult> UnstageAllAsync() =>
         _mutations.ExecuteAsync("restore", "--staged", "--", ".");
@@ -38,17 +42,17 @@ public sealed class GitCommitService
     public Task<GitCommandResult> StageAsync(IReadOnlyCollection<string> paths) =>
         paths.Count == 0
             ? Task.FromResult(new GitCommandResult(0, "", ""))
-            : _mutations.ExecuteAsync(new[] { "add", "-A", "--" }.Concat(paths).ToArray());
+            : _mutations.ExecuteAsync(new[] { Literal, "add", "-A", "--" }.Concat(paths).ToArray());
 
     public Task<GitCommandResult> UnstageAsync(IReadOnlyCollection<string> paths) =>
         paths.Count == 0
             ? Task.FromResult(new GitCommandResult(0, "", ""))
-            : _mutations.ExecuteAsync(new[] { "restore", "--staged", "--" }.Concat(paths).ToArray());
+            : _mutations.ExecuteAsync(new[] { Literal, "restore", "--staged", "--" }.Concat(paths).ToArray());
 
     public Task<GitCommandResult> DiscardAsync(GitChangeEntry entry) =>
         entry.IsUntracked
-            ? _mutations.ExecuteAsync("clean", "-fd", "--", entry.Path)
-            : _mutations.ExecuteAsync("restore", "--", entry.Path);
+            ? _mutations.ExecuteAsync(Literal, "clean", "-fd", "--", entry.Path)
+            : _mutations.ExecuteAsync(Literal, "restore", "--", entry.Path);
 
     public async Task<GitCommandResult> DiscardAsync(IReadOnlyCollection<GitChangeEntry> entries)
     {
@@ -57,10 +61,10 @@ public sealed class GitCommitService
         GitCommandResult? last = null;
         if (untracked.Length > 0)
             last = await _mutations.ExecuteAsync(
-                new[] { "clean", "-fd", "--" }.Concat(untracked).ToArray()).ConfigureAwait(false);
+                new[] { Literal, "clean", "-fd", "--" }.Concat(untracked).ToArray()).ConfigureAwait(false);
         if (tracked.Length > 0 && (last is null || last.Success))
             last = await _mutations.ExecuteAsync(
-                new[] { "restore", "--" }.Concat(tracked).ToArray()).ConfigureAwait(false);
+                new[] { Literal, "restore", "--" }.Concat(tracked).ToArray()).ConfigureAwait(false);
         return last ?? new GitCommandResult(0, "", "");
     }
 

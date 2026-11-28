@@ -27,7 +27,7 @@ public sealed class GitSubmoduleService
     public Task<GitCommandResult> InitializeAsync(string? path = null) =>
         string.IsNullOrEmpty(path)
             ? _mutations.ExecuteAsync("submodule", "init")
-            : _mutations.ExecuteAsync("submodule", "init", "--", path);
+            : _mutations.ExecuteAsync(GitCompareArgs.LiteralPathspecs, "submodule", "init", "--", path);
 
     public Task<GitCommandResult> UpdateAsync(
         string? path = null, bool initialize = true, bool recursive = true)
@@ -37,6 +37,7 @@ public sealed class GitSubmoduleService
         if (recursive) args.Add("--recursive");
         if (!string.IsNullOrEmpty(path))
         {
+            args.Insert(0, GitCompareArgs.LiteralPathspecs);
             args.Add("--");
             args.Add(path);
         }
