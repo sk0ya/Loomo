@@ -35,6 +35,10 @@ public partial class DetachedPaneWindow : Window
         _manager = manager;
         InitializeComponent();
         ContentHost.Margin = ContentInsetForResizeBorder(WindowChrome.GetWindowChrome(this));
+        SetResourceReference(FrameActiveBrushProperty, "Accent");
+        SetResourceReference(FrameInactiveBrushProperty, "Border");
+        Activated += (_, _) => ApplyFrameColor();
+        Deactivated += (_, _) => ApplyFrameColor();
         TabStripItems.ItemsSource = _items;
         TabOverflowList.ItemsSource = _items;
         Closed += OnWindowClosed;
@@ -184,7 +188,40 @@ public partial class DetachedPaneWindow : Window
         base.OnSourceInitialized(e);
         if (PresentationSource.FromVisual(this) is HwndSource source)
             source.AddHook(WndProc);
+        ApplyFrameColor();
     }
+
+    // ===== 本体の上に重ねたときの境界（縁の色） =====
+    // 自前のタイトルバーで本体と同じ色なので、重なると境目が消える。DWM の影と縁（GlassFrameThickness）を戻したうえで、
+    // Win11 では縁をテーマの色に塗る：前面のときは Accent・裏のときは Border。Win10 では属性が無視され、影だけが付く。
+
+    private static readonly DependencyProperty FrameActiveBrushProperty = DependencyProperty.Register(
+        nameof(FrameActiveBrushProperty), typeof(Brush), typeof(DetachedPaneWindow),
+        new PropertyMetadata(null, (d, _) => ((DetachedPaneWindow)d).ApplyFrameColor()));
+
+    private static readonly DependencyProperty FrameInactiveBrushProperty = DependencyProperty.Register(
+        nameof(FrameInactiveBrushProperty), typeof(Brush), typeof(DetachedPaneWindow),
+        new PropertyMetadata(null, (d, _) => ((DetachedPaneWindow)d).ApplyFrameColor()));
+
+    private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+    private const int DWMWA_BORDER_COLOR = 34;
+    private const int DWMWCP_ROUND = 2;
+
+    private void ApplyFrameColor()
+    {
+        var handle = new WindowInteropHelper(this).Handle;
+        if (handle == IntPtr.Zero) return;
+        var corner = DWMWCP_ROUND;
+        DwmSetWindowAttribute(handle, DWMWA_WINDOW_CORNER_PREFERENCE, ref corner, sizeof(int));
+        var brush = (IsActive ? GetValue(FrameActiveBrushProperty) : GetValue(FrameInactiveBrushProperty)) as SolidColorBrush;
+        if (brush is null) return;
+        var c = brush.Color;
+        var colorref = c.R | (c.G << 8) | (c.B << 16);   // COLORREF = 0x00BBGGRR
+        DwmSetWindowAttribute(handle, DWMWA_BORDER_COLOR, ref colorref, sizeof(int));
+    }
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {

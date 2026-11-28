@@ -10,7 +10,7 @@
 
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="34" ResizeBorderThickness="6"
-                      CornerRadius="0" GlassFrameThickness="0"
+                      CornerRadius="0" GlassFrameThickness="0,0,0,1"
                       UseAeroCaptionButtons="False" />
     </WindowChrome.WindowChrome>
 
