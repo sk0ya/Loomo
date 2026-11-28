@@ -105,14 +105,21 @@ namespace LoomoUi
         public static void Foreground(IntPtr h, int pid)
         {
             if (IsIconic(h)) ShowWindow(h, 9 /* SW_RESTORE */);
-            var fg = GetForegroundWindow();
-            int dummy;
-            var fgThread = GetWindowThreadProcessId(fg, out dummy);
-            var me = GetCurrentThreadId();
-            AttachThreadInput(me, fgThread, true);
-            SetForegroundWindow(h);
-            AttachThreadInput(me, fgThread, false);
-            Thread.Sleep(150);
+            // 裏のプロセスからの SetForegroundWindow は 1 回目で通らないことがある（2026-11-28 実測）。Windows は最後に入力を
+            // 送ったプロセスにだけ前面化を許すので、やり直す前に動かないマウス移動を 1 つ送る（ALT を押す手は焦点を壊すので使わない）。
+            for (var attempt = 0; attempt < 4; attempt++)
+            {
+                var fg = GetForegroundWindow();
+                int fgPid;
+                var fgThread = GetWindowThreadProcessId(fg, out fgPid);
+                if (attempt > 0 && fgPid == pid) break;
+                if (attempt > 0) Send(MouseInput(0x0001 /* MOVE 0,0 */));
+                var me = GetCurrentThreadId();
+                AttachThreadInput(me, fgThread, true);
+                SetForegroundWindow(h);
+                AttachThreadInput(me, fgThread, false);
+                Thread.Sleep(150);
+            }
             EnsureForeground(pid);
         }
 
@@ -169,13 +176,38 @@ namespace LoomoUi
             Thread.Sleep(60);
         }
 
+        // WPF は Unicode 注入（VK_PACKET）の文字コードを仮想キーとしても読み、U+0070「p」は VK_F1（既定の Help ジェスチャ）になって
+        // 文字ごと消える（ターミナルでも素の TextBox でも。2026-11-28 実測・他の ASCII と「ば」U+3070 等は届く）。
+        // 「p」だけ本物の P キーで打つ。IME が開いていると変換に吸われるので、その 1 打のあいだ閉じて戻す。
         public static void Text(string s)
         {
             foreach (var ch in s)
             {
-                Send(Key(0, ch, 4 /* UNICODE */), Key(0, ch, 4 | 2));
+                if (ch == 'p') TypeRealP();
+                else Send(Key(0, ch, 4 /* UNICODE */), Key(0, ch, 4 | 2));
                 Thread.Sleep(10);
             }
+        }
+
+        [DllImport("imm32.dll")] static extern IntPtr ImmGetDefaultIMEWnd(IntPtr hWnd);
+        [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+        [DllImport("user32.dll")] static extern short GetKeyState(int vk);
+        [StructLayout(LayoutKind.Sequential)] struct GUITHREADINFO { public int cbSize, flags; public IntPtr hwndActive, hwndFocus, hwndCapture, hwndMenuOwner, hwndMoveSize, hwndCaret; public RECT rcCaret; }
+        [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread, ref GUITHREADINFO info);
+
+        static void TypeRealP()
+        {
+            const uint WM_IME_CONTROL = 0x283;
+            var fg = GetForegroundWindow();
+            int dummy;
+            var info = new GUITHREADINFO { cbSize = Marshal.SizeOf(typeof(GUITHREADINFO)) };
+            var target = GetGUIThreadInfo(GetWindowThreadProcessId(fg, out dummy), ref info) && info.hwndFocus != IntPtr.Zero ? info.hwndFocus : fg;
+            var ime = ImmGetDefaultIMEWnd(target);
+            var wasOpen = ime != IntPtr.Zero && SendMessage(ime, WM_IME_CONTROL, new IntPtr(5) /* IMC_GETOPENSTATUS */, IntPtr.Zero) != IntPtr.Zero;
+            if (wasOpen) { SendMessage(ime, WM_IME_CONTROL, new IntPtr(6) /* IMC_SETOPENSTATUS */, IntPtr.Zero); Thread.Sleep(30); }
+            var caps = (GetKeyState(0x14 /* VK_CAPITAL */) & 1) != 0;
+            Chord(caps ? new ushort[] { 0x10 } : new ushort[0], 0x50 /* 'P' */);
+            if (wasOpen) { Thread.Sleep(30); SendMessage(ime, WM_IME_CONTROL, new IntPtr(6), new IntPtr(1)); }
         }
     }
 }
