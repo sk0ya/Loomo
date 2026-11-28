@@ -2313,129 +2313,53 @@
                         <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
                                 Content="—" FontSize="{DynamicResource Fs13}" ToolTip="このペインを隠す"
                                 Tag="Diff" Click="OnHidePane" />
-                        <!-- 操作は右寄せ、表示の切り替えは左寄せ。操作は塗らないゴーストボタンにし、
-                             アクセント色はセグメントの「いま選ばれているもの」だけに使う（青い塗りボタンが
-                             横一列に並んで、どれが表示切替でどれが操作か・どれが危険かが読めなかった）。
-                             ペインが狭いときは左の切り替えより先にこちらが場所を取る（先に Dock するため）。 -->
+                        <!-- ペイン全体に効くもの（見ているもの：残った比較・コミット範囲の札・戻る・比較の入れ替え／再比較／閉じる）はここ。
+                             読み方の切り替え（左右・統合…）とファイルへの操作は Diff の中、差分本文の列の真上に置く（§15.4）。 -->
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,4,0">
-                            <!-- Git の差分を見ている間も比較が残っていれば、そこへ戻る口。Git／比較の切り替えは置かない
-                                 （見せるものは開いた側が決める）ので、これが無いと積んだ比較に手が届かなくなる。
-                                 出入りするので右寄せの群に置く（左だと後ろの表示切り替えがズレる）。 -->
-                            <Button Style="{StaticResource PaneHeaderGhostButton}" Content="{Binding DiffSession.StockedComparisonsLabel}"
-                                    ToolTip="残っている比較（「Diff へ送る」で作ったもの）の一覧へ戻る"
-                                    Command="{Binding DiffSession.ShowStockedComparisonsCommand}"
-                                    Visibility="{Binding DiffSession.HasStockedComparisons, Converter={StaticResource BoolToVis}}" />
-                            <!-- Git セッションから連携されたコミット範囲の札：本体を押すと Git 一覧でそのコミットを選び、
-                                 × で解除して作業ツリー差分へ戻る（見ている対象とそれに効く操作を一つの枠に）。 -->
-                            <Border Style="{StaticResource PaneHeaderContextChip}"
-                                    Visibility="{Binding DiffSession.GitTargetLabel, Converter={StaticResource NonEmptyToVis}}">
-                                <StackPanel Orientation="Horizontal">
-                                    <Button Style="{StaticResource PaneHeaderChipButton}" Content="{Binding DiffSession.GitTargetLabel}"
-                                            Tag="{StaticResource DiffIcon.Commits}"
-                                            ToolTip="このコミットを Git のコミット一覧で選択"
-                                            Command="{Binding DiffSession.OpenCommitInGitCommand}"
-                                            IsEnabled="{Binding DiffSession.CanOpenCommitInGit}" />
-                                    <Button Style="{StaticResource PaneHeaderChipButton}" Tag="{StaticResource DiffIcon.Close}"
-                                            ToolTip="コミット範囲の表示を解除して作業ツリー差分へ戻る"
-                                            Command="{Binding DiffSession.ClearGitTargetCommand}" />
-                                </StackPanel>
-                            </Border>
-                            <!-- × で外した直前のコミットへ戻る口。いま見ているもの（枠付きの札）と区別するため枠なしで出す。 -->
-                            <Button Style="{StaticResource PaneHeaderGhostButton}" Content="{Binding DiffSession.ReturnableGitTargetLabel}"
-                                    Tag="{StaticResource DiffIcon.Back}" Foreground="{DynamicResource FgDim}"
-                                    ToolTip="作業ツリーへ戻る前に見ていたコミットの差分へ戻る"
-                                    Command="{Binding DiffSession.ReturnToGitTargetCommand}"
-                                    Visibility="{Binding DiffSession.CanReturnToGitTarget, Converter={StaticResource BoolToVis}}" />
-                            <!-- アドホック比較中だけの操作。どちらを「元」と見るかはその場で決まるので入替を近くに置く。 -->
-                            <Button Style="{StaticResource PaneHeaderGhostButton}" Tag="{StaticResource DiffIcon.Swap}"
-                                    ToolTip="比較の左右を入れ替える"
-                                    Command="{Binding DiffSession.SwapComparisonCommand}"
-                                    Visibility="{Binding DiffSession.IsCompareMode, Converter={StaticResource BoolToVis}}" />
-                            <Button Style="{StaticResource PaneHeaderGhostButton}" Content="再比較"
-                                    Tag="{StaticResource DiffIcon.Clipboard}"
-                                    ToolTip="右側を今のクリップボードの内容に差し替えて比較し直す"
-                                    Command="{Binding DiffSession.RecompareWithClipboardCommand}"
-                                    Visibility="{Binding DiffSession.IsCompareMode, Converter={StaticResource BoolToVis}}" />
-                            <!-- 比較はストックされ閉じるまで残る（次の比較を作っても消えない）ので、片づける口をここに置く。 -->
-                            <Button Style="{StaticResource PaneHeaderGhostButton}" Content="比較を閉じる"
-                                    Tag="{StaticResource DiffIcon.Close}"
-                                    ToolTip="今見ている比較を閉じる（ほかの比較は残る）"
-                                    Command="{Binding DiffSession.CloseComparisonCommand}"
-                                    Visibility="{Binding DiffSession.IsCompareMode, Converter={StaticResource BoolToVis}}" />
-                            <Border Style="{StaticResource PaneHeaderSeparator}" />
-                            <Button Style="{StaticResource PaneHeaderGhostButton}" Content="エディタで開く"
-                                    Tag="{StaticResource DiffIcon.OpenInEditor}"
-                                    ToolTip="いま選んでいるファイルを（現在の内容で）エディタで開く"
-                                    Command="{Binding DiffSession.OpenInEditorCommand}" />
-                            <!-- 取り返しのつかない操作は区切って最後に置き、触れたときだけ赤くする。 -->
-                            <StackPanel Orientation="Horizontal"
-                                        Visibility="{Binding DiffSession.CanDiscardSelected, Converter={StaticResource BoolToVis}}">
-                                <Border Style="{StaticResource PaneHeaderSeparator}" />
-                                <Button Style="{StaticResource PaneHeaderDangerButton}" Content="変更を破棄"
-                                        Tag="{StaticResource DiffIcon.Discard}"
-                                        ToolTip="選択中ファイルの作業ツリーの変更を破棄する（未追跡なら削除）"
-                                        Command="{Binding DiffSession.DiscardCommand}" />
-                            </StackPanel>
+                        <!-- Git の差分を見ている間も比較が残っていれば、そこへ戻る口。Git／比較の切り替えは置かない
+                             （見せるものは開いた側が決める）ので、これが無いと積んだ比較に手が届かなくなる。
+                             出入りするので右寄せの群に置く（左だと後ろの表示切り替えがズレる）。 -->
+                        <Button Style="{StaticResource PaneHeaderGhostButton}" Content="{Binding DiffSession.StockedComparisonsLabel}"
+                                ToolTip="残っている比較（「Diff へ送る」で作ったもの）の一覧へ戻る"
+                                Command="{Binding DiffSession.ShowStockedComparisonsCommand}"
+                                Visibility="{Binding DiffSession.HasStockedComparisons, Converter={StaticResource BoolToVis}}" />
+                        <!-- Git セッションから連携されたコミット範囲の札：本体を押すと Git 一覧でそのコミットを選び、
+                             × で解除して作業ツリー差分へ戻る（見ている対象とそれに効く操作を一つの枠に）。
+                             解除したら「← コミット …」で直前のコミットへ戻れる。 -->
+                        <Border Style="{StaticResource PaneHeaderContextChip}"
+                                Visibility="{Binding DiffSession.GitTargetLabel, Converter={StaticResource NonEmptyToVis}}">
+                            <StackPanel Orientation="Horizontal">
+                                <Button Style="{StaticResource PaneHeaderChipButton}" Content="{Binding DiffSession.GitTargetLabel}"
+                                        Tag="{StaticResource DiffIcon.Commits}"
+                                        ToolTip="このコミットを Git のコミット一覧で選択"
+                                        Command="{Binding DiffSession.OpenCommitInGitCommand}"
+                                        IsEnabled="{Binding DiffSession.CanOpenCommitInGit}" />
+                                <Button Style="{StaticResource PaneHeaderChipButton}" Tag="{StaticResource DiffIcon.Close}"
+                                        ToolTip="コミット範囲の表示を解除して作業ツリー差分へ戻る"
+                                        Command="{Binding DiffSession.ClearGitTargetCommand}" />
                         </StackPanel>
-                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                            <!-- 何を見せるか（Git／比較・比較基準）はここでは選ばない。差分を開いた側（Git パネル・
-                                 コミット一覧・「Diff へ送る」）で中身は確定しているので、ここに並ぶのは読み方だけ。
-                                 変更ブロック間のジャンプは読む手の起点なので左端に置く。キーはツールチップで知らせる。 -->
-                            <Button Style="{StaticResource PaneHeaderGhostButton}" Tag="{StaticResource DiffIcon.Prev}"
-                                    ToolTip="前の変更へ（Shift+F8／Alt+↑。先頭を越えたら前のファイルへ）"
-                                    Command="{Binding DiffSession.JumpToPrevChangeCommand}" />
-                            <Button Style="{StaticResource PaneHeaderGhostButton}" Tag="{StaticResource DiffIcon.Next}"
-                                    ToolTip="次の変更へ（F8／Alt+↓。末尾を越えたら次のファイルへ）"
-                                    Command="{Binding DiffSession.JumpToNextChangeCommand}" />
-                            <Border Style="{StaticResource PaneHeaderSeparator}" />
-                            <!-- 差分の表示形式（左右並び / 統合）。既定の左右を先頭に置く。
-                                 Markdown をレンダリング表示している間は出さない——押しても画面は変わらず、
-                                 差分の読み直しだけが走る（押せるのに何も起きない・§24.7）。 -->
-                            <Border Style="{StaticResource SegmentGroup}"
-                                    Visibility="{Binding DiffSession.CanChooseTextLayout, Converter={StaticResource BoolToVis}}">
-                                <StackPanel Orientation="Horizontal">
-                                    <RadioButton Style="{StaticResource SourceToggle}" Content="左右"
-                                                 ToolTip="削除を左・追加を右に並べて表示（side by side）"
-                                                 IsChecked="{Binding DiffSession.IsLayoutSide}" />
-                                    <RadioButton Style="{StaticResource SourceToggle}" Content="統合"
-                                                 ToolTip="差分を1列で表示（unified）"
-                                                 IsChecked="{Binding DiffSession.IsLayoutUnified}" />
-                                    <!-- 統合を折りたたまず、ファイルの最初から最後まで 1 列で（左右の全文表示の 1 列版）。 -->
-                                    <RadioButton Style="{StaticResource SourceToggle}" Content="全文"
-                                                 ToolTip="選んだファイルの差分を、変更の周りだけでなく最初から最後まで 1 列で表示"
-                                                 IsChecked="{Binding DiffSession.IsLayoutFullFile}" />
-                                    <!-- 一覧の全ファイルを見出しを挟んで 1 本に（§24.50）。 -->
-                                    <RadioButton Style="{StaticResource SourceToggle}" Content="通し"
-                                                 ToolTip="一覧の全ファイルの差分を 1 本に並べて、切り替えずに上から読む（一覧で選ぶとそのファイルへ移る）"
-                                                 IsChecked="{Binding DiffSession.IsLayoutContinuous}" />
-                                </StackPanel>
-                            </Border>
-                            <!-- 空白の違いを無視して比べる（git diff -w）。字下げ・整形だけの変更を消して本当の変更を読む。
-                                 行番号は実ファイルのままなので、ステージ・破棄・行へ飛ぶはそのまま使える。 -->
-                            <ToggleButton Style="{StaticResource PaneHeaderGhostToggle}" Content="空白無視"
-                                          Tag="{StaticResource DiffIcon.Whitespace}" Margin="0,0,8,0"
-                                          ToolTip="空白の違いを無視して比べる（字下げ・整形だけの変更を消す）"
-                                          IsChecked="{Binding DiffSession.IgnoreWhitespace}"
-                                          Visibility="{Binding DiffSession.CanChooseTextLayout, Converter={StaticResource BoolToVis}}" />
-                            <!-- Markdown 差分のレンダリング表示（§24.10）。テキスト／描画の切り替えは
-                                 **対象が Markdown のときだけ**出す（押せるのに何も起きない項目を作らない・§24.7）。 -->
-                            <Border Style="{StaticResource SegmentGroup}"
-                                    Visibility="{Binding DiffSession.CanRenderMarkdown, Converter={StaticResource BoolToVis}}">
-                                <StackPanel Orientation="Horizontal">
-                                    <RadioButton Style="{StaticResource SourceToggle}" Content="テキスト"
-                                                 ToolTip="パッチの行をそのまま読む（既定）"
-                                                 IsChecked="{Binding DiffSession.IsMarkdownRender, Converter={StaticResource InverseBool}}" />
-                                    <RadioButton Style="{StaticResource SourceToggle}" Content="描画"
-                                                 ToolTip="Markdown をレンダリングし、追加・削除をその文書の中に混ぜて読む"
-                                                 IsChecked="{Binding DiffSession.IsMarkdownRender}" />
-                                </StackPanel>
-                            </Border>
-                            <!-- いま何番目の変更にいるか（↑↓ で飛んだ先は本文側で枠を引く）。まだ飛んでいなければ出さない。
-                                 出たり消えたりするので左グループの末尾に置く——↑↓ の直後だと、そのたびに後ろの左右／統合がズレる。 -->
-                            <TextBlock Text="{Binding DiffSession.ChangePositionLabel}" VerticalAlignment="Center" Margin="2,0,2,0"
-                                       FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource FgDim}"
-                                       ToolTip="いま見ている変更ブロック / このファイルの変更ブロックの数"
-                                       Visibility="{Binding DiffSession.ChangePositionLabel, Converter={StaticResource NonEmptyToVis}}" />
+                    </Border>
+                    <Button Style="{StaticResource PaneHeaderGhostButton}" Content="{Binding DiffSession.ReturnableGitTargetLabel}"
+                            Tag="{StaticResource DiffIcon.Back}" Foreground="{DynamicResource FgDim}"
+                            ToolTip="作業ツリーへ戻る前に見ていたコミットの差分へ戻る"
+                            Command="{Binding DiffSession.ReturnToGitTargetCommand}"
+                            Visibility="{Binding DiffSession.CanReturnToGitTarget, Converter={StaticResource BoolToVis}}" />
+                    <!-- アドホック比較中だけの操作。どちらを「元」と見るかはその場で決まるので入替を近くに置く。 -->
+                    <Button Style="{StaticResource PaneHeaderGhostButton}" Tag="{StaticResource DiffIcon.Swap}"
+                            ToolTip="比較の左右を入れ替える"
+                            Command="{Binding DiffSession.SwapComparisonCommand}"
+                            Visibility="{Binding DiffSession.IsCompareMode, Converter={StaticResource BoolToVis}}" />
+                    <Button Style="{StaticResource PaneHeaderGhostButton}" Content="再比較"
+                            Tag="{StaticResource DiffIcon.Clipboard}"
+                            ToolTip="右側を今のクリップボードの内容に差し替えて比較し直す"
+                            Command="{Binding DiffSession.RecompareWithClipboardCommand}"
+                            Visibility="{Binding DiffSession.IsCompareMode, Converter={StaticResource BoolToVis}}" />
+                    <!-- 比較はストックされ閉じるまで残る（次の比較を作っても消えない）ので、片づける口をここに置く。 -->
+                    <Button Style="{StaticResource PaneHeaderGhostButton}" Content="比較を閉じる"
+                            Tag="{StaticResource DiffIcon.Close}"
+                            ToolTip="今見ている比較を閉じる（ほかの比較は残る）"
+                            Command="{Binding DiffSession.CloseComparisonCommand}"
+                            Visibility="{Binding DiffSession.IsCompareMode, Converter={StaticResource BoolToVis}}" />
                         </StackPanel>
                     </DockPanel>
                     <Border Style="{StaticResource PaneHeaderRule}" />

@@ -13,10 +13,9 @@ namespace sk0ya.Loomo.Tests;
 /// 切り離しウィンドウ（Git のコミット詳細のダブルクリック／Diff ペインが隠れているときの
 /// 差分の行き先）のツールバー。
 ///
-/// <para>Diff の操作はペインヘッダー（ShellWindow）へ集約されているため、ヘッダーを持たない
-/// 切り離しウィンドウでは「次/前の差分」「エディタで開く」等がまるごと消えていた。ビュー自前の
-/// バーで補うのがこのテストの対象で、固定したいのは2点——(1) ペインでは出ないこと（同じボタンが
-/// 二段になる）、(2) 切り離し時には主要操作が VM のコマンドに結線されて出ること。</para>
+/// <para>読み方の段（変更間の移動・左右／統合…・エディタで開く）は差分本文の列の上にいつも出る。
+/// 見ているもの（札・比較）だけはペインではペインのヘッダーが持ち、ヘッダーの無い切り離しウィンドウでは
+/// この段に出す。固定したいのは、その出し分けと、主要操作が VM のコマンドに結線されていること。</para>
 /// </summary>
 [Collection(WpfViewTests.Name)]
 public sealed class DiffStandaloneToolbarTests
@@ -26,18 +25,21 @@ public sealed class DiffStandaloneToolbarTests
     public DiffStandaloneToolbarTests(WpfViewHost host) => _host = host;
 
     [Fact]
-    public void ツールバーは既定で隠れ切り離しホストでだけ出る()
+    public void 読み方の段はいつも出て_見ているものの群は切り離しホストでだけ出る()
     {
         _host.Run(() =>
         {
             var view = new DiffSessionView();
             var bar = (FrameworkElement)view.FindName("StandaloneToolbar")!;
+            var target = (FrameworkElement)view.FindName("ViewTargetGroup")!;
 
-            Assert.Equal(Visibility.Collapsed, bar.Visibility);   // ペイン：ヘッダー側が持っている
+            // 読み方（左右・統合…）は本文の列の上にいつも出る。見ているもの（札・比較）はペインではヘッダー側が持つ。
+            Assert.Equal(Visibility.Visible, bar.Visibility);
+            Assert.Equal(Visibility.Collapsed, target.Visibility);
 
             view.ShowStandaloneToolbar();
 
-            Assert.Equal(Visibility.Visible, bar.Visibility);
+            Assert.Equal(Visibility.Visible, target.Visibility);
         });
     }
 

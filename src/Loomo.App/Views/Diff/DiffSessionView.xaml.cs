@@ -103,12 +103,11 @@ public partial class DiffSessionView : UserControl, IDisposable
 
     /// <summary>
     /// ペインヘッダーを持たないホスト（切り離しウィンドウ＝Git のコミット詳細のダブルクリック／
-    /// Diff ペインが隠れているときの差分の行き先）で、このビュー自前のツールバーを出す。ペインでは ShellWindow 側のヘッダーが同じ操作を持っているので
-    /// 既定は非表示——両方出すと同じボタンが二段になる。
+    /// Diff ペインが隠れているときの差分の行き先）として振る舞う。読み方の段はペインでも別窓でも本文の列の上に出ている。
     /// </summary>
     public void ShowStandaloneToolbar()
     {
-        StandaloneToolbar.Visibility = Visibility.Visible;
+        ViewTargetGroup.Visibility = Visibility.Visible;
         _standalone = true;
         if (IsLoaded)
             FocusSelfForKeys();
