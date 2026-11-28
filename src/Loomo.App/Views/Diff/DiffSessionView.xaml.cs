@@ -539,6 +539,13 @@ public partial class DiffSessionView : UserControl, IDisposable
         catch { /* 他アプリがクリップボードを掴んでいるだけ。無視してよい。 */ }
     }
 
+    /// <summary>右クリック「Claude Code へ渡す（…）」（§24.112）。Diff は別窓にもあるので、部屋の窓口へ頼む。</summary>
+    private void OnHandFileToClaude(object sender, RoutedEventArgs e)
+    {
+        if (ContextItem(sender) is { CanHandToClaude: true } item)
+            Services.ClaudeHandoff.Instance.Request(new Services.ClaudeHandoffRequest([new Services.ClaudeHandoffLocation(item.FullPath)]));
+    }
+
     private void OnToggleViewed(object sender, RoutedEventArgs e)
     {
         if (Vm is { } vm && ContextItem(sender) is { } item) vm.ToggleViewedCommand.Execute(item);

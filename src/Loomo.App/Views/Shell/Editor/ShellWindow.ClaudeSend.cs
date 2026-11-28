@@ -104,12 +104,30 @@ public partial class ShellWindow {
         return null;
     }
 
-    private void SendReferenceToClaude(TerminalTab tab, string path, int? start, int? end) {
+    private void SendReferenceToClaude(TerminalTab tab, string path, int? start, int? end)
+        => SendToClaude(tab, ClaudeCodeReference.Format(path, tab.View.WorkingDirectory, start, end));
+
+    private void SendToClaude(TerminalTab tab, string input) {
         if (_terminalTabs.All(t => t.Id != tab.Id))
             return;   // メニューを開いている間に閉じられた
         EnsurePaneVisibleOrSwapTopLeft(PaneKind.Terminal);
         ActivateTerminalTab(tab.Id);
-        tab.View.SendTerminalInput(ClaudeCodeReference.Format(path, tab.View.WorkingDirectory, start, end));
+        tab.View.SendTerminalInput(input);
         FocusPane(PaneKind.Terminal);
+    }
+
+    /// <summary>問題・失敗したテスト・Git・Diff の一覧からの「Claude Code へ渡す」（§24.112）。場所は <c>@参照</c> を並べて
+    /// 文面を続け、長いもの（テストの失敗）は一時ファイルに書いて渡す。どれも入力するだけで送信しない。
+    /// 渡せなかった理由は通知欄へ（項目は Claude が居るときだけ出るので、出るのは押す間に居なくなったときくらい）。</summary>
+    private void OnClaudeHandoffRequested(ClaudeHandoffRequest request) {
+        if (request.DocumentText is { } text) {
+            _ = HandToClaudeAsync(request.DocumentName ?? "handoff.md", text, ToastService.Warning);
+            return;
+        }
+        if (ClaudeTerminalTab() is not { } tab) {
+            ToastService.Warning("Claude Code が動いているターミナルがありません。ターミナルで claude を起動してください。");
+            return;
+        }
+        SendToClaude(tab, ClaudeHandoffInput.Compose(request, tab.View.WorkingDirectory));
     }
 }

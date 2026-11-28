@@ -109,6 +109,8 @@ public sealed class DiffFileItem
     public GitChangeEntry? Entry { get; init; }
     /// <summary>作業ツリーの変更として破棄できる項目か（Git の作業ツリー項目だけが持つ）。</summary>
     public bool CanDiscard => Entry is not null;
+    /// <summary>ファイルとして Claude Code へ渡せるか（§24.112）。アドホック比較はクリップボードなどの素材で、渡す場所が無い。</summary>
+    public bool CanHandToClaude => !IsCompare && FullPath.Length > 0;
     /// <summary>作業ツリーの項目のステージの進み具合（一覧の印）。差分本体は常に HEAD↔作業ツリーの1枚で、
     /// ステージしても行は消えず、行ごとの印（<see cref="DiffRowVm.Staged"/> など）が変わる。</summary>
     public DiffStageState Stage { get; init; }

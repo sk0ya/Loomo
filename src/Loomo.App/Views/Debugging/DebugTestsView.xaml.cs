@@ -29,6 +29,13 @@ public partial class DebugTestsView : UserControl
             CompareRequested?.Invoke(TestAssertionComparison.For(test.DisplayName, values));
     }
 
+    /// <summary>右クリック「Claude Code へ渡す（… の失敗）」（§24.112）。比べるのと同じく、どの一覧からでも部屋の Claude へ着く。</summary>
+    private void OnHandFailedTestToClaudeClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is TestItemViewModel { HasMessage: true } test)
+            Services.ClaudeHandoff.Instance.Request(Services.ClaudeHandoff.ForFailedTest(test));
+    }
+
     // テスト葉のダブルクリック：スタックトレースから拾った位置へジャンプ（葉＝TreeViewItem 上のときだけ。
     // グループ行は無視）。最内の TreeViewItem を拾うので、葉のときだけ DataContext が TestItemViewModel になる。
     private void OnTestDoubleClick(object sender, MouseButtonEventArgs e) => _interaction.NavigateToTestSource(e);

@@ -25,6 +25,9 @@ public partial class ShellWindow {
         // 失敗したテストの期待値と実際を Diff ペインへ（§24.110）。どのテスト一覧（別窓も）からでもここで受ける。
         DebugTestsView.CompareRequested += OnTestAssertionCompareRequested;
         Closed += (_, _) => DebugTestsView.CompareRequested -= OnTestAssertionCompareRequested;
+        // 問題・失敗したテスト・Git・Diff の一覧から Claude Code へ（§24.112）。別窓の一覧からもここで受ける。
+        ClaudeHandoff.Instance.Requested += OnClaudeHandoffRequested;
+        Closed += (_, _) => ClaudeHandoff.Instance.Requested -= OnClaudeHandoffRequested;
     }
     private void OnTestAssertionCompareRequested(DiffComparison comparison)
         => ShowDiff(new DiffOpenTarget.Comparison(comparison));

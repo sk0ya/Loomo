@@ -26,4 +26,11 @@ public partial class DebugProblemsView : UserControl
 
     private void OnTreeKeyDown(object sender, KeyEventArgs e) => _interaction.HandleKeyDown(e);
 
+    /// <summary>右クリック「Claude Code へ渡す（…）」（§24.112）。問題ペインは .NET・TS・別窓にあるので、
+    /// どこからでも部屋の Claude へ着くよう <see cref="Services.ClaudeHandoff"/> へ頼む。</summary>
+    private void OnHandProblemToClaudeClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is ProblemItemViewModel problem)
+            Services.ClaudeHandoff.Instance.Request(Services.ClaudeHandoff.ForProblem(problem));
+    }
 }

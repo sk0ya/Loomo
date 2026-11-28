@@ -42,7 +42,12 @@ public partial class ShellWindow {
 
     /// <summary>Claude Code が動いているタブがあるか（「Claude Code へ渡す」を出すか）。ページの引き直しのほか、タブのタイトルの印が
     /// 変わったとき（起きた・終わった）とタブを閉じたときにも呼ぶ——ページを移るまで古いままにしない。</summary>
-    private void UpdateBrowserSupportClaude() => _browserSupport.SetClaudeAvailable(ClaudeTerminalTab() is not null);
+    private void UpdateBrowserSupportClaude() {
+        var available = ClaudeTerminalTab() is not null;
+        _browserSupport.SetClaudeAvailable(available);
+        // 問題・テスト・Git・Diff の右クリックの「Claude Code へ渡す」も同じ合図で出し入れする（§24.112）。
+        ClaudeHandoff.Instance.IsAvailable = available;
+    }
 
     private void RequestBrowserSupportRefresh(bool force) {
         if (force)

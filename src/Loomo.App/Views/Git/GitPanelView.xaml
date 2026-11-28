@@ -3,6 +3,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="clr-namespace:sk0ya.Loomo.App.ViewModels"
     xmlns:views="clr-namespace:sk0ya.Loomo.App.Views"
+    xmlns:svc="clr-namespace:sk0ya.Loomo.App.Services"
     Background="{DynamicResource BgAlt}">
 
     <UserControl.Resources>
@@ -247,7 +248,7 @@
 
         <!-- 作業ツリーの行（ファイル）の右クリックメニュー。PlacementTarget は TreeView。
              右クリック時にコードビハインドで対象ノードを選択してから、その1ファイルに作用する。 -->
-        <ContextMenu x:Key="WorkingTreeRowMenu">
+        <ContextMenu x:Key="WorkingTreeRowMenu" Opened="OnRowMenuOpened">
             <MenuItem Header="ファイルを開く"
                       Command="{Binding PlacementTarget.DataContext.OpenFileCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                       CommandParameter="{Binding PlacementTarget.SelectedItem.Change, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
@@ -282,10 +283,17 @@
                       SubmenuOpened="OnCarrySubmenuOpened">
                 <MenuItem Header="探しています…" IsEnabled="False" />
             </MenuItem>
+            <!-- 変更したファイルを Claude Code へ（§24.112）。対象は「パッチとして」と同じ。括弧の中は開くたびに OnRowMenuOpened が書く。 -->
+            <Separator Visibility="{Binding IsAvailable, Source={x:Static svc:ClaudeHandoff.Instance}, Converter={StaticResource BoolToVis}}" />
+            <MenuItem Tag="ClaudeHandoff" Header="Claude Code へ渡す"
+                      ToolTip="ファイルを @参照 としてターミナルの Claude Code の入力欄へ入れる（送信はしない）"
+                      Visibility="{Binding IsAvailable, Source={x:Static svc:ClaudeHandoff.Instance}, Converter={StaticResource BoolToVis}}"
+                      Command="{Binding PlacementTarget.DataContext.HandToClaudeCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                      CommandParameter="{Binding PlacementTarget.SelectedItem.Change, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
         </ContextMenu>
 
         <!-- 変更行の右クリックメニュー（ステージ済みセクション用） -->
-        <ContextMenu x:Key="StagedRowMenu">
+        <ContextMenu x:Key="StagedRowMenu" Opened="OnRowMenuOpened">
             <MenuItem Header="ファイルを開く"
                       Command="{Binding PlacementTarget.DataContext.OpenFileCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                       CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
@@ -304,6 +312,13 @@
                           Command="{Binding PlacementTarget.DataContext.SaveChangesPatchCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                           CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
             </MenuItem>
+            <!-- §24.112。作業ツリーの行と同じ。 -->
+            <Separator Visibility="{Binding IsAvailable, Source={x:Static svc:ClaudeHandoff.Instance}, Converter={StaticResource BoolToVis}}" />
+            <MenuItem Tag="ClaudeHandoff" Header="Claude Code へ渡す"
+                      ToolTip="ファイルを @参照 としてターミナルの Claude Code の入力欄へ入れる（送信はしない）"
+                      Visibility="{Binding IsAvailable, Source={x:Static svc:ClaudeHandoff.Instance}, Converter={StaticResource BoolToVis}}"
+                      Command="{Binding PlacementTarget.DataContext.HandToClaudeCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                      CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
         </ContextMenu>
 
         <!-- 件数ピル（セクション見出しの右） -->

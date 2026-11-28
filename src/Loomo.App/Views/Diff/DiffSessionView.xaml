@@ -4,6 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="clr-namespace:sk0ya.Loomo.App.ViewModels"
     xmlns:local="clr-namespace:sk0ya.Loomo.App.Views"
+    xmlns:svc="clr-namespace:sk0ya.Loomo.App.Services"
     xmlns:editor="clr-namespace:Editor.Controls;assembly=Editor.Controls"
     Background="{DynamicResource Panel}" Focusable="True">
 
@@ -597,6 +598,25 @@
                                                 <MenuItem Header="変更を破棄" Click="OnDiscardFile"
                                                           ToolTip="このファイルの作業ツリーの変更を破棄する（未追跡なら削除）"
                                                           Visibility="{Binding File.CanDiscard, Converter={StaticResource BoolToVis}}" />
+                                                <!-- このファイルを Claude Code へ（§24.112・衝突しているファイルも同じ）。Claude が居るときだけ。 -->
+                                                <Separator>
+                                                    <Separator.Visibility>
+                                                        <MultiBinding Converter="{StaticResource AllTrueToVisibilityConverter}">
+                                                            <Binding Path="File.CanHandToClaude" />
+                                                            <Binding Path="IsAvailable" Source="{x:Static svc:ClaudeHandoff.Instance}" />
+                                                        </MultiBinding>
+                                                    </Separator.Visibility>
+                                                </Separator>
+                                                <MenuItem Header="{Binding File.FileName}" HeaderStringFormat="Claude Code へ渡す（{0}）"
+                                                          ToolTip="このファイルを @参照 としてターミナルの Claude Code の入力欄へ入れる（送信はしない）"
+                                                          Click="OnHandFileToClaude">
+                                                    <MenuItem.Visibility>
+                                                        <MultiBinding Converter="{StaticResource AllTrueToVisibilityConverter}">
+                                                            <Binding Path="File.CanHandToClaude" />
+                                                            <Binding Path="IsAvailable" Source="{x:Static svc:ClaudeHandoff.Instance}" />
+                                                        </MultiBinding>
+                                                    </MenuItem.Visibility>
+                                                </MenuItem>
                                             </ContextMenu>
                                         </DockPanel.ContextMenu>
                                         <!-- 閉じる ✕ は比較項目へマウスを置いたときだけ見せ、普段の一覧を静かに保つ。 -->

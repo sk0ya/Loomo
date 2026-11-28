@@ -941,6 +941,31 @@ public sealed partial class GitPanelViewModel : ObservableObject
         return picked;
     }
 
+    /// <summary>変更したファイルを Claude Code へ（§24.112）。対象は「パッチとして」と同じ（チェックした行を右クリックしたらチェックした全部）。
+    /// 消したファイルも渡す（何を消したかも頼みごとの材料）。</summary>
+    [RelayCommand]
+    private void HandToClaude(GitChangeItem? item)
+    {
+        if (_git.RootPath is not { Length: > 0 } root) return;
+        var locations = ItemsForChangesAction(item)
+            .Select(i => new ClaudeHandoffLocation(Path.GetFullPath(Path.Combine(root, i.Entry.Path))))
+            .Distinct()
+            .ToList();
+        ClaudeHandoff.Instance.Request(new ClaudeHandoffRequest(locations));
+    }
+
+    /// <summary>右クリック「Claude Code へ渡す（…）」の括弧の中：1 つならファイル名、チェックが複数なら件数。</summary>
+    public string HandoffLabelFor(GitChangeItem? item)
+    {
+        var picked = ItemsForChangesAction(item);
+        return picked.Count switch
+        {
+            0 => "ファイル",
+            1 => Path.GetFileName(picked[0].Entry.Path),
+            _ => $"{picked.Count} ファイル",
+        };
+    }
+
     private static string FilesLabel(IReadOnlyList<string> paths)
         => paths.Count == 1 ? Path.GetFileName(paths[0]) : $"{paths.Count} ファイル";
 

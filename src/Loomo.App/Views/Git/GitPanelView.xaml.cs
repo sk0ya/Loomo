@@ -35,6 +35,18 @@ public partial class GitPanelView
         menu.IsOpen = true;
     }
 
+    // 行の右クリックを開いたら「Claude Code へ渡す（…）」の括弧の中を書く（§24.112）。対象はチェック次第で変わるので開くたびに。
+    private void OnRowMenuOpened(object sender, System.Windows.RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.ContextMenu menu || DataContext is not GitPanelViewModel vm)
+            return;
+        var item = ReferenceEquals(menu.PlacementTarget, StagedList)
+            ? StagedList.SelectedItem as GitChangeItem
+            : WorkingTree.SelectedItem is GitChangeTreeNode { Change: { } change } ? change : null;
+        foreach (var handoff in menu.Items.OfType<System.Windows.Controls.MenuItem>().Where(i => Equals(i.Tag, "ClaudeHandoff")))
+            handoff.Header = $"Claude Code へ渡す（{vm.HandoffLabelFor(item)}）";
+    }
+
     // 作業ツリーの行の右クリック「別のワークツリーへ ▸」（§24.81）：開くたびにいまのワークツリー一覧から作り直す。
     // 対象の行は右クリックで選ばれている（WorkingTreeRowMenu のほかの項目と同じ）。
     private int _carryProbe;
