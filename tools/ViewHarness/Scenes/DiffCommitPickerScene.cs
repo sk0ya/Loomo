@@ -13,7 +13,7 @@ namespace ViewHarness.Scenes;
 /// <summary>
 /// Diff のコミット一覧（§15.4）。実物の <see cref="DiffSessionView"/> と <see cref="DiffSessionViewModel"/> を、一時フォルダーに作った
 /// 本物の git リポジトリ（起点のあとに 4 コミット・1 つは長い件名・作業中の変更あり）で描く。閉じた状態・開いた状態・
-/// 1 つ選んだ・範囲で選んだ・もっと前を足した・範囲にコミットが無い、を撮る（2026-11-28）。
+/// 1 つ選んだ・範囲で選んだ・前を足した・範囲にコミットが無い、を撮る（2026-11-28）。
 /// </summary>
 public sealed class DiffCommitPickerScene : IScene
 {
@@ -22,7 +22,7 @@ public sealed class DiffCommitPickerScene : IScene
     private string _start = "";
 
     public string Name => "diff-commit-picker";
-    public string Description => "Diff のコミット帯（出した・ホバー・1 つ・範囲・もっと前・コミット無し）";
+    public string Description => "Diff のコミット帯（出した・ホバー・1 つ・範囲・前を足す・コミット無し）";
     public Size Size => new(980, 560);
 
     public FrameworkElement Build()

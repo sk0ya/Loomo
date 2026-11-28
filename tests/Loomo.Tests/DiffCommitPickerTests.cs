@@ -8,7 +8,7 @@ namespace sk0ya.Loomo.Tests;
 
 /// <summary>
 /// Diff のコミット一覧（§15.4）を実物の git と実物の VM で通す：範囲（起点から作業中まで）を開くと、範囲のコミットだけが並び、
-/// 1 つ選ぶとそのコミットだけ・範囲で選ぶとその間だけ・「全体」で元に戻る。範囲より前は「もっと前」で足せる。
+/// 1 つ選ぶとそのコミットだけ・範囲で選ぶとその間だけ・「全体」で元に戻る。範囲より前は ‹ ・先は › で足せる。
 /// </summary>
 public sealed class DiffCommitPickerTests : IDisposable
 {
@@ -82,6 +82,7 @@ public sealed class DiffCommitPickerTests : IDisposable
         PumpUntil(() => earlier.IsCompleted);
         var outside = Assert.Single(vm.CommitRows, row => row.IsOutsideScope);
         Assert.Equal("initial", outside.Subject);
+        Assert.False(vm.ShowEarlierCommitsCommand.CanExecute(null));   // 根まで足したら押せない
     });
 
     [Fact]
@@ -111,6 +112,10 @@ public sealed class DiffCommitPickerTests : IDisposable
         Assert.Equal(["d を足す", "c を足す"], vm.CommitRows.Select(r => r.Subject));
         Assert.True(vm.CommitRows[0].IsOutsideScope);
         Assert.False(vm.CommitRows[1].IsOutsideScope);
+
+        // 先はもう無い（d が HEAD）ので › は押せない。前（b・initial）はあるので ‹ は押せる。
+        Assert.False(vm.ShowLaterCommitsCommand.CanExecute(null));
+        Assert.True(vm.ShowEarlierCommitsCommand.CanExecute(null));
 
         // 先の d と c を選ぶ：c から d まで。
         vm.CommitRows[0].IsSelected = true;

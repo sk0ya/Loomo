@@ -8,7 +8,7 @@ using sk0ya.Loomo.Services;
 namespace sk0ya.Loomo.App.ViewModels;
 
 /// <summary>
-/// コミット一覧の 1 行（§15.4）。作業中の変更の行・範囲に入るコミット・範囲より前のコミット（「もっと前」で足したもの）の 3 種。
+/// コミット一覧の 1 行（§15.4）。作業中の変更の行・範囲に入るコミット・範囲より前のコミット（‹ で足したもの）の 3 種。
 /// 選択は <see cref="IsSelected"/> が正本（ListBox の複数選択と双方向に結ぶ）。
 /// </summary>
 public sealed partial class DiffCommitRow : ObservableObject
@@ -25,7 +25,7 @@ public sealed partial class DiffCommitRow : ObservableObject
     public bool IsCommitKind => Kind == DiffCommitRowKind.Commit;
     /// <summary>読み上げの名前（点は文字を持たないので、件名を名乗らせる）。</summary>
     public string AccessibleName => ToString();
-    /// <summary>いまの範囲の外（「もっと前」で足した行・範囲より先のコミット）。薄く出す。</summary>
+    /// <summary>いまの範囲の外（‹ で足した行・範囲より先のコミット）。薄く出す。</summary>
     public bool IsOutsideScope => Kind is DiffCommitRowKind.Earlier or DiffCommitRowKind.Later;
     public string ToolTipText => IsWorking ? "まだコミットしていない変更（ステージ済みも含む）"
         : $"{Hash}\n{Subject}\n{Detail}{(IsSessionCommit ? "\nこの会話で Claude が作ったコミット" : "")}";
@@ -114,7 +114,7 @@ public sealed partial class DiffSessionViewModel
 
     public string CommitPickerToggleLabel => ScopeCommitCount is { } count ? $"コミット {count}" : "コミット";
 
-    /// <summary>範囲より前を何件足したか（「もっと前」）。</summary>
+    /// <summary>範囲より前を何件足したか（‹）。</summary>
     private int _earlierLoaded;
     private const int EarlierPage = 20;
     private const int ScopeLimit = 300;
@@ -213,6 +213,10 @@ public sealed partial class DiffSessionViewModel
         IsWholeScopeShown = true;
         CommitPickerCaption = "";
         CommitPickerMessage = "";
+        _laterPool = [];
+        _laterShown = 0;
+        HasMoreLater = false;
+        HasMoreEarlier = false;
         _scopeDeriveTried = false;
         _commitFilesCache.Clear();
         _hoveredCommit = null;
@@ -285,22 +289,50 @@ public sealed partial class DiffSessionViewModel
         ApplyScopeRange(scope.Start, scope.IncludesWorking ? null : scope.Tip, scope.Label, single: false);
     }
 
-    /// <summary>範囲より前のコミットを足す（範囲より前から比べたいとき）。</summary>
-    [RelayCommand]
+    /// <summary>点の左の ‹ ：範囲より前にまだコミットがあるか（根まで足したら押せない）。</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ShowEarlierCommitsCommand))]
+    private bool _hasMoreEarlier;
+
+    /// <summary>点の右の › ：範囲より先（HEAD 側）にまだ並べていないコミットがあるか。</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ShowLaterCommitsCommand))]
+    private bool _hasMoreLater;
+
+    /// <summary>範囲より先のコミット（古い順＝範囲に近い順）。並べたのは先頭から <see cref="_laterShown"/> 件。</summary>
+    private IReadOnlyList<GitLogRow> _laterPool = [];
+    private int _laterShown;
+
+    /// <summary>範囲より前のコミットを足す（範囲より前から比べたいとき）。点の左端に並ぶ。</summary>
+    [RelayCommand(CanExecute = nameof(HasMoreEarlier))]
     private async Task ShowEarlierCommitsAsync()
     {
         if (_scope is not { } scope) return;
         var generation = _commitRowsGeneration;
         var rows = await _git.ForRepository(scope.Root).GetLogAsync(new GitLogQuery
         {
-            BranchRef = scope.Start, Limit = EarlierPage, Skip = _earlierLoaded, FirstParent = true,
+            BranchRef = scope.Start, Limit = EarlierPage + 1, Skip = _earlierLoaded, FirstParent = true,
         });
         if (generation != _commitRowsGeneration) return;
-        _earlierLoaded += EarlierPage;
-        foreach (var row in rows.Where(r => r.IsCommit))
+        var commits = rows.Where(r => r.IsCommit).ToList();
+        foreach (var row in commits.Take(EarlierPage))
             AddCommitRow(ToRow(row, DiffCommitRowKind.Earlier, scope.SessionCommits));
+        _earlierLoaded += EarlierPage;
+        HasMoreEarlier = commits.Count > EarlierPage;   // 1 件多く引いて、まだ前があるかを知る
         CommitPickerMessage = "";   // 「この範囲にコミットはありません」は前を足したら役目を終える
         OnPropertyChanged(nameof(CommitStripSummary));
+    }
+
+    /// <summary>範囲より先（HEAD 側）のコミットを、範囲に近いほうから足す。点の右端に並ぶ。</summary>
+    [RelayCommand(CanExecute = nameof(HasMoreLater))]
+    private void ShowLaterCommits()
+    {
+        if (_scope is not { } scope) return;
+        var next = _laterPool.Skip(_laterShown).Take(LaterLimit).ToList();
+        foreach (var row in next)
+            InsertCommitRow(0, ToRow(row, DiffCommitRowKind.Later, scope.SessionCommits));
+        _laterShown += next.Count;
+        HasMoreLater = _laterShown < _laterPool.Count;
     }
 
     /// <summary>一覧を開いた・範囲が決まった：範囲のコミットを引き直す。範囲がまだなければいまの表示から決める。</summary>
@@ -326,15 +358,20 @@ public sealed partial class DiffSessionViewModel
         if (generation != _commitRowsGeneration) return;
         // 途中のコミット（作業中まで届かない範囲）を開いたときは、その先（HEAD まで）のコミットも薄く並べる——
         // 前だけでなく先へも選び広げられるように。近いほうから LaterLimit 件まで。
-        IReadOnlyList<GitLogRow> later = [];
+        IReadOnlyList<GitLogRow> laterPool = [];
         if (!scope.IncludesWorking && await git.ResolveCommitAsync("HEAD") is { } head && head != scope.Tip)
         {
             var log = await git.GetLogAsync(new GitLogQuery { BranchRef = $"{scope.Tip}..{head}", FirstParent = true, Limit = ScopeLimit });
-            later = log.Where(c => c.IsCommit).TakeLast(LaterLimit).ToList();
+            laterPool = log.Where(c => c.IsCommit).Reverse().ToList();   // 範囲に近い順
         }
+        var hasEarlier = await git.ResolveCommitAsync(scope.Start + "^") is not null;
         if (generation != _commitRowsGeneration) return;
+        _laterPool = laterPool;
+        _laterShown = Math.Min(LaterLimit, laterPool.Count);
+        HasMoreLater = _laterShown < laterPool.Count;
+        HasMoreEarlier = hasEarlier;
         var rows = new List<DiffCommitRow>();
-        rows.AddRange(later.Select(c => ToRow(c, DiffCommitRowKind.Later, scope.SessionCommits)));
+        rows.AddRange(laterPool.Take(_laterShown).Reverse().Select(c => ToRow(c, DiffCommitRowKind.Later, scope.SessionCommits)));
         if (scope.IncludesWorking)
             rows.Add(new DiffCommitRow { Kind = DiffCommitRowKind.Working, Subject = "作業中の変更（コミット前）" });
         rows.AddRange(commits.Where(c => c.IsCommit).Select(c => ToRow(c, DiffCommitRowKind.Commit, scope.SessionCommits)));
@@ -342,7 +379,7 @@ public sealed partial class DiffSessionViewModel
         ReplaceCommitRows(rows);
         ScopeCommitCount = rows.Count(r => r.Kind == DiffCommitRowKind.Commit);
         CommitPickerMessage = ScopeCommitCount == 0
-            ? "この範囲にコミットはありません。「もっと前」で前のコミットから選べます。"
+            ? "この範囲にコミットはありません。点の左の ‹ で前のコミットを足せます。"
             : "";
         // コミットがあれば帯を出す（人が畳んでいたら出さない）。作業中の変更だけなら、場所を取らないよう出さない。
         if (ScopeCommitCount > 0 && !_stripCollapsedByUser && !IsCommitPickerOpen)
@@ -379,7 +416,7 @@ public sealed partial class DiffSessionViewModel
         }
         if (await git.ResolveCommitAsync("HEAD") is not { } head) return null;
         var start = head;
-        var caption = "作業中の変更だけ（「もっと前」で前のコミットから選べます）";
+        var caption = "作業中の変更だけ（点の左の ‹ で前のコミットを足せます）";
         if (!CompareBase.IsWorkingTree && (await CompareBase.ResolveAsync()).BaseRef is { } baseRef
             && await git.ResolveCommitAsync(baseRef) is { } baseCommit)
         {
@@ -411,6 +448,12 @@ public sealed partial class DiffSessionViewModel
     {
         row.PropertyChanged += OnCommitRowChanged;
         CommitRows.Add(row);
+    }
+
+    private void InsertCommitRow(int index, DiffCommitRow row)
+    {
+        row.PropertyChanged += OnCommitRowChanged;
+        CommitRows.Insert(index, row);
     }
 
     private void OnCommitRowChanged(object? sender, PropertyChangedEventArgs e)

@@ -275,7 +275,7 @@
                           RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
         </ContextMenu>
         <!-- コミット帯（§15.4）の点。選択は VM の IsSelected と結ぶ（複数選択＝範囲）。既定の青い選択色を出さない。
-             塗りの点＝コミット・枠だけの点＝作業中の変更・薄い点＝範囲より前（「もっと前」で足したもの）・太い Accent の枠＝この会話で Claude が作った。
+             塗りの点＝コミット・枠だけの点＝作業中の変更・薄い点＝範囲より前（‹ で足したもの）・範囲より先（› で足したもの）・太い Accent の枠＝この会話で Claude が作った。
              選んだ点は Accent で塗り、下に線を引く。焦点は外枠で見せる。点どうしは線でつなぐ（時間の流れ）。 -->
         <Style x:Key="CommitPickerItem" TargetType="ListBoxItem">
             <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
@@ -356,7 +356,7 @@
                 PreviewKeyDown="OnCommitStripKeyDown">
 
             <Grid>
-                <!-- 3 段：触った場所（2 つ以上のときだけ）／文字の段（もっと前・いま見ている範囲・全体へ戻る）／点だけの段。
+                <!-- 3 段：触った場所（2 つ以上のときだけ）／文字の段（コミット N・いま見ている範囲・選択を外す）／点の段（‹ 点 ›）。
                      点と文字を同じ段に置くと、どちらかが押しつぶされて読みにくかった。 -->
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -392,10 +392,6 @@
                                   Content="{Binding CommitPickerToggleLabel}" Tag="{StaticResource DiffIcon.Commits}"
                                   ToolTip="コミットの点を出す・畳む（1 つだけ・一部だけのコミットの変更に絞れる）"
                                   IsChecked="{Binding IsCommitPickerOpen}" />
-                    <Button Style="{StaticResource PaneHeaderGhostButton}" Content="‹ もっと前"
-                            ToolTip="範囲より前のコミットを 20 件、左に足す（そこから比べたいとき）"
-                            Command="{Binding ShowEarlierCommitsCommand}"
-                            Visibility="{Binding IsCommitPickerOpen, Converter={StaticResource BoolToVis}}" />
                 </StackPanel>
                 <!-- いま見ているもの：コミット範囲の札（押すと Git の一覧で選ぶ・× で作業ツリーへ）と、全体ならその中身・ファイルの数。
                      札はコミットの点と同じ段に置く（ペインのヘッダーだと、どのコミットの話か離れて見えた）。読めない・空のときはその一言。 -->
@@ -434,21 +430,30 @@
                         Command="{Binding ShowWholeScopeCommand}" VerticalAlignment="Center"
                         Visibility="{Binding IsWholeScopeShown, Converter={StaticResource InverseBoolToVis}}" />
                 <!-- 点だけの段。行は新しい順に届くので、右から左へ並べて古いものを左にする（点の中身は左から右へ）。 -->
-                <ListBox x:Name="CommitPickerList" Grid.Row="2" Grid.ColumnSpan="3" Margin="2,0,0,0"
-                         Visibility="{Binding IsCommitPickerOpen, Converter={StaticResource BoolToVis}}"
-                         ItemsSource="{Binding CommitRows}" SelectionMode="Extended"
-                         ItemContainerStyle="{StaticResource CommitPickerItem}" FlowDirection="RightToLeft"
-                         HorizontalAlignment="Left" Background="Transparent" BorderThickness="0" Padding="0"
-                         AutomationProperties.Name="コミット"
-                         ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                         MouseLeave="OnCommitStripMouseLeave"
-                         VirtualizingPanel.IsVirtualizing="False">
-                    <ListBox.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Orientation="Horizontal" />
-                        </ItemsPanelTemplate>
-                    </ListBox.ItemsPanel>
-                </ListBox>
+                <!-- 点の段：左の ‹ で前のコミットを、右の › で先（HEAD 側）のコミットを足す。もう無ければ押せない。 -->
+                <DockPanel Grid.Row="2" Grid.ColumnSpan="3" LastChildFill="False"
+                           Visibility="{Binding IsCommitPickerOpen, Converter={StaticResource BoolToVis}}">
+                    <Button DockPanel.Dock="Left" Style="{StaticResource PaneHeaderGhostButton}" Tag="{StaticResource DiffIcon.Left}"
+                            ToolTip="範囲より前のコミットを 20 件、左に足す" AutomationProperties.Name="前のコミットを足す"
+                            Command="{Binding ShowEarlierCommitsCommand}" VerticalAlignment="Center" />
+                    <ListBox x:Name="CommitPickerList" DockPanel.Dock="Left" Margin="2,0,2,0"
+                             ItemsSource="{Binding CommitRows}" SelectionMode="Extended"
+                             ItemContainerStyle="{StaticResource CommitPickerItem}" FlowDirection="RightToLeft"
+                             HorizontalAlignment="Left" Background="Transparent" BorderThickness="0" Padding="0"
+                             AutomationProperties.Name="コミット"
+                             ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                             MouseLeave="OnCommitStripMouseLeave"
+                             VirtualizingPanel.IsVirtualizing="False">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                    </ListBox>
+                    <Button DockPanel.Dock="Left" Style="{StaticResource PaneHeaderGhostButton}" Tag="{StaticResource DiffIcon.Right}"
+                            ToolTip="範囲より先（新しい側）のコミットを 20 件、右に足す" AutomationProperties.Name="先のコミットを足す"
+                            Command="{Binding ShowLaterCommitsCommand}" VerticalAlignment="Center" />
+                </DockPanel>
             </Grid>
         </Border>
 
