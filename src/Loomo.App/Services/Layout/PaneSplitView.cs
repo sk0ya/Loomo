@@ -28,7 +28,18 @@ internal sealed class PaneSplitView
         private readonly Grid _parking = new() { Visibility = Visibility.Collapsed };
 
         private ViewNode? _root;
-        private ViewLeaf? _focused;
+        private ViewLeaf? _focusedLeaf;
+        private ViewLeaf? _previousLeaf;   // Ctrl+W p（:wincmd p）の戻り先
+        private ViewLeaf? _focused
+        {
+            get => _focusedLeaf;
+            set
+            {
+                if (!ReferenceEquals(value, _focusedLeaf) && _focusedLeaf is not null)
+                    _previousLeaf = _focusedLeaf;
+                _focusedLeaf = value;
+            }
+        }
 
         public PaneSplitView(
             Grid host,
@@ -153,6 +164,144 @@ internal sealed class PaneSplitView
             Rebuild();
             FocusFocused();
             return true;
+        }
+
+        // ── Vim の窓の操作（:only :resize Ctrl+W = x r p t b） ─────────────────────
+
+        /// <summary>:only — フォーカス中のビューポートだけを残す。分割が無ければ false。</summary>
+        public bool CloseOthers()
+        {
+            if (LeafCount <= 1 || _focused is null)
+                return false;
+            _focused.Weight = 1;
+            _root = _focused;
+            _previousLeaf = null;
+            Rebuild();
+            FocusFocused();
+            return true;
+        }
+
+        /// <summary>Ctrl+W = — すべての分割を同じ大きさに。</summary>
+        public void Equalize()
+        {
+            void Reset(ViewNode? node)
+            {
+                if (node is null) return;
+                node.Weight = 1;
+                if (node is ViewSplit split)
+                    foreach (var child in split.Children) Reset(child);
+            }
+            Reset(_root);
+            Rebuild();
+            _onChanged();
+        }
+
+        /// <summary>Ctrl+W p — 直前にフォーカスしていたビューポートへ。</summary>
+        public bool FocusPreviousViewport()
+        {
+            if (_previousLeaf is not { } previous || !Leaves().Contains(previous))
+                return false;
+            FocusViewport(previous.Id);
+            return true;
+        }
+
+        /// <summary>Ctrl+W t / b — 最初・最後のビューポートへ。</summary>
+        public bool FocusEdgeViewport(bool first)
+        {
+            var leaf = first ? Leaves().FirstOrDefault() : Leaves().LastOrDefault();
+            if (leaf is null || LeafCount <= 1)
+                return false;
+            FocusViewport(leaf.Id);
+            return true;
+        }
+
+        /// <summary>Ctrl+W x — 同じ分割の次のビューポートと中身を入れ替える（カーソルは元のタブについていく）。</summary>
+        public bool ExchangeWithNext()
+        {
+            if (_focused is not { } leaf || FindParent(_root, leaf) is not { } parent)
+                return false;
+            var leaves = parent.Children.OfType<ViewLeaf>().ToList();
+            int index = leaves.IndexOf(leaf);
+            if (leaves.Count < 2 || index < 0)
+                return false;
+            var other = leaves[(index + 1) % leaves.Count];
+            (leaf.TabId, other.TabId) = (other.TabId, leaf.TabId);
+            _focused = other;
+            Rebuild();
+            FocusFocused();
+            return true;
+        }
+
+        /// <summary>Ctrl+W r / R — 同じ分割の中身を 1 つずつ回す（direction = 1 で下・右へ）。</summary>
+        public bool Rotate(int direction)
+        {
+            if (_focused is not { } leaf || FindParent(_root, leaf) is not { } parent)
+                return false;
+            var leaves = parent.Children.OfType<ViewLeaf>().ToList();
+            if (leaves.Count < 2)
+                return false;
+            var tabs = leaves.Select(l => l.TabId).ToList();
+            int n = leaves.Count;
+            for (int i = 0; i < n; i++)
+                leaves[((i + direction) % n + n) % n].TabId = tabs[i];
+            _focused = leaves[((leaves.IndexOf(leaf) + direction) % n + n) % n];
+            Rebuild();
+            FocusFocused();
+            return true;
+        }
+
+        /// <summary>
+        /// :resize / :vertical resize / Ctrl+W + - &lt; &gt; _ | — フォーカス中のビューポートの高さ（幅）を変える。
+        /// <paramref name="absolute"/> が 0 なら最大に。大きさは px（呼び出し側が行・桁から換算する）。
+        /// </summary>
+        public bool Resize(SplitKind orientation, double delta, double? absolute)
+        {
+            if (_focused is not { } leaf)
+                return false;
+            CaptureSizes();
+            // フォーカス中の葉を含み、向きの合う一番近い分割と、その中の枝
+            ViewSplit? split = null;
+            ViewNode branch = leaf;
+            for (ViewNode node = leaf; FindParent(_root, node) is { } parent; node = parent)
+            {
+                if (parent.Orientation == orientation)
+                {
+                    split = parent;
+                    branch = node;
+                    break;
+                }
+            }
+            if (split is null || split.Children.Count < 2)
+                return false;
+            const double minimum = 48;
+            double total = split.Children.Sum(c => c.Weight);
+            double others = total - branch.Weight;
+            double target = absolute is { } abs
+                ? (abs <= 0 ? total : abs)
+                : branch.Weight + delta;
+            target = Math.Clamp(target, minimum, total - minimum * (split.Children.Count - 1));
+            double rest = total - target;
+            foreach (var child in split.Children)
+                child.Weight = ReferenceEquals(child, branch)
+                    ? target
+                    : Math.Max(minimum, others <= 0 ? rest / (split.Children.Count - 1) : child.Weight / others * rest);
+            Rebuild();
+            _onChanged();
+            return true;
+        }
+
+        private static ViewSplit? FindParent(ViewNode? root, ViewNode target)
+        {
+            if (root is not ViewSplit split)
+                return null;
+            foreach (var child in split.Children)
+            {
+                if (ReferenceEquals(child, target))
+                    return split;
+                if (FindParent(child, target) is { } found)
+                    return found;
+            }
+            return null;
         }
 
         /// <summary>タブが閉じられたとき：それを表示していたビューポートを畳む（最後の1枚なら残す）。</summary>

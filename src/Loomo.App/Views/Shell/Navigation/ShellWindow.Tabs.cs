@@ -186,6 +186,7 @@ public partial class ShellWindow {
             SyncEditorCodeActionBulb(tab.Control);
         }
         _editorLspNotices.ShowForFile(filePath);
+        SyncEditorWorkingDirectory(tab);   // :e :w :r の相対パス・:! の起点を、そのファイルのワークスペースのフォルダーへ
         // エクスプローラの選択を見ているファイルへ。開いている枝の中だけで、フォルダーは開かない。
         // 前のファイルの行が選ばれたまま残ると、ツリーが見ているものを偽る。
         SidebarFolderTree.FollowActiveFile(filePath);
