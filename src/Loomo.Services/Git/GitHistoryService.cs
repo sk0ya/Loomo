@@ -92,6 +92,37 @@ public sealed class GitHistoryService
         return result.Success ? result.Output : result.Message;
     }
 
+    /// <summary>
+    /// コミット範囲のファイルごとの増減の行数（<c>diff --numstat -z</c>）。起点が null なら 1 コミット（最初の親との差・
+    /// 親の無いコミットは空のツリーとの差）。取れなければ空（行数は添え物）。
+    /// </summary>
+    public async Task<IReadOnlyDictionary<string, GitLineStat>> GetRangeLineStatsAsync(string? fromHash, string toHash)
+    {
+        var result = fromHash is null
+            ? await _runner.RunAsync("diff-tree", "--root", "-r", "-m", "--first-parent", "--numstat", "-z", "--find-renames", "--no-commit-id", toHash, "--")
+                .ConfigureAwait(false)
+            : await _runner.RunAsync("diff", "--numstat", "-z", "--find-renames", fromHash, toHash, "--").ConfigureAwait(false);
+        return result.Success ? GitNumstatParser.Parse(result.Output) : new Dictionary<string, GitLineStat>();
+    }
+
+    /// <summary>
+    /// <paramref name="revision"/>（null なら作業ツリー）の時点の <paramref name="relativePath"/> の <paramref name="line"/> 行目（1 始まり）を
+    /// 入れたコミットのハッシュ（<c>git blame -L n,n --porcelain</c>）。引けなければ null。
+    /// </summary>
+    public async Task<string?> GetLineOriginAsync(string? revision, string relativePath, int line)
+    {
+        // revision が null なら作業ツリーの版（まだコミットしていない行はゼロのハッシュで返る）。
+        var args = new List<string> { "--no-optional-locks", "blame", "-L", $"{line},{line}", "--porcelain" };
+        if (revision is not null) args.Add(revision);
+        args.Add("--");
+        args.Add(relativePath);
+        var result = await _runner.RunAsync(args.ToArray()).ConfigureAwait(false);
+        if (!result.Success) return null;
+        var first = result.Output.AsSpan().TrimStart();
+        var space = first.IndexOf(' ');
+        return space == 40 ? first[..40].ToString() : null;
+    }
+
     /// <summary><paramref name="fromHash"/> から <paramref name="toHash"/> までに入るコミット数
     /// （<c>rev-list --count from..to</c>。起点が空のツリーなら to までの全部）。数えられなければ null。</summary>
     public async Task<int?> CountRangeCommitsAsync(string fromHash, string toHash)

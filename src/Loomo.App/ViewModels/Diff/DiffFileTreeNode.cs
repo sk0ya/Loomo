@@ -26,6 +26,15 @@ public sealed class DiffFileTreeNode : ObservableObject
     }
 
     public string Name { get; private set; }
+
+    /// <summary>ファイル名の末尾（拡張子と、その前の数文字）。一覧の幅が足りないとき、名前は真ん中で省いて
+    /// これを必ず残す——末尾で省くと「DetachedWindowManag…」のように、見分けに効く語尾と拡張子から消える。</summary>
+    public string NameTail => Name.Length <= TailLength + 4 ? Name : Name[^TailLength..];
+
+    /// <summary><see cref="NameTail"/> の前の部分（ここだけを「…」で縮める）。</summary>
+    public string NameHead => Name.Length <= TailLength + 4 ? "" : Name[..^TailLength];
+
+    private const int TailLength = 10;
     public DiffFileTreeNode? Parent { get; private set; }
     /// <summary>ファイル行ならその項目。フォルダ行は null。</summary>
     public DiffFileItem? File { get; }

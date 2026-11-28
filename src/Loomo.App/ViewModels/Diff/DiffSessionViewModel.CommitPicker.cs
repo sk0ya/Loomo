@@ -28,12 +28,17 @@ public sealed partial class DiffCommitRow : ObservableObject
     /// <summary>いまの範囲の外（‹ で足した行・範囲より先のコミット）。薄く出す。</summary>
     public bool IsOutsideScope => Kind is DiffCommitRowKind.Earlier or DiffCommitRowKind.Later;
     public string ToolTipText => IsWorking ? "まだコミットしていない変更（ステージ済みも含む）"
-        : $"{Hash}\n{Subject}\n{Detail}{(IsSessionCommit ? "\nこの会話で Claude が作ったコミット" : "")}";
+        : $"{Hash}\n{Subject}\n{Detail}{(IsSessionCommit ? "\nこの会話で Claude が作ったコミット" : "")}{(IsOriginOfCurrentChange ? "\n本文で選んでいる変更はこのコミットで入った" : "")}";
 
     /// <summary>この会話で Claude が作ったコミット（札・<c>show_diff</c> から開いたときだけ分かる）。印を付ける。</summary>
     public bool IsSessionCommit { get; init; }
 
     [ObservableProperty] private bool _isSelected;
+
+    /// <summary>本文でいま選んでいる変更（∧∨ で飛んだ先）を入れたコミット。帯の点に輪を付けて、本文と帯をつなぐ。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ToolTipText))]
+    private bool _isOriginOfCurrentChange;
 
     /// <summary>読み上げ（UIA の名前）にも使われる。型名を読ませない。</summary>
     public override string ToString() => IsWorking ? Subject : $"{ShortHash} {Subject}";

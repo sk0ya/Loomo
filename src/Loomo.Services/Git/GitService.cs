@@ -596,6 +596,14 @@ public sealed class GitService
     public Task<string> GetRangeNumstatAsync(string fromHash, string toHash) =>
         _history.GetRangeNumstatAsync(fromHash, toHash);
 
+    /// <summary>コミット範囲（起点は含まない・起点が null なら 1 コミット）のファイルごとの増減の行数（Diff の一覧に添える）。</summary>
+    public Task<IReadOnlyDictionary<string, GitLineStat>> GetRangeLineStatsAsync(string? fromHash, string toHash) =>
+        _history.GetRangeLineStatsAsync(fromHash, toHash);
+
+    /// <summary>ある版のファイルの 1 行を入れたコミット（Diff のコミット帯で、いまの変更を入れた点を示す）。</summary>
+    public Task<string?> GetLineOriginAsync(string? revision, string relativePath, int line) =>
+        _history.GetLineOriginAsync(revision, relativePath, line);
+
     /// <summary>コミット範囲に入るコミット数（数えられなければ null）。</summary>
     public Task<int?> CountRangeCommitsAsync(string fromHash, string toHash) =>
         _history.CountRangeCommitsAsync(fromHash, toHash);

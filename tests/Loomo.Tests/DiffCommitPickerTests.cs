@@ -86,6 +86,30 @@ public sealed class DiffCommitPickerTests : IDisposable
     });
 
     [Fact]
+    public void 選んでいる変更を入れたコミットの点に輪が付く() => RunSta(() =>
+    {
+        var vm = CreateViewModel();
+        var show = vm.ShowAsync(new DiffOpenTarget.CommitScope(_repo, _start, null, "Claude の変更"));
+        PumpUntil(() => show.IsCompleted && vm.ScopeCommitCount == 3 && vm.Files.Count == 4);
+
+        PumpUntil(() => vm.SelectedFile is not null && vm.SideRows.Count > 0);   // 最初のファイルが出るまで（自動選択に上書きされないよう）
+
+        // コミットで入った行 → そのコミットの点。
+        vm.SelectedFile = vm.Files.Single(f => f.DisplayPath == "c.txt");
+        PumpUntil(() => vm.SideRows.Any(r => r.RightText == "c を足す"));
+        vm.JumpToFirstChange();
+        PumpUntil(() => vm.CommitRows.Any(r => r.IsOriginOfCurrentChange));
+        Assert.Equal("c を足す", Assert.Single(vm.CommitRows, r => r.IsOriginOfCurrentChange).Subject);
+
+        // まだコミットしていない行 → 作業中の点。
+        vm.SelectedFile = vm.Files.Single(f => f.DisplayPath == "e.txt");
+        PumpUntil(() => vm.SideRows.Any(r => r.RightText == "まだコミットしていない"));
+        vm.JumpToFirstChange();
+        PumpUntil(() => vm.CommitRows.Any(r => r.IsOriginOfCurrentChange && r.IsWorking));
+        Assert.Single(vm.CommitRows, r => r.IsOriginOfCurrentChange);
+    });
+
+    [Fact]
     public void 外から別の差分を開くと範囲を捨て_帯は今の表示から作り直す() => RunSta(() =>
     {
         var vm = CreateViewModel();

@@ -100,23 +100,7 @@ public sealed class DiffSessionQuery
         var root = _git.RootPath ?? "";
         // 1ファイル1項目。ステージ済み／未ステージで項目を分けると、ステージした行が見ていた差分から消え、
         // 別の項目へ移ってしまう——差分は HEAD↔作業ツリーの1枚にして、進み具合は印で見せる。
-        var staged = status.Staged.Select(entry => entry.Path).ToHashSet(StringComparer.Ordinal);
-        var unstaged = status.Unstaged.Select(entry => entry.Path).ToHashSet(StringComparer.Ordinal);
-        var items = status.Unstaged.Concat(status.Staged.Where(entry => !unstaged.Contains(entry.Path)))
-            .Select(entry =>
-            {
-                var stage = entry.IsConflicted || entry.IsUntracked ? DiffStageState.None
-                    : !staged.Contains(entry.Path) ? DiffStageState.None
-                    : unstaged.Contains(entry.Path) ? DiffStageState.Partial
-                    : DiffStageState.All;
-                return new DiffFileItem
-                {
-                    FullPath = Path.Combine(root, entry.Path), DisplayPath = entry.Path,
-                    Badge = Badge(entry, stage), Entry = entry, Stage = stage,
-                };
-            })
-            .OrderBy(item => item.DisplayPath, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        var items = BuildWorkingTreeItems(status, root, "", await WorkingTreeLineStatsAsync(_git));
         return new DiffFileList(items, "Git の変更はありません。");
     }
 
@@ -129,7 +113,8 @@ public sealed class DiffSessionQuery
             var probe = new DiffFileItem { FullPath = repository.Root, DisplayPath = "", Badge = "", RepositoryRoot = repository.Root };
             var status = await _git.ForItem(probe).GetStatusAsync();
             if (!status.IsRepository) continue;
-            items.AddRange(BuildWorkingTreeItems(status, repository.Root, repository.Name + "/")
+            var stats = await WorkingTreeLineStatsAsync(_git.ForItem(probe));
+            items.AddRange(BuildWorkingTreeItems(status, repository.Root, repository.Name + "/", stats)
                 .Select(item => WithRepository(item, repository.Root)));
         }
         return new DiffFileList(items, "Git の変更はありません。");
@@ -138,10 +123,22 @@ public sealed class DiffSessionQuery
     private static DiffFileItem WithRepository(DiffFileItem item, string root) => new()
     {
         RepositoryRoot = root, FullPath = item.FullPath, DisplayPath = item.DisplayPath,
-        Badge = item.Badge, Entry = item.Entry, Stage = item.Stage,
+        Badge = item.Badge, Entry = item.Entry, Stage = item.Stage, Stats = item.Stats,
     };
 
-    private static List<DiffFileItem> BuildWorkingTreeItems(GitStatusSnapshot status, string root, string displayPrefix)
+    /// <summary>
+    /// 一覧の各行に添える増減の行数（<c>+12 −3</c>）。HEAD↔作業ツリーの 1 枚の差分と同じ数え方
+    /// （ステージ済みも未ステージも合わせて）。未追跡のファイルは git が数えないので空のまま。
+    /// 取れなければ空——行数は添え物なので、失敗で一覧を止めない。
+    /// </summary>
+    private static Task<IReadOnlyDictionary<string, GitLineStat>> WorkingTreeLineStatsAsync(GitService git)
+        => git.GetLineStatsAsync(cached: false, baseRef: "HEAD");
+
+    private static string StatsText(IReadOnlyDictionary<string, GitLineStat> stats, string path)
+        => stats.TryGetValue(path, out var stat) ? stat.DisplayText : "";
+
+    private static List<DiffFileItem> BuildWorkingTreeItems(
+        GitStatusSnapshot status, string root, string displayPrefix, IReadOnlyDictionary<string, GitLineStat> stats)
     {
         var staged = status.Staged.Select(entry => entry.Path).ToHashSet(StringComparer.Ordinal);
         var unstaged = status.Unstaged.Select(entry => entry.Path).ToHashSet(StringComparer.Ordinal);
@@ -155,7 +152,7 @@ public sealed class DiffSessionQuery
                 return new DiffFileItem
                 {
                     FullPath = Path.Combine(root, entry.Path), DisplayPath = displayPrefix + entry.Path,
-                    Badge = Badge(entry, stage), Entry = entry, Stage = stage,
+                    Badge = Badge(entry, stage), Entry = entry, Stage = stage, Stats = StatsText(stats, entry.Path),
                 };
             })
             .OrderBy(item => item.DisplayPath, StringComparer.OrdinalIgnoreCase)
@@ -186,16 +183,19 @@ public sealed class DiffSessionQuery
     {
         var root = _git.RootPath ?? "";
         var baseRef = resolution.BaseRef!;
-        var changes = await _git.GetCompareChangesAsync(baseRef);
+        var changesTask = _git.GetCompareChangesAsync(baseRef);
+        var statsTask = _git.GetLineStatsAsync(cached: false, baseRef: baseRef);
+        var changes = await changesTask;
         // 取得そのものが失敗したら、空一覧を「変更なし」と名乗らせない（差分があるのに無いと嘘をつく）。
         if (changes.IsCanceled)
             return DiffFileList.Canceled(changes.Error!);
         if (changes.HasError)
             return new DiffFileList(Array.Empty<DiffFileItem>(), changes.Error!);
+        var stats = await statsTask;
         var items = changes.Files.Select(change => new DiffFileItem
         {
             FullPath = Path.Combine(root, change.Path), DisplayPath = change.Path,
-            Badge = change.Status.ToString(),
+            Badge = change.Status.ToString(), Stats = StatsText(stats, change.Path),
             CompareBaseFile = new GitCompareFile(baseRef, change),
         }).ToList();
         return new DiffFileList(items, $"{resolution.Label}：変更ファイルはありません。");
@@ -204,16 +204,20 @@ public sealed class DiffSessionQuery
     private async Task<DiffFileList> LoadCommitRangeAsync((string? From, string To) range, string? repository)
     {
         var root = repository ?? _git.RootPath ?? "";
-        var changes = await _git.ForRepository(repository).GetRangeChangesAsync(range.From, range.To);
+        var git = _git.ForRepository(repository);
+        var changesTask = git.GetRangeChangesAsync(range.From, range.To);
+        var statsTask = git.GetRangeLineStatsAsync(range.From, range.To);
+        var changes = await changesTask;
         // 失敗（時間切れ・壊れた ref）を「この範囲に変更ファイルはありません」と名乗らせない。
         if (changes.IsCanceled)
             return DiffFileList.Canceled(changes.Error!);
         if (changes.HasError)
             return new DiffFileList(Array.Empty<DiffFileItem>(), changes.Error!);
+        var stats = await statsTask;
         var items = changes.Files.Select(change => new DiffFileItem
         {
             FullPath = Path.Combine(root, change.Path), DisplayPath = change.Path,
-            Badge = change.Status.ToString(), CommitFile = change,
+            Badge = change.Status.ToString(), CommitFile = change, Stats = StatsText(stats, change.Path),
             // 項目からもそのリポジトリの窓口へ回す（本文・打ち消し・監視が ForItem で同じリポジトリを引く）。
             RepositoryRoot = repository,
         }).ToList();

@@ -37,6 +37,11 @@ public sealed class DiffCommitPickerScene : IScene
         Commit("src/Diff/CommitPicker.cs", "Diff のコミット一覧を足し、範囲の中の 1 つ・一部だけを選んで差分を見られるようにする（ワークツリーで作業したときも）");
         Commit("tests/PickerTests.cs", "テストを足す");
         Commit("docs/notes.md", "メモ");
+        // 長いファイル名（真ん中で省く）と、2 コミットにまたがる変更（範囲全体では 1 つの追加になり、輪は最初のコミットに付く）。
+        Write("src/Detach/DetachedWindowManagerService.cs", "a\nb\nc\nd\ne\nf\n");
+        CommitStaged("長い名前のファイルを足す");
+        Write("src/Detach/DetachedWindowManagerService.cs", "a\nb\nc\nd\ne\nf\ng\nh\n");
+        CommitStaged("末尾に 2 行足す");
         File.WriteAllText(Path.Combine(_repo, "src", "Parser.cs"), "作業中の変更");
 
         var workspace = new WorkspaceService();
@@ -74,6 +79,10 @@ public sealed class DiffCommitPickerScene : IScene
             _vm!.CommitRows.First(r => r.IsWorking).IsSelected = true;
             _vm.CommitRows.First(r => r.Subject == "字句の切り方を直す").IsSelected = true;
         })),
+        new SceneStep("whole-again", () => OnUi(() => _vm!.ShowWholeScopeCommand.Execute(null))),
+        new SceneStep("file-long-name", () => OnUi(() =>
+            _vm!.SelectedFile = _vm.Files.FirstOrDefault(f => f.DisplayPath.EndsWith("DetachedWindowManagerService.cs")))),
+        new SceneStep("change-origin", () => OnUi(() => _vm!.JumpToFirstChange())),
         new SceneStep("earlier", () => OnUi(() => _vm!.ShowEarlierCommitsCommand.Execute(null))),
         new SceneStep("whole", () => OnUi(() => _vm!.ShowWholeScopeCommand.Execute(null))),
         new SceneStep("no-commits", () => OnUi(() =>
@@ -94,6 +103,17 @@ public sealed class DiffCommitPickerScene : IScene
         Git("add", file);
         Git("-c", "user.name=Loomo", "-c", "user.email=loomo@example.test", "commit", "-q", "-m", message);
     }
+
+    private void Write(string file, string text)
+    {
+        var path = Path.Combine(_repo, file);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+        Git("add", file);
+    }
+
+    private void CommitStaged(string message)
+        => Git("-c", "user.name=Loomo", "-c", "user.email=loomo@example.test", "commit", "-q", "-m", message);
 
     private string Git(params string[] args)
     {

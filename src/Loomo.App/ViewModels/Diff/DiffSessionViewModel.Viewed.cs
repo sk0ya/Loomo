@@ -100,11 +100,24 @@ public sealed partial class DiffSessionViewModel
 
     private void UpdateViewedSummary()
     {
-        var summary = DiffViewedMarks.Summary(Files.Select(ViewedStateOf).ToList());
+        var states = Files.Select(ViewedStateOf).ToList();
+        var label = NextUnviewedLabelFor(states.Count(state => state != DiffViewedState.Viewed));
+        if (label != NextUnviewedLabel)
+        {
+            NextUnviewedLabel = label;
+            OnPropertyChanged(nameof(NextUnviewedLabel));
+        }
+        var summary = DiffViewedMarks.Summary(states);
         if (summary == _viewedSummary) return;
         _viewedSummary = summary;
         OnPropertyChanged(nameof(FileListHeader));
     }
+
+    /// <summary>「次の未読」ボタンの文字。押すと何件のうちのどこへ行くのかが分かるよう、まだ見ていない
+    /// （見たあとに変わったものを含む）ファイルの数を添える。0 件なら「未読なし」。</summary>
+    public string NextUnviewedLabel { get; private set; } = "次の未読";
+
+    internal static string NextUnviewedLabelFor(int unviewed) => unviewed == 0 ? "未読なし" : $"次の未読（{unviewed}）";
 
     /// <summary>行の印を押した：見たものは外し、まだ・変わったものは、いまの中身を見たことにする。</summary>
     [RelayCommand]

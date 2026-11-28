@@ -34,7 +34,7 @@ public class DiffComparisonTests
         Assert.Equal(new[] { "B ↔ クリップボード", "A ↔ クリップボード" },
             sut.Files.Select(f => f.DisplayPath));   // 新しいものが上
         Assert.Equal("B ↔ クリップボード", sut.SelectedFile?.DisplayPath);   // 送った比較を見せる
-        Assert.Equal("比較（2件）", sut.FileListHeader);
+        Assert.Equal("比較（2件）・ファイル 1/2", sut.FileListHeader);
     }
 
     [Fact]

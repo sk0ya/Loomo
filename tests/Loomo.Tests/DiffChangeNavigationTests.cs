@@ -37,6 +37,24 @@ public class DiffChangeNavigationTests
     }
 
     [Fact]
+    public async Task ファイルが2つ以上なら何番目のファイルかを一覧の見出しに出す()
+    {
+        var sut = CreateSut();
+        sut.ShowComparison(new DiffComparison("元1", "a\nb", "案1", "a\nB"));
+        sut.ShowComparison(new DiffComparison("元2", "a\nb\nc\nd\ne", "案2", "A\nb\nc\nd\nE"));
+        var watch = Stopwatch.StartNew();
+        while ((sut.Files.Count < 2 || sut.SideRows.Count == 0) && watch.Elapsed.TotalSeconds < 10)
+            await Task.Delay(20);
+        Assert.Equal(2, sut.Files.Count);
+        var index = sut.Files.IndexOf(sut.SelectedFile!) + 1;
+
+        sut.JumpToFirstChange();
+
+        Assert.Matches("^1 / [0-9]+$", sut.ChangePositionLabel);
+        Assert.Contains($"ファイル {index}/2", sut.FileListHeader);
+    }
+
+    [Fact]
     public async Task 飛ぶ前は現在位置を出さない()
     {
         var sut = await OpenTwoBlockComparisonAsync();

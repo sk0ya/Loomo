@@ -35,7 +35,8 @@ public sealed partial class DiffSessionViewModel
     /// 分からなかったので、View はこれでブロックごと枠を引く。</summary>
     [ObservableProperty] private int _currentChangeAnchor = -1;
 
-    /// <summary>ヘッダーの ∧∨ の横に出す現在位置（「2 / 7」）。まだ飛んでいなければ空。</summary>
+    /// <summary>ヘッダーの ∧∨ の横に出す現在位置（「2 / 7」）。何番目のファイルかは一覧の見出し（<see cref="FileListHeader"/>）。
+    /// まだ飛んでいなければ空。</summary>
     [ObservableProperty] private string _changePositionLabel = "";
 
     private void SetChangeCursor(int cursor, IReadOnlyList<int> anchors)
@@ -43,8 +44,10 @@ public sealed partial class DiffSessionViewModel
         _changeCursor = cursor;
         var valid = cursor >= 0 && cursor < anchors.Count;
         CurrentChangeAnchor = valid ? anchors[cursor] : -1;
-        ChangePositionLabel = valid ? $"{cursor + 1} / {anchors.Count}" : "";
+        ChangePositionLabel = valid ? PositionLabel(cursor, anchors.Count) : "";
     }
+
+    private static string PositionLabel(int cursor, int count) => $"{cursor + 1} / {count}";
 
     private void ResetChangeCursor()
     {

@@ -292,6 +292,9 @@
                             <Border x:Name="row" Background="Transparent" Padding="4,4" Margin="1,0" BorderThickness="1"
                                     BorderBrush="Transparent" CornerRadius="3">
                                 <Grid>
+                                    <!-- 本文でいま選んでいる変更を入れたコミットの輪（∧∨ で移ると付け替わる）。 -->
+                                    <Ellipse x:Name="origin" Width="16" Height="16" Margin="-3" StrokeThickness="2"
+                                             Stroke="{DynamicResource Accent}" Visibility="Collapsed" IsHitTestVisible="False" />
                                     <Ellipse x:Name="dot" Width="10" Height="10" StrokeThickness="1.5"
                                              Fill="{DynamicResource FgDim}" Stroke="{DynamicResource FgDim}" />
                                     <Rectangle x:Name="underline" Height="2" Margin="-1,0,-1,-4" VerticalAlignment="Bottom"
@@ -314,6 +317,9 @@
                             <DataTrigger Binding="{Binding IsSessionCommit}" Value="True">
                                 <Setter TargetName="dot" Property="Stroke" Value="{DynamicResource Accent}" />
                                 <Setter TargetName="dot" Property="StrokeThickness" Value="2.5" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsOriginOfCurrentChange}" Value="True">
+                                <Setter TargetName="origin" Property="Visibility" Value="Visible" />
                             </DataTrigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="row" Property="Background" Value="{DynamicResource BgAlt}" />
@@ -487,7 +493,8 @@
             <DockPanel Grid.Column="0">
                 <!-- 見出し。見た印（§24.107）があれば「見た 3/12」を添え、右に「次の未読」を出す。 -->
                 <DockPanel DockPanel.Dock="Top" Margin="4,2,4,2">
-                    <Button DockPanel.Dock="Right" Style="{StaticResource PaneHeaderGhostButton}" Content="次の未読"
+                    <Button DockPanel.Dock="Right" Style="{StaticResource PaneHeaderGhostButton}" Content="{Binding NextUnviewedLabel}"
+                            AutomationProperties.Name="次の未読"
                             ToolTip="まだ見ていない（見たあとに変わったものを含む）次のファイルへ。Alt+V で、いまのファイルを見たことにして次へ"
                             Command="{Binding NextUnviewedCommand}"
                             Visibility="{Binding SupportsViewedMarks, Converter={StaticResource BoolToVis}}" />
@@ -660,18 +667,22 @@
                                                    Foreground="{DynamicResource FgDim}" Margin="8,0,0,0" VerticalAlignment="Center" />
                                         <TextBlock DockPanel.Dock="Right" Text="{Binding File.Badge}" FontSize="{DynamicResource Fs11}"
                                                    Foreground="{DynamicResource Accent}" Margin="8,0,0,0" VerticalAlignment="Center" />
-                                        <!-- 見たファイルは名前を淡くして、まだ読むものを目立たせる（§24.107）。 -->
-                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
-                                            <TextBlock.Style>
+                                        <!-- 見たファイルは名前を淡くして、まだ読むものを目立たせる（§24.107）。
+                                             幅が足りないときは真ん中で省く（前半だけ縮め、語尾と拡張子は残す）。 -->
+                                        <local:PathTrimPanel VerticalAlignment="Center" HorizontalAlignment="Left">
+                                            <local:PathTrimPanel.Resources>
                                                 <Style TargetType="TextBlock">
+                                                    <Setter Property="VerticalAlignment" Value="Center" />
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding IsViewed}" Value="True">
                                                             <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
+                                            </local:PathTrimPanel.Resources>
+                                            <TextBlock Text="{Binding NameHead}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding NameTail}" />
+                                        </local:PathTrimPanel>
                                     </DockPanel>
                                 </Grid>
                             </HierarchicalDataTemplate>
@@ -805,7 +816,7 @@
                              出たり消えたりするので左グループの末尾に置く——↑↓ の直後だと、そのたびに後ろの左右／統合がズレる。 -->
                         <TextBlock Text="{Binding ChangePositionLabel}" VerticalAlignment="Center" Margin="2,0,2,0"
                                    FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource FgDim}"
-                                   ToolTip="いま見ている変更ブロック / このファイルの変更ブロックの数"
+                                   ToolTip="いま見ている変更ブロック / このファイルの変更ブロックの数（何番目のファイルかは一覧の見出し）"
                                    Visibility="{Binding ChangePositionLabel, Converter={StaticResource NonEmptyToVis}}" />
                     </StackPanel>
                 </DockPanel>

@@ -372,6 +372,7 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
     partial void OnSelectedFileChanged(DiffFileItem? value)
     {
         ResetChangeCursor(); // ファイルが変わったら次/前ジャンプの位置をリセット
+        OnPropertyChanged(nameof(FileListHeader));   // 何番目のファイルか
         // 「今どの比較を見ているか」は選択中の項目が正本（複数ストックできるので、素材を1つ覚えるのでは足りない）。
         OnPropertyChanged(nameof(HasComparison));
         OnPropertyChanged(nameof(CompareCaption));
@@ -682,6 +683,10 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
             var parts = new List<string>(3);
             if (Source == DiffSource.Compare) parts.Add($"比較（{_comparisons.Count}件）");
             if (ActiveChangeFilter is { } term) parts.Add($"「{term}」を含む {Files.Count}/{_unfilteredFileCount}");
+            // 何番目のファイルを見ているか。∧∨ はファイルをまたいで進むので、変更の番号だけだと一覧全体のどこにいるかを見失う
+            // （本文のツールバーは幅が足りないので、一覧の見出しに置く）。通しで読むときは全ファイルを 1 枚に並べるので出さない。
+            if (!IsContinuous && Files.Count > 1 && SelectedFile is { } selected && Files.IndexOf(selected) is >= 0 and var index)
+                parts.Add($"ファイル {index + 1}/{Files.Count}");
             // 見た数（§24.107）。見たものが無いうちは何も足さない。
             if (_viewedSummary.Length > 0) parts.Add(_viewedSummary);
             return string.Join("・", parts);
