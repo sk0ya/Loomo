@@ -101,6 +101,24 @@ public sealed class DiffCommitPickerTests : IDisposable
     });
 
     [Fact]
+    public void 途中のコミットを開くと_その先のコミットも薄く並び_選べば先まで広がる() => RunSta(() =>
+    {
+        var vm = CreateViewModel();
+        var c = Git("rev-parse", "HEAD~1").Trim();   // 「c を足す」
+        var show = vm.ShowAsync(new DiffOpenTarget.CommitRange(null, c, "c"));
+        PumpUntil(() => show.IsCompleted && vm.ScopeCommitCount == 1 && vm.CommitRows.Count == 2);
+
+        Assert.Equal(["d を足す", "c を足す"], vm.CommitRows.Select(r => r.Subject));
+        Assert.True(vm.CommitRows[0].IsOutsideScope);
+        Assert.False(vm.CommitRows[1].IsOutsideScope);
+
+        // 先の d と c を選ぶ：c から d まで。
+        vm.CommitRows[0].IsSelected = true;
+        vm.CommitRows[1].IsSelected = true;
+        PumpUntil(() => Names(vm).SequenceEqual(["c.txt", "d.txt"]));
+    });
+
+    [Fact]
     public void 人が畳んだ帯は_コミットが届いても出し直さない() => RunSta(() =>
     {
         var vm = CreateViewModel();

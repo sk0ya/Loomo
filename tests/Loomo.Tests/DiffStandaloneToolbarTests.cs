@@ -60,7 +60,7 @@ public sealed class DiffStandaloneToolbarTests
             Assert.Contains("JumpToNextChangeCommand", commands);
             Assert.Contains("JumpToPrevChangeCommand", commands);
             Assert.Contains("OpenInEditorCommand", commands);
-            Assert.Contains("OpenCommitInGitCommand", commands);
+            Assert.Contains("OpenCommitInGitCommand", StripCommands(view));   // コミット範囲の札はコミット帯の段（§15.4）
 
             // 表示形式（左右/統合・テキスト/描画）の切替もヘッダー側にしか無かった
             var toggles = Descendants(bar).OfType<RadioButton>()
@@ -100,7 +100,7 @@ public sealed class DiffStandaloneToolbarTests
             Assert.Contains("RecompareWithClipboardCommand", commands);
             Assert.Contains("CloseComparisonCommand", commands);
             Assert.Contains("DiscardCommand", commands);
-            Assert.Contains("ClearGitTargetCommand", commands);
+            Assert.Contains("ClearGitTargetCommand", StripCommands(view));
             Assert.Contains("ShowStockedComparisonsCommand", commands);   // Git 表示から残った比較へ戻る口
         });
     }
@@ -161,4 +161,10 @@ public sealed class DiffStandaloneToolbarTests
                 yield return nested;
         }
     }
+
+    private static List<string?> StripCommands(DiffSessionView view)
+        => Descendants((FrameworkElement)view.FindName("CommitStrip")!).OfType<ButtonBase>()
+            .Select(b => BindingOperations.GetBinding(b, ButtonBase.CommandProperty)?.Path.Path)
+            .Where(p => p is not null)
+            .ToList();
 }

@@ -397,8 +397,30 @@
                             Command="{Binding ShowEarlierCommitsCommand}"
                             Visibility="{Binding IsCommitPickerOpen, Converter={StaticResource BoolToVis}}" />
                 </StackPanel>
-                <!-- いま見ている範囲（全体なら「全体（N コミット）」、選んでいればそのコミット）。読めない・空のときはその一言。 -->
+                <!-- いま見ているもの：コミット範囲の札（押すと Git の一覧で選ぶ・× で作業ツリーへ）と、全体ならその中身・ファイルの数。
+                     札はコミットの点と同じ段に置く（ペインのヘッダーだと、どのコミットの話か離れて見えた）。読めない・空のときはその一言。 -->
                 <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,6,0">
+                    <!-- Git セッションから連携されたコミット範囲の札：本体を押すと Git 一覧でそのコミットを選び、
+                         × で解除して作業ツリー差分へ戻る（見ている対象とそれに効く操作を一つの枠に）。
+                         解除したら「← コミット …」で直前のコミットへ戻れる。 -->
+                    <Border Style="{StaticResource PaneHeaderContextChip}" Margin="0,0,6,0"
+                            Visibility="{Binding GitTargetLabel, Converter={StaticResource NonEmptyToVis}}">
+                        <StackPanel Orientation="Horizontal">
+                            <Button Style="{StaticResource PaneHeaderChipButton}" Content="{Binding GitTargetLabel}"
+                                    Tag="{StaticResource DiffIcon.Commits}"
+                                    ToolTip="このコミットを Git のコミット一覧で選択"
+                                    Command="{Binding OpenCommitInGitCommand}"
+                                    IsEnabled="{Binding CanOpenCommitInGit}" />
+                            <Button Style="{StaticResource PaneHeaderChipButton}" Tag="{StaticResource DiffIcon.Close}"
+                                    ToolTip="コミット範囲の表示を解除して作業ツリー差分へ戻る"
+                                    Command="{Binding ClearGitTargetCommand}" />
+                        </StackPanel>
+                    </Border>
+                    <Button Style="{StaticResource PaneHeaderGhostButton}" Content="{Binding ReturnableGitTargetLabel}"
+                            Tag="{StaticResource DiffIcon.Back}" Foreground="{DynamicResource FgDim}" Margin="4,0,0,0"
+                            ToolTip="作業ツリーへ戻る前に見ていたコミットの差分へ戻る"
+                            Command="{Binding ReturnToGitTargetCommand}"
+                            Visibility="{Binding CanReturnToGitTarget, Converter={StaticResource BoolToVis}}" />
                     <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource Fg}"
                                Text="{Binding CommitStripSummary}" ToolTip="{Binding CommitPickerCaption}" />
@@ -679,7 +701,7 @@
                 <DockPanel LastChildFill="True">
                     <!-- 並びと見た目はペインヘッダー（ShellWindow の DIFF）と同じ：操作は右寄せのゴーストボタン、表示の切り替えは左寄せ。 -->
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,4,0">
-                            <!-- 見ているもの（残った比較・コミット範囲の札・戻る・比較の入れ替え／再比較／閉じる）は、ペインではペインのヘッダーに出す
+                            <!-- 見ているもの（残った比較・比較の入れ替え／再比較／閉じる）は、ペインではペインのヘッダーに出す
                                  （ペイン全体に効く）。ヘッダーの無い別窓ではここに出す（ShowStandaloneToolbar）。 -->
                             <StackPanel x:Name="ViewTargetGroup" Orientation="Horizontal" Visibility="Collapsed">
                             <!-- Git の差分を見ている間も比較が残っていれば、そこへ戻る口。Git／比較の切り替えは置かない
@@ -689,27 +711,6 @@
                                     ToolTip="残っている比較（「Diff へ送る」で作ったもの）の一覧へ戻る"
                                     Command="{Binding ShowStockedComparisonsCommand}"
                                     Visibility="{Binding HasStockedComparisons, Converter={StaticResource BoolToVis}}" />
-                            <!-- Git セッションから連携されたコミット範囲の札：本体を押すと Git 一覧でそのコミットを選び、
-                                 × で解除して作業ツリー差分へ戻る（見ている対象とそれに効く操作を一つの枠に）。
-                                 解除したら「← コミット …」で直前のコミットへ戻れる。 -->
-                            <Border Style="{StaticResource PaneHeaderContextChip}"
-                                    Visibility="{Binding GitTargetLabel, Converter={StaticResource NonEmptyToVis}}">
-                                <StackPanel Orientation="Horizontal">
-                                    <Button Style="{StaticResource PaneHeaderChipButton}" Content="{Binding GitTargetLabel}"
-                                            Tag="{StaticResource DiffIcon.Commits}"
-                                            ToolTip="このコミットを Git のコミット一覧で選択"
-                                            Command="{Binding OpenCommitInGitCommand}"
-                                            IsEnabled="{Binding CanOpenCommitInGit}" />
-                                    <Button Style="{StaticResource PaneHeaderChipButton}" Tag="{StaticResource DiffIcon.Close}"
-                                            ToolTip="コミット範囲の表示を解除して作業ツリー差分へ戻る"
-                                            Command="{Binding ClearGitTargetCommand}" />
-                                </StackPanel>
-                            </Border>
-                            <Button Style="{StaticResource PaneHeaderGhostButton}" Content="{Binding ReturnableGitTargetLabel}"
-                                    Tag="{StaticResource DiffIcon.Back}" Foreground="{DynamicResource FgDim}"
-                                    ToolTip="作業ツリーへ戻る前に見ていたコミットの差分へ戻る"
-                                    Command="{Binding ReturnToGitTargetCommand}"
-                                    Visibility="{Binding CanReturnToGitTarget, Converter={StaticResource BoolToVis}}" />
                             <!-- アドホック比較中だけの操作。どちらを「元」と見るかはその場で決まるので入替を近くに置く。 -->
                             <Button Style="{StaticResource PaneHeaderGhostButton}" Tag="{StaticResource DiffIcon.Swap}"
                                     ToolTip="比較の左右を入れ替える"

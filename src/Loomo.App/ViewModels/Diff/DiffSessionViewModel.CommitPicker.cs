@@ -25,8 +25,8 @@ public sealed partial class DiffCommitRow : ObservableObject
     public bool IsCommitKind => Kind == DiffCommitRowKind.Commit;
     /// <summary>読み上げの名前（点は文字を持たないので、件名を名乗らせる）。</summary>
     public string AccessibleName => ToString();
-    /// <summary>いまの範囲の外（「もっと前」で足した行）。薄く出す。</summary>
-    public bool IsOutsideScope => Kind == DiffCommitRowKind.Earlier;
+    /// <summary>いまの範囲の外（「もっと前」で足した行・範囲より先のコミット）。薄く出す。</summary>
+    public bool IsOutsideScope => Kind is DiffCommitRowKind.Earlier or DiffCommitRowKind.Later;
     public string ToolTipText => IsWorking ? "まだコミットしていない変更（ステージ済みも含む）"
         : $"{Hash}\n{Subject}\n{Detail}{(IsSessionCommit ? "\nこの会話で Claude が作ったコミット" : "")}";
 
@@ -44,6 +44,8 @@ public enum DiffCommitRowKind
     Working,
     Commit,
     Earlier,
+    /// <summary>範囲より先（HEAD 側）のコミット。途中のコミットを開いたときに、その先へも選び広げられるよう並べる。</summary>
+    Later,
 }
 
 /// <summary>コミット一覧の範囲：<see cref="Root"/> の <see cref="Start"/>（含まない）から <see cref="Tip"/> まで、
@@ -116,6 +118,7 @@ public sealed partial class DiffSessionViewModel
     private int _earlierLoaded;
     private const int EarlierPage = 20;
     private const int ScopeLimit = 300;
+    private const int LaterLimit = 20;
 
     /// <summary>行の選択の変化をまとめて 1 回で表示へ写す（Shift+↓ を押し続けると 1 打ごとに比較を作り直してしまう）。</summary>
     private DispatcherTimer? _commitPickTimer;
@@ -158,11 +161,12 @@ public sealed partial class DiffSessionViewModel
     {
         get
         {
-            if (CommitRows.Count == 0) return "";
-            var head = IsWholeScopeShown
-                ? (ScopeCommitCount is > 0 and var n ? $"全体（{n} コミット{(CommitRows.Any(r => r.IsWorking) ? "＋作業中" : "")}）" : "作業中の変更")
-                : GitTargetLabel;
-            return Files.Count > 0 ? $"{head} · {Files.Count} ファイル" : head;
+            // 選んだコミットは隣の札が名乗るので、ここでは繰り返さない（ファイルの数だけ）。
+            var head = !IsWholeScopeShown || CommitRows.Count == 0 ? ""
+                : ScopeCommitCount is > 0 and var n ? $"全体（{n} コミット{(CommitRows.Any(r => r.IsWorking) ? "＋作業中" : "")}）"
+                : GitTargetLabel.Length == 0 ? "作業中の変更" : "";
+            var files = Files.Count > 0 ? $"{Files.Count} ファイル" : "";
+            return string.Join(" · ", new[] { head, files }.Where(t => t.Length > 0));
         }
     }
 
@@ -320,7 +324,17 @@ public sealed partial class DiffSessionViewModel
             ? []
             : await git.GetLogAsync(new GitLogQuery { BranchRef = $"{scope.Start}..{scope.Tip}", Limit = ScopeLimit });
         if (generation != _commitRowsGeneration) return;
+        // 途中のコミット（作業中まで届かない範囲）を開いたときは、その先（HEAD まで）のコミットも薄く並べる——
+        // 前だけでなく先へも選び広げられるように。近いほうから LaterLimit 件まで。
+        IReadOnlyList<GitLogRow> later = [];
+        if (!scope.IncludesWorking && await git.ResolveCommitAsync("HEAD") is { } head && head != scope.Tip)
+        {
+            var log = await git.GetLogAsync(new GitLogQuery { BranchRef = $"{scope.Tip}..{head}", FirstParent = true, Limit = ScopeLimit });
+            later = log.Where(c => c.IsCommit).TakeLast(LaterLimit).ToList();
+        }
+        if (generation != _commitRowsGeneration) return;
         var rows = new List<DiffCommitRow>();
+        rows.AddRange(later.Select(c => ToRow(c, DiffCommitRowKind.Later, scope.SessionCommits)));
         if (scope.IncludesWorking)
             rows.Add(new DiffCommitRow { Kind = DiffCommitRowKind.Working, Subject = "作業中の変更（コミット前）" });
         rows.AddRange(commits.Where(c => c.IsCommit).Select(c => ToRow(c, DiffCommitRowKind.Commit, scope.SessionCommits)));
