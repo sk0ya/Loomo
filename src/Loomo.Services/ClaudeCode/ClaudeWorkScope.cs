@@ -21,8 +21,11 @@ public sealed record ClaudeWorkScope(string RepositoryRoot, string StartCommit, 
     /// <summary>この会話で Claude が作ったコミット（完全なハッシュ・HEAD から辿れるものだけ）。コミット一覧で印を付ける。</summary>
     public IReadOnlyList<string> SessionCommits { get; init; } = [];
 
-    /// <summary>フォルダーが無い・git として読めない（消したワークツリーなど）。札では押せない行にする。</summary>
+    /// <summary>Diff で見せられない（フォルダーが無い・git として読めない・まだコミットが無い）。札では押せない行にする。</summary>
     public bool Missing { get; init; }
+
+    /// <summary><see cref="Missing"/> のうち、リポジトリとしては読めるがまだ 1 つもコミットが無い（<c>git init</c> した直後）。</summary>
+    public bool Unborn { get; init; }
 }
 
 /// <summary>会話で触った場所の全部（§15.4.1）：リポジトリ（ワークツリーを含む・触った順）と、git の外に書いたファイル。</summary>
@@ -39,38 +42,101 @@ public static class ClaudeWorkScopeResolver
     /// </summary>
     public static async Task<ClaudeWorkPlaces> ResolveAllAsync(GitService git, ClaudeSessionWork work)
     {
-        var roots = new List<(string Root, bool IsWorktree)>();
+        var roots = new List<(string Root, bool IsWorktree, bool Gone)>();
         var outside = new List<string>();
-        void Add((string Root, bool IsWorktree) found)
+        void Add(string root, bool isWorktree, bool gone)
         {
-            if (!roots.Any(r => SamePath(r.Root, found.Root)))
-                roots.Add(found);
+            if (!roots.Any(r => SamePath(r.Root, root)))
+                roots.Add((root, isWorktree, gone));
         }
+        var located = new Dictionary<string, Located>(StringComparer.OrdinalIgnoreCase);
+        async Task<Located> LocateAsync(string directory)
+        {
+            if (!located.TryGetValue(directory, out var found))
+                located[directory] = found = await LocateCoreAsync(git, directory).ConfigureAwait(false);
+            return found;
+        }
+
         foreach (var file in work.WrittenFiles)
         {
-            if (FindWorkingRoot(Path.GetDirectoryName(file) ?? file) is { } found)
-                Add(found);
-            else
+            var where = await LocateAsync(Path.GetDirectoryName(file) ?? file).ConfigureAwait(false);
+            if (where.Root is { } root)
+                Add(root, where.IsWorktree, false);
+            else if (where.Gone is null)
                 outside.Add(file);
+            // 無くなった場所（消したワークツリー・片づけた作業用フォルダー）に書いただけのものは、いま見せる変更が無い。
         }
         var commitRoots = new List<(ClaudeCommitMade Commit, string? Root)>();
         foreach (var commit in work.Commits)
         {
-            var found = (commit.Directory ?? work.Cwd) is { } where ? FindWorkingRoot(where) : null;
-            if (found is { } f)
-                Add(f);
-            commitRoots.Add((commit, found?.Root));
+            string? root = null;
+            if ((commit.Directory ?? work.Cwd) is { } directory)
+            {
+                var where = await LocateAsync(directory).ConfigureAwait(false);
+                if (where.Root is { } found)
+                    Add(root = found, where.IsWorktree, false);
+                else if (where.Gone is { } gone)
+                    Add(root = gone, true, true);   // コミットした場所ごと消えた：そのコミットは見えなくなっている
+            }
+            commitRoots.Add((commit, root));
         }
-        if (roots.Count == 0 && work.Cwd is { } cwd && FindWorkingRoot(cwd) is { } home)
-            Add(home);
+        if (roots.Count == 0 && work.Cwd is { } cwd && await LocateAsync(cwd).ConfigureAwait(false) is { Root: { } home } at)
+            Add(home, at.IsWorktree, false);
 
         var scopes = new List<ClaudeWorkScope>();
-        foreach (var (root, isWorktree) in roots)
+        foreach (var (root, isWorktree, gone) in roots)
         {
+            if (gone)
+            {
+                scopes.Add(new ClaudeWorkScope(root, "", Path.GetFileName(root.TrimEnd('\\', '/')), isWorktree, 0) { Missing = true });
+                continue;
+            }
             var commits = commitRoots.Where(c => c.Root is null || SamePath(c.Root, root)).Select(c => c.Commit.Hash).ToList();
             scopes.Add(await ResolveRepositoryAsync(git, root, isWorktree, commits).ConfigureAwait(false));
         }
         return new ClaudeWorkPlaces(scopes, outside);
+    }
+
+    /// <summary>フォルダーの居場所：属するリポジトリ（<see cref="Root"/>）、無くなった場所（<see cref="Gone"/>）、どちらも無ければ git の外。</summary>
+    private sealed record Located(string? Root, bool IsWorktree, string? Gone);
+
+    /// <summary>
+    /// フォルダーがどのリポジトリのものか。フォルダーが無いときは、在る所まで上って見つかったリポジトリが<b>その無くなった部分を
+    /// 知っている</b>（HEAD か索引に入っている＝リポジトリの中で消したもの）ときだけそのリポジトリのものとする。知らなければ
+    /// 消したワークツリーや片づけた作業用フォルダーなので、外側のリポジトリの変更として数えず、無くなった場所（いちばん上の無いフォルダー）を返す。
+    /// </summary>
+    private static async Task<Located> LocateCoreAsync(GitService git, string directory)
+    {
+        var gone = TopMissing(directory);
+        if (FindWorkingRoot(directory) is not { } found)
+            return new Located(null, false, gone);
+        if (gone is null)
+            return new Located(found.Root, found.IsWorktree, null);
+        var relative = Path.GetRelativePath(found.Root, gone).Replace('\\', '/');
+        var repository = git.For(found.Root);
+        var inHead = await repository.RunAsync("ls-tree", "--name-only", "HEAD", "--", relative).ConfigureAwait(false);
+        if (inHead.Success && inHead.Output.Trim().Length > 0)
+            return new Located(found.Root, found.IsWorktree, null);
+        var inIndex = await repository.RunAsync("ls-files", "--", relative).ConfigureAwait(false);
+        return inIndex.Success && inIndex.Output.Trim().Length > 0
+            ? new Located(found.Root, found.IsWorktree, null)
+            : new Located(null, false, gone);
+    }
+
+    /// <summary><paramref name="path"/> から上って、いちばん上の無いフォルダー（在るなら null）。</summary>
+    private static string? TopMissing(string path)
+    {
+        try
+        {
+            string? gone = null;
+            for (var dir = new DirectoryInfo(Path.GetFullPath(path)); dir is not null && !dir.Exists; dir = dir.Parent)
+                gone = dir.FullName;
+            return gone;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
     }
 
     /// <summary>作業フォルダー（cwd）のリポジトリの範囲（1 つだけ欲しいとき）。無ければ触った最初のリポジトリ。</summary>
@@ -83,7 +149,9 @@ public static class ClaudeWorkScopeResolver
     }
 
     /// <summary>1 つのリポジトリの範囲。作ったコミットが書き直されて（amend・rebase）HEAD から辿れなくなったものは飛ばし、
-    /// 辿れる最初のものの親を起点にする。読めなければ <see cref="ClaudeWorkScope.Missing"/>。</summary>
+    /// 辿れる最初のものの親を起点にする。読めなければ <see cref="ClaudeWorkScope.Missing"/>。
+    /// Stop フックのたびに呼ぶので git は数回で済ませる：ハッシュはまとめて引き、辿れるかは古い順に最初の 1 つが見つかるまで、
+    /// 印を付けるコミットは起点からの一覧 1 回で決める。</summary>
     private static async Task<ClaudeWorkScope> ResolveRepositoryAsync(GitService git, string root, bool isWorktree, IReadOnlyList<string> commits)
     {
         var name = Path.GetFileName(root.TrimEnd('\\', '/'));
@@ -91,24 +159,59 @@ public static class ClaudeWorkScopeResolver
             return new ClaudeWorkScope(root, "", name, isWorktree, 0) { Missing = true };
         var repository = git.For(root);
         if (await repository.ResolveCommitAsync("HEAD").ConfigureAwait(false) is not { } head)
-            return new ClaudeWorkScope(root, "", name, isWorktree, 0) { Missing = true };
-
-        var made = new List<string>();
-        foreach (var shortHash in commits)
         {
-            if (await repository.ResolveCommitAsync(shortHash).ConfigureAwait(false) is { } commit
-                && await repository.IsAncestorAsync(commit, head).ConfigureAwait(false))
-                made.Add(commit);
+            // コミットがまだ無いのか、git として読めないのか。
+            var readable = (await repository.RunAsync("rev-parse", "--git-dir").ConfigureAwait(false)).Success;
+            return new ClaudeWorkScope(root, "", name, isWorktree, 0) { Missing = true, Unborn = readable };
+        }
+
+        var resolved = await ResolveCommitsAsync(repository, commits).ConfigureAwait(false);
+        string? first = null;
+        foreach (var commit in resolved)
+        {
+            if (await repository.IsAncestorAsync(commit, head).ConfigureAwait(false))
+            {
+                first = commit;
+                break;
+            }
         }
         var start = head;
-        if (made.Count > 0)
+        var made = new List<string>();
+        var count = 0;
+        if (first is not null)
         {
             // 根のコミット（親が無い）は起点にできないので、そのコミット自身を起点にする（それより後が見える）。
-            start = await repository.ResolveCommitAsync(made[0] + "^").ConfigureAwait(false) ?? made[0];
+            start = await repository.ResolveCommitAsync(first + "^").ConfigureAwait(false) ?? first;
+            var range = start == head ? null : await repository.RunAsync("rev-list", $"{start}..{head}", "--").ConfigureAwait(false);
+            var reachable = range is { Success: true }
+                ? range.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.OrdinalIgnoreCase)
+                : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            count = reachable.Count;
+            reachable.Add(first);
+            made.AddRange(resolved.Where(reachable.Contains));
         }
-        var count = start == head ? 0 : await repository.CountRangeCommitsAsync(start, head).ConfigureAwait(false) ?? 0;
         var branch = await repository.GetHeadBranchAsync().ConfigureAwait(false);
         return new ClaudeWorkScope(root, start, name, isWorktree, count) { Branch = branch, SessionCommits = made };
+    }
+
+    /// <summary>記録の短いハッシュを、このリポジトリにある完全なハッシュへ（記録の順・重複なし）。無いものは落とす。git はふつう 1 回。</summary>
+    private static async Task<IReadOnlyList<string>> ResolveCommitsAsync(GitService repository, IReadOnlyList<string> commits)
+    {
+        var hashes = commits.Where(hash => hash.Length > 0 && hash.All(Uri.IsHexDigit)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (hashes.Count == 0)
+            return [];
+        var result = await repository.RunAsync(["rev-list", "--no-walk=unsorted", "--ignore-missing", .. hashes, "--"]).ConfigureAwait(false);
+        if (result.Success)
+            return result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Where(hash => hash.Length >= 40).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        // まとめて引けない（あいまいな短いハッシュなど）ときだけ 1 つずつ。
+        var one = new List<string>();
+        foreach (var hash in hashes)
+        {
+            if (await repository.ResolveCommitAsync(hash).ConfigureAwait(false) is { } full && !one.Contains(full, StringComparer.OrdinalIgnoreCase))
+                one.Add(full);
+        }
+        return one;
     }
 
     private static bool SamePath(string left, string right)

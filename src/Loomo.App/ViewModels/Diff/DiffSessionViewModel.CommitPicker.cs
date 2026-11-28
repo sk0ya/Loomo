@@ -78,7 +78,15 @@ public sealed partial class DiffSessionViewModel
     [RelayCommand]
     private async Task SwitchScopeAsync(DiffScopeChoice? choice)
     {
-        if (choice is null || choice.IsCurrent) return;
+        if (choice is null) return;
+        if (choice.IsCurrent)
+        {
+            // 押した ToggleButton は自分で外れて（OneWay の結びが切れて）「いま」の印が消えるので、行を作り直して印を戻す。
+            var index = ScopeChoices.IndexOf(choice);
+            if (index >= 0)
+                ScopeChoices[index] = choice with { };
+            return;
+        }
         await ShowAsync(choice.Target);
         IsCommitPickerOpen = true;
     }

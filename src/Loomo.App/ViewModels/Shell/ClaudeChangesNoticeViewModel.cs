@@ -57,11 +57,16 @@ public sealed partial class ClaudeChangesNoticeViewModel : ObservableObject
             return;
         }
         string message, detail;
-        if (rows.Count == 1 && rows[0].Scope is { } only)
+        if (IsSinglePlace(rows) && rows[0].Scope is { } only)
         {
             var files = fileCounts.TryGetValue(only.RepositoryRoot, out var n) ? n : 0;
             message = files > 0 ? $"Claude が {files} ファイルを変更しました（{rows[0].Name}）" : $"Claude が変更しました（{rows[0].Name}）";
-            detail = only.CommitCount > 0 ? $"この会話のコミット {only.CommitCount} 件と作業中の変更" : "作業中の変更（まだコミットしていません）";
+            detail = only.SessionCommits.Count > 0 ? $"この会話のコミット {only.SessionCommits.Count} 件と作業中の変更" : "作業中の変更（まだコミットしていません）";
+        }
+        else if (rows.Count == 1 && !rows[0].CanShow)
+        {
+            message = "Claude が変更しました";   // 場所の名前と理由は下の行に出る
+            detail = "差分を見られる場所がありません";
         }
         else
         {
@@ -78,12 +83,21 @@ public sealed partial class ClaudeChangesNoticeViewModel : ObservableObject
         var rows = new List<ClaudeChangesPlace>();
         foreach (var scope in places.Repositories)
         {
+            if (scope.Unborn)
+            {
+                rows.Add(new ClaudeChangesPlace
+                {
+                    Name = PlaceName(scope), Detail = "コミットがまだありません", Scope = scope, CanShow = false,
+                    ToolTip = $"{scope.RepositoryRoot}{Environment.NewLine}まだ 1 つもコミットが無いので、比べる元がありません。最初のコミットのあとで見られます",
+                });
+                continue;
+            }
             if (scope.Missing)
             {
                 rows.Add(new ClaudeChangesPlace
                 {
                     Name = PlaceName(scope), Detail = "見つかりません", Scope = scope, CanShow = false,
-                    ToolTip = $"{scope.RepositoryRoot} が無いか、git として読めません（消したワークツリーなど）",
+                    ToolTip = $"{scope.RepositoryRoot} が無いか、git として読めません（消したワークツリーなど）。そこで作ったコミットはここからは見えません",
                 });
                 continue;
             }
@@ -114,6 +128,10 @@ public sealed partial class ClaudeChangesNoticeViewModel : ObservableObject
         => scope.IsWorktree ? $"{scope.Label}（ワークツリー）"
             : scope.Branch is { } branch ? $"{scope.Label}・{branch}" : scope.Label;
 
+    /// <summary>1 行の札（「差分を見る」1 つ）にするか：見せられるリポジトリが 1 つだけ。見せられない 1 か所・git 管理外は行の形で出す。</summary>
+    private static bool IsSinglePlace(IReadOnlyList<ClaudeChangesPlace> rows)
+        => rows is [{ Scope: not null, CanShow: true }];
+
     /// <summary>そのタブの札を消す（次の頼みごとを送った・タブを閉じた）。</summary>
     public void Dismiss(Guid tab)
     {
@@ -132,7 +150,7 @@ public sealed partial class ClaudeChangesNoticeViewModel : ObservableObject
     [RelayCommand]
     private void ShowChanges()
     {
-        if (_activeTab is not { } tab || !_byTab.TryGetValue(tab, out var notice) || notice.Places.Count == 0)
+        if (_activeTab is not { } tab || !_byTab.TryGetValue(tab, out var notice) || !IsSinglePlace(notice.Places))
             return;
         var place = notice.Places[0];
         _byTab.Remove(tab);
@@ -162,7 +180,7 @@ public sealed partial class ClaudeChangesNoticeViewModel : ObservableObject
         var notice = _activeTab is { } tab && _byTab.TryGetValue(tab, out var found) ? found : null;
         Message = notice?.Message ?? "";
         Detail = notice?.Detail ?? "";
-        IsSingle = notice is { Places.Count: 1 } && notice.Places[0].Scope is not null;
+        IsSingle = notice is not null && IsSinglePlace(notice.Places);
         Places.Clear();
         if (notice is not null && !IsSingle)
             foreach (var place in notice.Places)

@@ -11,10 +11,11 @@ namespace sk0ya.Loomo.App.Services;
 /// </summary>
 internal static class ClaudeRequestComparisons
 {
+    /// <param name="viewedScope">「見た」印の見方。省けば <paramref name="origin"/> の頼みごと（頼みごとをまたいで組んだときに渡す）。</param>
     public static IReadOnlyList<DiffComparison> Build(
-        IReadOnlyList<ClaudeRequestFileDiff> files, ClaudeWrite origin, Func<string, string> displayPath)
+        IReadOnlyList<ClaudeRequestFileDiff> files, ClaudeWrite origin, Func<string, string> displayPath, string? viewedScope = null)
     {
-        var scope = $"request:{origin.SessionId}:{origin.PromptLine}";
+        var scope = viewedScope ?? $"request:{origin.SessionId}:{origin.PromptLine}";
         return files
             .OrderBy(file => displayPath(file.FilePath), StringComparer.OrdinalIgnoreCase)
             .Select(file =>

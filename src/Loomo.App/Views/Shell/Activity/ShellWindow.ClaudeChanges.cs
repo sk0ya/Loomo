@@ -72,13 +72,23 @@ public partial class ShellWindow {
             _ = ShowOutsideGitWritesAsync(transcript, place.OutsideGitFiles, takeFocus: true);
     }
 
-    /// <summary>git の外に書いたファイルを、会話の前と後で見せる（頼みごとの差分と同じ組み方・§43.6 A3）。</summary>
+    /// <summary>git の外に書いたファイルを、会話の前と後で見せる（頼みごとの差分と同じ組み方・§43.6 A3）。
+    /// 前はファイルごとに<b>そのファイルを最初に触った頼みごと</b>の前（ファイル履歴はその頼みごとに結ばれている）、
+    /// 後は会話の書き込みを全部当て直したもの。</summary>
     private async Task<int> ShowOutsideGitWritesAsync(string transcript, IReadOnlyList<string> files, bool takeFocus) {
         var wanted = files.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var comparisons = await Task.Run(() => {
-            var writes = ClaudeProvenanceIndex.ReadSessionWrites(Path.GetFileNameWithoutExtension(transcript), transcript)
+            var sessionId = Path.GetFileNameWithoutExtension(transcript);
+            var writes = ClaudeProvenanceIndex.ReadSessionWrites(sessionId, transcript)
                 .Where(write => wanted.Contains(Path.GetFullPath(write.FilePath))).ToList();
-            return writes.Count == 0 ? [] : ClaudeRequestComparisons.Build(ClaudeRequestDiffBuilder.Build(writes), writes[0], path => path);
+            if (writes.Count == 0)
+                return [];
+            // 最初に触った頼みごとごとにまとめて組む（ファイル履歴を読むのは頼みごとごとに 1 回）。
+            var diffs = writes.GroupBy(write => write.FilePath, StringComparer.OrdinalIgnoreCase)
+                .GroupBy(file => file.First().PromptLine)
+                .SelectMany(request => ClaudeRequestDiffBuilder.Build(request.SelectMany(file => file).ToList()))
+                .ToList();
+            return ClaudeRequestComparisons.Build(diffs, writes[0], path => path, $"session:{sessionId}:outside-git");
         });
         if (comparisons.Count == 0) {
             ToastService.Info("git の外に書いたファイルの前と後を、記録から組めませんでした");
@@ -96,7 +106,16 @@ public partial class ShellWindow {
             ]);
             return;
         }
-        var (places, counts, _) = await Task.Run(() => ReadClaudeWorkAsync(transcript, null));
+        ClaudeWorkPlaces places;
+        Dictionary<string, int> counts;
+        try {
+            (places, counts, _) = await Task.Run(() => ReadClaudeWorkAsync(transcript, null));
+        } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) {
+            OpenCommandPalette(PaletteMode.Command, [
+                new PaletteCommand("Claude の変更", "会話の記録か git を読めませんでした", () => { }) { Detail = ex.Message },
+            ]);
+            return;
+        }
         _claudeWorkTranscripts[tab.Id] = transcript;
         var rows = ClaudeChangesNoticeViewModel.BuildPlaces(places, counts);
         var items = rows.Select(row => new PaletteCommand("Claude の変更", row.Name,
@@ -153,12 +172,15 @@ public partial class ShellWindow {
 
             var repository = _git.For(where.Root);
             var sessionScope = touched.FirstOrDefault(s => string.Equals(s.RepositoryRoot, where.Root, StringComparison.OrdinalIgnoreCase));
+            // 会話で触っていない場所（作業フォルダーなど）でも「この場所の作業中の変更」を持つ：範囲の指定なしで見せる・切り替えの列に入れる。
+            var scope = sessionScope ?? await ClaudeWorkScopeResolver.ResolveAsync(_git, ClaudeSessionWork.Empty with { Cwd = where.Root });
             var marks = sessionScope?.SessionCommits ?? [];
             var place = where.IsWorktree ? Path.GetFileName(where.Root.TrimEnd('\\', '/')) : await repository.GetHeadBranchAsync() ?? "HEAD";
+            var choices = scope is { Missing: false } ? PlacesWith(scope, touched) : touched;
             DiffOpenTarget.CommitScope Decorate(DiffOpenTarget.CommitScope target) => target with {
                 SessionCommits = marks,
-                Places = touched.Count > 1 ? PlaceTargets(touched) : [],
-                PlaceName = sessionScope is not null ? ClaudeChangesNoticeViewModel.PlaceName(sessionScope) : "",
+                Places = choices.Count > 1 ? PlaceTargets(choices) : [],
+                PlaceName = scope is { Missing: false } ? ClaudeChangesNoticeViewModel.PlaceName(scope) : "",
             };
 
             if (request.Commit is { } commitRef) {
@@ -185,7 +207,6 @@ public partial class ShellWindow {
                     $"Shown in the diff pane: {fromRef}{(request.MergeBase ? " (merge base)" : "")} → {request.To ?? "uncommitted state"} in {where.Root}.", null);
             }
             // 範囲の指定なし：この会話で Claude がしたこと（札と同じ）。会話で触っていない場所なら作業中の変更だけ。
-            var scope = sessionScope ?? await ClaudeWorkScopeResolver.ResolveAsync(_git, ClaudeSessionWork.Empty with { Cwd = where.Root });
             if (scope is null || scope.Missing)
                 return (null, "Could not find the repository's HEAD (empty repository?).", null);
             var files = counts.TryGetValue(scope.RepositoryRoot, out var n) ? $"{n} file(s), " : "";
@@ -240,13 +261,19 @@ public partial class ShellWindow {
         => scopes.Where(s => !s.Missing).Select(s => BaseTarget(s, named: true)).ToList();
 
     private static DiffOpenTarget.CommitScope ClaudeWorkTarget(ClaudeWorkScope scope, IEnumerable<ClaudeWorkScope> places) {
-        var all = places.Where(s => !s.Missing).ToList();
-        // いま見ている場所は切り替えの列に必ず入れる（会話で書いていない作業フォルダーを開いたときなど）。
-        if (all.Count > 0 && !all.Any(s => string.Equals(s.RepositoryRoot, scope.RepositoryRoot, StringComparison.OrdinalIgnoreCase)))
-            all.Insert(0, scope);
+        var all = PlacesWith(scope, places);
         return BaseTarget(scope, named: all.Count > 1 || scope.IsWorktree) with {
             Places = all.Count > 1 ? PlaceTargets(all) : [],
         };
+    }
+
+    /// <summary>切り替えの列：見せられる場所に、いま見ている場所を必ず入れる（会話で書いていない作業フォルダーを開いたときなど）。
+    /// 入っていないと列のどれも「いま」にならず、ほかへ移ったら戻れない。</summary>
+    private static List<ClaudeWorkScope> PlacesWith(ClaudeWorkScope current, IEnumerable<ClaudeWorkScope> places) {
+        var all = places.Where(s => !s.Missing).ToList();
+        if (all.Count > 0 && !all.Any(s => string.Equals(s.RepositoryRoot, current.RepositoryRoot, StringComparison.OrdinalIgnoreCase)))
+            all.Insert(0, current);
+        return all;
     }
 
     private static DiffOpenTarget.CommitScope BaseTarget(ClaudeWorkScope scope, bool named)

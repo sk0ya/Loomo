@@ -182,6 +182,65 @@ public sealed class ClaudeSessionWorkTests : IDisposable
         Assert.True(Assert.Single(places.Repositories).Missing);
     }
 
+    [Fact]
+    public async Task 消したワークツリーは外側のリポジトリに数えず_コミットしていたら見つからない場所にする()
+    {
+        var repo = Repo("main");
+        var worktree = Path.Combine(repo, ".claude", "worktrees", "wt");
+        Git(repo, "worktree", "add", "-q", "-b", "wt", worktree);
+        Commit(worktree, "w.txt", "in worktree");
+        var made = Git(worktree, "rev-parse", "--short", "HEAD").Trim();
+        Git(repo, "worktree", "remove", "--force", worktree);
+        var git = new GitService(new FakeWorkspaceService(repo));
+        var written = Path.Combine(worktree, "src", "a.cs");
+
+        var committed = await ClaudeWorkScopeResolver.ResolveAllAsync(git,
+            new ClaudeSessionWork([new(made, worktree)], true, null) { WrittenFiles = [written] });
+        var place = Assert.Single(committed.Repositories);
+        Assert.True(place.Missing);
+        Assert.False(place.Unborn);
+        Assert.Equal(worktree, place.RepositoryRoot);
+        Assert.Empty(committed.OutsideGitFiles);
+
+        // 書いただけ（コミットなし）なら、いま見せるものは無い。外側の main の変更にはしない。
+        var writtenOnly = await ClaudeWorkScopeResolver.ResolveAllAsync(git,
+            new ClaudeSessionWork([], true, null) { WrittenFiles = [written] });
+        Assert.Empty(writtenOnly.Repositories);
+        Assert.Empty(writtenOnly.OutsideGitFiles);
+    }
+
+    [Fact]
+    public async Task リポジトリの中で消したフォルダーはそのリポジトリの変更に数える()
+    {
+        var repo = Repo("repo");
+        Directory.CreateDirectory(Path.Combine(repo, "old"));
+        Commit(repo, Path.Combine("old", "x.txt"), "tracked");
+        Directory.Delete(Path.Combine(repo, "old"), recursive: true);
+
+        var places = await ClaudeWorkScopeResolver.ResolveAllAsync(new GitService(new FakeWorkspaceService(repo)),
+            new ClaudeSessionWork([], true, null) { WrittenFiles = [Path.Combine(repo, "old", "x.txt")] });
+
+        var scope = Assert.Single(places.Repositories);
+        Assert.Equal(repo, scope.RepositoryRoot);
+        Assert.False(scope.Missing);
+    }
+
+    [Fact]
+    public async Task コミットがまだ無いリポジトリは見つからないではなくコミット前として残す()
+    {
+        var fresh = Path.Combine(_root, "fresh");
+        Directory.CreateDirectory(fresh);
+        Git(fresh, "init", "-q");
+        File.WriteAllText(Path.Combine(fresh, "a.txt"), "new");
+
+        var places = await ClaudeWorkScopeResolver.ResolveAllAsync(new GitService(new FakeWorkspaceService(fresh)),
+            new ClaudeSessionWork([], true, null) { WrittenFiles = [Path.Combine(fresh, "a.txt")] });
+
+        var scope = Assert.Single(places.Repositories);
+        Assert.True(scope.Missing);
+        Assert.True(scope.Unborn);
+    }
+
     private static string Prompt(string text, string cwd)
         => JsonSerializer.Serialize(new { type = "user", cwd, message = new { role = "user", content = text } });
 
