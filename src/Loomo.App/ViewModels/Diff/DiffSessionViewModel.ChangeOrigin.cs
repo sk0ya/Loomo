@@ -18,6 +18,12 @@ public sealed partial class DiffSessionViewModel
 
     partial void OnCurrentChangeAnchorChanged(int value) => _ = UpdateChangeOriginAsync(value);
 
+    /// <summary>帯の点を並べ直した・足したあとに、いま選んでいる変更の輪を付け直す。</summary>
+    private void RefreshChangeOrigin()
+    {
+        if (CurrentChangeAnchor >= 0) _ = UpdateChangeOriginAsync(CurrentChangeAnchor);
+    }
+
     private async Task UpdateChangeOriginAsync(int anchor)
     {
         var generation = ++_originGeneration;

@@ -27,14 +27,42 @@ public sealed class DiffFileTreeNode : ObservableObject
 
     public string Name { get; private set; }
 
-    /// <summary>ファイル名の末尾（拡張子と、その前の数文字）。一覧の幅が足りないとき、名前は真ん中で省いて
+    /// <summary>ファイル名の末尾（拡張子と、その前の最後の語）。一覧の幅が足りないとき、名前は真ん中で省いて
     /// これを必ず残す——末尾で省くと「DetachedWindowManag…」のように、見分けに効く語尾と拡張子から消える。</summary>
-    public string NameTail => Name.Length <= TailLength + 4 ? Name : Name[^TailLength..];
+    public string NameTail => Name[^TailLength(Name)..];
 
     /// <summary><see cref="NameTail"/> の前の部分（ここだけを「…」で縮める）。</summary>
-    public string NameHead => Name.Length <= TailLength + 4 ? "" : Name[..^TailLength];
+    public string NameHead => Name[..^TailLength(Name)];
 
-    private const int TailLength = 10;
+    /// <summary>
+    /// 残す末尾の長さ。拡張子（最初の「.」から・<c>.xaml.cs</c> も 1 つ）と、その前の最後の語（大文字・区切り記号・数字の
+    /// 変わり目から）。それで 16 文字を超えるとき（<c>ViewModel.CommitPicker.cs</c>）は最後の「.」からを拡張子にする。
+    /// 語が長すぎる・区切りが無いときは拡張子の前 6 文字まで。短い名前は丸ごと（省かない）。
+    /// </summary>
+    internal static int TailLength(string name)
+    {
+        if (name.Length <= 14) return name.Length;
+        var first = TailLength(name, name.IndexOf('.', 1));
+        return first <= 16 ? first : Math.Min(first, TailLength(name, name.LastIndexOf('.')));
+    }
+
+    private static int TailLength(string name, int dot)
+    {
+        var stemEnd = dot > 0 ? dot : name.Length;
+        var start = stemEnd - 1;
+        while (start > 0 && !IsWordStart(name, start)) start--;
+        if (stemEnd - start is < 2 or > 16) start = Math.Max(0, stemEnd - 6);
+        return name.Length - start;
+    }
+
+    private static bool IsWordStart(string name, int i)
+    {
+        var c = name[i];
+        var prev = name[i - 1];
+        if (prev is '_' or '-' or ' ') return true;
+        if (char.IsUpper(c) && !char.IsUpper(prev)) return true;
+        return char.IsDigit(c) != char.IsDigit(prev);
+    }
     public DiffFileTreeNode? Parent { get; private set; }
     /// <summary>ファイル行ならその項目。フォルダ行は null。</summary>
     public DiffFileItem? File { get; }

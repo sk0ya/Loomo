@@ -88,12 +88,10 @@ public sealed class DiffViewedMarksTests : IDisposable
     }
 
     [Fact]
-    public void 見出しの数は見たものが無ければ出さない()
+    public void 次の未読のボタンは残りの数を言い_無ければ未読なし()
     {
-        Assert.Equal("", DiffViewedMarks.Summary([DiffViewedState.None, DiffViewedState.None]));
-        Assert.Equal("見た 1/3", DiffViewedMarks.Summary([DiffViewedState.Viewed, DiffViewedState.None, DiffViewedState.None]));
-        Assert.Equal("見た 1/3・● 1",
-            DiffViewedMarks.Summary([DiffViewedState.Viewed, DiffViewedState.ChangedSinceViewed, DiffViewedState.None]));
+        Assert.Equal("次の未読（3）", DiffSessionViewModel.NextUnviewedLabelFor(3));
+        Assert.Equal("未読なし", DiffSessionViewModel.NextUnviewedLabelFor(0));
     }
 
     [Fact]
@@ -130,7 +128,8 @@ public sealed class DiffViewedMarksTests : IDisposable
         var toggle = vm.ToggleViewedCommand.ExecuteAsync(vm.SelectedFile);
         PumpUntil(() => toggle.IsCompleted);
         Assert.Equal(DiffViewedState.Viewed, node.ViewedState);
-        Assert.Contains("見た 1/1", vm.FileListHeader);
+        Assert.Equal("未読なし", vm.NextUnviewedLabel);   // 見た数はボタンが言う（見出しには出さない）
+        Assert.DoesNotContain("見た", vm.FileListHeader);
 
         // 見たあとに後ろで書き換えられた（行数は同じ＝一覧の見た目は変わらない）
         File.WriteAllText(FilePath, "1\nTWO\n3\n");

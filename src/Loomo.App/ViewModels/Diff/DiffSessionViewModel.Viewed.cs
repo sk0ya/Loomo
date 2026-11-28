@@ -107,7 +107,10 @@ public sealed partial class DiffSessionViewModel
             NextUnviewedLabel = label;
             OnPropertyChanged(nameof(NextUnviewedLabel));
         }
-        var summary = DiffViewedMarks.Summary(states);
+        // 見た数は「次の未読（N）」のボタンが言うので、見出しには見たあとに変わった数（●）だけ。一覧の見出しは狭く、
+        // 「ファイル 2/10・見た 3/12」と並べるとボタンに押されて切れる。
+        var changed = states.Count(state => state == DiffViewedState.ChangedSinceViewed);
+        var summary = changed > 0 ? $"● {changed}" : "";
         if (summary == _viewedSummary) return;
         _viewedSummary = summary;
         OnPropertyChanged(nameof(FileListHeader));

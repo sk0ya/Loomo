@@ -681,7 +681,7 @@
                                                 </Style>
                                             </local:PathTrimPanel.Resources>
                                             <TextBlock Text="{Binding NameHead}" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Text="{Binding NameTail}" />
+                                            <TextBlock Text="{Binding NameTail}" TextTrimming="CharacterEllipsis" />
                                         </local:PathTrimPanel>
                                     </DockPanel>
                                 </Grid>

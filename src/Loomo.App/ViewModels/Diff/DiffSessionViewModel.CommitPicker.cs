@@ -447,6 +447,8 @@ public sealed partial class DiffSessionViewModel
         foreach (var old in CommitRows) old.PropertyChanged -= OnCommitRowChanged;
         CommitRows.Clear();
         foreach (var row in rows) AddCommitRow(row);
+        // 点が並ぶより先に最初の変更へ飛んでいることがある（開いた直後の自動ジャンプ）。並んだら輪を付け直す。
+        RefreshChangeOrigin();
     }
 
     private void AddCommitRow(DiffCommitRow row)
@@ -459,6 +461,7 @@ public sealed partial class DiffSessionViewModel
     {
         row.PropertyChanged += OnCommitRowChanged;
         CommitRows.Insert(index, row);
+        RefreshChangeOrigin();
     }
 
     private void OnCommitRowChanged(object? sender, PropertyChangedEventArgs e)
