@@ -345,6 +345,91 @@
     </UserControl.InputBindings>
 
     <DockPanel>
+        <!-- コミット帯（§15.4）：この差分に入っているコミットを、古い順に左から点で並べる。ファイル一覧と差分を見たまま選び直せるよう、
+             重ねずに差分の上へ出しっぱなしにする。押すと 1 つ・Shift+押す／Shift+←→ で範囲・「全体」か Esc で元の範囲。
+             点にカーソルを載せると件名がツールチップで出て、そのコミットが触ったファイルの行に色が付く。
+             何を見ているかの段は Git のとき常に出し、点の段はコミットがあれば出す（段の頭の「コミット N」で出し入れできる）。
+             単独の窓では表示の切り替え（左右・統合…）の段より上に置く：何を見るかを決めてから、どう読むかを選ぶ順。 -->
+        <Border x:Name="CommitStrip" DockPanel.Dock="Top" Background="{DynamicResource Panel}"
+                Visibility="{Binding IsGitMode, Converter={StaticResource BoolToVis}}"
+                BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="4,2"
+                PreviewKeyDown="OnCommitStripKeyDown">
+
+            <Grid>
+                <!-- 3 段：触った場所（2 つ以上のときだけ）／文字の段（もっと前・いま見ている範囲・全体へ戻る）／点だけの段。
+                     点と文字を同じ段に置くと、どちらかが押しつぶされて読みにくかった。 -->
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <!-- 同じ会話で触ったほかの場所（リポジトリ・ワークツリー、§15.4.1）。2 つ以上のときだけ、帯の上の段に出す
+                     （点と同じ段だと、場所の名前が長いと点が押しつぶされる）。押すとその場所の範囲へ移る。 -->
+                <ItemsControl Grid.Row="0" Grid.ColumnSpan="3" Margin="0,0,0,2" ItemsSource="{Binding ScopeChoices}" Focusable="False"
+                              Visibility="{Binding HasScopeChoices, Converter={StaticResource BoolToVis}}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <ToggleButton Style="{StaticResource PaneHeaderGhostToggle}" Content="{Binding Name}"
+                                          ToolTip="{Binding ToolTip}" IsChecked="{Binding IsCurrent, Mode=OneWay}"
+                                          Command="{Binding DataContext.SwitchScopeCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                          CommandParameter="{Binding}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <!-- 点の段を出す・畳む（コミットがあれば出ている）。何を見ているかの段の頭に置く。 -->
+                <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <ToggleButton Style="{StaticResource PaneHeaderGhostToggle}"
+                                  Content="{Binding CommitPickerToggleLabel}" Tag="{StaticResource DiffIcon.Commits}"
+                                  ToolTip="コミットの点を出す・畳む（1 つだけ・一部だけのコミットの変更に絞れる）"
+                                  IsChecked="{Binding IsCommitPickerOpen}" />
+                    <Button Style="{StaticResource PaneHeaderGhostButton}" Content="‹ もっと前"
+                            ToolTip="範囲より前のコミットを 20 件、左に足す（そこから比べたいとき）"
+                            Command="{Binding ShowEarlierCommitsCommand}"
+                            Visibility="{Binding IsCommitPickerOpen, Converter={StaticResource BoolToVis}}" />
+                </StackPanel>
+                <!-- いま見ている範囲（全体なら「全体（N コミット）」、選んでいればそのコミット）。読めない・空のときはその一言。 -->
+                <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,6,0">
+                    <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                               FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource Fg}"
+                               Text="{Binding CommitStripSummary}" ToolTip="{Binding CommitPickerCaption}" />
+                    <TextBlock Margin="8,0,0,0" Text="{Binding CommitPickerMessage}" TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource FgDim}"
+                               Visibility="{Binding CommitPickerMessage, Converter={StaticResource NonEmptyToVis}}" />
+                </StackPanel>
+                <!-- 選んでいるときだけ出す逃げ道（全体を見ているときは押す意味が無い）。 -->
+                <Button Grid.Row="1" Grid.Column="2" Style="{StaticResource PaneHeaderGhostButton}" Content="選択を外す"
+                        ToolTip="選んだコミットを外し、範囲の全体（起点から最後まで）の変更に戻る（Esc）"
+                        Command="{Binding ShowWholeScopeCommand}" VerticalAlignment="Center"
+                        Visibility="{Binding IsWholeScopeShown, Converter={StaticResource InverseBoolToVis}}" />
+                <!-- 点だけの段。行は新しい順に届くので、右から左へ並べて古いものを左にする（点の中身は左から右へ）。 -->
+                <ListBox x:Name="CommitPickerList" Grid.Row="2" Grid.ColumnSpan="3" Margin="2,0,0,0"
+                         Visibility="{Binding IsCommitPickerOpen, Converter={StaticResource BoolToVis}}"
+                         ItemsSource="{Binding CommitRows}" SelectionMode="Extended"
+                         ItemContainerStyle="{StaticResource CommitPickerItem}" FlowDirection="RightToLeft"
+                         HorizontalAlignment="Left" Background="Transparent" BorderThickness="0" Padding="0"
+                         AutomationProperties.Name="コミット"
+                         ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                         MouseLeave="OnCommitStripMouseLeave"
+                         VirtualizingPanel.IsVirtualizing="False">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                </ListBox>
+            </Grid>
+        </Border>
+
         <!-- ツールバーは通常ペインヘッダー側（ShellWindow）へ集約。ただしヘッダーを持たないホスト
              （Git のコミット詳細からダブルクリックで開く窓と、Diff ペインが隠れているときの差分の
              行き先になる窓）では、そこへ回した操作が丸ごと届かなくなるので、同じ操作をこのバーで出す
@@ -496,89 +581,6 @@
             </TextBlock.Style>
         </TextBlock>
 
-        <!-- コミット帯（§15.4）：この差分に入っているコミットを、古い順に左から点で並べる。ファイル一覧と差分を見たまま選び直せるよう、
-             重ねずに差分の上へ出しっぱなしにする。押すと 1 つ・Shift+押す／Shift+←→ で範囲・「全体」か Esc で元の範囲。
-             点にカーソルを載せると件名がツールチップで出て、そのコミットが触ったファイルの行に色が付く。
-             コミットがあれば出し、作業中の変更だけなら出さない（見出しの「コミット」で出し入れできる）。 -->
-        <Border x:Name="CommitStrip" DockPanel.Dock="Top" Background="{DynamicResource Panel}"
-                BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="4,2"
-                PreviewKeyDown="OnCommitStripKeyDown">
-            <Border.Style>
-                <Style TargetType="Border">
-                    <Setter Property="Visibility" Value="Collapsed" />
-                    <Style.Triggers>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding IsGitMode}" Value="True" />
-                                <Condition Binding="{Binding IsCommitPickerOpen}" Value="True" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter Property="Visibility" Value="Visible" />
-                        </MultiDataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </Border.Style>
-            <Grid>
-                <!-- 点は削らない（Auto）。狭いときは右の要約が先に切れる（*）。点が多ければ点の列の中で横に流す。 -->
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" MinWidth="40" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <!-- 同じ会話で触ったほかの場所（リポジトリ・ワークツリー、§15.4.1）。2 つ以上のときだけ、帯の上の段に出す
-                     （点と同じ段だと、場所の名前が長いと点が押しつぶされる）。押すとその場所の範囲へ移る。 -->
-                <ItemsControl Grid.Row="0" Grid.ColumnSpan="4" Margin="0,0,0,2" ItemsSource="{Binding ScopeChoices}" Focusable="False"
-                              Visibility="{Binding HasScopeChoices, Converter={StaticResource BoolToVis}}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <WrapPanel />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <ToggleButton Style="{StaticResource PaneHeaderGhostToggle}" Content="{Binding Name}"
-                                          ToolTip="{Binding ToolTip}" IsChecked="{Binding IsCurrent, Mode=OneWay}"
-                                          Command="{Binding DataContext.SwitchScopeCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                          CommandParameter="{Binding}" />
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <Button Grid.Row="1" Grid.Column="0" Style="{StaticResource PaneHeaderGhostButton}" Content="‹ もっと前"
-                        ToolTip="範囲より前のコミットを 20 件、左に足す（そこから比べたいとき）"
-                        Command="{Binding ShowEarlierCommitsCommand}" VerticalAlignment="Center" />
-                <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0">
-                    <!-- 行は新しい順に届く。右から左へ並べて、古いものを左にする（点の中身は左から右へ）。 -->
-                    <ListBox x:Name="CommitPickerList" ItemsSource="{Binding CommitRows}" SelectionMode="Extended"
-                             ItemContainerStyle="{StaticResource CommitPickerItem}" FlowDirection="RightToLeft"
-                             HorizontalAlignment="Left" Background="Transparent" BorderThickness="0" Padding="0"
-                             MaxWidth="{Binding ActualWidth, ElementName=CommitStrip}"
-                             AutomationProperties.Name="コミット"
-                             ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                             MouseLeave="OnCommitStripMouseLeave"
-                             VirtualizingPanel.IsVirtualizing="False">
-                        <ListBox.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <StackPanel Orientation="Horizontal" />
-                            </ItemsPanelTemplate>
-                        </ListBox.ItemsPanel>
-                    </ListBox>
-                    <TextBlock Margin="4,0" Text="{Binding CommitPickerMessage}" MaxWidth="420" TextTrimming="CharacterEllipsis"
-                               VerticalAlignment="Center" FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource FgDim}"
-                               Visibility="{Binding CommitPickerMessage, Converter={StaticResource NonEmptyToVis}}" />
-                </StackPanel>
-                <TextBlock Grid.Row="1" Grid.Column="2" Margin="8,0,6,0" VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis" FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource Fg}"
-                           Text="{Binding CommitStripSummary}" ToolTip="{Binding CommitPickerCaption}" />
-                <ToggleButton Grid.Row="1" Grid.Column="3" Style="{StaticResource PaneHeaderGhostToggle}" Content="全体"
-                              ToolTip="選んだコミットを外し、範囲の全体（起点から最後まで）の変更を出す（Esc）"
-                              IsChecked="{Binding IsWholeScopeShown, Mode=OneWay}"
-                              Command="{Binding ShowWholeScopeCommand}" VerticalAlignment="Center" />
-            </Grid>
-        </Border>
 
         <Grid>
             <Grid.ColumnDefinitions>
@@ -591,12 +593,6 @@
             <DockPanel Grid.Column="0">
                 <!-- 見出し。見た印（§24.107）があれば「見た 3/12」を添え、右に「次の未読」を出す。 -->
                 <DockPanel DockPanel.Dock="Top" Margin="4,2,4,2">
-                    <!-- コミット帯（§15.4）を出す・畳む。コミットがあれば出ている。 -->
-                    <ToggleButton x:Name="CommitPickerToggle" DockPanel.Dock="Left" Style="{StaticResource PaneHeaderGhostToggle}"
-                                  Content="{Binding CommitPickerToggleLabel}" Tag="{StaticResource DiffIcon.Commits}"
-                                  ToolTip="差分の上のコミット帯を出す・畳む（1 つだけ・一部だけのコミットの変更に絞れる）"
-                                  IsChecked="{Binding IsCommitPickerOpen}"
-                                  Visibility="{Binding IsGitMode, Converter={StaticResource BoolToVis}}" />
                     <Button DockPanel.Dock="Right" Style="{StaticResource PaneHeaderGhostButton}" Content="次の未読"
                             ToolTip="まだ見ていない（見たあとに変わったものを含む）次のファイルへ。Alt+V で、いまのファイルを見たことにして次へ"
                             Command="{Binding NextUnviewedCommand}"
