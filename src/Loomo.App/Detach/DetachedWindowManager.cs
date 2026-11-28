@@ -7,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using sk0ya.Loomo.App.Views;
 using sk0ya.Loomo.App.Services;
+using sk0ya.Loomo.App.Layout;
 
 namespace sk0ya.Loomo.App.Detach;
 
@@ -82,6 +83,10 @@ internal sealed class DetachedWindowManager
         else
         {
             var win = NewWindow();
+            // 閉じた別ウィンドウを開き直したら前回の位置・大きさで（外したモニタの上に残った位置は使わない）。
+            if (_placementStore.Load() is { } placement
+                && ShellWindowPlacementPolicy.IsReachable(placement.Bounds, MonitorWorkAreas()))
+                win.PlaceAtStartup(placement);
             win.AddItem(item);
             win.ShowActivated = activate;
             if (!activate)
@@ -139,6 +144,30 @@ internal sealed class DetachedWindowManager
     {
         _activationOrder.Remove(window);
         _activationOrder.Insert(0, window);
+    }
+
+    /// <summary>別ウィンドウの置き場所。モニタ構成に付く状態なのでワークスペースごとでなくアプリ全体で 1 つ。</summary>
+    private readonly ShellWindowPlacementStore _placementStore = new(System.IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Loomo", "detached-window.json"));
+
+    /// <summary>窓が閉じるときに置き場所を書く（最後に閉じた窓の位置が次の新しい窓の位置になる）。</summary>
+    internal void RememberPlacement(DetachedPaneWindow window)
+    {
+        if (window.CapturePlacement() is { } placement)
+            _placementStore.Save(placement);
+    }
+
+    private static List<ScreenRect> MonitorWorkAreas()
+    {
+        var works = new List<ScreenRect>();
+        WindowNative.EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (IntPtr hMon, IntPtr _, ref WindowNative.NativeRect _, IntPtr _) =>
+        {
+            var info = new WindowNative.MonitorInfo { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<WindowNative.MonitorInfo>() };
+            if (WindowNative.GetMonitorInfo(hMon, ref info))
+                works.Add(new ScreenRect(info.rcWork.Left, info.rcWork.Top, info.rcWork.Right, info.rcWork.Bottom));
+            return true;
+        }, IntPtr.Zero);
+        return works;
     }
 
     private DetachedPaneWindow NewWindow(double? left = null, double? top = null)

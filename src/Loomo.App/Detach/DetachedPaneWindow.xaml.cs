@@ -13,6 +13,7 @@ using System.Windows.Shell;
 using System.Windows.Threading;
 using sk0ya.Loomo.App.Detach;
 using sk0ya.Loomo.App.Services;
+using sk0ya.Loomo.App.Layout;
 
 namespace sk0ya.Loomo.App.Views;
 
@@ -49,6 +50,8 @@ public partial class DetachedPaneWindow : Window
         };
         SizeChanged += (_, _) => _manager.NotifyChanged();
         StateChanged += (_, _) => _manager.NotifyChanged();
+        LocationChanged += (_, _) => RememberNormalBounds();
+        SizeChanged += (_, _) => RememberNormalBounds();
 
         // アイコンはコード側で assembly 修飾の pack URI から設定する（App 実行時のみ解決可。テスト等の
         // Application 無し環境では例外になるため握りつぶす）。
@@ -189,7 +192,57 @@ public partial class DetachedPaneWindow : Window
         if (PresentationSource.FromVisual(this) is HwndSource source)
             source.AddHook(WndProc);
         ApplyFrameColor();
+        ApplyStartupPlacement();
     }
+
+    // ===== 閉じて開き直したときの置き場所（%APPDATA%/Loomo/detached-window.json・アプリ全体で 1 つ） =====
+
+    /// <summary>「元に戻す」で戻る通常時の矩形（物理ピクセル）。最大化・最小化の間は更新しない。</summary>
+    private WindowNative.NativeRect? _normalBounds;
+    private ShellWindowPlacement? _startupPlacement;
+
+    /// <summary>Show の前に呼ぶ。HWND ができたところで物理ピクセルのまま置く（DPI の違うモニタでも大きさを保つ）。</summary>
+    internal void PlaceAtStartup(ShellWindowPlacement placement)
+    {
+        _startupPlacement = placement;
+        WindowStartupLocation = WindowStartupLocation.Manual;
+    }
+
+    private void ApplyStartupPlacement()
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (_startupPlacement is { } p && hwnd != IntPtr.Zero)
+        {
+            var b = p.Bounds;
+            // DPI の違うモニタへ移すと 1 回目は WM_DPICHANGED で拡縮されるので、同じモニタの上でもう 1 回置き直す。
+            for (var i = 0; i < 2; i++)
+                WindowNative.SetWindowPos(hwnd, IntPtr.Zero, b.Left, b.Top, b.Right - b.Left, b.Bottom - b.Top,
+                    0x0004 | 0x0010 /* NOZORDER|NOACTIVATE */);
+            _normalBounds = new WindowNative.NativeRect { Left = b.Left, Top = b.Top, Right = b.Right, Bottom = b.Bottom };
+            if (p.Shape == ShellWindowShape.Maximized)
+                WindowState = WindowState.Maximized;
+        }
+        else
+        {
+            RememberNormalBounds();
+        }
+        _startupPlacement = null;
+    }
+
+    private void RememberNormalBounds()
+    {
+        if (WindowState != WindowState.Normal) return;
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd != IntPtr.Zero && WindowNative.GetWindowRect(hwnd, out var r) && r.Right > r.Left && r.Bottom > r.Top)
+            _normalBounds = r;
+    }
+
+    /// <summary>閉じる直前の置き場所。一度も通常の矩形を掴めていなければ null（前回の保存を残す）。</summary>
+    internal ShellWindowPlacement? CapturePlacement()
+        => _normalBounds is { } b
+            ? new ShellWindowPlacement(new ScreenRect(b.Left, b.Top, b.Right, b.Bottom),
+                WindowState == WindowState.Maximized ? ShellWindowShape.Maximized : ShellWindowShape.Normal)
+            : null;
 
     // ===== 本体の上に重ねたときの境界（縁の色） =====
     // 自前のタイトルバーで本体と同じ色なので、重なると境目が消える。DWM の影と縁（GlassFrameThickness）を戻したうえで、
@@ -394,6 +447,7 @@ public partial class DetachedPaneWindow : Window
 
     private void OnWindowClosed(object? sender, EventArgs e)
     {
+        _manager.RememberPlacement(this);
         // ユーザーが × で閉じたときも残項目を破棄する（CloseAndDisposeItems 経由なら既に空）。
         foreach (var item in _items.ToList())
         {
