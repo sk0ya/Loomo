@@ -176,6 +176,9 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
         // ハンドラーを持っておく（<see cref="Dispose"/>：切り離しウィンドウ用の複製を閉じるとき）。
         _onCompareBaseChanged = (_, _) =>
         {
+            // Git パネルで基準を変えた：一覧の範囲はもう合わない（一覧の中から作業ツリーへ戻したときは除く）。
+            if (!_applyingScope)
+                ResetCommitScope();
             UpdateCanDiscard();
             DispatchRefresh();
         };
@@ -355,6 +358,7 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
         ResetChangeCursor();
         if (value != DiffSource.Git)
         {
+            ResetCommitScope();
             ForgetReturnableGitTarget();
             SetCommitRange(null);
             OnPropertyChanged(nameof(CanOpenCommitInGit));
@@ -475,8 +479,12 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
     /// </summary>
     public Task ShowAsync(DiffOpenTarget target)
     {
+        // 外から来た要求は、コミット一覧の範囲を作り直す（一覧の中で選び直すのはこの入口を通らない）。
+        ResetCommitScope();
         switch (target)
         {
+            case DiffOpenTarget.CommitScope scope:
+                return ShowCommitScopeAsync(scope);
             case DiffOpenTarget.Comparison c:
                 ShowComparison(c.Value);
                 return Task.CompletedTask;
@@ -498,6 +506,7 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
                 return Task.CompletedTask;
             case DiffOpenTarget.PointsRange p:
                 ShowPointsRange(p);
+                _scopeSeed = p;
                 return Task.CompletedTask;
             default:
                 return Task.CompletedTask;
@@ -911,6 +920,7 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
     private void ClearGitTarget()
     {
         if (!HasGitTarget) return;
+        ResetCommitScope();
         // 解決済みの範囲だけを戻り先に残す（解決待ち・失敗の 2 点比較は戻っても同じ所で止まるだけ）。
         if (_commitRange is { } range)
         {
@@ -931,6 +941,7 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
     {
         if (_returnableGitTarget is not { } target || HasGitTarget) return;
         ForgetReturnableGitTarget();
+        ResetCommitScope();
         _loaded = true;
         _rangeRepository = target.Repository;   // 開いたときのリポジトリへ固定し直す（いま選んでいるものではなく）
         SetCommitRange(target.Range);

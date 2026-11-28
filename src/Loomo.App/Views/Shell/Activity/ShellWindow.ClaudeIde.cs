@@ -23,6 +23,7 @@ public partial class ShellWindow {
 
     private void InitializeClaudeIde() {
         _vm.ClaudeProposal.ShowDiffRequested += ShowClaudeProposalDiff;
+        _vm.ClaudeChanges.ShowRequested += ShowClaudeWorkScope;
         _vm.ClaudeProposal.Accepted += path => {
             // 書くのは Claude（受け入れの返事を受けてから）。少し待ってから開いているタブを読み直す。
             var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };

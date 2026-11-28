@@ -159,6 +159,9 @@ public partial class ShellWindow {
         /// <summary>フック（§45.3 P0a）。いまは前の版と同じ 2 つ（承認待ち・セッションの結び付け）を UI へ渡すだけで、返すものは無い。
         /// claude の中から起こされた claude のフックはタブに結ばない（タブのセッションが <c>claude -p</c> のものに替わってしまう）。</summary>
         public Task<System.Text.Json.Nodes.JsonObject?> HookAsync(LoomoCaller caller, System.Text.Json.Nodes.JsonObject hookEvent) {
+            // ターンの始まりと終わりは、答えを返す仕事（下）とは別に UI へも渡す——ターミナルの札（§15.4）を出す・消す。
+            if ((string?)hookEvent["hook_event_name"] is "UserPromptSubmit" or "Stop" && caller.Tab is { } turnTab && !caller.Nested)
+                window.Dispatcher.BeginInvoke(() => window.OnClaudeHook(turnTab, hookEvent));
             if ((string?)hookEvent["hook_event_name"] == "UserPromptSubmit")
                 return Task.FromResult(window.ClaudeNoteForPrompt(hookEvent));
             if ((string?)hookEvent["hook_event_name"] == "Stop")
@@ -176,6 +179,9 @@ public partial class ShellWindow {
 
         public Task<LoomoRoomResult> BrowserErrorsAsync() => window.Dispatcher.InvokeAsync(window.DescribeBrowserErrors).Task;
 
+        public Task<LoomoRoomResult> ShowDiffAsync(LoomoCaller? caller, LoomoDiffRequest request)
+            => OnUi(() => window.ShowDiffFromClaudeAsync(caller, request));
+
         public Task<LoomoRoomResult> OpenTerminalAsync(string? directory, string? command, string? name)
             => OnUi(() => window.OpenTerminalFromClaudeAsync(directory, command, name));
 
@@ -183,7 +189,7 @@ public partial class ShellWindow {
             var origin = await Task.Run(() => window.ClaudeProvenance.LatestRequest());
             if (origin is null)
                 return new LoomoRoomResult(false, "No recent request that changed files was found in this workspace.");
-            var files = await window.WithoutStealingFocusAsync(() => window.ShowClaudeRequestDiffAsync(origin));
+            var files = await window.WithoutStealingFocusAsync(() => window.ShowClaudeRequestDiffAsync(origin, takeFocus: false));
             if (files == 0)
                 return new LoomoRoomResult(false, "The changes of the latest request could not be read from the session record.");
             ToastService.Info($"Claude が頼みごとの差分（{files} ファイル）を Diff に出しました");

@@ -1,0 +1,165 @@
+using System.IO;
+using System.Windows.Threading;
+using sk0ya.Loomo.App.Services;
+using sk0ya.Loomo.App.ViewModels;
+using sk0ya.Loomo.Services;
+
+namespace sk0ya.Loomo.Tests;
+
+/// <summary>
+/// Diff のコミット一覧（§15.4）を実物の git と実物の VM で通す：範囲（起点から作業中まで）を開くと、範囲のコミットだけが並び、
+/// 1 つ選ぶとそのコミットだけ・範囲で選ぶとその間だけ・「全体」で元に戻る。範囲より前は「もっと前」で足せる。
+/// </summary>
+public sealed class DiffCommitPickerTests : IDisposable
+{
+    private readonly string _repo = Path.Combine(Path.GetTempPath(), "loomo-commit-picker-" + Guid.NewGuid().ToString("N"));
+    private string _start = "";
+
+    public DiffCommitPickerTests()
+    {
+        Directory.CreateDirectory(_repo);
+        Git("init", "-q");
+        Git("config", "core.autocrlf", "false");
+        Commit("a.txt", "initial");
+        _start = Git("rev-parse", "HEAD").Trim();
+        Commit("b.txt", "b を足す");
+        Commit("c.txt", "c を足す");
+        Commit("d.txt", "d を足す");
+        File.WriteAllText(Path.Combine(_repo, "e.txt"), "まだコミットしていない");
+    }
+
+    public void Dispose()
+    {
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(_repo, "*", SearchOption.AllDirectories))
+                File.SetAttributes(file, FileAttributes.Normal);
+            Directory.Delete(_repo, recursive: true);
+        }
+        catch { }
+    }
+
+    [Fact]
+    public void 範囲のコミットだけが並び_選んだコミットや範囲に絞れて_全体へ戻れる() => RunSta(() =>
+    {
+        var vm = CreateViewModel();
+        var show = vm.ShowAsync(new DiffOpenTarget.CommitScope(_repo, _start, null, "Claude の変更"));
+        PumpUntil(() => show.IsCompleted && vm.ScopeCommitCount == 3 && vm.Files.Count == 4);
+
+        // 全体：起点のあとの 3 コミット＋作業中の変更。範囲より前（initial）は並ばない。
+        Assert.Equal(["b.txt", "c.txt", "d.txt", "e.txt"], Names(vm));
+        Assert.Equal(["作業中の変更（コミット前）", "d を足す", "c を足す", "b を足す"], vm.CommitRows.Select(r => r.Subject));
+        Assert.True(vm.IsWholeScopeShown);
+        Assert.Equal("コミット 3", vm.CommitPickerToggleLabel);
+
+        // 1 つ選ぶ：そのコミットだけ。
+        vm.CommitRows.Single(r => r.Subject == "c を足す").IsSelected = true;
+        PumpUntil(() => vm.Files.Count == 1 && vm.Files[0].DisplayPath == "c.txt");
+        Assert.False(vm.IsWholeScopeShown);
+        Assert.StartsWith(vm.CommitRows.Single(r => r.Subject == "c を足す").ShortHash, vm.GitTargetLabel);
+
+        // 範囲（飛び飛びに選んでも間は埋まる）：作業中の変更から b まで＝全部。
+        vm.CommitRows.First(r => r.IsWorking).IsSelected = true;
+        vm.CommitRows.Single(r => r.Subject == "b を足す").IsSelected = true;
+        PumpUntil(() => vm.Files.Count == 4);
+        Assert.All(vm.CommitRows, row => Assert.True(row.IsSelected));
+        Assert.Contains("〜 作業中", vm.GitTargetLabel);
+
+        // コミットだけの範囲：c から d まで。
+        foreach (var row in vm.CommitRows) row.IsSelected = false;
+        vm.CommitRows.Single(r => r.Subject == "d を足す").IsSelected = true;
+        vm.CommitRows.Single(r => r.Subject == "c を足す").IsSelected = true;
+        PumpUntil(() => Names(vm).SequenceEqual(["c.txt", "d.txt"]));
+        Assert.Contains("（2 件）", vm.GitTargetLabel);
+
+        // 全体へ戻る。
+        vm.ShowWholeScopeCommand.Execute(null);
+        PumpUntil(() => vm.Files.Count == 4 && vm.IsWholeScopeShown);
+        Assert.DoesNotContain(vm.CommitRows, row => row.IsSelected);
+
+        // 範囲より前を足すと、起点（initial）が薄い行で並ぶ。
+        var earlier = vm.ShowEarlierCommitsCommand.ExecuteAsync(null);
+        PumpUntil(() => earlier.IsCompleted);
+        var outside = Assert.Single(vm.CommitRows, row => row.IsOutsideScope);
+        Assert.Equal("initial", outside.Subject);
+    });
+
+    [Fact]
+    public void 外から別の差分を開くと範囲を捨て_一覧は今の表示から作り直す() => RunSta(() =>
+    {
+        var vm = CreateViewModel();
+        var show = vm.ShowAsync(new DiffOpenTarget.CommitScope(_repo, _start, null, "Claude の変更"));
+        PumpUntil(() => show.IsCompleted && vm.ScopeCommitCount == 3);
+        vm.IsCommitPickerOpen = true;
+
+        var head = Git("rev-parse", "HEAD").Trim();
+        var other = vm.ShowAsync(new DiffOpenTarget.CommitRange(null, head, "d"));
+        PumpUntil(() => other.IsCompleted && vm.Files.Count == 1);
+        Assert.False(vm.IsCommitPickerOpen);
+        Assert.Null(vm.ScopeCommitCount);
+
+        // 開き直すと、いま見ている 1 コミットが範囲になる。
+        vm.IsCommitPickerOpen = true;
+        PumpUntil(() => vm.ScopeCommitCount == 1);
+        Assert.Equal("d を足す", Assert.Single(vm.CommitRows).Subject);
+    });
+
+    [Fact]
+    public void 起点が見つからなければ理由を出したまま止まる() => RunSta(() =>
+    {
+        var vm = CreateViewModel();
+        var show = vm.ShowAsync(new DiffOpenTarget.CommitScope(_repo, "no-such-ref", null, "Claude の変更"));
+        PumpUntil(() => show.IsCompleted && vm.EmptyMessage.Length > 0);
+        Assert.Empty(vm.Files);
+        Assert.Contains("no-such-ref", vm.EmptyMessage);
+    });
+
+    private DiffSessionViewModel CreateViewModel()
+    {
+        var workspace = new FakeWorkspaceService(_repo);
+        var git = new GitService(workspace);
+        return new DiffSessionViewModel(git, new FakeEditorService(), workspace, new DiffFileGateway(),
+            new DiffSessionQuery(git), new DiffSessionCommandHandler(git), new LoomoSettings(),
+            new GitCompareBaseViewModel(git));
+    }
+
+    private static string[] Names(DiffSessionViewModel vm) => vm.Files.Select(f => f.DisplayPath).OrderBy(p => p).ToArray();
+
+    private void Commit(string file, string message)
+    {
+        File.WriteAllText(Path.Combine(_repo, file), message);
+        Git("add", file);
+        Git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", message);
+    }
+
+    private string Git(params string[] args) => ClaudeSessionWorkTests.Git(_repo, args);
+
+    private static void PumpUntil(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(20);
+        while (!condition())
+        {
+            if (DateTime.UtcNow > deadline) throw new TimeoutException("条件が満たされないまま時間切れ");
+            var frame = new DispatcherFrame();
+            _ = Dispatcher.CurrentDispatcher.BeginInvoke(
+                DispatcherPriority.ApplicationIdle, new Action(() => frame.Continue = false));
+            Dispatcher.PushFrame(frame);
+            Thread.Sleep(10);
+        }
+    }
+
+    private static void RunSta(Action action)
+    {
+        Exception? exception = null;
+        var thread = new Thread(() =>
+        {
+            try { action(); }
+            catch (Exception ex) { exception = ex; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        if (exception is not null)
+            throw exception;
+    }
+}

@@ -17,7 +17,7 @@ namespace sk0ya.Loomo.App.ViewModels;
 /// </summary>
 public abstract record DiffOpenTarget
 {
-    private DiffOpenTarget() { }   // 派生はこの中の8つだけ（受け手の振り分けを閉じた集合にする）
+    private DiffOpenTarget() { }   // 派生はこの中の9つだけ（受け手の振り分けを閉じた集合にする）
 
     /// <summary>切り離しウィンドウのタブ名。<b>短く</b>——タブは何枚も並ぶので、長いと隣が潰れて
     /// どれがどれだか分からなくなる。ハッシュは7桁、飾りの語（「コミット」「作業ツリー」）は落とし、
@@ -114,6 +114,18 @@ public abstract record DiffOpenTarget
     public sealed record Request(IReadOnlyList<DiffComparison> Values, string Head) : DiffOpenTarget
     {
         public override string TitleFor(string? path) => Trim(WithFile(path, $" ← {Head}"));
+    }
+
+    /// <summary>
+    /// 起点から先の変更（§15.4）：<paramref name="RepositoryRoot"/>（ワークツリーならその根）の <paramref name="FromRef"/>
+    /// （含まない）から <paramref name="ToRef"/> まで。<paramref name="ToRef"/> が null なら作業中の状態まで（コミット済みと
+    /// 未コミットの両方）。Diff のペインはこの範囲のコミットをコミット一覧に並べ、そこから 1 つ・一部だけに絞れる。
+    /// ターミナルの札（Claude がこのセッションでした変更）と MCP の <c>show_diff</c> が使う。<paramref name="Caption"/> はコミット一覧の
+    /// 見出しの下に出す「何の範囲か」（null なら起点のハッシュから組む）。
+    /// </summary>
+    public sealed record CommitScope(string RepositoryRoot, string FromRef, string? ToRef, string Label, string? Caption = null) : DiffOpenTarget
+    {
+        public override string TitleFor(string? path) => Trim(WithFile(path, $" ⇄ {Label}"));
     }
 
     /// <summary>タブ名の上限。日本語混じりでも一目で読める程度に詰める。</summary>

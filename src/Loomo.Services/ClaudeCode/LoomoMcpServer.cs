@@ -29,6 +29,13 @@ public interface ILoomoRoomHost
     /// <summary>このワークスペースで、いちばん新しい「ファイルを書き換えた頼みごと」の差分を Diff に出す。</summary>
     Task<LoomoRoomResult> ShowChangesAsync();
 
+    /// <summary>
+    /// 範囲の差分を Diff に出す（§15.4）。<paramref name="caller"/> は場所を省いたときの既定（呼んだ Claude の作業フォルダー）に使う。
+    /// 引数の形（ref に使えない文字・組み合わせ）は <see cref="LoomoMcpTools"/> が確かめてから渡す。フォーカスは奪わない。
+    /// </summary>
+    Task<LoomoRoomResult> ShowDiffAsync(LoomoCaller? caller, LoomoDiffRequest request)
+        => Task.FromResult(new LoomoRoomResult(false, "Not available in this build."));
+
     /// <summary>Viewerの書き方（置き場所・<c>viewer.json</c> の形・ページの API）。読むだけ（§44.2）。</summary>
     string ViewerGuide();
 
@@ -70,6 +77,11 @@ public interface ILoomoRoomHost
 public sealed record LoomoCaller(Guid? Tab, bool Nested = false);
 
 public sealed record LoomoRoomResult(bool Ok, string Message);
+
+/// <summary><c>show_diff</c> の引数（§15.4）。<see cref="Commit"/> は 1 コミットだけ。<see cref="From"/> から <see cref="To"/>
+/// （null なら作業中の状態まで）。どちらも無ければ、呼んだ Claude の会話でしたこと（最初に作ったコミットの前から作業中まで）。
+/// <see cref="MergeBase"/> なら <see cref="From"/> の代わりにその分岐点から。</summary>
+public sealed record LoomoDiffRequest(string? Folder, string? Commit, string? From, string? To, bool MergeBase);
 
 /// <summary>
 /// Loomo の MCP サーバー（§43.6 D）。IDE 連携（§38）の口はモデルに見えるツールが 2 つに限られるので、標準の MCP
@@ -226,7 +238,7 @@ public sealed class LoomoMcpServer : IDisposable
                 return (200, Result(id, new JsonObject { ["tools"] = LoomoMcpTools.List() }));
             case "tools/call":
                 var outcome = await _tools.CallAsync(
-                    parameters?["name"]?.GetValue<string>() ?? "", parameters?["arguments"] as JsonObject).ConfigureAwait(false);
+                    parameters?["name"]?.GetValue<string>() ?? "", parameters?["arguments"] as JsonObject, caller).ConfigureAwait(false);
                 return (200, Result(id, new JsonObject
                 {
                     ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = outcome.Message }),
@@ -500,6 +512,20 @@ public sealed class LoomoMcpTools(ILoomoRoomHost host)
             "Open, in Loomo's diff pane, everything the most recent request changed in this workspace (before vs after, across files). "
             + "Use when you have finished editing and want the user to review.",
             new JsonObject()),
+        Tool("show_diff",
+            "Open a git diff in Loomo's diff pane for the user to review, with the list of commits in that range so they can narrow it to one commit or a few. "
+            + "With no arguments: everything you changed in this conversation (from before your first commit in it, through uncommitted changes). "
+            + "commit: just that one commit. from (+ optional to): from that point to `to`, or to the uncommitted state when `to` is omitted or \"working\"; "
+            + "merge_base: start from where `from` and the end point branched instead. folder: a repository or git worktree folder "
+            + "(default: your working folder). Does not take keyboard focus.",
+            new JsonObject
+            {
+                ["folder"] = new JsonObject { ["type"] = "string", ["description"] = "Repository or worktree folder: absolute, or relative to the workspace. Optional." },
+                ["commit"] = new JsonObject { ["type"] = "string", ["description"] = "Show only this commit (hash, branch, tag, HEAD~1 ...). Optional; not with from/to." },
+                ["from"] = new JsonObject { ["type"] = "string", ["description"] = "Start point (exclusive): hash, branch, tag. Optional." },
+                ["to"] = new JsonObject { ["type"] = "string", ["description"] = "End point: hash, branch, tag, or \"working\" for the uncommitted state (default). Optional." },
+                ["merge_base"] = new JsonObject { ["type"] = "boolean", ["description"] = "Start from the merge base of `from` and the end point. Optional." },
+            }),
         Tool("viewer_guide",
             "Read how to grow a \"viewer\": a small HTML tool that lives in a pane of Loomo and can call the room (open files, read the workspace, "
             + "run declared commands). Returns the folder to write into, the viewer.json format, the page API and the existing viewers. "
@@ -546,7 +572,7 @@ public sealed class LoomoMcpTools(ILoomoRoomHost host)
     public const int MaxTerminalCommandLength = 1000;
     public const int MaxTerminalTabNameLength = 40;
 
-    public async Task<LoomoRoomResult> CallAsync(string name, JsonObject? arguments)
+    public async Task<LoomoRoomResult> CallAsync(string name, JsonObject? arguments, LoomoCaller? caller = null)
     {
         try
         {
@@ -578,6 +604,8 @@ public sealed class LoomoMcpTools(ILoomoRoomHost host)
                     return await host.ShowViewerAsync(viewer).ConfigureAwait(false);
                 case "open_terminal":
                     return await OpenTerminalAsync(arguments).ConfigureAwait(false);
+                case "show_diff":
+                    return await ShowDiffAsync(arguments, caller).ConfigureAwait(false);
                 default:
                     return new LoomoRoomResult(false, $"Unknown tool: {name}");
             }
@@ -601,6 +629,32 @@ public sealed class LoomoMcpTools(ILoomoRoomHost host)
                 $"name must be a single line, at most {MaxTerminalTabNameLength} characters."));
         return host.OpenTerminalAsync(Blank(Text(arguments, "cwd")), command, name);
     }
+
+    /// <summary>ref は git にそのまま渡すので、オプションに読める頭（<c>-</c>）・空白・制御文字・範囲の記号を断る。</summary>
+    private Task<LoomoRoomResult> ShowDiffAsync(JsonObject? arguments, LoomoCaller? caller)
+    {
+        var commit = Blank(Text(arguments, "commit"));
+        var from = Blank(Text(arguments, "from"));
+        var to = Blank(Text(arguments, "to"));
+        if (to is not null && to.Equals("working", StringComparison.OrdinalIgnoreCase))
+            to = null;
+        var mergeBase = arguments?["merge_base"] is JsonValue value && value.TryGetValue<bool>(out var flag) && flag;
+        foreach (var (field, reference) in new[] { ("commit", commit), ("from", from), ("to", to) })
+        {
+            if (reference is not null && !IsPlainRef(reference))
+                return Task.FromResult(new LoomoRoomResult(false,
+                    $"{field} must be a single revision (hash, branch, tag, HEAD~1): no spaces, no leading '-', no '..'."));
+        }
+        if (commit is not null && (from is not null || to is not null || mergeBase))
+            return Task.FromResult(new LoomoRoomResult(false, "Use either commit, or from/to — not both."));
+        if (from is null && (to is not null || mergeBase))
+            return Task.FromResult(new LoomoRoomResult(false, "to and merge_base need from."));
+        return host.ShowDiffAsync(caller, new LoomoDiffRequest(Blank(Text(arguments, "folder")), commit, from, to, mergeBase));
+    }
+
+    internal static bool IsPlainRef(string reference)
+        => reference.Length <= 200 && !reference.StartsWith('-') && !reference.Contains("..", StringComparison.Ordinal)
+           && !reference.Any(c => char.IsWhiteSpace(c) || char.IsControl(c));
 
     private static string? Blank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 

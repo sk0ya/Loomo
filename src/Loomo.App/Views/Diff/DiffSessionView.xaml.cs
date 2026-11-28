@@ -97,6 +97,7 @@ public partial class DiffSessionView : UserControl, IDisposable
             _documentBuildController.ScheduleUnified,
             ScheduleSide);
         DataContextChanged += OnDataContextChanged;
+        PreviewMouseDown += OnPreviewMouseDownOutsideCommitPicker;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
     }
@@ -119,8 +120,16 @@ public partial class DiffSessionView : UserControl, IDisposable
 
     /// <summary>開いた直後から F8／Alt+↓ が効くように、このビュー自身へキーフォーカスを置く
     /// （<c>UserControl.InputBindings</c> はフォーカスの経路に居ないと拾われない）。</summary>
+    /// <para>窓がアクティブでなければ置かない——別の窓の要素へ焦点を移すと Win32 の SetFocus がその窓をアクティブにする。
+    /// Claude が MCP で差分の窓を出したとき（前面化しない・§43.6 D）に、人の手元から焦点を奪ってしまう。
+    /// その窓を人が押してアクティブにすれば、押した所に焦点が入る。</para>
     private void FocusSelfForKeys()
-        => Dispatcher.BeginInvoke(new Action(() => Focus()), DispatcherPriority.Loaded);
+        => Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (Window.GetWindow(this) is { IsActive: false })
+                return;
+            Focus();
+        }), DispatcherPriority.Loaded);
 
     // ===== エディタ配色の購読 =====
     // エディタの配色を変えたら差分の構文色も付け直す。ただし購読先は**静的イベント**なので、
@@ -191,6 +200,10 @@ public partial class DiffSessionView : UserControl, IDisposable
             HighlightChangeFilter();
         if (e.PropertyName == nameof(DiffSessionViewModel.CurrentChangeAnchor) && sender is DiffSessionViewModel vm)
             OnCurrentChangeAnchorChanged(vm.CurrentChangeAnchor);
+        // コミット一覧を開いた・中身が届いた：一覧へ焦点を置く（↑↓・Shift+↑↓ ですぐ選べるように）。
+        if (e.PropertyName is nameof(DiffSessionViewModel.IsCommitPickerOpen) or nameof(DiffSessionViewModel.ScopeCommitCount)
+            && sender is DiffSessionViewModel { IsCommitPickerOpen: true })
+            FocusCommitPickerList();
     }
 
     /// <summary>↑↓ の現在ブロックが変わった：左右並びは枠を描き直す。外れた（-1）ときは統合表示の帯も消す
@@ -237,6 +250,47 @@ public partial class DiffSessionView : UserControl, IDisposable
     }
 
     /// <summary>絞り込み欄の Esc で語を消す（欄にフォーカスがあるときだけ・ペインの Esc は奪わない）。</summary>
+    /// <summary>コミット一覧（§15.4）の中の Esc：閉じて、開いたトグルへ焦点を戻す（キーボードだけで行き来できるように）。</summary>
+    private void OnCommitPickerKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape || Vm is not { } vm) return;
+        vm.IsCommitPickerOpen = false;
+        CommitPickerToggle.Focus();
+        e.Handled = true;
+    }
+
+    /// <summary>コミット一覧を開いたら、選んでいる行（無ければ先頭）へ焦点を置く——↑↓ と Shift+↑↓ ですぐ選べるように。</summary>
+    private void FocusCommitPickerList()
+    {
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            if (Vm?.IsCommitPickerOpen != true || CommitPickerList.Items.Count == 0) return;
+            var index = Math.Max(0, CommitPickerList.SelectedIndex);
+            if (CommitPickerList.ItemContainerGenerator.ContainerFromIndex(index) is ListBoxItem item)
+                item.Focus();
+            else
+                CommitPickerList.Focus();
+        });
+    }
+
+    /// <summary>コミット一覧の外を押したら閉じる（一覧を開いたトグル自身は、トグルが閉じる）。</summary>
+    private void OnPreviewMouseDownOutsideCommitPicker(object sender, MouseButtonEventArgs e)
+    {
+        if (Vm is not { IsCommitPickerOpen: true } vm || e.OriginalSource is not DependencyObject source) return;
+        if (IsWithin(source, CommitPickerOverlay) || IsWithin(source, CommitPickerToggle)) return;
+        vm.IsCommitPickerOpen = false;
+    }
+
+    private static bool IsWithin(DependencyObject source, DependencyObject container)
+    {
+        for (var current = source; current is not null;
+             current = current is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(current) : LogicalTreeHelper.GetParent(current))
+        {
+            if (ReferenceEquals(current, container)) return true;
+        }
+        return false;
+    }
+
     private void OnChangeFilterKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.Escape || Vm is not { } vm || vm.ChangeFilter.Length == 0) return;

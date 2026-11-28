@@ -1,0 +1,104 @@
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using sk0ya.Loomo.App.Services;
+using sk0ya.Loomo.App.ViewModels;
+using sk0ya.Loomo.App.Views;
+using sk0ya.Loomo.Core.Abstractions;
+using sk0ya.Loomo.Core.Settings;
+using sk0ya.Loomo.Services;
+
+namespace ViewHarness.Scenes;
+
+/// <summary>
+/// Diff のコミット一覧（§15.4）。実物の <see cref="DiffSessionView"/> と <see cref="DiffSessionViewModel"/> を、一時フォルダーに作った
+/// 本物の git リポジトリ（起点のあとに 4 コミット・1 つは長い件名・作業中の変更あり）で描く。閉じた状態・開いた状態・
+/// 1 つ選んだ・範囲で選んだ・もっと前を足した・範囲にコミットが無い、を撮る（2026-11-28）。
+/// </summary>
+public sealed class DiffCommitPickerScene : IScene
+{
+    private DiffSessionViewModel? _vm;
+    private string _repo = "";
+    private string _start = "";
+
+    public string Name => "diff-commit-picker";
+    public string Description => "Diff のコミット一覧（閉じた・開いた・1 つ・範囲・もっと前・コミット無し）";
+    public Size Size => new(980, 560);
+
+    public FrameworkElement Build()
+    {
+        _repo = Path.Combine(Path.GetTempPath(), "loomo-harness-picker-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(_repo);
+        Git("init", "-q");
+        Git("config", "core.autocrlf", "false");
+        Commit("README.md", "はじめのコミット");
+        _start = Git("rev-parse", "HEAD").Trim();
+        Commit("src/Parser.cs", "字句の切り方を直す");
+        Commit("src/Diff/CommitPicker.cs", "Diff のコミット一覧を足し、範囲の中の 1 つ・一部だけを選んで差分を見られるようにする（ワークツリーで作業したときも）");
+        Commit("tests/PickerTests.cs", "テストを足す");
+        Commit("docs/notes.md", "メモ");
+        File.WriteAllText(Path.Combine(_repo, "src", "Parser.cs"), "作業中の変更");
+
+        var workspace = new WorkspaceService();
+        workspace.OpenFolder(_repo);
+        var git = new GitService(workspace);
+        _vm = new DiffSessionViewModel(git, new NoEditor(), workspace, new DiffFileGateway(),
+            new DiffSessionQuery(git), new DiffSessionCommandHandler(git), new LoomoSettings(),
+            new GitCompareBaseViewModel(git));
+        var view = new DiffSessionView { DataContext = _vm };
+        view.ShowStandaloneToolbar();
+        OnUi(() => _ = _vm.ShowAsync(new DiffOpenTarget.CommitScope(_repo, _start, null, "Claude の変更")));
+        return view;
+    }
+
+    // 手順はディスパッチャーを通して流す：本体ではコマンドは UI のイベントから走り、await のあとも UI スレッドへ戻る。
+    // ハーネスの手順はディスパッチャーの外で呼ばれるので、そのままだと await のあとがスレッドプールで部品に触ってしまう。
+    public IEnumerable<SceneStep> Steps(FrameworkElement root) =>
+    [
+        new SceneStep("open", () => OnUi(() => _vm!.IsCommitPickerOpen = true)),
+        new SceneStep("one", () => OnUi(() => _vm!.CommitRows.First(r => r.Subject.StartsWith("Diff のコミット一覧")).IsSelected = true)),
+        new SceneStep("range", () => OnUi(() =>
+        {
+            _vm!.CommitRows.First(r => r.IsWorking).IsSelected = true;
+            _vm.CommitRows.First(r => r.Subject == "字句の切り方を直す").IsSelected = true;
+        })),
+        new SceneStep("earlier", () => OnUi(() => _vm!.ShowEarlierCommitsCommand.Execute(null))),
+        new SceneStep("whole", () => OnUi(() => _vm!.ShowWholeScopeCommand.Execute(null))),
+        new SceneStep("no-commits", () => OnUi(() =>
+        {
+            _ = _vm!.ShowAsync(new DiffOpenTarget.CommitScope(_repo, "HEAD", null, "Claude の変更"));
+            _vm.IsCommitPickerOpen = true;
+        })),
+    ];
+
+    private static void OnUi(Action action)
+        => System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(action);
+
+    private void Commit(string file, string message)
+    {
+        var path = Path.Combine(_repo, file);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, message + "\n");
+        Git("add", file);
+        Git("-c", "user.name=Loomo", "-c", "user.email=loomo@example.test", "commit", "-q", "-m", message);
+    }
+
+    private string Git(params string[] args)
+    {
+        var info = new ProcessStartInfo("git") { WorkingDirectory = _repo, UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true };
+        foreach (var arg in args) info.ArgumentList.Add(arg);
+        using var process = Process.Start(info)!;
+        var output = process.StandardOutput.ReadToEnd();
+        process.WaitForExit();
+        return output;
+    }
+
+    private sealed class NoEditor : IEditorService
+    {
+        public string? ActiveFilePath => null;
+        public Task OpenFileAsync(string path, CancellationToken ct = default) => Task.CompletedTask;
+        public Task<string> GetActiveContentAsync(CancellationToken ct = default) => Task.FromResult("");
+        public Task<string> GetSelectedTextAsync(CancellationToken ct = default) => Task.FromResult("");
+        public Task OpenDocumentAsync(EditorDocument document, CancellationToken ct = default) => Task.CompletedTask;
+    }
+}

@@ -107,12 +107,12 @@ public partial class ShellWindow {
     }
 
     /// <summary>頼みごとの差分を Diff に出す。返すのは出したファイルの数（0 なら何も出していない）。</summary>
-    private async Task<int> ShowClaudeRequestDiffAsync(ClaudeWrite origin) {
+    private async Task<int> ShowClaudeRequestDiffAsync(ClaudeWrite origin, bool takeFocus = true) {
         IReadOnlyList<ClaudeWrite> writes = ClaudeProvenance.WritesOfRequest(origin);
         var comparisons = await Task.Run(() => ClaudeRequestComparisons.Build(
             ClaudeRequestDiffBuilder.Build(writes), origin, _workspace.ToDisplayPath));
         if (comparisons.Count > 0)
-            ShowDiff(new DiffOpenTarget.Request(comparisons, origin.PromptHead));
+            ShowDiff(new DiffOpenTarget.Request(comparisons, origin.PromptHead), takeFocus);
         return comparisons.Count;
     }
 

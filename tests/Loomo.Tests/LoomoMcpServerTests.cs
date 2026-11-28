@@ -39,7 +39,7 @@ public sealed class LoomoMcpServerTests : IDisposable
         Assert.Equal(HttpStatusCode.Accepted, note.StatusCode);
 
         var list = await PostAsync(client, server.Url, new { jsonrpc = "2.0", id = 2, method = "tools/list" });
-        Assert.Equal(["show_file", "show_url", "show_changes", "viewer_guide", "show_viewer", "debug_state", "browser_errors", "what_human_sees", "motion_guide", "open_terminal"],
+        Assert.Equal(["show_file", "show_url", "show_changes", "show_diff", "viewer_guide", "show_viewer", "debug_state", "browser_errors", "what_human_sees", "motion_guide", "open_terminal"],
             list.GetProperty("result").GetProperty("tools").EnumerateArray().Select(tool => tool.GetProperty("name").GetString()));
 
         var call = await PostAsync(client, server.Url, new
@@ -84,6 +84,28 @@ public sealed class LoomoMcpServerTests : IDisposable
         var failed = await tools.CallAsync("show_changes", null);
         Assert.False(failed.Ok);
         Assert.Contains("Loomo could not do that", failed.Message);
+    }
+
+    [Fact]
+    public async Task 差分の道具は_ref_を_1_つずつ確かめ_呼んだタブと一緒にホストへ渡す()
+    {
+        var tools = new LoomoMcpTools(_host);
+        var tab = Guid.NewGuid();
+
+        Assert.True((await tools.CallAsync("show_diff", null, new LoomoCaller(tab))).Ok);
+        Assert.True((await tools.CallAsync("show_diff", new() { ["commit"] = " HEAD~1 " })).Ok);
+        Assert.True((await tools.CallAsync("show_diff", new() { ["from"] = "main", ["to"] = "working", ["merge_base"] = true, ["folder"] = "wt" })).Ok);
+        Assert.Equal([("diff", $"||||False|{tab}", 0), ("diff", "|HEAD~1|||False|", 0), ("diff", "wt||main||True|", 0)], _host.Calls);
+
+        // git にそのまま渡すので、オプションに読めるもの・範囲の記号・空白入り・組み合わせの誤りは断る。
+        _host.Calls.Clear();
+        Assert.False((await tools.CallAsync("show_diff", new() { ["commit"] = "--output=x" })).Ok);
+        Assert.False((await tools.CallAsync("show_diff", new() { ["from"] = "main..HEAD" })).Ok);
+        Assert.False((await tools.CallAsync("show_diff", new() { ["from"] = "a b" })).Ok);
+        Assert.False((await tools.CallAsync("show_diff", new() { ["commit"] = "HEAD", ["from"] = "main" })).Ok);
+        Assert.False((await tools.CallAsync("show_diff", new() { ["to"] = "HEAD" })).Ok);
+        Assert.False((await tools.CallAsync("show_diff", new() { ["merge_base"] = true })).Ok);
+        Assert.Empty(_host.Calls);
     }
 
     [Fact]
@@ -172,6 +194,12 @@ public sealed class LoomoMcpServerTests : IDisposable
         {
             Calls.Add(("terminal", $"{directory}|{command}|{name}", 0));
             return Task.FromResult(new LoomoRoomResult(true, "opened"));
+        }
+
+        public Task<LoomoRoomResult> ShowDiffAsync(LoomoCaller? caller, LoomoDiffRequest request)
+        {
+            Calls.Add(("diff", $"{request.Folder}|{request.Commit}|{request.From}|{request.To}|{request.MergeBase}|{caller?.Tab}", 0));
+            return Task.FromResult(new LoomoRoomResult(true, "shown"));
         }
 
         public Task<LoomoRoomResult> ShowChangesAsync()

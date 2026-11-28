@@ -48,7 +48,7 @@ public sealed class LoomoMcpBridgeTests : IDisposable
         var replies = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(Parse).ToList();
         Assert.Equal(3, replies.Count);
         Assert.Equal("2025-06-18", replies[0].GetProperty("result").GetProperty("protocolVersion").GetString());
-        Assert.Equal(["show_file", "show_url", "show_changes", "viewer_guide", "show_viewer", "debug_state", "browser_errors", "what_human_sees", "motion_guide", "open_terminal"],
+        Assert.Equal(["show_file", "show_url", "show_changes", "show_diff", "viewer_guide", "show_viewer", "debug_state", "browser_errors", "what_human_sees", "motion_guide", "open_terminal"],
             replies[1].GetProperty("result").GetProperty("tools").EnumerateArray().Select(tool => tool.GetProperty("name").GetString()));
         Assert.Equal("c1", replies[2].GetProperty("id").GetString());
         Assert.False(replies[2].GetProperty("result").GetProperty("isError").GetBoolean());

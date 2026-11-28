@@ -188,6 +188,9 @@ public partial class DetachedPaneWindow : Window
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
+        // 人が窓を押した：アクティブにしない印を外してから、ふつうに押されたとおりに扱う（既定の処理でアクティブになる）。
+        if (msg == WM_MOUSEACTIVATE && _holdingActivation)
+            ReleaseActivationHold();
         if (msg == WM_MOVE)
             _manager.UpdateWindowDragTarget(this);
         if (msg == HorizontalWheelScroll.WM_MOUSEHWHEEL && HorizontalWheelScroll.Handle(wParam))
@@ -197,6 +200,56 @@ public partial class DetachedPaneWindow : Window
         }
         return IntPtr.Zero;
     }
+
+    // ===== 人が触るまでアクティブにしない（Claude が MCP で差分を置くとき・§43.6 D） =====
+
+    private bool _holdingActivation;
+    private const int WM_MOUSEACTIVATE = 0x0021;
+    private const int GWL_EXSTYLE = -20;
+    private const long WS_EX_NOACTIVATE = 0x08000000L;
+
+    /// <summary>
+    /// 人がこの窓を押す（またはタスクの切り替えでアクティブにする）までアクティブにならないようにする。
+    /// 中の部品（差分のエディタなど）が読み込みのあとに自分で焦点を取ると、Win32 の SetFocus が窓ごとアクティブにして
+    /// 人の手元（Claude と話しているターミナル）から焦点を奪う——WS_EX_NOACTIVATE を付けている間はそれが起きない。
+    /// </summary>
+    internal void HoldActivationUntilTouched()
+    {
+        var handle = new WindowInteropHelper(this).EnsureHandle();
+        SetWindowLongPtr(handle, GWL_EXSTYLE, new IntPtr(GetWindowLongPtr(handle, GWL_EXSTYLE).ToInt64() | WS_EX_NOACTIVATE));
+        _holdingActivation = true;
+        Activated -= OnActivatedReleaseHold;
+        Activated += OnActivatedReleaseHold;
+        // 窓がアクティブにならなくても、WPF のキーボードの焦点は中の部品へ移せてしまい、そうなると人の打つ文字が
+        // どこにも届かない（2026-11-28 実測）。止めている間は、中の部品が焦点を取ること自体を打ち消す。
+        PreviewGotKeyboardFocus -= OnPreviewGotKeyboardFocusWhileHeld;
+        PreviewGotKeyboardFocus += OnPreviewGotKeyboardFocusWhileHeld;
+    }
+
+    private void OnPreviewGotKeyboardFocusWhileHeld(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (_holdingActivation)
+            e.Handled = true;
+    }
+
+    private void OnActivatedReleaseHold(object? sender, EventArgs e) => ReleaseActivationHold();
+
+    private void ReleaseActivationHold()
+    {
+        if (!_holdingActivation) return;
+        _holdingActivation = false;
+        Activated -= OnActivatedReleaseHold;
+        PreviewGotKeyboardFocus -= OnPreviewGotKeyboardFocusWhileHeld;
+        var handle = new WindowInteropHelper(this).Handle;
+        if (handle != IntPtr.Zero)
+            SetWindowLongPtr(handle, GWL_EXSTYLE, new IntPtr(GetWindowLongPtr(handle, GWL_EXSTYLE).ToInt64() & ~WS_EX_NOACTIVATE));
+    }
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+    private static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int index);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
+    private static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int index, IntPtr value);
 
     private const int WM_NCLBUTTONDOWN = 0x00A1;
     private const int HTCAPTION = 0x0002;

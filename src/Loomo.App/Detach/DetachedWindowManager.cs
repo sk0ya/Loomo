@@ -67,43 +67,67 @@ internal sealed class DetachedWindowManager
     /// 約束にする。同じ用途の物で窓が増え続けると画面が埋まるし、並べて見比べたくなったらタブを掴んで
     /// 外へ落とせば別窓にできる（切り離しウィンドウの既存の作法）ので、まとめるのを既定にしても
     /// 分ける自由は残る。
+    /// <para><paramref name="activate"/> が false なら、窓は見える所（最前面）へ出すがキーボードの焦点は奪わない
+    /// ——Claude が MCP で差分を置くとき（§43.6 D：人の手元から焦点を取らない）。</para>
     /// </summary>
-    public void Detach(DetachedItem item)
+    public void Detach(DetachedItem item, bool activate = true)
     {
         if (RecentWindow() is { } window)
         {
             window.AddItem(item);             // AddItem がそのままアクティブタブにする
             if (window.WindowState == WindowState.Minimized)
                 window.WindowState = WindowState.Normal;
-            window.Activate();
+            BringForward(window, activate);
         }
         else
         {
             var win = NewWindow();
             win.AddItem(item);
+            win.ShowActivated = activate;
+            if (!activate)
+                win.HoldActivationUntilTouched();
             win.Show();
-            win.Activate();
+            if (activate)
+                win.Activate();
         }
         NotifyChanged();
     }
+
+    /// <summary>前へ出す。<paramref name="activate"/> が false なら最前面へ上げるだけ（アクティブにしない）。</summary>
+    private static void BringForward(DetachedPaneWindow window, bool activate)
+    {
+        if (activate)
+        {
+            window.Activate();
+            return;
+        }
+        if (!window.IsActive)
+            window.HoldActivationUntilTouched();
+        var handle = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+        if (handle != IntPtr.Zero)
+            SetWindowPos(handle, IntPtr.Zero /* HWND_TOP */, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 /* NOSIZE|NOMOVE|NOACTIVATE */);
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr insertAfter, int x, int y, int cx, int cy, uint flags);
 
     /// <summary>
     /// <paramref name="previous"/> がまだどこかの窓に居れば、その窓で <paramref name="item"/> に差し替えて前へ出す
     /// （同じ用途のタブを1枚に保つため）。居なければ <see cref="Detach"/> と同じ。新しいタブを先に足してから
     /// 古いタブを外す——逆にすると、それが窓の最後の1枚だったとき窓ごと閉じて位置が失われる。
     /// </summary>
-    public void Replace(DetachedItem? previous, DetachedItem item)
+    public void Replace(DetachedItem? previous, DetachedItem item, bool activate = true)
     {
         if (previous is null || _windows.FirstOrDefault(w => w.Contains(previous)) is not { } window)
         {
-            Detach(item);
+            Detach(item, activate);
             return;
         }
         window.AddItem(item);
         window.RemoveItem(previous, dispose: true);
         if (window.WindowState == WindowState.Minimized)
             window.WindowState = WindowState.Normal;
-        window.Activate();
+        BringForward(window, activate);
         NotifyChanged();
     }
 

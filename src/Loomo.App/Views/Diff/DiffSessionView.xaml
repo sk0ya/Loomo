@@ -274,6 +274,34 @@
                       IsEnabled="{Binding PlacementTarget.DataContext.HasComparison,
                           RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
         </ContextMenu>
+        <!-- コミット一覧（§15.4）の行。選択は VM の IsSelected と結ぶ（複数選択＝範囲）。既定の青い選択色を出さない。 -->
+        <Style x:Key="CommitPickerItem" TargetType="ListBoxItem">
+            <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+            <Setter Property="ToolTip" Value="{Binding ToolTipText}" />
+            <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="row" Background="Transparent" Padding="8,3" BorderThickness="1" BorderBrush="Transparent">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="row" Property="Background" Value="{DynamicResource BgAlt}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="row" Property="Background" Value="{DynamicResource SelectionBg}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="row" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
     <!-- 差分ナビゲーションのキー。ペインでも切り離しウィンドウでも同じ手癖で次／前の変更へ飛べる
@@ -447,10 +475,84 @@
                 <ColumnDefinition Width="*" MinWidth="200" />
             </Grid.ColumnDefinitions>
 
+            <!-- コミット一覧（§15.4）：ファイル一覧の上に重ねる。いまの範囲のコミットだけ（全部ではない）。
+                 クリックで 1 つ・Shift+クリック／Shift+↑↓ で範囲・「全体」で元の範囲。Esc か「閉じる」か外側のクリックで閉じる。 -->
+            <Border x:Name="CommitPickerOverlay" Grid.Column="0" Grid.ColumnSpan="3" Panel.ZIndex="10"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" MinWidth="300" MaxWidth="460" Margin="4,30,0,4"
+                    Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Border}" BorderThickness="1"
+                    CornerRadius="4" Visibility="{Binding IsCommitPickerOpen, Converter={StaticResource BoolToVis}}"
+                    PreviewKeyDown="OnCommitPickerKeyDown">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.35" />
+                </Border.Effect>
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="8,6,4,0">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource PaneHeaderGhostButton}" Content="閉じる"
+                                ToolTip="コミット一覧を閉じる（Esc）" Command="{Binding CloseCommitPickerCommand}" />
+                        <ToggleButton DockPanel.Dock="Right" Style="{StaticResource PaneHeaderGhostToggle}" Content="全体"
+                                      ToolTip="範囲の全体（起点から最後まで）の変更を出す"
+                                      IsChecked="{Binding IsWholeScopeShown, Mode=OneWay}"
+                                      Command="{Binding ShowWholeScopeCommand}" />
+                        <TextBlock Text="コミット" FontSize="{DynamicResource Fs12}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Fg}" />
+                    </DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Margin="8,0,8,2" Text="{Binding CommitPickerCaption}" TextWrapping="Wrap"
+                               FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource FgDim}"
+                               Visibility="{Binding CommitPickerCaption, Converter={StaticResource NonEmptyToVis}}" />
+                    <TextBlock DockPanel.Dock="Top" Margin="8,0,8,4" Text="クリックで 1 つ・Shift+クリックで範囲"
+                               FontSize="{DynamicResource Fs10}" Foreground="{DynamicResource FgDim}" />
+                    <Button DockPanel.Dock="Bottom" HorizontalAlignment="Left" Margin="4,2,4,6"
+                            Style="{StaticResource PaneHeaderGhostButton}" Content="もっと前のコミットを表示"
+                            ToolTip="範囲より前のコミットを 20 件足す（そこから比べたいとき）"
+                            Command="{Binding ShowEarlierCommitsCommand}" />
+                    <TextBlock DockPanel.Dock="Bottom" Margin="8,4,8,2" Text="{Binding CommitPickerMessage}" TextWrapping="Wrap"
+                               FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource FgDim}"
+                               Visibility="{Binding CommitPickerMessage, Converter={StaticResource NonEmptyToVis}}" />
+                    <ListBox x:Name="CommitPickerList" ItemsSource="{Binding CommitRows}" SelectionMode="Extended"
+                             ItemContainerStyle="{StaticResource CommitPickerItem}"
+                             Background="Transparent" BorderThickness="0" Padding="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             VirtualizingPanel.IsVirtualizing="False">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Text="{Binding ShortHash}" Margin="0,0,8,0" VerticalAlignment="Center"
+                                               FontFamily="Cascadia Mono, Consolas" FontSize="{DynamicResource Fs11}"
+                                               Foreground="{DynamicResource FgDim}"
+                                               Visibility="{Binding ShortHash, Converter={StaticResource NonEmptyToVis}}" />
+                                    <TextBlock Text="{Binding Subject}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                               FontSize="{DynamicResource Fs12}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsOutsideScope}" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsWorking}" Value="True">
+                                                        <Setter Property="FontStyle" Value="Italic" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
             <!-- 変更ファイル一覧 -->
             <DockPanel Grid.Column="0">
                 <!-- 見出し。見た印（§24.107）があれば「見た 3/12」を添え、右に「次の未読」を出す。 -->
-                <DockPanel DockPanel.Dock="Top" Margin="8,2,4,2">
+                <DockPanel DockPanel.Dock="Top" Margin="4,2,4,2">
+                    <!-- コミット一覧（§15.4）を開く。いまの範囲のコミットだけを一覧の上に重ねて出し、1 つ・一部に絞れる。既定は閉じている。 -->
+                    <ToggleButton x:Name="CommitPickerToggle" DockPanel.Dock="Left" Style="{StaticResource PaneHeaderGhostToggle}"
+                                  Content="{Binding CommitPickerToggleLabel}" Tag="{StaticResource DiffIcon.Commits}"
+                                  ToolTip="この差分に入っているコミットの一覧を開く（1 つだけ・一部だけの変更に絞れる）"
+                                  IsChecked="{Binding IsCommitPickerOpen}"
+                                  Visibility="{Binding IsGitMode, Converter={StaticResource BoolToVis}}" />
                     <Button DockPanel.Dock="Right" Style="{StaticResource PaneHeaderGhostButton}" Content="次の未読"
                             ToolTip="まだ見ていない（見たあとに変わったものを含む）次のファイルへ。Alt+V で、いまのファイルを見たことにして次へ"
                             Command="{Binding NextUnviewedCommand}"

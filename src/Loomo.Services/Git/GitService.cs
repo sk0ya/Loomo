@@ -269,6 +269,39 @@ public sealed class GitService
         return result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault();
     }
 
+    /// <summary><paramref name="revision"/>（ハッシュ・ref・<c>abc^</c> など）をコミットの完全なハッシュへ。無い・コミットでなければ null。</summary>
+    public async Task<string?> ResolveCommitAsync(string revision)
+    {
+        if (string.IsNullOrWhiteSpace(revision) || revision.StartsWith('-')) return null;
+        var result = await _runner.RunAsync("rev-parse", "--verify", "--quiet", $"{revision}^{{commit}}").ConfigureAwait(false);
+        var hash = result.Output.Trim();
+        return result.Success && hash.Length >= 40 ? hash : null;
+    }
+
+    /// <summary><paramref name="ancestor"/> が <paramref name="descendant"/> の祖先（同じものを含む）か。調べられなければ false。</summary>
+    public async Task<bool> IsAncestorAsync(string ancestor, string descendant)
+    {
+        var result = await _runner.RunAsync("merge-base", "--is-ancestor", ancestor, descendant).ConfigureAwait(false);
+        return result.Success;
+    }
+
+    /// <summary>2 つのコミットの分岐点（無関係な履歴・解決できなければ null）。</summary>
+    public async Task<string?> GetMergeBaseAsync(string left, string right)
+    {
+        if (left.StartsWith('-') || right.StartsWith('-')) return null;
+        var result = await _runner.RunAsync("merge-base", left, right).ConfigureAwait(false);
+        var hash = result.Output.Trim();
+        return result.Success && hash.Length >= 40 ? hash : null;
+    }
+
+    /// <summary>いまのブランチの名前（切り離した HEAD・空のリポジトリなら null）。</summary>
+    public async Task<string?> GetHeadBranchAsync()
+    {
+        var result = await _runner.RunAsync("symbolic-ref", "--quiet", "--short", "HEAD").ConfigureAwait(false);
+        var name = result.Output.Trim();
+        return result.Success && name.Length > 0 ? name : null;
+    }
+
     /// <summary>外から来たパッチを当てる前に確かめる（§24.38.1）。</summary>
     public Task<GitPatchPreview> PreviewPatchTextAsync(string patchText) => _patches.PreviewTextAsync(patchText);
 

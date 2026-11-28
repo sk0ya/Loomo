@@ -15,8 +15,10 @@ public partial class ShellWindow {
     /// <summary>ドック中に比較基準の差分を出した窓のタブ（次の比較基準はこれと差し替える）。</summary>
     private DetachedItem? _compareBaseDiffItem;
 
-    /// <summary>差分を見せる。ペインが出ていなければ別ウィンドウで開く（このクラスの主役）。</summary>
-    private void ShowDiff(DiffOpenTarget target) {
+    /// <summary>差分を見せる。ペインが出ていなければ別ウィンドウで開く（このクラスの主役）。
+    /// <paramref name="takeFocus"/> が false なら焦点は動かさない（Claude が MCP で置くとき・§43.6 D）。窓は見える所へ出すが
+    /// アクティブにしない。ペインへ出すときも Diff へ焦点を移さない。</summary>
+    private void ShowDiff(DiffOpenTarget target, bool takeFocus = true) {
         // 比較基準の差分だけは<b>別ウィンドウに逃がさない</b>。基準は Git パネル・Diff ペインと共有する
         // 1つの状態（GitCompareBaseViewModel）なので、窓のタブとして何枚も開くと、新しく開いた比較が
         // 前のタブの中身まで書き換え、タブ名だけが古い相手のまま残る。出し先を1つにすれば食い違わない。
@@ -24,14 +26,15 @@ public partial class ShellWindow {
         // 終わる。そこで窓へ出すが、<b>比較基準のタブは1枚だけ</b>にして前のタブと差し替える。
         if (target is DiffOpenTarget.CompareBase && _dockActive) {
             var item = CreateDiffSpinoffItem(target);
-            Detached.Replace(_compareBaseDiffItem, item);
+            Detached.Replace(_compareBaseDiffItem, item, takeFocus);
             _compareBaseDiffItem = item;
             return;
         }
         if (target is DiffOpenTarget.CompareBase) {
             _ = _vm.DiffSession.ShowAsync(target);
             EnsurePaneVisibleOrSwapTopLeft(PaneKind.Diff);
-            FocusPane(PaneKind.Diff);
+            if (takeFocus)
+                FocusPane(PaneKind.Diff);
             return;
         }
         // 窓へ逃がすのは、ドック中か、分割でペインが配置から消えているとき
@@ -39,10 +42,11 @@ public partial class ShellWindow {
         if (!_dockActive && IsPaneMaterialized(PaneKind.Diff)) {
             _ = _vm.DiffSession.ShowAsync(target);
             EnsurePaneVisibleOrSwapTopLeft(PaneKind.Diff);
-            FocusPane(PaneKind.Diff);
+            if (takeFocus)
+                FocusPane(PaneKind.Diff);
             return;
         }
-        ShowDiffInDetachedWindow(target);
+        Detached.Detach(CreateDiffSpinoffItem(target), takeFocus);
     }
 
     /// <summary>差分をペイン外の窓で開く。行き先は他の切り離しと同じ <see cref="DetachedWindowManager.Detach"/>

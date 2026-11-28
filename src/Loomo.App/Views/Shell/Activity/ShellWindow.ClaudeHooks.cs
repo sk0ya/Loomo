@@ -38,6 +38,12 @@ public partial class ShellWindow {
                 RefreshClaudeContext();
                 RequestTerminalSupportRefresh();
                 break;
+            case "UserPromptSubmit":
+                _vm.ClaudeChanges.Dismiss(tabId);   // 次の頼みごと：前のターンの札は役目を終えた
+                break;
+            case "Stop":
+                _ = PostClaudeChangesNoticeAsync(tabId, hookEvent);
+                break;
             case "Notification" when ClaudeHookBridge.IsPermissionRequest(hookEvent):
                 if (_paneActivity.TerminalAgentNeedsApproval(tabId, IsTerminalPaneWatched()))
                     UpdatePaneActivityBadge(PaneKind.Terminal);
@@ -51,6 +57,7 @@ public partial class ShellWindow {
     /// <summary>前に出ているタブが Claude のセッションなら、その記録から「いまのコンテキストの大きさ」を読んで
     /// 見出しに出す。ターンの終わりとタブの切り替えで読み直す（記録は数 MB になり得るので裏で読む）。</summary>
     private void RefreshClaudeContext() {
+        _vm.ClaudeChanges.ShowFor(_activeTerminalTab?.Id);   // 札は前に出ているタブのものだけ（§15.4）
         if (_activeTerminalTab is not { } tab || _paneActivity.AgentSessionOf(tab.Id) is not { TranscriptPath: { Length: > 0 } path }) {
             _vm.ClaudeContext = "";
             return;

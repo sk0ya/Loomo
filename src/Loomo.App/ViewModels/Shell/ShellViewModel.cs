@@ -60,6 +60,8 @@ public sealed partial class ShellViewModel : ObservableObject
     public ExternalFileChangeBarViewModel ExternalFileChange { get; } = new();
     /// <summary>Claude Code が IDE 連携で出した編集の提案を受け入れる／却下するバー（§38）。</summary>
     public ClaudeProposalViewModel ClaudeProposal { get; } = new();
+    /// <summary>Claude がファイルを変えたターンを終えたときに、ターミナルの右上に出す札（§15.4）。</summary>
+    public ClaudeChangesNoticeViewModel ClaudeChanges { get; } = new();
 
     /// <summary>前に出ているターミナルタブの Claude Code セッションのコンテキスト量（「⧉ 123k」、§38.4）。
     /// Claude が居ないタブ・SessionStart フック未設定なら空。</summary>

@@ -1,0 +1,380 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Windows.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using sk0ya.Loomo.Services;
+
+namespace sk0ya.Loomo.App.ViewModels;
+
+/// <summary>
+/// コミット一覧の 1 行（§15.4）。作業中の変更の行・範囲に入るコミット・範囲より前のコミット（「もっと前」で足したもの）の 3 種。
+/// 選択は <see cref="IsSelected"/> が正本（ListBox の複数選択と双方向に結ぶ）。
+/// </summary>
+public sealed partial class DiffCommitRow : ObservableObject
+{
+    public required DiffCommitRowKind Kind { get; init; }
+    public string? Hash { get; init; }
+    public string ShortHash { get; init; } = "";
+    public string Subject { get; init; } = "";
+    public string Detail { get; init; } = "";
+    /// <summary>最初の親（範囲の起点に使う）。根のコミットなら null。</summary>
+    public string? FirstParent { get; init; }
+    public bool IsWorking => Kind == DiffCommitRowKind.Working;
+    /// <summary>いまの範囲の外（「もっと前」で足した行）。薄く出す。</summary>
+    public bool IsOutsideScope => Kind == DiffCommitRowKind.Earlier;
+    public string ToolTipText => IsWorking ? "まだコミットしていない変更（ステージ済みも含む）" : $"{Hash}\n{Subject}\n{Detail}";
+
+    [ObservableProperty] private bool _isSelected;
+
+    /// <summary>読み上げ（UIA の名前）にも使われる。型名を読ませない。</summary>
+    public override string ToString() => IsWorking ? Subject : $"{ShortHash} {Subject}";
+}
+
+public enum DiffCommitRowKind
+{
+    Working,
+    Commit,
+    Earlier,
+}
+
+/// <summary>コミット一覧の範囲：<see cref="Root"/> の <see cref="Start"/>（含まない）から <see cref="Tip"/> まで、
+/// <see cref="IncludesWorking"/> なら作業中の状態まで。<see cref="Caption"/> は起点の説明（オーバーレイの見出しの下）。</summary>
+internal sealed record DiffCommitScope(string Root, string Start, string Tip, bool IncludesWorking, string Label, string Caption);
+
+public sealed partial class DiffSessionViewModel
+{
+    /// <summary>
+    /// いま見ている範囲（コミット一覧の中身の出どころ）。札・<c>show_diff</c> から開いたときは決めて渡され、ほかの開き方では
+    /// 一覧を開いたときにいまの表示から決める。一覧の中で選び直す間は保ち、外から別の差分が来たら捨てる。
+    /// </summary>
+    private DiffCommitScope? _scope;
+
+    /// <summary>2点比較で開いたときの要求（右がワークツリーなら、その作業中の状態までを範囲にする）。</summary>
+    private DiffOpenTarget.PointsRange? _scopeSeed;
+
+    /// <summary>一覧の中から作業ツリーの表示へ戻している最中（比較基準の変化で範囲を捨てない）。</summary>
+    private bool _applyingScope;
+
+    public ObservableCollection<DiffCommitRow> CommitRows { get; } = new();
+
+    [ObservableProperty] private bool _isCommitPickerOpen;
+
+    /// <summary>一覧の見出しの下：起点から何までか。</summary>
+    [ObservableProperty] private string _commitPickerCaption = "";
+
+    /// <summary>一覧が読めなかった・空のときの一言。</summary>
+    [ObservableProperty] private string _commitPickerMessage = "";
+
+    /// <summary>「全体」を見ているか（一覧で何も選んでいない）。</summary>
+    [ObservableProperty] private bool _isWholeScopeShown = true;
+
+    /// <summary>範囲に入るコミットの数（読んだあとだけ。開くトグルに添える）。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CommitPickerToggleLabel))]
+    private int? _scopeCommitCount;
+
+    public string CommitPickerToggleLabel => ScopeCommitCount is { } count ? $"コミット {count}" : "コミット";
+
+    /// <summary>範囲より前を何件足したか（「もっと前」）。</summary>
+    private int _earlierLoaded;
+    private const int EarlierPage = 20;
+    private const int ScopeLimit = 300;
+
+    /// <summary>行の選択の変化をまとめて 1 回で表示へ写す（Shift+↓ を押し続けると 1 打ごとに比較を作り直してしまう）。</summary>
+    private DispatcherTimer? _commitPickTimer;
+    private bool _syncingCommitSelection;
+
+    /// <summary>一覧を引き直している世代（開き直し・範囲の差し替えで古い読み込みを捨てる）。</summary>
+    private int _commitRowsGeneration;
+
+    partial void OnIsCommitPickerOpenChanged(bool value)
+    {
+        if (value)
+            _ = LoadCommitRowsAsync();
+    }
+
+    [RelayCommand]
+    private void CloseCommitPicker() => IsCommitPickerOpen = false;
+
+    /// <summary>外から別の差分が来た：範囲を捨てる（一覧は次に開いたとき、いまの表示から作り直す）。</summary>
+    private void ResetCommitScope()
+    {
+        _scope = null;
+        _scopeSeed = null;
+        _commitRowsGeneration++;
+        _commitPickTimer?.Stop();
+        ReplaceCommitRows([]);
+        ScopeCommitCount = null;
+        IsWholeScopeShown = true;
+        CommitPickerCaption = "";
+        CommitPickerMessage = "";
+        IsCommitPickerOpen = false;
+    }
+
+    /// <summary>札・<c>show_diff</c> から：範囲を決めて全体を出す。起点が解決できなければ理由を出したまま止める。</summary>
+    private async Task ShowCommitScopeAsync(DiffOpenTarget.CommitScope target)
+    {
+        _loaded = true;
+        ForgetReturnableGitTarget();
+        var git = _git.ForRepository(target.RepositoryRoot);
+        var start = await git.ResolveCommitAsync(target.FromRef);
+        var tip = await git.ResolveCommitAsync(target.ToRef ?? "HEAD");
+        if (start is null || tip is null)
+        {
+            ShowScopeFailure(start is null
+                ? $"比べ始めるコミット「{target.FromRef}」が {target.RepositoryRoot} に見つかりません。"
+                : $"「{target.ToRef ?? "HEAD"}」が {target.RepositoryRoot} に見つかりません。");
+            return;
+        }
+        var caption = target.Caption ?? (target.ToRef is null
+            ? $"{DiffOpenTarget.Short(start)} のあとから作業中の変更まで"
+            : $"{DiffOpenTarget.Short(start)} のあとから {DiffOpenTarget.Short(tip)} まで");
+        _scope = new DiffCommitScope(target.RepositoryRoot, start, tip, target.ToRef is null, target.Label, caption);
+        CommitPickerCaption = caption;
+        ApplyWholeScope();
+        _ = LoadCommitRowsAsync();   // 数をトグルに出すため、閉じたままでも読んでおく
+    }
+
+    private void ShowScopeFailure(string message)
+    {
+        SetCommitRange(null);
+        _rangeFailure = message;
+        GitTargetLabel = "比べられませんでした";
+        OnPropertyChanged(nameof(CanOpenCommitInGit));
+        UpdateCanDiscard();
+        if (!IsGitMode)
+            IsGitMode = true;
+        else
+            _ = RefreshAsync();
+    }
+
+    /// <summary>範囲の全体を出す（一覧の選択を外したとき・開いたとき）。</summary>
+    [RelayCommand]
+    private void ShowWholeScope()
+    {
+        if (_scope is null) return;
+        _syncingCommitSelection = true;
+        try { foreach (var row in CommitRows) row.IsSelected = false; }
+        finally { _syncingCommitSelection = false; }
+        ApplyWholeScope();
+    }
+
+    private void ApplyWholeScope()
+    {
+        if (_scope is not { } scope) return;
+        IsWholeScopeShown = true;
+        ApplyScopeRange(scope.Start, scope.IncludesWorking ? null : scope.Tip, scope.Label, single: false);
+    }
+
+    /// <summary>範囲より前のコミットを足す（範囲より前から比べたいとき）。</summary>
+    [RelayCommand]
+    private async Task ShowEarlierCommitsAsync()
+    {
+        if (_scope is not { } scope) return;
+        var generation = _commitRowsGeneration;
+        var rows = await _git.ForRepository(scope.Root).GetLogAsync(new GitLogQuery
+        {
+            BranchRef = scope.Start, Limit = EarlierPage, Skip = _earlierLoaded, FirstParent = true,
+        });
+        if (generation != _commitRowsGeneration) return;
+        _earlierLoaded += EarlierPage;
+        foreach (var row in rows.Where(r => r.IsCommit))
+            AddCommitRow(ToRow(row, DiffCommitRowKind.Earlier));
+        CommitPickerMessage = "";   // 「この範囲にコミットはありません」は前を足したら役目を終える
+    }
+
+    /// <summary>一覧を開いた・範囲が決まった：範囲のコミットを引き直す。範囲がまだなければいまの表示から決める。</summary>
+    private async Task LoadCommitRowsAsync()
+    {
+        var generation = ++_commitRowsGeneration;
+        _scope ??= await DeriveScopeAsync();
+        if (generation != _commitRowsGeneration) return;
+        if (_scope is not { } scope)
+        {
+            ReplaceCommitRows([]);
+            CommitPickerCaption = "";
+            CommitPickerMessage = Source == DiffSource.Git
+                ? "コミットの範囲を決められませんでした（リポジトリではないか、まだコミットがありません）。"
+                : "比較（Git ではない差分）にはコミットがありません。";
+            return;
+        }
+        CommitPickerCaption = scope.Caption;
+        var git = _git.ForRepository(scope.Root);
+        var commits = scope.Start == scope.Tip
+            ? []
+            : await git.GetLogAsync(new GitLogQuery { BranchRef = $"{scope.Start}..{scope.Tip}", Limit = ScopeLimit });
+        if (generation != _commitRowsGeneration) return;
+        var rows = new List<DiffCommitRow>();
+        if (scope.IncludesWorking)
+            rows.Add(new DiffCommitRow { Kind = DiffCommitRowKind.Working, Subject = "作業中の変更（コミット前）" });
+        rows.AddRange(commits.Where(c => c.IsCommit).Select(c => ToRow(c, DiffCommitRowKind.Commit)));
+        _earlierLoaded = 0;
+        ReplaceCommitRows(rows);
+        ScopeCommitCount = rows.Count(r => r.Kind == DiffCommitRowKind.Commit);
+        CommitPickerMessage = ScopeCommitCount == 0
+            ? "この範囲にコミットはありません。「もっと前」で前のコミットから選べます。"
+            : "";
+    }
+
+    /// <summary>いまの表示から範囲を決める（一覧を開いたときに、札・<c>show_diff</c> 以外の開き方で）。</summary>
+    private async Task<DiffCommitScope?> DeriveScopeAsync()
+    {
+        if (Source != DiffSource.Git) return null;
+        // 2点比較で右がワークツリー：起点（解決済みの左）からそのワークツリーの作業中まで。
+        if (_scopeSeed is { To.Kind: GitCompareEndpointKind.Worktree } seed && _commitRange is { From: { } seedFrom })
+        {
+            var worktree = _git.ForRepository(seed.To.Value);
+            if (await worktree.ResolveCommitAsync("HEAD") is { } worktreeHead && await worktree.ResolveCommitAsync(seedFrom) is { } fromCommit)
+                return new DiffCommitScope(seed.To.Value, fromCommit, worktreeHead, true, seed.Label,
+                    $"{DiffOpenTarget.Short(fromCommit)} のあとから {seed.To.Label}まで");
+        }
+        var root = (_commitRange is not null ? _rangeRepository : null) ?? DiffRepositoryRouting.SelectedRepository(_git);
+        if (root is null) return null;
+        var git = _git.ForRepository(root);
+        if (_commitRange is { } range)
+        {
+            if (await git.ResolveCommitAsync(range.To) is not { } to) return null;
+            var from = range.From is { } f ? await git.ResolveCommitAsync(f) : await git.ResolveCommitAsync(to + "^");
+            if (from is null) return null;
+            return new DiffCommitScope(root, from, to, false, GitTargetLabel,
+                $"{DiffOpenTarget.Short(from)} のあとから {DiffOpenTarget.Short(to)} まで");
+        }
+        if (await git.ResolveCommitAsync("HEAD") is not { } head) return null;
+        var start = head;
+        var caption = "作業中の変更だけ（「もっと前」で前のコミットから選べます）";
+        if (!CompareBase.IsWorkingTree && (await CompareBase.ResolveAsync()).BaseRef is { } baseRef
+            && await git.ResolveCommitAsync(baseRef) is { } baseCommit)
+        {
+            start = baseCommit;
+            caption = $"{baseRef} から作業中の変更まで";
+        }
+        return new DiffCommitScope(root, start, head, true, "", caption);
+    }
+
+    private static DiffCommitRow ToRow(GitLogRow row, DiffCommitRowKind kind) => new()
+    {
+        Kind = kind,
+        Hash = row.Hash,
+        ShortHash = row.ShortHash ?? DiffOpenTarget.Short(row.Hash),
+        Subject = row.Subject ?? "",
+        Detail = string.Join("・", new[] { row.Author, row.Date }.Where(s => !string.IsNullOrEmpty(s))),
+        FirstParent = row.Parents.FirstOrDefault(),
+    };
+
+    private void ReplaceCommitRows(IReadOnlyList<DiffCommitRow> rows)
+    {
+        foreach (var old in CommitRows) old.PropertyChanged -= OnCommitRowChanged;
+        CommitRows.Clear();
+        foreach (var row in rows) AddCommitRow(row);
+    }
+
+    private void AddCommitRow(DiffCommitRow row)
+    {
+        row.PropertyChanged += OnCommitRowChanged;
+        CommitRows.Add(row);
+    }
+
+    private void OnCommitRowChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(DiffCommitRow.IsSelected) || _syncingCommitSelection) return;
+        if (_commitPickTimer is null)
+        {
+            _commitPickTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
+            _commitPickTimer.Tick += (_, _) =>
+            {
+                _commitPickTimer.Stop();
+                ApplyCommitSelection();
+            };
+        }
+        _commitPickTimer.Stop();
+        _commitPickTimer.Start();
+    }
+
+    /// <summary>
+    /// 一覧で選んだ行を表示へ写す。選んだ行の<b>いちばん新しいものからいちばん古いものまで</b>を 1 つの範囲として出す
+    /// （Ctrl で飛び飛びに選んでも、間は埋まる——差分は連続した 2 点の間でしか取れない）。何も選んでいなければ全体。
+    /// </summary>
+    internal void ApplyCommitSelection()
+    {
+        if (_scope is not { } scope) return;
+        var selected = CommitRows.Select((row, index) => (row, index)).Where(x => x.row.IsSelected).ToList();
+        if (selected.Count == 0)
+        {
+            ApplyWholeScope();
+            return;
+        }
+        IsWholeScopeShown = false;
+        var newer = selected[0].row;
+        var older = selected[^1].row;
+        // 間を埋めた行も選んで見せる（見えている選択と、出している範囲を食い違わせない）。
+        _syncingCommitSelection = true;
+        try
+        {
+            for (var i = selected[0].index; i <= selected[^1].index; i++)
+                CommitRows[i].IsSelected = true;
+        }
+        finally { _syncingCommitSelection = false; }
+
+        var from = older.IsWorking ? scope.Tip : older.FirstParent ?? GitHistoryService.EmptyTreeHash;
+        var to = newer.IsWorking ? null : newer.Hash;
+        var count = selected[^1].index - selected[0].index + 1 - (newer.IsWorking ? 1 : 0);
+        // 札は短く（ヘッダーの幅で切れる）：1 つなら「ハッシュ 件名」、範囲なら「古い 〜 新しい（N 件）」。
+        var label = newer.IsWorking && older.IsWorking ? "作業中の変更"
+            : ReferenceEquals(newer, older) ? $"{newer.ShortHash} {Trim(newer.Subject)}"
+            : $"{older.ShortHash} 〜 {(newer.IsWorking ? "作業中" : newer.ShortHash)}（{count} 件）";
+        ApplyScopeRange(from, to, label, single: ReferenceEquals(newer, older) && !newer.IsWorking);
+    }
+
+    private static string Trim(string text) => text.Length <= 24 ? text : text[..23] + "…";
+
+    /// <summary>
+    /// 範囲の中の 2 点を出す（範囲は保つ）。<paramref name="to"/> が null なら作業中まで：選んでいるリポジトリの作業中の変更
+    /// だけならいつもの作業ツリーの表示（編集・ステージができる）、それ以外はワークツリーの状態を固めた 2 点比較。
+    /// </summary>
+    private void ApplyScopeRange(string from, string? to, string label, bool single)
+    {
+        if (_scope is not { } scope) return;
+        _loaded = true;
+        if (to is null && from == scope.Tip
+            && string.Equals(DiffRepositoryRouting.SelectedRepository(_git), scope.Root, StringComparison.OrdinalIgnoreCase))
+        {
+            SetCommitRange(null);
+            GitTargetLabel = "";
+            OnPropertyChanged(nameof(CanOpenCommitInGit));
+            UpdateCanDiscard();
+            if (!CompareBase.IsWorkingTree)
+            {
+                _applyingScope = true;
+                try { CompareBase.ResetToWorkingTree(); }   // Changed 経由で読み直す
+                finally { _applyingScope = false; }
+                return;
+            }
+        }
+        else if (to is null)
+        {
+            SetCommitRange(null);
+            _rangeRepository = scope.Root;
+            _pendingRange = new DiffOpenTarget.PointsRange(
+                GitCompareEndpoint.Ref(from),
+                new GitCompareEndpoint(GitCompareEndpointKind.Worktree, scope.Root, scope.Label.Length > 0 ? $"{scope.Label}（作業中）" : "作業中"),
+                FromMergeBase: false, label);
+            GitTargetLabel = label;
+            ReplaceFileTree(Array.Empty<DiffFileTreeNode>());
+            SelectedFile = null;
+            EmptyMessage = "";
+        }
+        else
+        {
+            _rangeRepository = scope.Root;
+            SetCommitRange((single ? null : from, to));
+            GitTargetLabel = label;
+        }
+        OnPropertyChanged(nameof(CanOpenCommitInGit));
+        UpdateCanDiscard();
+        if (!IsGitMode)
+            IsGitMode = true;
+        else
+            _ = RefreshAsync();
+    }
+}
