@@ -31,11 +31,6 @@ public partial class ColorPicker : UserControl
         set => PaletteList.ItemsSource = value;
     }
 
-    public sealed record PaletteChip(string Label, Color Color)
-    {
-        public Brush Brush { get; } = new SolidColorBrush(Color);
-    }
-
     private double _h, _s, _v;
     private bool _updating;
 

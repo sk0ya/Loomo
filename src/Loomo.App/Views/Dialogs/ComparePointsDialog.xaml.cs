@@ -4,9 +4,6 @@ using sk0ya.Loomo.Services;
 
 namespace sk0ya.Loomo.App.Views;
 
-/// <summary>2点比較ダイアログの結果。</summary>
-public sealed record ComparePointsResult(GitCompareEndpoint From, GitCompareEndpoint To);
-
 /// <summary>
 /// 2点比較ダイアログ。候補（ワークツリー・ブランチ・タグ）から選ぶか、ハッシュ等を直接打つ。
 /// 打った文字が候補の見出しと一致しなければ ref として扱う（解決できなければ比較時に理由が出る）。

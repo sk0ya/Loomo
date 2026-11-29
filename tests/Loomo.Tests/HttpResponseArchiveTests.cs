@@ -10,6 +10,10 @@ public sealed class HttpResponseArchiveTests : IDisposable
 {
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "loomo-http-archive-" + Guid.NewGuid().ToString("N"));
 
+    /// <summary>ここで確かめるのは応答の保存と読み戻しだけで、表示面は作らない。</summary>
+    private static readonly HttpRequestViewFactory NoView =
+        _ => throw new InvalidOperationException("このテストは表示面を作らない");
+
     public void Dispose()
     {
         try { Directory.Delete(_folder, recursive: true); } catch (IOException) { }
@@ -78,14 +82,14 @@ public sealed class HttpResponseArchiveTests : IDisposable
         var block = document.Requests[0];
 
         // URL が組めない（{{host}} 未定義）ので通信せずに「送れなかった」結果が残る。
-        using (var first = new HttpEditorSupport(_folder))
+        using (var first = new HttpEditorSupport(_folder, NoView))
         {
             var sent = await first.SendAsync(file, document, block);
             Assert.NotNull(sent!.Error);
             first.FlushArchive();
         }
 
-        using var second = new HttpEditorSupport(_folder);
+        using var second = new HttpEditorSupport(_folder, NoView);
         Assert.Null(second.LastResult(file, "@login"));
         await second.EnsureLoadedAsync(file);
         var restored = second.LastResult(file, "@login");
@@ -98,7 +102,7 @@ public sealed class HttpResponseArchiveTests : IDisposable
     {
         var file = Path.Combine(_folder, "api.http");
         Directory.CreateDirectory(_folder);
-        using var support = new HttpEditorSupport(_folder);
+        using var support = new HttpEditorSupport(_folder, NoView);
         var stale = Result("old", DateTimeOffset.Now.AddDays(-1));
         File.WriteAllText(support.ArchivePath(HttpEditorSupport.Normalize(file)),
             HttpResponseArchive.Serialize(file, [KeyValuePair.Create("@login", stale)]));

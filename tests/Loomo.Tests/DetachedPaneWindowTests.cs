@@ -121,7 +121,7 @@ public class DetachedPaneWindowTests
         {
             var owner = new Window { Width = 200, Height = 200, ShowInTaskbar = false };
             owner.Show();                       // Owner に指定するには表示済みである必要がある
-            var manager = new DetachedWindowManager(owner);
+            var manager = NewManager(owner);
             try
             {
                 var first = NewItem("A");
@@ -150,7 +150,7 @@ public class DetachedPaneWindowTests
         {
             var owner = new Window { Width = 200, Height = 200, ShowInTaskbar = false };
             owner.Show();
-            var manager = new DetachedWindowManager(owner);
+            var manager = NewManager(owner);
             try
             {
                 manager.Detach(NewItem("A"));
@@ -162,7 +162,7 @@ public class DetachedPaneWindowTests
 
                 manager.Restore(snapshots, s => NewItem(s.Text ?? ""));
                 var restored = Assert.Single(manager.Windows);
-                Assert.True(restored.Topmost);
+                Assert.True(restored.Window.Topmost);
             }
             finally
             {
@@ -181,12 +181,12 @@ public class DetachedPaneWindowTests
         {
             var owner = new Window { Width = 200, Height = 200, ShowInTaskbar = false };
             owner.Show();
-            var manager = new DetachedWindowManager(owner);
+            var manager = NewManager(owner);
             try
             {
                 manager.Detach(NewItem("A"));
                 var window = Assert.Single(manager.Windows);
-                Assert.Null(window.Owner);
+                Assert.Null(window.Window.Owner);
                 Assert.Empty(owner.OwnedWindows);
             }
             finally
@@ -204,7 +204,7 @@ public class DetachedPaneWindowTests
         // エディタのスクロールバー（幅 6px＝枠と同じ）が見えているのに掴めなかった（左右並び差分の右エディタ）。
         RunSta(() =>
         {
-            var window = new DetachedPaneWindow(new DetachedWindowManager(new Window()));
+            var window = new DetachedPaneWindow(NewManager(new Window()));
             var border = System.Windows.Shell.WindowChrome.GetWindowChrome(window).ResizeBorderThickness;
             var host = (Grid)window.FindName("ContentHost");
 
@@ -218,7 +218,7 @@ public class DetachedPaneWindowTests
     {
         RunSta(() =>
         {
-            var manager = new DetachedWindowManager(new Window());
+            var manager = NewManager(new Window());
             var window = new DetachedPaneWindow(manager);
             var returned = 0;
             var keep = NewItem("keep");                       // 窓が空になって閉じないよう1枚残す
@@ -247,7 +247,7 @@ public class DetachedPaneWindowTests
     {
         RunSta(() =>
         {
-            var manager = new DetachedWindowManager(new Window());
+            var manager = NewManager(new Window());
             var window = new DetachedPaneWindow(manager);
             var keep = NewItem("keep");
             var item = NewItem("A");
@@ -269,7 +269,7 @@ public class DetachedPaneWindowTests
     {
         RunSta(() =>
         {
-            var manager = new DetachedWindowManager(new Window());
+            var manager = NewManager(new Window());
             var window = new DetachedPaneWindow(manager);
             var keep = NewItem("keep");
             var item = NewItem("Diff");            // Return なし＝Diff やプレビューの複製
@@ -507,7 +507,11 @@ public class DetachedPaneWindowTests
     }
 
     private static DetachedPaneWindow NewWindow()
-        => new(new DetachedWindowManager(new Window()));
+        => new(NewManager(new Window()));
+
+    /// <summary>本体（ShellWindow）と同じく、窓は DetachedPaneWindow で作る。</summary>
+    private static DetachedWindowManager NewManager(Window owner)
+        => new(owner, manager => new DetachedPaneWindow(manager));
 
     private static DetachedItem NewItem(string title, Action? dispose = null)
         => new(DetachKind.EditorMirror, title, new Border(), icon: null, dispose: dispose);

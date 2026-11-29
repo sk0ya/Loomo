@@ -24,7 +24,7 @@ public sealed class GitCredentialPrompterTests
     [Fact]
     public async Task exeの問いが入力欄に出て_打った答えがexeから出てくる()
     {
-        using var server = new GitAskPassServer(new GitCredentialPrompter(), Path.Combine(AppContext.BaseDirectory, GitAskPass.ExecutableName));
+        using var server = new GitAskPassServer(new GitCredentialPrompter(GitCredentialDialog.Show), Path.Combine(AppContext.BaseDirectory, GitAskPass.ExecutableName));
         var info = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, GitAskPass.ExecutableName))
         {
             UseShellExecute = false,

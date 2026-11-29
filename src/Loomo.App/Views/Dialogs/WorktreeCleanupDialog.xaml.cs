@@ -4,9 +4,6 @@ using sk0ya.Loomo.Services;
 
 namespace sk0ya.Loomo.App.Views;
 
-/// <summary>ワークツリーの片付け（§24.55）の選択結果。<see cref="Force"/> は未コミットの変更ごと消すか。</summary>
-public sealed record WorktreeCleanupResult(IReadOnlyList<GitWorktreeInfo> Worktrees, bool Force);
-
 /// <summary>使われていないワークツリーを大きさつきで並べ、選んで消す窓。大きさ・最後のコミット・取り込み済みかは
 /// 開いてから裏で数え、数え終わったものから行に入る（閉じたら数えるのをやめる）。</summary>
 public partial class WorktreeCleanupDialog : Window

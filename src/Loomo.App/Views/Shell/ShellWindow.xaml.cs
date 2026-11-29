@@ -113,7 +113,14 @@ public partial class ShellWindow : Window {
             RecordTrailPanel,
             FocusSidebar,
             CaptureFocusReturnOrigin,
-            RestoreFocusReturnOrigin);
+            RestoreFocusReturnOrigin,
+            () => new SettingsWindow(new SettingsView(), "設定") { DataContext = vm },
+            () => new SettingsWindow(new KeybindingsView(), "キーボードショートカット")
+            {
+                DataContext = vm.Keyboard,
+                Width = 880,
+                Height = 680,
+            });
         _terminal = terminal;
         _editor = editor;
         // 保存前処理が入れる変更（整形・C# の整理）は人の編集ではないので、軌跡の「編集」に数えない。

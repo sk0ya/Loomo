@@ -43,6 +43,9 @@ public partial class App : Application
 
         base.OnStartup(e);
 
+        // 確認・入力のモーダルの見た目（ロジック側の Dialogs はビューを知らない）。
+        Dialogs.Use(LoomoMessageBox.Show, InputDialog.Prompt);
+
         // 汎用ホスト（Host.CreateDefaultBuilder）は appsettings.json 探索・環境変数/コマンドライン構成・
         // 既定ロギングプロバイダ（Console/Debug/EventSource/EventLog）の登録を起動毎に行うが、本アプリは
         // どれも使わない。臨界パスを縮めるため最小の ServiceProvider を直接構築する。

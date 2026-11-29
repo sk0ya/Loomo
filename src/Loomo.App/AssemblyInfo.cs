@@ -1,8 +1,6 @@
 using System.Windows;
-using System.Runtime.CompilerServices;
 
-[assembly:InternalsVisibleTo("sk0ya.Loomo.Tests")]
-
+// InternalsVisibleTo は Loomo.App.csproj の項目で宣言する（ほかのプロジェクトと同じ）。
 [assembly:ThemeInfo(
     ResourceDictionaryLocation.None,            //where theme specific resource dictionaries are located
                                                 //(used if a resource is not found in the page,

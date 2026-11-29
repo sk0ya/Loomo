@@ -164,8 +164,8 @@ public sealed class GitPaneTreeComposerTests
 
     [Fact]
     public void コミット一覧のF5は読み直し()
-        => Assert.Equal(GitLogKeyAction.Reload,
-            GitSessionView.ResolveLogKey(Key.F5, ModifierKeys.None, pendingG: false, hasFilters: false).Action);
+        => Assert.Equal(GitLogKeyCommand.Reload,
+            GitSessionKeyboardMapper.ResolveLogKey(Key.F5, ModifierKeys.None, pendingG: false, hasFilters: false).Action);
 
     [Fact]
     public void 空の絞り込み欄のEscは帯を畳む()

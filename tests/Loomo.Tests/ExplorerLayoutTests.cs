@@ -86,7 +86,7 @@ public sealed class ExplorerLayoutTests
     [Fact]
     public void 最近項目は場所Expander内の通常グループである()
     {
-        var vm = Read("src", "Loomo.App", "ViewModels", "Files", "FilesColumnViewModel.cs");
+        var vm = Read("src", "Loomo.App.Logic", "ViewModels", "Files", "FilesColumnViewModel.cs");
         Assert.Contains("FilesPlaceGroup(\"最近使ったファイル\"", vm);
         Assert.Contains("FilesPlaceGroup(\"よく使うフォルダー\"", vm);
         Assert.Contains("FilesPlaceKind.RecentFile", vm);
@@ -123,7 +123,7 @@ public sealed class ExplorerLayoutTests
         Assert.Contains("LostKeyboardFocus=\"OnAddressLostFocus\"", xaml[box..list]);
         Assert.Contains("LostKeyboardFocus=\"OnAddressLostFocus\"", xaml[list..]);
 
-        var code = Read("src", "Loomo.App", "Services", "FileSystem", "FilesColumnAddressInteractionController.cs");
+        var code = Read("src", "Loomo.App.Logic", "Services", "FileSystem", "FilesColumnAddressInteractionController.cs");
         Assert.Contains("UIElement.PreviewMouseDownEvent", code);
         Assert.Contains("handledEventsToo: true", code);
         // 見張りは入力中だけ。畳んだら（＝カラムを閉じたら）ウィンドウから外す。

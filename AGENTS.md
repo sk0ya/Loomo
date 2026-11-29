@@ -55,17 +55,24 @@ script. Report what was verified and what the human still needs to look at; "未
 One-way dependency **App → App.Logic → Services → Core**. `Loomo.Core` has no WPF: models and service interfaces. Adapters
 live in `Loomo.Services` (sk0ya controls, filesystem, LSP, Git).
 
-The App layer is two projects with the **same namespaces** (`sk0ya.Loomo.App.*`): `Loomo.App` holds only XAML, its
-code-behind and what depends on them (ShellWindow partials, a few ViewModels); everything else (services, most
-ViewModels, XAML-less controls) is in `Loomo.App.Logic`, which cannot see `Loomo.App`. Reason: WPF compiles a project
-whose XAML references its own types twice (a `*_wpftmp` temporary assembly, then the real one), so code kept out of
-`Loomo.App` compiles once. Put new non-XAML code in `Loomo.App.Logic`; move it to `Loomo.App` only if it must touch a
-view type. XAML in `Loomo.App` reaches Logic types via `clr-namespace:…;assembly=sk0ya.Loomo.App.Logic` (a namespace
-in both projects gets a second `logic:` prefix); such types and `x:Static` members must be **public**, since BAML can't
+The App layer is two projects with the **same namespaces** (`sk0ya.Loomo.App.*`). `Loomo.App` holds **only** XAML,
+its code-behind (x:Class partials, incl. the `ShellWindow.*` partials) and the composition root (`App.xaml.cs`,
+`DependencyInjection/`); `AppProjectBoundaryTests` fails on any other type there. Everything else — services,
+ViewModels, XAML-less controls, a dialog's result/row types — is in `Loomo.App.Logic`, which cannot see `Loomo.App`.
+Reason: WPF compiles a project whose XAML references its own types twice (a `*_wpftmp` temporary assembly, then the
+real one), so code kept out of `Loomo.App` compiles once.
+
+When Logic needs a view, don't move the code back: put the contract in Logic and let the view implement it, handed in
+from the code-behind or the composition root — an interface the view implements (`ICodeOutlineView`,
+`IPalettePreview`, `ITerminalPeekView`, `IDetachedPaneWindow`), a factory (`HttpRequestViewFactory`,
+`Func<Window>` for the settings windows, `GitCredentialAsk`), or for modal confirm/input the static `Dialogs.Message` /
+`Dialogs.Prompt` (wired once in `App.OnStartup`, like `ToastService`). Views themselves may call `LoomoMessageBox` etc.
+directly. XAML in `Loomo.App` reaches Logic types via `clr-namespace:…;assembly=sk0ya.Loomo.App.Logic` (a namespace in
+both projects gets a second `logic:` prefix); such types and `x:Static` members must be **public**, since BAML can't
 resolve another assembly's internals. `UseReferenceAssembliesForMarkupCompile` in `Loomo.App.csproj` hands the markup
 compiler reference assemblies so a body-only edit in Logic doesn't recompile every XAML.
-DI is wired in `src/Loomo.App/App.xaml.cs`; concrete services are registered as concrete **and** interface so one
-instance backs both. UI is MVVM (CommunityToolkit.Mvvm), panes talk via `WeakReferenceMessenger`.
+DI is wired in `src/Loomo.App/App.xaml.cs` + `DependencyInjection/`; concrete services are registered as concrete
+**and** interface so one instance backs both. UI is MVVM (CommunityToolkit.Mvvm), panes talk via `WeakReferenceMessenger`.
 
 ### Multi-root workspaces — ask the workspace
 

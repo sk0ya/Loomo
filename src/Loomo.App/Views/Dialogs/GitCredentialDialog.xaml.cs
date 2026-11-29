@@ -20,6 +20,21 @@ public partial class GitCredentialDialog : Window
         InitializeComponent();
     }
 
+    /// <summary>いま手前にある Loomo の窓の上で聞く（切り離したペインの窓で操作していれば、その上に出す）。
+    /// GitCredentialPrompter に渡す形（Services.GitCredentialAsk）。</summary>
+    public static GitCredentialAnswer? Show(GitAskPass.Request request, GitCredentialPromptKind kind,
+        GitCredentialRemember? remember, CancellationToken cancellationToken)
+        => Show(OwnerWindow(), request, kind, remember, cancellationToken);
+
+    /// <summary>いま手前にある Loomo の窓（聞いている最中のこの入力欄自身は除く）。</summary>
+    private static Window? OwnerWindow()
+    {
+        var app = Application.Current;
+        if (app is null) return null;
+        return app.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive && w.IsVisible && w is not GitCredentialDialog)
+               ?? app.MainWindow;
+    }
+
     /// <summary>モーダルで聞いて答えを返す（UI スレッドから）。取り消し・閉じられたら null。
     /// 答えの形は <see cref="IGitCredentialPrompter.AskAsync"/> の約束どおり。<paramref name="remember"/> があれば
     /// 「次から聞かれないようにする」を出す。</summary>

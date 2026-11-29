@@ -24,7 +24,7 @@ public partial class TabsView : UserControl
 
     // ===== 切り替えずに覗く（§24.108） =====
 
-    private readonly TerminalPeekPopup _peek = new();
+    private readonly TerminalPeekPopup _peek = new(new TerminalPeekView());
     private UIElement? _peekAnchor;
 
     private void OnPeekMenuClick(object sender, RoutedEventArgs e)

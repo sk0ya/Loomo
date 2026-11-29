@@ -7,7 +7,7 @@ namespace sk0ya.Loomo.App.Views;
 public partial class RunningView : UserControl
 {
     private RunningViewModel? _vm;
-    private readonly TerminalPeekPopup _peek = new();
+    private readonly TerminalPeekPopup _peek = new(new TerminalPeekView());
 
     /// <summary>覗き窓を出す行（押したボタン・右クリックした行）。</summary>
     private UIElement? _peekAnchor;

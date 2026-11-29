@@ -23,7 +23,7 @@ namespace sk0ya.Loomo.App.Views;
 /// 退避する（ブラウザタブと同じ流儀）。タブはウィンドウ間をドラッグ&ドロップで移動でき、ウィンドウ外へ
 /// 落とすと新しいウィンドウへ分離する（調停は <see cref="DetachedWindowManager"/>）。
 /// </summary>
-public partial class DetachedPaneWindow : Window
+public partial class DetachedPaneWindow : Window, IDetachedPaneWindow
 {
     /// <summary>ウィンドウ間タブドラッグのデータ形式（ペイロード本体は <see cref="DetachedWindowManager"/> が保持）。</summary>
     internal const string DetachDragFormat = "Loomo.DetachedTab";
@@ -444,6 +444,24 @@ public partial class DetachedPaneWindow : Window
         _items.Clear();
         Close();
     }
+
+    // DetachedWindowManager（Loomo.App.Logic）が見る契約。上の internal メンバーへそのまま渡す。
+    Window IDetachedPaneWindow.Window => this;
+    IEnumerable<DetachedItem> IDetachedPaneWindow.Items => Items;
+    int IDetachedPaneWindow.ItemCount => ItemCount;
+    bool IDetachedPaneWindow.Contains(DetachedItem item) => Contains(item);
+    void IDetachedPaneWindow.AddItem(DetachedItem item) => AddItem(item);
+    void IDetachedPaneWindow.RemoveItem(DetachedItem item, bool dispose) => RemoveItem(item, dispose);
+    void IDetachedPaneWindow.SetActive(DetachedItem item) => SetActive(item);
+    void IDetachedPaneWindow.RestoreActiveIndex(int index) => RestoreActiveIndex(index);
+    void IDetachedPaneWindow.SetTopmost(bool topmost) => SetTopmost(topmost);
+    void IDetachedPaneWindow.SetMergeTarget(bool enabled) => SetMergeTarget(enabled);
+    void IDetachedPaneWindow.SetMergeSourceHint(bool enabled) => SetMergeSourceHint(enabled);
+    void IDetachedPaneWindow.HoldActivationUntilTouched() => HoldActivationUntilTouched();
+    void IDetachedPaneWindow.PlaceAtStartup(ShellWindowPlacement placement) => PlaceAtStartup(placement);
+    ShellWindowPlacement? IDetachedPaneWindow.CapturePlacement() => CapturePlacement();
+    DetachedWindowSnapshot IDetachedPaneWindow.Capture(Func<DetachedItem, DetachedItemSnapshot?> captureItem) => Capture(captureItem);
+    void IDetachedPaneWindow.CloseAndDisposeItems() => CloseAndDisposeItems();
 
     private void OnWindowClosed(object? sender, EventArgs e)
     {

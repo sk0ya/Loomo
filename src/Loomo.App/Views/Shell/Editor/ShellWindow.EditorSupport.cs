@@ -46,7 +46,7 @@ public partial class ShellWindow : IEditorSupportRenderHost {
             () => _ = CaptureWebThumbnailAsync(PaneKind.EditorSupport));
     private EditorSupportOutlinePresenter EditorSupportOutlinePresenter
         => _editorSupportOutlinePresenter ??= new EditorSupportOutlinePresenter(
-            _editorSupport, FocusEditorSupportSource, OpenPathInEditorAsync,
+            _editorSupport, () => new CodeOutlineView(), FocusEditorSupportSource, OpenPathInEditorAsync,
             InstallLspForEditorSupportSource,
             () => _vm.LspPrompt.OpenSettingsCommand.Execute(null),
             url => { _ = OpenUrlInBrowserAsync(url, null); });
@@ -192,7 +192,7 @@ public partial class ShellWindow : IEditorSupportRenderHost {
             GetLspDocument(source), _settings.Appearance.MarkdownPreviewTheme);
         await EditorSupportEngine.RenderAsync(request, reason, EditorSupportFramePresenter.Apply, ct);
     }
-    private CodeOutlineView EnsureCodeOutlineView() => EditorSupportOutlinePresenter.EnsureView();
+    private ICodeOutlineView EnsureCodeOutlineView() => EditorSupportOutlinePresenter.EnsureView();
 
     // ===== 描画本体へ渡す、WPF 側でしかできない部分 =====
 

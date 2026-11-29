@@ -114,17 +114,17 @@ public sealed class GitPaneBranchFilterTests : IAsyncLifetime
 
     [Theory]
     // 打った直後は VM がまだ空（Delay=120）でも、入力欄に字がある以上 Esc は消す側に効く。
-    [InlineData(Key.Escape, "fea", true, BranchFilterKeyAction.Clear)]
+    [InlineData(Key.Escape, "fea", true, BranchFilterKeyCommand.Clear)]
     // 空での Esc は出口（キーボードで入ったのに出られない入力欄にしない）。
-    [InlineData(Key.Escape, "", true, BranchFilterKeyAction.MoveToList)]
-    [InlineData(Key.Down, "fea", true, BranchFilterKeyAction.MoveToList)]
+    [InlineData(Key.Escape, "", true, BranchFilterKeyCommand.MoveToList)]
+    [InlineData(Key.Down, "fea", true, BranchFilterKeyCommand.MoveToList)]
     // 降りる先が無いときに握り潰すと、効かないキーを飲み込むだけになる。
-    [InlineData(Key.Down, "zzz", false, BranchFilterKeyAction.None)]
-    [InlineData(Key.A, "fea", true, BranchFilterKeyAction.None)]
+    [InlineData(Key.Down, "zzz", false, BranchFilterKeyCommand.None)]
+    [InlineData(Key.A, "fea", true, BranchFilterKeyCommand.None)]
     public void 絞り込み欄のキー割り当ては入力欄の文字で決まる(
-        Key key, string text, bool hasRows, BranchFilterKeyAction expected)
+        Key key, string text, bool hasRows, BranchFilterKeyCommand expected)
     {
-        Assert.Equal(expected, GitSessionView.ResolveBranchFilterKey(key, text, hasRows));
+        Assert.Equal(expected, GitSessionKeyboardMapper.ResolveBranchFilterKey(key, text, hasRows));
     }
 
     [Fact]

@@ -4,9 +4,11 @@ using sk0ya.Loomo.App.ViewModels;
 namespace sk0ya.Loomo.App.Views;
 
 /// <summary>タブを切り替えずに覗く窓の中身（§24.108）。開く・閉じるは置いている側（動いているもの面）が持つ。</summary>
-public partial class TerminalPeekView : UserControl
+public partial class TerminalPeekView : UserControl, ITerminalPeekView
 {
     public TerminalPeekView() => InitializeComponent();
+
+    FrameworkElement ITerminalPeekView.Element => this;
 
     /// <summary>窓を閉じてほしい（Esc）。</summary>
     public event EventHandler? CloseRequested;

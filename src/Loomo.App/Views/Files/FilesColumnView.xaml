@@ -4,6 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="clr-namespace:sk0ya.Loomo.App.ViewModels;assembly=sk0ya.Loomo.App.Logic"
     xmlns:local="clr-namespace:sk0ya.Loomo.App.Views"
+    xmlns:logic="clr-namespace:sk0ya.Loomo.App.Views;assembly=sk0ya.Loomo.App.Logic"
     xmlns:svc="clr-namespace:sk0ya.Loomo.App.Services;assembly=sk0ya.Loomo.App.Logic"
     Background="{DynamicResource Panel}">
 
@@ -348,7 +349,7 @@
             <WrapPanel Orientation="Horizontal" />
         </ItemsPanelTemplate>
         <ItemsPanelTemplate x:Key="FilesGroupItemsPanel">
-            <local:FilesGroupItemsPanel />
+            <logic:FilesGroupItemsPanel />
         </ItemsPanelTemplate>
     </UserControl.Resources>
 
@@ -926,7 +927,7 @@
                         <GroupStyle>
                             <GroupStyle.Panel>
                                 <ItemsPanelTemplate>
-                                    <local:FilesGroupItemsPanel />
+                                    <logic:FilesGroupItemsPanel />
                                 </ItemsPanelTemplate>
                             </GroupStyle.Panel>
                             <GroupStyle.HeaderTemplate>

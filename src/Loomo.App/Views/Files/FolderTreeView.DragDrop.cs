@@ -17,7 +17,8 @@ public partial class FolderTreeView
                 ? CurrentSelection(node)
                 : (IReadOnlyList<FileNodeViewModel>)new[] { node },
             ApplySelectionModifiers,
-            RevealPath);
+            RevealPath,
+            context => FileConflictDialog.Show(Window.GetWindow(FileTree), context));
 
     private void OnTreePreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         => DragDropController.OnPreviewMouseLeftButtonDown(e);

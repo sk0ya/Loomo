@@ -124,14 +124,8 @@
     </ItemGroup>
   </Target>
 
-  <ItemGroup>
-    <!-- ソースジェネレーター（[ObservableProperty] 等）は推移参照では流れないので、App に残る ViewModel のために直接置く。
-         版は Loomo.App.Logic と揃える。 -->
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <!-- 実行ファイル側でパッケージのビルド時の処理（ローダーの配置）を確実に走らせるため直接置く。版は Loomo.App.Logic と揃える。
-         ほかのパッケージ（Sqlite・ClosedXML・VGrid 等）は Loomo.App.Logic が参照し、推移で届く。 -->
-    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3967.48" />
-  </ItemGroup>
+  <!-- パッケージ（CommunityToolkit.Mvvm・WebView2・Sqlite・ClosedXML・VGrid 等）は Loomo.App.Logic が参照し、推移で届く。
+       App にはビューしか無いので、ソースジェネレーター（推移では流れない）も要らない。 -->
 
   <PropertyGroup>
     <RootNamespace>sk0ya.Loomo.App</RootNamespace>

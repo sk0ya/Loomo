@@ -4,9 +4,6 @@ using sk0ya.Loomo.Services;
 
 namespace sk0ya.Loomo.App.Views;
 
-/// <summary>ブランチの片付け（§24.69）の選択結果。<see cref="Force"/> は取り込まれていないものも <c>-D</c> で消すか。</summary>
-public sealed record BranchCleanupResult(IReadOnlyList<GitBranchInfo> Branches, bool Force);
-
 /// <summary>終わったローカルブランチを理由つきで並べ、選んで消す窓。取り込み済みかは開いてから裏で調べ、調べ終わったら行に入る
 /// （上流が消えた・動いていないは一覧に既にある値なので、開いた時点で出る）。</summary>
 public partial class BranchCleanupDialog : Window

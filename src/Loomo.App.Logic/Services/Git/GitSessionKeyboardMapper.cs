@@ -2,14 +2,16 @@ using System.Windows.Input;
 
 namespace sk0ya.Loomo.App.Services;
 
-internal enum BranchFilterKeyCommand
+/// <summary>ブランチ絞り込み欄でキーに割り当てる操作。</summary>
+public enum BranchFilterKeyCommand
 {
     None,
     Clear,
     MoveToList,
 }
 
-internal enum GitLogKeyCommand
+/// <summary>コミット一覧でキーに割り当てる操作。</summary>
+public enum GitLogKeyCommand
 {
     None,
     MoveDown,
@@ -24,7 +26,8 @@ internal enum GitLogKeyCommand
 
 internal enum GitLogFilterKeyCommand { None, Clear, FocusList, Close }
 
-internal readonly record struct GitLogKeyMapping(GitLogKeyCommand Action, bool PendingG);
+/// <summary>キー1打の結果。<paramref name="PendingG"/> は "gg" の1つ目を待っている状態。</summary>
+public readonly record struct GitLogKeyMapping(GitLogKeyCommand Action, bool PendingG);
 
 /// <summary>Git ペインの入力キーを画面操作へ対応づける純粋ロジック。</summary>
 internal static class GitSessionKeyboardMapper

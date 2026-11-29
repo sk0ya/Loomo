@@ -8,7 +8,7 @@ namespace sk0ya.Loomo.App.Views;
 /// 中身を、タブを作らずその場に出す。組み立ては <see cref="PalettePreviewLoader"/>（バックグラウンド）が
 /// 済ませてあるので、ここは受け取った <see cref="PalettePreviewContent"/> を描くだけ。
 /// </summary>
-public partial class PalettePreviewView : UserControl
+public partial class PalettePreviewView : UserControl, IPalettePreview
 {
     public PalettePreviewView()
     {

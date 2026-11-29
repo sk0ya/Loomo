@@ -62,7 +62,7 @@ internal static class LoomoServiceCollectionExtensions
     public static IServiceCollection AddLoomoGit(this IServiceCollection services)
     {
         // git・ssh の資格情報の問いを部屋の入力欄で受ける（§24.101）。exe は本体の出力に同梱される。
-        services.AddSingleton<sk0ya.Loomo.Core.Git.IGitCredentialPrompter, GitCredentialPrompter>();
+        services.AddSingleton<sk0ya.Loomo.Core.Git.IGitCredentialPrompter>(_ => new GitCredentialPrompter(GitCredentialDialog.Show));
         // 「次から聞かれないようにする」の行き先：HTTPS は Git Credential Manager、SSH の合言葉は Windows の ssh-agent。
         services.AddSingleton<ISshAgentService, WindowsSshAgentService>();
         services.AddSingleton<IGitCredentialRegistrar>(sp => new GitCredentialRegistrar(sp.GetRequiredService<ISshAgentService>()));
@@ -129,7 +129,7 @@ internal static class LoomoServiceCollectionExtensions
         services.AddSingleton<IEditorSupportProvider, PatchEditorSupport>();
         services.AddSingleton<IEditorSupportProvider, FlowEditorSupport>();
         // .http は送受信と応答を工場が持つ（§24.30）。具象でも引けるよう同じ実体を2つの名前で登録する。
-        services.AddSingleton<HttpEditorSupport>();
+        services.AddSingleton(_ => new HttpEditorSupport(vm => new HttpRequestView { DataContext = vm }));
         services.AddSingleton<IEditorSupportProvider>(sp => sp.GetRequiredService<HttpEditorSupport>());
         services.AddSingleton<EditorSupportRegistry>();
         services.AddSingleton<EditorSupportResolver>();

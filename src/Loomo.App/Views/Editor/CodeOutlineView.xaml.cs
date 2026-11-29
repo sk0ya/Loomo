@@ -15,7 +15,7 @@ namespace sk0ya.Loomo.App.Views;
 /// ビューは <see cref="ShowOutline"/>／<see cref="SetCurrentAndPanels"/>／<see cref="ShowNotice"/> で
 /// モデルを受け取って描くだけ。ジャンプ・インストール等の操作は CLR イベントでホストへ返す。
 /// </summary>
-public partial class CodeOutlineView : UserControl
+public partial class CodeOutlineView : UserControl, ICodeOutlineView
 {
     private readonly CodeOutlineViewModel _vm = new();
 
@@ -40,8 +40,8 @@ public partial class CodeOutlineView : UserControl
     /// <summary>案内ページの「導入手順を開く」（URL 付き）。</summary>
     public event EventHandler<string>? OpenDocsRequested;
 
-    // 以下 3 つは内部モデル（CallPanels / LspNoticeModel.Notice は internal）を受けるため internal
-    // （呼び出しは同一アセンブリの ShellWindow のみ）。
+    // 以下は内部モデル（CallPanels / LspNoticeModel.Notice は internal）を受けるため internal。
+    // EditorSupport からは ICodeOutlineView（下の明示実装）経由で呼ばれる。
 
     /// <summary>アウトライン＋②パネルを（作り直して）表示する。<paramref name="currentLine1"/> は 0 で current 無し。</summary>
     internal void ShowOutline(IReadOnlyList<OutlineNode> roots, int currentLine1, CallPanels panels)
@@ -62,6 +62,15 @@ public partial class CodeOutlineView : UserControl
     /// <summary>言語サーバー未接続／未導入の案内を表示する。</summary>
     internal void ShowNotice(LspNoticeModel.Notice notice)
         => _vm.ShowNotice(notice);
+
+    // EditorSupport（Loomo.App.Logic）が見る契約。上の internal メソッドへそのまま渡す。
+    FrameworkElement ICodeOutlineView.Element => this;
+    void ICodeOutlineView.ShowOutline(IReadOnlyList<OutlineNode> roots, int currentLine1, CallPanels panels)
+        => ShowOutline(roots, currentLine1, panels);
+    void ICodeOutlineView.SetCurrentAndPanels(int currentLine1, CallPanels panels) => SetCurrentAndPanels(currentLine1, panels);
+    void ICodeOutlineView.SetCurrent(int currentLine1) => SetCurrent(currentLine1);
+    void ICodeOutlineView.SetPanels(CallPanels panels) => SetPanels(panels);
+    void ICodeOutlineView.ShowNotice(LspNoticeModel.Notice notice) => ShowNotice(notice);
 
     private void OutlineRow_Click(object sender, MouseButtonEventArgs e)
     {

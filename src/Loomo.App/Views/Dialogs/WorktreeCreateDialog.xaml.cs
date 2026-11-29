@@ -7,14 +7,6 @@ using sk0ya.Loomo.Services;
 
 namespace sk0ya.Loomo.App.Views;
 
-/// <summary>ワークツリー作成ダイアログの結果。</summary>
-public sealed record WorktreeCreateResult(
-    GitWorktreeAddRequest Request, GitWorktreeOpenMode? OpenAfter, IReadOnlyList<string> CarryOver,
-    string? StartClaudePrompt = null);
-
-/// <summary>課題から始めるとき（§24.56）の初期値：新しいブランチ名・窓の題に添える課題・Claude Code への頼みごと。</summary>
-public sealed record WorktreeCreateSeed(string NewBranch, string Caption, string? ClaudePrompt);
-
 /// <summary>
 /// ワークツリー作成ダイアログ。作り方（新しいブランチ／既存のブランチ／デタッチ）・ブランチ・起点・置き場所・
 /// 作成後の開き方を1枚で聞く。検証と要求の組み立ては <see cref="GitWorktreeCreatePolicy"/>（純ロジック）。
