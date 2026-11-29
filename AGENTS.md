@@ -22,7 +22,6 @@ dotnet build sk0ya.Loomo.sln
 dotnet run --project src/Loomo.App/Loomo.App.csproj
 dotnet test
 dotnet test --filter "FullyQualifiedName~DiffUtil"
-dotnet build src/Loomo.App/Loomo.App.csproj                                  # inner loop: skips compiling Tests
 dotnet test tests/Loomo.Tests --no-build --filter "Category!=Slow"           # everyday run; full run before commit
 ```
 
