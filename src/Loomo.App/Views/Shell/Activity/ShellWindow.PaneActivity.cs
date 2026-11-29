@@ -48,7 +48,7 @@ public partial class ShellWindow {
     /// 見ていないタブからならベルと同じく袖に印を残し、Loomo が裏ならタスクバーを点滅させる。</summary>
     private void OnTerminalNotification(Guid tabId, TerminalNotificationEventArgs e) {
         e.Handled = true;
-        var source = TerminalNotificationPresentation.Source(TerminalTabTitle(tabId));
+        var source = TerminalNotificationPresentation.Source(TerminalStatus.Title(tabId));
         NotificationService.Post(
             TerminalNotificationPresentation.Message(e.Title, e.Body), NotificationKind.Info, source,
             new NotificationAction("そのタブへ", () => GoToTerminalTab(tabId)));
@@ -108,7 +108,7 @@ public partial class ShellWindow {
     private void OnTerminalProgramStatusChanged(Guid tabId, IReadOnlyList<ProgramStatusRecord> records) {
         var transition = _paneActivity.TerminalProgramStatusChanged(tabId, records, IsTerminalPaneWatched());
         if (transition.ProgramsChanged)
-            RequestRunningRefresh();
+            Running.RequestRefresh();
         if (transition.HumanTurnStarted)
             OnTerminalBellRang(tabId);
         ApplyClaudeTransition(tabId, transition.Claude);
@@ -189,7 +189,7 @@ public partial class ShellWindow {
         NotificationService.Post(
             LongCommandNotice.Message(e.CommandLine, e.ExitCode, e.Duration!.Value),
             LongCommandNotice.Kind(e.ExitCode),
-            TerminalNotificationPresentation.Source(TerminalTabTitle(tabId)),
+            TerminalNotificationPresentation.Source(TerminalStatus.Title(tabId)),
             new NotificationAction("そのタブへ", () => GoToTerminalTab(tabId)));
         if (!IsActive)
             FlashTaskbarUntilForeground();
@@ -208,7 +208,7 @@ public partial class ShellWindow {
             RefreshWorktreeAgentMarks();
             RequestTerminalSupportRefresh();   // Claude の状態・前面のコマンドの変化はターミナルサポートにも効く（§39）
         }
-        RequestRunningRefresh();   // Claude の状態・IDE の作業・AI の応答の変化は、動いているもの面にも効く（§24.54）
+        Running.RequestRefresh();   // Claude の状態・IDE の作業・AI の応答の変化は、動いているもの面にも効く（§24.54）
         var exitCode = 0;
         TerminalProgress progress = default;
         var activity = kind switch {

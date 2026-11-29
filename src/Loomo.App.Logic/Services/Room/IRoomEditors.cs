@@ -22,6 +22,12 @@ internal interface IRoomEditors
     /// <param name="alignTop">その行を画面の上端に置く（無ければ中央）。</param>
     Task OpenAtAsync(string path, int line, int column, bool alignTop = false);
 
+    /// <summary>そのタブを前に出す（ペインや焦点は動かさない）。</summary>
+    void Activate(EditorTab tab);
+
+    /// <summary>名前の無い新しいタブで <paramref name="text"/> を開く（言語は本文から決まる・§24.28）。エディタのペインを出す。</summary>
+    void OpenUntitled(string text);
+
     /// <summary>読むための写しをエディタで開く（エディタのペインを出す）。保存しても元（GitHub・過去の版など）へは戻さない。</summary>
     Task OpenCopyAsync(string fileName, string content);
 

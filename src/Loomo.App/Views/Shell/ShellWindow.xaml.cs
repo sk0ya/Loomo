@@ -264,15 +264,15 @@ public partial class ShellWindow : Window {
         InitializeActivityBar();
         InitializeWorkItems();
         WireTerminalForegroundBusy();
-        WireTerminalStatusRows();
-        InitializeRunningPanel();
+        TerminalStatus.WireRows();
+        Running.Start();
         InitializeTerminalSupport();
         InitializeBrowserSupport();
         InitializeDebugMonitor();
         StartClaudeHooks();   // パイプ名を先に決める（ターミナルの環境変数に入る）
         StartClaudeIde();
         InitializeLoomoMcp();
-        InitializeEditWait();
+        EditWait.Start();
         vm.Settings.Saved += ApplyVimEnabledToOpenEditorTabs;
         vm.Settings.Saved += ApplyEditorSettingsToOpenEditorTabs;
         vm.Appearance.AppearanceChanged += ApplyAppearanceToOpenTabs;
@@ -316,7 +316,7 @@ public partial class ShellWindow : Window {
         InitializeAwaySummary();
         InitializeTabShelf();
         InitializeWindowTitle();
-        InitializeHttpRequests();
+        HttpRequests.Start();
         var startDir = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         if (vm.Workspaces.ActiveWorkspace is null) {
             var termTab = CreateTerminalTab(startDir);
@@ -387,7 +387,7 @@ public partial class ShellWindow : Window {
             var tabs = _terminalTabs.OrderBy(t => t == _activeTerminalTab ? 0 : 1).ToList();
             return tabs.SelectMany(tab => tab.View.FindMatches(query, caseSensitive)
                     .Select(m => new TerminalSearchHit(m.LineIndex, m.Column, m.Length, m.LineText,
-                        tab.Id, TerminalTabTitle(tab.Id))))
+                        tab.Id, TerminalStatus.Title(tab.Id))))
                 .ToList();
         };
         // まだ表示していないタブ（常駐ホストにだけ画面がある）は、ホストに探してもらう（§24.67）。
@@ -399,7 +399,7 @@ public partial class ShellWindow : Window {
                 return Array.Empty<TerminalSearchHit>();
             var matches = await _ptyHost.SearchAsync(query, unseen.Select(t => t.Id).ToList());
             return matches.Select(m => new TerminalSearchHit(
-                    TerminalSearchHits.UnseenLine, m.Column, query.Length, m.LineText, m.SessionId, TerminalTabTitle(m.SessionId)))
+                    TerminalSearchHits.UnseenLine, m.Column, query.Length, m.LineText, m.SessionId, TerminalStatus.Title(m.SessionId)))
                 .ToList();
         };
         vm.SearchPanel.TerminalRevealRequested += async (_, h) => {

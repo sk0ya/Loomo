@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.App.ViewModels;
 using sk0ya.Loomo.App.Views;
 using sk0ya.Loomo.Core.Pty;
@@ -35,11 +36,11 @@ public sealed class TerminalPeekTests : IDisposable
     public void 動いているもの面の行の鍵からタブを引く()
     {
         var id = Guid.NewGuid();
-        Assert.Equal(id, ShellWindow.TerminalTabIdOf($"terminal:{id}"));
-        Assert.Equal(id, ShellWindow.TerminalTabIdOf($"claude:{id}"));
-        Assert.Equal(id, ShellWindow.TerminalTabIdOf($"program:{id}:build"));
-        Assert.Null(ShellWindow.TerminalTabIdOf($"debug:{id}"));
-        Assert.Null(ShellWindow.TerminalTabIdOf("terminal:not-a-guid"));
+        Assert.Equal(id, RunningFeature.TerminalTabIdOf($"terminal:{id}"));
+        Assert.Equal(id, RunningFeature.TerminalTabIdOf($"claude:{id}"));
+        Assert.Equal(id, RunningFeature.TerminalTabIdOf($"program:{id}:build"));
+        Assert.Null(RunningFeature.TerminalTabIdOf($"debug:{id}"));
+        Assert.Null(RunningFeature.TerminalTabIdOf("terminal:not-a-guid"));
     }
 
     [Fact]

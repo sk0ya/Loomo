@@ -66,7 +66,7 @@ public partial class ShellWindow {
             ["editor.inspectEncoding"] = InspectActiveFileEncoding,
             ["editor.save"] = SaveActiveEditor,
             ["editor.emmet.expand"] = ExpandEmmetAbbreviation, ["editor.emmet.wrap"] = WrapWithEmmetAbbreviation,
-            ["editor.selection.expand"] = ExpandSemanticSelection, ["editor.selection.shrink"] = ShrinkSemanticSelection, ["editor.test.debugAtCaret"] = DebugTestAtCaret, ["editor.test.runAtCaret"] = RunTestAtCaret, ["http.sendAtCaret"] = SendHttpRequestAtCaret,
+            ["editor.selection.expand"] = ExpandSemanticSelection, ["editor.selection.shrink"] = ShrinkSemanticSelection, ["editor.test.debugAtCaret"] = DebugTestAtCaret, ["editor.test.runAtCaret"] = RunTestAtCaret, ["http.sendAtCaret"] = HttpRequests.SendAtCaret,
             ["stage.cycle"] = () => CycleInActiveMode(1), ["mode.toggle"] = ToggleDisplayMode,
             ["tab.switchRecent"] = () => CycleRoomTabs(+1), ["tab.switchRecentBack"] = () => CycleRoomTabs(-1),
             ["tab.moveLeft"] = () => MoveFocusedTab(-1), ["tab.moveRight"] = () => MoveFocusedTab(+1),

@@ -125,7 +125,7 @@ public partial class ShellWindow {
         if (tab.PeekIsModified || tab.PeekIsVirtual || string.IsNullOrEmpty(tab.PeekFilePath))
             return true;
         // EDITOR として開いたファイル（§38.5）は、閉じると呼び出し元（git commit 等）が終わってしまう
-        if (_editWaiters.ContainsKey(tab.PeekFilePath))
+        if (EditWait.IsWaiting(tab.PeekFilePath))
             return true;
         if (byHand)
             return false;

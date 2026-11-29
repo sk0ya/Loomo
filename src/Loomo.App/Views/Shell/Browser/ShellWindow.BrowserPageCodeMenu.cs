@@ -61,7 +61,7 @@ public partial class ShellWindow {
                 () => _ = PasteCodeAtSearchOriginAsync(tab, block)));
         if (block.LooksLikeCommand) {
             if (origin is BrowserSearchOrigin.Terminal terminal)
-                items.Add(MenuCommand(core, $"このコマンドをターミナル「{TerminalTabTitle(terminal.TabId) ?? "Terminal"}」へ入れる",
+                items.Add(MenuCommand(core, $"このコマンドをターミナル「{TerminalStatus.Title(terminal.TabId) ?? "Terminal"}」へ入れる",
                     () => SendCodeToSearchOriginTerminal(terminal, block)));
             else
                 items.Add(MenuCommand(core, "このコマンドをターミナルへ入れる",

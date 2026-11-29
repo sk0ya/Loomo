@@ -57,7 +57,7 @@ public partial class ShellWindow
             return false;
         if (path.Replace('/', '\\').Split('\\').Any(segment => string.Equals(segment, ".git", StringComparison.OrdinalIgnoreCase)))
             return false;
-        return !_editWaiters.Keys.Any(waiting => FilePathRelations.AreEqual(waiting, path));
+        return !EditWait.IsWaiting(path);
     }
 
     /// <summary>読み込んだばかりのエディタを前回の位置へ。スクロールはレイアウト後に合わせるが、

@@ -113,7 +113,7 @@ public partial class ShellWindow {
         _terminalViews?.RemoveTab(id);
         ForgetTerminalActivity(id);
         ForgetTerminalRecentCommands(id);
-        ForgetTerminalStatus(id);
+        TerminalStatus.Forget(id);
         _vm.ClaudeChanges.Dismiss(id);
         _claudeWorkTranscripts.Remove(id);
         _terminalShells.TryRemove(id, out _);
@@ -222,7 +222,7 @@ public partial class ShellWindow {
         if (tab.PeekFilePath is { Length: > 0 } closedPath) {
             _editorSupport.History.Remove(closedPath);
             UpdateEditorSupportNavAffordances();
-            ReleaseEditWaiters(closedPath);   // EDITOR として開いたファイルなら呼び出し元へ返す（§38.5）
+            EditWait.TabClosed(closedPath);   // EDITOR として開いたファイルなら呼び出し元へ返す（§38.5）
         }
         _editorTabs.RemoveAt(index);
         _vm.Tabs.RemoveEditorTab(id);

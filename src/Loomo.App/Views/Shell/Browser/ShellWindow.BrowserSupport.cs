@@ -165,7 +165,7 @@ public partial class ShellWindow {
         // 見出しはファイル名:行だけ（ワークスペースの外のファイルだと表示パスが何行にも折り返す）。場所は押す前にツールチップで。
         var (title, tip) = origin switch {
             BrowserSearchOrigin.Editor e => ($"{Path.GetFileName(e.FilePath)}:{e.Line + 1}", $"エディタのその行へ戻る（{_workspace.ToDisplayPath(e.FilePath)}）"),
-            BrowserSearchOrigin.Terminal t => ($"ターミナル「{TerminalTabTitle(t.TabId) ?? "Terminal"}」", "そのターミナルのタブへ戻る"),
+            BrowserSearchOrigin.Terminal t => ($"ターミナル「{TerminalStatus.Title(t.TabId) ?? "Terminal"}」", "そのターミナルのタブへ戻る"),
             _ => ("", ""),
         };
         var row = new BrowserSupportRow(title, $"「{origin.QueryPreview}」を調べています",
@@ -237,7 +237,7 @@ public partial class ShellWindow {
     /// （§39.4.2 の Claude のセッション探しと同じ「シェルの PID の子孫」）。</summary>
     private async Task LoadLocalPortOwnersAsync(BrowserSupportPage page) {
         var shells = _terminalTabs
-            .Select(tab => (tab.Id, Shell: TerminalShellProcessId(tab.Id), Title: TerminalTabTitle(tab.Id) ?? "Terminal"))
+            .Select(tab => (tab.Id, Shell: TerminalShellProcessId(tab.Id), Title: TerminalStatus.Title(tab.Id) ?? "Terminal"))
             .Where(t => t.Shell is > 0)
             .ToList();
         _browserSupport.SetSection(page, "port", $"ポート {page.LocalPort} を開いているもの", SectionPort, [], "調べています…");

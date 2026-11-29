@@ -11,7 +11,7 @@ public partial class ShellWindow {
         var manager = _vm.Debug;
         manager.Monitor.GrowthDetected += message => NotificationService.Post(
             message, NotificationKind.Warning, "IDE · モニター",
-            new NotificationAction("モニターを見る", () => ShowPaneForRunning(PaneKind.Debug)));
+            new NotificationAction("モニターを見る", () => Running.ShowPane(PaneKind.Debug)));
         manager.SessionStateChanged += UpdateDebugMonitorTimer;
         manager.Sessions.CollectionChanged += (_, _) => UpdateDebugMonitorTimer();
     }

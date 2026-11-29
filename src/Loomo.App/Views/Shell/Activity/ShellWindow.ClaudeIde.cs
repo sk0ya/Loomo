@@ -28,7 +28,7 @@ public partial class ShellWindow {
             environment[key] = value;
         if (ClaudeHooks.PipeName is { } pipe)
             environment["LOOMO_CLAUDE_HOOK_PIPE"] = pipe;
-        AddEditWaitEnvironment(environment);
+        EditWait.AddEnvironment(environment);
         return environment;
     }
     private static TerminalSessionRequest WithEnvironment(TerminalSessionRequest request, IReadOnlyDictionary<string, string> extra) {

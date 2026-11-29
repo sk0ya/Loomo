@@ -301,7 +301,7 @@ public partial class ShellWindow {
         DisposeLoomoMcp();
         _claudeIdeIntegration?.Dispose();        // lock ファイルを消す（残すと claude が死んだポートへ繋ぎに来る）
         _claudeHooksFeature?.Dispose();
-        DisposeEditWait();
+        _editWait?.Dispose();
         CancelFileDropOperations();
         DisposeCSharpDiagnosticsWiring();
         _lspWorkspace.DiagnosticsPublished -= OnLspDiagnosticsPublished;

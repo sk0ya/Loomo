@@ -6,7 +6,7 @@ namespace sk0ya.Loomo.App.Views;
 /// <summary>
 /// ShellWindow: ターミナルサポートペイン（§39）。前に出ているターミナルのタブを追従元にして、その様子
 /// （前面のコマンド・Claude の状態・実行し終えたコマンド）を <see cref="TerminalSupportViewModel"/> へ流す。
-/// <para><b>新しく見張るものは無い</b>——材料はタブの様子の表（§24.53 <see cref="TerminalStatusOf"/>）・袖の活動
+/// <para><b>新しく見張るものは無い</b>——材料はタブの様子の表（§24.53 <see cref="TerminalStatusBoard"/>）・袖の活動
 /// （§24.1.1 <see cref="PaneActivityTracker.AgentTabs"/>）・コマンドの出力の置き場（§24.21）と同じ。
 /// 引き直しは合図をまとめて 1 回にし、<b>ペインが見えていないときは何もしない</b>（見えた瞬間に追いつく）。</para>
 /// <para>Claude の記録は作業中だけ数秒おきに読み直す。長さと更新時刻が変わっていなければ開きもしない。</para>
@@ -70,8 +70,8 @@ public partial class ShellWindow {
                 GoToTerminalTab(tab.Id);
         };
 
-        TerminalStatusChanged += RequestTerminalSupportRefresh;
-        TerminalStatusTicked += now => {
+        TerminalStatus.Changed += RequestTerminalSupportRefresh;
+        TerminalStatus.Ticked += now => {
             if (TerminalSupportPane.IsVisible)
                 _terminalSupport.Tick(now);
         };
@@ -106,10 +106,10 @@ public partial class ShellWindow {
     private TerminalSupportSubject? BuildTerminalSupportSubject() {
         if (_activeTerminalTab is not { } tab)
             return null;
-        var status = TerminalStatusOf(tab.Id);
+        var status = TerminalStatus.StatusOf(tab.Id);
         var agent = _paneActivity.AgentTabs().FirstOrDefault(a => a.TabId == tab.Id);
         var cwd = status.WorkingDirectory is { Length: > 0 } known ? known : tab.View.WorkingDirectory;
-        return new TerminalSupportSubject(tab.Id, TerminalTabTitle(tab.Id) ?? "Terminal", cwd,
+        return new TerminalSupportSubject(tab.Id, TerminalStatus.Title(tab.Id) ?? "Terminal", cwd,
             status.RunningCommand, status.RunningSinceUtc, agent);
     }
 

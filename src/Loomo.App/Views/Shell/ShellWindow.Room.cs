@@ -6,12 +6,14 @@ namespace sk0ya.Loomo.App.Views;
 /// ShellWindow: 部屋の窓口（<see cref="IRoomEditors"/>・<see cref="IRoomDiff"/>）の実装。機能のクラス（Loomo.App.Logic）は
 /// ShellWindow を知らず、ここを通してだけタブや Diff に触れる。中身は既存のメソッドへそのまま渡す。
 /// </summary>
-public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomWindow, IRoomPalette, IRoomStatus, IRoomTerminals, IRoomPanes, IRoomBrowser {
+public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomWindow, IRoomPalette, IRoomStatus, IRoomTerminals, IRoomPanes, IRoomBrowser, IRoomEditorSupport {
     IReadOnlyList<EditorTab> IRoomEditors.Tabs => _editorTabs;
     EditorTab? IRoomEditors.ActiveTab => _activeEditorTab;
     EditorTab? IRoomEditors.FindTab(string path) => FindEditorTabByPath(path);
     Task IRoomEditors.OpenFileAsync(string path) => OpenFileInNewEditorTabAsync(path);
     Task IRoomEditors.OpenAtAsync(string path, int line, int column, bool alignTop) => OpenPathInEditorAsync(path, line, column, alignTop);
+    void IRoomEditors.Activate(EditorTab tab) => SetActiveEditorTab(tab);
+    void IRoomEditors.OpenUntitled(string text) => OpenTextInNewEditorTab(text);
     async Task IRoomEditors.OpenCopyAsync(string fileName, string content) {
         EnsurePaneVisibleOrSwapTopLeft(PaneKind.Editor);
         await _editor.OpenDocumentAsync(new EditorDocument { FileName = fileName, Content = content, OnSaved = _ => { } });
@@ -41,6 +43,12 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
     void IRoomPanes.EnsureVisible(PaneKind kind) => EnsurePaneVisibleOrSwapTopLeft(kind);
 
     Task IRoomBrowser.OpenUrlAsync(string url, string? title) => OpenUrlInBrowserAsync(url, title);
+    Task IRoomBrowser.OpenInNewTabAsync(string url) => OpenUrlInNewBrowserTabAsync(url);
+
+    void IRoomEditorSupport.ShowFor(EditorTab tab) {
+        if (!ReferenceEquals(_editorSupport.Source, tab) || !CanRenderEditorSupport())
+            OpenEditorSupport(tab);
+    }
 
     /// <summary><paramref name="path"/> を開いているタブ（実体化はしない）。</summary>
     private EditorTab? FindEditorTabByPath(string path)
