@@ -97,7 +97,9 @@ public sealed class GitComparePanelTests : IAsyncLifetime
 
         var diff = CreateDiff();
         diff.EnsureLoaded();
-        await WaitAsync(() => diff.Files.Count > 0);
+        // 一覧（Files）が埋まってから先頭のファイルを選ぶまでの間がある（テストはディスパッチャ無しで走るので
+        // その途中が見える）。確かめたいのは選んだ後の状態なので、選ばれるまで待つ。
+        await WaitAsync(() => diff.Files.Count > 0 && diff.SelectedFile is not null);
         Assert.True(diff.CanDiscardSelected);   // 作業ツリー基準では破棄できる
 
         SelectBase(GitCompareBaseKind.MergeBase, "main");
@@ -270,7 +272,7 @@ public sealed class GitComparePanelTests : IAsyncLifetime
 
         var diff = CreateDiff();
         diff.EnsureLoaded();
-        await WaitAsync(() => diff.Files.Count > 0);
+        await WaitAsync(() => diff.Files.Count > 0 && diff.SelectedFile is not null);   // 最初の読み込みが終わるまで
 
         SelectBase(GitCompareBaseKind.Branch, "存在しない枝");
         await WaitAsync(() => diff.Files.Count == 0);
