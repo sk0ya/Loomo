@@ -8,7 +8,7 @@ public partial class ShellWindow {
             return;
         workItems.OpenRequested += (url, title) => _ = OpenUrlInBrowserAsync(url, title);
         workItems.WorkStartRequested += ticket => _ = StartWorkOnTicketAsync(ticket);
-        InitializeAzurePullRequests();
+        AzurePullRequests.AttachToWorkItems();
         SidebarWorkItems.IsVisibleChanged += (_, e) => {
             var shown = (bool)e.NewValue;
             workItems.IsShown = shown;

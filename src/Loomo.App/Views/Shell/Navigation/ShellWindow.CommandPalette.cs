@@ -348,10 +348,10 @@ public partial class ShellWindow {
         list.Add(new("ローカル履歴", "この時点に名前を付けて残す…", LocalHistory.LabelVersion, Sc("localHistory.label"), "localHistory.label"));
         list.Add(new("ローカル履歴", "最近の変更（全ファイル）", LocalHistory.ShowRecent, Sc("localHistory.recent"), "localHistory.recent"));
         list.Add(new("ローカル履歴", "削除したファイルを復元", LocalHistory.RestoreDeletedFile, Sc("localHistory.restoreDeleted"), "localHistory.restoreDeleted"));
-        list.Add(new("GitHub", "GitHub: プルリクエスト（読む・差分・ワークツリー・レビュー）", OpenGitHubPullRequests,
+        list.Add(new("GitHub", "GitHub: プルリクエスト（読む・差分・ワークツリー・レビュー）", GitHub.OpenPullRequests,
             Sc("github.pullRequests"), "github.pullRequests"));
-        list.Add(new("GitHub", "GitHub: Issue（読む・コメント）", OpenGitHubIssues, Sc("github.issues"), "github.issues"));
-        list.Add(new("Azure DevOps", "Azure DevOps: プルリクエスト（読む・差分・ワークツリー）", OpenAzurePullRequests,
+        list.Add(new("GitHub", "GitHub: Issue（読む・コメント）", GitHub.OpenIssues, Sc("github.issues"), "github.issues"));
+        list.Add(new("Azure DevOps", "Azure DevOps: プルリクエスト（読む・差分・ワークツリー）", AzurePullRequests.OpenPullRequests,
             Sc("azure.pullRequests"), "azure.pullRequests"));
         list.Add(new("NuGet", "NuGet パッケージを管理…", () => OpenNuGetPackageManager(), Sc("nuget.manage"), "nuget.manage"));
         list.Add(new("Claude Code", "動いている Claude Code の一覧（承認待ち・入力待ちを先に）", OpenClaudeAgents, Sc("claude.agents"), "claude.agents"));

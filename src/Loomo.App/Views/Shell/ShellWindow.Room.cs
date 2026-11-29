@@ -6,7 +6,7 @@ namespace sk0ya.Loomo.App.Views;
 /// ShellWindow: 部屋の窓口（<see cref="IRoomEditors"/>・<see cref="IRoomDiff"/>）の実装。機能のクラス（Loomo.App.Logic）は
 /// ShellWindow を知らず、ここを通してだけタブや Diff に触れる。中身は既存のメソッドへそのまま渡す。
 /// </summary>
-public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomWindow, IRoomPalette, IRoomStatus, IRoomTerminals, IRoomPanes {
+public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomWindow, IRoomPalette, IRoomStatus, IRoomTerminals, IRoomPanes, IRoomBrowser {
     IReadOnlyList<EditorTab> IRoomEditors.Tabs => _editorTabs;
     EditorTab? IRoomEditors.ActiveTab => _activeEditorTab;
     EditorTab? IRoomEditors.FindTab(string path) => FindEditorTabByPath(path);
@@ -24,6 +24,7 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
     void IRoomWindow.FlashUntilForeground() => FlashTaskbarUntilForeground();
 
     void IRoomPalette.ShowList(IReadOnlyList<PaletteCommand> items) => OpenCommandPalette(PaletteMode.Command, items);
+    bool IRoomPalette.IsShowing(IReadOnlyList<PaletteCommand> items) => IsPaletteOpen && ReferenceEquals(_paletteCommands, items);
 
     void IRoomStatus.Show(string message) => ShowRefactorStatus(message);
 
@@ -32,6 +33,9 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
     void IRoomTerminals.NewTab() => OnTerminalNewTab(this, new RoutedEventArgs());
 
     void IRoomPanes.Focus(PaneKind kind) => FocusPane(kind);
+    void IRoomPanes.EnsureVisible(PaneKind kind) => EnsurePaneVisibleOrSwapTopLeft(kind);
+
+    Task IRoomBrowser.OpenUrlAsync(string url, string? title) => OpenUrlInBrowserAsync(url, title);
 
     /// <summary><paramref name="path"/> を開いているタブ（実体化はしない）。</summary>
     private EditorTab? FindEditorTabByPath(string path)

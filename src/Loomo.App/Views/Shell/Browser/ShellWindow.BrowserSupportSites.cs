@@ -17,7 +17,7 @@ public partial class ShellWindow {
             case BrowserSupportActionKind.PullRequestDiff when root is not null:
                 // クローン探しはパレットからの差分と同じ（いまの対象→全リポジトリ。見つかればそれを Git の対象にして取る）。
                 if (await ReadBrowserSupportPullRequestAsync(ado) is { } diffDetail)
-                    await OpenAzurePullRequestDiffAsync(diffDetail.Summary);
+                    await AzurePullRequests.OpenDiffAsync(diffDetail.Summary);
                 break;
             case BrowserSupportActionKind.PullRequestToClaude:
                 if (await ReadBrowserSupportPullRequestAsync(ado) is { } detail)
@@ -91,21 +91,21 @@ public partial class ShellWindow {
         try {
             switch (kind) {
                 case BrowserSupportActionKind.PullRequestDiff when root is not null && _browserSupportRemote is { } remote: {
-                    var detail = await _gitHub.GetPullRequestAsync(folder, github.Number, github.Slug);
+                    var detail = await GitHub.Cli.GetPullRequestAsync(folder, github.Number, github.Slug);
                     // クローンは分かっているので Git の対象にしてから取る（PR の取得・Diff ペインはその対象で動く）。
                     SelectGitRepository(root);
-                    if (await FetchPullRequestAsync(remote, $"refs/pull/{github.Number}/head", $"refs/heads/{detail.Summary.BaseRef}",
-                            $"#{github.Number}", ShowGitHubError) is { } fetched)
-                        ShowPullRequestDiff(fetched, detail.Summary.BaseRef, $"#{github.Number}");
+                    if (await PullRequests.FetchAsync(remote, $"refs/pull/{github.Number}/head", $"refs/heads/{detail.Summary.BaseRef}",
+                            $"#{github.Number}", GitHub.ShowError) is { } fetched)
+                        PullRequests.ShowDiff(fetched, detail.Summary.BaseRef, $"#{github.Number}");
                     break;
                 }
                 case BrowserSupportActionKind.PullRequestToClaude:
                     await HandToClaudeAsync($"{github.Slug}-PR-{github.Number}.md",
-                        GitHubMarkdown.PullRequest(await _gitHub.GetPullRequestAsync(folder, github.Number, github.Slug)));
+                        GitHubMarkdown.PullRequest(await GitHub.Cli.GetPullRequestAsync(folder, github.Number, github.Slug)));
                     break;
                 case BrowserSupportActionKind.IssueToClaude:
                     await HandToClaudeAsync($"{github.Slug}-Issue-{github.Number}.md",
-                        GitHubMarkdown.Issue(await _gitHub.GetIssueAsync(folder, github.Number, github.Slug)));
+                        GitHubMarkdown.Issue(await GitHub.Cli.GetIssueAsync(folder, github.Number, github.Slug)));
                     break;
                 case BrowserSupportActionKind.OpenLocalFile when root is not null:
                     await OpenBrowserSupportLocalFileAsync(GitHubWebUrl.LocalPath(root, github.BlobPath), github.BlobPath, github.Line, null);
@@ -131,7 +131,7 @@ public partial class ShellWindow {
         _browserSupport.SetSection(page, "problems", "エラー", SectionProblems, [], "失敗したログを読んでいます…");
         string text;
         try {
-            text = await _gitHub.GetFailedRunLogAsync(GhFolder(_browserSupport.RepositoryRoot), github.RunId, github.Slug);
+            text = await GitHub.Cli.GetFailedRunLogAsync(GhFolder(_browserSupport.RepositoryRoot), github.RunId, github.Slug);
         }
         catch (GitHubCliException ex) {
             _browserSupport.SetSection(page, "problems", "エラー", SectionProblems, [], $"読めませんでした: {ex.Message}");

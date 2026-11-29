@@ -78,7 +78,7 @@ public partial class ShellWindow {
         if (thread is null)
             return items;
 
-        var clone = await FindRepositoryByRemoteAsync(url => AzureDevOpsPullRequestJson.RemoteMatches(url, page.Project, page.Repository));
+        var clone = await PullRequests.FindRepositoryByRemoteAsync(url => AzureDevOpsPullRequestJson.RemoteMatches(url, page.Project, page.Repository));
         if (clone is null)
             return items;   // 手元にクローンが無い：開く先が無い
         var worktrees = await _git.For(clone.Value.Root).GetWorktreesAsync();

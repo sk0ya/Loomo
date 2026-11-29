@@ -89,7 +89,7 @@ public partial class ShellWindow {
         if (exists) {
             // どこにも置かれていない古い pr/<番号>（置かれていれば指摘の節がそこを選んでいる）：PR の今の先頭へ合わせ直す。
             // ただし PR に無いコミット（手元で直したもの）を持っていれば動かさない——動かすと reflog にしか残らない。
-            if (await PullRequestBranchBlockerAsync(git, branch, head.Output.Trim()) is { } blocked) {
+            if (await PullRequestRoom.BranchBlockerAsync(git, branch, head.Output.Trim()) is { } blocked) {
                 _browserSupport.ReportStatus(blocked);
                 return;
             }

@@ -5,4 +5,8 @@ internal interface IRoomPalette
 {
     /// <summary>パレットを開いて <paramref name="items"/> だけを並べる（Enter で選んだ項目の Run）。</summary>
     void ShowList(IReadOnlyList<PaletteCommand> items);
+
+    /// <summary>パレットが開いていて、いま並んでいるのが <paramref name="items"/>（同じ一覧のインスタンス）か。
+    /// 読み込み中の一覧を結果へ差し替える前に、人が閉じた・別の一覧へ移っていないかを確かめる。</summary>
+    bool IsShowing(IReadOnlyList<PaletteCommand> items);
 }

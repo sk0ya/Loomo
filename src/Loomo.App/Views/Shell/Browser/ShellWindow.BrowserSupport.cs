@@ -94,7 +94,7 @@ public partial class ShellWindow {
                 url => AzureDevOpsPullRequestJson.RemoteMatches(url, page.AzureDevOps.Project, page.AzureDevOps.Repository));
         (string Root, string Remote)? clone;
         try {
-            clone = await FindRepositoryByRemoteAsync(matches);
+            clone = await PullRequests.FindRepositoryByRemoteAsync(matches);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) {
             _browserSupport.SetRepository(page, null, $"手元のクローンを探せませんでした: {ex.Message}");
