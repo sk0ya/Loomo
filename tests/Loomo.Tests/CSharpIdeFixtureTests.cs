@@ -9,6 +9,7 @@ using sk0ya.Loomo.CSharp.Refactoring;
 namespace sk0ya.Loomo.Tests;
 
 [Collection(CSharpExternalProcessCollection.Name)]
+[Trait("Category", "Slow")]
 public sealed class CSharpIdeFixtureTests : IClassFixture<SharedCSharpFixtureCopy>
 {
     /// <summary>

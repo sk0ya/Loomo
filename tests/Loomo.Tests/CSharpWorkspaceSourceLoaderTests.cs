@@ -284,7 +284,7 @@ public sealed class CSharpWorkspaceSourceLoaderTests : IDisposable
         Assert.Contains(derivedPath, all.Keys, StringComparer.OrdinalIgnoreCase);
     }
 
-    [Fact]
+    [Fact, Trait("Category", "Slow")]
     public void Bounds_a_large_snapshot_but_keeps_the_unsaved_active_document()
     {
         var sourceItems = Enumerable.Range(0, CSharpWorkspaceSourceLoader.MaxSourceFileCount + 8)

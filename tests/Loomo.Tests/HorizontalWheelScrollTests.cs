@@ -8,6 +8,7 @@ using sk0ya.Loomo.App.Services;
 
 namespace sk0ya.Loomo.Tests;
 
+[Collection(WpfWindowCollection.Name)]
 public class HorizontalWheelScrollTests
 {
     [Fact]

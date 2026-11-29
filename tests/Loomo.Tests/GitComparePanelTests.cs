@@ -103,7 +103,8 @@ public sealed class GitComparePanelTests : IAsyncLifetime
         Assert.True(diff.CanDiscardSelected);   // 作業ツリー基準では破棄できる
 
         SelectBase(GitCompareBaseKind.MergeBase, "main");
-        await WaitAsync(() => diff.Files.Count > 0 && diff.Files[0].CompareBaseFile is not null);
+        // 新しい基準の一覧が埋まった後に選び直しと破棄可否の更新が続く（上と同じ途中が見える）。選び直されるまで待つ。
+        await WaitAsync(() => diff.Files.Count > 0 && diff.SelectedFile?.CompareBaseFile is not null);
 
         var file = Assert.Single(diff.Files);
         Assert.Equal("shared.txt", file.DisplayPath);
@@ -275,7 +276,9 @@ public sealed class GitComparePanelTests : IAsyncLifetime
         await WaitAsync(() => diff.Files.Count > 0 && diff.SelectedFile is not null);   // 最初の読み込みが終わるまで
 
         SelectBase(GitCompareBaseKind.Branch, "存在しない枝");
-        await WaitAsync(() => diff.Files.Count == 0);
+        // ClearFiles は一覧を空にしてから空メッセージを入れる（テストはディスパッチャ無しで走るので、並列実行の
+        // 負荷下ではその途中が見える）。確かめたいのは入れ終えた後なので、理由が出るまで待つ。
+        await WaitAsync(() => diff.Files.Count == 0 && diff.EmptyMessage.Contains("存在しない枝"));
 
         // 黙って作業ツリーへ落とさず、なぜ空なのかを一覧の空メッセージに出す。
         Assert.Contains("存在しない枝", diff.EmptyMessage);

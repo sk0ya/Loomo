@@ -18,7 +18,7 @@ namespace sk0ya.Loomo.Tests;
 /// </summary>
 public sealed class TerminalServiceDetachedPipeTests
 {
-    [Fact]
+    [Fact, Trait("Category", "Slow")]
     public async Task 孫がパイプを握ったままでも打ち切りで返る()
     {
         var service = new TerminalService();

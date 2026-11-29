@@ -20,6 +20,7 @@ namespace sk0ya.Loomo.Tests;
 /// 組む内部モデル（<see cref="OutlineNode"/>／<see cref="CallPanels"/>／<see cref="LspNoticeModel.Notice"/>）を
 /// 直接流し込む。着地位置やハイライトの見た目そのものは対象外（それは要手動目視）。
 /// </summary>
+[Collection(WpfWindowCollection.Name)]
 public class CodeOutlineViewTests
 {
     [Fact]

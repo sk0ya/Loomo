@@ -14,6 +14,7 @@ namespace sk0ya.Loomo.Tests;
 /// 親子 2 接続プロトコル（launch → startDebugging → 子セッションでの停止/検査/続行）の handshake を固定化する。
 /// node または js-debug が未導入の環境では何も検証せずパスする（開発機・実機での回帰確認用）。
 /// </summary>
+[Trait("Category", "Slow")]
 public sealed class JsDebugServiceIntegrationTests
 {
     /// <summary>npm スクリプトモード（runtimeExecutable=npm）の launch が通ることの統合確認。

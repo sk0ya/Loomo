@@ -60,8 +60,12 @@ public sealed class EditorPositionStoreTests : IDisposable
     {
         var store = Open();
         var start = DateTime.UtcNow - TimeSpan.FromDays(1);
-        for (var i = 0; i <= EditorPositionStore.MaxEntries; i++)
-            store.Remember($@"C:\Work\f{i}.cs", new EditorPosition(1, 0, null), start + TimeSpan.FromSeconds(i));
+        // 1 件ずつ覚えると上限の数だけ書き出しが走って 9 秒かかる。f0 だけ先に古い時刻で覚え、残りはまとめて覚える。
+        store.Remember(@"C:\Work\f0.cs", new EditorPosition(1, 0, null), start);
+        store.RememberMany(
+            Enumerable.Range(1, EditorPositionStore.MaxEntries)
+                .Select(i => ($@"C:\Work\f{i}.cs", new EditorPosition(1, 0, null))),
+            start + TimeSpan.FromSeconds(1));
 
         Assert.Null(await store.GetAsync(@"C:\Work\f0.cs"));
         Assert.NotNull(await store.GetAsync(@"C:\Work\f1.cs"));

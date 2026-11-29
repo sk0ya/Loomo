@@ -18,6 +18,7 @@ namespace sk0ya.Loomo.Tests;
 /// タブが並ぶこと・グリッドは1つで内容だけ差し替わること・シート切替が効くことを確認する。
 /// VGrid.Editor のテーマ pack URI 読み込みや TsvEditorControl の実体化も通る（＝起動時クラッシュの検出）。
 /// </summary>
+[Collection(WpfWindowCollection.Name)]
 public class ExcelEditorSupportViewTests
 {
     [Fact]

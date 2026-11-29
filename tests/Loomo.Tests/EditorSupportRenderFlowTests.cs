@@ -199,7 +199,7 @@ public class EditorSupportRenderFlowTests
         Assert.Empty(panels.Panels.Outgoing);
     }
 
-    [Fact]
+    [Fact, Trait("Category", "Slow")]
     public async Task 無応答は空アウトラインではなく期限切れの案内にする()
     {
         // 「シンボルが無い」と「返事が来ていない」を同じ空表示にすると、利用者に区別がつかない。

@@ -21,6 +21,7 @@ namespace sk0ya.Loomo.Tests;
 /// 指す、というもの。戻り先は「閉じた時点でどこにフォーカスがあるか」ではなく「開く直前に覚えた
 /// 最後の内部フォーカス」だけで決まる、という点をここで固定する。</para>
 /// </summary>
+[Collection(WpfWindowCollection.Name)]
 public class FocusReturnPolicyTests
 {
     private static readonly Guid Viewport = Guid.NewGuid();

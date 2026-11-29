@@ -169,7 +169,7 @@ public sealed class CSharpCompilerCodeFixServiceTests : IDisposable
             StringComparison.Ordinal);
     }
 
-    [Fact]
+    [Fact, Trait("Category", "Slow")]
     public async Task Unified_solution_fix_all_merges_identical_stylecop_edits_for_a_linked_file()
     {
         var sharedPath = Write("Shared.cs",

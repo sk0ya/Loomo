@@ -111,7 +111,7 @@ public sealed class SolutionModelServiceTests : IDisposable
         Assert.InRange(evaluator.MaxConcurrency, 2, 4);
     }
 
-    [Fact]
+    [Fact, Trait("Category", "Slow")]
     public async Task Real_msbuild_loads_a_large_project_graph_without_losing_order_or_references()
     {
         const int projectCount = 24;

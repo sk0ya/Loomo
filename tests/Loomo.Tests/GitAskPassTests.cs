@@ -100,7 +100,7 @@ public sealed class GitAskPassServerTests
         Assert.Equal("", stdout);
     }
 
-    [Fact]
+    [Fact, Trait("Category", "Slow")]
     public async Task Loomoが居なければexeは失敗で終わる()
     {
         using var server = new GitAskPassServer(new FakePrompter(_ => "x"), HelperPath, pipeName: $"loomo-askpass-test-{Guid.NewGuid():N}");
@@ -217,7 +217,7 @@ public sealed class GitAskPassGitTests : IAsyncLifetime
         Assert.StartsWith(GitRefusal.AuthenticationFailureMessage, result.Error);
     }
 
-    [Fact]
+    [Fact, Trait("Category", "Slow")]
     public async Task 人が答えていた時間はgitの時間制限に数えない()
     {
         // 制限 2 秒の git に、入力欄で 4 秒かけて答える。数えていれば答える前に git ごと刈られる。

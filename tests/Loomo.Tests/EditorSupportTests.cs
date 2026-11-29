@@ -13,6 +13,7 @@ namespace sk0ya.Loomo.Tests;
 /// プレビューの相対パス画像解決（MarkdownPreviewPaths）の検証。
 /// ペインの自動開閉そのもの（ShellWindow）は UI 依存のためここでは扱わない。
 /// </summary>
+[Collection(WpfWindowCollection.Name)]
 public class EditorSupportTests
 {
     private static MarkdownEditorSupport CreateSupport(string? workspaceRoot = null)

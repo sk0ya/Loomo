@@ -22,7 +22,16 @@ dotnet build sk0ya.Loomo.sln
 dotnet run --project src/Loomo.App/Loomo.App.csproj
 dotnet test
 dotnet test --filter "FullyQualifiedName~DiffUtil"
+dotnet build src/Loomo.App/Loomo.App.csproj                                  # inner loop: skips compiling Tests
+dotnet test tests/Loomo.Tests --no-build --filter "Category!=Slow"           # everyday run; full run before commit
 ```
+
+- Test collections run in parallel. Tests that must not overlap declare their own
+  `[CollectionDefinition(..., DisableParallelization = true)]`. Never turn parallelism off globally: it doubled
+  the run to 7 min. A test that reads back a store written by a `*Deferred` path must call that store's `Flush()` first.
+  A test that `Show()`s a real window joins `WpfViewTests` (shared dispatcher) or `WpfWindowCollection` (own STA
+  thread). Windows on parallel STA threads can crash the test host (`UCEERR_RENDERTHREADFAILURE`).
+- Mark tests that take seconds (real MSBuild/Roslyn/node, waiting out a timeout) `[Trait("Category", "Slow")]`.
 
 - TFM: each `*.csproj` is the source of truth (App/Tests use `-windows`). The exe is always
   `src/Loomo.App/bin/Debug/sk0ya.Loomo.App.exe` (TFM/RID not appended to the output path, on purpose).

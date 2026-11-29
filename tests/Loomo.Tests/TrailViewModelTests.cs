@@ -96,6 +96,7 @@ public class TrailViewModelTests : IDisposable
         Assert.Equal(DisplayMode.Solo, sut.Entries[1].Mode);
         Assert.Equal(PaneKind.Editor, sut.Entries[1].StagePane);
 
+        _store.Flush(); // 書き込みは別スレッドで遅れて走る。読み直す前に書き終えさせる。
         var reloaded = new TrailViewModel(new TrailStore(_dbPath));
         reloaded.EnsureLoaded();
         Assert.Equal(DisplayMode.Solo, reloaded.Entries[1].Mode);
@@ -136,6 +137,7 @@ public class TrailViewModelTests : IDisposable
         Assert.Equal(layoutA, sut.Entries[0].PaneLayout);
 
         // 再起動相当：各地点と一体の配置参照も復元される。
+        _store.Flush(); // 書き込みは別スレッドで遅れて走る。読み直す前に書き終えさせる。
         var reloaded = new TrailViewModel(new TrailStore(_dbPath));
         reloaded.EnsureLoaded();
         Assert.Equal(2, reloaded.Entries.Count);
@@ -151,6 +153,7 @@ public class TrailViewModelTests : IDisposable
 
         var entry = Assert.Single(sut.Entries);
         Assert.Equal("layout-b", entry.PaneLayout);
+        _store.Flush(); // 書き込みは別スレッドで遅れて走る。読み直す前に書き終えさせる。
         var reloaded = new TrailViewModel(new TrailStore(_dbPath));
         reloaded.EnsureLoaded();
         Assert.Equal("layout-b", Assert.Single(reloaded.Entries).PaneLayout);
@@ -168,6 +171,7 @@ public class TrailViewModelTests : IDisposable
         var entry = Assert.Single(sut.Entries);
         Assert.Equal(timestamp, entry.Timestamp);
         Assert.Equal("layout-after-resize-or-move", entry.PaneLayout);
+        _store.Flush(); // 書き込みは別スレッドで遅れて走る。読み直す前に書き終えさせる。
         using var reloaded = new TrailStore(_dbPath);
         Assert.Equal("layout-after-resize-or-move",
             Assert.Single(reloaded.LoadDay("", DateOnly.FromDateTime(DateTime.Now))).PaneLayout);
@@ -197,6 +201,7 @@ public class TrailViewModelTests : IDisposable
         sut.UpdateLatestPaneLayout("after");
 
         Assert.Equal("after", Assert.Single(sut.Entries).PaneLayout);
+        _store.Flush(); // 書き込みは別スレッドで遅れて走る。読み直す前に書き終えさせる。
         using var reloaded = new TrailStore(_dbPath);
         Assert.Equal("after",
             Assert.Single(reloaded.LoadDay("", DateOnly.FromDateTime(DateTime.Now))).PaneLayout);
@@ -214,6 +219,7 @@ public class TrailViewModelTests : IDisposable
         var layout = sut.Entries[1];
         Assert.Equal(TrailEntryKind.Layout, layout.Kind);
         Assert.Equal("layout-b", layout.PaneLayout);
+        _store.Flush(); // 書き込みは別スレッドで遅れて走る。読み直す前に書き終えさせる。
         var reloaded = new TrailViewModel(new TrailStore(_dbPath));
         reloaded.EnsureLoaded();
         Assert.Equal(TrailEntryKind.Layout, reloaded.Entries[1].Kind);
@@ -248,6 +254,7 @@ public class TrailViewModelTests : IDisposable
         sut.SetWorkspace("ws-b");
 
         Assert.Equal("b-layout", Assert.Single(sut.Entries).PaneLayout);
+        _store.Flush(); // 書き込みは別スレッドで遅れて走る。読み直す前に書き終えさせる。
         using var verify = new TrailStore(_dbPath);
         var today = DateOnly.FromDateTime(DateTime.Now);
         Assert.Equal("a-at-switch", Assert.Single(verify.LoadDay("ws-a", today)).PaneLayout);
@@ -291,6 +298,7 @@ public class TrailViewModelTests : IDisposable
         sut.UpdateLatestPaneLayout(null);
 
         Assert.Null(Assert.Single(sut.Entries).PaneLayout);
+        _store.Flush(); // 書き込みは別スレッドで遅れて走る。読み直す前に書き終えさせる。
         using var connection = new SqliteConnection($"Data Source={_dbPath}");
         connection.Open();
         using var count = connection.CreateCommand();
@@ -487,6 +495,7 @@ public class TrailViewModelTests : IDisposable
         sut.RecordBrowser("https://example.com/", "Example");
 
         // 再起動相当：同じ DB から新しい VM を作ると今日の軌跡が復元される。
+        _store.Flush(); // 書き込みは別スレッドで遅れて走る。読み直す前に書き終えさせる。
         var reloaded = new TrailViewModel(new TrailStore(_dbPath));
         reloaded.EnsureLoaded();
 

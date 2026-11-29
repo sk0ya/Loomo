@@ -12,6 +12,7 @@ using Xunit;
 namespace sk0ya.Loomo.Tests;
 
 /// <summary>切り離しウィンドウの項目ホスティング（アクティブ切替・可視制御・破棄）の固定。UI 型を扱うため STA。</summary>
+[Collection(WpfWindowCollection.Name)]
 public class DetachedPaneWindowTests
 {
     [Fact]

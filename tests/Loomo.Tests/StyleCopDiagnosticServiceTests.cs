@@ -10,6 +10,7 @@ using sk0ya.Loomo.Core.Abstractions;
 namespace sk0ya.Loomo.Tests;
 
 [Collection(CSharpExternalProcessCollection.Name)]
+[Trait("Category", "Slow")]
 public sealed class StyleCopDiagnosticServiceTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "LoomoStyleCopTests", Guid.NewGuid().ToString("N"));
