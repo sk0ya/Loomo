@@ -7,8 +7,8 @@ namespace sk0ya.Loomo.App.Services;
 /// それはブラウザで行う。接続（設定・PAT の候補）は Work Items ペインと同じもの（<see cref="WorkItemsViewModel.ConnectAsync"/>）。</para>
 /// </summary>
 internal sealed class AzurePullRequestsFeature(
-    ShellViewModel vm, GitService git, EditorService editor, PullRequestRoom pullRequests,
-    IRoomPalette palette, IRoomBrowser browser, IRoomPanes panes, IRoomWindow window)
+    ShellViewModel vm, GitService git, PullRequestRoom pullRequests,
+    IRoomEditors editors, IRoomPalette palette, IRoomBrowser browser, IRoomWindow window)
 {
     private const string Category = "Azure DevOps";
 
@@ -93,13 +93,7 @@ internal sealed class AzurePullRequestsFeature(
             var connection = await workItems.ConnectAsync(CancellationToken.None);
             var detail = await workItems.Client.GetPullRequestDetailAsync(connection.OrganizationUrl,
                 new AzureDevOpsPrTarget(pull.Project, pull.Repository), pull.Id, connection.Auth, CancellationToken.None);
-            panes.EnsureVisible(PaneKind.Editor);
-            await editor.OpenDocumentAsync(new EditorDocument
-            {
-                FileName = $"PR-{detail.Summary.Id}.md",
-                Content = AzureDevOpsPullRequestJson.Markdown(detail),
-                OnSaved = _ => { },   // 読むための写し：保存しても Azure DevOps へは戻さない
-            });
+            await editors.OpenCopyAsync($"PR-{detail.Summary.Id}.md", AzureDevOpsPullRequestJson.Markdown(detail));   // 読むための写し：保存しても Azure DevOps へは戻さない
         }
         catch (Exception ex) when (ex is AzureDevOpsException or System.Net.Http.HttpRequestException or TaskCanceledException)
         {

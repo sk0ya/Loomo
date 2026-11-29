@@ -16,7 +16,7 @@ public partial class ShellWindow {
         // Claude への指摘（§45.4 P1）の印も、同じエディタの印に出す。
         _pullRequestComments.ExtraMarkers = control => ReviewMarksFor(control.FilePath);
         _pullRequestComments.ExtraTooltip = (control, line0) => ReviewTooltipFor(control.FilePath, line0);
-        _pullRequestComments.ExtraMarkerClicked = (_, _) => OpenReviewNotes();
+        _pullRequestComments.ExtraMarkerClicked = (_, _) => ClaudeStatus.OpenNotes();
     }
 
     /// <summary>Work Items と同じ接続（設定・PAT の候補）。設定が無い・繋がらないなら null（印を出さないだけ）。</summary>

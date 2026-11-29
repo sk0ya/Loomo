@@ -26,8 +26,8 @@ public partial class ShellWindow {
         DebugTestsView.CompareRequested += OnTestAssertionCompareRequested;
         Closed += (_, _) => DebugTestsView.CompareRequested -= OnTestAssertionCompareRequested;
         // 問題・失敗したテスト・Git・Diff の一覧から Claude Code へ（§24.112）。別窓の一覧からもここで受ける。
-        ClaudeHandoff.Instance.Requested += OnClaudeHandoffRequested;
-        Closed += (_, _) => ClaudeHandoff.Instance.Requested -= OnClaudeHandoffRequested;
+        ClaudeHandoff.Instance.Requested += ClaudeInput.OnHandoffRequested;
+        Closed += (_, _) => ClaudeHandoff.Instance.Requested -= ClaudeInput.OnHandoffRequested;
     }
     private void OnTestAssertionCompareRequested(DiffComparison comparison)
         => ShowDiff(new DiffOpenTarget.Comparison(comparison));

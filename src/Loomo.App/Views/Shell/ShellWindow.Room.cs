@@ -12,6 +12,10 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
     EditorTab? IRoomEditors.FindTab(string path) => FindEditorTabByPath(path);
     Task IRoomEditors.OpenFileAsync(string path) => OpenFileInNewEditorTabAsync(path);
     Task IRoomEditors.OpenAtAsync(string path, int line, int column, bool alignTop) => OpenPathInEditorAsync(path, line, column, alignTop);
+    async Task IRoomEditors.OpenCopyAsync(string fileName, string content) {
+        EnsurePaneVisibleOrSwapTopLeft(PaneKind.Editor);
+        await _editor.OpenDocumentAsync(new EditorDocument { FileName = fileName, Content = content, OnSaved = _ => { } });
+    }
     Task<bool> IRoomEditors.ReloadFromDiskAsync(IReadOnlyList<string> paths) => ReloadEditorTabsFromDiskAsync(paths);
     Task IRoomEditors.SaveAsync(EditorTab tab) => _editor.SaveFileAsync(tab.Control);
 
@@ -31,6 +35,7 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
     IReadOnlyList<TerminalTab> IRoomTerminals.Tabs => _terminalTabs;
     TerminalTab? IRoomTerminals.ActiveTab => _activeTerminalTab;
     void IRoomTerminals.NewTab() => OnTerminalNewTab(this, new RoutedEventArgs());
+    void IRoomTerminals.Activate(Guid tabId) => ActivateTerminalTab(tabId);
 
     void IRoomPanes.Focus(PaneKind kind) => FocusPane(kind);
     void IRoomPanes.EnsureVisible(PaneKind kind) => EnsurePaneVisibleOrSwapTopLeft(kind);

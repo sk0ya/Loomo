@@ -22,6 +22,9 @@ internal interface IRoomEditors
     /// <param name="alignTop">その行を画面の上端に置く（無ければ中央）。</param>
     Task OpenAtAsync(string path, int line, int column, bool alignTop = false);
 
+    /// <summary>読むための写しをエディタで開く（エディタのペインを出す）。保存しても元（GitHub・過去の版など）へは戻さない。</summary>
+    Task OpenCopyAsync(string fileName, string content);
+
     /// <summary>開いているタブを読み直す（外で書き換わったとき）。読み直したタブがあれば true。</summary>
     Task<bool> ReloadFromDiskAsync(IReadOnlyList<string> paths);
 

@@ -57,7 +57,7 @@ public partial class ShellWindow {
                 control, SelectionActionPresentation.SelectionSourceLabel(control?.FilePath),
                 e.SelectedText, e.HasSelection)),
             text => _ = SearchSelectionInBrowserAsync(text, EditorSearchOrigin(control, text)),
-            leadingItems: BuildClaudeSendMenuItem(control) is { } claude ? [claude] : null,
+            leadingItems: ClaudeInput.BuildEditorMenuItem(control) is { } claude ? [claude] : null,
             trailingItems: BuildViewerSendMenuItem(e.SelectedText, e.HasSelection, control?.FilePath) is { } viewer ? [viewer] : null);
 
     /// <summary>「ペインへ送る ▸ Viewer（名前）」：選んだ文字が、いまあるファイルかフォルダーのパスのときだけ（§44.2）。
@@ -303,7 +303,7 @@ public partial class ShellWindow {
             text => _ = SearchSelectionInBrowserAsync(text,
                 _terminalTabs.FirstOrDefault(t => ReferenceEquals(t.View, sender)) is { } tab
                     ? new BrowserSearchOrigin.Terminal(text, tab.Id) : null),
-            leadingItems: BuildTerminalClaudeSendItem(e.SelectedText, e.HasSelection) is { } claude ? [claude] : null,
+            leadingItems: ClaudeInput.BuildTerminalMenuItem(e.SelectedText, e.HasSelection, _terminalSupport.ReportNotice) is { } claude ? [claude] : null,
             trailingItems: BuildViewerSendMenuItem(e.SelectedText, e.HasSelection,
                 (sender as TerminalTabView)?.WorkingDirectory is { Length: > 0 } cwd ? Path.Combine(cwd, "_") : null) is { } viewer ? [viewer] : null));
     private async Task SendLocationToEditorAsync(SourceLocation location) {

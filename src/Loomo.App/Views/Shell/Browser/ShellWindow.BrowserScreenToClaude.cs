@@ -9,10 +9,10 @@ namespace sk0ya.Loomo.App.Views;
 public partial class ShellWindow {
     /// <summary>右クリックに「この画面を Claude Code へ渡す…」を出すか。Claude Code が動いているタブがあるときだけ。</summary>
     private Action? BrowserScreenToClaudeAction()
-        => ClaudeTerminalTab() is null ? null : () => _ = HandBrowserScreenToClaudeAsync();
+        => ClaudeInput.ClaudeTab() is null ? null : () => _ = HandBrowserScreenToClaudeAsync();
 
     private async Task HandBrowserScreenToClaudeAsync() {
-        if (ClaudeTerminalTab() is null) {
+        if (ClaudeInput.ClaudeTab() is null) {
             ReportBrowserScreenProblem("Claude Code が動いているターミナルがありません。ターミナルで claude を起動してください。");
             return;
         }
@@ -29,7 +29,7 @@ public partial class ShellWindow {
             return;
         }
         var window = new ScreenMarkupWindow(screen,
-            png => HandFileToClaudeAsync("browser-screen.png", path => File.WriteAllBytesAsync(path, png)));
+            png => ClaudeInput.HandFileAsync("browser-screen.png", path => File.WriteAllBytesAsync(path, png)));
         window.FitTo(this);
         window.ShowDialog();
     }

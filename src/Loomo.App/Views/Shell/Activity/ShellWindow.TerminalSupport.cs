@@ -56,7 +56,7 @@ public partial class ShellWindow {
 
         _terminalSupport.FileOpenRequested += (_, path) => _ = OpenPathInEditorAsync(path, 0, 0);
         _terminalSupport.OutputOpenRequested += (_, output) => _ = OpenTerminalOutputInEditorAsync(output);
-        _terminalSupport.OutputToClaudeRequested += (_, output) => _ = HandTerminalOutputToClaudeAsync(output);
+        _terminalSupport.OutputToClaudeRequested += (_, output) => _ = ClaudeInput.HandTextAsync(TerminalCommandOutputs.DocumentName(output), output.Text, _terminalSupport.ReportNotice);
         _terminalSupport.OutputCompareRequested += (_, output) => {
             if (ActiveTerminalOutputs?.PreviousOf(output) is { } previous)
                 ShowDiff(new DiffOpenTarget.Comparison(TerminalCommandOutputs.Compare(previous, output)));

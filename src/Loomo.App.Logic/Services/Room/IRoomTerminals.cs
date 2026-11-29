@@ -11,4 +11,7 @@ internal interface IRoomTerminals
 
     /// <summary>新しいタブを開いて前に出す（<see cref="ActiveTab"/> がそのタブになる）。</summary>
     void NewTab();
+
+    /// <summary>そのタブを前に出す（タブの中へ焦点を移す）。</summary>
+    void Activate(Guid tabId);
 }

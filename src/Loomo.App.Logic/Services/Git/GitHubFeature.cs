@@ -17,8 +17,8 @@ namespace sk0ya.Loomo.App.Services;
 /// Git ペインの添え物（ブランチの PR の印 §24.39・コミットのビルドの印 §24.93・衝突しそうなファイル §24.40）もここでつなぐ。
 /// </summary>
 internal sealed class GitHubFeature(
-    ShellViewModel vm, GitService git, TerminalService terminal, EditorService editor, PullRequestRoom pullRequests,
-    IRoomPalette palette, IRoomBrowser browser, IRoomDiff diff, IRoomPanes panes, IRoomStatus status, IRoomWindow window,
+    ShellViewModel vm, GitService git, TerminalService terminal, PullRequestRoom pullRequests,
+    IRoomEditors editors, IRoomPalette palette, IRoomBrowser browser, IRoomDiff diff, IRoomStatus status, IRoomWindow window,
     Func<WorkTicket, Task> startWorkOnTicket)
 {
     private const string Category = "GitHub";
@@ -341,16 +341,8 @@ internal sealed class GitHubFeature(
         });
 
     /// <summary>GitHub から読んだ Markdown をエディタで開く（ブラウザサポートの GitHub のページでも使う）。</summary>
-    public async Task OpenDocumentAsync(string fileName, string markdown)
-    {
-        panes.EnsureVisible(PaneKind.Editor);
-        await editor.OpenDocumentAsync(new EditorDocument
-        {
-            FileName = fileName,
-            Content = markdown,
-            OnSaved = _ => { },   // 読むための写し：保存しても GitHub へは戻さない（コメントは別の操作で送る）
-        });
-    }
+    public Task OpenDocumentAsync(string fileName, string markdown)
+        => editors.OpenCopyAsync(fileName, markdown);   // 読むための写し：保存しても GitHub へは戻さない（コメントは別の操作で送る）
 
     /// <summary>gh の失敗を理由つきで見せる（ブラウザサポートの GitHub のページでも使う）。</summary>
     public void ShowError(string title, string reason)

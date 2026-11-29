@@ -12,7 +12,7 @@ public partial class ShellWindow
     private PullRequestRoom PullRequests => _pullRequestRoom ??= new PullRequestRoom(_git, _vm.GitSession, this);
 
     private GitHubFeature GitHub => _gitHubFeature ??= new GitHubFeature(
-        _vm, _git, _terminal, _editor, PullRequests, this, this, this, this, this, this, StartWorkOnTicketAsync);
+        _vm, _git, _terminal, PullRequests, this, this, this, this, this, this, StartWorkOnTicketAsync);
 
     private void OnGitHubPullRequestsMenu(object sender, RoutedEventArgs e) => GitHub.OpenPullRequests();
 

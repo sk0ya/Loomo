@@ -6,5 +6,5 @@ public partial class ShellWindow
     private AzurePullRequestsFeature? _azurePullRequests;
 
     private AzurePullRequestsFeature AzurePullRequests => _azurePullRequests ??= new AzurePullRequestsFeature(
-        _vm, _git, _editor, PullRequests, this, this, this, this);
+        _vm, _git, PullRequests, this, this, this, this);
 }

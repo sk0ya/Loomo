@@ -291,7 +291,7 @@ public partial class ShellWindow {
         list.Add(new("Git", _settings.Editor.ShowCaretLineBlame
                 ? "カーソル行の最終更新（blame）を隠す" : "カーソル行の最終更新（blame）を行末に表示する",
             ToggleCaretLineBlame, Sc("git.toggleCaretLineBlame"), "git.toggleCaretLineBlame"));
-        list.Add(new("Git", "消えたファイルを探す…", OpenDeletedFiles, Sc("git.findDeletedFiles"), "git.findDeletedFiles"));
+        list.Add(new("Git", "消えたファイルを探す…", DeletedFiles.Open, Sc("git.findDeletedFiles"), "git.findDeletedFiles"));
         list.Add(new("Git", "クリップボードのパッチを当てる", () => _ = _vm.GitPanel.ApplyPatchFromClipboardCommand.ExecuteAsync(null),
             Id: "git.applyPatchFromClipboard"));
         list.Add(new("Git", "ファイルのパッチを当てる…", () => _ = _vm.GitPanel.ApplyPatchFromFileCommand.ExecuteAsync(null),
@@ -339,7 +339,7 @@ public partial class ShellWindow {
             Sc("terminal.compareOutput"), "terminal.compareOutput"));
         list.Add(new("ターミナル", "コマンドの出力をエディタで開く", OpenTerminalOutputs,
             Sc("terminal.openOutput"), "terminal.openOutput"));
-        list.Add(new("ターミナル", "閉じたターミナルの画面を読む", OpenTerminalArchive,
+        list.Add(new("ターミナル", "閉じたターミナルの画面を読む", TerminalArchiveView.Open,
             Sc("terminal.openArchive"), "terminal.openArchive"));
         list.Add(new("タスク", "タスクを実行…", OpenWorkspaceTasks, Sc("tasks.run"), "tasks.run"));
         // ローカル履歴と NuGet（§36）。
@@ -354,14 +354,14 @@ public partial class ShellWindow {
         list.Add(new("Azure DevOps", "Azure DevOps: プルリクエスト（読む・差分・ワークツリー）", AzurePullRequests.OpenPullRequests,
             Sc("azure.pullRequests"), "azure.pullRequests"));
         list.Add(new("NuGet", "NuGet パッケージを管理…", () => OpenNuGetPackageManager(), Sc("nuget.manage"), "nuget.manage"));
-        list.Add(new("Claude Code", "動いている Claude Code の一覧（承認待ち・入力待ちを先に）", OpenClaudeAgents, Sc("claude.agents"), "claude.agents"));
+        list.Add(new("Claude Code", "動いている Claude Code の一覧（承認待ち・入力待ちを先に）", ClaudeAgents.Open, Sc("claude.agents"), "claude.agents"));
         list.Add(new("Claude Code", "Claude Code のセッションを再開…", ClaudeHooks.OpenSessions, Sc("claude.resumeSession"), "claude.resumeSession"));
         list.Add(new("Claude Code", "Claude の変更を Diff で見る…（この会話で触った場所を選ぶ）", OpenClaudeChangesPalette,
             Sc("claude.showChanges"), "claude.showChanges"));
         list.Add(new("Claude Code", "Claude Code のフックを設定（承認待ち・セッションを Loomo へ知らせる）", ClaudeHooks.Install,
             Sc("claude.installHooks"), "claude.installHooks"));
         list.Add(new("Claude Code", "Claude Code のフックを外す", ClaudeHooks.Uninstall, Sc("claude.uninstallHooks"), "claude.uninstallHooks"));
-        list.Add(new("Claude Code", "Claude 接続の状態（フック・窓口・登録・添える知らせ）", OpenClaudeStatus, Sc("claude.status"), "claude.status"));
+        list.Add(new("Claude Code", "Claude 接続の状態（フック・窓口・登録・添える知らせ）", ClaudeStatus.Open, Sc("claude.status"), "claude.status"));
         list.Add(new("Loomo", "定義を書き出す（Viewer・見どころ・言いつけ。許しは含めない）", ExportLoomoDefinitions, null, "definitions.export"));
         list.Add(new("Loomo", "定義を取り込む（書き出したフォルダーから・許しは PC ごと）", ImportLoomoDefinitions, null, "definitions.import"));
         list.Add(new("Claude Code", "Claude への指摘を書く（カーソルの行に宛てて、次の頼みごとに添える）", WriteReviewNoteForClaude,
@@ -400,7 +400,7 @@ public partial class ShellWindow {
             list.Add(new("ブラウザ", "ページのリンクをコピー（Markdown / HTML）", CopyActiveBrowserLink, Sc("browser.copyLink"), "browser.copyLink"));
             list.Add(new("ブラウザ", "ページの URL をコピー", CopyActiveBrowserUrl, Sc("browser.copyUrl"), "browser.copyUrl"));
             // 見えている画面に印を付けて Claude Code へ（§24.110）。Claude Code が動いているタブがあるときだけ出す。
-            if (ClaudeTerminalTab() is not null)
+            if (ClaudeInput.ClaudeTab() is not null)
                 list.Add(new("Claude Code", "ブラウザの画面に印を付けて Claude Code へ渡す（@参照・送信はしない）",
                     () => _ = HandBrowserScreenToClaudeAsync(), Sc("claude.browserScreen"), "claude.browserScreen"));
             // 設定から足したスクリプトのコマンド（§24.106）。
