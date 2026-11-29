@@ -343,11 +343,11 @@ public partial class ShellWindow {
             Sc("terminal.openArchive"), "terminal.openArchive"));
         list.Add(new("タスク", "タスクを実行…", OpenWorkspaceTasks, Sc("tasks.run"), "tasks.run"));
         // ローカル履歴と NuGet（§36）。
-        list.Add(new("ローカル履歴", "ローカル履歴を表示（版 ↔ いまの差分）", ShowLocalHistory, Sc("localHistory.show"), "localHistory.show"));
-        list.Add(new("ローカル履歴", "ローカル履歴から戻す…", RestoreFromLocalHistory, Sc("localHistory.restore"), "localHistory.restore"));
-        list.Add(new("ローカル履歴", "この時点に名前を付けて残す…", LabelLocalHistoryVersion, Sc("localHistory.label"), "localHistory.label"));
-        list.Add(new("ローカル履歴", "最近の変更（全ファイル）", ShowRecentLocalHistory, Sc("localHistory.recent"), "localHistory.recent"));
-        list.Add(new("ローカル履歴", "削除したファイルを復元", RestoreDeletedFileFromLocalHistory, Sc("localHistory.restoreDeleted"), "localHistory.restoreDeleted"));
+        list.Add(new("ローカル履歴", "ローカル履歴を表示（版 ↔ いまの差分）", LocalHistory.ShowHistory, Sc("localHistory.show"), "localHistory.show"));
+        list.Add(new("ローカル履歴", "ローカル履歴から戻す…", LocalHistory.RestoreFromHistory, Sc("localHistory.restore"), "localHistory.restore"));
+        list.Add(new("ローカル履歴", "この時点に名前を付けて残す…", LocalHistory.LabelVersion, Sc("localHistory.label"), "localHistory.label"));
+        list.Add(new("ローカル履歴", "最近の変更（全ファイル）", LocalHistory.ShowRecent, Sc("localHistory.recent"), "localHistory.recent"));
+        list.Add(new("ローカル履歴", "削除したファイルを復元", LocalHistory.RestoreDeletedFile, Sc("localHistory.restoreDeleted"), "localHistory.restoreDeleted"));
         list.Add(new("GitHub", "GitHub: プルリクエスト（読む・差分・ワークツリー・レビュー）", OpenGitHubPullRequests,
             Sc("github.pullRequests"), "github.pullRequests"));
         list.Add(new("GitHub", "GitHub: Issue（読む・コメント）", OpenGitHubIssues, Sc("github.issues"), "github.issues"));
@@ -355,12 +355,12 @@ public partial class ShellWindow {
             Sc("azure.pullRequests"), "azure.pullRequests"));
         list.Add(new("NuGet", "NuGet パッケージを管理…", () => OpenNuGetPackageManager(), Sc("nuget.manage"), "nuget.manage"));
         list.Add(new("Claude Code", "動いている Claude Code の一覧（承認待ち・入力待ちを先に）", OpenClaudeAgents, Sc("claude.agents"), "claude.agents"));
-        list.Add(new("Claude Code", "Claude Code のセッションを再開…", OpenClaudeSessions, Sc("claude.resumeSession"), "claude.resumeSession"));
+        list.Add(new("Claude Code", "Claude Code のセッションを再開…", ClaudeHooks.OpenSessions, Sc("claude.resumeSession"), "claude.resumeSession"));
         list.Add(new("Claude Code", "Claude の変更を Diff で見る…（この会話で触った場所を選ぶ）", OpenClaudeChangesPalette,
             Sc("claude.showChanges"), "claude.showChanges"));
-        list.Add(new("Claude Code", "Claude Code のフックを設定（承認待ち・セッションを Loomo へ知らせる）", InstallClaudeHooks,
+        list.Add(new("Claude Code", "Claude Code のフックを設定（承認待ち・セッションを Loomo へ知らせる）", ClaudeHooks.Install,
             Sc("claude.installHooks"), "claude.installHooks"));
-        list.Add(new("Claude Code", "Claude Code のフックを外す", UninstallClaudeHooks, Sc("claude.uninstallHooks"), "claude.uninstallHooks"));
+        list.Add(new("Claude Code", "Claude Code のフックを外す", ClaudeHooks.Uninstall, Sc("claude.uninstallHooks"), "claude.uninstallHooks"));
         list.Add(new("Claude Code", "Claude 接続の状態（フック・窓口・登録・添える知らせ）", OpenClaudeStatus, Sc("claude.status"), "claude.status"));
         list.Add(new("Loomo", "定義を書き出す（Viewer・見どころ・言いつけ。許しは含めない）", ExportLoomoDefinitions, null, "definitions.export"));
         list.Add(new("Loomo", "定義を取り込む（書き出したフォルダーから・許しは PC ごと）", ImportLoomoDefinitions, null, "definitions.import"));
@@ -388,9 +388,9 @@ public partial class ShellWindow {
             list.Add(new("Viewer", title, open));
         // 動きで読む（§44.3）・言いつけ（§44.4）。
         list.Add(new("動き", "動きを開く（変更を、行ではなく前と後の動きで読む）", () => OpenViewer("motion")));
-        list.Add(new("動き", "動き：いま録る", RecordMotionNow));
-        list.Add(new("動き", "動き：見どころを編集", EditMotionProbes));
-        list.Add(new("動き", "動き：見どころを許す", ApproveMotionProbes));
+        list.Add(new("動き", "動き：いま録る", MotionOrders.RecordNow));
+        list.Add(new("動き", "動き：見どころを編集", MotionOrders.EditProbes));
+        list.Add(new("動き", "動き：見どころを許す", MotionOrders.ApproveProbes));
         list.Add(new("言いつけ", "言いつけを開く（盆から採る・捨てる）", () => OpenViewer("orders")));
         list.Add(new("軌跡", "軌跡の展開ビューを開く／閉じる", ToggleTrailExpanded, Sc("trail.toggleExpanded"), "trail.toggleExpanded"));
         list.Add(new("タブ", "新しいターミナルタブ", () => OnTerminalNewTab(this, new RoutedEventArgs()), Sc("tab.newTerminal"), "tab.newTerminal"));

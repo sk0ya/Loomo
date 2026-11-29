@@ -297,10 +297,10 @@ public partial class ShellWindow {
     private void OnClosed(object? sender, EventArgs e) {
         SaveAllUndoHistories();    // エディタを捨てる前に、取り消しの履歴を書き出して書き切る（§24.96）
         RememberAllEditorPositions();   // カーソル位置も同じく
-        _localHistory.Dispose();   // 積んである版を書き切る（§36）
+        _localHistoryFeature?.Store.Dispose();   // 積んである版を書き切る（§36）
         DisposeLoomoMcp();
-        DisposeClaudeIde();        // lock ファイルを消す（残すと claude が死んだポートへ繋ぎに来る）
-        DisposeClaudeHooks();
+        _claudeIdeIntegration?.Dispose();        // lock ファイルを消す（残すと claude が死んだポートへ繋ぎに来る）
+        _claudeHooksFeature?.Dispose();
         DisposeEditWait();
         CancelFileDropOperations();
         DisposeCSharpDiagnosticsWiring();

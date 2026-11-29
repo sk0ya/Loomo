@@ -103,7 +103,7 @@ public partial class ShellWindow
             Detail = string.Join(Environment.NewLine, new[]
             {
                 $"@{pr.Author}  {pr.HeadRef} → {pr.BaseRef}{(pr.IsCrossRepository ? "（フォークから）" : "")}",
-                pr.UpdatedAt is { } at ? $"更新: {RelativeAge(now - at)}" : null,
+                pr.UpdatedAt is { } at ? $"更新: {RelativeAgeText.Of(now - at)}" : null,
                 $"チェック: {GitHubMarkdown.ChecksLabel(pr.Checks)}",
                 GitHubMarkdown.ReviewLabel(pr.ReviewDecision) is { } review ? $"レビュー: {review}" : null,
             }.Where(line => line is not null)),
@@ -241,7 +241,7 @@ public partial class ShellWindow
             {
                 $"@{issue.Author}",
                 issue.Labels.Count > 0 ? $"ラベル: {string.Join(", ", issue.Labels)}" : null,
-                issue.UpdatedAt is { } at ? $"更新: {RelativeAge(now - at)}" : null,
+                issue.UpdatedAt is { } at ? $"更新: {RelativeAgeText.Of(now - at)}" : null,
             }.Where(line => line is not null)),
         }).ToList();
         if (items.Count == 0)

@@ -24,7 +24,7 @@ public partial class ShellWindow {
         var session = (string?)hookEvent["session_id"];
         if (string.IsNullOrEmpty(session) || _workspace.PrimaryFolder is not { } folder)
             return null;
-        if (!_motion.ApprovedProbes(folder).Any(probe => probe.EveryTurn))
+        if (!MotionOrders.Motion.ApprovedProbes(folder).Any(probe => probe.EveryTurn))
             return null;
         var before = _continuations.GetOrAdd(session, 0);
         if (before >= ClaudeStopDecision.MaxContinuationsPerPrompt)
@@ -34,15 +34,15 @@ public partial class ShellWindow {
         MotionSnapshot? snapshot;
         try {
             using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(80));
-            snapshot = await _motion.RecordAllAsync(folder, new MotionOrigin(session, 0, null, MotionSnapshot.TriggerStop), limit.Token);
+            snapshot = await MotionOrders.Motion.RecordAllAsync(folder, new MotionOrigin(session, 0, null, MotionSnapshot.TriggerStop), limit.Token);
         } catch (Exception ex) when (ex is OperationCanceledException or IOException or UnauthorizedAccessException) {
             return null;
         }
         if (snapshot is null)
             return null;
 
-        var probes = _motion.Store.LoadProbes(folder, out _);
-        var changes = _motion.Store.Compare(folder, snapshot, probes);
+        var probes = MotionOrders.Motion.Store.LoadProbes(folder, out _);
+        var changes = MotionOrders.Motion.Store.Compare(folder, snapshot, probes);
         var headline = MotionDiff.Headline(changes);
         if (!MotionDiff.Worsened(changes) || headline is null)
             return null;

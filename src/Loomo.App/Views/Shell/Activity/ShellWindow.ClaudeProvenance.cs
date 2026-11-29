@@ -70,7 +70,7 @@ public partial class ShellWindow {
             var resume = new MenuItem { Header = "この会話を再開（新しいタブで claude --resume）" };
             resume.Click += (_, _) => {
                 ProvenanceUsage.Record("request.resume");
-                ResumeClaudeSession(write.SessionId);
+                ClaudeHooks.ResumeSession(write.SessionId);
             };
             menu.Items.Add(resume);
         }

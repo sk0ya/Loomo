@@ -79,7 +79,7 @@ public partial class ShellWindow {
         profile?.Lap("terminal.tabVm");
         RecordTrailTerminalTab(tab);
         SaveActiveWorkspaceSnapshot();
-        RefreshClaudeContext();
+        ClaudeHooks.RefreshContext();
         RequestTerminalSupportRefresh();
         profile?.Lap("terminal.bookkeeping");
     }
@@ -93,7 +93,7 @@ public partial class ShellWindow {
             _terminal.SetWorkingDirectory(tab.View.WorkingDirectory);
         _vm.Tabs.ActivateTerminalTab(tab.Id);
         RecordTrailTerminalTab(tab);
-        RefreshClaudeContext();
+        ClaudeHooks.RefreshContext();
         RequestTerminalSupportRefresh();
     }
     private async Task CloseTerminalTabAsync(Guid id) {

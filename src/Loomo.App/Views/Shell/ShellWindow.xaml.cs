@@ -134,7 +134,7 @@ public partial class ShellWindow : Window {
         _browser.ShowAndNavigateRequested = url => ShowBrowserPaneAndNavigateAsync(url);
         _editor.NewVirtualDocumentTabRequested += OpenVirtualDocumentTab;
         _editor.FileSaved += _editorDocumentEvents.RaiseSaved;
-        _editor.FileSaved += RecordSavedToLocalHistory;
+        _editor.FileSaved += LocalHistory.RecordSaved;
         // 保存の口（Ctrl+S・:w・保存ダイアログ・Claude からの保存）を問わず、タブ見出しの「*」を外す。
         // 見出しの更新は本文の変更通知と :w（SaveRequested）にしか結ばれておらず、Ctrl+S では残っていた。
         _editor.FileSaved += RefreshSavedEditorTabs;
@@ -269,8 +269,8 @@ public partial class ShellWindow : Window {
         InitializeTerminalSupport();
         InitializeBrowserSupport();
         InitializeDebugMonitor();
-        InitializeClaudeHooks();   // パイプ名を先に決める（ターミナルの環境変数に入る）
-        InitializeClaudeIde();
+        StartClaudeHooks();   // パイプ名を先に決める（ターミナルの環境変数に入る）
+        StartClaudeIde();
         InitializeLoomoMcp();
         InitializeEditWait();
         vm.Settings.Saved += ApplyVimEnabledToOpenEditorTabs;

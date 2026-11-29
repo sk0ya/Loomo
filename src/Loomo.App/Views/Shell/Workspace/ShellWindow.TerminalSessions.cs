@@ -74,7 +74,7 @@ public partial class ShellWindow {
                     return;
                 ApplyClaudeTransition(tabId, _paneActivity.TerminalAgentDiscovered(tabId, session.SessionId, transcript, status));
                 if (_activeTerminalTab?.Id == tabId)
-                    RefreshClaudeContext();
+                    ClaudeHooks.RefreshContext();
             });
         } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception
                                      or InvalidOperationException or TaskCanceledException) {
@@ -247,7 +247,7 @@ public partial class ShellWindow {
 
     /// <summary>
     /// 画面だけ戻したタブの、新しいシェルの最初のプロンプト（OSC 133;A）で 1 行打つ（§34.13 の Claude Code の再開）。
-    /// <see cref="RunWhenShellReady"/> と違って時間切れで打たない——戻したタブはタブを見るまでシェルが起きないので、
+    /// ClaudeHooksFeature の再開 と違って時間切れで打たない——戻したタブはタブを見るまでシェルが起きないので、
     /// 時間で打つとまだ居ないシェルへ捨てることになる。前回の画面の中の印は再生として届くので、ここへは来ない。
     /// </summary>
     private void RunAtFirstPrompt(TerminalTab tab, string command) {

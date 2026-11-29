@@ -26,7 +26,7 @@ public partial class ShellWindow {
         var pending = PendingReviewCount();
 
         var items = new List<PaletteCommand> {
-            StatusItem(ClaudeStatusCategory, $"フック：{hooks}", InstallClaudeHooks,
+            StatusItem(ClaudeStatusCategory, $"フック：{hooks}", ClaudeHooks.Install,
                 "承認待ち・セッション・次の頼みごとへの知らせに使います。選ぶと設定し直します。"),
             StatusItem(ClaudeStatusCategory, $"Loomo の窓口（道具）：{window}", CopyLoomoMcpRegistrationCommand,
                 _loomoMcp is null

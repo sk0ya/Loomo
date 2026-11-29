@@ -155,7 +155,7 @@ public partial class ShellWindow {
             // 逆コンパイルタブの読み取り専用とローカル履歴の起点も、こちらの経路で付け直す（§36）。
             // 未保存本文を復元したタブでも、起点はディスクの中身（RecordOpened はディスクを読む）。
             ApplyMetadataSourceReadOnly(control);
-            _localHistory.RecordOpened(control.FilePath);
+            LocalHistory.Store.RecordOpened(control.FilePath);
             _appearance.ApplyUsingFoldingOnOpen(control);
             SyncEditorTestGlyphs(control);
             ScheduleStyleCopAnalysis(control);
@@ -331,7 +331,7 @@ public partial class ShellWindow {
         WireEditorForTestGlyphs(control);
         _pullRequestComments.WireEditor(control);   // PR のレビューのコメント（§42）
         WireEditorForLocationHistory(control);
-        WireEditorForClaudeIde(control);
+        ClaudeIde.WireEditor(control);
         return control;
     }
     private void OnEditorWorkspaceEditRequested(object? sender, WorkspaceEditRequestedEventArgs e) {
@@ -422,7 +422,7 @@ public partial class ShellWindow {
     private void AfterEditorFileLoaded(VimEditorControl control) {
         ApplyMetadataSourceReadOnly(control);
         RestoreUndoHistory(control);
-        _localHistory.RecordOpened(control.FilePath);
+        LocalHistory.Store.RecordOpened(control.FilePath);
         _appearance.ApplyUsingFoldingOnOpen(control);
         SyncEditorTestGlyphs(control);   // LoadFile はグリフを捨てるが BufferChanged を出さない
         _pullRequestComments.OnFileLoaded(control);   // PR のコメントの印も同じ

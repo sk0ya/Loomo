@@ -19,7 +19,7 @@ public partial class ShellWindow
         {
             OpenCommandPalette(PaletteMode.Command, [
                 new PaletteCommand("Claude Code", "このワークスペースのターミナルで動いている Claude Code はありません", () => { }),
-                new PaletteCommand("Claude Code", "Claude Code のセッションを再開…", OpenClaudeSessions,
+                new PaletteCommand("Claude Code", "Claude Code のセッションを再開…", ClaudeHooks.OpenSessions,
                     _keybindings.For("claude.resumeSession")?.Format(), "claude.resumeSession"),
             ]);
             return;

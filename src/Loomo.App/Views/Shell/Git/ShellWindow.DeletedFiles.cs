@@ -43,7 +43,7 @@ public partial class ShellWindow
     }
 
     private static string DeletedFileDetail(GitDeletedFile file, DateTimeOffset now)
-        => $"{file.ShortHash} で消した{(file.Date is { } at ? $"（{RelativeAge(now - at)}・{at.LocalDateTime:yyyy-MM-dd}）" : "")}" +
+        => $"{file.ShortHash} で消した{(file.Date is { } at ? $"（{RelativeAgeText.Of(now - at)}・{at.LocalDateTime:yyyy-MM-dd}）" : "")}" +
            $"{Environment.NewLine}{file.Author}  {file.Subject}";
 
     private void OpenDeletedFileActions(string root, GitDeletedFile file)

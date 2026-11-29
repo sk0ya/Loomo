@@ -118,7 +118,7 @@ public partial class ShellWindow {
         public string ViewerGuide() => sk0ya.Loomo.Services.Viewers.ViewerGuide.Text(window._viewerStore);
 
         // 動き（§44.3）：見どころの書き方を読む。書くのは Claude Code 自身、許すのは人間。
-        public string MotionGuide() => sk0ya.Loomo.Services.Motion.MotionGuide.Text(window._motion.Store, window._workspace.PrimaryFolder);
+        public string MotionGuide() => sk0ya.Loomo.Services.Motion.MotionGuide.Text(window.MotionOrders.Motion.Store, window._workspace.PrimaryFolder);
 
         /// <summary>
         /// この Loomo の客か（§45.3 P0b・P0c）。環境変数のタブがこの Loomo のものならそれ。無い・違う（常駐で繋ぎ直したタブ・
@@ -161,13 +161,13 @@ public partial class ShellWindow {
         public Task<System.Text.Json.Nodes.JsonObject?> HookAsync(LoomoCaller caller, System.Text.Json.Nodes.JsonObject hookEvent) {
             // ターンの始まりと終わりは、答えを返す仕事（下）とは別に UI へも渡す——ターミナルの札（§15.4）を出す・消す。
             if ((string?)hookEvent["hook_event_name"] is "UserPromptSubmit" or "Stop" && caller.Tab is { } turnTab && !caller.Nested)
-                window.Dispatcher.BeginInvoke(() => window.OnClaudeHook(turnTab, hookEvent));
+                window.Dispatcher.BeginInvoke(() => window.ClaudeHooks.Receive(turnTab, hookEvent));
             if ((string?)hookEvent["hook_event_name"] == "UserPromptSubmit")
                 return Task.FromResult(window.ClaudeNoteForPrompt(hookEvent));
             if ((string?)hookEvent["hook_event_name"] == "Stop")
                 return window.ClaudeStopDecisionAsync(caller, hookEvent);
             if (caller.Tab is { } tab && !caller.Nested)
-                window.Dispatcher.BeginInvoke(() => window.OnClaudeHook(tab, hookEvent));
+                window.Dispatcher.BeginInvoke(() => window.ClaudeHooks.Receive(tab, hookEvent));
             return Task.FromResult<System.Text.Json.Nodes.JsonObject?>(null);
         }
 

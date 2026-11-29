@@ -21,10 +21,10 @@ public partial class ShellWindow {
     private ViewerTabFactory? _viewerTabFactory;
 
     private void InitializeViewers(IEditorSupportViewFactory viewFactory) {
-        InitializeMotion();
+        MotionOrders.Start();
         _viewerViewFactory = viewFactory;
         _viewerApi = new ViewerRoomApi(_viewerStore, _workspace, new ViewerRoom(this),
-            [new MotionViewerApi(this), new OrdersViewerApi(this)]);
+            [.. MotionOrders.ViewerApis]);
         // 本体のViewer（動き・言いつけ）を置く。無いとき・版が古いときだけ（§44.3・§44.4）。
         _ = Task.Run(() => BuiltInViewers.Install(_viewerStore));
         DeferPaneContent(ViewerPaneHost, () => {

@@ -1,0 +1,30 @@
+namespace sk0ya.Loomo.App.Services;
+
+/// <summary>
+/// 部屋のエディタのタブ（窓口）。タブを持ち、開き、前に出すのは部屋（実体は ShellWindow）で、
+/// 機能（Claude Code 連携など）はここを通してだけタブに触れる。UI スレッドから呼ぶ。
+/// </summary>
+internal interface IRoomEditors
+{
+    /// <summary>いまのワークスペースのタブ（並び順）。</summary>
+    IReadOnlyList<EditorTab> Tabs { get; }
+
+    /// <summary>前に出ているタブ。</summary>
+    EditorTab? ActiveTab { get; }
+
+    /// <summary><paramref name="path"/> を開いているタブ（実体化はしない）。</summary>
+    EditorTab? FindTab(string path);
+
+    /// <summary>新しいタブで開く（開いていればそのタブを前に出す）。</summary>
+    Task OpenFileAsync(string path);
+
+    /// <summary>エディタで開いて、<paramref name="line"/>・<paramref name="column"/>（0 始まり）へ動く。</summary>
+    /// <param name="alignTop">その行を画面の上端に置く（無ければ中央）。</param>
+    Task OpenAtAsync(string path, int line, int column, bool alignTop = false);
+
+    /// <summary>開いているタブを読み直す（外で書き換わったとき）。読み直したタブがあれば true。</summary>
+    Task<bool> ReloadFromDiskAsync(IReadOnlyList<string> paths);
+
+    /// <summary>タブの中身を保存する。</summary>
+    Task SaveAsync(EditorTab tab);
+}

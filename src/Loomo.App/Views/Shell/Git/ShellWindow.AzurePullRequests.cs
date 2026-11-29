@@ -61,7 +61,7 @@ public partial class ShellWindow
                 $"{pull.Project} / {pull.Repository}",
                 pull.Author.Length > 0 ? $"作成者: {pull.Author}" : null,
                 pull.SourceBranch.Length > 0 ? $"{pull.SourceBranch} → {pull.TargetBranch}" : null,
-                pull.CreatedAt is { } at ? $"作成: {RelativeAge(now - at)}" : null,
+                pull.CreatedAt is { } at ? $"作成: {RelativeAgeText.Of(now - at)}" : null,
                 pull.LinkedWorkItemIds.Count > 0 ? $"Work Item: {string.Join(" ", pull.LinkedWorkItemIds.Select(id => $"AB#{id}"))}" : null,
             }.Where(line => line is not null)),
         };
