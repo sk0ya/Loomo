@@ -313,7 +313,7 @@ public partial class ShellWindow : Window {
         PreviewKeyUp += OnTabSwitcherKeyUp;
         PreviewGotKeyboardFocus += OnWindowPreviewGotKeyboardFocus;
         Deactivated += OnWindowDeactivated;
-        InitializeAwaySummary();
+        Away.Start();
         InitializeTabShelf();
         InitializeWindowTitle();
         HttpRequests.Start();
@@ -477,7 +477,7 @@ public partial class ShellWindow : Window {
         vm.GitSession.Commands.LocalChangesBlockCheckout = (branch, files, untracked) =>
             GitBranchDialogs.AskCheckoutWithLocalChanges(this, branch, files, untracked);
         vm.GitSession.LastTerminalCommand = () => _lastTerminalCommand;   // bisect の「ターミナルの結果で」（§24.100）
-        WireWorktreeRequests();
+        Worktrees.Start();
         // コミット詳細のファイルをダブルクリック＝そのファイルの差分だけを別ウィンドウで開く
         // （ペインの DIFF は動かさないので、一覧と見比べたまま何枚でも開ける）。行き先は
         // ShowDiffInDetachedWindow と同じ約束＝既に切り離しウィンドウが出ていればそこのタブ。

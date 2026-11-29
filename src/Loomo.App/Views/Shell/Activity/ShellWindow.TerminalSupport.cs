@@ -55,10 +55,10 @@ public partial class ShellWindow {
         });
 
         _terminalSupport.FileOpenRequested += (_, path) => _ = OpenPathInEditorAsync(path, 0, 0);
-        _terminalSupport.OutputOpenRequested += (_, output) => _ = OpenTerminalOutputInEditorAsync(output);
+        _terminalSupport.OutputOpenRequested += (_, output) => _ = TerminalOutputs.OpenInEditorAsync(output);
         _terminalSupport.OutputToClaudeRequested += (_, output) => _ = ClaudeInput.HandTextAsync(TerminalCommandOutputs.DocumentName(output), output.Text, _terminalSupport.ReportNotice);
         _terminalSupport.OutputCompareRequested += (_, output) => {
-            if (ActiveTerminalOutputs?.PreviousOf(output) is { } previous)
+            if (TerminalOutputs.Active?.PreviousOf(output) is { } previous)
                 ShowDiff(new DiffOpenTarget.Comparison(TerminalCommandOutputs.Compare(previous, output)));
         };
         _terminalSupport.PinnedRecordClosed += (_, _) => RequestTerminalSupportRefresh();
@@ -95,7 +95,7 @@ public partial class ShellWindow {
     private void RefreshTerminalSupport() {
         _terminalSupportRefreshQueued = false;
         var subject = BuildTerminalSupportSubject();
-        var outputs = ActiveTerminalOutputs;
+        var outputs = TerminalOutputs.Active;
         IReadOnlyList<TerminalCommandOutput> runs = subject is not null && outputs is not null ? outputs.ForTab(subject.TabId) : [];
         _terminalSupport.Update(subject, runs, run => outputs?.PreviousOf(run) is not null, DateTime.UtcNow);
         if (subject?.Mode == TerminalSupportMode.ClaudeCode)

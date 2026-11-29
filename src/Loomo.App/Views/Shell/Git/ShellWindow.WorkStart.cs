@@ -81,27 +81,11 @@ public partial class ShellWindow {
         ActivateTerminalTab(tab.Id);
         SaveActiveWorkspaceSnapshot();
 
-        if (!await WaitForFirstPromptAsync(tab, WorkStartPromptTimeout)) {
+        if (!await TerminalPrompt.WaitForFirstAsync(tab, WorkStartPromptTimeout)) {
             ToastService.Error("ターミナルの準備が間に合わなかったので、Claude Code は起動しませんでした。");
             return;
         }
         tab.View.SendTerminalInput(commandLine + "\r");
         FocusPane(PaneKind.Terminal);
-    }
-
-    /// <summary>シェル統合の最初のプロンプト（OSC 133;A）を待つ。シェル統合が無いシェルでは来ないので時間で諦める。</summary>
-    private static async Task<bool> WaitForFirstPromptAsync(TerminalTab tab, TimeSpan timeout) {
-        var ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        void OnActivity(object? sender, ShellCommandActivityEventArgs e) {
-            if (e.Phase == ShellCommandPhase.PromptStart)
-                ready.TrySetResult(true);
-        }
-        tab.View.ShellCommandActivity += OnActivity;
-        try {
-            var finished = await Task.WhenAny(ready.Task, Task.Delay(timeout));
-            return finished == ready.Task;
-        } finally {
-            tab.View.ShellCommandActivity -= OnActivity;
-        }
     }
 }

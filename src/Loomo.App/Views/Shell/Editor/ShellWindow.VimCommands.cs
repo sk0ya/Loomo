@@ -382,7 +382,7 @@ public partial class ShellWindow {
         SaveActiveWorkspaceSnapshot();
         if (command is null)
             return;
-        if (!await WaitForFirstPromptAsync(tab, VimTerminalPromptTimeout)) {
+        if (!await TerminalPrompt.WaitForFirstAsync(tab, VimTerminalPromptTimeout)) {
             ToastService.Error($"ターミナルの準備が間に合わなかったので、コマンドは送りませんでした: {command}");
             return;
         }

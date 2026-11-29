@@ -6,7 +6,7 @@ namespace sk0ya.Loomo.App.Views;
 /// ShellWindow: 部屋の窓口（<see cref="IRoomEditors"/>・<see cref="IRoomDiff"/>）の実装。機能のクラス（Loomo.App.Logic）は
 /// ShellWindow を知らず、ここを通してだけタブや Diff に触れる。中身は既存のメソッドへそのまま渡す。
 /// </summary>
-public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomWindow, IRoomPalette, IRoomStatus, IRoomTerminals, IRoomPanes, IRoomBrowser, IRoomEditorSupport {
+public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomWindow, IRoomPalette, IRoomStatus, IRoomTerminals, IRoomPanes, IRoomBrowser, IRoomEditorSupport, IRoomWorkspace {
     IReadOnlyList<EditorTab> IRoomEditors.Tabs => _editorTabs;
     EditorTab? IRoomEditors.ActiveTab => _activeEditorTab;
     EditorTab? IRoomEditors.FindTab(string path) => FindEditorTabByPath(path);
@@ -22,6 +22,7 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
     Task IRoomEditors.SaveAsync(EditorTab tab) => _editor.SaveFileAsync(tab.Control);
 
     void IRoomDiff.Show(DiffOpenTarget target, bool takeFocus) => ShowDiff(target, takeFocus);
+    void IRoomDiff.CompareFiles(FileCompareRequest request) => CompareFilesInDiff(request);
 
     void IRoomViewers.Emit(string name, JsonNode? data, string requiredApi) => EmitToViewers(name, data, requiredApi);
 
@@ -38,13 +39,29 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
     TerminalTab? IRoomTerminals.ActiveTab => _activeTerminalTab;
     void IRoomTerminals.NewTab() => OnTerminalNewTab(this, new RoutedEventArgs());
     void IRoomTerminals.Activate(Guid tabId) => ActivateTerminalTab(tabId);
+    TerminalTab IRoomTerminals.OpenAt(string directory, string? name) {
+        SetPaneVisible(PaneKind.Terminal, true);
+        var tab = CreateTerminalTab(directory, focusOnStart: true);
+        tab.CustomName = name;
+        _terminalTabs.Add(tab);
+        _vm.Tabs.AddTerminalTab(tab.Id, tab.View.HeaderTitle, false, tab.CustomName);
+        ActivateTerminalTab(tab.Id);
+        SaveActiveWorkspaceSnapshot();
+        return tab;
+    }
+    void IRoomTerminals.SetLocation(TerminalSetRequest request) => OnSetInTerminalRequested(this, request);
 
     void IRoomPanes.Focus(PaneKind kind) => FocusPane(kind);
     void IRoomPanes.EnsureVisible(PaneKind kind) => EnsurePaneVisibleOrSwapTopLeft(kind);
+    void IRoomPanes.Show(PaneKind kind) => SetPaneVisible(kind, true);
     Task<T> IRoomPanes.KeepFocusAsync<T>(Func<Task<T>> act) => WithoutStealingFocusAsync(act);
 
     Task IRoomBrowser.OpenUrlAsync(string url, string? title) => OpenUrlInBrowserAsync(url, title);
     Task IRoomBrowser.OpenInNewTabAsync(string url) => OpenUrlInNewBrowserTabAsync(url);
+
+    WorkspaceSnapshot? IRoomWorkspace.Active => _activeWorkspace;
+    WorkspaceTransitionGate IRoomWorkspace.Transition => _workspaceTransition;
+    void IRoomWorkspace.Save(bool immediate) => SaveActiveWorkspaceSnapshot(immediate);
 
     void IRoomEditorSupport.ShowFor(EditorTab tab) {
         if (!ReferenceEquals(_editorSupport.Source, tab) || !CanRenderEditorSupport())

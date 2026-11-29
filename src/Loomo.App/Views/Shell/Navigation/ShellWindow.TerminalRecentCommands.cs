@@ -29,7 +29,7 @@ public partial class ShellWindow {
                     break;
             }
         };
-        HookTerminalCommandOutputs(tab);
+        TerminalOutputs.Hook(tab);
     }
 
     private void RecordTerminalCommandRun(Guid tabId, RecentTerminalCommandRun run) {

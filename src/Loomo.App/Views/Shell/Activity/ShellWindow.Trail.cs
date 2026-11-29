@@ -277,10 +277,10 @@ public partial class ShellWindow {
     private void OnTrailBackToLatestFromPopup(object sender, RoutedEventArgs e) => _trailBar.BackToLatestFromPopup();
     private void OnTrailDaySummaryFromPopup(object sender, RoutedEventArgs e) {
         TrailDateTimePopup.IsOpen = false;
-        ShowTrailDaySummary();
+        Away.ShowTrailDay();
     }
-    private void OnTrailShowDaySummary(object sender, RoutedEventArgs e) => ShowTrailDaySummary();
-    private void OnTrailReshowAwaySummary(object sender, RoutedEventArgs e) => ReshowAwaySummary();
+    private void OnTrailShowDaySummary(object sender, RoutedEventArgs e) => Away.ShowTrailDay();
+    private void OnTrailReshowAwaySummary(object sender, RoutedEventArgs e) => Away.Reshow();
     private void OnTrailDateTimeClick(object sender, RoutedEventArgs e) => _trailBar.ToggleDateTimePopup();
     private void OnTrailCalendarSelected(object? sender, SelectionChangedEventArgs e) => _trailBar.SelectCalendarDate();
     private void OnTrailHourSelected(object sender, RoutedEventArgs e) {

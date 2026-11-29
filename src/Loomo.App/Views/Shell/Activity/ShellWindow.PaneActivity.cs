@@ -205,7 +205,7 @@ public partial class ShellWindow {
     }
     private void UpdatePaneActivityBadge(PaneKind kind) {
         if (kind == PaneKind.Terminal) {
-            RefreshWorktreeAgentMarks();
+            Worktrees.RefreshAgentMarks();
             RequestTerminalSupportRefresh();   // Claude の状態・前面のコマンドの変化はターミナルサポートにも効く（§39）
         }
         Running.RequestRefresh();   // Claude の状態・IDE の作業・AI の応答の変化は、動いているもの面にも効く（§24.54）

@@ -234,7 +234,7 @@ public partial class ShellWindow {
             return new LoomoRoomResult(true, $"Opened a new terminal tab in {start} (not brought to the front).");
         }
 
-        if (!await WaitForFirstPromptAsync(tab, ClaudeTerminalPromptTimeout)) {
+        if (!await TerminalPrompt.WaitForFirstAsync(tab, ClaudeTerminalPromptTimeout)) {
             ToastService.Error($"Claude が開いたターミナル「{label}」の準備が間に合わなかったので、コマンドは実行しませんでした");
             return new LoomoRoomResult(false,
                 $"A new terminal tab was opened in {start}, but its shell did not become ready in time, so the command was not run.");

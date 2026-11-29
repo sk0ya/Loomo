@@ -335,9 +335,9 @@ public partial class ShellWindow {
             Sc("problems.openAsExcerpts"), "problems.openAsExcerpts"));
         list.Add(new("ターミナル", "最近のコマンドを選び直す", OpenRecentTerminalCommands,
             Sc("terminal.recentCommands"), "terminal.recentCommands"));
-        list.Add(new("ターミナル", "コマンドの出力を前回と比較", OpenTerminalOutputComparisons,
+        list.Add(new("ターミナル", "コマンドの出力を前回と比較", TerminalOutputs.OpenComparisons,
             Sc("terminal.compareOutput"), "terminal.compareOutput"));
-        list.Add(new("ターミナル", "コマンドの出力をエディタで開く", OpenTerminalOutputs,
+        list.Add(new("ターミナル", "コマンドの出力をエディタで開く", TerminalOutputs.OpenOutputs,
             Sc("terminal.openOutput"), "terminal.openOutput"));
         list.Add(new("ターミナル", "閉じたターミナルの画面を読む", TerminalArchiveView.Open,
             Sc("terminal.openArchive"), "terminal.openArchive"));
@@ -379,8 +379,8 @@ public partial class ShellWindow {
         list.Add(new("軌跡", "いまの地点にしおりを付ける", () => BookmarkTrailEntry(_vm.Trail.CurrentEntry),
             Sc("trail.bookmark"), "trail.bookmark"));
         list.Add(new("軌跡", "しおり一覧", OpenTrailBookmarks, Sc("trail.bookmarks"), "trail.bookmarks"));
-        list.Add(new("軌跡", "この日のまとめ", ShowTrailDaySummary, Sc("trail.daySummary"), "trail.daySummary"));
-        list.Add(new("軌跡", "留守中のまとめをもう一度表示", ReshowAwaySummary, Sc("trail.reshowAway"), "trail.reshowAway"));
+        list.Add(new("軌跡", "この日のまとめ", Away.ShowTrailDay, Sc("trail.daySummary"), "trail.daySummary"));
+        list.Add(new("軌跡", "留守中のまとめをもう一度表示", Away.Reshow, Sc("trail.reshowAway"), "trail.reshowAway"));
         list.Add(new("Claude Code", "Loomo の道具（MCP）を Claude Code に登録するコマンドをコピー", CopyLoomoMcpRegistrationCommand));
         // 生えるViewer（§44.2）：置いてあるViewerを開く・生やす頼みごとの下書き。
         list.Add(new("Viewer", "Viewerを生やす頼みごとの下書きをコピー", CopyViewerGrowPrompt));
