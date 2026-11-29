@@ -356,7 +356,7 @@ public partial class ShellWindow {
         list.Add(new("NuGet", "NuGet パッケージを管理…", () => OpenNuGetPackageManager(), Sc("nuget.manage"), "nuget.manage"));
         list.Add(new("Claude Code", "動いている Claude Code の一覧（承認待ち・入力待ちを先に）", ClaudeAgents.Open, Sc("claude.agents"), "claude.agents"));
         list.Add(new("Claude Code", "Claude Code のセッションを再開…", ClaudeHooks.OpenSessions, Sc("claude.resumeSession"), "claude.resumeSession"));
-        list.Add(new("Claude Code", "Claude の変更を Diff で見る…（この会話で触った場所を選ぶ）", OpenClaudeChangesPalette,
+        list.Add(new("Claude Code", "Claude の変更を Diff で見る…（この会話で触った場所を選ぶ）", ClaudeChanges.OpenPalette,
             Sc("claude.showChanges"), "claude.showChanges"));
         list.Add(new("Claude Code", "Claude Code のフックを設定（承認待ち・セッションを Loomo へ知らせる）", ClaudeHooks.Install,
             Sc("claude.installHooks"), "claude.installHooks"));

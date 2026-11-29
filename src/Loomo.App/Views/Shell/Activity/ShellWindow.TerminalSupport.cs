@@ -63,7 +63,7 @@ public partial class ShellWindow {
         };
         _terminalSupport.PinnedRecordClosed += (_, _) => RequestTerminalSupportRefresh();
         // ターンの右クリック →「この頼みごとの差分を開く」（§43.6 A3）。
-        _terminalSupport.RequestDiffRequested += (_, turn) => OpenClaudeTurnDiff(turn.SessionId, turn.PromptLine);
+        _terminalSupport.RequestDiffRequested += (_, turn) => Provenance.OpenTurnDiff(turn.SessionId, turn.PromptLine);
         _terminalSupport.CommandInsertRequested += (_, command) => SendRecentCommandToTerminal(command);
         _terminalSupport.GoToTerminalRequested += (_, _) => {
             if (_activeTerminalTab is { } tab)

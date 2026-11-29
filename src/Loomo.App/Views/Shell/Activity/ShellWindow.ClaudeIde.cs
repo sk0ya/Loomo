@@ -14,7 +14,7 @@ public partial class ShellWindow {
         => _claudeIdeIntegration ??= new ClaudeIdeIntegration(_vm, _settings, _workspace, this, this, Dispatcher);
 
     private void StartClaudeIde() {
-        _vm.ClaudeChanges.ShowRequested += ShowClaudeChangesPlace;
+        _vm.ClaudeChanges.ShowRequested += ClaudeChanges.ShowPlace;
         ClaudeIde.Start();
     }
 

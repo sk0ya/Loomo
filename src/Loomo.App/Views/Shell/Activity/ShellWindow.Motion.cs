@@ -9,5 +9,5 @@ public partial class ShellWindow {
     /// <summary>動きの記録は ClaudeStop・MCP からも初期化の前に引かれるので、最初に触れたときに作る（時刻の見回りは Start から）。</summary>
     private MotionAndOrders MotionOrders => _motionOrders ??= new MotionAndOrders(
         _workspace, _paneActivity, _claudeNotes, this, this, this, this, () => ClaudeProvenance,
-        (session, promptLine, usageKey) => OpenClaudeTurnDiff(session, promptLine, usageKey), Dispatcher);
+        (session, promptLine, usageKey) => Provenance.OpenTurnDiff(session, promptLine, usageKey), Dispatcher);
 }

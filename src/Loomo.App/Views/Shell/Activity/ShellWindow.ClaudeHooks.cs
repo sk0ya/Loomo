@@ -12,7 +12,7 @@ public partial class ShellWindow {
     /// <summary>パイプ名を先に決める（ターミナルの環境変数に入る）。</summary>
     private void StartClaudeHooks() {
         ClaudeHooks.SessionStarted += _ => RequestTerminalSupportRefresh();
-        ClaudeHooks.Stopped += (tabId, hookEvent) => _ = PostClaudeChangesNoticeAsync(tabId, hookEvent);
+        ClaudeHooks.Stopped += (tabId, hookEvent) => _ = ClaudeChanges.PostNoticeAsync(tabId, hookEvent);
         ClaudeHooks.PermissionRequested += tabId => {
             if (_paneActivity.TerminalAgentNeedsApproval(tabId, IsTerminalPaneWatched()))
                 UpdatePaneActivityBadge(PaneKind.Terminal);

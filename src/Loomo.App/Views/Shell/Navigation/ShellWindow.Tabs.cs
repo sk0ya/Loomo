@@ -115,7 +115,7 @@ public partial class ShellWindow {
         ForgetTerminalRecentCommands(id);
         TerminalStatus.Forget(id);
         _vm.ClaudeChanges.Dismiss(id);
-        _claudeWorkTranscripts.Remove(id);
+        ClaudeChanges.Forget(id);
         _terminalShells.TryRemove(id, out _);
         PaneTabTransferCoordinator.CompleteRemoval(
             _terminalTabs, t => t.Id, _terminalViews, index, wasActive,

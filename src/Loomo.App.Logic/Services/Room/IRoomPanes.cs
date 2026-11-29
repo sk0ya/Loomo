@@ -8,4 +8,8 @@ internal interface IRoomPanes
 
     /// <summary>そのペインを見えるようにする（隠れていれば左上と入れ替えて出す）。焦点は動かさない。</summary>
     void EnsureVisible(PaneKind kind);
+
+    /// <summary><paramref name="act"/> の間にキーボードの焦点が別のペインへ移ったら、元のペインへ戻す
+    /// （Claude が部屋に物を置くとき、人の手元から焦点を取らない・§43.6 D）。</summary>
+    Task<T> KeepFocusAsync<T>(Func<Task<T>> act);
 }

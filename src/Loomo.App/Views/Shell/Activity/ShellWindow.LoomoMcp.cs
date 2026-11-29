@@ -90,7 +90,7 @@ public partial class ShellWindow {
         private Task<T> OnUi<T>(Func<Task<T>> run) => window.Dispatcher.InvokeAsync(run).Task.Unwrap();
 
         public Task<LoomoRoomResult> ShowFileAsync(string path, int line) => OnUi(async () => {
-            if (window.ResolveWorkspaceFile(path) is not { } full)
+            if (WorkspaceLookup.File(window._workspace, path) is not { } full)
                 return new LoomoRoomResult(false, "That file is not in the user's workspace (or does not exist).");
             await window.WithoutStealingFocusAsync(async () => {
                 await window.OpenPathInEditorAsync(full, line, 1);
@@ -180,7 +180,7 @@ public partial class ShellWindow {
         public Task<LoomoRoomResult> BrowserErrorsAsync() => window.Dispatcher.InvokeAsync(window.DescribeBrowserErrors).Task;
 
         public Task<LoomoRoomResult> ShowDiffAsync(LoomoCaller? caller, LoomoDiffRequest request)
-            => OnUi(() => window.ShowDiffFromClaudeAsync(caller, request));
+            => OnUi(() => window.ClaudeChanges.ShowDiffFromClaudeAsync(caller, request));
 
         public Task<LoomoRoomResult> OpenTerminalAsync(string? directory, string? command, string? name)
             => OnUi(() => window.OpenTerminalFromClaudeAsync(directory, command, name));
@@ -189,7 +189,7 @@ public partial class ShellWindow {
             var origin = await Task.Run(() => window.ClaudeProvenance.LatestRequest());
             if (origin is null)
                 return new LoomoRoomResult(false, "No recent request that changed files was found in this workspace.");
-            var files = await window.WithoutStealingFocusAsync(() => window.ShowClaudeRequestDiffAsync(origin, takeFocus: false));
+            var files = await window.WithoutStealingFocusAsync(() => window.Provenance.ShowRequestDiffAsync(origin, takeFocus: false));
             if (files == 0)
                 return new LoomoRoomResult(false, "The changes of the latest request could not be read from the session record.");
             ToastService.Info($"Claude が頼みごとの差分（{files} ファイル）を Diff に出しました");
@@ -207,7 +207,7 @@ public partial class ShellWindow {
     /// ペインが出ていなければ、並べ替えずに断る（配置を変えない・置き場が見た目の木に無くシェルが起きない）。</para>
     /// </summary>
     private async Task<LoomoRoomResult> OpenTerminalFromClaudeAsync(string? directory, string? command, string? name) {
-        if (ResolveWorkspaceFolder(directory) is not { } start)
+        if (WorkspaceLookup.Folder(_workspace, directory) is not { } start)
             return new LoomoRoomResult(false, directory is null
                 ? "This workspace has no folder to start a terminal in."
                 : "That folder is not in the user's workspace (or does not exist).");
@@ -244,31 +244,5 @@ public partial class ShellWindow {
         ToastService.Info($"Claude がターミナルに「{label}」を開いて実行しました: {command}");
         return new LoomoRoomResult(true,
             $"Opened a new terminal tab in {start} and ran: {command} (not brought to the front; its output does not come back to you).");
-    }
-
-    /// <summary>ワークスペースの中の、いまあるフォルダーへ解く。null ならプライマリ。相対パスは各フォルダーから探す。外・無いものは null。</summary>
-    private string? ResolveWorkspaceFolder(string? path) {
-        if (path is null)
-            return _workspace.PrimaryFolder is { } primary && Directory.Exists(primary) ? primary : null;
-        try {
-            var candidates = Path.IsPathRooted(path)
-                ? [Path.GetFullPath(path)]
-                : _workspace.Folders.Select(folder => Path.GetFullPath(Path.Combine(folder, path)));
-            return candidates.FirstOrDefault(full => _workspace.Contains(full) && Directory.Exists(full));
-        } catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) {
-            return null;
-        }
-    }
-
-    /// <summary>ワークスペースの中の、いまあるファイルへ解く。相対パスは各フォルダーから探す。外・無いものは null。</summary>
-    private string? ResolveWorkspaceFile(string path) {
-        try {
-            var candidates = Path.IsPathRooted(path)
-                ? [Path.GetFullPath(path)]
-                : _workspace.Folders.Select(folder => Path.GetFullPath(Path.Combine(folder, path)));
-            return candidates.FirstOrDefault(full => _workspace.Contains(full) && File.Exists(full));
-        } catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) {
-            return null;
-        }
     }
 }

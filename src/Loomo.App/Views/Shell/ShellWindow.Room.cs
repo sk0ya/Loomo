@@ -41,6 +41,7 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
 
     void IRoomPanes.Focus(PaneKind kind) => FocusPane(kind);
     void IRoomPanes.EnsureVisible(PaneKind kind) => EnsurePaneVisibleOrSwapTopLeft(kind);
+    Task<T> IRoomPanes.KeepFocusAsync<T>(Func<Task<T>> act) => WithoutStealingFocusAsync(act);
 
     Task IRoomBrowser.OpenUrlAsync(string url, string? title) => OpenUrlInBrowserAsync(url, title);
     Task IRoomBrowser.OpenInNewTabAsync(string url) => OpenUrlInNewBrowserTabAsync(url);

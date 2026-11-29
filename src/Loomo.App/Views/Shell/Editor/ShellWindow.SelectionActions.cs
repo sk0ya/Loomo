@@ -220,7 +220,7 @@ public partial class ShellWindow {
     }
     private void AddBlameCommitMenuItems(ContextMenu menu, VimEditorControl control, Editor.Controls.Git.EditorBlameLine blame) {
         if (sk0ya.Loomo.Services.ClaudeBlame.IsClaude(blame)) {
-            AddClaudeBlameMenuItems(menu, control, blame);
+            Provenance.AddBlameMenuItems(menu, control, blame);
             return;
         }
         SelectionActionMenuBuilder.AddBlameCommitMenuItems(
@@ -235,7 +235,7 @@ public partial class ShellWindow {
         ClaudeProvenance.ForCommitLine(control.FilePath, blame.CommitHash, blame.OriginalLine) is { } write
             ? more => {
                 more.Items.Add(new Separator());
-                AddClaudeRequestMenuItems(more, write, withShow: true);
+                Provenance.AddRequestMenuItems(more, write, withShow: true);
             }
             : null);
     }
@@ -257,7 +257,7 @@ public partial class ShellWindow {
     }
     private void ShowBlameCommitDiff(VimEditorControl control, Editor.Controls.Git.EditorBlameLine blame) {
         if (sk0ya.Loomo.Services.ClaudeBlame.IsClaude(blame)) {
-            ShowClaudeBlameRequest(blame);
+            Provenance.ShowBlameRequest(blame);
             return;
         }
         if (blame.CommitHash is not { Length: > 0 } hash) return;
