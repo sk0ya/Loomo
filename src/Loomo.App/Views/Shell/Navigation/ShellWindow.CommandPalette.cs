@@ -341,7 +341,7 @@ public partial class ShellWindow {
             Sc("terminal.openOutput"), "terminal.openOutput"));
         list.Add(new("ターミナル", "閉じたターミナルの画面を読む", TerminalArchiveView.Open,
             Sc("terminal.openArchive"), "terminal.openArchive"));
-        list.Add(new("タスク", "タスクを実行…", OpenWorkspaceTasks, Sc("tasks.run"), "tasks.run"));
+        list.Add(new("タスク", "タスクを実行…", Tasks.Open, Sc("tasks.run"), "tasks.run"));
         // ローカル履歴と NuGet（§36）。
         list.Add(new("ローカル履歴", "ローカル履歴を表示（版 ↔ いまの差分）", LocalHistory.ShowHistory, Sc("localHistory.show"), "localHistory.show"));
         list.Add(new("ローカル履歴", "ローカル履歴から戻す…", LocalHistory.RestoreFromHistory, Sc("localHistory.restore"), "localHistory.restore"));
@@ -372,10 +372,10 @@ public partial class ShellWindow {
             Sc("pane.focus.previous"), "pane.focus.previous"));
         list.Add(new("文字コード", "文字コードを調べる（BOM・改行・見えない文字・文字化け）", InspectActiveFileEncoding,
             Sc("editor.inspectEncoding"), "editor.inspectEncoding"));
-        list.Add(new("タスク", "既定のビルドタスクを実行", RunDefaultBuildTask,
+        list.Add(new("タスク", "既定のビルドタスクを実行", Tasks.RunDefaultBuild,
             Sc("tasks.runDefaultBuild"), "tasks.runDefaultBuild"));
-        if (_taskRunner?.ActiveWatch is { } watch)
-            list.Add(new("タスク", $"watch タスク「{watch.Label}」の追跡をやめる", StopWatchingTask));
+        if (_tasks?.ActiveWatch is { } watch)
+            list.Add(new("タスク", $"watch タスク「{watch.Label}」の追跡をやめる", Tasks.StopWatching));
         list.Add(new("軌跡", "いまの地点にしおりを付ける", () => BookmarkTrailEntry(_vm.Trail.CurrentEntry),
             Sc("trail.bookmark"), "trail.bookmark"));
         list.Add(new("軌跡", "しおり一覧", OpenTrailBookmarks, Sc("trail.bookmarks"), "trail.bookmarks"));

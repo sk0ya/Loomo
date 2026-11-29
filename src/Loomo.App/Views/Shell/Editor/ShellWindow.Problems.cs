@@ -70,9 +70,7 @@ public partial class ShellWindow
             _vm.TsIde.Problems.ClearLspDiagnostics();
             // タスクの結果（§31.17）は前のワークスペースのファイルを指しているので捨てる。走り続けている watch の
             // 出力も前のワークスペースのものなので、追うのをやめる（コマンドそのものは人間の端末に残す）。
-            _taskRunner?.StopWatching();
-            _vm.Debug.Problems.ClearTaskProblems();
-            _vm.TsIde.Problems.ClearTaskProblems();
+            Tasks.ForgetWorkspace();
             // 開いたままのエディタぶんも一度消して、今のスナップショットから出し直す。
             // 消すだけだと、ワークスペースを切り替えても開き続けている文書の問題が空欄になる。
             _vm.Debug.Problems.ClearAllEditorDiagnostics();
