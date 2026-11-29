@@ -15,7 +15,7 @@ namespace sk0ya.Loomo.App.Views;
 /// TextBlock にバインドすると、その Inlines を組み直す。一致判定は <see cref="PaletteFilter"/> と揃え、
 /// 部分一致（連続）を優先し、無ければ飛び石一致（順番どおりに全文字を拾えたときだけ）で印を付ける。
 /// </summary>
-internal static class PaletteHighlight
+public static class PaletteHighlight
 {
     public static readonly DependencyProperty TextProperty = DependencyProperty.RegisterAttached(
         "Text", typeof(string), typeof(PaletteHighlight), new PropertyMetadata(null, OnChanged));
@@ -69,7 +69,7 @@ internal static class PaletteHighlight
 /// 一覧見出し用の <see cref="PaletteHighlight"/> と分けてあるのは、飛び石一致の印が本文の長い行に
 /// 散らばると「どこが当たったのか」が読めなくなるため（本文はリテラル一致のみ・全出現を塗る）。
 /// </summary>
-internal static class PaletteMatchHighlight
+public static class PaletteMatchHighlight
 {
     public static readonly DependencyProperty TextProperty = DependencyProperty.RegisterAttached(
         "Text", typeof(string), typeof(PaletteMatchHighlight), new PropertyMetadata(null, OnChanged));

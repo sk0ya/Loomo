@@ -2,6 +2,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="clr-namespace:sk0ya.Loomo.App.Views"
+    xmlns:logic="clr-namespace:sk0ya.Loomo.App.Views;assembly=sk0ya.Loomo.App.Logic"
     Background="{DynamicResource Panel}" Focusable="True">
 
     <UserControl.Resources>
@@ -57,7 +58,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="ListViewItem">
                         <Border x:Name="b" Background="Transparent" Padding="{TemplateBinding Padding}">
-                            <local:ColumnGapGridViewRowPresenter Content="{TemplateBinding Content}"
+                            <logic:ColumnGapGridViewRowPresenter Content="{TemplateBinding Content}"
                                                                  Columns="{TemplateBinding GridView.ColumnCollection}" />
                         </Border>
                         <ControlTemplate.Triggers>
@@ -990,7 +991,7 @@
                                                         </Style>
                                                     </TextBlock.Style>
                                                 </TextBlock>
-                                                <local:CommitGraphCell DockPanel.Dock="Left" Margin="0,0,4,0" />
+                                                <logic:CommitGraphCell DockPanel.Dock="Left" Margin="0,0,4,0" />
                                                 <!-- 参照が多い行で件名を押し出さないよう上限を置き、はみ出しは切る
                                                      （読みたいのは件名の方）。左の余白は各バッジが持つので、
                                                      参照が0件の行には隙間が出ない。 -->

@@ -7,7 +7,7 @@ Loomo（ルーモ, Loom × Room）is a Windows-only C# / WPF desktop app: a **ro
 `WorkspaceStateStore.cs`) are tiled or docked, detached into windows and restored down to caret and scroll; the
 軌跡 rail (§27) records the **human's** navigation. AI work happens in Claude Code inside the terminal (§38); the
 in-app AI pane (local inference agent) was removed on 2026-11-14 — `PaneKind.Ai`/`Trace` stay only because the enum
-is persisted numerically. Judge changes by the room chapters (§24 / §26 / §27). A large App layer is by design.
+is persisted numerically. Judge changes by the room chapters (§24 / §26 / §27). A large App layer (`Loomo.App` + `Loomo.App.Logic`) is by design.
 
 - Solution `sk0ya.Loomo.sln`; namespaces/assemblies are `sk0ya.Loomo.*`, project folders drop the prefix.
 - Design doc: `docs/設計/` (Japanese). Start at `docs/設計/README.md` (index + §→file map); §N references
@@ -52,8 +52,18 @@ script. Report what was verified and what the human still needs to look at; "未
 
 ## Architecture
 
-One-way dependency **App → Services → Core**. `Loomo.Core` has no WPF: models and service interfaces. Adapters
+One-way dependency **App → App.Logic → Services → Core**. `Loomo.Core` has no WPF: models and service interfaces. Adapters
 live in `Loomo.Services` (sk0ya controls, filesystem, LSP, Git).
+
+The App layer is two projects with the **same namespaces** (`sk0ya.Loomo.App.*`): `Loomo.App` holds only XAML, its
+code-behind and what depends on them (ShellWindow partials, a few ViewModels); everything else (services, most
+ViewModels, XAML-less controls) is in `Loomo.App.Logic`, which cannot see `Loomo.App`. Reason: WPF compiles a project
+whose XAML references its own types twice (a `*_wpftmp` temporary assembly, then the real one), so code kept out of
+`Loomo.App` compiles once. Put new non-XAML code in `Loomo.App.Logic`; move it to `Loomo.App` only if it must touch a
+view type. XAML in `Loomo.App` reaches Logic types via `clr-namespace:…;assembly=sk0ya.Loomo.App.Logic` (a namespace
+in both projects gets a second `logic:` prefix); such types and `x:Static` members must be **public**, since BAML can't
+resolve another assembly's internals. `UseReferenceAssembliesForMarkupCompile` in `Loomo.App.csproj` hands the markup
+compiler reference assemblies so a body-only edit in Logic doesn't recompile every XAML.
 DI is wired in `src/Loomo.App/App.xaml.cs`; concrete services are registered as concrete **and** interface so one
 instance backs both. UI is MVVM (CommunityToolkit.Mvvm), panes talk via `WeakReferenceMessenger`.
 

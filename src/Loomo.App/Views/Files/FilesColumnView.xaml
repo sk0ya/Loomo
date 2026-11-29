@@ -2,9 +2,9 @@
     x:Name="Root"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:vm="clr-namespace:sk0ya.Loomo.App.ViewModels"
+    xmlns:vm="clr-namespace:sk0ya.Loomo.App.ViewModels;assembly=sk0ya.Loomo.App.Logic"
     xmlns:local="clr-namespace:sk0ya.Loomo.App.Views"
-    xmlns:svc="clr-namespace:sk0ya.Loomo.App.Services"
+    xmlns:svc="clr-namespace:sk0ya.Loomo.App.Services;assembly=sk0ya.Loomo.App.Logic"
     Background="{DynamicResource Panel}">
 
     <UserControl.Resources>
