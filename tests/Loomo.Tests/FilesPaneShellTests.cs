@@ -14,6 +14,10 @@ namespace sk0ya.Loomo.Tests;
 /// 実体はツリーと同じ DI インスタンスであること（クイックアクセスの状態が2つに割れないこと）も含む。</summary>
 public sealed class FilesPaneShellTests : IDisposable
 {
+    /// <summary>作った ViewModel（フォルダーを見張っている）。一時フォルダーを消す前に捨てる——残すと消した後に監視が発火し、
+    /// 共有の UI スレッドで別スレッドの一覧を書き換えてテストホストごと落とす。</summary>
+    private readonly List<IDisposable> _created = new();
+
     private readonly string _base;
     private readonly string _root;
     private readonly FakeWorkspaceService _workspace = new();
@@ -40,6 +44,7 @@ public sealed class FilesPaneShellTests : IDisposable
 
     public void Dispose()
     {
+        foreach (var created in _created) created.Dispose();
         try { Directory.Delete(_base, recursive: true); } catch { /* 一時フォルダの削除失敗は無視 */ }
     }
 
@@ -50,6 +55,7 @@ public sealed class FilesPaneShellTests : IDisposable
             FolderTreeCommandHandler.Unconfined(_workspace, _history),
             _tree, new FakeFilePlacesProvider(), _tree);
         column.Restore(snapshot: null, fallbackFolder: _root);
+        _created.Add(column);
         return column;
     }
 

@@ -13,6 +13,10 @@ namespace sk0ya.Loomo.Tests;
 /// 「いま見ている場所」であって、部屋の作り直しではない——ここではその区別を見る。</para></summary>
 public sealed class FilesAddressBarTests : IDisposable
 {
+    /// <summary>作った ViewModel（フォルダーを見張っている）。一時フォルダーを消す前に捨てる——残すと消した後に監視が発火し、
+    /// 共有の UI スレッドで別スレッドの一覧を書き換えてテストホストごと落とす。</summary>
+    private readonly List<IDisposable> _created = new();
+
     private readonly string _base;
     private readonly string _root;
     private readonly string _child;
@@ -33,6 +37,7 @@ public sealed class FilesAddressBarTests : IDisposable
 
     public void Dispose()
     {
+        foreach (var created in _created) created.Dispose();
         try { Directory.Delete(_base, recursive: true); } catch { /* 一時フォルダの削除失敗は無視 */ }
     }
 
@@ -45,6 +50,7 @@ public sealed class FilesAddressBarTests : IDisposable
             FolderTreeCommandHandler.Unconfined(_workspace, new FileOperationHistory()),
             tree, new FakeFilePlacesProvider());
         column.Restore(snapshot: null, fallbackFolder: _root);
+        _created.Add(column);
         return column;
     }
 

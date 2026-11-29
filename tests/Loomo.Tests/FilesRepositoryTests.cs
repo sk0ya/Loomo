@@ -11,6 +11,10 @@ namespace sk0ya.Loomo.Tests;
 /// <summary>ファイル一覧のリポジトリの見せ方（§40.8.2）と、.gitignore の書き先（§40.8.1）。</summary>
 public sealed class FilesRepositoryTests : IDisposable
 {
+    /// <summary>作った ViewModel（フォルダーを見張っている）。一時フォルダーを消す前に捨てる——残すと消した後に監視が発火し、
+    /// 共有の UI スレッドで別スレッドの一覧を書き換えてテストホストごと落とす。</summary>
+    private readonly List<IDisposable> _created = new();
+
     private readonly string _root = Path.Combine(Path.GetTempPath(), "loomo-files-repo", Guid.NewGuid().ToString("N"));
     private readonly string _work;
     private readonly string _api;
@@ -40,6 +44,7 @@ public sealed class FilesRepositoryTests : IDisposable
 
     public void Dispose()
     {
+        foreach (var created in _created) created.Dispose();
         _status.Dispose();
         try { Directory.Delete(_root, recursive: true); } catch { }
     }
@@ -119,6 +124,7 @@ public sealed class FilesRepositoryTests : IDisposable
         var pane = new FilesPaneViewModel(_workspace, FolderTreeCommandHandler.Unconfined(_workspace, new FileOperationHistory()),
             _tree, new FakeFilePlacesProvider(), null, null, null, _status, _chips);
         pane.Restore(snapshot: null, fallbackFolder: _work);
+        _created.Add(pane);
 
         pane.ColumnCount = 4;
 

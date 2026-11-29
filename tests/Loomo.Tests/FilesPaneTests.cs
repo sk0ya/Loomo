@@ -13,6 +13,10 @@ namespace sk0ya.Loomo.Tests;
 /// </summary>
 public sealed class FilesPaneTests : IDisposable
 {
+    /// <summary>作った ViewModel（フォルダーを見張っている）。一時フォルダーを消す前に捨てる——残すと消した後に監視が発火し、
+    /// 共有の UI スレッドで別スレッドの一覧を書き換えてテストホストごと落とす。</summary>
+    private readonly List<IDisposable> _created = new();
+
     // ワークスペースは _base の中に置く（「上へ」でワークスペースの外へ出る先を、
     // %TEMP% 直下のような賑やかな場所にしないため）。
     private readonly string _base;
@@ -46,6 +50,7 @@ public sealed class FilesPaneTests : IDisposable
 
     public void Dispose()
     {
+        foreach (var created in _created) created.Dispose();
         try { Directory.Delete(_base, recursive: true); } catch { /* 一時フォルダの削除失敗は無視 */ }
     }
 
@@ -60,6 +65,7 @@ public sealed class FilesPaneTests : IDisposable
         var column = new FilesColumnViewModel(
             _workspace, FolderTreeCommandHandler.Unconfined(_workspace, new FileOperationHistory()), _tree, new FakeFilePlacesProvider());
         column.Restore(snapshot: null, fallbackFolder: _root);
+        _created.Add(column);
         return column;
     }
 
@@ -68,6 +74,7 @@ public sealed class FilesPaneTests : IDisposable
         var pane = new FilesPaneViewModel(
             _workspace, FolderTreeCommandHandler.Unconfined(_workspace, new FileOperationHistory()), _tree, new FakeFilePlacesProvider());
         pane.Restore(snapshot: null, fallbackFolder: _root);
+        _created.Add(pane);
         return pane;
     }
 
@@ -316,6 +323,7 @@ public sealed class FilesPaneTests : IDisposable
         Assert.Equal(new[] { "クイックアクセス" }, snapshot.CollapsedPlaceGroups);
         var restored = CreateColumn();
         restored.Restore(snapshot, _root);
+        _created.Add(restored);
         restored.LoadPlaces();
         Assert.False(restored.Places.Single(group => group.Name == "クイックアクセス").IsExpanded);
     }
@@ -524,6 +532,7 @@ public sealed class FilesPaneTests : IDisposable
         var restored = new FilesPaneViewModel(
             _workspace, FolderTreeCommandHandler.Unconfined(_workspace, new FileOperationHistory()), _tree, new FakeFilePlacesProvider());
         restored.Restore(snapshot, _root);
+        _created.Add(restored);
 
         Assert.Equal(2, restored.ColumnCount);
         Assert.Equal(_sub, restored.Columns[0].CurrentFolder);
@@ -562,6 +571,7 @@ public sealed class FilesPaneTests : IDisposable
 
         var restored = CreateColumn();
         restored.Restore(snapshot, _root);
+        _created.Add(restored);
 
         Assert.Equal(FilesDisplayMode.MediumIcons, snapshot.DisplayMode);
         Assert.Equal(FilesDisplayMode.MediumIcons, restored.DisplayMode);
@@ -601,6 +611,7 @@ public sealed class FilesPaneTests : IDisposable
         var snapshot = sut.Capture();
         var restored = CreateColumn();
         restored.Restore(snapshot, _root);
+        _created.Add(restored);
 
         Assert.Equal(sut.ColumnSettings.Select(setting => setting.Key),
             restored.ColumnSettings.Select(setting => setting.Key));
@@ -925,6 +936,7 @@ public sealed class FilesPaneTests : IDisposable
 
         var restored = CreateColumn();
         restored.Restore(snapshot, _root);
+        _created.Add(restored);
         Assert.Equal(FilesGroupBy.Size, restored.GroupBy);
         Assert.NotEmpty(restored.EntriesView.Groups!);
 
