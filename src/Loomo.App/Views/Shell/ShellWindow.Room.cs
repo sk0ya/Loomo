@@ -26,6 +26,8 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
 
     void IRoomViewers.Emit(string name, JsonNode? data, string requiredApi) => EmitToViewers(name, data, requiredApi);
     Task<ViewerTabHost?> IRoomViewers.ShowAsync(string id) => PaneContent<ViewerPaneView>(ViewerPaneHost).ShowViewerAsync(id);
+    void IRoomViewers.Open(string id) => OpenViewer(id);
+    void IRoomViewers.ShowOpenCard() => ShowViewerOpenCard();
 
     Window IRoomWindow.Window => this;
     bool IRoomWindow.IsActive => IsActive;

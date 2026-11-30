@@ -13,7 +13,7 @@ public partial class ShellWindow {
     private LoomoMcpFeature LoomoMcp => _loomoMcp ??= CreateLoomoMcp();
 
     private LoomoMcpFeature CreateLoomoMcp() {
-        var feature = new LoomoMcpFeature(_settings, _workspace, _vm, _claudeNotes, _viewerStore,
+        var feature = new LoomoMcpFeature(_settings, _workspace, _vm, _claudeNotes, Viewers.Store,
             () => sk0ya.Loomo.Services.Motion.MotionGuide.Text(MotionOrders.Motion.Store, _workspace.PrimaryFolder),
             () => _paneActivity.AgentTabs()
                 .Select(agent => _paneActivity.AgentSessionOf(agent.TabId)?.SessionId)

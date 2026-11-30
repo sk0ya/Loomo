@@ -383,8 +383,8 @@ public partial class ShellWindow {
         list.Add(new("軌跡", "留守中のまとめをもう一度表示", Away.Reshow, Sc("trail.reshowAway"), "trail.reshowAway"));
         list.Add(new("Claude Code", "Loomo の道具（MCP）を Claude Code に登録するコマンドをコピー", LoomoMcp.CopyRegistrationCommand));
         // 生えるViewer（§44.2）：置いてあるViewerを開く・生やす頼みごとの下書き。
-        list.Add(new("Viewer", "Viewerを生やす頼みごとの下書きをコピー", CopyViewerGrowPrompt));
-        foreach (var (title, open) in ViewerPaletteEntries())
+        list.Add(new("Viewer", "Viewerを生やす頼みごとの下書きをコピー", Viewers.CopyGrowPrompt));
+        foreach (var (title, open) in Viewers.PaletteEntries())
             list.Add(new("Viewer", title, open));
         // 動きで読む（§44.3）・言いつけ（§44.4）。
         list.Add(new("動き", "動きを開く（変更を、行ではなく前と後の動きで読む）", () => OpenViewer("motion")));

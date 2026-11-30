@@ -10,4 +10,10 @@ internal interface IRoomViewers
 
     /// <summary>Viewer のペインにその Viewer を出す（ペインを作っていなければ作る）。読めなければ null。</summary>
     Task<ViewerTabHost?> ShowAsync(string id);
+
+    /// <summary>人がその Viewer を開く（パレット・キー）。ペインを出して前へ。</summary>
+    void Open(string id);
+
+    /// <summary>「パスを指定して開く」のカードを出す（ペインを出して前へ）。</summary>
+    void ShowOpenCard();
 }
