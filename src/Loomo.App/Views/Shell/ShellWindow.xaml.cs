@@ -434,10 +434,10 @@ public partial class ShellWindow : Window {
                 string.Equals(t.PeekFilePath, fullPath, StringComparison.OrdinalIgnoreCase));
             tab?.Control.ExecuteCommand("Gblame");
         };
-        vm.FolderTree.GitHistoryRequested += async (_, fullPath) => await ShowGitHistoryAsync(fullPath);
+        vm.FolderTree.GitHistoryRequested += async (_, fullPath) => await SelectionActions.ShowGitHistoryAsync(fullPath);
         // リポジトリの印（§40.7）から頼まれた、画面の切替が要る操作。
         if (repositoryActions is not null) repositoryActions.Requested += OnRepositoryActionRequested;
-        vm.FolderTree.CompareRequested += (_, request) => CompareFilesInDiff(request);
+        vm.FolderTree.CompareRequested += (_, request) => SelectionActions.CompareFilesInDiff(request);
         vm.FolderTree.RootStateChanged += (_, _) => SaveActiveWorkspaceSnapshot();
         // ファイル一覧ペイン。素材の行き先（エディタ・ターミナル・Diff・検索・ブラウザ）と
         // タブ追従はツリーと同じ受け口へ流す——どちらから操作しても結果が同じであるべきなので。
@@ -447,7 +447,7 @@ public partial class ShellWindow : Window {
         vm.Files.EntryRenamed += (_, e) => OnFolderTreeEntryRenamed(e);
         vm.Files.EntryDeleted += (_, path) => OnFolderTreeEntryDeleted(path);
         vm.Files.SetInTerminalRequested += OnSetInTerminalRequested;
-        vm.Files.CompareRequested += (_, request) => CompareFilesInDiff(request);
+        vm.Files.CompareRequested += (_, request) => SelectionActions.CompareFilesInDiff(request);
         vm.Files.SearchInFolderRequested += (_, path) => {
             vm.SearchPanel.SetSearchRoot(path);
             EnsurePaneVisibleOrSwapTopLeft(PaneKind.Search);

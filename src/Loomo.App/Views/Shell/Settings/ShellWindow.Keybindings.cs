@@ -62,7 +62,7 @@ public partial class ShellWindow {
             ["claude.sendLocation"] = () => ClaudeInput.SendLocationOf(_activeEditorTab?.Control),
             ["claude.browserScreen"] = () => { _ = BrowserScreen.HandBrowserScreenToClaudeAsync(); },
             ["claude.agents"] = ClaudeAgents.Open, ["github.pullRequests"] = GitHub.OpenPullRequests, ["github.issues"] = GitHub.OpenIssues, ["azure.pullRequests"] = AzurePullRequests.OpenPullRequests, ["claude.resumeSession"] = ClaudeHooks.OpenSessions, ["claude.installHooks"] = ClaudeHooks.Install, ["claude.uninstallHooks"] = ClaudeHooks.Uninstall, ["claude.reviewNote"] = LoomoMcp.WriteReviewNote, ["claude.status"] = ClaudeStatus.Open, ["definitions.export"] = Definitions.ExportLoomoDefinitions, ["definitions.import"] = Definitions.ImportLoomoDefinitions,
-            ["editor.copyLocationLink"] = () => CopyLocationLink(),
+            ["editor.copyLocationLink"] = () => SelectionActions.CopyLocationLink(),
             ["editor.inspectEncoding"] = EncodingInspection.InspectActiveFileEncoding,
             ["editor.save"] = SaveActiveEditor,
             ["editor.emmet.expand"] = EmmetEditing.ExpandEmmetAbbreviation, ["editor.emmet.wrap"] = EmmetEditing.WrapWithEmmetAbbreviation,

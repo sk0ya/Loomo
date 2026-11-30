@@ -2,7 +2,7 @@ using System.Linq;
 using System.Threading;
 using System.Windows.Controls;
 using System.Windows.Threading;
-using sk0ya.Loomo.App.Views;
+using sk0ya.Loomo.App.Services;
 using Xunit;
 
 namespace sk0ya.Loomo.Tests;
@@ -21,7 +21,7 @@ public sealed class EditorContextMenuGroupTests
         {
             var menu = new ContextMenu();
 
-            ShellWindow.AddMenuGroup(menu, _ => { });
+            SelectionActions.AddMenuGroup(menu, _ => { });
 
             Assert.Empty(menu.Items);
         });
@@ -33,7 +33,7 @@ public sealed class EditorContextMenuGroupTests
             var menu = new ContextMenu();
             menu.Items.Add(new MenuItem { Header = "ネイティブ項目" });
 
-            ShellWindow.AddMenuGroup(menu, m =>
+            SelectionActions.AddMenuGroup(menu, m =>
             {
                 m.Items.Add(new MenuItem { Header = "A" });
                 m.Items.Add(new MenuItem { Header = "B" });
@@ -52,7 +52,7 @@ public sealed class EditorContextMenuGroupTests
         {
             var menu = new ContextMenu();
 
-            ShellWindow.AddMenuGroup(menu, m => m.Items.Add(new MenuItem { Header = "A" }));
+            SelectionActions.AddMenuGroup(menu, m => m.Items.Add(new MenuItem { Header = "A" }));
 
             Assert.IsNotType<Separator>(menu.Items[0]);
             Assert.Empty(menu.Items.OfType<Separator>());
@@ -65,9 +65,9 @@ public sealed class EditorContextMenuGroupTests
         {
             var menu = new ContextMenu();
 
-            ShellWindow.AddMenuGroup(menu, m => m.Items.Add(new MenuItem { Header = "A" }));
-            ShellWindow.AddMenuGroup(menu, _ => { });
-            ShellWindow.AddMenuGroup(menu, m => m.Items.Add(new MenuItem { Header = "B" }));
+            SelectionActions.AddMenuGroup(menu, m => m.Items.Add(new MenuItem { Header = "A" }));
+            SelectionActions.AddMenuGroup(menu, _ => { });
+            SelectionActions.AddMenuGroup(menu, m => m.Items.Add(new MenuItem { Header = "B" }));
 
             Assert.IsNotType<Separator>(menu.Items[^1]);
             for (int i = 1; i < menu.Items.Count; i++)
@@ -87,7 +87,7 @@ public sealed class EditorContextMenuGroupTests
     [InlineData("a.txt", false)]
     [InlineData("", false)]
     public void デバッグ項目の対象はデバッガの管轄拡張子だけ(string path, bool expected)
-        => Assert.Equal(expected, ShellWindow.IsDebuggableSource(path));
+        => Assert.Equal(expected, DebugSourcePolicy.IsDebuggableSource(path));
 
     private static void RunSta(System.Action body)
     {

@@ -49,7 +49,7 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
         => ApplyLspWorkspaceEdit(changes, documentVersions, fileOperations, currentDocument, expectedTexts);
 
     void IRoomDiff.Show(DiffOpenTarget target, bool takeFocus) => ShowDiff(target, takeFocus);
-    void IRoomDiff.CompareFiles(FileCompareRequest request) => CompareFilesInDiff(request);
+    void IRoomDiff.CompareFiles(FileCompareRequest request) => SelectionActions.CompareFilesInDiff(request);
 
     void IRoomViewers.Emit(string name, JsonNode? data, string requiredApi) => EmitToViewers(name, data, requiredApi);
     Task<ViewerTabHost?> IRoomViewers.ShowAsync(string id) => PaneContent<ViewerPaneView>(ViewerPaneHost).ShowViewerAsync(id);

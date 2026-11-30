@@ -318,7 +318,7 @@ public partial class ShellWindow {
         control.FindReferencesResult += References.OnEditorFindReferencesResult;
         control.WorkspaceEditRequested += OnEditorWorkspaceEditRequested;
         control.ContextMenuBuilding += OnEditorContextMenuBuilding;
-        control.BlameCommitClicked += (_, e) => ShowBlameCommitDiff(control, e.Blame);
+        control.BlameCommitClicked += (_, e) => SelectionActions.ShowBlameCommitDiff(control, e.Blame);
         control.SplitRequested += (_, e) => SplitEditorView(e.Vertical ? SplitKind.Columns : SplitKind.Rows, e.FilePath);
         control.NewTabRequested += async (_, e) => await OpenEditorTabFromEditorAsync(e.FilePath);
         control.NextTabRequested += (_, _) => CycleEditorTab(+1);

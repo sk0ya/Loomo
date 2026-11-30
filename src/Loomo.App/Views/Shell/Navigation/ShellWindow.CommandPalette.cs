@@ -169,7 +169,7 @@ public partial class ShellWindow {
         list.Add(new("Loomo", "定義を取り込む（書き出したフォルダーから・許しは PC ごと）", Definitions.ImportLoomoDefinitions, null, "definitions.import"));
         list.Add(new("Claude Code", "Claude への指摘を書く（カーソルの行に宛てて、次の頼みごとに添える）", LoomoMcp.WriteReviewNote,
             Sc("claude.reviewNote"), "claude.reviewNote"));
-        list.Add(new("エディタ", "この場所へのリンクをコピー（loomo://）", () => CopyLocationLink(),
+        list.Add(new("エディタ", "この場所へのリンクをコピー（loomo://）", () => SelectionActions.CopyLocationLink(),
             Sc("editor.copyLocationLink"), "editor.copyLocationLink"));
         list.Add(new("ペイン", "直前のペインへフォーカス（もう一度で元へ）", FocusPreviousPane,
             Sc("pane.focus.previous"), "pane.focus.previous"));

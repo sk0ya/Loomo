@@ -98,7 +98,7 @@ public partial class ShellWindow {
         // 右クリックした本文中リンクを、さらに別ウィンドウで開く（メイン側の EditorSupport と同じ動線）。
         view.LinkWindowMenu = href => {
             var target = LinkOpenTargetResolver.Resolve(_workspace, href, view.SourceFilePath);
-            return DescribeOpenLinkInWindow(target) is { } header
+            return SelectionActions.DescribeOpenLinkInWindow(target) is { } header
                 ? (header, (Action)(() => OpenLinkTargetInDetachedWindow(target)))
                 : null;
         };

@@ -12,7 +12,7 @@ public partial class ShellWindow
         GetTerminalFileDropSender,
         _vm.SearchPanel.SetSearchRoot,
         path => _vm.GitSession.ShowPathHistoryAsync(path),
-        CompareFilesInDiff,
+        SelectionActions.CompareFilesInDiff,
         EnsurePaneVisibleOrSwapTopLeft,
         FocusPane,
         (path, line, column) => OpenPathInEditorAsync(path, line, column));
