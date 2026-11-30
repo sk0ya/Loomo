@@ -5,13 +5,13 @@ namespace sk0ya.Loomo.App.Views;
 public partial class ShellWindow {
     private KeyboardDispatcher BuildKeyboardDispatcher() {
         var actions = new Dictionary<string, Action>(StringComparer.Ordinal) {
-            ["palette.open"] = OpenOrCyclePalette, ["palette.openFromPrefix"] = OpenOrCyclePalette,
+            ["palette.open"] = Palette.OpenOrCycle, ["palette.openFromPrefix"] = Palette.OpenOrCycle,
             ["palette.goToFile"] = () => OpenCommandPalette(PaletteMode.File),
             ["palette.goToText"] = () => OpenCommandPalette(PaletteMode.Text),
             ["palette.goToSymbol"] = () => OpenCommandPalette(PaletteMode.Symbol),
             ["palette.goToLine"] = () => OpenCommandPalette(PaletteMode.Line),
-            ["palette.nextScope"] = () => CyclePaletteMode(+1),
-            ["palette.previousScope"] = () => CyclePaletteMode(-1),
+            ["palette.nextScope"] = () => Palette.CycleMode(+1),
+            ["palette.previousScope"] = () => Palette.CycleMode(-1),
             ["terminal.recentCommands"] = OpenRecentTerminalCommands,
             ["terminal.reopenClosed"] = ReopenClosedTerminalTab,
             ["git.toggleCaretLineBlame"] = ToggleCaretLineBlame,

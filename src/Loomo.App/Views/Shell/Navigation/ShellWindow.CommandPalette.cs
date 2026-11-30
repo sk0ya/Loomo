@@ -8,68 +8,19 @@ namespace sk0ya.Loomo.App.Views;
 /// 大きさが変わらないので、目で追っている行が横へ流れない。
 /// 設計書 §24.2。</summary>
 public partial class ShellWindow {
-    private IReadOnlyList<PaletteCommand> _paletteCommands = Array.Empty<PaletteCommand>();
-    /// <summary>実行した部屋の操作の履歴（§24.37）。開いただけの一覧の先頭に最近使ったものを出す。</summary>
-    private PaletteCommandHistory? _paletteHistory;
-    private PaletteCommandHistory PaletteHistory
-        => _paletteHistory ??= new PaletteCommandHistory(PaletteCommandHistory.DefaultPath());
-    /// <summary>いまの一覧が部屋の操作の一覧か（特定の候補から選ばせる一覧は履歴に残さない）。</summary>
-    private bool _paletteShowsRoomCommands;
-    /// <summary>項目を選ばずに閉じられた（Escape・外側クリック・一覧の差し替え）ときに1回だけ呼ぶ。
-    /// パレットを「選んでもらう問い」として使う側（タスクの pickString 入力）が、取り消しを知るため。</summary>
-    private Action? _paletteDismissed;
-    private CommandPaletteSearchPresenter? _paletteSearchPresenter;
-    private CommandPaletteSearchPresenter PaletteSearchPresentation
-        => _paletteSearchPresenter ??= new CommandPaletteSearchPresenter(
-            _paletteSearch, _paletteView, PaletteStatus, () => IsPaletteOpen, JumpToPaletteTarget);
-    private bool IsPaletteOpen => CommandPaletteOverlay.Visibility == Visibility.Visible;
-    /// <summary>パレットを開くキー（<c>palette.open</c> / <c>palette.openFromPrefix</c>）の実体。
-    /// <b>外からなら開く、中でもう一度押したら検索対象を次へ回す</b>——検索ペインの
-    /// <see cref="OpenOrCycleSearch"/>（Ctrl+Shift+F）と同じ流儀で、覚えるキーを1本に保つ。</summary>
-    private void OpenOrCyclePalette() {
-        if (IsPaletteOpen) {
-            CyclePaletteMode(+1);
-            return;
-        }
-        OpenCommandPalette(PaletteMode.All);
-    }
-    private void OpenCommandPalette() => OpenCommandPalette(PaletteMode.All);
-    /// <summary>パレットを開く。<paramref name="mode"/> のプレフィックスを入れた状態で開くので、
-    /// 「ファイルへ移動」のショートカットから開けばそのまま打ち始められる。
-    /// <b>開いている最中に同じ種類のキーを押したら、開き直さずその場で探し方だけ変える</b>
-    /// （打った語を捨てないため）。</summary>
-    /// <para><paramref name="commands"/> を渡すと一覧をそれだけに絞って開く（「最近のコマンドを選び直す」など、
-    /// 部屋の操作全体ではなく特定の候補から選ばせたいとき）。開いている最中なら一覧だけ差し替える。</para>
-    private void OpenCommandPalette(PaletteMode mode, IReadOnlyList<PaletteCommand>? commands = null) {
-        if (IsPaletteOpen) {
-            if (commands is not null) {
-                TakePaletteDismissed()?.Invoke();
-                _paletteCommands = commands;
-                _paletteShowsRoomCommands = false;
-                PaletteInput.Text = PaletteQuery.PrefixOf(mode);
-                PaletteInput.CaretIndex = PaletteInput.Text.Length;
-                RefilterPalette();
-                PaletteInput.Focus();
-                return;
-            }
-            SetPaletteMode(mode);
-            return;
-        }
-        // 選んでいる語を最初の検索語に（§24.2.3）。パレットが焦点を取る前に、いまの焦点の持ち主から読む。
-        var seed = commands is null ? PaletteSelectionSeed.For(mode, SelectionForPaletteSeed()) : null;
-        _paletteShowsRoomCommands = commands is null;
-        _paletteCommands = commands ?? PaletteHistory.Order(BuildPaletteCommands());
-        CommandPaletteOverlay.Visibility = Visibility.Visible;
-        SetPaletteHint(mode);
-        UpdatePaletteBoxSize();
-        var prefix = PaletteQuery.PrefixOf(mode);
-        PaletteInput.Text = prefix + seed;
-        // 検索語は選んだ状態で置く：そのまま Enter で探せて、打てば置き換わる。
-        if (seed is not null) PaletteInput.Select(prefix.Length, seed.Length);
-        else PaletteInput.CaretIndex = PaletteInput.Text.Length;
-        RefilterPalette();
-        PaletteInput.Focus();
-    }
+    private CommandPaletteController? _palette;
+    /// <summary>パレットの振る舞い（<see cref="CommandPaletteController"/>）。ここは XAML の出来事を渡すのと、部屋の操作の一覧を組むだけ。</summary>
+    private CommandPaletteController Palette => _palette ??= new CommandPaletteController(
+        CommandPaletteOverlay, PaletteInput, PaletteHint, PaletteStatus, PaletteList, _paletteView, _paletteSearch,
+        _keybindings, _workspace, BuildPaletteCommands, SelectionForPaletteSeed,
+        ActiveEditorFilePath, BuildRecentTerminalPaletteCommands,
+        OpenPaletteTargetAsync,
+        () => { if (_focusedRegion?.Pane is { } pane) FocusPane(pane); });
+
+    private bool IsPaletteOpen => Palette.IsOpen;
+    private string? ActiveEditorFilePath() => EditorTabNavigationPolicy.ActiveFilePath(_activeEditorTab);
+    private void OpenCommandPalette(PaletteMode mode = PaletteMode.All, IReadOnlyList<PaletteCommand>? commands = null)
+        => Palette.Open(mode, commands);
 
     /// <summary>いま焦点のあるペインで選んでいる文字列（ターミナル→エディタの順）。焦点がどちらにも無ければ null
     /// ——見えていない裏のタブの選択を勝手に持ち込まない。</summary>
@@ -81,82 +32,9 @@ public partial class ShellWindow {
             return editor.Control.SelectedText;
         return null;
     }
-    /// <summary>探し方の案内をそのままクリックできるようにし、選択中のモードをアクセント色で示す。</summary>
-    private void SetPaletteHint(PaletteMode activeMode) {
-        PaletteHint.Inlines.Clear();
-        for (var i = 0; i < PaletteHintPolicy.Modes.Count; i++) {
-            if (i > 0)
-                PaletteHint.Inlines.Add(new Run("    "));
 
-            var (mode, label) = PaletteHintPolicy.Modes[i];
-            var hint = new Hyperlink(new Run(label)) {
-                Tag = mode,
-                Cursor = Cursors.Hand,
-                TextDecorations = null,
-                FontWeight = mode == activeMode ? FontWeights.SemiBold : FontWeights.Normal,
-            };
-            hint.SetResourceReference(TextElement.ForegroundProperty, mode == activeMode ? "Accent" : "FgDim");
-            hint.MouseEnter += (_, _) => hint.TextDecorations = TextDecorations.Underline;
-            hint.MouseLeave += (_, _) => hint.TextDecorations = null;
-            hint.Click += OnPaletteHintModeClick;
-            PaletteHint.Inlines.Add(hint);
-        }
-
-        var switchHint = PaletteQuery.HintWith(
-            _keybindings.For("palette.nextScope")?.Format(), _keybindings.For("palette.open")?.Format());
-        if (switchHint != PaletteQuery.ModesHint)
-            PaletteHint.Inlines.Add(new Run(switchHint[PaletteQuery.ModesHint.Length..]));
-    }
-    /// <summary>検索対象（探し方）を1つ進める／戻す。キーバインドから呼ばれる
-    /// （<c>palette.nextScope</c> ／ <c>palette.previousScope</c>）。</summary>
-    private void CyclePaletteMode(int direction) {
-        if (!IsPaletteOpen)
-            return;
-        SetPaletteMode(PaletteQuery.NextMode(PaletteQuery.Parse(PaletteInput.Text).Mode, direction));
-    }
-    /// <summary>打った語はそのままに、探し方（先頭のプレフィックス）だけ差し替える。
-    /// 入力欄の TextChanged 経由で一覧・プレビューも組み直る。</summary>
-    private void SetPaletteMode(PaletteMode mode) {
-        if (!IsPaletteOpen)
-            return;
-        PaletteInput.Text = PaletteQuery.Parse(PaletteInput.Text).ToInput(mode);
-        PaletteInput.CaretIndex = PaletteInput.Text.Length;
-        PaletteInput.Focus();
-    }
-    private void OnPaletteHintModeClick(object sender, RoutedEventArgs e) {
-        if (sender is Hyperlink { Tag: PaletteMode mode })
-            SetPaletteMode(mode);
-    }
-    // 大きさの基準はウィンドウではなくオーバーレイ自身（＝実際に被せている領域）。ウィンドウ幅で
-    // 計算すると、袖やドックで狭まった領域から箱がはみ出し、左右が切れて項目名が読めなくなる。
-    private void UpdatePaletteBoxSize() {
-        _paletteView.UpdateSize(CommandPaletteOverlay.ActualWidth, CommandPaletteOverlay.ActualHeight);
-    }
-    private void OnPaletteOverlaySizeChanged(object sender, SizeChangedEventArgs e) {
-        if (IsPaletteOpen)
-            UpdatePaletteBoxSize();
-    }
-    private void CloseCommandPalette(bool refocus) {
-        if (!IsPaletteOpen)
-            return;
-        CommandPaletteOverlay.Visibility = Visibility.Collapsed;
-        TakePaletteDismissed()?.Invoke();
-        _paletteSearch.Cancel();
-        _paletteView.SetNavigation(false);
-        if (refocus && _focusedRegion?.Pane is { } pane)
-            FocusPane(pane);
-    }
-    // ここから下がパレットの「探して飛ぶ」側（§24.2）。先頭1文字でモードを決め、コマンドのときだけ
-    // 手元の一覧を絞り、それ以外は検索サービス／言語サーバーへ投げて結果を一覧に出す。
-    private void RefilterPalette()
-        => _ = PaletteSearchPresentation.RefilterAsync(
-            PaletteInput.Text, _paletteCommands, SetPaletteHint,
-            ActiveEditorFilePath(), _workspace.ToDisplayPath, BuildRecentTerminalPaletteCommands, _workspace.FolderFor);
-    private string? ActiveEditorFilePath()
-        => EditorTabNavigationPolicy.ActiveFilePath(_activeEditorTab);
     /// <summary>確定（Enter／クリック）で実際に飛ぶ。プレビューで見ていた場所と同じ <see cref="PaletteTarget"/>
     /// を使うので、見えていた行と開いた行がズレない。</summary>
-    private Action JumpToPaletteTarget(PaletteTarget target) => () => _ = OpenPaletteTargetAsync(target);
     private async Task OpenPaletteTargetAsync(PaletteTarget target) {
         await OpenFileInNewEditorTabAsync(target.FullPath);
         if (_activeEditorTab is { IsRealized: true } tab) {
@@ -167,95 +45,20 @@ public partial class ShellWindow {
         }
         FocusPane(sk0ya.Loomo.Core.Files.BinaryFileDetector.IsBinary(target.FullPath) ? PaneKind.EditorSupport : PaneKind.Editor);
     }
-    private void OnPaletteSelectionChanged(object sender, SelectionChangedEventArgs e) => ShowPalettePreview();
-    /// <summary>選択が動くたびに、いま選んでいるものの中身を右の欄へ出し直す。場所（探して飛ぶ側）は
-    /// ファイルの中身、コマンドはその詳細——どちらの探し方でも右の欄は空けない（§24.2）。</summary>
-    private void ShowPalettePreview() {
-        if (!IsPaletteOpen)
-            return;
-        if (PaletteList.SelectedItem is not PaletteCommand command) {
-            ClearPalettePreview();
-            return;
-        }
-        if (command.Target is { } target)
-            _ = LoadPalettePreviewAsync(target);
-        else
-            ShowPaletteCommandDetail(command);
-    }
-    /// <summary>コマンドを選んでいるときの右の欄。押す前に分かるのは「何の仲間か・キーがあるか」なので、
-    /// それだけを出す（読み込みは要らないので同期）。</summary>
-    private void ShowPaletteCommandDetail(PaletteCommand command) {
-        _paletteSearch.CancelPreview();
-        _paletteView.ShowPreviewDetail(PaletteCommandPreview.Create(command));
-    }
-    private async Task LoadPalettePreviewAsync(PaletteTarget target) {
-        var content = await _paletteSearch.PreviewAsync(target, _workspace.ToDisplayPath(target.FullPath));
-        // 「探して飛ぶ」側でなくても、場所を持つ行（最近の場所・ファイル構造など）は中身を見せる。
-        // 待っている間に選択が動いていたら捨てる（追い越された読み込みで右の欄を戻さない）。
-        if (content is null || !IsPaletteOpen || PaletteList.SelectedItem is not PaletteCommand { Target: { } selected }
-            || selected != target)
-            return;
-        _paletteView.ShowPreview(content);
-    }
-    private void ClearPalettePreview() {
-        _paletteSearch.CancelPreview();
-        _paletteView.ClearPreview();
-    }
-    private Action? TakePaletteDismissed() {
-        var dismissed = _paletteDismissed;
-        _paletteDismissed = null;
-        return dismissed;
-    }
-    private void ExecutePaletteSelection() {
-        if (PaletteList.SelectedItem is not PaletteCommand command)
-            return;
-        _paletteDismissed = null;
-        CloseCommandPalette(refocus: false);
-        RecordPaletteCommand(command);
-        command.Execute();
-    }
-    private void RecordPaletteCommand(PaletteCommand command) {
-        // 「$ ターミナル」の最近のコマンドなど、プレフィックスで出した一覧の行は部屋の操作ではないので残さない。
-        if (_paletteShowsRoomCommands && _paletteCommands.Contains(command))
-            PaletteHistory.Record(command);
-    }
-    private void OnPaletteTextChanged(object sender, TextChangedEventArgs e) => RefilterPalette();
-    private void OnPaletteInputKeyDown(object sender, KeyEventArgs e) {
-        switch (e.Key) {
-            case Key.Escape:
-                CloseCommandPalette(refocus: true);
-                e.Handled = true;
-                break;
-            case Key.Enter:
-                ExecutePaletteSelection();
-                e.Handled = true;
-                break;
-            case Key.Down or Key.Up:
-                MovePaletteSelection(e.Key == Key.Down ? 1 : -1);
-                e.Handled = true;
-                break;
-            case Key.PageDown or Key.PageUp:
-                MovePaletteSelection(e.Key == Key.PageDown ? 10 : -10);
-                e.Handled = true;
-                break;
-        }
-    }
-    private void MovePaletteSelection(int delta) {
-        _paletteView.MoveSelection(delta);
-    }
-    private void OnPaletteBackgroundMouseDown(object sender, MouseButtonEventArgs e)
-        => CloseCommandPalette(refocus: true);
-    private void OnPaletteBoxMouseDown(object sender, MouseButtonEventArgs e)
-        => e.Handled = true;
+
+    private void OnPaletteOverlaySizeChanged(object sender, SizeChangedEventArgs e) => Palette.OnOverlaySizeChanged();
+    private void OnPaletteSelectionChanged(object sender, SelectionChangedEventArgs e) => Palette.ShowPreview();
+    private void OnPaletteTextChanged(object sender, TextChangedEventArgs e) => Palette.Refilter();
+    private void OnPaletteInputKeyDown(object sender, KeyEventArgs e) => e.Handled = Palette.OnInputKey(e.Key);
+    private void OnPaletteBackgroundMouseDown(object sender, MouseButtonEventArgs e) => Palette.Close(refocusPane: true);
+    private void OnPaletteBoxMouseDown(object sender, MouseButtonEventArgs e) => e.Handled = true;
     private void OnPaletteItemClick(object sender, MouseButtonEventArgs e) {
         if (sender is ListBoxItem { DataContext: PaletteCommand command }) {
             e.Handled = true;
-            _paletteDismissed = null;
-            CloseCommandPalette(refocus: false);
-            RecordPaletteCommand(command);
-            command.Execute();
+            Palette.Execute(command);
         }
     }
+
     private List<PaletteCommand> BuildPaletteCommands() {
         var list = new List<PaletteCommand>();
         string? Sc(string id) => _keybindings.For(id)?.Format();
@@ -296,8 +99,8 @@ public partial class ShellWindow {
             Id: "git.applyPatchFromClipboard"));
         list.Add(new("Git", "ファイルのパッチを当てる…", () => _ = _vm.GitPanel.ApplyPatchFromFileCommand.ExecuteAsync(null),
             Id: "git.applyPatchFromFile"));
-        if (PaletteHistory.Entries.Count > 0)
-            list.Add(new("パレット", "最近使ったコマンドの記録を消す", PaletteHistory.Clear));
+        if (Palette.History.Entries.Count > 0)
+            list.Add(new("パレット", "最近使ったコマンドの記録を消す", Palette.History.Clear));
         list.Add(new("移動", "ファイルを検索して開く", () => OpenCommandPalette(PaletteMode.File),
             Sc("palette.goToFile"), "palette.goToFile"));
         list.Add(new("移動", "テキストを検索して開く", () => OpenCommandPalette(PaletteMode.Text),

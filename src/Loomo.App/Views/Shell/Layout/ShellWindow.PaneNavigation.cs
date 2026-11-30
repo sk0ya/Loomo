@@ -6,7 +6,7 @@ public partial class ShellWindow {
             return;
         if (IsPaletteOpen) {
             if (e.Key == Key.Escape) {
-                CloseCommandPalette(refocus: true);
+                Palette.Close(refocusPane: true);
                 e.Handled = true;
                 return;
             }

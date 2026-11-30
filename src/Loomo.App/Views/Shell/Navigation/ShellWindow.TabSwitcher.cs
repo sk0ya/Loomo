@@ -12,7 +12,7 @@ public partial class ShellWindow {
     private bool _tabSwitcherHolding;
 
     private bool IsTabSwitcherShown
-        => IsPaletteOpen && _tabSwitcherItems is { } items && ReferenceEquals(_paletteCommands, items);
+        => Palette.IsShowing(_tabSwitcherItems);
 
     private void TouchTabMru(TabEntryKind kind, Guid id) => _tabMru.Touch(new RoomTabRef(kind, id));
 
@@ -34,7 +34,7 @@ public partial class ShellWindow {
     /// <summary>巡回を開く。開いている最中なら選択を 1 つ動かす。1 行目は今のタブなので、開いたときは 2 行目（直前のタブ）を選ぶ。</summary>
     private void CycleRoomTabs(int direction) {
         if (IsTabSwitcherShown) {
-            MovePaletteSelection(direction);
+            Palette.MoveSelection(direction);
             return;
         }
         var items = BuildTabSwitcherItems();
@@ -44,7 +44,7 @@ public partial class ShellWindow {
         _tabSwitcherHolding = (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Windows)) != 0;
         OpenCommandPalette(PaletteMode.Command, items);
         if (items.Count > 1)
-            MovePaletteSelection(direction);
+            Palette.MoveSelection(direction);
     }
 
     /// <summary>修飾キーを全部離したら、選んでいるタブへ移る。</summary>
@@ -60,7 +60,7 @@ public partial class ShellWindow {
         if (!IsTabSwitcherShown)
             return;
         e.Handled = true;
-        ExecutePaletteSelection();
+        Palette.ExecuteSelection();
     }
 
     private IReadOnlyList<PaletteCommand> BuildTabSwitcherItems() {

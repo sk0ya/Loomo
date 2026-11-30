@@ -115,13 +115,13 @@ public partial class ShellWindow {
     /// <summary>最近のファイル（<c>nav.recentFiles</c>）。開いている最中にもう一度押すと最近の場所へ切り替わる
     /// （パレットを開くキーと同じ流儀で、覚えるキーを1本に保つ）。</summary>
     private void OpenRecentFilesOrToggle() {
-        if (IsPaletteOpen && _recentFilesPaletteItems is { } shown && ReferenceEquals(_paletteCommands, shown)) {
+        if (Palette.IsShowing(_recentFilesPaletteItems)) {
             _ = OpenRecentLocationsAsync();
             return;
         }
         var items = EditorNavigationPaletteItems.ForRecentFiles(
             _vm.Recent.RecentFiles.Select(item => item.FullPath).Where(File.Exists),
-            ActiveEditorFilePath(), _workspace.ToDisplayPath, JumpToPaletteTarget);
+            ActiveEditorFilePath(), _workspace.ToDisplayPath, Palette.JumpTo);
         _recentFilesPaletteItems = items;
         OpenCommandPalette(PaletteMode.Command, items);
     }
@@ -136,7 +136,7 @@ public partial class ShellWindow {
         var lines = await Task.Run(() => ReadLocationLines(locations));
         var items = EditorNavigationPaletteItems.ForLocations(
             locations, l => lines.TryGetValue(l, out var text) ? text : null,
-            _workspace.ToDisplayPath, JumpToPaletteTarget);
+            _workspace.ToDisplayPath, Palette.JumpTo);
         _recentFilesPaletteItems = null;
         OpenCommandPalette(PaletteMode.Command, items);
     }
@@ -182,7 +182,7 @@ public partial class ShellWindow {
             return;
         }
         var roots = CodeEditorSupport.ToOutline(symbols.Symbols, CodeEditorSupportAnalysis.SplitLines(control.Text));
-        var items = EditorNavigationPaletteItems.ForStructure(roots, path, JumpToPaletteTarget);
+        var items = EditorNavigationPaletteItems.ForStructure(roots, path, Palette.JumpTo);
         _recentFilesPaletteItems = null;
         OpenCommandPalette(PaletteMode.Command, items);
         var caret = control.Caret;
@@ -218,7 +218,7 @@ public partial class ShellWindow {
             await OpenPaletteTargetAsync(new PaletteTarget(ranked[0]));
             return;
         }
-        var items = EditorNavigationPaletteItems.ForRecentFiles(ranked, path, _workspace.ToDisplayPath, JumpToPaletteTarget);
+        var items = EditorNavigationPaletteItems.ForRecentFiles(ranked, path, _workspace.ToDisplayPath, Palette.JumpTo);
         _recentFilesPaletteItems = null;
         OpenCommandPalette(PaletteMode.Command, items);
     }

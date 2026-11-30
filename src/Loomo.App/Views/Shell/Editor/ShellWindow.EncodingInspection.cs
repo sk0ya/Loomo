@@ -56,7 +56,7 @@ public partial class ShellWindow
         }
 
         OpenCommandPalette(PaletteMode.Command,
-            EncodingInspectionPalette.Build(report, path, tab.Control.IsModified, JumpToPaletteTarget,
+            EncodingInspectionPalette.Build(report, path, tab.Control.IsModified, Palette.JumpTo,
                 conversion => () => ApplyConversion(tab, conversion)));
     }
 
