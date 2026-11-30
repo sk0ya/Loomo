@@ -295,7 +295,7 @@ public partial class ShellWindow : Window {
         HookIdeActivity(PaneKind.Debug, _vm.Debug);
         HookIdeActivity(PaneKind.TsIde, _vm.TsIde);
         InitializeProblemsWiring();
-        InitializeCSharpDiagnosticsWiring();
+        CSharpDiagnostics.InitializeCSharpDiagnosticsWiring();
         InitializeRefactoringWiring();
         InitializeWindowPlacement();
         StateChanged += OnWindowStateChanged;
@@ -338,7 +338,7 @@ public partial class ShellWindow : Window {
         if (vm.CSharpSolutionExplorer is { } csharpExplorer)
         {
             csharpExplorer.FileOpenRequested += async (_, path) => await OpenFileInNewEditorTabAsync(path);
-            csharpExplorer.ActionRequested += OnCSharpSolutionActionRequested;
+            csharpExplorer.ActionRequested += SolutionActions.OnCSharpSolutionActionRequested;
             csharpExplorer.NuGetManagerRequested += (_, projectPath) => OpenNuGetPackageManager(projectPath);
         }
         vm.FolderTree.OpenInBrowserRequested += async (_, path) => await OpenFileInBrowserAsync(path);

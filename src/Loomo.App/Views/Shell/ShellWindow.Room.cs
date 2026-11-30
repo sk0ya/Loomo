@@ -39,6 +39,13 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
     }
     Task<bool> IRoomEditors.ReloadFromDiskAsync(IReadOnlyList<string> paths) => ReloadEditorTabsFromDiskAsync(paths);
     Task IRoomEditors.SaveAsync(EditorTab tab) => _editor.SaveFileAsync(tab.Control);
+    WorkspaceEditOutcome IRoomEditors.ApplyWorkspaceEdit(
+        IReadOnlyDictionary<string, IReadOnlyList<Editor.Core.Lsp.LspTextEdit>> changes,
+        IReadOnlyDictionary<string, int?>? documentVersions,
+        IReadOnlyList<Editor.Core.Lsp.LspFileOperation>? fileOperations,
+        WorkspaceEditCurrentDocument? currentDocument,
+        IReadOnlyDictionary<string, string>? expectedTexts)
+        => ApplyLspWorkspaceEdit(changes, documentVersions, fileOperations, currentDocument, expectedTexts);
 
     void IRoomDiff.Show(DiffOpenTarget target, bool takeFocus) => ShowDiff(target, takeFocus);
     void IRoomDiff.CompareFiles(FileCompareRequest request) => CompareFilesInDiff(request);

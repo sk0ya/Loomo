@@ -73,7 +73,7 @@ public partial class ShellWindow
         }
 
         if (QuickFixActionSnapshotResolver.Resolve(
-                control, filePath, actionText, GetDiagnosticSession) is not { } snapshot)
+                control, filePath, actionText, CSharpDiagnostics.GetDiagnosticSession) is not { } snapshot)
             return;
 
         foreach (var action in actions)
@@ -107,8 +107,8 @@ public partial class ShellWindow
         VimEditorControl control, LspRange range, bool askLspWithoutSnapshot = false)
         => QuickFixRequestController.RequestAsync(
             control, range, RefactoringRequestController.RequestTimeout,
-            EnsureCSharpDiagnosticAnalysisScheduled,
-            QuickFixCoordinator.RequestAsync,
+            CSharpDiagnostics.EnsureCSharpDiagnosticAnalysisScheduled,
+            CSharpDiagnostics.QuickFixCoordinator.RequestAsync,
             RefactorDebugLog.Write,
             askLspWithoutSnapshot);
 
@@ -116,7 +116,7 @@ public partial class ShellWindow
     /// 終わるまで必ず 0 件になるので、そこで「ありません」と言い切ると嘘になる。</summary>
     private string DescribeNoQuickFixes(string? filePath)
         => QuickFixEmptyStatePresenter.Describe(
-            filePath, _editorTabs, _diagnosticSessions, _solutionModel?.Current,
+            filePath, _editorTabs, CSharpDiagnostics.Sessions, _solutionModel?.Current,
             _lspManagement, _lspWorkspace.ServerStatuses);
 
     /// <summary>選ばれた修正を適用する。未解決なら <c>codeAction/resolve</c>、command 型なら

@@ -10,7 +10,7 @@ public partial class ShellWindow {
         TrackPopupClose(DebugPopup);
     }
     /// <summary>メニューの ▶ ＝デバッグなしの実行。Solution Explorer の「実行」と同じ
-    /// <see cref="ExecuteCSharpTargetAsync"/> を通す（dotnet run／IIS Express・TFM・launchSettings の
+    /// <see cref="SolutionActions.ExecuteCSharpTargetAsync"/> を通す（dotnet run／IIS Express・TFM・launchSettings の
     /// 扱いを1か所に保つ）。</summary>
     private async void OnDebugSwitcherRunRequested(object? sender, string projectPath) {
         if (_terminal.IsExecuting || _vm.Debug.IsTaskRunning) {
@@ -21,7 +21,7 @@ public partial class ShellWindow {
             ShowRefactorStatus($"対象が見つかりません: {projectPath}");
             return;
         }
-        await ExecuteCSharpTargetAsync(projectPath, CSharpSolutionAction.Run,
+        await SolutionActions.ExecuteCSharpTargetAsync(projectPath, CSharpSolutionAction.Run,
             CSharpSolutionExplorerPolicy.SelectedTargetFrameworkFor(_solutionModel?.Current, projectPath));
     }
     /// <summary>IDE ペインを部屋に出して前に出す。タイトルバーから開始したデバッグの出力・変数を見に行く

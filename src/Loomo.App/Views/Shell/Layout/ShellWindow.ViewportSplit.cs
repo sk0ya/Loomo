@@ -156,7 +156,7 @@ public partial class ShellWindow {
             LocalHistory.Store.RecordOpened(control.FilePath);
             _appearance.ApplyUsingFoldingOnOpen(control);
             TestGlyphs.SyncEditorTestGlyphs(control);
-            ScheduleStyleCopAnalysis(control);
+            CSharpDiagnostics.ScheduleStyleCopAnalysis(control);
             tab.Pending = null;
             // 読み込みの通知（Loaded）も通らないので、外部変更の見張りもここで足す（§24.57）。
             ExternalFileChanges.RememberDiskFingerprint(control);
@@ -272,7 +272,7 @@ public partial class ShellWindow {
         control.HostCodeActionProvider = (range, only) =>
             IsQuickFixOnlyRequest(only)
                 ? RequestQuickFixesAsync(control, range, askLspWithoutSnapshot: true)
-                : QuickFixCoordinator.RequestAsync(control, range, only);
+                : CSharpDiagnostics.QuickFixCoordinator.RequestAsync(control, range, only);
         control.HostCodeActionProviderQueriesLsp = true;
         _appearance.ApplyEditorOptions(control);
         _appearance.ApplyEditorAppearance(control);
@@ -290,14 +290,14 @@ public partial class ShellWindow {
             if (ReferenceEquals(_editorSupport.Source, tab))
                 ScheduleEditorSupportUpdate();
             EditorOutline.OnEditorOutlineBufferChanged(control);
-            ScheduleStyleCopAnalysis(control);
+            CSharpDiagnostics.ScheduleStyleCopAnalysis(control);
         };
         control.CaretMoved += (_, _) => {
             // 同じファイルの中の遠い移動を軌跡へ（§27.3.3）。見ているタブのキャレットだけ数える。
             if (ReferenceEquals(_activeEditorTab?.Control, control))
                 _trailCaret?.OnCaretMoved();
         };
-        control.LspDiagnosticsChanged += OnStyleCopLspDiagnosticsChanged;
+        control.LspDiagnosticsChanged += CSharpDiagnostics.OnStyleCopLspDiagnosticsChanged;
         control.SaveRequested += (_, _) => {
             QueueEditorTabUpdate(tab);
             if (ReferenceEquals(_editorSupport.Source, tab))
@@ -426,7 +426,7 @@ public partial class ShellWindow {
         _pullRequestComments.OnFileLoaded(control);   // PR のコメントの印も同じ
         _debugEditorController?.OnEditorFileLoaded(control);   // 行末の値も同じ（停止と同時に開いたタブへ出す）
         SyncEditorCodeActionBulb(control);
-        ScheduleStyleCopAnalysis(control);
+        CSharpDiagnostics.ScheduleStyleCopAnalysis(control);
         // 同じく BufferChanged が出ないので、この文書を別のエディタに映している側へ知らせる。
         _editorDocumentEvents.RaiseLoaded(control);
         EditorOutline.OnEditorOutlineBufferChanged(control);   // 読み直し（同じタブへ別ファイル）でも組み直す

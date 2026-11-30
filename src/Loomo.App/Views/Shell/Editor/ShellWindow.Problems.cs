@@ -56,7 +56,7 @@ public partial class ShellWindow
         // 見るのはタブ一覧ではなくセッション一覧——分割・切り離しのエディタもここに載る。
         if (Editor.Core.Lsp.LspUri.TryToLocalPath(uri) is { } localPath &&
             string.Equals(Path.GetExtension(localPath), ".cs", StringComparison.OrdinalIgnoreCase) &&
-            _diagnosticSessions.Values.Any(session => session.FilePath is { Length: > 0 } ownedPath &&
+            CSharpDiagnostics.Sessions.Values.Any(session => session.FilePath is { Length: > 0 } ownedPath &&
                 string.Equals(ownedPath, Path.GetFullPath(localPath), StringComparison.OrdinalIgnoreCase)))
             return;
 
@@ -75,8 +75,8 @@ public partial class ShellWindow
             // 消すだけだと、ワークスペースを切り替えても開き続けている文書の問題が空欄になる。
             _vm.Debug.Problems.ClearAllEditorDiagnostics();
             _vm.TsIde.Problems.ClearAllEditorDiagnostics();
-            foreach (var control in _diagnosticSessions.Keys.ToArray())
-                RefreshStyleCopPresentation(control);
+            foreach (var control in CSharpDiagnostics.Sessions.Keys.ToArray())
+                CSharpDiagnostics.RefreshStyleCopPresentation(control);
         }));
 
     private async void OnProblemOpenRequested(ProblemItemViewModel item)

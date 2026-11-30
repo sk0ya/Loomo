@@ -19,7 +19,7 @@ public partial class ShellWindow
         System.Windows.Controls.ContextMenu menu,
         VimEditorControl? control)
         => CSharpEditorContextMenuBuilder.AddMenuItems(
-            menu, control, GestureFor, ExecuteCSharpEditorCommand, AddCSharpFixAllMenuItems);
+            menu, control, GestureFor, ExecuteCSharpEditorCommand, FixAll.AddCSharpFixAllMenuItems);
 
     /// <summary>コントロール側の「移動」サブメニューへ、C# の「定義をPeek表示」を足す。
     /// 移動の入口は 1 つ——定義へ移動と Peek がメニューの別々の場所に出ていると、

@@ -67,6 +67,15 @@ internal interface IRoomEditors
     /// <summary>タブの見出し（名前・未保存・削除済み）を中身に合わせて描き直す。</summary>
     void Refresh(EditorTab tab);
 
+    /// <summary>WorkspaceEdit（ファイルごとの書き換え・ファイルの作成／移動／削除）を当てる。開いているタブには本文として、閉じたファイルには
+    /// ディスクへ。1 つの取り消せる操作として履歴に積む（§30・§32）。</summary>
+    WorkspaceEditOutcome ApplyWorkspaceEdit(
+        IReadOnlyDictionary<string, IReadOnlyList<Editor.Core.Lsp.LspTextEdit>> changes,
+        IReadOnlyDictionary<string, int?>? documentVersions,
+        IReadOnlyList<Editor.Core.Lsp.LspFileOperation>? fileOperations,
+        WorkspaceEditCurrentDocument? currentDocument = null,
+        IReadOnlyDictionary<string, string>? expectedTexts = null);
+
     /// <summary>タブの中身を保存する。</summary>
     Task SaveAsync(EditorTab tab);
 }
