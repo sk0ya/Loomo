@@ -13,7 +13,7 @@ public partial class ShellWindow {
     private CommandPaletteController Palette => _palette ??= new CommandPaletteController(
         CommandPaletteOverlay, PaletteInput, PaletteHint, PaletteStatus, PaletteList, _paletteView, _paletteSearch,
         _keybindings, _workspace, BuildPaletteCommands, SelectionForPaletteSeed,
-        ActiveEditorFilePath, BuildRecentTerminalPaletteCommands,
+        ActiveEditorFilePath, TerminalRecentCommands.BuildRecentTerminalPaletteCommands,
         OpenPaletteTargetAsync,
         () => { if (_focusedRegion?.Pane is { } pane) FocusPane(pane); });
 
@@ -136,7 +136,7 @@ public partial class ShellWindow {
         list.Add(new("問題", "表示中の問題を抜粋タブで開く",
             () => CurrentProblems().OpenDisplayedAsExcerptsCommand.Execute(null),
             Sc("problems.openAsExcerpts"), "problems.openAsExcerpts"));
-        list.Add(new("ターミナル", "最近のコマンドを選び直す", OpenRecentTerminalCommands,
+        list.Add(new("ターミナル", "最近のコマンドを選び直す", TerminalRecentCommands.OpenRecentTerminalCommands,
             Sc("terminal.recentCommands"), "terminal.recentCommands"));
         list.Add(new("ターミナル", "コマンドの出力を前回と比較", TerminalOutputs.OpenComparisons,
             Sc("terminal.compareOutput"), "terminal.compareOutput"));
@@ -205,7 +205,7 @@ public partial class ShellWindow {
             // 見えている画面に印を付けて Claude Code へ（§24.110）。Claude Code が動いているタブがあるときだけ出す。
             if (ClaudeInput.ClaudeTab() is not null)
                 list.Add(new("Claude Code", "ブラウザの画面に印を付けて Claude Code へ渡す（@参照・送信はしない）",
-                    () => _ = HandBrowserScreenToClaudeAsync(), Sc("claude.browserScreen"), "claude.browserScreen"));
+                    () => _ = BrowserScreen.HandBrowserScreenToClaudeAsync(), Sc("claude.browserScreen"), "claude.browserScreen"));
             // 設定から足したスクリプトのコマンド（§24.106）。
             foreach (var script in _settings.BrowserScripts) {
                 var id = script.Id;

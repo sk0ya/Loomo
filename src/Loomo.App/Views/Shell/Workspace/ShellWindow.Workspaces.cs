@@ -195,7 +195,7 @@ public partial class ShellWindow {
         }
         var terminalHostSessions = await QueryRestorableTerminalSessionsAsync(workspace);
         RestoreTerminalTabs(workspace, terminalHostSessions, profile);
-        ApplyPendingTerminalCommands(workspace);
+        TerminalRecentCommands.ApplyPendingTerminalCommands(workspace);
         StartupProfiler.Mark("  復元:RestoreTerminalTabs");
         profile?.Lap("terminal");
         await Dispatcher.Yield(DispatcherPriority.Background);

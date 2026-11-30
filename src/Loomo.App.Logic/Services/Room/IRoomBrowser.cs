@@ -18,6 +18,9 @@ internal interface IRoomBrowser
     /// <summary>そのタブを閉じる。</summary>
     Task CloseAsync(Guid tabId);
 
+    /// <summary>ブラウザのプロファイル（Cookie・拡張機能の置き場）。タブが無ければ null。必要ならタブを実体化して待つ。</summary>
+    Task<Microsoft.Web.WebView2.Core.CoreWebView2Profile?> EnsureProfileAsync();
+
     /// <summary>前に出ているタブ（無ければ null）。</summary>
     BrowserTab? ActiveTab { get; }
 

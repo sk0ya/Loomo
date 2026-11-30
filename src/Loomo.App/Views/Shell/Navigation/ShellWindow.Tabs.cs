@@ -112,7 +112,7 @@ public partial class ShellWindow {
         _vm.Tabs.RemoveTerminalTab(id);
         _terminalViews?.RemoveTab(id);
         ForgetTerminalActivity(id);
-        ForgetTerminalRecentCommands(id);
+        TerminalRecentCommands.ForgetTerminalRecentCommands(id);
         TerminalStatus.Forget(id);
         _vm.ClaudeChanges.Dismiss(id);
         ClaudeChanges.Forget(id);

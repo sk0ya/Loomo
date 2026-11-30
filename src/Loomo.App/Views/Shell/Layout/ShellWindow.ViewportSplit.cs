@@ -130,7 +130,7 @@ public partial class ShellWindow {
         tab.View.HyperlinkDragStarting += OnTerminalLinkDragStarting;
         tab.View.ContextMenuBuilding += OnTerminalContextMenuBuilding;
         HookTerminalActivity(tab);
-        HookTerminalRecentCommands(tab);
+        TerminalRecentCommands.HookTerminalRecentCommands(tab);
         TerminalStatus.Hook(tab);
         return tab;
     }

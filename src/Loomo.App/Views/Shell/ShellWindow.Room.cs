@@ -72,7 +72,7 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
     void IRoomTerminals.Activate(Guid tabId, bool focus) => ActivateTerminalTab(tabId, focusView: focus);
     Task IRoomTerminals.CloseAsync(Guid tabId) => CloseTerminalTabAsync(tabId);
     void IRoomTerminals.GoTo(Guid tabId) => GoToTerminalTab(tabId);
-    void IRoomTerminals.SendToPrompt(string command) => SendRecentCommandToTerminal(command);
+    void IRoomTerminals.SendToPrompt(string command) => TerminalRecentCommands.SendRecentCommandToTerminal(command);
     TerminalTab IRoomTerminals.OpenAt(string directory, string? name, string? header) {
         SetPaneVisible(PaneKind.Terminal, true);
         var tab = CreateTerminalTab(directory, focusOnStart: true);
@@ -117,6 +117,7 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
     }
     Microsoft.Web.WebView2.Core.CoreWebView2? IRoomBrowser.ActivePage => ActiveBrowserView.TryCore();
     BrowserTab? IRoomBrowser.ActiveTab => _activeBrowserTab;
+    Task<Microsoft.Web.WebView2.Core.CoreWebView2Profile?> IRoomBrowser.EnsureProfileAsync() => EnsureBrowserProfileAsync();
     IReadOnlyList<BrowserTab> IRoomBrowser.Tabs => _browserTabs;
     Task IRoomBrowser.CloseAsync(Guid tabId) => CloseBrowserTabAsync(tabId);
 
