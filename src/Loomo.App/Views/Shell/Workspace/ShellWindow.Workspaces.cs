@@ -1,8 +1,10 @@
 ﻿namespace sk0ya.Loomo.App.Views;
 /// <summary>ShellWindow: ワークスペース切替とスナップショット保存・復元（タブ実体の付け替え）</summary>
-public partial class ShellWindow {
-    private readonly WorkspaceSwitchRequestCoordinator _workspaceSwitchRequests = new();
+public partial class ShellWindow : IWorkspaceRoomView {
     private readonly WorkspaceTransitionGate _workspaceTransition = new();
+    private WorkspaceSwitcher? _workspaceSwitcher;
+    /// <summary>切替の手順（<see cref="WorkspaceSwitcher"/>）。段の中身は下の <see cref="IWorkspaceRoomView"/> の実装。</summary>
+    private WorkspaceSwitcher WorkspaceSwitch => _workspaceSwitcher ??= new WorkspaceSwitcher(_workspaceTransition, this);
 
     private void OnSidebarTabActivated(object? sender, TabEntryViewModel tab) {
         switch (tab.Kind) {
@@ -96,72 +98,51 @@ public partial class ShellWindow {
         RequestWorkspaceSwitch(workspace, captureCurrent: true);
     }
 
-    /// <summary>
-    /// 切替要求を最新の1件に畳み、切替本体を1本だけ走らせる。
-    /// ワークスペース切替は途中で別の切替と並行すると、ペインの付け替えと保存が競合するため、
-    /// async void のイベントハンドラから直接実行しない。
-    /// </summary>
+    /// <summary>切替要求を最新の1件に畳み、切替本体を1本だけ走らせる（ペインの付け替えと保存が競合しないように）。</summary>
     private void RequestWorkspaceSwitch(WorkspaceSnapshot workspace, bool captureCurrent)
-    {
-        if (!_workspaceSwitchRequests.Queue(workspace, captureCurrent))
-            return;
-
-        _ = _workspaceSwitchRequests.DrainAsync(
+        => WorkspaceSwitch.Request(workspace, captureCurrent,
             async () => await Dispatcher.Yield(DispatcherPriority.Background),
-            request => SwitchWorkspaceAsync(request.Workspace, request.CaptureCurrent),
             ex => ToastService.Error($"ワークスペースの切替に失敗しました: {ex.Message}"));
-    }
     private async void OnWorkspaceRemoved(object? sender, Guid workspaceId) {
         // 一度も開かなかった（＝ここにタブ実体の無い）ワークスペースのシェルも常駐ホストに居る（§34）。
         _ = _ptyHost.KillWorkspaceAsync(workspaceId);
         await WorkspaceSessionCoordinator.DisposeWorkspaceTabsAsync(
             workspaceId, _terminalWorkspaces, _editorWorkspaces, _browserWorkspaces);
     }
-    private async Task SwitchWorkspaceAsync(WorkspaceSnapshot workspace, bool captureCurrent, bool deferHydration = false) {
-        using var profile = WorkspaceSwitchProfiler.Begin(workspace.Name);
-        // 出ていく部屋は、切替に入る<b>前</b>に捕まえる。切替の間の保存は SaveActiveWorkspaceSnapshotNow が捨てるので、
-        // ここで書いておかないと出ていく部屋の最後の状態が残らない。
-        if (captureCurrent)
-            SaveActiveWorkspaceSnapshot(immediate: true);
-        profile?.Lap("save");
-        // 切替は await をまたぐ。その間に届いたファイルを開く要求を、前のワークスペースのタブ集合へ入れさせない。
-        using var transition = _workspaceTransition.Begin();
-        var trailSaved = _trailSuppressed;
-        _trailSuppressed = true;
-        try {
-            await _vm.Trail.SetWorkspaceAsync(workspace.Id.ToString());
-            _vm.Trail.EnsureLoaded();
-            _trailPaneCommit.Reset();   // ペイン切替のデデュープも新しいワークスペースで仕切り直す
-            _trailCaret?.Reset();
-            profile?.Lap("trail");
-            await SwitchWorkspaceCoreAsync(workspace, deferHydration, profile);
-        } finally {
-            _trailSuppressed = trailSaved;
-        }
+    private Task SwitchWorkspaceAsync(WorkspaceSnapshot workspace, bool captureCurrent, bool deferHydration = false)
+        => WorkspaceSwitch.SwitchAsync(workspace, captureCurrent, deferHydration);
+
+    // ===== 切替の段（IWorkspaceRoomView） =====
+
+    void IWorkspaceRoomView.SaveNow() => SaveActiveWorkspaceSnapshot(immediate: true);
+    bool IWorkspaceRoomView.TrailSuppressed { get => _trailSuppressed; set => _trailSuppressed = value; }
+    async Task IWorkspaceRoomView.SwitchTrailAsync(WorkspaceSnapshot workspace) {
+        await _vm.Trail.SetWorkspaceAsync(workspace.Id.ToString());
+        _vm.Trail.EnsureLoaded();
+        _trailPaneCommit.Reset();   // ペイン切替のデデュープも新しいワークスペースで仕切り直す
+        _trailCaret?.Reset();
     }
-    private async Task SwitchWorkspaceCoreAsync(
-        WorkspaceSnapshot workspace, bool deferHydration, WorkspaceSwitchProfiler? profile = null) {
+    void IWorkspaceRoomView.LeaveCurrent(WorkspaceSnapshot next) {
         _vm.SearchPanel.ClearQuery();
         DetachTerminalTabs();
         DetachEditorTabs();
         DetachBrowserTabs();
         _detached?.CloseAll();
-        _activeWorkspace = workspace;
-        _vm.Recent.SetWorkspace(workspace);
-        profile?.Lap("detach");
-        if (!deferHydration) {
-            _vm.FolderTree.SetPendingViewState(workspace.TreeExpandedPaths, workspace.TreeSelectedPath);
-            _vm.FolderTree.LoadRoot(workspace.RootPath, workspace.PinnedFolders, workspace.TreeRootPath);
-            _vm.FolderTree.RestoreAdditionalFolders(workspace.AdditionalFolders);
-            // ファイル一覧はパンくずの起点・ピン・書き込み可否をワークスペースのフォルダー集合から
-            // 決めるので、それが確定する LoadRoot のあとで復元する。
-            _vm.Files.Restore(workspace.Files?.Migrate(), workspace.RootPath);
-            RestoreGitCompareBase(workspace);
-            // ハーネスペインは記録の出どころがフォルダー集合で決まるので、これも LoadRoot のあと（§37.7）。
-            _vm.Harness.Restore(workspace.Harness);
-            StartupProfiler.Mark("  復元:FolderTree.LoadRoot");
-        }
-        profile?.Lap("folderTree");
+        _activeWorkspace = next;
+        _vm.Recent.SetWorkspace(next);
+    }
+    void IWorkspaceRoomView.RestoreFolders(WorkspaceSnapshot workspace) {
+        _vm.FolderTree.SetPendingViewState(workspace.TreeExpandedPaths, workspace.TreeSelectedPath);
+        _vm.FolderTree.LoadRoot(workspace.RootPath, workspace.PinnedFolders, workspace.TreeRootPath);
+        _vm.FolderTree.RestoreAdditionalFolders(workspace.AdditionalFolders);
+        // ファイル一覧はパンくずの起点・ピン・書き込み可否をワークスペースのフォルダー集合から決めるので、それが確定する LoadRoot のあと。
+        _vm.Files.Restore(workspace.Files?.Migrate(), workspace.RootPath);
+        RestoreGitCompareBase(workspace);
+        // ハーネスペインは記録の出どころがフォルダー集合で決まるので、これも LoadRoot のあと（§37.7）。
+        _vm.Harness.Restore(workspace.Harness);
+        StartupProfiler.Mark("  復元:FolderTree.LoadRoot");
+    }
+    void IWorkspaceRoomView.RestorePanels(WorkspaceSnapshot workspace) {
         RestoreDebugState(workspace.DebugState);
         _vm.Tabs.Shelf.Load(workspace.ShelvedTabs);
         _vm.SearchPanel.RestoreTabs(workspace.SearchTabs);
@@ -173,51 +154,37 @@ public partial class ShellWindow {
         RestoreWingSnapshot(workspace.Stage);
         PrepareDockSnapshot(restoredMode == DisplayMode.Dock, workspace.Dock);
         StartupProfiler.Mark("  復元:PrepareDockSnapshot");
-        profile?.Lap("viewModels");
+    }
+    void IWorkspaceRoomView.RestorePaneLayout(WorkspaceSnapshot workspace) {
         ApplyPaneLayout(workspace.PaneLayout);
         if (_isSpanMaximized)
             ReapplySpanPaneLayout();
         StartupProfiler.Mark("  復元:ApplyPaneLayout");
-        profile?.Lap("paneLayout");
-        if (!deferHydration)
-            await Dispatcher.Yield(DispatcherPriority.Background);
-        if (deferHydration) {
-            await Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
-            StartupProfiler.Mark("  復元:初フレーム後に継続");
-            _vm.FolderTree.SetPendingViewState(workspace.TreeExpandedPaths, workspace.TreeSelectedPath);
-            _vm.FolderTree.LoadRoot(workspace.RootPath, workspace.PinnedFolders, workspace.TreeRootPath);
-            _vm.FolderTree.RestoreAdditionalFolders(workspace.AdditionalFolders);
-            _vm.Files.Restore(workspace.Files?.Migrate(), workspace.RootPath);
-            RestoreGitCompareBase(workspace);
-            _vm.Harness.Restore(workspace.Harness);
-            StartupProfiler.Mark("  復元:FolderTree.LoadRoot（遅延）");
-            profile?.Lap("deferredFolderTree");
-        }
+    }
+    async Task IWorkspaceRoomView.YieldAsync() => await Dispatcher.Yield(DispatcherPriority.Background);
+    async Task IWorkspaceRoomView.RestoreTerminalsAsync(WorkspaceSnapshot workspace) {
         var terminalHostSessions = await QueryRestorableTerminalSessionsAsync(workspace);
-        RestoreTerminalTabs(workspace, terminalHostSessions, profile);
+        RestoreTerminalTabs(workspace, terminalHostSessions);
         TerminalRecentCommands.ApplyPendingTerminalCommands(workspace);
         StartupProfiler.Mark("  復元:RestoreTerminalTabs");
-        profile?.Lap("terminal");
-        await Dispatcher.Yield(DispatcherPriority.Background);
-        RestoreEditorTabs(workspace, profile);
+    }
+    void IWorkspaceRoomView.RestoreEditors(WorkspaceSnapshot workspace) {
+        RestoreEditorTabs(workspace);
         StartupProfiler.Mark("  復元:RestoreEditorTabs");
-        profile?.Lap("editor");
-        await Dispatcher.Yield(DispatcherPriority.Background);
+    }
+    async Task IWorkspaceRoomView.RestoreBrowsersAsync(WorkspaceSnapshot workspace) {
         await RestoreBrowserTabsAsync(workspace);
         StartupProfiler.Mark("  復元:RestoreBrowserTabs");
-        profile?.Lap("browser");
+    }
+    void IWorkspaceRoomView.FinishRestore(WorkspaceSnapshot workspace) {
         CompleteDockSnapshotRestore();
         RestoreActivePane(workspace);
         if (workspace.DetachedWindows.Count > 0)
             Detached.Restore(workspace.DetachedWindows, RestoreDetachedItem);
         StartupProfiler.Mark("  復元:CompleteDockSnapshotRestore");
-        profile?.Lap("stage");
-        // 棚の期限切れはタブを戻し終えてから落とす。切替の途中（前のタブを外し、新しいタブをまだ戻していない間）に
-        // 保存が走ると、空のタブ一覧を復元元のスナップショットへ書き込んでしまう（§24.29）。
         TabShelf.PurgeExpiredShelf();
-        SaveActiveWorkspaceSnapshot();
-        profile?.Lap("scheduleSave");
     }
+    void IWorkspaceRoomView.ScheduleSave() => SaveActiveWorkspaceSnapshot();
     // Git の比較基準はワークスペースごとの現在地。**LoadRoot（＝_workspace.OpenFolder）のあと**で戻す
     // ——前に置くと Git の対象フォルダーがまだ切り替わっておらず、VM が走らせるブランチ候補の読込が
     // 「ワークスペースフォルダーが開かれていません」で空を返し、保存した枝が既定ブランチへすり替わる
