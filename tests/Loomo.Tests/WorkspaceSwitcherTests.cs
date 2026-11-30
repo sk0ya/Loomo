@@ -33,10 +33,10 @@ public class WorkspaceSwitcherTests
     }
 
     [Fact]
-    public void 出ていく部屋を先に書き切り_フォルダー_ペイン_配置_タブの順に戻し_最後に保存を予約する()
+    public async Task 出ていく部屋を先に書き切り_フォルダー_ペイン_配置_タブの順に戻し_最後に保存を予約する()
     {
         var (_, view, sut) = Create();
-        sut.SwitchAsync(new WorkspaceSnapshot { Name = "B" }, captureCurrent: true).GetAwaiter().GetResult();
+        await sut.SwitchAsync(new WorkspaceSnapshot { Name = "B" }, captureCurrent: true);
         Assert.Equal(
             ["saveNow", "trail(suppressed=True)", "leave", "folders", "panels", "layout", "yield",
              "terminals", "yield", "editors", "yield", "browsers", "finish", "scheduleSave"],
@@ -44,21 +44,21 @@ public class WorkspaceSwitcherTests
     }
 
     [Fact]
-    public void 起動の最初の部屋はフォルダーの読み込みを最初の描画の後へ回し_出ていく部屋は書かない()
+    public async Task 起動の最初の部屋はフォルダーの読み込みを最初の描画の後へ回し_出ていく部屋は書かない()
     {
         var (_, view, sut) = Create();
-        sut.SwitchAsync(new WorkspaceSnapshot { Name = "A" }, captureCurrent: false, deferHydration: true).GetAwaiter().GetResult();
+        await sut.SwitchAsync(new WorkspaceSnapshot { Name = "A" }, captureCurrent: false, deferHydration: true);
         Assert.DoesNotContain("saveNow", view.Steps);
         Assert.True(view.Steps.IndexOf("folders") > view.Steps.IndexOf("yield"));
         Assert.True(view.Steps.IndexOf("folders") < view.Steps.IndexOf("terminals"));
     }
 
     [Fact]
-    public void 切替の間は関所を閉じ_終われば開けて軌跡の記録を元に戻す()
+    public async Task 切替の間は関所を閉じ_終われば開けて軌跡の記録を元に戻す()
     {
         var (gate, view, sut) = Create();
         view.TrailSuppressed = false;
-        sut.SwitchAsync(new WorkspaceSnapshot { Name = "B" }, captureCurrent: true).GetAwaiter().GetResult();
+        await sut.SwitchAsync(new WorkspaceSnapshot { Name = "B" }, captureCurrent: true);
         Assert.False(view.SwitchingDuring[0]);                   // 出ていく部屋の保存は関所の前
         Assert.All(view.SwitchingDuring.Skip(1), Assert.True);   // それ以降の段はすべて切替の最中
         Assert.False(gate.IsSwitching);
