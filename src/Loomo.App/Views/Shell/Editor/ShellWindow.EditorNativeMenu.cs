@@ -30,6 +30,6 @@ public partial class ShellWindow
         => EditorNativeMenuCoordinator.Adjust(
             menu,
             control is not null,
-            () => BuildQuickFixMenuItem(control!),
+            () => QuickFix.BuildQuickFixMenuItem(control!),
             () => HoverInfo.BuildHoverInfoMenuItem(control!, anchor));
 }

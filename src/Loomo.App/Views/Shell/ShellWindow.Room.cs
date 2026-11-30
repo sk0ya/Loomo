@@ -25,6 +25,7 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
     PaneSplitView? IRoomEditors.Views => _editorViews;
     void IRoomEditors.CloseView() => CloseEditorView();
     void IRoomEditors.Refresh(EditorTab tab) => UpdateEditorTab(tab);
+    void IRoomEditors.OpenExcerpts(string title, IReadOnlyList<ExcerptRequest> requests, string? note) => OpenExcerptTab(title, requests, note);
     EditorTab IRoomEditors.AddPending(EditorTabSnapshot snapshot) {
         var tab = CreatePendingEditorTab(snapshot);
         _editorTabs.Add(tab);

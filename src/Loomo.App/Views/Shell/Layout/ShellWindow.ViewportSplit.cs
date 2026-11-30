@@ -270,8 +270,8 @@ public partial class ShellWindow {
         // Editor へ宣言する（HostCodeActionProviderQueriesLsp）——宣言しないと候補0件のたびに同じ要求が2回飛ぶ。
         // Code Action 全般と source.fixAll は Editor が LSP を先に訊いてから来るので、従来どおりホストへ直接。
         control.HostCodeActionProvider = (range, only) =>
-            IsQuickFixOnlyRequest(only)
-                ? RequestQuickFixesAsync(control, range, askLspWithoutSnapshot: true)
+            QuickFixFeature.IsQuickFixOnlyRequest(only)
+                ? QuickFix.RequestQuickFixesAsync(control, range, askLspWithoutSnapshot: true)
                 : CSharpDiagnostics.QuickFixCoordinator.RequestAsync(control, range, only);
         control.HostCodeActionProviderQueriesLsp = true;
         _appearance.ApplyEditorOptions(control);
@@ -315,7 +315,7 @@ public partial class ShellWindow {
             e.FilePath,
             e.Line >= 0 ? e.Line + 1 : 0,
             e.Column >= 0 ? e.Column + 1 : 0);
-        control.FindReferencesResult += OnEditorFindReferencesResult;
+        control.FindReferencesResult += References.OnEditorFindReferencesResult;
         control.WorkspaceEditRequested += OnEditorWorkspaceEditRequested;
         control.ContextMenuBuilding += OnEditorContextMenuBuilding;
         control.BlameCommitClicked += (_, e) => ShowBlameCommitDiff(control, e.Blame);
@@ -425,7 +425,7 @@ public partial class ShellWindow {
         TestGlyphs.SyncEditorTestGlyphs(control);   // LoadFile はグリフを捨てるが BufferChanged を出さない
         _pullRequestComments.OnFileLoaded(control);   // PR のコメントの印も同じ
         _debugEditorController?.OnEditorFileLoaded(control);   // 行末の値も同じ（停止と同時に開いたタブへ出す）
-        SyncEditorCodeActionBulb(control);
+        CodeActionBulb.SyncEditorCodeActionBulb(control);
         CSharpDiagnostics.ScheduleStyleCopAnalysis(control);
         // 同じく BufferChanged が出ないので、この文書を別のエディタに映している側へ知らせる。
         _editorDocumentEvents.RaiseLoaded(control);

@@ -64,6 +64,9 @@ internal interface IRoomEditors
     /// <summary>ファイルを開くときと同じく、エディタのペインを出す（そのファイルを出すペインの決まりに従う）。</summary>
     void EnsurePaneFor(string? path);
 
+    /// <summary>一覧の各行（ファイル＋行）を前後の抜粋にまとめ、抜粋タブ（§35.3）で開く。<paramref name="note"/> は開いたときの案内に添える一言。</summary>
+    void OpenExcerpts(string title, IReadOnlyList<ExcerptRequest> requests, string? note = null);
+
     /// <summary>タブの見出し（名前・未保存・削除済み）を中身に合わせて描き直す。</summary>
     void Refresh(EditorTab tab);
 

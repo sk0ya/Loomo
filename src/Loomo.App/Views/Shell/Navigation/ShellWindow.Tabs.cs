@@ -183,7 +183,7 @@ public partial class ShellWindow {
         // 同じ内容なら Editor 側が no-op にするので、重複して送っても害はない。
         if (tab.IsRealized) {
             TestGlyphs.SyncEditorTestGlyphs(tab.Control);
-            SyncEditorCodeActionBulb(tab.Control);
+            CodeActionBulb.SyncEditorCodeActionBulb(tab.Control);
         }
         _editorLspNotices.ShowForFile(filePath);
         VimCommands.SyncWorkingDirectory(tab);   // :e :w :r の相対パス・:! の起点を、そのファイルのワークスペースのフォルダーへ

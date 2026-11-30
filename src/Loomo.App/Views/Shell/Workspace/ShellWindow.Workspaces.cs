@@ -304,10 +304,10 @@ public partial class ShellWindow {
         _editWait?.Dispose();
         CancelFileDropOperations();
         CSharpDiagnostics.DisposeCSharpDiagnosticsWiring();
-        _lspWorkspace.DiagnosticsPublished -= OnLspDiagnosticsPublished;
+        _lspWorkspace.DiagnosticsPublished -= Problems.OnLspDiagnosticsPublished;
         // 外さないと、閉じたあとにサーバーが applyEdit を投げてきたとき死んだ Dispatcher を叩く。
         _lspWorkspace.ApplyEditRequested -= OnLspServerApplyEditRequested;
-        _workspace.FoldersChanged -= OnProblemWorkspaceFoldersChanged;
+        _workspace.FoldersChanged -= Problems.OnProblemWorkspaceFoldersChanged;
         _detached?.CloseAll();
         _editorSupportFileWatcher?.Dispose();   // 閉じたあとに死んだ Dispatcher を叩かせない（§24.8）
         _editorSupport.WebView.Dispose();
