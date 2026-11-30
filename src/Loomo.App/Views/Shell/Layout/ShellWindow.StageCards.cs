@@ -214,7 +214,7 @@ public partial class ShellWindow {
 
     private CoreWebView2? ResolveThumbnailWebCore(PaneKind kind) => kind switch {
         PaneKind.EditorSupport => _editorSupport.WebView.Core,
-        PaneKind.Browser => ActiveBrowserView.TryCore(),
+        PaneKind.Browser => BrowserRoom.ActiveBrowserView.TryCore(),
         _ => null,
     };
 }

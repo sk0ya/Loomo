@@ -177,7 +177,7 @@ public partial class ShellWindow {
         var target = TrailLogic.CreatePaneRecordTarget(
             kind, editorPosition?.Path, editorPosition is null, editorPosition?.Line ?? -1, editorPosition?.Column ?? -1,
             terminal?.Id, terminalLabel, preview?.PeekFilePath, preview?.PeekIsVirtual ?? true,
-            BrowserUrlOf(_activeBrowserTab), _activeBrowserTab?.CurrentTitle,
+            BrowserPaneController.BrowserUrlOf(_activeBrowserTab), _activeBrowserTab?.CurrentTitle,
             DefaultBrowserUrl);
         RecordTrail((recordMode, recordStagePane, recordLayout) =>
             _vm.Trail.Record(target.Kind, target.Target, target.Label, target.Line, target.Column,
@@ -243,7 +243,7 @@ public partial class ShellWindow {
     private void JumpToBrowser(TrailEntryViewModel entry) {
         EnsurePaneVisibleOrSwapTopLeft(PaneKind.Browser);
         FocusPane(PaneKind.Browser);
-        NavigateBrowser(entry.Target);
+        BrowserRoom.NavigateBrowser(entry.Target);
     }
     private void JumpToPane(TrailEntryViewModel entry) {
         if (!Enum.TryParse<PaneKind>(entry.Target, out var pane))

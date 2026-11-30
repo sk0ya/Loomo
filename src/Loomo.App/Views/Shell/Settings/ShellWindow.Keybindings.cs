@@ -70,10 +70,10 @@ public partial class ShellWindow {
             ["stage.cycle"] = () => CycleInActiveMode(1), ["mode.toggle"] = ToggleDisplayMode,
             ["tab.switchRecent"] = () => TabSwitcher.Cycle(+1), ["tab.switchRecentBack"] = () => TabSwitcher.Cycle(-1),
             ["tab.moveLeft"] = () => MoveFocusedTab(-1), ["tab.moveRight"] = () => MoveFocusedTab(+1),
-            ["tab.newTerminal"] = () => OnTerminalNewTab(this, new RoutedEventArgs()), ["tab.newEditor"] = () => OnEditorNewTab(this, new RoutedEventArgs()), ["tab.newBrowser"] = () => OnBrowserNewTab(this, new RoutedEventArgs()),
-            ["browser.copyLink"] = CopyActiveBrowserLink, ["browser.copyUrl"] = CopyActiveBrowserUrl,
-            ["browser.back"] = () => BrowserNavigateHistory(back: true), ["browser.forward"] = () => BrowserNavigateHistory(back: false),
-            ["browser.reload"] = () => OnBrowserReload(this, new RoutedEventArgs()), ["browser.closeTab"] = CloseActiveBrowserTab,
+            ["tab.newTerminal"] = () => OnTerminalNewTab(this, new RoutedEventArgs()), ["tab.newEditor"] = () => OnEditorNewTab(this, new RoutedEventArgs()), ["tab.newBrowser"] = () => BrowserRoom.OnBrowserNewTab(this, new RoutedEventArgs()),
+            ["browser.copyLink"] = BrowserRoom.CopyActiveBrowserLink, ["browser.copyUrl"] = BrowserRoom.CopyActiveBrowserUrl,
+            ["browser.back"] = () => BrowserRoom.BrowserNavigateHistory(back: true), ["browser.forward"] = () => BrowserRoom.BrowserNavigateHistory(back: false),
+            ["browser.reload"] = () => BrowserRoom.OnBrowserReload(this, new RoutedEventArgs()), ["browser.closeTab"] = BrowserRoom.CloseActiveBrowserTab,
             ["sidebar.explorer"] = () => _vm.ShowExplorerCommand.Execute(null), ["sidebar.tabs"] = () => _vm.ShowTabsCommand.Execute(null), ["sidebar.git"] = () => _vm.ShowGitCommand.Execute(null), ["sidebar.solution"] = () => _vm.ShowSolutionCommand.Execute(null), ["sidebar.running"] = () => _vm.ShowRunningCommand.Execute(null), ["sidebar.settings"] = () => _vm.ShowSettingsCommand.Execute(null), ["sidebar.appearance"] = () => _vm.ShowAppearanceCommand.Execute(null), ["explorer.revealActiveFile"] = RevealActiveFileInFolderTree, };
         foreach (var command in CSharpEditorCommandCatalog.All)
             actions[command.Id] = () => ExecuteCSharpEditorCommand(command.Id);
@@ -83,7 +83,7 @@ public partial class ShellWindow {
         }
         return new KeyboardDispatcher(
             _keybindings,
-            new CommandActionTable(actions, BrowserScriptCommandAction, () => _settings.BrowserScripts.Select(c => c.Id)),
+            new CommandActionTable(actions, BrowserRoom.BrowserScriptCommandAction, () => _settings.BrowserScripts.Select(c => c.Id)),
             onEnterMode: mode => { if (mode == CommandCatalog.ResizeMode) SetResizeMode(true); },
             onExitMode: mode => { if (mode == CommandCatalog.ResizeMode) SetResizeMode(false); },
             canExecute: CanExecuteKeyboardCommand,
@@ -118,7 +118,7 @@ public partial class ShellWindow {
         switch (kind) {
             case PaneKind.Editor: ActivateEditorTab(id); break;
             case PaneKind.Terminal: ActivateTerminalTab(id); break;
-            case PaneKind.Browser: ActivateBrowserTab(id); break;
+            case PaneKind.Browser: BrowserRoom.ActivateBrowserTab(id); break;
         }
     }
 

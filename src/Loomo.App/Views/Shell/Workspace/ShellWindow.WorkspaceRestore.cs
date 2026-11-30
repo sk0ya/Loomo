@@ -94,22 +94,22 @@ public partial class ShellWindow {
         var browserWorkspace = _tabs.UseBrowserWorkspace(workspace.Id);
         if (browserWorkspace.IsInitialized && _browserTabs.Count > 0) {
             await AttachBrowserTabsAsync();
-            ActivateBrowserTab(browserWorkspace.ActiveTabId ?? _browserTabs[0].Id);
+            BrowserRoom.ActivateBrowserTab(browserWorkspace.ActiveTabId ?? _browserTabs[0].Id);
             return;
         }
         browserWorkspace.IsInitialized = true;
         var restore = WorkspaceSessionCoordinator.ResolveBrowserTabRestorePlan(workspace, DefaultBrowserUrl);
         foreach (var snapshot in restore.Snapshots) {
-            var tab = CreateBrowserTab(snapshot.Url ?? DefaultBrowserUrl,
+            var tab = BrowserRoom.CreateBrowserTab(snapshot.Url ?? DefaultBrowserUrl,
                 snapshot.Id == Guid.Empty ? null : snapshot.Id, snapshot.Title);
             tab.LastSeenUtc = snapshot.LastSeenUtc ?? default;
             tab.IsPinned = snapshot.IsPinned;
             _vm.Tabs.SetTabPinned(tab.Id, tab.IsPinned);
         }
-        ActivateBrowserTab(_browserTabs[restore.ActiveIndex].Id);
+        BrowserRoom.ActivateBrowserTab(_browserTabs[restore.ActiveIndex].Id);
     }
     private void DetachBrowserTabs() {
-        CurrentBrowserWorkspace.ActiveTabId = _activeBrowserTab?.Id;
+        BrowserRoom.CurrentBrowserWorkspace.ActiveTabId = _activeBrowserTab?.Id;
         BrowserContentHost.Children.Clear();
         _vm.Tabs.BrowserTabs.Clear();
         _activeBrowserTab = null;
@@ -125,9 +125,9 @@ public partial class ShellWindow {
                 tab.Id,
                 tab.CurrentTitle,
                 false,
-                BrowserUrlOf(tab));
+                BrowserPaneController.BrowserUrlOf(tab));
             _vm.Tabs.SetTabPinned(tab.Id, tab.IsPinned);
-            await RefreshBrowserTabIconAsync(tab);
+            await BrowserRoom.RefreshBrowserTabIconAsync(tab);
         }
     }
 }

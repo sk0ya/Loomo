@@ -112,14 +112,14 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
     Task IRoomBrowser.OpenUrlAsync(string url, string? title) => OpenUrlInBrowserAsync(url, title);
     Task IRoomBrowser.OpenInNewTabAsync(string url) => OpenUrlInNewBrowserTabAsync(url);
     async Task IRoomBrowser.OpenInBackgroundTabAsync(string url) {
-        await CreateBrowserTabAsync(url);
+        await BrowserRoom.CreateBrowserTabAsync(url);
         SaveActiveWorkspaceSnapshot();
     }
-    Microsoft.Web.WebView2.Core.CoreWebView2? IRoomBrowser.ActivePage => ActiveBrowserView.TryCore();
+    Microsoft.Web.WebView2.Core.CoreWebView2? IRoomBrowser.ActivePage => BrowserRoom.ActiveBrowserView.TryCore();
     BrowserTab? IRoomBrowser.ActiveTab => _activeBrowserTab;
-    Task<Microsoft.Web.WebView2.Core.CoreWebView2Profile?> IRoomBrowser.EnsureProfileAsync() => EnsureBrowserProfileAsync();
+    Task<Microsoft.Web.WebView2.Core.CoreWebView2Profile?> IRoomBrowser.EnsureProfileAsync() => BrowserRoom.EnsureBrowserProfileAsync();
     IReadOnlyList<BrowserTab> IRoomBrowser.Tabs => _browserTabs;
-    Task IRoomBrowser.CloseAsync(Guid tabId) => CloseBrowserTabAsync(tabId);
+    Task IRoomBrowser.CloseAsync(Guid tabId) => BrowserRoom.CloseBrowserTabAsync(tabId);
 
     WorkspaceSnapshot? IRoomWorkspace.Active => _activeWorkspace;
     WorkspaceTransitionGate IRoomWorkspace.Transition => _workspaceTransition;

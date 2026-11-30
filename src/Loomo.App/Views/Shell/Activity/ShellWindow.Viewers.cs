@@ -45,7 +45,7 @@ public partial class ShellWindow {
             return editor;
         },
         openInEditor: path => { _ = OpenPathInEditorAsync(path, 0, 0); FocusPane(PaneKind.Editor); },
-        createBrowserView: () => CreateBrowserView());
+        createBrowserView: () => BrowserRoom.CreateBrowserView());
 
     /// <summary>部屋の出来事を、出ている Viewer へ流す——ペインのタブにも、別ウィンドウへ切り出したタブにも。
     /// ペインを作っていなければ作らない（出来事を流すためだけに作らない）。</summary>

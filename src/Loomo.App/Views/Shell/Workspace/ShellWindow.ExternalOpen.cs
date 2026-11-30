@@ -27,7 +27,7 @@ public partial class ShellWindow {
             catch (Exception ex) { ToastService.Error($"開けませんでした: {Path.GetFileName(file)} — {ex.Message}"); }
         }
         foreach (var url in request.Urls) {
-            try { await OpenBrowserLibraryUrlAsync(url, newTab: true); }
+            try { await BrowserRoom.OpenBrowserLibraryUrlAsync(url, newTab: true); }
             catch (Exception ex) { ToastService.Error($"開けませんでした: {url} — {ex.Message}"); }
         }
         // loomo:// のリンク（§24.59）。消えたファイルは開かずに知らせる（リンクは古くなりうる）。

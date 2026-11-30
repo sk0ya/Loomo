@@ -67,7 +67,7 @@ public partial class ShellWindow {
         if (_zoomedPane is { } zoomed && _paneElements.TryGetValue(zoomed, out var zoomElement)) {
             zoomElement.Visibility = Visibility.Visible;
             PaneHost.Children.Add(zoomElement);
-            ScheduleBrowserRealize(_activeBrowserTab);
+            BrowserRoom.ScheduleBrowserRealize(_activeBrowserTab);
             ScheduleLayoutWings();
             return;
         }
@@ -78,7 +78,7 @@ public partial class ShellWindow {
             return;
         }
         PaneHost.Children.Add(visual);
-        ScheduleBrowserRealize(_activeBrowserTab);
+        BrowserRoom.ScheduleBrowserRealize(_activeBrowserTab);
         ScheduleLayoutWings();
     }
     private FrameworkElement? BuildNode(PaneNode node, Brush border) {

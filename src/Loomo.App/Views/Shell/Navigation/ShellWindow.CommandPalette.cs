@@ -198,10 +198,10 @@ public partial class ShellWindow {
         list.Add(new("軌跡", "軌跡の展開ビューを開く／閉じる", ToggleTrailExpanded, Sc("trail.toggleExpanded"), "trail.toggleExpanded"));
         list.Add(new("タブ", "新しいターミナルタブ", () => OnTerminalNewTab(this, new RoutedEventArgs()), Sc("tab.newTerminal"), "tab.newTerminal"));
         list.Add(new("タブ", "新しいエディタタブ", () => OnEditorNewTab(this, new RoutedEventArgs()), Sc("tab.newEditor"), "tab.newEditor"));
-        list.Add(new("タブ", "新しいブラウザタブ", () => OnBrowserNewTab(this, new RoutedEventArgs()), Sc("tab.newBrowser"), "tab.newBrowser"));
+        list.Add(new("タブ", "新しいブラウザタブ", () => BrowserRoom.OnBrowserNewTab(this, new RoutedEventArgs()), Sc("tab.newBrowser"), "tab.newBrowser"));
         if (_activeBrowserTab is not null) {
-            list.Add(new("ブラウザ", "ページのリンクをコピー（Markdown / HTML）", CopyActiveBrowserLink, Sc("browser.copyLink"), "browser.copyLink"));
-            list.Add(new("ブラウザ", "ページの URL をコピー", CopyActiveBrowserUrl, Sc("browser.copyUrl"), "browser.copyUrl"));
+            list.Add(new("ブラウザ", "ページのリンクをコピー（Markdown / HTML）", BrowserRoom.CopyActiveBrowserLink, Sc("browser.copyLink"), "browser.copyLink"));
+            list.Add(new("ブラウザ", "ページの URL をコピー", BrowserRoom.CopyActiveBrowserUrl, Sc("browser.copyUrl"), "browser.copyUrl"));
             // 見えている画面に印を付けて Claude Code へ（§24.110）。Claude Code が動いているタブがあるときだけ出す。
             if (ClaudeInput.ClaudeTab() is not null)
                 list.Add(new("Claude Code", "ブラウザの画面に印を付けて Claude Code へ渡す（@参照・送信はしない）",
@@ -209,7 +209,7 @@ public partial class ShellWindow {
             // 設定から足したスクリプトのコマンド（§24.106）。
             foreach (var script in _settings.BrowserScripts) {
                 var id = script.Id;
-                list.Add(new("ブラウザ", CommandCatalog.BrowserScriptTitle(script), () => _ = RunBrowserScriptCommandAsync(id), Sc(id), id));
+                list.Add(new("ブラウザ", CommandCatalog.BrowserScriptTitle(script), () => _ = BrowserRoom.RunBrowserScriptCommandAsync(id), Sc(id), id));
             }
         }
         // 意味的な選択（§24.9）。キー・右クリックメニューと同じ実装へ入る（§31.2 原則6）。

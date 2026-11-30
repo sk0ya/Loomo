@@ -19,7 +19,7 @@ public partial class ShellWindow : IWorkspaceRoomView {
                 break;
             case TabEntryKind.Browser:
                 EnsurePaneVisibleOrSwapTopLeft(PaneKind.Browser);
-                ActivateBrowserTab(tab.Id);
+                BrowserRoom.ActivateBrowserTab(tab.Id);
                 break;
             case TabEntryKind.Viewer:
                 ActivateViewerTab(tab.Id);
@@ -41,7 +41,7 @@ public partial class ShellWindow : IWorkspaceRoomView {
                 break;
             case TabEntryKind.Browser:
                 EnsurePaneVisibleOrSwapTopLeft(PaneKind.Browser);
-                OnBrowserNewTab(this, new RoutedEventArgs());
+                BrowserRoom.OnBrowserNewTab(this, new RoutedEventArgs());
                 break;
             case TabEntryKind.Viewer:
                 ShowViewerOpenCard();   // 空のタブは作らない：パスを聞くカードを出す
@@ -71,7 +71,7 @@ public partial class ShellWindow : IWorkspaceRoomView {
             _browserTabs.Select(tab => tab.Id),
             RealizedViewerPane()?.Tabs.Select(tab => tab.TabId) ?? []);
         await WorkspaceTabCloseCoordinator.ExecuteAsync(
-            plan, CloseTerminalTabAsync, CloseEditorTab, CloseBrowserTabAsync, CloseViewerTabAsync);
+            plan, CloseTerminalTabAsync, CloseEditorTab, BrowserRoom.CloseBrowserTabAsync, CloseViewerTabAsync);
     }
     // 見出しはコマンドのたびに変わるが、端末は保存しないのでスナップショットは書かない（表示だけ更新）。
     private void UpdateTerminalTab(TerminalTab tab, string? title)

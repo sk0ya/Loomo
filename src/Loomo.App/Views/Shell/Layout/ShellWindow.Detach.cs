@@ -13,7 +13,7 @@ public partial class ShellWindow {
     private DetachedBrowserLifecycleController? _detachedBrowserLifecycle;
     private DetachedBrowserLifecycleController DetachedBrowserLifecycle
         => _detachedBrowserLifecycle ??= new DetachedBrowserLifecycleController(
-            Dispatcher, () => CreateBrowserView(), item => _detached?.AllItems.Contains(item) == true,
+            Dispatcher, () => BrowserRoom.CreateBrowserView(), item => _detached?.AllItems.Contains(item) == true,
             OpenUrlInDetachedWindow, DefaultBrowserUrl);
     private DetachedItemSnapshot? CaptureDetachedItem(DetachedItem item)
         => DetachedItemStateCoordinator.Capture(item);
@@ -159,7 +159,7 @@ public partial class ShellWindow {
             () => HookTerminalTab(new TerminalTab(Guid.NewGuid(), view)), AdoptTerminalTab);
     }
     private DetachedItem CreateBrowserSpinoffItem(BrowserTab? sourceTab)
-        => CreateBrowserSpinoffItem(BrowserUrlOf(sourceTab));
+        => CreateBrowserSpinoffItem(BrowserPaneController.BrowserUrlOf(sourceTab));
     /// <summary>切り離したブラウザ。<see cref="DetachedItem.Content"/> は差し替えられないので、
     /// <b>器（Grid）を挟んで</b>中の WebView2 だけを作り直せるようにする——ブラウザプロセスが落ちたら
     /// コントロールごと作り直すため（§21.5.3。共有プロファイルなので他インスタンスの巻き添えでも落ちる）。
@@ -170,7 +170,7 @@ public partial class ShellWindow {
             DetachedLaunchTargetPolicy.InitialBrowserAddress(sourceUrl, DefaultBrowserUrl));
         var host = new Grid();
         address.AttachTo(host);   // スナップショット保存が実体より先に走っても行き先を見失わない
-        var view = CreateBrowserView();
+        var view = BrowserRoom.CreateBrowserView();
         view.Visibility = Visibility.Visible;
         host.Children.Add(view);
         DetachedItem? item = null;
@@ -180,7 +180,7 @@ public partial class ShellWindow {
             Return = new DetachReturn(TabEntryKind.Browser, () => {
                 address.Note(DetachedBrowserLifecycleController.CurrentUrl(host));   // 行き先は手放す前に控える（捨てた器から読まない）
                 DetachedBrowserLifecycleController.DisposeContent(host);
-                _ = CreateBrowserTabAsync(address.Value);
+                _ = BrowserRoom.CreateBrowserTabAsync(address.Value);
                 FocusPane(PaneKind.Browser);
             })
         };
@@ -192,7 +192,7 @@ public partial class ShellWindow {
         return item;
     }
     /// <summary>切り離しブラウザの器がいま見ている URL（まだ生成前・生成に失敗していれば null）。
-    /// 読み方は本体ペインの <see cref="BrowserUrlOf"/> と同じ <see cref="WebViewSafe.TryUrl"/>——ここは
+    /// 読み方は本体ペインの <see cref="BrowserPaneController.BrowserUrlOf"/> と同じ <see cref="WebViewSafe.TryUrl"/>——ここは
     /// 器の中身を<b>作り直す</b>ときの行き先なので、ラッパーの <c>Source</c> を読んで取り残された古い値を
     /// 掴むと、見ていたページが黙って1つ前へ戻る。</summary>
     /// <summary>
@@ -275,7 +275,7 @@ public partial class ShellWindow {
         switch (tab.Kind) {
             case TabEntryKind.Terminal: ActivateTerminalTab(tab.Id); break;
             case TabEntryKind.Editor: ActivateEditorTab(tab.Id); break;
-            case TabEntryKind.Browser: ActivateBrowserTab(tab.Id); break;
+            case TabEntryKind.Browser: BrowserRoom.ActivateBrowserTab(tab.Id); break;
             case TabEntryKind.Viewer: ActivateViewerTab(tab.Id); break;
         }
     }

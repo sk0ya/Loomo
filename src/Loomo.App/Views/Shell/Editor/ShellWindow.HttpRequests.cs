@@ -11,8 +11,8 @@ public partial class ShellWindow {
 
     private async Task OpenUrlInNewBrowserTabAsync(string url) {
         EnsurePaneVisibleOrSwapTopLeft(PaneKind.Browser);
-        var tab = await CreateBrowserTabAsync(url);
-        ActivateBrowserTab(tab.Id);
+        var tab = await BrowserRoom.CreateBrowserTabAsync(url);
+        BrowserRoom.ActivateBrowserTab(tab.Id);
     }
 
     /// <summary>本文を名前の無い新しいタブで開く（言語は本文から決まる・§24.28）。</summary>

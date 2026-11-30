@@ -397,9 +397,9 @@ public partial class ShellWindow {
         if (SelectionActionPresentation.BrowserSearchTarget(selectedText) is not { } target)
             return;
         EnsurePaneVisibleOrSwapTopLeft(PaneKind.Browser);
-        var tab = CreateBrowserTab(target.Url, requestedTitle: target.Title);
+        var tab = BrowserRoom.CreateBrowserTab(target.Url, requestedTitle: target.Title);
         tab.SearchOrigin = origin;
-        await EnsureBrowserRealizedAsync(tab);
+        await BrowserRoom.EnsureBrowserRealizedAsync(tab);
         SaveActiveWorkspaceSnapshot();
         BrowserSupport.RequestBrowserSupportRefresh(force: true);
     }

@@ -24,7 +24,7 @@ public partial class ShellWindow : IEditorSupportPaneView {
     private MouseNavigationController? _mouseNavigation;
     private MouseNavigationController MouseNavigation
         => _mouseNavigation ??= new MouseNavigationController(
-            _paneElements, BrowserNavigateHistory,
+            _paneElements, BrowserRoom.BrowserNavigateHistory,
             (source, back) => PaneContent<FilesPaneView>(FilesPaneHost).NavigateHistory(source, back),
             back => { _ = SupportPane.EditorSupportNavigateHistoryAsync(back); },
             back => { _ = Locations.NavigateEditorLocationAsync(back); });
@@ -62,13 +62,13 @@ public partial class ShellWindow : IEditorSupportPaneView {
     ICodeOutlineView IEditorSupportPaneView.CreateOutlineView() => new CodeOutlineView();
     async Task IEditorSupportPaneView.OpenPageInBrowserAsync(string pageUrl, string title, Action<CoreWebView2> configure) {
         EnsurePaneVisibleOrSwapTopLeft(PaneKind.Browser);
-        var tab = CreateBrowserTab("about:blank", requestedTitle: title);
-        await EnsureBrowserRealizedAsync(tab);
+        var tab = BrowserRoom.CreateBrowserTab("about:blank", requestedTitle: title);
+        await BrowserRoom.EnsureBrowserRealizedAsync(tab);
         if (tab.View.TryCore() is not { } core)
             return;
         configure(core);
         core.Navigate(pageUrl);
-        UpdateBrowserTab(tab);
+        BrowserRoom.UpdateBrowserTab(tab);
         SaveActiveWorkspaceSnapshot();
     }
     void IEditorSupportPaneView.OpenLinkInDetachedWindow(LinkOpenTarget target) => OpenLinkTargetInDetachedWindow(target);

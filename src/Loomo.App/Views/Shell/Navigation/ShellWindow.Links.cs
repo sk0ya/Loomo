@@ -79,7 +79,7 @@ public partial class ShellWindow {
         if (string.IsNullOrWhiteSpace(url))
             return;
         EnsurePaneVisibleOrSwapTopLeft(PaneKind.Browser);
-        await CreateBrowserTabAsync(url, requestedTitle: title);
+        await BrowserRoom.CreateBrowserTabAsync(url, requestedTitle: title);
         SaveActiveWorkspaceSnapshot();
     }
 }

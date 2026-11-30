@@ -125,7 +125,7 @@ public partial class ShellWindow : Window {
         };
         _browser = browser;
         // フロントデバッグ（TS IDE）が dev URL をペインへ出すためのフック：可視化＋フォーカス＋実体化して遷移。
-        _browser.ShowAndNavigateRequested = url => ShowBrowserPaneAndNavigateAsync(url);
+        _browser.ShowAndNavigateRequested = url => BrowserRoom.ShowBrowserPaneAndNavigateAsync(url);
         _editor.NewVirtualDocumentTabRequested += OpenVirtualDocumentTab;
         _editor.FileSaved += _editorDocumentEvents.RaiseSaved;
         _editor.FileSaved += LocalHistory.RecordSaved;
@@ -512,7 +512,7 @@ public partial class ShellWindow : Window {
             } else
                 _vm.DiffSession.StopLiveTracking();
         };
-        InitializeBrowserChrome();
+        BrowserRoom.InitializeBrowserChrome();
         InitializeTrail();
         InitializeDock();
         StartupProfiler.Mark("ShellWindow ctor 完了");
@@ -581,11 +581,11 @@ public partial class ShellWindow : Window {
                 RestoreWingSnapshot(null);
                 PrepareDockSnapshot(dock: false, snapshot: null);
                 ApplyDefaultLayout();
-                BrowserAddressSuggestions.SetText(DefaultBrowserUrl);
-                CreateBrowserTab(DefaultBrowserUrl);
+                BrowserRoom.BrowserAddressSuggestions.SetText(DefaultBrowserUrl);
+                BrowserRoom.CreateBrowserTab(DefaultBrowserUrl);
             }
         } catch (Exception ex) {
-            BrowserAddressSuggestions.SetText($"WebView2 initialization failed: {ex.Message}");
+            BrowserRoom.BrowserAddressSuggestions.SetText($"WebView2 initialization failed: {ex.Message}");
         }
         RestoreStartupSpanMaximize();
         _ = Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() => _vm.GitSession.EnsureLoaded()));
