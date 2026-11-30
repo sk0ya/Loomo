@@ -138,7 +138,7 @@ public sealed class FilesPaneShellTests : IDisposable
 
         Assert.Contains("PreviewTextInput=\"OnListPreviewTextInput\"", xaml);
 
-        var code = Read("src", "Loomo.App.Logic", "Services", "FileSystem", "FilesColumnKeyboardInteractionController.cs");
+        var code = Read("src", "Loomo.App.Repository", "Services", "FileSystem", "FilesColumnKeyboardInteractionController.cs");
         // Alt+Enter＝Windows のプロパティ、j/k＝上下移動、文字入力＝type-ahead 選択。
         Assert.Contains("_showProperties", code);
         Assert.Contains("FolderTreeKeyboardNavigation.FindAdjacentIndex", code);

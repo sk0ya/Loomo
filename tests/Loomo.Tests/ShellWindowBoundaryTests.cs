@@ -44,8 +44,12 @@ public sealed class ShellWindowBoundaryTests
     [Fact]
     public void 部屋の窓口はShellWindowが全部を実装している()
     {
-        var logic = Path.Combine(RepoRoot(), "src", "Loomo.App.Logic", "Services", "Room");
-        var ports = Directory.EnumerateFiles(logic, "IRoom*.cs").Select(Path.GetFileNameWithoutExtension).ToList();
+        // 窓口は使う側の一番下の層に置く（多くは Loomo.App.Parts、差分の窓口は Loomo.App.Inspect、部屋の中心だけが使うものは Logic）。
+        var ports = Directory.EnumerateDirectories(Path.Combine(RepoRoot(), "src"), "Loomo.App.*")
+            .Select(project => Path.Combine(project, "Services", "Room"))
+            .Where(Directory.Exists)
+            .SelectMany(room => Directory.EnumerateFiles(room, "IRoom*.cs"))
+            .Select(Path.GetFileNameWithoutExtension).ToList();
         Assert.NotEmpty(ports);
         var room = File.ReadAllText(Path.Combine(ShellFolder(), "ShellWindow.Room.cs"));
         var declaration = room[..room.IndexOf('{')];

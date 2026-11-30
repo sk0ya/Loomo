@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 調べる面：差分（比較の組み立て・差分表示・出どころ Provenance）と、デバッグ・テスト・問題の一覧。
+       App 層の分け方と共通の設定は eng/AppLayer.props。 -->
+  <Import Project="..\..\eng\AppLayer.props" />
+
+  <ItemGroup>
+    <ProjectReference Include="..\Loomo.App.Parts\Loomo.App.Parts.csproj" />
+  </ItemGroup>
+
+</Project>

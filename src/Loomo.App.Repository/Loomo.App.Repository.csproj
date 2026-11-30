@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- リポジトリの中身を見る面：Git（状態・履歴・コミット・ブランチ・Azure DevOps の作業項目）、ファイル一覧とフォルダーツリー、ワークスペースの検索（PDF の文字認識を含む）。
+       App 層の分け方と共通の設定は eng/AppLayer.props。 -->
+  <Import Project="..\..\eng\AppLayer.props" />
+
+  <ItemGroup>
+    <ProjectReference Include="..\Loomo.App.Parts\Loomo.App.Parts.csproj" />
+    <ProjectReference Include="..\Loomo.App.Inspect\Loomo.App.Inspect.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -6,7 +6,8 @@ namespace sk0ya.Loomo.Tests;
 
 /// <summary>
 /// Loomo.App に置くのは XAML・その code-behind（x:Class の partial）・起動と DI の組み立てだけ。
-/// それ以外（サービス・ViewModel・XAML の無いコントロール）は Loomo.App.Logic に置く。
+/// それ以外（サービス・ViewModel・XAML の無いコントロール）は XAML の無い側（Loomo.App.Logic・領域ごとのプロジェクト・Loomo.App.Parts。
+/// 分け方は eng/AppLayer.props）に置く。
 /// WPF は XAML が自プロジェクトの型を参照していると仮アセンブリで二度コンパイルするので、App に足した分だけ
 /// 再ビルドが遅くなる。ロジックがビューの型に触れたくなったら、Logic 側に契約（インターフェース・生成関数）を置き、
 /// ビューに実装させて App から渡す（ICodeOutlineView・IDetachedPaneWindow・Dialogs などと同じ形）。
@@ -48,7 +49,7 @@ public sealed class AppProjectBoundaryTests
         }
 
         Assert.True(strays.Count == 0,
-            "XAML のクラスではない型が Loomo.App にある（Loomo.App.Logic へ移す）:\n" + string.Join("\n", strays));
+            "XAML のクラスではない型が Loomo.App にある（Loomo.App.Logic か領域のプロジェクトへ移す）:\n" + string.Join("\n", strays));
     }
 
     /// <summary>起動と DI の組み立て（ビューを知っていてよい唯一の場所）と、アセンブリの設定。</summary>

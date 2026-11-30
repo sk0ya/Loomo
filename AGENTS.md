@@ -7,7 +7,7 @@ Loomo（ルーモ, Loom × Room）is a Windows-only C# / WPF desktop app: a **ro
 `WorkspaceStateStore.cs`) are tiled or docked, detached into windows and restored down to caret and scroll; the
 軌跡 rail (§27) records the **human's** navigation. AI work happens in Claude Code inside the terminal (§38); the
 in-app AI pane (local inference agent) was removed on 2026-11-14 — `PaneKind.Ai`/`Trace` stay only because the enum
-is persisted numerically. Judge changes by the room chapters (§24 / §26 / §27). A large App layer (`Loomo.App` + `Loomo.App.Logic`) is by design.
+is persisted numerically. Judge changes by the room chapters (§24 / §26 / §27). A large App layer (`Loomo.App` + the XAML-less `Loomo.App.*` projects) is by design.
 
 - Solution `sk0ya.Loomo.sln`; namespaces/assemblies are `sk0ya.Loomo.*`, project folders drop the prefix.
 - Design doc: `docs/設計/` (Japanese). Start at `docs/設計/README.md` (index + §→file map); §N references
@@ -52,15 +52,27 @@ script. Report what was verified and what the human still needs to look at; "未
 
 ## Architecture
 
-One-way dependency **App → App.Logic → Services → Core**. `Loomo.Core` has no WPF: models and service interfaces. Adapters
+One-way dependency **App → App.Logic → App domain projects → App.Parts → Services → Core**. `Loomo.Core` has no WPF: models and service interfaces. Adapters
 live in `Loomo.Services` (sk0ya controls, filesystem, LSP, Git).
 
-The App layer is two projects with the **same namespaces** (`sk0ya.Loomo.App.*`). `Loomo.App` holds **only** XAML,
-its code-behind (x:Class partials, incl. the `ShellWindow.*` partials) and the composition root (`App.xaml.cs`,
-`DependencyInjection/`); `AppProjectBoundaryTests` fails on any other type there. Everything else — services,
-ViewModels, XAML-less controls, a dialog's result/row types — is in `Loomo.App.Logic`, which cannot see `Loomo.App`.
+The App layer is several projects with the **same namespaces** (`sk0ya.Loomo.App.*`) and mirrored folders.
+`Loomo.App` holds **only** XAML, its code-behind (x:Class partials, incl. the `ShellWindow.*` partials) and the
+composition root (`App.xaml.cs`, `DependencyInjection/`); `AppProjectBoundaryTests` fails on any other type there.
 Reason: WPF compiles a project whose XAML references its own types twice (a `*_wpftmp` temporary assembly, then the
-real one), so code kept out of `Loomo.App` compiles once.
+real one), so code kept out of `Loomo.App` compiles once. Everything else — services, ViewModels, XAML-less controls,
+a dialog's result/row types — is in the XAML-less projects, none of which can see `Loomo.App`, layered bottom-up
+(the map and shared settings are `eng/AppLayer.props`): **`Loomo.App.Parts`** (the room's ground: the ports
+`Services/Room/IRoom*`, tab models and workspace save state, toasts/dialogs/icons, settings and themes, Markdown,
+WebView plumbing) → domains **`Inspect`** (diff, debugging, tests, Problems) → **`Repository`** (Git, file list,
+search) and **`Tools`** (editor + EditorSupport + C#, browser, terminal) → **`Loomo.App.Logic`** (the room core: Shell,
+workspace, layout, trail, detach, viewers, Claude Code link, every `*Feature`, settings screens). Don't add projects
+lightly: each one costs ~0.1 s on every no-op build (ten projects made no-op builds 0.8 s slower than five with no gain
+per edit).
+A lower project can't see a higher one, so the compiler enforces the direction; an edit recompiles only its project
+(plus the ones above when its internal-or-wider shape changes). Put a type in the **lowest project that sees
+everything it uses**; when domain code wants the room core (`ShellViewModel`, `RoomTabs`, layout types), go through a
+port or put that code in Logic — don't pull the domain up. A model a lower layer must share (a request record, a saved
+setting) is split into its own file and moved down, not referenced upward.
 
 When Logic needs a view, don't move the code back: put the contract in Logic and let the view implement it, handed in
 from the code-behind or the composition root — an interface the view implements (`ICodeOutlineView`,
@@ -79,10 +91,11 @@ behaviour is `CommandPaletteController`; the key gate is `KeyboardCommandGate`. 
 is the room core that coordinates views: creating/activating/closing tabs, pane layout (tiles, dock, stage, split,
 detach, fullscreen), workspace switching and restore, hosting the browser and EditorSupport views, the window chrome,
 the command table (palette list and key actions) and context-menu composition — each delegating its rules to Logic
-controllers/policies. XAML in `Loomo.App` reaches Logic types via `clr-namespace:…;assembly=sk0ya.Loomo.App.Logic` (a namespace in
-both projects gets a second `logic:` prefix); such types and `x:Static` members must be **public**, since BAML can't
-resolve another assembly's internals. `UseReferenceAssembliesForMarkupCompile` in `Loomo.App.csproj` hands the markup
-compiler reference assemblies so a body-only edit in Logic doesn't recompile every XAML.
+controllers/policies. XAML in `Loomo.App` reaches the XAML-less projects' types via the namespace URIs
+`urn:sk0ya-loomo-app:<Services|ViewModels|Views|Converters>` (`XmlnsDefinition` in `Loomo.App.Parts/Shared/`, compiled
+into every App-layer project), never `assembly=` — so moving a type between those projects doesn't touch XAML. Such
+types and `x:Static` members must be **public**, since BAML can't resolve another assembly's internals. `UseReferenceAssembliesForMarkupCompile` in `Loomo.App.csproj` hands the markup
+compiler reference assemblies so a body-only edit below App doesn't recompile every XAML.
 DI is wired in `src/Loomo.App/App.xaml.cs` + `DependencyInjection/`; concrete services are registered as concrete
 **and** interface so one instance backs both. UI is MVVM (CommunityToolkit.Mvvm), panes talk via `WeakReferenceMessenger`.
 

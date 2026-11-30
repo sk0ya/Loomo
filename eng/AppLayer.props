@@ -1,0 +1,63 @@
+<Project>
+  <!--
+    App 層の XAML を持たないプロジェクト（Loomo.App.Parts・領域ごとのプロジェクト・Loomo.App.Logic）に共通の設定。
+    名前空間はどれも App のまま（sk0ya.Loomo.App.*）で、フォルダー構成も Loomo.App と同じ形に揃える。
+
+    分け方（下から上への一方向。上は下を見られるが、下は上を見られない）：
+      Parts       部屋の土台：ポート（IRoom*）・タブのモデル・保存値・UI の小道具・設定とテーマ・Markdown
+      Inspect     差分・デバッグ・テスト・問題の一覧
+      Repository  Git・ファイル一覧・検索（Inspect の上）
+      Tools       エディタとエディタ支援（C# 含む）・ブラウザー・ターミナル（Inspect の上。Repository とは並び）
+      Logic       部屋の中心：Shell・ワークスペース・配置・軌跡・別窓・Viewer・Claude Code 連携・各 Feature・設定画面
+    プロジェクトを細かく割りすぎない：1 つ増えるごとに何もしないビルドが約 0.1 秒延びる（2026-11-30 の実測で 10 個に
+    割ると何もしないビルドが 5 個より 0.8 秒遅く、1 ファイルの編集は速くならなかった）。領域を足すより、既存の領域のどれかに置く。
+    一つのプロジェクトを直したとき、コンパイルし直すのはそのプロジェクト（と、internal 以上の形が変わったときに上のもの）だけ。
+    新しい型は、使う物が全部見える一番下の領域に置く。部屋の中心（ShellViewModel・RoomTabs など）を
+    つかみたくなったら、領域に置いたまま上へつかみに行かず、ポート（Services/Room/IRoom*）を通すか Logic へ置く。
+  -->
+  <PropertyGroup>
+    <RootNamespace>sk0ya.Loomo.App</RootNamespace>
+    <AssemblyName>sk0ya.$(MSBuildProjectName)</AssemblyName>
+    <TargetFramework>net10.0-windows10.0.17763.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <!-- 上の層・App・テストは下の層の internal を使う。 -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="sk0ya.Loomo.App" />
+    <InternalsVisibleTo Include="sk0ya.Loomo.Tests" />
+    <InternalsVisibleTo Include="sk0ya.Loomo.App.Logic" />
+    <InternalsVisibleTo Include="sk0ya.Loomo.App.Inspect" />
+    <InternalsVisibleTo Include="sk0ya.Loomo.App.Repository" />
+    <InternalsVisibleTo Include="sk0ya.Loomo.App.Tools" />
+  </ItemGroup>
+
+  <!-- どのプロジェクトも同じ global using と、XAML から引くための名前空間 URI（XmlnsDefinition）を持つ。 -->
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)..\src\Loomo.App.Parts\Shared\*.cs" Link="Shared\%(Filename)%(Extension)"
+             Condition="'$(MSBuildProjectName)' != 'Loomo.App.Parts'" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\src\Loomo.Core\Loomo.Core.csproj" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\src\Loomo.Services\Loomo.Services.csproj" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\src\Loomo.CSharp\Loomo.CSharp.csproj" />
+    <!-- Editor のローカル開発版（-p:UseLocalEditor=true）。 -->
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\..\Editor\src\Editor.Controls.Defaults\Editor.Controls.Defaults.csproj"
+                      Condition="'$(UseLocalEditor)' != 'false'" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\..\Editor\src\Editor.Controls\Editor.Controls.csproj"
+                      Condition="'$(UseLocalEditor)' != 'false'" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\..\Editor\src\Editor.Core\Editor.Core.csproj"
+                      Condition="'$(UseLocalEditor)' != 'false'" />
+    <PackageReference Include="sk0ya.Editor.Controls" Version="$(EditorPackageVersion)"
+                      Condition="'$(UseLocalEditor)' == 'false'" />
+  </ItemGroup>
+
+  <!-- ソース生成（ObservableProperty など）は推移参照では届かないので、どのプロジェクトも直接参照する。 -->
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3967.48" />
+  </ItemGroup>
+</Project>

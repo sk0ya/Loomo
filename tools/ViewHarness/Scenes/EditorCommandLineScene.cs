@@ -25,7 +25,7 @@ public sealed class EditorCommandLineScene : IScene
     public FrameworkElement Build()
     {
         var root = new StackPanel();
-        var presets = Type.GetType("sk0ya.Loomo.App.Services.EditorThemePresets, sk0ya.Loomo.App.Logic", throwOnError: true)!;
+        var presets = Type.GetType("sk0ya.Loomo.App.Services.EditorThemePresets, sk0ya.Loomo.App.Parts", throwOnError: true)!;
         var tryGet = presets.GetMethod("TryGet", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)!;
 
         foreach (var name in Themes)

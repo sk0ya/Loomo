@@ -2,7 +2,7 @@
     x:Name="Root"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:vm="clr-namespace:sk0ya.Loomo.App.ViewModels;assembly=sk0ya.Loomo.App.Logic">
+    xmlns:vm="urn:sk0ya-loomo-app:ViewModels">
 
     <!-- タイトルバーのデバッグメニューの中身。Rider の実行構成ウィジェットと同じ形で、
          上の固定帯＝「いま選んでいる対象に効く操作」（実行・デバッグ・ビルド・テスト、実行中の操作）、

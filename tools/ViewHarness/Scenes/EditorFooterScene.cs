@@ -23,7 +23,7 @@ public sealed class EditorFooterScene : IScene
     public FrameworkElement Build()
     {
         var root = new StackPanel();
-        var tryGet = Type.GetType("sk0ya.Loomo.App.Services.EditorThemePresets, sk0ya.Loomo.App.Logic", throwOnError: true)!;
+        var tryGet = Type.GetType("sk0ya.Loomo.App.Services.EditorThemePresets, sk0ya.Loomo.App.Parts", throwOnError: true)!;
         var method = tryGet.GetMethod("TryGet", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)!;
 
         var modes = new[] { VimMode.Normal, VimMode.Insert, VimMode.Visual };
