@@ -18,6 +18,12 @@ internal interface IRoomPanes
     /// <summary>隠れているペインを配置へ戻して出す（左上とは入れ替えない）。焦点は動かさない。</summary>
     void Show(PaneKind kind);
 
+    /// <summary>そのペインをしまう（最後の 1 枚はしまわない）。</summary>
+    void Hide(PaneKind kind);
+
+    /// <summary>焦点のあるペインから、その向きの隣のペインへ焦点を移す（Ctrl+W h/j/k/l と同じ）。</summary>
+    void FocusToward(DropZone direction);
+
     /// <summary><paramref name="act"/> の間にキーボードの焦点が別のペインへ移ったら、元のペインへ戻す
     /// （Claude が部屋に物を置くとき、人の手元から焦点を取らない・§43.6 D）。</summary>
     Task<T> KeepFocusAsync<T>(Func<Task<T>> act);

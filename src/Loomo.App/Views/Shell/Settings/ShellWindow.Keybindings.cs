@@ -90,49 +90,15 @@ public partial class ShellWindow {
             onPendingChanged: OnKeyChordPendingChanged);
     }
 
-    /// <summary>キーからコマンドを実行してよいか。false ならキーは<b>消費されず</b>内側のペインへ
-    /// 届く（<see cref="KeyboardDispatcher"/>）。ここはウィンドウの PreviewKeyDown から走るので、
-    /// 対象ペイン以外で押されたキーを黙って食べないための最後の関門になる。
-    /// <list type="bullet">
-    /// <item>C#専用コマンドは .cs 以外なら素通し（エディタ自身のLSP操作へ委ねる）。
-    /// 本文を書き換える構造編集（§35.2）はさらにエディタにフォーカスがあるときだけ。</item>
-    /// <item>Ctrl+S はエディタにフォーカスがあるときだけ。ターミナル／ブラウザ／コンポーザで
-    /// 押した Ctrl+S が、無関係なエディタタブをディスクへ書きつつそのペインにも届かない、
-    /// という二重の事故を防ぐ。コマンドパレット経由の保存はこの関門を通らない。</item>
-    /// </list></summary>
-    private bool CanExecuteKeyboardCommand(string id) => id switch
-    {
-        // パレットの外では「検索対象の切替」に行き先が無い。false を返せばキーは消費されないので、
-        // 既定の Tab／Shift+Tab はふつうのフォーカス移動として通る（パレットの中では
-        // OnPaneNavKey が TryExecuteScoped で拾う）。
-        "palette.nextScope" or "palette.previousScope" => IsPaletteOpen,
-        "editor.save" => IsEditorFocused(),
-        // Alt+K（エディタの場所を Claude へ）はエディタにフォーカスがあるときだけ。Loomo がエディタより先に取る。
-        // エディタの外（ターミナルなど）では false を返し、キーは素通しになる。
-        "claude.sendLocation" => IsEditorFocused(),
-        // ブラウザの画面を Claude へ（§24.110）。ブラウザのタブがあればどこからでも（パレットから呼ぶのが主）。
-        "claude.browserScreen" => _activeBrowserTab is not null,
-        // ブラウザのコマンド（§24.105）。写すだけのものはタブがあればどこからでも。ページを動かす・閉じるものは
-        // ブラウザにフォーカスがあるときだけ——Alt+← を割り当てても、エディタで押したキーを裏のブラウザが食わないように。
-        "browser.copyLink" or "browser.copyUrl" => _activeBrowserTab is not null,
-        _ when id.StartsWith("browser.", StringComparison.Ordinal)
-            => _activeBrowserTab is not null && FocusedTabPane() == PaneKind.Browser,
-        // 番号のタブ（§24.47）はタブを持つペインにフォーカスがあるときだけ。ほかでは Ctrl+数字を内側へ通す。
-        _ when id.StartsWith("tab.goto", StringComparison.Ordinal) => FocusedTabPane() is not null,
-        "tab.moveLeft" or "tab.moveRight" => FocusedTabPane() is not null,
-        // 構造編集は本文を書き換えるので、エディタにフォーカスがあるときだけ。ターミナルで押した
-        // Ctrl+Shift+↑ が、裏のC#タブの文を黙って動かす事故を防ぐ（キーは内側のペインへ届く）。
-        _ when id.StartsWith("editor.csharp.structure.", StringComparison.Ordinal)
-            => IsEditorFocused() && ActiveCSharpEditor() is not null,
-        // 定義・参照・名前変更などは C# 以外でも（§36）。ただしエディタにフォーカスがあるときだけ——
-        // ターミナルで押した F12 を裏の TS タブが拾わないように。
-        _ when CSharpEditorCommandDispatchPolicy.IsLanguageNeutral(id) && ActiveCSharpEditor() is null
-            => IsEditorFocused() && _activeEditorTab is { IsRealized: true } tab &&
-               tab.Control.FilePath is { Length: > 0 } &&
-               CSharpEditorCommandDispatchPolicy.AcceptsInNonCSharpEditor(id, tab.Control.VimEnabled),
-        _ => !id.StartsWith("editor.csharp.", StringComparison.Ordinal) ||
+    /// <summary>キーからコマンドを実行してよいか（<see cref="KeyboardCommandGate"/>）。押した瞬間の部屋の様子を渡す。</summary>
+    private bool CanExecuteKeyboardCommand(string id)
+        => KeyboardCommandGate.CanExecute(id, new KeyboardGateState(
+            IsPaletteOpen,
+            IsEditorFocused(),
+            _activeBrowserTab is not null,
+            FocusedTabPane(),
             ActiveCSharpEditor() is not null,
-    };
+            _activeEditorTab is { IsRealized: true } tab && tab.Control.FilePath is { Length: > 0 } ? tab.Control.VimEnabled : null));
 
     /// <summary>フォーカスのある、タブを持つペイン（ターミナル／エディタ／ブラウザ）。無ければ null。</summary>
     private PaneKind? FocusedTabPane() {

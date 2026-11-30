@@ -13,7 +13,11 @@ internal interface IRoomTerminals
     void NewTab();
 
     /// <summary>そのタブを前に出す（タブの中へ焦点を移す）。</summary>
-    void Activate(Guid tabId);
+    /// <param name="focus">false なら前に出すだけで、タブの中へ焦点は移さない。</param>
+    void Activate(Guid tabId, bool focus = true);
+
+    /// <summary>そのタブを閉じる。</summary>
+    Task CloseAsync(Guid tabId);
 
     /// <summary><paramref name="directory"/> を場所にした新しいタブを開いて前に出す（ターミナルのペインを出す）。
     /// 名前を渡すとタブの見出しになる。シェルが起きる前に返るので、打ち込むなら <see cref="TerminalPrompt.WaitForFirstAsync"/> を待つ。</summary>

@@ -326,7 +326,7 @@ public partial class ShellWindow {
         control.NextTabRequested += (_, _) => CycleEditorTab(+1);
         control.PrevTabRequested += (_, _) => CycleEditorTab(-1);
         control.CloseTabRequested += (_, _) => CloseActiveEditorTab();
-        WireEditorForVimCommands(control);   // :q :ls :grep :cn :terminal :only … の受け口（§ShellWindow.VimCommands）
+        VimCommands.Wire(control);   // :q :ls :grep :cn :terminal :only … の受け口（§ShellWindow.VimCommands）
         WireEditorForDebug(control);
         WireEditorForTestGlyphs(control);
         _pullRequestComments.WireEditor(control);   // PR のレビューのコメント（§42）

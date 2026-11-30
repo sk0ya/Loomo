@@ -34,6 +34,24 @@ internal interface IRoomEditors
     /// <summary>開いているタブを読み直す（外で書き換わったとき）。読み直したタブがあれば true。</summary>
     Task<bool> ReloadFromDiskAsync(IReadOnlyList<string> paths);
 
+    /// <summary>そのタブを前に出してエディタへ焦点を移す（TABS で選んだのと同じ）。</summary>
+    void Show(EditorTab tab);
+
+    /// <summary>そのタブを閉じる（部屋の状態も保存する）。</summary>
+    void Close(EditorTab tab);
+
+    /// <summary>エディタから頼まれた新しいタブ（<c>:enew</c>・<c>:tabe</c>）。パスが無ければ名前の無いタブ。</summary>
+    Task OpenNewAsync(string? path);
+
+    /// <summary>そのエディタの中身を保存する（名前が無ければ保存先を訊く）。書けたら true。</summary>
+    Task<bool> SaveControlAsync(VimEditorControl control);
+
+    /// <summary>エディタのペインの分割（窓）。まだ作っていなければ null。</summary>
+    PaneSplitView? Views { get; }
+
+    /// <summary>焦点のある窓（分割）を閉じる。</summary>
+    void CloseView();
+
     /// <summary>タブの中身を保存する。</summary>
     Task SaveAsync(EditorTab tab);
 }

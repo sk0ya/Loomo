@@ -13,6 +13,15 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
     Task IRoomEditors.OpenFileAsync(string path) => OpenFileInNewEditorTabAsync(path);
     Task IRoomEditors.OpenAtAsync(string path, int line, int column, bool alignTop) => OpenPathInEditorAsync(path, line, column, alignTop);
     void IRoomEditors.Activate(EditorTab tab) => SetActiveEditorTab(tab);
+    void IRoomEditors.Show(EditorTab tab) => ActivateEditorTab(tab.Id);
+    void IRoomEditors.Close(EditorTab tab) {
+        CloseEditorTab(tab.Id);
+        SaveActiveWorkspaceSnapshot();
+    }
+    Task IRoomEditors.OpenNewAsync(string? path) => OpenEditorTabFromEditorAsync(path);
+    Task<bool> IRoomEditors.SaveControlAsync(VimEditorControl control) => _editor.SaveFileAsync(control);
+    PaneSplitView? IRoomEditors.Views => _editorViews;
+    void IRoomEditors.CloseView() => CloseEditorView();
     void IRoomEditors.OpenUntitled(string text) => OpenTextInNewEditorTab(text);
     async Task IRoomEditors.OpenCopyAsync(string fileName, string content) {
         EnsurePaneVisibleOrSwapTopLeft(PaneKind.Editor);
@@ -42,7 +51,8 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
     IReadOnlyList<TerminalTab> IRoomTerminals.Tabs => _terminalTabs;
     TerminalTab? IRoomTerminals.ActiveTab => _activeTerminalTab;
     void IRoomTerminals.NewTab() => OnTerminalNewTab(this, new RoutedEventArgs());
-    void IRoomTerminals.Activate(Guid tabId) => ActivateTerminalTab(tabId);
+    void IRoomTerminals.Activate(Guid tabId, bool focus) => ActivateTerminalTab(tabId, focusView: focus);
+    Task IRoomTerminals.CloseAsync(Guid tabId) => CloseTerminalTabAsync(tabId);
     TerminalTab IRoomTerminals.OpenAt(string directory, string? name) {
         SetPaneVisible(PaneKind.Terminal, true);
         var tab = CreateTerminalTab(directory, focusOnStart: true);
@@ -74,6 +84,8 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
     bool IRoomPanes.IsShown(PaneKind kind) => IsPaneMaterialized(kind);
     void IRoomPanes.EnsureVisible(PaneKind kind) => EnsurePaneVisibleOrSwapTopLeft(kind);
     void IRoomPanes.Show(PaneKind kind) => SetPaneVisible(kind, true);
+    void IRoomPanes.Hide(PaneKind kind) => SetPaneVisible(kind, false);
+    void IRoomPanes.FocusToward(DropZone direction) => FocusPaneInDirection(direction);
     Task<T> IRoomPanes.KeepFocusAsync<T>(Func<Task<T>> act) => WithoutStealingFocusAsync(act);
 
     Task IRoomBrowser.OpenUrlAsync(string url, string? title) => OpenUrlInBrowserAsync(url, title);
