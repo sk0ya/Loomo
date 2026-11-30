@@ -5,9 +5,6 @@ public partial class ShellWindow
 {
     private DebugEditorController _debugEditorController = null!;
 
-    internal static bool IsDebuggableSource(string? path)
-        => DebugSourcePolicy.IsDebuggableSource(path);
-
     private void InitializeDebugWiring()
     {
         _debugEditorController = new DebugEditorController(
