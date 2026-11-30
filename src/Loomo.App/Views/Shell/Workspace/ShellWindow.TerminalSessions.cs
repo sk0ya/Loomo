@@ -72,7 +72,7 @@ public partial class ShellWindow {
             await Dispatcher.InvokeAsync(() => {
                 if (_terminalTabs.All(tab => tab.Id != tabId))
                     return;
-                ApplyClaudeTransition(tabId, _paneActivity.TerminalAgentDiscovered(tabId, session.SessionId, transcript, status));
+                PaneActivity.ApplyClaudeTransition(tabId, _paneActivity.TerminalAgentDiscovered(tabId, session.SessionId, transcript, status));
                 if (_activeTerminalTab?.Id == tabId)
                     ClaudeHooks.RefreshContext();
             });

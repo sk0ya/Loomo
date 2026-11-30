@@ -14,8 +14,7 @@ public partial class ShellWindow {
         ClaudeHooks.SessionStarted += _ => RequestTerminalSupportRefresh();
         ClaudeHooks.Stopped += (tabId, hookEvent) => _ = ClaudeChanges.PostNoticeAsync(tabId, hookEvent);
         ClaudeHooks.PermissionRequested += tabId => {
-            if (_paneActivity.TerminalAgentNeedsApproval(tabId, IsTerminalPaneWatched()))
-                UpdatePaneActivityBadge(PaneKind.Terminal);
+            PaneActivity.AgentNeedsApproval(tabId);
         };
         ClaudeHooks.Start();
     }

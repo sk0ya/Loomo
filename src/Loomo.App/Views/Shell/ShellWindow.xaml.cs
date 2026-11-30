@@ -254,7 +254,7 @@ public partial class ShellWindow : Window {
         }
         InitializeActivityBar();
         InitializeWorkItems();
-        WireTerminalForegroundBusy();
+        PaneActivity.WireForegroundBusy(_terminal);
         TerminalStatus.WireRows();
         Running.Start();
         InitializeTerminalSupport();
@@ -290,8 +290,8 @@ public partial class ShellWindow : Window {
         InitializeDebugWiring();
         InitializeTestGlyphWiring();
         InitializePullRequestComments();
-        HookIdeActivity(PaneKind.Debug, _vm.Debug);
-        HookIdeActivity(PaneKind.TsIde, _vm.TsIde);
+        PaneActivity.HookIde(PaneKind.Debug, _vm.Debug);
+        PaneActivity.HookIde(PaneKind.TsIde, _vm.TsIde);
         InitializeProblemsWiring();
         CSharpDiagnostics.InitializeCSharpDiagnosticsWiring();
         InitializeRefactoringWiring();
@@ -468,7 +468,7 @@ public partial class ShellWindow : Window {
         // 切替がローカル変更で止まったら、退避して／持って切り替えるかを聞く（§24.99）。
         vm.GitSession.Commands.LocalChangesBlockCheckout = (branch, files, untracked) =>
             GitBranchDialogs.AskCheckoutWithLocalChanges(this, branch, files, untracked);
-        vm.GitSession.LastTerminalCommand = () => _lastTerminalCommand;   // bisect の「ターミナルの結果で」（§24.100）
+        vm.GitSession.LastTerminalCommand = () => PaneActivity.LastTerminalCommand;   // bisect の「ターミナルの結果で」（§24.100）
         Worktrees.Start();
         // コミット詳細のファイルをダブルクリック＝そのファイルの差分だけを別ウィンドウで開く
         // （ペインの DIFF は動かさないので、一覧と見比べたまま何枚でも開ける）。行き先は

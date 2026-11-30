@@ -2,57 +2,25 @@ namespace sk0ya.Loomo.App.Views;
 /// <summary>ShellWindow: ペイン活動インジケータ（袖＝周辺視野）。Terminal / IDE / TS IDE の長い処理を
 /// 袖カードのバッジで知らせ、ペインを見ていない間も実行中／承認待ち／完了／失敗を
 /// 目の端で追えるようにする。ターミナルで動く Claude Code の作業中／入力待ちもここに出す（§24.1.1）。
-/// 未確認結果は対象ペインが見えると消える。</summary>
+/// 未確認結果は対象ペインが見えると消える。見張りは <see cref="PaneActivityMonitor"/>、ここはバッジ・タスクバーを描く側。</summary>
 public partial class ShellWindow {
     private readonly PaneActivityTracker _paneActivity = new();
-    /// <summary>ターミナルのどれかで最後に終わったコマンド（コマンド行・終了コード）。Git ペインの bisect が判定に使う（§24.100）。</summary>
-    private (string Command, int? ExitCode)? _lastTerminalCommand;
     private readonly Dictionary<PaneKind, (Border Chip, TextBlock Label)> _stageActivityBadges = new();
 
-    private void HookIdeActivity(PaneKind kind, DebugManagerViewModelBase manager) {
-        _paneActivity.TrackIdeTask(kind, manager.IsTaskRunning);
-        manager.PropertyChanged += (_, e) => {
-            if (e.PropertyName is nameof(DebugManagerViewModelBase.IsTaskRunning)
-                or nameof(DebugManagerViewModelBase.IsBusy)
-                or nameof(DebugManagerViewModelBase.IsStopped)
-                or nameof(DebugManagerViewModelBase.StatusMessage))
-                OnIdeActivityChanged(kind, manager);
-        };
-        manager.SessionStateChanged += () => OnIdeActivityChanged(kind, manager);
-    }
-    private void OnIdeActivityChanged(PaneKind kind, DebugManagerViewModelBase manager) {
-        _paneActivity.IdeTaskChanged(kind, manager.IsTaskRunning, IsPaneWatched(kind), manager.StatusMessage);
-        UpdatePaneActivityBadge(kind);
-    }
-
-    /// <summary>可視ターミナルへ cd やインストールを打ち込む経路（TerminalService）に、前面が埋まっているかを
-    /// 教える。Claude Code が居るタブへ cd を打てば、それが Claude への頼みごととして送信される。</summary>
-    private void WireTerminalForegroundBusy()
-        => _terminal.IsForegroundBusy = view =>
-            _terminalTabs.FirstOrDefault(t => ReferenceEquals(t.View, view)) is { } tab
-            && _paneActivity.IsTerminalBusy(tab.Id);
-    private void HookTerminalActivity(TerminalTab tab) {
-        tab.View.ShellCommandActivity += (_, e) => OnTerminalShellActivity(tab.Id, e);
-        // 見出し（HeaderTitleChanged）ではなく生のタイトル：見出しは / \ を含む部分を捨てるので
-        // 「◐ Fix src/foo.cs」が読めなくなる（§38.6）。
-        tab.View.WindowTitleChanged += (_, title) => OnTerminalTitleChanged(tab.Id, title);
-        // コマンドが出す進捗（OSC 9;4）とベル（BEL）も袖へ（§24.35）。
-        tab.View.TaskbarProgressChanged += (_, e) => OnTerminalProgressChanged(tab.Id, e);
-        tab.View.BellRang += (_, _) => OnTerminalBellRang(tab.Id);
-        // プログラムが自分で言う状態（OSC 7501）。Claude Code は承認待ち・作業中・入力待ちを申告する（§24.61）。
-        tab.View.ProgramStatusChanged += (_, e) => OnTerminalProgramStatusChanged(tab.Id, e.Records);
-        // コマンドが出す通知（OSC 9・OSC 777）はタブの中の 5 秒のトーストではなく、部屋の通知欄へ（§24.49）。
-        tab.View.NotificationReceived += (_, e) => OnTerminalNotification(tab.Id, e);
-    }
-    /// <summary>ターミナルのコマンドが出した通知を、出所（タブ名）と「そのタブへ」付きで通知欄に載せる（§24.49）。
-    /// 見ていないタブからならベルと同じく袖に印を残し、Loomo が裏ならタスクバーを点滅させる。</summary>
-    private void OnTerminalNotification(Guid tabId, TerminalNotificationEventArgs e) {
-        e.Handled = true;
-        var source = TerminalNotificationPresentation.Source(TerminalStatus.Title(tabId));
-        NotificationService.Post(
-            TerminalNotificationPresentation.Message(e.Title, e.Body), NotificationKind.Info, source,
-            new NotificationAction("そのタブへ", () => GoToTerminalTab(tabId)));
-        OnTerminalBellRang(tabId);
+    private PaneActivityMonitor? _paneActivityMonitor;
+    /// <summary>ターミナルと IDE の活動の見張り（<see cref="PaneActivityMonitor"/>）。描くのはこの partial。</summary>
+    private PaneActivityMonitor PaneActivity {
+        get {
+            if (_paneActivityMonitor is not null)
+                return _paneActivityMonitor;
+            var monitor = new PaneActivityMonitor(_paneActivity, _settings, TerminalStatus, IsPaneWatched, this, this);
+            monitor.BadgeChanged += UpdatePaneActivityBadge;
+            monitor.FlashRequested += FlashTaskbarUntilForeground;
+            monitor.ProgramsChanged += () => Running.RequestRefresh();
+            monitor.ClaudeStateChanged += OnClaudeStateChanged;
+            monitor.ClaudeTurnEnded += OnClaudeTurnEnded;
+            return _paneActivityMonitor = monitor;
+        }
     }
     private void GoToTerminalTab(Guid tabId) {
         if (_terminalTabs.All(t => t.Id != tabId))
@@ -61,28 +29,20 @@ public partial class ShellWindow {
         ActivateTerminalTab(tabId);
         FocusPane(PaneKind.Terminal);
     }
-    private void OnTerminalProgressChanged(Guid tabId, TaskbarProgressChangedEventArgs e) {
-        var progress = new TerminalProgress(e.State switch {
-            TaskbarProgressState.Normal => TerminalProgressKind.Normal,
-            TaskbarProgressState.Error => TerminalProgressKind.Error,
-            TaskbarProgressState.Indeterminate => TerminalProgressKind.Indeterminate,
-            TaskbarProgressState.Warning => TerminalProgressKind.Warning,
-            _ => TerminalProgressKind.None,
-        }, Math.Clamp(e.Progress, 0, 100));
-        if (_paneActivity.TerminalProgressChanged(tabId, progress))
-            UpdatePaneActivityBadge(PaneKind.Terminal);
+    /// <summary>Claude Code が起きた・終わった：「Claude Code へ渡す」を出し入れし（§41）、申告の変化は見出しのタイトルを動かさないので
+    /// 印を付け直すにはこちらから組み直す（§24.61）。</summary>
+    private void OnClaudeStateChanged(Guid tabId) {
+        BrowserSupport.UpdateBrowserSupportClaude();
+        if (_terminalTabs.FirstOrDefault(t => t.Id == tabId) is { } tab)
+            UpdateTerminalTab(tab, tab.View.HeaderTitle);
     }
-    /// <summary>ベル・通知・人を待ち始めた申告（§24.35）。見ていないタブなら袖に印を残す。
-    /// Loomo が裏なら、<b>見えているタブで鳴っても</b>タスクバーを点滅させる——ペインが見えていても、
-    /// 人がほかのアプリにいるなら誰も見ていない（kitty 0.51.0 の「OS の窓にフォーカスが無ければ、前のウィンドウのベルにも印」）。
-    /// 点滅は Loomo が前に出たら止まる（<see cref="FlashwTimerNoFg"/>）。</summary>
-    private void OnTerminalBellRang(Guid tabId) {
-        var watched = IsTerminalPaneWatched();
-        var marked = _paneActivity.TerminalBellRang(tabId, watched);
-        if (marked)
-            UpdatePaneActivityBadge(PaneKind.Terminal);
-        if (!IsActive && TerminalBellFlash.ShouldFlash(marked, watched))
-            FlashTaskbarUntilForeground();
+    /// <summary>Claude Code のターンが終わった。Claude が書き換えたファイルを開いたままだと、古い本文のまま保存して Claude の変更を消しうる。
+    /// 書き換えはタブの見張り（§24.57）が拾うが、取りこぼした場合の網としてターンの終わりにも確かめる（未保存の編集があるタブは読み直さない）。</summary>
+    private void OnClaudeTurnEnded(Guid tabId) {
+        _ = RefreshOpenEditorTabsFromDiskAsync();
+        MotionOrders.RecordAfterTurn(tabId);   // 動きを録る（§44.3。許された見どころがあるときだけ・裏で）
+        if (_activeTerminalTab?.Id == tabId)
+            ClaudeHooks.RefreshContext();
     }
     /// <summary>ターミナルの進捗を Loomo のタスクバーのボタンにも出す（§24.35）。Loomo の外で作業していても見える。</summary>
     private void UpdateTaskbarProgress(PaneActivityKind activity, TerminalProgress progress) {
@@ -97,43 +57,6 @@ public partial class ShellWindow {
             _ => System.Windows.Shell.TaskbarItemProgressState.None,
         };
         info.ProgressValue = progress.Percent / 100.0;
-    }
-    /// <summary>タイトルの印から Claude Code の作業中／入力待ちを拾う（§24.1.1）。ターンが終わったとき
-    /// Loomo が裏に回っていれば、タスクバーを点滅させて呼び戻す（前面に出たら止まる）。</summary>
-    private void OnTerminalTitleChanged(Guid tabId, string title)
-        => ApplyClaudeTransition(tabId, _paneActivity.TerminalTitleChanged(tabId, title, IsTerminalPaneWatched()));
-
-    /// <summary>プログラムが OSC 7501 で状態を申告した（§24.61）。Claude Code の申告はタイトルの印と同じ後始末へ。
-    /// Claude 以外のプログラムが見ていない間に人を待ち始めたら、ベルと同じく袖に印を残し、Loomo が裏ならタスクバーを点滅させる。</summary>
-    private void OnTerminalProgramStatusChanged(Guid tabId, IReadOnlyList<ProgramStatusRecord> records) {
-        var transition = _paneActivity.TerminalProgramStatusChanged(tabId, records, IsTerminalPaneWatched());
-        if (transition.ProgramsChanged)
-            Running.RequestRefresh();
-        if (transition.HumanTurnStarted)
-            OnTerminalBellRang(tabId);
-        ApplyClaudeTransition(tabId, transition.Claude);
-    }
-
-    private void ApplyClaudeTransition(Guid tabId, ClaudeCodeTitleTransition transition) {
-        if (transition.ShouldRefresh)
-        {
-            UpdatePaneActivityBadge(PaneKind.Terminal);
-            BrowserSupport.UpdateBrowserSupportClaude();   // Claude Code が起きた・終わった：「Claude Code へ渡す」を出し入れする（§41）
-            // 申告の変化は見出しのタイトルを動かさないので、印を付け直すにはこちらから組み直す（§24.61）。
-            if (_terminalTabs.FirstOrDefault(t => t.Id == tabId) is { } tab)
-                UpdateTerminalTab(tab, tab.View.HeaderTitle);
-        }
-        if (!transition.TurnEnded)
-            return;
-        // Claude が書き換えたファイルを開いたままだと、古い本文のまま保存して Claude の変更を消しうる。
-        // 書き換えはタブの見張り（§24.57）が拾うが、監視が落ちていた・取りこぼした場合の網としてターンの終わりにも確かめる。
-        // 未保存の編集があるタブは読み直さない（ReloadExistingTabIfChangedAsync の約束）。
-        _ = RefreshOpenEditorTabsFromDiskAsync();
-        MotionOrders.RecordAfterTurn(tabId);   // 動きを録る（§44.3。許された見どころがあるときだけ・裏で）
-        if (_activeTerminalTab?.Id == tabId)
-            ClaudeHooks.RefreshContext();
-        if (!IsActive)
-            FlashTaskbarUntilForeground();
     }
     private void FlashTaskbarUntilForeground() {
         var handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
@@ -159,50 +82,9 @@ public partial class ShellWindow {
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
     private static extern bool FlashWindowEx(ref FlashWindowInfo info);
-    private void ForgetTerminalActivity(Guid tabId) {
-        if (_paneActivity.ForgetTerminal(tabId)) {
-            UpdatePaneActivityBadge(PaneKind.Terminal);
-            BrowserSupport.UpdateBrowserSupportClaude();
-        }
-    }
-    private void OnTerminalShellActivity(Guid tabId, ShellCommandActivityEventArgs e) {
-        if (e.Phase == ShellCommandPhase.CommandDone) {
-            NotifyLongCommandIfUnwatched(tabId, e);
-            if (!string.IsNullOrWhiteSpace(e.CommandLine))
-                _lastTerminalCommand = (e.CommandLine.Trim(), e.ExitCode);   // bisect の判定に使う（§24.100）
-        }
-        var shouldRefresh = _paneActivity.TerminalCommandChanged(
-            tabId,
-            e.Phase == ShellCommandPhase.CommandExecuted,
-            e.Phase == ShellCommandPhase.CommandDone,
-            e.ExitCode, IsTerminalPaneWatched());
-        if (!shouldRefresh)
-            return; // PromptStart / CommandStart と実行中でない CommandDone は表示に影響しない
-        UpdatePaneActivityBadge(PaneKind.Terminal);
-    }
-    /// <summary>時間のかかったコマンドが見ていない間に終わったら、通知欄へ（「そのタブへ」付き）。
-    /// Loomo が裏ならタスクバーも点滅させる（§24.97）。</summary>
-    private void NotifyLongCommandIfUnwatched(Guid tabId, ShellCommandActivityEventArgs e) {
-        var watched = IsActive && IsTerminalPaneWatched() && _activeTerminalTab?.Id == tabId;
-        if (!LongCommandNotice.ShouldNotify(_settings.NotifyLongTerminalCommands, e.Duration, watched))
-            return;
-        NotificationService.Post(
-            LongCommandNotice.Message(e.CommandLine, e.ExitCode, e.Duration!.Value),
-            LongCommandNotice.Kind(e.ExitCode),
-            TerminalNotificationPresentation.Source(TerminalStatus.Title(tabId)),
-            new NotificationAction("そのタブへ", () => GoToTerminalTab(tabId)));
-        if (!IsActive)
-            FlashTaskbarUntilForeground();
-    }
     private bool IsPaneWatched(PaneKind kind)
         => _dockActive ? IsDockPaneShown(kind)
         : IsPaneVisible(kind);
-    private bool IsTerminalPaneWatched() => IsPaneWatched(PaneKind.Terminal);
-    private void MarkPaneActivitySeen(PaneKind kind) {
-        if (!_paneActivity.MarkSeen(kind))
-            return;
-        UpdatePaneActivityBadge(kind);
-    }
     private void UpdatePaneActivityBadge(PaneKind kind) {
         if (kind == PaneKind.Terminal) {
             Worktrees.RefreshAgentMarks();

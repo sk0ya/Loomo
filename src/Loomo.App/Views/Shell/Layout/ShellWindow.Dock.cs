@@ -166,7 +166,7 @@ public partial class ShellWindow : IDockRoomView {
     void IDockRoomView.CollapseWings() => CollapseWingsForFullscreen();
     void IDockRoomView.ClearZoom() => _zoomedPane = null;
     void IDockRoomView.UpdateModeButtons() => UpdateModeButtons();
-    void IDockRoomView.MarkSeen(PaneKind kind) => MarkPaneActivitySeen(kind);
+    void IDockRoomView.MarkSeen(PaneKind kind) => PaneActivity.MarkSeen(kind);
     void IDockRoomView.RefreshEditorSupport() => SupportPane.InvalidateEditorSupport();
     bool IDockRoomView.IsApplicable(PaneKind kind) => IsPaneApplicable(kind);
 
