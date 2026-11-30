@@ -162,10 +162,7 @@ public partial class ShellWindow {
         RebuildPaneLayout();
         SaveActiveWorkspaceSnapshot();
     }
-    private void MarkLayoutDirty() {
-        if (_savedLayouts.MarkDirty())
-            UpdateModeButtons();
-    }
+    private void MarkLayoutDirty() => Tiles.MarkDirty();
     private void ToggleZoom() {
         if (_zoomedPane is not null) {
             ZoomPane(null);

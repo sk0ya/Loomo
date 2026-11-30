@@ -1,47 +1,17 @@
 namespace sk0ya.Loomo.App.Views;
-/// <summary>ShellWindow: レイアウトツリーの変更操作（ペイン移動・袖からの配置・入れ替え・挿入・除去）。 ツリーの構築/描画は ShellWindow.PaneLayout.cs、ドラッグ操作は ShellWindow.PaneDrag.cs。</summary>
+/// <summary>ShellWindow: レイアウトツリーの変更操作（ペイン移動・袖からの配置・配置全体の変換）。手順は <see cref="TileLayoutController"/>。
+/// ツリーの構築/描画は ShellWindow.PaneLayout.cs、ドラッグ操作は ShellWindow.PaneDrag.cs。</summary>
 public partial class ShellWindow {
-    private void MovePane(PaneKind source, PaneKind target, DropZone zone, bool span = false) {
-        if (source == target)
-            return;
-        var sourceLeaf = FindLeaf(source);
-        var targetLeaf = FindLeaf(target);
-        if (sourceLeaf is null || targetLeaf is null)
-            return;
-        BeginTrailLayoutChange();
-        CaptureLayoutSizes();
-        _paneLayout.MoveEverywhere(source, target, zone, span);
-        MarkLayoutDirty();
-        RebuildPaneLayout();
-        SaveActiveWorkspaceSnapshot();
-    }
-    /// <summary>ペインの配置全体を回す・裏返す・縦横を入れ替える・中身を巡回させる（§24.84）。分割表示のときだけ効く——
-    /// ドックでは中央が 1 枚でほかのペインはドックの領域に出るので、
-    /// 木を変えても画面は変わらない（黙って木だけ変えると、分割へ戻したときに知らない配置が出てくる）。</summary>
+    private void MovePane(PaneKind source, PaneKind target, DropZone zone, bool span = false)
+        => Tiles.Move(source, target, zone, span);
+    /// <summary>ペインの配置全体を回す・裏返す・縦横を入れ替える・中身を巡回させる（§24.84）。分割表示のときだけ効く。</summary>
     private void TransformPaneLayout(Func<PaneNode, PaneNode> transform) {
         if (CurrentDisplayMode != DisplayMode.Layout) {
             ToastService.Info("ペインの配置は分割表示のときに変えられます（Ctrl+Shift+T で表示を切り替え）");
             return;
         }
-        if (_root is null)
-            return;
-        BeginTrailLayoutChange();
-        CaptureLayoutSizes();
-        _paneLayout.TransformEverywhere(transform);
-        MarkLayoutDirty();
-        RebuildPaneLayout();
-        SaveActiveWorkspaceSnapshot();
+        Tiles.Transform(transform);
     }
-    private void PlaceWingPane(PaneKind dragged, PaneKind target, bool center, DropZone? zone, bool span = false) {
-        if (dragged == target || FindLeaf(target) is null)
-            return;
-        BeginTrailLayoutChange();
-        CaptureLayoutSizes();
-        _enabledSessions.Add(dragged);   // タイルに出る＝有効
-        _paneLayout.PlaceEverywhere(dragged, target, center, zone, span);
-        MarkLayoutDirty();
-        RebuildPaneLayout();
-        FocusPane(dragged);
-        SaveActiveWorkspaceSnapshot();
-    }
+    private void PlaceWingPane(PaneKind dragged, PaneKind target, bool center, DropZone? zone, bool span = false)
+        => Tiles.Place(dragged, target, center, zone, span);
 }

@@ -3,7 +3,7 @@ using Ellipse = System.Windows.Shapes.Ellipse;
 
 namespace sk0ya.Loomo.App.Views;
 /// <summary>ShellWindow: ペインの表示/非表示トグルと、開いたファイル・結果表示のためのペイン確保 （SetPaneVisible・トグル状態同期・左上入れ替え・最下段追加）。レイアウト構築は ShellWindow.PaneLayout.cs。</summary>
-public partial class ShellWindow {
+public partial class ShellWindow : ITileRoomView {
     private void OnHidePane(object sender, RoutedEventArgs e) {
         if (sender is not FrameworkElement { Tag: string tag } || !Enum.TryParse<PaneKind>(tag, out var kind))
             return;
@@ -199,30 +199,9 @@ public partial class ShellWindow {
             RebuildDockBar();   // 中央の面の印はタイルの表示状態なので、ここでも帯を合わせ直す
     }
     private static string PaneLabel(PaneKind kind) => PaneVisibilityPresentation.Label(kind);
-    private bool IsPaneVisible(PaneKind kind) => FindLeaf(kind) is { Hidden: false };
-    private int VisibleLeafCount() => AllLeaves().Count(l => !l.Hidden);
-    private void SetPaneVisible(PaneKind kind, bool visible) {
-        var leaf = FindLeaf(kind);
-        var currentlyVisible = leaf is { Hidden: false };
-        if (visible)
-            _enabledSessions.Add(kind);
-        if (currentlyVisible == visible)
-            return;
-        if (!visible && VisibleLeafCount() <= 1)
-            return;
-        CaptureLayoutSizes();
-        _paneLayout.SetVisibleEverywhere(kind, visible);
-        if (!visible) {
-            if (_focusedRegion?.Pane == kind)
-                _focusedRegion = null; // 起点が消えたので次回ナビゲーションは可視ペインから選び直す
-        }
-        if (kind == PaneKind.EditorSupport && visible)
-            InvalidateEditorSupport();
-        _zoomedPane = null; // 表示構成が変わるのでズームは解除する
-        MarkLayoutDirty();
-        RebuildPaneLayout();
-        SaveActiveWorkspaceSnapshot();
-    }
+    private bool IsPaneVisible(PaneKind kind) => Tiles.IsVisible(kind);
+    private int VisibleLeafCount() => Tiles.VisibleCount;
+    private void SetPaneVisible(PaneKind kind, bool visible) => Tiles.SetVisible(kind, visible);
     /// <summary>舞台（タイル）に出ているペインを袖へしまう。閉じる（＝無効化）のではなく
     /// 「有効なまま非表示」＝袖のカードとして残すので、袖から掴み直せば元どおり戻せる。
     /// ドラッグ元が最後の1枚のときは受けない（舞台が空になる）。</summary>
@@ -263,32 +242,25 @@ public partial class ShellWindow {
             case PaneRevealAction.PlaceInLayout: PlacePaneByBehavior(target); break;
         }
     }
-    private void PlacePaneByBehavior(PaneKind target) {
-        var behavior = _settings.PaneOpenBehavior;
-        var targetVisible = IsPaneVisible(target);
-        var topLeft = (behavior is PaneOpenBehavior.Sub or PaneOpenBehavior.Loop) ? null : TopLeftPane();
-        PaneKind? main = null;
-        PaneKind? sub = null;
-        if ((behavior is PaneOpenBehavior.Sub or PaneOpenBehavior.Loop) && !targetVisible)
-            (main, sub) = MainAndSubPanes();
-        var plan = PanePlacementPolicy.Resolve(
-            behavior, target, targetVisible, topLeft, main, sub,
-            _focusedRegion?.Pane, SubAxis());
-        ApplyPanePlacementPlan(plan);
-    }
-    private void SwapIntoTopLeft(PaneKind target)
-    {
-        var plan = PanePlacementPolicy.Resolve(
-            PaneOpenBehavior.Main, target, IsPaneVisible(target), TopLeftPane(),
-            null, null, _focusedRegion?.Pane, SubAxis());
-        ApplyPanePlacementPlan(plan);
-    }
-    private void ApplyPanePlacementPlan(IReadOnlyList<PanePlacementStep> plan) {
-        foreach (var step in plan) {
-            if (step.MakesVisible)
-                SetPaneVisible(step.Pane, true);
-            else if (step.RelativeTo is { } relativeTo)
-                PlaceWingPane(step.Pane, relativeTo, step.Center, step.Zone);
-        }
-    }
+    private void PlacePaneByBehavior(PaneKind target) => Tiles.PlaceByBehavior(target);
+    private void SwapIntoTopLeft(PaneKind target) => Tiles.SwapIntoTopLeft(target);
+
+    // ===== タイルの画面の側（ITileRoomView） =====
+
+    private TileLayoutController? _tiles;
+    /// <summary>タイルの手順（<see cref="TileLayoutController"/>）。</summary>
+    private TileLayoutController Tiles => _tiles ??= new TileLayoutController(
+        _paneLayout, _savedLayouts, () => _enabledSessions, _settings, this);
+    void ITileRoomView.BeginLayoutChange() => BeginTrailLayoutChange();
+    void ITileRoomView.CaptureSizes() => CaptureLayoutSizes();
+    void ITileRoomView.RebuildTiles() => RebuildPaneLayout();
+    void ITileRoomView.Save() => SaveActiveWorkspaceSnapshot();
+    void ITileRoomView.Focus(PaneKind kind) => FocusPane(kind);
+    PaneKind? ITileRoomView.FocusedPane => _focusedRegion?.Pane;
+    void ITileRoomView.ForgetFocus() => _focusedRegion = null;
+    void ITileRoomView.ClearZoom() => _zoomedPane = null;
+    void ITileRoomView.RefreshEditorSupport() => InvalidateEditorSupport();
+    void ITileRoomView.LayoutBecameUnsaved() => UpdateModeButtons();
+    PaneKind? ITileRoomView.TopLeftPane() => TopLeftPane();
+    bool ITileRoomView.IsDockActive => _dockActive;
 }
