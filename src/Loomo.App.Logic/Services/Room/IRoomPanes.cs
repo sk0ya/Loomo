@@ -6,6 +6,9 @@ internal interface IRoomPanes
     /// <summary>そのペインを見えるようにしてキーボードの焦点を移す。</summary>
     void Focus(PaneKind kind);
 
+    /// <summary>機能が自分で焦点を移したとき（エディタの行へ飛んで Focus した等）、部屋の現在地をそのペインにする。焦点そのものは動かさない。</summary>
+    void NoteFocus(PaneKind kind);
+
     /// <summary>キーボードの焦点があるペイン（分からなければ null）。</summary>
     PaneKind? Focused { get; }
 

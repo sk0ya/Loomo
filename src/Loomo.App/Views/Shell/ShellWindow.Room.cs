@@ -93,6 +93,7 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
 
     void IRoomPanes.Focus(PaneKind kind) => FocusPane(kind);
     PaneKind? IRoomPanes.Focused => _focusedRegion?.Pane;
+    void IRoomPanes.NoteFocus(PaneKind kind) => _focusedRegion = PaneFocusTarget.Of(kind);
     bool IRoomPanes.IsShown(PaneKind kind) => IsPaneMaterialized(kind);
     void IRoomPanes.EnsureVisible(PaneKind kind) => EnsurePaneVisibleOrSwapTopLeft(kind);
     void IRoomPanes.Show(PaneKind kind) => SetPaneVisible(kind, true);

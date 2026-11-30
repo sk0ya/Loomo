@@ -182,7 +182,7 @@ public partial class ShellWindow {
         // 読み込みを伴わないタブ活性化ぶんの再送（読み込みを伴う経路は LoadEditorFile が受け持つ）。
         // 同じ内容なら Editor 側が no-op にするので、重複して送っても害はない。
         if (tab.IsRealized) {
-            SyncEditorTestGlyphs(tab.Control);
+            TestGlyphs.SyncEditorTestGlyphs(tab.Control);
             SyncEditorCodeActionBulb(tab.Control);
         }
         _editorLspNotices.ShowForFile(filePath);
@@ -190,7 +190,7 @@ public partial class ShellWindow {
         // エクスプローラの選択を見ているファイルへ。開いている枝の中だけで、フォルダーは開かない。
         // 前のファイルの行が選ばれたまま残ると、ツリーが見ているものを偽る。
         SidebarFolderTree.FollowActiveFile(filePath);
-        OnEditorOutlineFileChanged();   // Editor ペインのアウトラインを見ているファイルへ
+        EditorOutline.OnEditorOutlineFileChanged();   // Editor ペインのアウトラインを見ているファイルへ
         Locations.SeedEditorLocationHistory(tab);
         TabShelf.ForgetShelvedFile(filePath);   // 棚にあるファイルを別の道から開き直した（§24.29）
     }

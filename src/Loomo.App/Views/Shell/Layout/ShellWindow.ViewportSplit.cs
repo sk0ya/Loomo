@@ -155,7 +155,7 @@ public partial class ShellWindow {
             ApplyMetadataSourceReadOnly(control);
             LocalHistory.Store.RecordOpened(control.FilePath);
             _appearance.ApplyUsingFoldingOnOpen(control);
-            SyncEditorTestGlyphs(control);
+            TestGlyphs.SyncEditorTestGlyphs(control);
             ScheduleStyleCopAnalysis(control);
             tab.Pending = null;
             // 読み込みの通知（Loaded）も通らないので、外部変更の見張りもここで足す（§24.57）。
@@ -289,7 +289,7 @@ public partial class ShellWindow {
                 _trailEditCommit.Request(tab);
             if (ReferenceEquals(_editorSupport.Source, tab))
                 ScheduleEditorSupportUpdate();
-            OnEditorOutlineBufferChanged(control);
+            EditorOutline.OnEditorOutlineBufferChanged(control);
             ScheduleStyleCopAnalysis(control);
         };
         control.CaretMoved += (_, _) => {
@@ -326,7 +326,7 @@ public partial class ShellWindow {
         control.CloseTabRequested += (_, _) => CloseActiveEditorTab();
         VimCommands.Wire(control);   // :q :ls :grep :cn :terminal :only … の受け口（§ShellWindow.VimCommands）
         WireEditorForDebug(control);
-        WireEditorForTestGlyphs(control);
+        TestGlyphs.WireEditorForTestGlyphs(control);
         _pullRequestComments.WireEditor(control);   // PR のレビューのコメント（§42）
         Locations.WireEditorForLocationHistory(control);
         ClaudeIde.WireEditor(control);
@@ -422,14 +422,14 @@ public partial class ShellWindow {
         UndoHistory.RestoreUndoHistory(control);
         LocalHistory.Store.RecordOpened(control.FilePath);
         _appearance.ApplyUsingFoldingOnOpen(control);
-        SyncEditorTestGlyphs(control);   // LoadFile はグリフを捨てるが BufferChanged を出さない
+        TestGlyphs.SyncEditorTestGlyphs(control);   // LoadFile はグリフを捨てるが BufferChanged を出さない
         _pullRequestComments.OnFileLoaded(control);   // PR のコメントの印も同じ
         _debugEditorController?.OnEditorFileLoaded(control);   // 行末の値も同じ（停止と同時に開いたタブへ出す）
         SyncEditorCodeActionBulb(control);
         ScheduleStyleCopAnalysis(control);
         // 同じく BufferChanged が出ないので、この文書を別のエディタに映している側へ知らせる。
         _editorDocumentEvents.RaiseLoaded(control);
-        OnEditorOutlineBufferChanged(control);   // 読み直し（同じタブへ別ファイル）でも組み直す
+        EditorOutline.OnEditorOutlineBufferChanged(control);   // 読み直し（同じタブへ別ファイル）でも組み直す
     }
     /// <summary>ここで読み取り専用にしたエディタ。同じエディタへ普通のファイルを読み直したら戻す
     /// （差分ビュー等、別の理由で読み取り専用にしている相手には触らない）。</summary>

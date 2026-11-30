@@ -243,12 +243,12 @@ public partial class ShellWindow {
         }
         // ガターの ▶ はマウス専用なので、キーボードからの実行経路はここが受け持つ（§24）。
         // 対象が無いときは項目自体を出さない——押せるのに何も起きない項目を作らないため。
-        if (ActiveEditorTestAtCaret() is { } caretTest)
+        if (TestGlyphs.ActiveEditorTestAtCaret() is { } caretTest)
             list.Add(new("エディタ", $"カーソル行のテストを実行: {caretTest.Test.DisplayName}",
-                RunTestAtCaret, Sc("editor.test.runAtCaret"), "editor.test.runAtCaret"));
-        if (ActiveEditorTestAtCaret() is { } caretDebugTest)
+                TestGlyphs.RunTestAtCaret, Sc("editor.test.runAtCaret"), "editor.test.runAtCaret"));
+        if (TestGlyphs.ActiveEditorTestAtCaret() is { } caretDebugTest)
             list.Add(new("エディタ", $"カーソル行のテストをデバッグ: {caretDebugTest.Test.DisplayName}",
-                DebugTestAtCaret, Sc("editor.test.debugAtCaret"), "editor.test.debugAtCaret"));
+                TestGlyphs.DebugTestAtCaret, Sc("editor.test.debugAtCaret"), "editor.test.debugAtCaret"));
         if (HttpRequests.CanSendFromActiveTab)
             list.Add(new("エディタ", "HTTP: カーソル位置のリクエストを送る",
                 HttpRequests.SendAtCaret, Sc("http.sendAtCaret"), "http.sendAtCaret"));
