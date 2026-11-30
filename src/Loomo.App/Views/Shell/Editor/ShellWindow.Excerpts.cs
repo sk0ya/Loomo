@@ -36,7 +36,7 @@ public partial class ShellWindow
     /// <paramref name="note"/> は開いたときの案内に添える一言（入口ごとの事情。外した件数など）。</summary>
     private void OpenExcerptTab(string title, IReadOnlyList<ExcerptRequest> requests, string? note = null)
     {
-        var source = new ExcerptSourceReader(this);
+        var source = new ExcerptSourceReader(DiffWorkingDocuments);
         var existing = requests
             .Where(r => !string.IsNullOrEmpty(r.Path) && source.TryRead(r.Path) is not null)
             .ToList();
@@ -62,22 +62,6 @@ public partial class ShellWindow
             + (note is null ? "" : " " + note));
     }
 
-    /// <summary>抜粋の本文の読み元。開いているタブがあればその本文（未保存の変更も含む）、無ければディスク。
-    /// 開いているタブの本文から作るのは、すぐに結び付けて差分を運ぶため——ディスクから作ると
-    /// 未保存の変更の分だけ行がずれた抜粋に編集を入れてしまう。読めないファイルは null。</summary>
-    private sealed class ExcerptSourceReader(ShellWindow shell)
-    {
-        private readonly Dictionary<string, IReadOnlyList<string>?> _cache = new(StringComparer.OrdinalIgnoreCase);
-
-        public IReadOnlyList<string>? TryRead(string path)
-        {
-            if (_cache.TryGetValue(path, out var lines)) return lines;
-            return _cache[path] = shell.DiffWorkingDocuments.Find(path)?.Text.Split('\n') ?? ReadExcerptSourceFromDisk(path);
-        }
-
-        public IReadOnlyList<string> Read(string path) => TryRead(path) ?? [""];
-    }
-
     /// <summary>抜粋の文書を組んでエディタへ載せ、元ファイルのタブと結ぶ（新しく開くときと復元のときの共通部分）。</summary>
     private ExcerptDocument AttachExcerptDocument(
         EditorTab tab, VimEditorControl control, IReadOnlyList<ExcerptSpan> spans,
@@ -93,7 +77,7 @@ public partial class ShellWindow
         // ワークスペース切替の途中は開かない・パスの正規化・タブが1つも無いときの選択までそちらが持っている。
         _excerptTabs[tab.Id] = new ExcerptEntry(new ExcerptTabController(
             document, control, DiffWorkingDocuments.Find, DiffWorkingDocuments.Open,
-            ReadExcerptSourceFromDisk, ShowRefactorStatus), owner);
+            ExcerptSourceReader.ReadFromDisk, ShowRefactorStatus), owner);
         control.CaretMoved += (_, _) => OnExcerptCaretMoved(tab);
         return document;
     }
@@ -149,7 +133,7 @@ public partial class ShellWindow
         tab.PendingExcerpt = null;
         // 持ち主は「いまのタブ集合」ではなく、このタブが入っている集合。
         var owner = _editorWorkspaces.Values.Select(w => w.Tabs).FirstOrDefault(tabs => tabs.Contains(tab)) ?? _editorTabs;
-        var source = new ExcerptSourceReader(this);
+        var source = new ExcerptSourceReader(DiffWorkingDocuments);
         // 消えた・読めなくなったファイルの抜粋は外す。範囲は ExcerptDocument がファイルの長さに収める
         // （Loomo の外でファイルが縮んだ場合）。
         var spans = snapshot.Spans
@@ -193,21 +177,6 @@ public partial class ShellWindow
             CaretColumn = control.Caret.Column,
             ScrollRatio = control.VerticalScrollRatio,
         };
-    }
-
-    /// <summary>ディスク上のファイルの全行（改行は "\n" に揃える）。読めなければ null（ロック中・消えた等）。</summary>
-    private static IReadOnlyList<string>? ReadExcerptSourceFromDisk(string path)
-    {
-        try
-        {
-            return File.Exists(path)
-                ? File.ReadAllText(path).Replace("\r\n", "\n").Replace('\r', '\n').Split('\n')
-                : null;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
     }
 
     /// <summary>元ファイルのタブが開かれた・閉じられたことを抜粋タブへ伝える。開いたときの写し直しは

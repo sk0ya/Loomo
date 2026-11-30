@@ -69,10 +69,17 @@ from the code-behind or the composition root — an interface the view implement
 `Dialogs.Prompt` (wired once in `App.OnStartup`, like `ToastService`). Views themselves may call `LoomoMessageBox` etc.
 directly. ShellWindow's partials are code-behind, but a feature living there (Claude IDE link, motion/orders, local
 history, GitHub PRs, …) belongs in Logic as its own class that touches the room only through the **room ports**
-(`Services/Room/IRoom*`: editors, terminals, panes, palette, diff, browser, viewers, window, status, EditorSupport),
-implemented in `ShellWindow.Room.cs` by forwarding to existing members. ShellWindow keeps a lazy property that builds
-the feature and wires events (a feature raises events instead of calling another feature). Grow a port only by what a
-feature needs; never pass `ShellWindow` itself. XAML in `Loomo.App` reaches Logic types via `clr-namespace:…;assembly=sk0ya.Loomo.App.Logic` (a namespace in
+(`Services/Room/IRoom*`: editors, terminals, panes, palette, diff, browser, viewers, window, status, EditorSupport,
+workspace), implemented only in `ShellWindow.Room.cs` by forwarding to existing members. ShellWindow keeps a lazy
+property that builds the feature and wires events; a feature that needs another feature gets it through its constructor
+(or raises an event), XAML elements it drives are passed in, and XAML event handlers stay on ShellWindow as one-line
+forwards. Grow a port only by what a feature needs; never pass `ShellWindow` itself, and no nested adapter class holds
+it (`ShellWindowBoundaryTests`). Tab state (per-workspace sets, active tabs, list rules) is `RoomTabs`; the palette's
+behaviour is `CommandPaletteController`; the key gate is `KeyboardCommandGate`. What stays in the partials by design
+is the room core that coordinates views: creating/activating/closing tabs, pane layout (tiles, dock, stage, split,
+detach, fullscreen), workspace switching and restore, hosting the browser and EditorSupport views, the window chrome,
+the command table (palette list and key actions) and context-menu composition — each delegating its rules to Logic
+controllers/policies. XAML in `Loomo.App` reaches Logic types via `clr-namespace:…;assembly=sk0ya.Loomo.App.Logic` (a namespace in
 both projects gets a second `logic:` prefix); such types and `x:Static` members must be **public**, since BAML can't
 resolve another assembly's internals. `UseReferenceAssembliesForMarkupCompile` in `Loomo.App.csproj` hands the markup
 compiler reference assemblies so a body-only edit in Logic doesn't recompile every XAML.
