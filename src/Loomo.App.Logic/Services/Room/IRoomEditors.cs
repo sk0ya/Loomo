@@ -52,6 +52,9 @@ internal interface IRoomEditors
     /// <summary>焦点のある窓（分割）を閉じる。</summary>
     void CloseView();
 
+    /// <summary>タブの見出し（名前・未保存・削除済み）を中身に合わせて描き直す。</summary>
+    void Refresh(EditorTab tab);
+
     /// <summary>タブの中身を保存する。</summary>
     Task SaveAsync(EditorTab tab);
 }

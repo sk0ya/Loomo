@@ -251,6 +251,13 @@ internal sealed class CommandPaletteController(
     /// <summary>その場所へ飛ぶ動作（行の Run）。プレビューで見ていた場所と同じ <see cref="PaletteTarget"/> を使うので、見えていた行と開いた行がズレない。</summary>
     public Action JumpTo(PaletteTarget target) => () => _ = openTarget(target);
 
+    /// <summary>その行を選んで見えるところへ（開いた直後に、いま居る場所の行を選んでおく）。</summary>
+    public void Select(int index)
+    {
+        list.SelectedIndex = index;
+        list.ScrollIntoView(list.SelectedItem);
+    }
+
     /// <summary>選んでいる行を動かす（<paramref name="delta"/> 行）。</summary>
     public void MoveSelection(int delta) => view.MoveSelection(delta);
 

@@ -22,6 +22,7 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
     Task<bool> IRoomEditors.SaveControlAsync(VimEditorControl control) => _editor.SaveFileAsync(control);
     PaneSplitView? IRoomEditors.Views => _editorViews;
     void IRoomEditors.CloseView() => CloseEditorView();
+    void IRoomEditors.Refresh(EditorTab tab) => UpdateEditorTab(tab);
     void IRoomEditors.OpenUntitled(string text) => OpenTextInNewEditorTab(text);
     async Task IRoomEditors.OpenCopyAsync(string fileName, string content) {
         EnsurePaneVisibleOrSwapTopLeft(PaneKind.Editor);
@@ -104,6 +105,10 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
     void IRoomWorkspace.Save(bool immediate) => SaveActiveWorkspaceSnapshot(immediate);
 
     Task IRoomEditorSupport.OpenLinkAsync(string href, string? sourcePath) => HandleEditorSupportLinkClickedAsync(href, sourcePath);
+    void IRoomEditorSupport.Refresh(EditorTab tab) {
+        if (ReferenceEquals(_editorSupport.Source, tab))
+            InvalidateEditorSupport();
+    }
     void IRoomEditorSupport.ShowFor(EditorTab tab) {
         if (!ReferenceEquals(_editorSupport.Source, tab) || !CanRenderEditorSupport())
             OpenEditorSupport(tab);

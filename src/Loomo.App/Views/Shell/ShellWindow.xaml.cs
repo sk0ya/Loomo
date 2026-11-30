@@ -218,7 +218,7 @@ public partial class ShellWindow : Window {
         _keyboard = BuildKeyboardDispatcher();
         InitializePanes();
         HookBranchSwitchers();
-        HookExternalFileChanges();
+        ExternalFileChanges.Start();
         HookWorkspaceSwitcher();
         HookDebugSwitcher();
         HookPaneMenu();

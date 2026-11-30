@@ -159,8 +159,8 @@ public partial class ShellWindow {
             ScheduleStyleCopAnalysis(control);
             tab.Pending = null;
             // 読み込みの通知（Loaded）も通らないので、外部変更の見張りもここで足す（§24.57）。
-            RememberDiskFingerprint(control);
-            ScheduleEditorFileWatchSync();
+            ExternalFileChanges.RememberDiskFingerprint(control);
+            ExternalFileChanges.ScheduleWatchSync();
         }
         // 無題のタブは本文から言語を決める（§24.28）。ファイルを読み込むタブは、読み込みの通知で自分で外れる。
         AttachUntitledLanguageDetection(control);
@@ -328,7 +328,7 @@ public partial class ShellWindow {
         WireEditorForDebug(control);
         WireEditorForTestGlyphs(control);
         _pullRequestComments.WireEditor(control);   // PR のレビューのコメント（§42）
-        WireEditorForLocationHistory(control);
+        Locations.WireEditorForLocationHistory(control);
         ClaudeIde.WireEditor(control);
         return control;
     }

@@ -120,18 +120,18 @@ public partial class ShellWindow {
         AddSearchScopeCommand(list, "ターミナル", SearchScope.Terminal);
         AddSearchScopeCommand(list, "クラス", SearchScope.Class);
         AddSearchScopeCommand(list, "シンボル", SearchScope.Symbol);
-        list.Add(new("ナビゲーション", "前にいた場所へ戻る", () => { _ = NavigateEditorLocationAsync(back: true); },
+        list.Add(new("ナビゲーション", "前にいた場所へ戻る", () => { _ = Locations.NavigateEditorLocationAsync(back: true); },
             Sc("nav.back"), "nav.back"));
-        list.Add(new("ナビゲーション", "戻る前の場所へ進む", () => { _ = NavigateEditorLocationAsync(back: false); },
+        list.Add(new("ナビゲーション", "戻る前の場所へ進む", () => { _ = Locations.NavigateEditorLocationAsync(back: false); },
             Sc("nav.forward"), "nav.forward"));
-        list.Add(new("ナビゲーション", "最後に編集した場所へ", GoToLastEditLocation,
+        list.Add(new("ナビゲーション", "最後に編集した場所へ", Locations.GoToLastEditLocation,
             Sc("nav.lastEditLocation"), "nav.lastEditLocation"));
-        list.Add(new("ナビゲーション", "最近のファイル", OpenRecentFilesOrToggle, Sc("nav.recentFiles"), "nav.recentFiles"));
-        list.Add(new("ナビゲーション", "最近の場所", () => { _ = OpenRecentLocationsAsync(); },
+        list.Add(new("ナビゲーション", "最近のファイル", Locations.OpenRecentFilesOrToggle, Sc("nav.recentFiles"), "nav.recentFiles"));
+        list.Add(new("ナビゲーション", "最近の場所", () => { _ = Locations.OpenRecentLocationsAsync(); },
             Sc("nav.recentLocations"), "nav.recentLocations"));
-        list.Add(new("ナビゲーション", "テスト⇔実装を行き来する", () => { _ = GoToRelatedTestAsync(); },
+        list.Add(new("ナビゲーション", "テスト⇔実装を行き来する", () => { _ = Locations.GoToRelatedTestAsync(); },
             Sc("nav.relatedTest"), "nav.relatedTest"));
-        list.Add(new("ナビゲーション", "ファイル構造（宣言の一覧）", () => { _ = OpenFileStructureAsync(); },
+        list.Add(new("ナビゲーション", "ファイル構造（宣言の一覧）", () => { _ = Locations.OpenFileStructureAsync(); },
             Sc("nav.fileStructure"), "nav.fileStructure"));
         list.Add(new("問題", "表示中の問題を抜粋タブで開く",
             () => CurrentProblems().OpenDisplayedAsExcerptsCommand.Execute(null),
