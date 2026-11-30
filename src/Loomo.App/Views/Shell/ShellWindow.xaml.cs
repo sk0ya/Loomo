@@ -308,6 +308,7 @@ public partial class ShellWindow : Window {
         Deactivated += OnWindowDeactivated;
         Away.Start();
         TabShelf.Start();
+        HookTabActivation();
         InitializeWindowTitle();
         HttpRequests.Start();
         var startDir = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);

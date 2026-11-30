@@ -41,6 +41,40 @@ internal sealed class RoomTabs
     /// <summary>プレビュータブ（ツリーで選んだものを覗くために使い回すタブ）。</summary>
     public EditorTab? PreviewEditor { get; set; }
 
+    /// <summary>そのターミナルのタブが前に出た（最近使った順・棚の判定・Claude の文脈などが受ける）。</summary>
+    public event Action<TerminalTab>? TerminalActivated;
+    /// <summary>そのエディタのタブが前に出た。</summary>
+    public event Action<EditorTab>? EditorActivated;
+    /// <summary>そのブラウザのタブが前に出た。</summary>
+    public event Action<BrowserTab>? BrowserActivated;
+
+    /// <summary>そのターミナルのタブを前に出したことにする：見た時刻・いまのタブ・ワークスペースで選んでいたタブを更新して知らせる。</summary>
+    public void MarkActive(TerminalTab tab)
+    {
+        tab.LastSeenUtc = DateTime.UtcNow;   // 閉じたときの戻り先（§24.44）
+        ActiveTerminal = tab;
+        CurrentTerminalWorkspace.ActiveTabId = tab.Id;
+        TerminalActivated?.Invoke(tab);
+    }
+
+    /// <summary>そのエディタのタブを前に出したことにする。</summary>
+    public void MarkActive(EditorTab tab)
+    {
+        tab.LastSeenUtc = DateTime.UtcNow;   // 見た（棚の判定・§24.29）
+        ActiveEditor = tab;
+        CurrentEditorWorkspace.ActiveTabId = tab.Id;
+        EditorActivated?.Invoke(tab);
+    }
+
+    /// <summary>そのブラウザのタブを前に出したことにする。</summary>
+    public void MarkActive(BrowserTab tab)
+    {
+        tab.LastSeenUtc = DateTime.UtcNow;
+        ActiveBrowser = tab;
+        CurrentBrowserWorkspace.ActiveTabId = tab.Id;
+        BrowserActivated?.Invoke(tab);
+    }
+
     /// <summary>そのワークスペースのターミナルのタブ集合へ付け替える（無ければ作る）。</summary>
     public TerminalWorkspaceTabs UseTerminalWorkspace(Guid workspaceId)
         => _terminalWorkspace = WorkspaceSessionCoordinator.GetOrCreateWorkspace(

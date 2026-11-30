@@ -310,11 +310,7 @@ public partial class ShellWindow {
             return;
         foreach (var browserTab in _browserTabs)
             browserTab.View.Visibility = browserTab.Id == id ? Visibility.Visible : Visibility.Collapsed;
-        tab.LastSeenUtc = DateTime.UtcNow;   // 見た（棚の判定・§24.29）
-        TabSwitcher.Touch(TabEntryKind.Browser, id);   // Ctrl+Tab の並び（§24.65）
-        TabShelf.ScheduleShelveOverflow();
-        _activeBrowserTab = tab;
-        CurrentBrowserWorkspace.ActiveTabId = id;
+        _tabs.MarkActive(tab);   // 見た時刻・選んでいるタブ・Ctrl+Tab の並び・棚（§24.29・§24.65）
         _browser.SetActiveView(tab.View);
         _vm.Tabs.ActivateBrowserTab(id);
         var url = BrowserDisplayMapper.CurrentUrl(tab.View.TryUrl(), tab.PendingUrl);

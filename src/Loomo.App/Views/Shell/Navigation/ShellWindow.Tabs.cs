@@ -66,10 +66,7 @@ public partial class ShellWindow {
             return;
         _terminalViews?.Activate(id, focusView);
         profile?.Lap("terminal.views");
-        tab.LastSeenUtc = DateTime.UtcNow;   // 閉じたときの戻り先（§24.44）
-        TabSwitcher.Touch(TabEntryKind.Terminal, id);   // Ctrl+Tab の並び（§24.65）
-        _activeTerminalTab = tab;
-        CurrentTerminalWorkspace.ActiveTabId = id;
+        _tabs.MarkActive(tab);   // 見た時刻・選んでいるタブ・Ctrl+Tab の並び（§24.44・§24.65）
         _terminal.Attach(tab.View);
         profile?.Lap("terminal.serviceAttach");
         if (Directory.Exists(tab.View.WorkingDirectory))
@@ -77,24 +74,15 @@ public partial class ShellWindow {
         profile?.Lap("terminal.cwd");
         _vm.Tabs.ActivateTerminalTab(id);
         profile?.Lap("terminal.tabVm");
-        RecordTrailTerminalTab(tab);
         SaveActiveWorkspaceSnapshot();
-        ClaudeHooks.RefreshContext();
-        RequestTerminalSupportRefresh();
         profile?.Lap("terminal.bookkeeping");
     }
     private void SetActiveTerminalTab(TerminalTab tab) {
-        tab.LastSeenUtc = DateTime.UtcNow;
-        TabSwitcher.Touch(TabEntryKind.Terminal, tab.Id);
-        _activeTerminalTab = tab;
-        CurrentTerminalWorkspace.ActiveTabId = tab.Id;
+        _tabs.MarkActive(tab);
         _terminal.Attach(tab.View);
         if (Directory.Exists(tab.View.WorkingDirectory))
             _terminal.SetWorkingDirectory(tab.View.WorkingDirectory);
         _vm.Tabs.ActivateTerminalTab(tab.Id);
-        RecordTrailTerminalTab(tab);
-        ClaudeHooks.RefreshContext();
-        RequestTerminalSupportRefresh();
     }
     private async Task CloseTerminalTabAsync(Guid id) {
         var index = _terminalTabs.FindIndex(t => t.Id == id);
@@ -140,11 +128,7 @@ public partial class ShellWindow {
             return;
         _editorViews?.Activate(id, focusView);
         profile?.Lap("editor.views");
-        tab.LastSeenUtc = DateTime.UtcNow;   // 見た（棚の判定・§24.29）
-        TabSwitcher.Touch(TabEntryKind.Editor, id);   // Ctrl+Tab の並び（§24.65）
-        TabShelf.ScheduleShelveOverflow();
-        _activeEditorTab = tab;
-        CurrentEditorWorkspace.ActiveTabId = id;
+        _tabs.MarkActive(tab);   // 見た時刻・選んでいるタブ・Ctrl+Tab の並び・棚（§24.29・§24.65）
         _editor.Attach(tab.Control);
         profile?.Lap("editor.serviceAttach");
         _vm.Tabs.ActivateEditorTab(id);
@@ -158,10 +142,7 @@ public partial class ShellWindow {
         profile?.Lap("editor.bookkeeping");
     }
     private void SetActiveEditorTab(EditorTab tab) {
-        tab.LastSeenUtc = DateTime.UtcNow;
-        TabSwitcher.Touch(TabEntryKind.Editor, tab.Id);
-        _activeEditorTab = tab;
-        CurrentEditorWorkspace.ActiveTabId = tab.Id;
+        _tabs.MarkActive(tab);
         _editor.Attach(tab.Control);
         _vm.Tabs.ActivateEditorTab(tab.Id);
         EditorTabActivationUi.OnActivated(tab);
