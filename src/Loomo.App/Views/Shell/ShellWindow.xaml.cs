@@ -281,7 +281,7 @@ public partial class ShellWindow : Window {
         vm.Tabs.TabNewRequested += OnSidebarTabNewRequested;
         vm.Tabs.TabRenameRequested += OnSidebarTabRenameRequested;
         vm.Tabs.TabNoteRequested += (_, entry) => EditTerminalTabNote(entry.Id);
-        vm.Tabs.ClaudeInNewTabRequested += (_, entry) => _ = StartClaudeBesideTerminalTabAsync(entry.Id);
+        vm.Tabs.ClaudeInNewTabRequested += (_, entry) => _ = WorkStart.StartClaudeBesideTerminalTabAsync(entry.Id);
         vm.Tabs.TabColorChanged += OnSidebarTabColorChanged;
         vm.Workspaces.WorkspaceActivated += OnWorkspaceActivated;
         vm.Workspaces.WorkspaceRemoved += OnWorkspaceRemoved;
@@ -346,8 +346,8 @@ public partial class ShellWindow : Window {
         vm.FolderTree.EntryDeleted += (_, path) => OnFolderTreeEntryDeleted(path);
         vm.FolderTree.RevealCurrentFileRequested += (_, _) => RevealActiveFileInFolderTree();
         if (vm.TodoTree is { } todoTree) {
-            todoTree.OpenRequested += async (_, hit) => await NavigateTodoAsync(hit, preview: false);
-            todoTree.PreviewRequested += async (_, hit) => await NavigateTodoAsync(hit, preview: true);
+            todoTree.OpenRequested += async (_, hit) => await TodoTree.NavigateTodoAsync(hit, preview: false);
+            todoTree.PreviewRequested += async (_, hit) => await TodoTree.NavigateTodoAsync(hit, preview: true);
         }
         vm.SearchPanel.PreviewRequested += async (_, h) => {
             await OpenFileInPreviewTabAsync(h.FullPath);

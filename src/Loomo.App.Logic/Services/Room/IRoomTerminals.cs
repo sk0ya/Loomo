@@ -27,7 +27,8 @@ internal interface IRoomTerminals
 
     /// <summary><paramref name="directory"/> を場所にした新しいタブを開いて前に出す（ターミナルのペインを出す）。
     /// 名前を渡すとタブの見出しになる。シェルが起きる前に返るので、打ち込むなら <see cref="TerminalPrompt.WaitForFirstAsync"/> を待つ。</summary>
-    TerminalTab OpenAt(string directory, string? name = null);
+    /// <param name="header">名前を付けないときの、シェルのタイトルが届くまでの仮の見出し。</param>
+    TerminalTab OpenAt(string directory, string? name = null, string? header = null);
 
     /// <summary><paramref name="directory"/> を場所にした新しいタブを、前に出さずに起こす（出ているタブが 1 つも無ければ出す）。
     /// ペインが出ていないときは呼ばない（置き場が見た目の木に無くシェルが起きない）。</summary>

@@ -12,6 +12,7 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
     VimEditorControl? IRoomEditors.FocusedControl => FocusedEditorControl();
     EditorTab? IRoomEditors.FindTab(string path) => FindEditorTabByPath(path);
     Task IRoomEditors.OpenFileAsync(string path) => OpenFileInNewEditorTabAsync(path);
+    Task IRoomEditors.PreviewAsync(string path) => OpenFileInPreviewTabAsync(path);
     Task IRoomEditors.OpenAtAsync(string path, int line, int column, bool alignTop) => OpenPathInEditorAsync(path, line, column, alignTop);
     void IRoomEditors.Activate(EditorTab tab) => SetActiveEditorTab(tab);
     void IRoomEditors.Show(EditorTab tab) => ActivateEditorTab(tab.Id);
@@ -64,12 +65,12 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
     Task IRoomTerminals.CloseAsync(Guid tabId) => CloseTerminalTabAsync(tabId);
     void IRoomTerminals.GoTo(Guid tabId) => GoToTerminalTab(tabId);
     void IRoomTerminals.SendToPrompt(string command) => SendRecentCommandToTerminal(command);
-    TerminalTab IRoomTerminals.OpenAt(string directory, string? name) {
+    TerminalTab IRoomTerminals.OpenAt(string directory, string? name, string? header) {
         SetPaneVisible(PaneKind.Terminal, true);
         var tab = CreateTerminalTab(directory, focusOnStart: true);
         tab.CustomName = name;
         _terminalTabs.Add(tab);
-        _vm.Tabs.AddTerminalTab(tab.Id, tab.View.HeaderTitle, false, tab.CustomName);
+        _vm.Tabs.AddTerminalTab(tab.Id, header ?? tab.View.HeaderTitle, false, tab.CustomName);
         ActivateTerminalTab(tab.Id);
         SaveActiveWorkspaceSnapshot();
         return tab;

@@ -18,6 +18,9 @@ internal interface IRoomEditors
     /// <summary><paramref name="path"/> を開いているタブ（実体化はしない）。</summary>
     EditorTab? FindTab(string path);
 
+    /// <summary>プレビュータブで開く（いま選んでいるものを覗く。切替の途中に届いたものは捨てる）。</summary>
+    Task PreviewAsync(string path);
+
     /// <summary>新しいタブで開く（開いていればそのタブを前に出す）。</summary>
     Task OpenFileAsync(string path);
 
