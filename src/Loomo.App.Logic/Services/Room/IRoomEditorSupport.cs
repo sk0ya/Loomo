@@ -5,4 +5,8 @@ internal interface IRoomEditorSupport
 {
     /// <summary>そのタブの EditorSupport を出す（いま出ていなければ・描けない状態なら出し直す）。</summary>
     void ShowFor(EditorTab tab);
+
+    /// <summary>ページの本文のリンク（ファイル・URL）を開く。振り分けは EditorSupport のプレビューと同じ口。
+    /// 相対パスは <paramref name="sourcePath"/>（無ければ追従元のファイル）から解く。</summary>
+    Task OpenLinkAsync(string href, string? sourcePath = null);
 }

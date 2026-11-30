@@ -16,6 +16,12 @@ internal interface IRoomTerminals
     /// <param name="focus">false なら前に出すだけで、タブの中へ焦点は移さない。</param>
     void Activate(Guid tabId, bool focus = true);
 
+    /// <summary>ターミナルのペインを出してそのタブを前に出し、焦点を移す（知らせ・一覧から「そのタブへ」）。閉じられていれば何もしない。</summary>
+    void GoTo(Guid tabId);
+
+    /// <summary>前に出ているタブのプロンプトへ打ち込む（Enter は送らない・§24.3）。複数行はエディタの新しいタブで開く。</summary>
+    void SendToPrompt(string command);
+
     /// <summary>そのタブを閉じる。</summary>
     Task CloseAsync(Guid tabId);
 

@@ -183,7 +183,7 @@ public partial class ShellWindow : Window {
             var support = new TerminalSupportPaneView();
             support.ConfigureConversation(editorSupportViewFactory, EditorSupportPreviewFolder,
                 () => _settings.Appearance.MarkdownPreviewTheme);
-            support.PageLinkClicked += (_, href) => OnTerminalSupportConversationLink(href);
+            support.PageLinkClicked += (_, href) => TerminalSupport.OnConversationLink(href);
             return support;
         });
         DeferPaneContent(BrowserSupportPaneHost, () => new BrowserSupportPaneView());

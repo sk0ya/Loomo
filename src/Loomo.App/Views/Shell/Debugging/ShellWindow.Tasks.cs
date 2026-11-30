@@ -9,7 +9,7 @@ public partial class ShellWindow
     private WorkspaceTasksFeature CreateTasks()
     {
         var feature = new WorkspaceTasksFeature(_terminal, _workspace, _vm, this, this, this, this, this, this);
-        feature.StepFinished += RememberTaskOutputMatching;
+        feature.StepFinished += step => TerminalSupport.RememberTaskOutputMatching(step);
         return feature;
     }
 }

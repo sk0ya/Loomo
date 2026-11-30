@@ -53,6 +53,8 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
     void IRoomTerminals.NewTab() => OnTerminalNewTab(this, new RoutedEventArgs());
     void IRoomTerminals.Activate(Guid tabId, bool focus) => ActivateTerminalTab(tabId, focusView: focus);
     Task IRoomTerminals.CloseAsync(Guid tabId) => CloseTerminalTabAsync(tabId);
+    void IRoomTerminals.GoTo(Guid tabId) => GoToTerminalTab(tabId);
+    void IRoomTerminals.SendToPrompt(string command) => SendRecentCommandToTerminal(command);
     TerminalTab IRoomTerminals.OpenAt(string directory, string? name) {
         SetPaneVisible(PaneKind.Terminal, true);
         var tab = CreateTerminalTab(directory, focusOnStart: true);
@@ -95,11 +97,13 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
         SaveActiveWorkspaceSnapshot();
     }
     Microsoft.Web.WebView2.Core.CoreWebView2? IRoomBrowser.ActivePage => ActiveBrowserView.TryCore();
+    BrowserTab? IRoomBrowser.ActiveTab => _activeBrowserTab;
 
     WorkspaceSnapshot? IRoomWorkspace.Active => _activeWorkspace;
     WorkspaceTransitionGate IRoomWorkspace.Transition => _workspaceTransition;
     void IRoomWorkspace.Save(bool immediate) => SaveActiveWorkspaceSnapshot(immediate);
 
+    Task IRoomEditorSupport.OpenLinkAsync(string href, string? sourcePath) => HandleEditorSupportLinkClickedAsync(href, sourcePath);
     void IRoomEditorSupport.ShowFor(EditorTab tab) {
         if (!ReferenceEquals(_editorSupport.Source, tab) || !CanRenderEditorSupport())
             OpenEditorSupport(tab);

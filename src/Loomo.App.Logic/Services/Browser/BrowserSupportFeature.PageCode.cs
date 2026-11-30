@@ -1,9 +1,10 @@
+using System.IO;
 using Microsoft.Web.WebView2.Core;
 
-namespace sk0ya.Loomo.App.Views;
+namespace sk0ya.Loomo.App.Services;
 
 /// <summary>
-/// ShellWindow: 記事・ドキュメントのコードブロックを右クリック → 手元へ（§41.8）。
+/// 記事・ドキュメントのコードブロックを右クリック → 手元へ（§41.8）。
 /// <para>以前はブラウザサポートの脇にページのコードを並べ直していたが、同じものがページにもう載っている。要るのは
 /// 「このコードを、あそこへ」の1手だけなので、コードの上の右クリックに置く。行き先は調べ始めた場所（§41.12）があれば
 /// まずそこ——ファイルなら<b>その下の行へ貼る</b>、ターミナルなら<b>そのタブのプロンプトへ</b>。</para>
@@ -11,10 +12,11 @@ namespace sk0ya.Loomo.App.Views;
 /// ページ（<see cref="BrowserSupportPage.ShowsCode"/>）だけ——GitHub のファイルのようにページ全体がコードなら、手元のファイルを
 /// 開く方が早い。</para>
 /// </summary>
-public partial class ShellWindow {
+internal sealed partial class BrowserSupportFeature
+{
     private static readonly TimeSpan PageCodeMenuBudget = TimeSpan.FromSeconds(1);
 
-    private void AddPageCodeMenuItems(BrowserTab tab, CoreWebView2 core, CoreWebView2ContextMenuRequestedEventArgs e) {
+    public void AddPageCodeMenuItems(BrowserTab tab, CoreWebView2 core, CoreWebView2ContextMenuRequestedEventArgs e) {
         if (BrowserSupportCatalog.Describe(core.Source) is not { ShowsCode: true })
             return;
         // コードの上でありえない右クリックは待たせない（メニューは deferral の間出ない）：画像・動画・音声、リンク、入力欄。
@@ -65,7 +67,7 @@ public partial class ShellWindow {
                     () => SendCodeToSearchOriginTerminal(terminal, block)));
             else
                 items.Add(MenuCommand(core, "このコマンドをターミナルへ入れる",
-                    () => SendRecentCommandToTerminal(BrowserPageCode.AsCommand(block.Text))));
+                    () => terminals.SendToPrompt(BrowserPageCode.AsCommand(block.Text))));
         }
         items.Add(MenuCommand(core, $"このコードをエディタの新しいタブへ{lines}", () => _ = OpenCodeBlockInEditorAsync(block)));
         return items;

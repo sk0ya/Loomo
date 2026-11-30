@@ -401,7 +401,7 @@ public partial class ShellWindow {
         tab.SearchOrigin = origin;
         await EnsureBrowserRealizedAsync(tab);
         SaveActiveWorkspaceSnapshot();
-        RequestBrowserSupportRefresh(force: true);
+        BrowserSupport.RequestBrowserSupportRefresh(force: true);
     }
 
     /// <summary>エディタの選んだ所を出所にする。戻れるのはディスク上のファイルだけ（無題・ライブラリの定義は外す）。</summary>
