@@ -13,7 +13,7 @@ public partial class ShellWindow {
     private CommandPaletteController Palette => _palette ??= new CommandPaletteController(
         CommandPaletteOverlay, PaletteInput, PaletteHint, PaletteStatus, PaletteList, _paletteView, _paletteSearch,
         _keybindings, _workspace, BuildPaletteCommands, SelectionForPaletteSeed,
-        ActiveEditorFilePath, TerminalRecentCommands.BuildRecentTerminalPaletteCommands,
+        ActiveEditorFilePath, () => TerminalRecentCommands.BuildRecentTerminalPaletteCommands(),
         OpenPaletteTargetAsync,
         () => { if (_focusedRegion?.Pane is { } pane) FocusPane(pane); });
 

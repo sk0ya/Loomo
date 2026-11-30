@@ -53,6 +53,51 @@ public sealed class ShellWindowBoundaryTests
         Assert.True(missing.Count == 0, "ShellWindow が実装していない窓口:\n" + string.Join("\n", missing));
     }
 
+    // 機能を初めて要るときに作るプロパティ：「private T Name => _field ??= new T(…);」と「=> _field ??= CreateX();」。
+    private static readonly Regex LazyFeature = new(
+        @"private \w+ (?<name>\w+) => _\w+ \?\?= (?:new \w+\((?<args>.*?)\);|(?<create>Create\w+)\(\);)", RegexOptions.Compiled | RegexOptions.Singleline);
+    private static readonly Regex CreateMethod = new(
+        @"private \w+ (?<name>Create\w+)\(\) \{(?<body>.*?)\n    \}", RegexOptions.Compiled | RegexOptions.Singleline);
+    // 後で呼ばれるもの（ラムダの中）は作るときには評価されないので、輪にならない。
+    private static readonly Regex Deferred = new(@"(?:\([\w, ]*\)|\b\w+)\s*=>\s*[^,;]*", RegexOptions.Compiled);
+
+    [Fact]
+    public void 機能を作るプロパティどうしが互いを作り合わない()
+    {
+        var sources = ShellPartials().Select(File.ReadAllText).ToList();
+        var creates = sources.SelectMany(s => CreateMethod.Matches(s)).ToDictionary(m => m.Groups["name"].Value, m => m.Groups["body"].Value);
+        var features = new Dictionary<string, string>();
+        foreach (Match match in sources.SelectMany(s => LazyFeature.Matches(s)))
+        {
+            var args = match.Groups["create"].Success && creates.TryGetValue(match.Groups["create"].Value, out var body)
+                ? body : match.Groups["args"].Value;
+            features[match.Groups["name"].Value] = Deferred.Replace(args, "");
+        }
+        Assert.NotEmpty(features);
+        var uses = features.ToDictionary(pair => pair.Key, pair => features.Keys
+            .Where(other => other != pair.Key && Regex.IsMatch(pair.Value, $@"(?<![\w.]){other}\b")).ToList());
+
+        var cycles = new List<string>();
+        foreach (var start in uses.Keys)
+        {
+            var stack = new Stack<List<string>>();
+            stack.Push([start]);
+            while (stack.Count > 0 && cycles.Count < 5)
+            {
+                var path = stack.Pop();
+                foreach (var next in uses[path[^1]])
+                {
+                    if (next == start)
+                        cycles.Add(string.Join(" → ", path.Append(next)));
+                    else if (!path.Contains(next))
+                        stack.Push([.. path, next]);
+                }
+            }
+        }
+        Assert.True(cycles.Count == 0,
+            "機能を作るときに互いを作り合っている（起動時にスタックが溢れる。片方をラムダで渡して後で引く）:\n" + string.Join("\n", cycles.Distinct()));
+    }
+
     private static string StripComments(string source)
         => Regex.Replace(source, @"(?m)^\s*///.*$|//.*$", "");
 
