@@ -167,7 +167,7 @@ public partial class ShellWindow : IDockRoomView {
     void IDockRoomView.ClearZoom() => _zoomedPane = null;
     void IDockRoomView.UpdateModeButtons() => UpdateModeButtons();
     void IDockRoomView.MarkSeen(PaneKind kind) => MarkPaneActivitySeen(kind);
-    void IDockRoomView.RefreshEditorSupport() => InvalidateEditorSupport();
+    void IDockRoomView.RefreshEditorSupport() => SupportPane.InvalidateEditorSupport();
     bool IDockRoomView.IsApplicable(PaneKind kind) => IsPaneApplicable(kind);
 
     // ===== 組み立て =====
@@ -176,8 +176,8 @@ public partial class ShellWindow : IDockRoomView {
         if (!_dockActive)
             return;
         PaneLayoutDebugLog.Time("RebuildDock", RebuildDockCore);
-        UpdateEditorSupportFileWatch();   // 見え方が変わった＝自動リロード監視の張り替え時（§24.8）
-        SyncEditorSupportRenderability(); // 同じ理由で、描けずに持ち越した要求を拾い直す時でもある
+        SupportPane.UpdateEditorSupportFileWatch();   // 見え方が変わった＝自動リロード監視の張り替え時（§24.8）
+        SupportPane.SyncEditorSupportRenderability(); // 同じ理由で、描けずに持ち越した要求を拾い直す時でもある
     }
     private void RebuildDockCore() {
         _dockMode.EnsureCenterPane(IsPaneApplicable);

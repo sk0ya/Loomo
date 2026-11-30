@@ -102,7 +102,7 @@ public partial class ShellWindow {
                 ? (header, (Action)(() => OpenLinkTargetInDetachedWindow(target)))
                 : null;
         };
-        // 切り離した時点の検索ハイライトを引き継ぐ（以降は ApplyEditorSupportSearchHighlight が配る）。
+        // 切り離した時点の検索ハイライトを引き継ぐ（以降は SupportPane.ApplyEditorSupportSearchHighlight が配る）。
         var search = _vm.SearchPanel;
         view.SetSearchHighlight(
             search.SupportHighlightTerm, search.HighlightCaseSensitive, search.HighlightUseRegex);

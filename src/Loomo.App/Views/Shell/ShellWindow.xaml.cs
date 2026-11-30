@@ -60,14 +60,12 @@ public partial class ShellWindow : Window {
     private BrowserTab? _activeBrowserTab { get => _tabs.ActiveBrowser; set => _tabs.ActiveBrowser = value; }
     private EditorTab? _previewEditorTab { get => _tabs.PreviewEditor; set => _tabs.PreviewEditor = value; }
     private readonly EditorSupportController _editorSupport;
-    private DispatcherTimer? _editorSupportDebounceTimer;
     private static readonly string EditorSupportPreviewFolder = Services.WebViewProfile.PreviewPageFolder;
     private static readonly string WebViewUserDataFolder = Services.WebViewProfile.UserDataFolder;
     // 生成条件（プロファイル・ブラウザ引数・拡張機能）の正本は WebViewEnvironment（§21.5.3）。
     // 立て直し（ポートの引き当て直し）で引数が変わりうるので、都度組み立てる。
     private static CoreWebView2CreationProperties CreateWebViewCreationProperties()
         => Services.WebViewEnvironment.CreateProperties();
-    private bool _syncingEditorFromSupport;
     private WorkspaceSnapshot? _activeWorkspace;
     private DispatcherOperation? _pendingWorkspaceSnapshotSave;
     private const string DefaultBrowserUrl = "https://www.google.com/";
@@ -164,14 +162,14 @@ public partial class ShellWindow : Window {
         _editorSupportNavigation = new EditorSupportNavigationService(EditorSupportPreviewFolder);
         // 落ちたインスタンスが置いていった一時ページの掃除（起動を待たせないよう裏で）。
         Task.Run(() => _editorSupportNavigation.CleanStalePages(TimeSpan.FromDays(1)));
-        var editorSupportWebView = new EditorSupportWebViewController( EditorSupportContentHost, _editorSupportNavigation, CreateWebViewCreationProperties, EditorSupport_WebMessageReceived, EditorSupport_ContextMenuRequested, editorSupportViewFactory);
-        _editorSupport = new EditorSupportController(editorSupportWebView, EditorSupportVisual_ContentEdited);
+        var editorSupportWebView = new EditorSupportWebViewController( EditorSupportContentHost, _editorSupportNavigation, CreateWebViewCreationProperties, (s, e) => SupportPane.EditorSupport_WebMessageReceived(s, e), (s, e) => SupportPane.EditorSupport_ContextMenuRequested(s, e), editorSupportViewFactory);
+        _editorSupport = new EditorSupportController(editorSupportWebView, (s, e) => SupportPane.EditorSupportVisual_ContentEdited(s, e));
         editorSupportWebView.NavigationCompleted += (_, _) => {
             if (_editorSupport.Source is not null)
-                PostEditorSupportScrollPosition(_editorSupport.Source.Control);
+                SupportPane.PostEditorSupportScrollPosition(_editorSupport.Source.Control);
             _ = CaptureWebThumbnailAsync(PaneKind.EditorSupport);
         };
-        editorSupportWebView.ReloadRequested += OnEditorSupportReloadRequested;
+        editorSupportWebView.ReloadRequested += (s, e) => SupportPane.OnEditorSupportReloadRequested(s, e);
         // ペイン本体は初めて見えたときに作る（ShellWindow.PaneContent.cs）。起動直後に配置へ載らない
         // ペインの View まで、ここで組み立てない。
         DeferPaneContent(GitSessionHost, () => new GitSessionView());
@@ -352,11 +350,11 @@ public partial class ShellWindow : Window {
         }
         vm.SearchPanel.PreviewRequested += async (_, h) => {
             await OpenFileInPreviewTabAsync(h.FullPath);
-            RevealSearchHit(h);
+            SupportPane.RevealSearchHit(h);
         };
         vm.SearchPanel.ActivateRequested += async (_, h) => {
             await OpenFileInNewEditorTabAsync(h.FullPath);
-            RevealSearchHit(h);
+            SupportPane.RevealSearchHit(h);
         };
         vm.SearchPanel.ClearHighlightRequested += (_, _) => _activeEditorTab?.Control.HighlightSearch("");
         EncodingInspection.WireEditorFooterEncodingEntry(EditorSharedStatusBar);
@@ -365,7 +363,7 @@ public partial class ShellWindow : Window {
                 && vm.SearchPanel.CurrentSearchRootPath is { } searchRoot)
                 vm.Recent.RecordFolder(searchRoot);
         };
-        vm.SearchPanel.SupportHighlightChanged += (_, _) => ApplyEditorSupportSearchHighlight();
+        vm.SearchPanel.SupportHighlightChanged += (_, _) => SupportPane.ApplyEditorSupportSearchHighlight();
         // 残した検索結果のタブ（§23.3.1）は部屋の状態として保存する。
         vm.SearchPanel.TabsChanged += (_, _) => SaveActiveWorkspaceSnapshot();
         // 検索結果の書き戻し（§24.86）は、未保存の編集があるタブのファイルへは書かない。

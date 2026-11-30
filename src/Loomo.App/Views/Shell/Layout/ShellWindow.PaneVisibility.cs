@@ -259,7 +259,7 @@ public partial class ShellWindow : ITileRoomView {
     PaneKind? ITileRoomView.FocusedPane => _focusedRegion?.Pane;
     void ITileRoomView.ForgetFocus() => _focusedRegion = null;
     void ITileRoomView.ClearZoom() => _zoomedPane = null;
-    void ITileRoomView.RefreshEditorSupport() => InvalidateEditorSupport();
+    void ITileRoomView.RefreshEditorSupport() => SupportPane.InvalidateEditorSupport();
     void ITileRoomView.LayoutBecameUnsaved() => UpdateModeButtons();
     PaneKind? ITileRoomView.TopLeftPane() => TopLeftPane();
     bool ITileRoomView.IsDockActive => _dockActive;

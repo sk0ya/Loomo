@@ -288,7 +288,7 @@ public partial class ShellWindow {
             else if (!_excerptTabs.ContainsKey(tab.Id))
                 _trailEditCommit.Request(tab);
             if (ReferenceEquals(_editorSupport.Source, tab))
-                ScheduleEditorSupportUpdate();
+                SupportPane.ScheduleEditorSupportUpdate();
             EditorOutline.OnEditorOutlineBufferChanged(control);
             CSharpDiagnostics.ScheduleStyleCopAnalysis(control);
         };
@@ -301,9 +301,9 @@ public partial class ShellWindow {
         control.SaveRequested += (_, _) => {
             QueueEditorTabUpdate(tab);
             if (ReferenceEquals(_editorSupport.Source, tab))
-                ScheduleEditorSupportUpdate();
+                SupportPane.ScheduleEditorSupportUpdate();
         };
-        control.MarkdownPreviewRequested += (_, _) => OpenEditorSupport(tab);
+        control.MarkdownPreviewRequested += (_, _) => SupportPane.OpenEditorSupport(tab);
         control.LinkClicked += OnEditorLinkClicked;
         control.FileLinkClicked += OnEditorFileLinkClicked;
         // LSP の定義ジャンプが別ファイルを返した場合、Editor.Controls はこのイベントを発火する。
@@ -476,7 +476,7 @@ public partial class ShellWindow {
         foreach (var tab in _terminalTabs)
             _appearance.ApplyTerminalAppearance(tab.View);
         if (_editorSupport.Source is not null)
-            ScheduleEditorSupportUpdate();
+            SupportPane.ScheduleEditorSupportUpdate();
     }
     private void QueueEditorTabUpdate(EditorTab tab) {
         _ = tab.Control.Dispatcher.BeginInvoke(new Action(() => UpdateEditorTab(tab)));

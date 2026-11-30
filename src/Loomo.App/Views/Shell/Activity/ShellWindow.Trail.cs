@@ -237,7 +237,7 @@ public partial class ShellWindow {
             return;   // 消えたファイルはそっと何もしない（ブランチ切替等で戻ることもある）
         await OpenFileInNewEditorTabAsync(entry.Target);
         if (_activeEditorTab is { } tab)
-            OpenEditorSupport(tab);
+            SupportPane.OpenEditorSupport(tab);
         _trailCaret?.Land(ActiveTrailFilePosition());
     }
     private void JumpToBrowser(TrailEntryViewModel entry) {

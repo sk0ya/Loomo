@@ -75,7 +75,7 @@ public partial class ShellWindow {
             _vm.Tabs.AddTerminalTab(tab.Id, tab.View.HeaderTitle, false, tab.CustomName, tab.ColorKey, tab.Note);
     }
     private void DetachEditorTabs() {
-        ResetEditorSupportForWorkspaceSwitch();
+        SupportPane.ResetEditorSupportForWorkspaceSwitch();
         CurrentEditorWorkspace.ActiveTabId = _activeEditorTab?.Id;
         _editorViews?.Reset();
         _vm.Tabs.EditorTabs.Clear();

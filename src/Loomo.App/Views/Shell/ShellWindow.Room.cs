@@ -128,12 +128,12 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
     Task IRoomEditorSupport.OpenLinkAsync(string href, string? sourcePath) => HandleEditorSupportLinkClickedAsync(href, sourcePath);
     void IRoomEditorSupport.Refresh(EditorTab tab) {
         if (ReferenceEquals(_editorSupport.Source, tab))
-            InvalidateEditorSupport();
+            SupportPane.InvalidateEditorSupport();
     }
     EditorTab? IRoomEditorSupport.Source => _editorSupport.Source;
     void IRoomEditorSupport.ShowFor(EditorTab tab) {
-        if (!ReferenceEquals(_editorSupport.Source, tab) || !CanRenderEditorSupport())
-            OpenEditorSupport(tab);
+        if (!ReferenceEquals(_editorSupport.Source, tab) || !SupportPane.CanRenderEditorSupport())
+            SupportPane.OpenEditorSupport(tab);
     }
 
     /// <summary>フォーカス要素から対象のEditor controlを得る。分割ビューではフォーカス中のタブを優先する。</summary>

@@ -134,7 +134,7 @@ public partial class ShellWindow {
         _vm.Tabs.ActivateEditorTab(id);
         profile?.Lap("editor.tabVm");
         EditorTabActivationUi.OnActivated(tab);
-        SwitchEditorSupportSource(tab);
+        SupportPane.SwitchEditorSupportSource(tab);
         profile?.Lap("editor.support");
         RecordTrailEditorTab(tab);
         OnActiveEditorFileChanged(tab);
@@ -146,7 +146,7 @@ public partial class ShellWindow {
         _editor.Attach(tab.Control);
         _vm.Tabs.ActivateEditorTab(tab.Id);
         EditorTabActivationUi.OnActivated(tab);
-        SwitchEditorSupportSource(tab);
+        SupportPane.SwitchEditorSupportSource(tab);
         RecordTrailEditorTab(tab);
         OnActiveEditorFileChanged(tab);
     }
@@ -182,10 +182,10 @@ public partial class ShellWindow {
         var wasActive = _activeEditorTab?.Id == id;
         var tab = _editorTabs[index];
         if (ReferenceEquals(_editorSupport.Source, tab)) {
-            _editorSupportDebounceTimer?.Stop();
-            DetachEditorSupportSource();
+            SupportPane.CancelPendingUpdate();
+            SupportPane.DetachEditorSupportSource();
             _editorSupport.IsPinned = false;
-            UpdateEditorSupportPinToggle();
+            SupportPane.UpdateEditorSupportPinToggle();
         }
         DisposeExcerptTab(id);
         EditorPositions.RememberEditorPosition(tab);   // 開き直したとき前回の行へ戻れるように
@@ -202,7 +202,7 @@ public partial class ShellWindow {
             _previewEditorTab = null;
         if (tab.PeekFilePath is { Length: > 0 } closedPath) {
             _editorSupport.History.Remove(closedPath);
-            UpdateEditorSupportNavAffordances();
+            SupportPane.UpdateEditorSupportNavAffordances();
             EditWait.TabClosed(closedPath);   // EDITOR として開いたファイルなら呼び出し元へ返す（§38.5）
         }
         _editorTabs.RemoveAt(index);
@@ -257,7 +257,7 @@ public partial class ShellWindow {
             // 相棒ペインの種類（md プレビュー／CSV 表／コードのアウトライン）は毎回の描画で
             // パスから決め直すので、追従元が自分なら描き直しを1回頼めばよい。
             if (ReferenceEquals(_editorSupport.Source, tab))
-                InvalidateEditorSupport();
+                SupportPane.InvalidateEditorSupport();
             if (ReferenceEquals(_activeEditorTab, tab))
                 OnActiveEditorFileChanged(tab);   // LSP の促し・問題一覧の対象ファイル
         } else if (tab.Pending is { } pending) {

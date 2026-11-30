@@ -265,7 +265,7 @@ public partial class ShellWindow {
         }
         // 固まったときの逃げ道。ヘッダーの ↻ と同じ実装（ペインが舞台に無い・袖にいても引ける口として）。
         if (_editorSupport.Source is not null)
-            list.Add(new("プレビュー", "EditorSupport の表示を作り直す（固まった・描かれないとき）", RebuildEditorSupport));
+            list.Add(new("プレビュー", "EditorSupport の表示を作り直す（固まった・描かれないとき）", SupportPane.RebuildEditorSupport));
         if (_vm.Tabs.Shelf.HasItems)
             list.Add(new("タブ", $"棚のタブをすべて戻す（{_vm.Tabs.Shelf.Count} 件）",
                 () => _vm.Tabs.Shelf.RestoreAllCommand.Execute(null)));
