@@ -87,7 +87,7 @@ public partial class ShellWindow {
             onEnterMode: mode => { if (mode == CommandCatalog.ResizeMode) SetResizeMode(true); },
             onExitMode: mode => { if (mode == CommandCatalog.ResizeMode) SetResizeMode(false); },
             canExecute: CanExecuteKeyboardCommand,
-            onPendingChanged: OnKeyChordPendingChanged);
+            onPendingChanged: KeyChordHints.OnKeyChordPendingChanged);
     }
 
     /// <summary>キーからコマンドを実行してよいか（<see cref="KeyboardCommandGate"/>）。押した瞬間の部屋の様子を渡す。</summary>

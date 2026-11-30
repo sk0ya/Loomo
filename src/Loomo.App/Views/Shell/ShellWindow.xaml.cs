@@ -261,7 +261,7 @@ public partial class ShellWindow : Window {
         Running.Start();
         InitializeTerminalSupport();
         InitializeBrowserSupport();
-        InitializeDebugMonitor();
+        DebugMonitor.InitializeDebugMonitor();
         StartClaudeHooks();   // パイプ名を先に決める（ターミナルの環境変数に入る）
         StartClaudeIde();
         LoomoMcp.Start();

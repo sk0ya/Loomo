@@ -195,7 +195,7 @@ public partial class ShellWindow {
     private EditorSupportWebMessageDispatcher? _editorSupportMessageDispatcher;
     private EditorSupportWebMessageDispatcher EditorSupportMessageDispatcher
         => _editorSupportMessageDispatcher ??= new EditorSupportWebMessageDispatcher(
-            HandlePochiBridgeMessage,
+            PochiBridge.HandlePochiBridgeMessage,
             ScrollEditorSupportSourceTo,
             line => FocusEditorSupportSource(line),
             href => _ = HandleEditorSupportLinkClickedAsync(href),
