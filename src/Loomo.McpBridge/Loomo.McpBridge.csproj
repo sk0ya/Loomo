@@ -39,11 +39,11 @@
       多い（あるときだけ見つかる）ので、その場所を PATH に足して起こす。中間フォルダーも復元も分ける（外のビルドの obj を
       書き換えて毎回建て直しにならないように）。
     - C++ のビルドツール（VS の「C++ によるデスクトップ開発」）が無い PC では建たない。失敗はビルドを止めず、本体は
-      フレームワーク依存の方を運ぶ（遅いが動く）。失敗しても印（stamp）は置くので、ソースが変わるまで試し直さない。
+      フレームワーク依存の方を運ぶ（遅いが動く）。失敗すると exe が無いので、次のビルドで試し直す。
+    - 出来た exe の時刻は今に触る。発行は内側の obj\native\ の exe を写すだけで（中身が変わらなければ AOT は回らない）、
+      写しは元の更新時刻を引き継ぐ。そのままだと exe がソース（生成される AssemblyInfo.cs を含む）より古く見え、
+      何もしないビルドのたびに発行が回ってビルドの最長経路に 3 秒乗っていた（2026-11-30 の実測）。
   -->
-  <PropertyGroup Condition="'$(_LoomoNativeNested)' != 'true'">
-    <_LoomoNativeStamp>$(MSBuildProjectDirectory)\obj\native.stamp</_LoomoNativeStamp>
-  </PropertyGroup>
 
   <ItemGroup Condition="'$(_LoomoNativeNested)' == 'true'">
     <KnownILCompilerPack Update="Microsoft.DotNet.ILCompiler" ILCompilerPackVersion="$(LoomoNativeRuntimeVersion)" />
@@ -63,7 +63,7 @@
     </Exec>
     <Warning Condition="'$(_LoomoNativeExit)' != '0'"
              Text="橋のネイティブ版（AOT）を建てられませんでした（終了コード $(_LoomoNativeExit)。C++ のビルドツールが無い PC では建ちません）。フレームワーク依存の版を使います（フックの起動が ~70ms 遅い）。" />
-    <Touch Files="$(_LoomoNativeStamp)" AlwaysCreate="true" />
+    <Touch Files="$(_LoomoNativeDir)$(AssemblyName).exe" Condition="'$(_LoomoNativeExit)' == '0' and Exists('$(_LoomoNativeDir)$(AssemblyName).exe')" />
   </Target>
 
   <ItemGroup>
