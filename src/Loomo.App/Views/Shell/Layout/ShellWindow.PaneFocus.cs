@@ -27,7 +27,7 @@ public partial class ShellWindow {
             _lastInnerFocus = (_focusedRegion.Value, new WeakReference<IInputElement>(e.NewFocus));
             _paneFocusHistory.Record(_focusedRegion.Value, e.NewFocus);
             TabSwitcher.TouchForPane(kind);
-            RecordTrailPane(kind);
+            RoomTrail.RecordTrailPane(kind);
         } else if (IsWithin(d, SidebarContainer)) {
             _focusedRegion = PaneFocusTarget.Sidebar;
             _lastSidebarFocus = new WeakReference<IInputElement>(e.NewFocus);
@@ -197,7 +197,7 @@ public partial class ShellWindow {
             _lastPaneFocus.TryGetValue(kind, out var previous) && TryRestoreFocus(previous, pane))
         {
             SyncActiveFromViewport(kind);
-            RecordTrailPane(kind);
+            RoomTrail.RecordTrailPane(kind);
             return;
         }
         switch (kind) {
@@ -251,7 +251,7 @@ public partial class ShellWindow {
                 PaneContent<ViewerPaneView>(ViewerPaneHost).FocusActive();
                 break;
         }
-        RecordTrailPane(kind);
+        RoomTrail.RecordTrailPane(kind);
     }
 
     private static bool TryRestoreFocus(WeakReference<IInputElement>? reference, DependencyObject owner)

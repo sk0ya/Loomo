@@ -57,7 +57,7 @@ public partial class ShellWindow : IEditorSupportPaneView {
     }
     IEnumerable<DetachedEditorSupportView> IEditorSupportPaneView.Mirrors
         => Detached.AllItems.Select(i => i.Content).OfType<DetachedEditorSupportView>();
-    void IEditorSupportPaneView.RecordTrailPreview(EditorTab tab) => RecordTrailPreview(tab);
+    void IEditorSupportPaneView.RecordTrailPreview(EditorTab tab) => RoomTrail.RecordTrailPreview(tab);
     Task IEditorSupportPaneView.CaptureThumbnailAsync() => CaptureWebThumbnailAsync(PaneKind.EditorSupport);
     ICodeOutlineView IEditorSupportPaneView.CreateOutlineView() => new CodeOutlineView();
     async Task IEditorSupportPaneView.OpenPageInBrowserAsync(string pageUrl, string title, Action<CoreWebView2> configure) {

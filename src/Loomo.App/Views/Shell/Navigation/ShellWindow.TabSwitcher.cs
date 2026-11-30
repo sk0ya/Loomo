@@ -10,7 +10,7 @@ public partial class ShellWindow {
     private void HookTabActivation() {
         _tabs.TerminalActivated += tab => {
             TabSwitcher.Touch(TabEntryKind.Terminal, tab.Id);   // Ctrl+Tab の並び（§24.65）
-            RecordTrailTerminalTab(tab);
+            RoomTrail.RecordTrailTerminalTab(tab);
             ClaudeHooks.RefreshContext();
             RequestTerminalSupportRefresh();
         };

@@ -81,7 +81,7 @@ public partial class ShellWindow : IDockRoomView {
 
     private void OnChooseDockMode(object sender, RoutedEventArgs e) {
         if (!_dockActive) {
-            BeginTrailLayoutChange();
+            RoomTrail.BeginTrailLayoutChange();
             EnterDockMode();
         }
         RefreshOpenPaneMenu();
@@ -150,7 +150,7 @@ public partial class ShellWindow : IDockRoomView {
 
     // ===== ドックの画面の側（IDockRoomView） =====
 
-    void IDockRoomView.BeginLayoutChange() => BeginTrailLayoutChange();
+    void IDockRoomView.BeginLayoutChange() => RoomTrail.BeginTrailLayoutChange();
     void IDockRoomView.Save() => SaveActiveWorkspaceSnapshot();
     void IDockRoomView.Focus(PaneKind kind) => FocusPane(kind);
     PaneKind? IDockRoomView.FocusedPane => _focusedRegion?.Pane;

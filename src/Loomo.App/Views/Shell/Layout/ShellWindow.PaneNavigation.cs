@@ -33,7 +33,7 @@ public partial class ShellWindow {
     private void ResizeFocusedPane(DropZone direction) {
         if (_zoomedPane is not null || _focusedRegion is not { } region)
             return;
-        BeginTrailLayoutChange();
+        RoomTrail.BeginTrailLayoutChange();
         var horizontal = direction is DropZone.Left or DropZone.Right;
         var grow = direction is DropZone.Right or DropZone.Below;
         if (region.IsSidebar) {

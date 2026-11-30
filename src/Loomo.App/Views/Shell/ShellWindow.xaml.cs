@@ -20,6 +20,8 @@ public partial class ShellWindow : Window {
     private readonly PaletteSearchCoordinator _paletteSearch;
     private readonly CommandPaletteViewController _paletteView;
     private readonly TabIconService _tabIcons;
+    private readonly sk0ya.Loomo.Services.GitService _git;
+    private readonly TrailBarController _trailBar;
     private readonly DiffSessionFactory _diffSessions;
     private readonly LoomoSettings _settings;
     private readonly TaskbarWorkspaceRecentService _taskbarWorkspaceRecent;
@@ -95,7 +97,7 @@ public partial class ShellWindow : Window {
         InitializeComponent();
         StartupProfiler.Mark("InitializeComponent 完了");
         DataContext = vm;
-        _trailBar = new TrailBarController(vm.Trail, TrailScroll, TrailDots, TrailDateTimePopup, TrailCalendar, TrailDateTimePopupRoot, JumpToTrailEntry);
+        _trailBar = new TrailBarController(vm.Trail, TrailScroll, TrailDots, TrailDateTimePopup, TrailCalendar, TrailDateTimePopupRoot, entry => RoomTrail.JumpToTrailEntry(entry));
         _vm = vm;
         _ = new ShellWindowStateController(
             this,
@@ -104,7 +106,7 @@ public partial class ShellWindow : Window {
             SidebarSplitterColumn,
             SidebarContainer,
             SidebarSplitter,
-            RecordTrailPanel,
+            panel => RoomTrail.RecordTrailPanel(panel),
             FocusSidebar,
             CaptureFocusReturnOrigin,
             RestoreFocusReturnOrigin,
@@ -119,9 +121,9 @@ public partial class ShellWindow : Window {
         _editor = editor;
         // 保存前処理が入れる変更（整形・C# の整理）は人の編集ではないので、軌跡の「編集」に数えない。
         _editor.BeforeSaveAsync = async (control, targetPath) => {
-            _trailEditCommit.BeginSavePreparation(control);
+            RoomTrail.EditCommit.BeginSavePreparation(control);
             try { await SaveFormatting.PrepareEditorSaveAsync(control, targetPath); }
-            finally { _trailEditCommit.EndSavePreparation(control); }
+            finally { RoomTrail.EditCommit.EndSavePreparation(control); }
         };
         _browser = browser;
         // フロントデバッグ（TS IDE）が dev URL をペインへ出すためのフック：可視化＋フォーカス＋実体化して遷移。
@@ -513,7 +515,7 @@ public partial class ShellWindow : Window {
                 _vm.DiffSession.StopLiveTracking();
         };
         BrowserRoom.InitializeBrowserChrome();
-        InitializeTrail();
+        RoomTrail.InitializeTrail();
         InitializeDock();
         StartupProfiler.Mark("ShellWindow ctor 完了");
     }

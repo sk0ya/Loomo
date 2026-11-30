@@ -115,7 +115,7 @@ public partial class ShellWindow
         if (!ReferenceEquals(_activeEditorTab, tab) || ExcerptSourcePosition(tab) is not { } position)
             return;
         if (!string.Equals(position.Path, _vm.Trail.LatestFileTarget, StringComparison.OrdinalIgnoreCase))
-            RecordTrailEditorTab(tab);
+            RoomTrail.RecordTrailEditorTab(tab);
     }
 
     /// <summary>復元待ちの抜粋タブ（§35.3）。開いたとき（実体化）に、保存した範囲から抜粋を組み直す。</summary>

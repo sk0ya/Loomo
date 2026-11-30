@@ -284,9 +284,9 @@ public partial class ShellWindow {
             // 抜粋タブ自身の変更通知は数えない：人の編集は元タブ側の通知で数え済みで、残りは元ファイルから
             // 写されてきた変更（人が元タブで打ったもの）だから。
             if (ExcerptTabForwardingInto(control) is { } excerptTab)
-                _trailEditCommit.Request(excerptTab);
+                RoomTrail.EditCommit.Request(excerptTab);
             else if (!_excerptTabs.ContainsKey(tab.Id))
-                _trailEditCommit.Request(tab);
+                RoomTrail.EditCommit.Request(tab);
             if (ReferenceEquals(_editorSupport.Source, tab))
                 SupportPane.ScheduleEditorSupportUpdate();
             EditorOutline.OnEditorOutlineBufferChanged(control);
@@ -295,7 +295,7 @@ public partial class ShellWindow {
         control.CaretMoved += (_, _) => {
             // 同じファイルの中の遠い移動を軌跡へ（§27.3.3）。見ているタブのキャレットだけ数える。
             if (ReferenceEquals(_activeEditorTab?.Control, control))
-                _trailCaret?.OnCaretMoved();
+                RoomTrail.Caret?.OnCaretMoved();
         };
         control.LspDiagnosticsChanged += CSharpDiagnostics.OnStyleCopLspDiagnosticsChanged;
         control.SaveRequested += (_, _) => {

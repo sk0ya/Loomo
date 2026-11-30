@@ -136,7 +136,7 @@ public partial class ShellWindow {
         EditorTabActivationUi.OnActivated(tab);
         SupportPane.SwitchEditorSupportSource(tab);
         profile?.Lap("editor.support");
-        RecordTrailEditorTab(tab);
+        RoomTrail.RecordTrailEditorTab(tab);
         OnActiveEditorFileChanged(tab);
         SaveActiveWorkspaceSnapshot();
         profile?.Lap("editor.bookkeeping");
@@ -147,7 +147,7 @@ public partial class ShellWindow {
         _vm.Tabs.ActivateEditorTab(tab.Id);
         EditorTabActivationUi.OnActivated(tab);
         SupportPane.SwitchEditorSupportSource(tab);
-        RecordTrailEditorTab(tab);
+        RoomTrail.RecordTrailEditorTab(tab);
         OnActiveEditorFileChanged(tab);
     }
     // アクティブなエディタが指すファイルが変わったときの唯一の評価点。

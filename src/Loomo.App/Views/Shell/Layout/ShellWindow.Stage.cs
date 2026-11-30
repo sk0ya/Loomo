@@ -29,14 +29,14 @@ public partial class ShellWindow {
     // ポップアップは閉じず、中身だけ作り直す。閉じるのは行き先を決める操作（メイン画面・配置）だけ。
     private void OnChooseSplitMode(object sender, RoutedEventArgs e) {
         if (_dockActive) {
-            BeginTrailLayoutChange();
+            RoomTrail.BeginTrailLayoutChange();
             ExitDockMode();
         }
         RefreshOpenPaneMenu();
     }
     /// <summary>ショートカット（mode.toggle）は2モードの往復：分割 ⇔ ドック。</summary>
     private void ToggleDisplayMode() {
-        BeginTrailLayoutChange();
+        RoomTrail.BeginTrailLayoutChange();
         if (_dockActive)
             ExitDockMode();
         else

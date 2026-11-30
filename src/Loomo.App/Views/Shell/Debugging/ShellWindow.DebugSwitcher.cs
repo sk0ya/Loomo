@@ -30,7 +30,7 @@ public partial class ShellWindow {
     private void ShowIdePane() {
         if (!_idePaneApplicable)
             return;
-        BeginTrailLayoutChange();
+        RoomTrail.BeginTrailLayoutChange();
         _enabledSessions.Add(PaneKind.Debug);
         EnsurePaneVisibleOrSwapTopLeft(PaneKind.Debug);
         UpdatePaneToggleStates();

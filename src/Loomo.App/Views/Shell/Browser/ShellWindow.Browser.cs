@@ -25,6 +25,6 @@ public partial class ShellWindow : IBrowserPaneView {
     private void OnBrowserFindClose(object sender, RoutedEventArgs e) => BrowserRoom.OnBrowserFindClose(sender, e);
     private void OnBrowserFindKeyDown(object sender, KeyEventArgs e) => BrowserRoom.OnBrowserFindKeyDown(sender, e);
 
-    void IBrowserPaneView.RecordTrail(string? url, string? title, string? redirectFrom) => RecordTrailBrowser(url, title, redirectFrom);
+    void IBrowserPaneView.RecordTrail(string? url, string? title, string? redirectFrom) => RoomTrail.RecordTrailBrowser(url, title, redirectFrom);
     void IBrowserPaneView.OpenUrlInDetachedWindow(string url) => OpenUrlInDetachedWindow(url);
 }

@@ -115,12 +115,12 @@ public partial class ShellWindow : IWorkspaceRoomView {
     // ===== 切替の段（IWorkspaceRoomView） =====
 
     void IWorkspaceRoomView.SaveNow() => SaveActiveWorkspaceSnapshot(immediate: true);
-    bool IWorkspaceRoomView.TrailSuppressed { get => _trailSuppressed; set => _trailSuppressed = value; }
+    bool IWorkspaceRoomView.TrailSuppressed { get => RoomTrail.Suppressed; set => RoomTrail.Suppressed = value; }
     async Task IWorkspaceRoomView.SwitchTrailAsync(WorkspaceSnapshot workspace) {
         await _vm.Trail.SetWorkspaceAsync(workspace.Id.ToString());
         _vm.Trail.EnsureLoaded();
-        _trailPaneCommit.Reset();   // ペイン切替のデデュープも新しいワークスペースで仕切り直す
-        _trailCaret?.Reset();
+        RoomTrail.PaneCommit.Reset();   // ペイン切替のデデュープも新しいワークスペースで仕切り直す
+        RoomTrail.Caret?.Reset();
     }
     void IWorkspaceRoomView.LeaveCurrent(WorkspaceSnapshot next) {
         _vm.SearchPanel.ClearQuery();
@@ -202,7 +202,7 @@ public partial class ShellWindow : IWorkspaceRoomView {
     private void SaveActiveWorkspaceSnapshot(bool immediate = false) {
         if (_activeWorkspace is null)
             return;
-        RecordTrailLayoutIfChanged();
+        RoomTrail.RecordTrailLayoutIfChanged();
         _pendingWorkspaceSnapshotSave = WorkspaceSnapshotSaveScheduler.Schedule(
             Dispatcher, _pendingWorkspaceSnapshotSave, immediate,
             SaveActiveWorkspaceSnapshotNow, () => _pendingWorkspaceSnapshotSave = null);
@@ -222,7 +222,7 @@ public partial class ShellWindow : IWorkspaceRoomView {
             return;
         CaptureInto(_activeWorkspace);
         _vm.Workspaces.SaveSnapshot(_activeWorkspace, immediate);
-        RefreshLatestTrailPaneLayout();
+        RoomTrail.RefreshLatestTrailPaneLayout();
     }
     private void CaptureInto(WorkspaceSnapshot snapshot) {
         snapshot.LastUsedUtc = DateTime.UtcNow;

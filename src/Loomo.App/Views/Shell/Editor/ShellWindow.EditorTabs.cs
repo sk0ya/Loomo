@@ -51,7 +51,7 @@ public partial class ShellWindow {
             return;
         OnActiveEditorFileChanged(tab);   // Activate 時点ではまだパス未設定なので、読み込み後に評価する
         UpdateEditorTab(tab);
-        RecordTrailEditorTab(tab);
+        RoomTrail.RecordTrailEditorTab(tab);
         SupportPane.InvalidateEditorSupport();
         SaveActiveWorkspaceSnapshot();
     }
@@ -78,10 +78,10 @@ public partial class ShellWindow {
             _editorTabs.Add(target);
             _vm.Tabs.AddEditorTab(target.Id, path, false, false);
         }
-        var trailSaved = _trailSuppressed;
-        _trailSuppressed = true;
+        var trailSaved = RoomTrail.Suppressed;
+        RoomTrail.Suppressed = true;
         try { ActivateEditorTab(target.Id); }
-        finally { _trailSuppressed = trailSaved; }
+        finally { RoomTrail.Suppressed = trailSaved; }
         var epoch = _workspaceTransition.Epoch;
         await LoadEditorFileAsync(target, path);
         // 読み込みを待つ間に切替が挟まった：前のワークスペースのタブをプレビュー枠として覚えさせない
@@ -91,7 +91,7 @@ public partial class ShellWindow {
         OnActiveEditorFileChanged(target);   // Activate 時点ではまだパス未設定なので、読み込み後に評価する
         SetPreviewTab(target);
         UpdateEditorTab(target);
-        RecordTrailEditorTab(target);
+        RoomTrail.RecordTrailEditorTab(target);
         SupportPane.InvalidateEditorSupport();
         SaveActiveWorkspaceSnapshot();
     }

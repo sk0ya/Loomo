@@ -179,9 +179,9 @@ public partial class ShellWindow {
             Sc("tasks.runDefaultBuild"), "tasks.runDefaultBuild"));
         if (_tasks?.ActiveWatch is { } watch)
             list.Add(new("タスク", $"watch タスク「{watch.Label}」の追跡をやめる", Tasks.StopWatching));
-        list.Add(new("軌跡", "いまの地点にしおりを付ける", () => BookmarkTrailEntry(_vm.Trail.CurrentEntry),
+        list.Add(new("軌跡", "いまの地点にしおりを付ける", () => RoomTrail.BookmarkTrailEntry(_vm.Trail.CurrentEntry),
             Sc("trail.bookmark"), "trail.bookmark"));
-        list.Add(new("軌跡", "しおり一覧", OpenTrailBookmarks, Sc("trail.bookmarks"), "trail.bookmarks"));
+        list.Add(new("軌跡", "しおり一覧", RoomTrail.OpenTrailBookmarks, Sc("trail.bookmarks"), "trail.bookmarks"));
         list.Add(new("軌跡", "この日のまとめ", Away.ShowTrailDay, Sc("trail.daySummary"), "trail.daySummary"));
         list.Add(new("軌跡", "留守中のまとめをもう一度表示", Away.Reshow, Sc("trail.reshowAway"), "trail.reshowAway"));
         list.Add(new("Claude Code", "Loomo の道具（MCP）を Claude Code に登録するコマンドをコピー", LoomoMcp.CopyRegistrationCommand));
@@ -195,7 +195,7 @@ public partial class ShellWindow {
         list.Add(new("動き", "動き：見どころを編集", MotionOrders.EditProbes));
         list.Add(new("動き", "動き：見どころを許す", MotionOrders.ApproveProbes));
         list.Add(new("言いつけ", "言いつけを開く（盆から採る・捨てる）", () => OpenViewer("orders")));
-        list.Add(new("軌跡", "軌跡の展開ビューを開く／閉じる", ToggleTrailExpanded, Sc("trail.toggleExpanded"), "trail.toggleExpanded"));
+        list.Add(new("軌跡", "軌跡の展開ビューを開く／閉じる", RoomTrail.ToggleTrailExpanded, Sc("trail.toggleExpanded"), "trail.toggleExpanded"));
         list.Add(new("タブ", "新しいターミナルタブ", () => OnTerminalNewTab(this, new RoutedEventArgs()), Sc("tab.newTerminal"), "tab.newTerminal"));
         list.Add(new("タブ", "新しいエディタタブ", () => OnEditorNewTab(this, new RoutedEventArgs()), Sc("tab.newEditor"), "tab.newEditor"));
         list.Add(new("タブ", "新しいブラウザタブ", () => BrowserRoom.OnBrowserNewTab(this, new RoutedEventArgs()), Sc("tab.newBrowser"), "tab.newBrowser"));

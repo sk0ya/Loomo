@@ -9,7 +9,7 @@ public partial class ShellWindow : ITileRoomView {
             return;
         if (TryCloseDockPane(kind))   // ドックの領域に出ている面は「畳む」（タイルからしまうのではない）
             return;
-        BeginTrailLayoutChange();
+        RoomTrail.BeginTrailLayoutChange();
         SetPaneVisible(kind, false);
     }
     /// <summary>ビュー・スイッチャーの1ペイン分。状態で色や印が変わる要素だけ持ち、
@@ -173,7 +173,7 @@ public partial class ShellWindow : ITileRoomView {
             UpdatePaneToggleStates();
             return;
         }
-        BeginTrailLayoutChange();
+        RoomTrail.BeginTrailLayoutChange();
         _enabledSessions.Add(kind);
         SwapIntoTopLeft(kind);
         FocusPane(kind);
@@ -188,7 +188,7 @@ public partial class ShellWindow : ITileRoomView {
             UpdatePaneToggleStates();
             return;
         }
-        BeginTrailLayoutChange();
+        RoomTrail.BeginTrailLayoutChange();
         ToggleSessionEnabled(kind);
         UpdatePaneToggleStates();
     }
@@ -208,7 +208,7 @@ public partial class ShellWindow : ITileRoomView {
     private void MovePaneToWing(PaneKind kind) {
         if (_dockActive || !IsPaneVisible(kind) || VisibleLeafCount() <= 1)
             return;
-        BeginTrailLayoutChange();
+        RoomTrail.BeginTrailLayoutChange();
         _enabledSessions.Add(kind);   // 袖に並ぶのは「有効な」ペインだけ
         var wasFocused = _focusedRegion?.Pane == kind;
         SetPaneVisible(kind, false);
@@ -251,7 +251,7 @@ public partial class ShellWindow : ITileRoomView {
     /// <summary>タイルの手順（<see cref="TileLayoutController"/>）。</summary>
     private TileLayoutController Tiles => _tiles ??= new TileLayoutController(
         _paneLayout, _savedLayouts, () => _enabledSessions, _settings, this);
-    void ITileRoomView.BeginLayoutChange() => BeginTrailLayoutChange();
+    void ITileRoomView.BeginLayoutChange() => RoomTrail.BeginTrailLayoutChange();
     void ITileRoomView.CaptureSizes() => CaptureLayoutSizes();
     void ITileRoomView.RebuildTiles() => RebuildPaneLayout();
     void ITileRoomView.Save() => SaveActiveWorkspaceSnapshot();

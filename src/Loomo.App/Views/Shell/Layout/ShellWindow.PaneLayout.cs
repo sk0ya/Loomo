@@ -139,7 +139,7 @@ public partial class ShellWindow {
         splitter.MouseEnter += (_, _) => splitter.Background = accent;
         splitter.MouseLeave += (_, _) => splitter.Background = border;
         splitter.DragStarted += (_, _) => {
-            BeginTrailLayoutChange();
+            RoomTrail.BeginTrailLayoutChange();
             _paneSplitterDragging = true;
         };
         splitter.DragCompleted += (_, _) => {
@@ -155,7 +155,7 @@ public partial class ShellWindow {
         return splitter;
     }
     private void EqualizeSiblings(PaneSplit split) {
-        BeginTrailLayoutChange();
+        RoomTrail.BeginTrailLayoutChange();
         foreach (var child in split.Children)
             child.Weight = 1;
         MarkLayoutDirty();

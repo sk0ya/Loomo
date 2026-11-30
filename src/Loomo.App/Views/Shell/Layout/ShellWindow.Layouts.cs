@@ -47,7 +47,7 @@ public partial class ShellWindow {
     private void LoadLayoutAt(int index) => ShowLayout(_savedLayouts.Select(index));
     /// <summary>選んだ配置を画面へ載せる。</summary>
     private void ShowLayout(PaneNodeSnapshot? snapshot) {
-        BeginTrailLayoutChange();
+        RoomTrail.BeginTrailLayoutChange();
         ApplyPaneLayout(snapshot);
         UpdateModeButtons();
         if (AllLeaves().FirstOrDefault(l => !l.Hidden)?.Kind is { } first)
