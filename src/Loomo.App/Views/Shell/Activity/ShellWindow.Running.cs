@@ -5,5 +5,5 @@ public partial class ShellWindow {
     private RunningFeature? _running;
 
     private RunningFeature Running => _running ??= new RunningFeature(
-        _vm, TerminalStatus, _paneActivity, _ptyHost, () => PersistentTerminalsEnabled, _lspWorkspace, this, this, Dispatcher);
+        _vm, TerminalStatus, _paneActivity, _ptyHost, () => TerminalSessions.PersistentTerminalsEnabled, _lspWorkspace, this, this, Dispatcher);
 }

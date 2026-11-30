@@ -95,8 +95,8 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
         SaveActiveWorkspaceSnapshot();
         return created;
     }
-    IEnumerable<Guid> IRoomTerminals.ShellTabIds => _terminalShells.Keys;
-    int? IRoomTerminals.ShellProcessId(Guid tabId) => TerminalShellProcessId(tabId);
+    IEnumerable<Guid> IRoomTerminals.ShellTabIds => TerminalSessions.ShellTabIds;
+    int? IRoomTerminals.ShellProcessId(Guid tabId) => TerminalSessions.TerminalShellProcessId(tabId);
     void IRoomTerminals.SetLocation(TerminalSetRequest request) => OnSetInTerminalRequested(this, request);
 
     void IRoomPanes.Focus(PaneKind kind) => FocusPane(kind);

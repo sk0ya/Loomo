@@ -13,7 +13,7 @@ public partial class ShellWindow {
             ["palette.nextScope"] = () => Palette.CycleMode(+1),
             ["palette.previousScope"] = () => Palette.CycleMode(-1),
             ["terminal.recentCommands"] = TerminalRecentCommands.OpenRecentTerminalCommands,
-            ["terminal.reopenClosed"] = ReopenClosedTerminalTab,
+            ["terminal.reopenClosed"] = TerminalSessions.ReopenClosedTerminalTab,
             ["git.toggleCaretLineBlame"] = ToggleCaretLineBlame,
             ["git.findDeletedFiles"] = DeletedFiles.Open,
             ["terminal.compareOutput"] = TerminalOutputs.OpenComparisons,

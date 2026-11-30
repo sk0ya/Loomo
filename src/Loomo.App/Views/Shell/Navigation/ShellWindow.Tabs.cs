@@ -91,11 +91,11 @@ public partial class ShellWindow {
         var wasActive = _activeTerminalTab?.Id == id;
         var tab = _terminalTabs[index];
         // 殺さずにしばらく預ける（§24.41）。預けられなかったら（常駐でない・繋いでいない）従来どおり殺す。
-        var parked = await TryParkTerminalAsync(tab);
+        var parked = await TerminalSessions.TryParkTerminalAsync(tab);
         ViewportTree.Detach(tab.View);
         await tab.View.CloseAsync();
         if (!parked)
-            KillPersistentTerminal(id);
+            TerminalSessions.KillPersistentTerminal(id);
         _terminalTabs.RemoveAt(index);
         _vm.Tabs.RemoveTerminalTab(id);
         _terminalViews?.RemoveTab(id);
@@ -104,7 +104,7 @@ public partial class ShellWindow {
         TerminalStatus.Forget(id);
         _vm.ClaudeChanges.Dismiss(id);
         ClaudeChanges.Forget(id);
-        _terminalShells.TryRemove(id, out _);
+        TerminalSessions.ForgetShell(id);
         PaneTabTransferCoordinator.CompleteRemoval(
             _terminalTabs, t => t.Id, _terminalViews, index, wasActive,
             id => ActivateTerminalTab(id),

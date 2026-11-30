@@ -31,12 +31,4 @@ public partial class ShellWindow {
         EditWait.AddEnvironment(environment);
         return environment;
     }
-    private static TerminalSessionRequest WithEnvironment(TerminalSessionRequest request, IReadOnlyDictionary<string, string> extra) {
-        var merged = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (key, value) in request.EnvironmentVariables)
-            merged[key] = value;
-        foreach (var (key, value) in extra)
-            merged[key] = value;
-        return request with { EnvironmentVariables = merged };
-    }
 }

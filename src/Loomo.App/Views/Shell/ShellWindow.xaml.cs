@@ -386,9 +386,9 @@ public partial class ShellWindow : Window {
         };
         // まだ表示していないタブ（常駐ホストにだけ画面がある）は、ホストに探してもらう（§24.67）。
         vm.SearchPanel.TerminalHostSearchProvider = async query => {
-            if (!PersistentTerminalsEnabled)
+            if (!TerminalSessions.PersistentTerminalsEnabled)
                 return Array.Empty<TerminalSearchHit>();
-            var unseen = _terminalTabs.Where(t => !_remoteTerminalSessions.ContainsKey(t.Id)).ToList();
+            var unseen = _terminalTabs.Where(t => !TerminalSessions.IsAttached(t.Id)).ToList();
             if (unseen.Count == 0)
                 return Array.Empty<TerminalSearchHit>();
             var matches = await _ptyHost.SearchAsync(query, unseen.Select(t => t.Id).ToList());

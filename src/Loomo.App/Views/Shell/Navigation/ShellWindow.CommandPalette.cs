@@ -88,8 +88,8 @@ public partial class ShellWindow {
             }));
         }
         // パレットの中で探し方を切り替える口（プレフィックスを知らなくても辿り着けるように）。
-        if (ClosedTerminalCount() is var closedTerminals and > 0)
-            list.Add(new("ターミナル", $"閉じたターミナルを開き直す（{closedTerminals}）", ReopenClosedTerminalTab,
+        if (TerminalSessions.ClosedTerminalCount() is var closedTerminals and > 0)
+            list.Add(new("ターミナル", $"閉じたターミナルを開き直す（{closedTerminals}）", TerminalSessions.ReopenClosedTerminalTab,
                 Sc("terminal.reopenClosed"), "terminal.reopenClosed"));
         list.Add(new("Git", _settings.Editor.ShowCaretLineBlame
                 ? "カーソル行の最終更新（blame）を隠す" : "カーソル行の最終更新（blame）を行末に表示する",

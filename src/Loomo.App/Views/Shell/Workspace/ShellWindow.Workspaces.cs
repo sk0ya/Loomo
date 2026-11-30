@@ -163,7 +163,7 @@ public partial class ShellWindow : IWorkspaceRoomView {
     }
     async Task IWorkspaceRoomView.YieldAsync() => await Dispatcher.Yield(DispatcherPriority.Background);
     async Task IWorkspaceRoomView.RestoreTerminalsAsync(WorkspaceSnapshot workspace) {
-        var terminalHostSessions = await QueryRestorableTerminalSessionsAsync(workspace);
+        var terminalHostSessions = await TerminalSessions.QueryRestorableTerminalSessionsAsync(workspace);
         RestoreTerminalTabs(workspace, terminalHostSessions);
         TerminalRecentCommands.ApplyPendingTerminalCommands(workspace);
         StartupProfiler.Mark("  復元:RestoreTerminalTabs");
@@ -230,7 +230,7 @@ public partial class ShellWindow : IWorkspaceRoomView {
         WorkspaceSessionCoordinator.CaptureEditorTabs(snapshot, _editorTabs, _activeEditorTab?.Id, ExcerptTabs.CaptureExcerptTab);
         snapshot.BrowserTabs = WorkspaceSessionCoordinator.CaptureBrowserTabs(
             _browserTabs, _activeBrowserTab?.Id);
-        CaptureTerminalTabs(snapshot);
+        TerminalSessions.CaptureTerminalTabs(snapshot);
         snapshot.DetachedWindows = _detached?.Capture(CaptureDetachedItem) ?? new();
         snapshot.PinnedFolders = _vm.FolderTree.PinnedFolders.ToList();
         snapshot.TreeRootPath = _vm.FolderTree.TreeRootOverride;
