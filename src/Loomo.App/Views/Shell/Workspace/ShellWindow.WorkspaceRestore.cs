@@ -47,7 +47,7 @@ public partial class ShellWindow {
         var activeId = _editorTabs[restore.ActiveIndex].Id;
         // 抜粋タブは中身を持たないので、保存した並びの位置へ復元待ちのタブとして差し込む（開いたときに組み直す）。
         foreach (var excerpt in workspace.ExcerptTabs.Where(e => e.Spans.Count > 0).OrderBy(e => e.TabIndex)) {
-            var tab = CreatePendingExcerptTab(excerpt);
+            var tab = ExcerptTabs.CreatePendingExcerptTab(excerpt);
             _editorTabs.Insert(Math.Clamp(excerpt.TabIndex, 0, _editorTabs.Count), tab);
             if (excerpt.IsActive)
                 activeId = tab.Id;

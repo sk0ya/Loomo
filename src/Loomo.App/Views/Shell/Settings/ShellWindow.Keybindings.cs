@@ -188,7 +188,7 @@ public partial class ShellWindow {
 
         var control = tab.Control;
         // 抜粋タブ（§35.3）は仮想文書だが、保存は「結び付いた元ファイルの保存」として通す。
-        if (await TrySaveExcerptTabAsync(tab))
+        if (await ExcerptTabs.TrySaveExcerptTabAsync(tab))
             return;
         if (control.IsVirtualDocument)
         {

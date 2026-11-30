@@ -23,7 +23,7 @@ public partial class ShellWindow : ITrailRoomView {
     string? ITrailRoomView.CurrentDockKey => CurrentDockKey();
     bool ITrailRoomView.HasPane(PaneKind kind) => _paneElements.ContainsKey(kind);
     void ITrailRoomView.ApplyLayout(PaneNodeSnapshot snapshot) => ApplyPaneLayout(snapshot);
-    TrailFilePosition? ITrailRoomView.ExcerptSourcePosition(EditorTab tab) => ExcerptSourcePosition(tab);
+    TrailFilePosition? ITrailRoomView.ExcerptSourcePosition(EditorTab tab) => ExcerptTabs.ExcerptSourcePosition(tab);
     void ITrailRoomView.OpenPreview(EditorTab tab) => SupportPane.OpenEditorSupport(tab);
     void ITrailRoomView.NavigateBrowser(string url) => BrowserRoom.NavigateBrowser(url);
     void ITrailRoomView.ShowTrailDay() => Away.ShowTrailDay();

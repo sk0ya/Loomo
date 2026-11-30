@@ -187,7 +187,7 @@ public partial class ShellWindow {
             _editorSupport.IsPinned = false;
             SupportPane.UpdateEditorSupportPinToggle();
         }
-        DisposeExcerptTab(id);
+        ExcerptTabs.DisposeExcerptTab(id);
         EditorPositions.RememberEditorPosition(tab);   // 開き直したとき前回の行へ戻れるように
         if (tab.IsRealized) {
             // 破棄する前に C# 診断（StyleCop／compiler フォールバック）の購読と保持を外す。
