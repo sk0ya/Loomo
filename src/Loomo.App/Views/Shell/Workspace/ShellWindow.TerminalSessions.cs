@@ -216,7 +216,7 @@ public partial class ShellWindow {
             return;
         }
         // 待っている間にワークスペースが切り替わっていたら、拾ったタブは別のワークスペースへ紛れ込む。
-        if (!ReferenceEquals(_activeTerminalWorkspace, terminalWorkspace))
+        if (!ReferenceEquals(_tabs.CurrentTerminalWorkspace, terminalWorkspace))
             return;
         var orphans = sessions
             // 閉じたタブとして預かっているシェル（§24.41）は持ち主のいないシェルではない——拾うと閉じたタブが勝手に戻る。

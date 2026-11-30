@@ -56,9 +56,9 @@ public partial class ShellWindow {
         SaveActiveWorkspaceSnapshot();
     }
     private TerminalWorkspaceTabs CurrentTerminalWorkspace
-        => _activeTerminalWorkspace ?? _scratchTerminalWorkspace;
+        => _tabs.CurrentTerminalWorkspace;
     private EditorWorkspaceTabs CurrentEditorWorkspace
-        => _activeEditorWorkspace ?? _scratchEditorWorkspace;
+        => _tabs.CurrentEditorWorkspace;
     private void ActivateTerminalTab(
         Guid id, WorkspaceSwitchProfiler? profile = null, bool focusView = true) {
         var tab = _terminalTabs.FirstOrDefault(t => t.Id == id);

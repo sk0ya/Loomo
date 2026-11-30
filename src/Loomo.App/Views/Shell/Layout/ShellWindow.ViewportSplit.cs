@@ -62,10 +62,8 @@ public partial class ShellWindow {
         SaveActiveWorkspaceSnapshot();
     }
     private void CycleEditorTab(int step) {
-        var index = _activeEditorTab is { } active ? _editorTabs.FindIndex(t => t.Id == active.Id) : 0;
-        if (ViewportSplitPolicy.NextTabIndex(index, _editorTabs.Count, step) is not { } next)
-            return;
-        ActivateEditorTab(_editorTabs[next].Id);
+        if (_tabs.NextEditor(step) is { } next)
+            ActivateEditorTab(next.Id);
     }
     private void CloseActiveEditorTab() {
         if (_activeEditorTab is not { } active)

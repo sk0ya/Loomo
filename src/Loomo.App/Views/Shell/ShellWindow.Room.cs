@@ -106,6 +106,5 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
     }
 
     /// <summary><paramref name="path"/> を開いているタブ（実体化はしない）。</summary>
-    private EditorTab? FindEditorTabByPath(string path)
-        => _editorTabs.FirstOrDefault(tab => tab.PeekFilePath is { Length: > 0 } open && FilePathRelations.AreEqual(open, path));
+    private EditorTab? FindEditorTabByPath(string path) => _tabs.FindEditorByPath(path);
 }

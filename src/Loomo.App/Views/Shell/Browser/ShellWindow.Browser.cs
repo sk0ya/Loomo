@@ -122,7 +122,7 @@ public partial class ShellWindow {
     }
     private WebView2CompositionControl? ActiveBrowserView => _activeBrowserTab?.View;
     private BrowserWorkspaceTabs CurrentBrowserWorkspace
-        => _activeBrowserWorkspace ?? _scratchBrowserWorkspace;
+        => _tabs.CurrentBrowserWorkspace;
     private async Task<BrowserTab> CreateBrowserTabAsync( string url, Guid? requestedId = null, string? requestedTitle = null) {
         var tab = CreateBrowserTab(url, requestedId, requestedTitle);
         await EnsureBrowserRealizedAsync(tab);

@@ -113,45 +113,22 @@ public partial class ShellWindow {
 
     /// <summary>フォーカスのあるペインの N 番目のタブへ（§24.47）。</summary>
     private void GoToTabNumber(int number) {
-        switch (FocusedTabPane()) {
-            case PaneKind.Editor:
-                if (TabNumberPolicy.Pick(_editorTabs, number, t => t.IsPinned) is >= 0 and var e)
-                    ActivateEditorTab(_editorTabs[e].Id);
-                break;
-            case PaneKind.Terminal:
-                if (TabNumberPolicy.Pick(_terminalTabs, number, _ => false) is >= 0 and var t)
-                    ActivateTerminalTab(_terminalTabs[t].Id);
-                break;
-            case PaneKind.Browser:
-                if (TabNumberPolicy.Pick(_browserTabs, number, t => t.IsPinned) is >= 0 and var b)
-                    ActivateBrowserTab(_browserTabs[b].Id);
-                break;
+        if (FocusedTabPane() is not { } kind || _tabs.Numbered(kind, number) is not { } id)
+            return;
+        switch (kind) {
+            case PaneKind.Editor: ActivateEditorTab(id); break;
+            case PaneKind.Terminal: ActivateTerminalTab(id); break;
+            case PaneKind.Browser: ActivateBrowserTab(id); break;
         }
     }
 
     /// <summary>フォーカスのあるペインの、いま見ているタブを左右へ動かす（§24.77）。
     /// 番号（§24.47）が数える並びと TABS の並びの両方を同じ相手と入れ替える。</summary>
     private void MoveFocusedTab(int delta) {
-        var moved = FocusedTabPane() switch {
-            PaneKind.Editor => MoveTab(_editorTabs, _activeEditorTab, delta, t => t.IsPinned, t => t.Id),
-            PaneKind.Terminal => MoveTab(_terminalTabs, _activeTerminalTab, delta, _ => false, t => t.Id),
-            PaneKind.Browser => MoveTab(_browserTabs, _activeBrowserTab, delta, t => t.IsPinned, t => t.Id),
-            _ => false,
-        };
-        if (moved)
-            SaveActiveWorkspaceSnapshot();
-    }
-
-    private bool MoveTab<TTab>(List<TTab> tabs, TTab? active, int delta, Func<TTab, bool> isPinned, Func<TTab, Guid> idOf)
-        where TTab : class {
-        if (active is null || tabs.FindIndex(t => ReferenceEquals(t, active)) is not (>= 0 and var index))
-            return false;
-        if (TabMovePolicy.Target(tabs, index, delta, isPinned) is not (>= 0 and var target))
-            return false;
-        var targetId = idOf(tabs[target]);
-        TabMovePolicy.Move(tabs, index, target);
-        _vm.Tabs.MoveTab(idOf(active), targetId);
-        return true;
+        if (FocusedTabPane() is not { } kind || _tabs.MoveActive(kind, delta) is not { } moved)
+            return;
+        _vm.Tabs.MoveTab(moved.Moved, moved.Target);
+        SaveActiveWorkspaceSnapshot();
     }
 
     private bool IsEditorFocused()

@@ -7,7 +7,7 @@ public partial class ShellWindow {
 
     private TerminalOutputsFeature CreateTerminalOutputs() {
         var feature = new TerminalOutputsFeature(
-            tabId => _terminalWorkspaces.FirstOrDefault(pair => pair.Value.Tabs.Any(t => t.Id == tabId)).Key,
+            _tabs.OwnerOfTerminal,
             () => _activeWorkspace?.Id, this, this, this);
         feature.Recorded += RequestTerminalSupportRefresh;
         return feature;

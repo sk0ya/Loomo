@@ -4,10 +4,7 @@ public partial class ShellWindow {
     /// <param name="hostSessions">常駐ホストに残っているシェルの ID（<see cref="QueryRestorableTerminalSessionsAsync"/>）。</param>
     private void RestoreTerminalTabs(
         WorkspaceSnapshot workspace, IReadOnlyCollection<Guid>? hostSessions, WorkspaceSwitchProfiler? profile = null) {
-        var terminalWorkspace = WorkspaceSessionCoordinator.GetOrCreateWorkspace(
-            _terminalWorkspaces, workspace.Id, () => new TerminalWorkspaceTabs { WorkspaceId = workspace.Id });
-        _activeTerminalWorkspace = terminalWorkspace;
-        _terminalTabs = terminalWorkspace.Tabs;
+        var terminalWorkspace = _tabs.UseTerminalWorkspace(workspace.Id);
         if (terminalWorkspace.IsInitialized && _terminalTabs.Count > 0) {
             AttachTerminalTabs();
             profile?.Lap("terminal.attach");
@@ -32,10 +29,7 @@ public partial class ShellWindow {
     }
     private void RestoreEditorTabs(
         WorkspaceSnapshot workspace, WorkspaceSwitchProfiler? profile = null) {
-        var editorWorkspace = WorkspaceSessionCoordinator.GetOrCreateWorkspace(
-            _editorWorkspaces, workspace.Id, static () => new EditorWorkspaceTabs());
-        _activeEditorWorkspace = editorWorkspace;
-        _editorTabs = editorWorkspace.Tabs;
+        var editorWorkspace = _tabs.UseEditorWorkspace(workspace.Id);
         if (editorWorkspace.IsInitialized && _editorTabs.Count > 0) {
             AttachEditorTabs();
             profile?.Lap("editor.attach");
@@ -97,10 +91,7 @@ public partial class ShellWindow {
         }
     }
     private async Task RestoreBrowserTabsAsync(WorkspaceSnapshot workspace) {
-        var browserWorkspace = WorkspaceSessionCoordinator.GetOrCreateWorkspace(
-            _browserWorkspaces, workspace.Id, static () => new BrowserWorkspaceTabs());
-        _activeBrowserWorkspace = browserWorkspace;
-        _browserTabs = browserWorkspace.Tabs;
+        var browserWorkspace = _tabs.UseBrowserWorkspace(workspace.Id);
         if (browserWorkspace.IsInitialized && _browserTabs.Count > 0) {
             await AttachBrowserTabsAsync();
             ActivateBrowserTab(browserWorkspace.ActiveTabId ?? _browserTabs[0].Id);

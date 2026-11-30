@@ -47,22 +47,18 @@ public partial class ShellWindow : Window {
     private readonly sk0ya.Loomo.CSharp.Configuration.CSharpDiagnosticExplanationService _diagnosticExplanations;
     private readonly ShellViewModel _vm;
     private KeyboardDispatcher? _keyboard;
-    private readonly Dictionary<Guid, TerminalWorkspaceTabs> _terminalWorkspaces = new();
-    private readonly Dictionary<Guid, EditorWorkspaceTabs> _editorWorkspaces = new();
-    private readonly Dictionary<Guid, BrowserWorkspaceTabs> _browserWorkspaces = new();
-    private readonly TerminalWorkspaceTabs _scratchTerminalWorkspace = new();
-    private readonly EditorWorkspaceTabs _scratchEditorWorkspace = new();
-    private readonly BrowserWorkspaceTabs _scratchBrowserWorkspace = new();
-    private List<TerminalTab> _terminalTabs = new();
-    private List<EditorTab> _editorTabs = new();
-    private List<BrowserTab> _browserTabs = new();
-    private TerminalWorkspaceTabs? _activeTerminalWorkspace;
-    private EditorWorkspaceTabs? _activeEditorWorkspace;
-    private BrowserWorkspaceTabs? _activeBrowserWorkspace;
-    private TerminalTab? _activeTerminalTab;
-    private EditorTab? _activeEditorTab;
-    private BrowserTab? _activeBrowserTab;
-    private EditorTab? _previewEditorTab;
+    /// <summary>部屋のタブの持ち主（<see cref="RoomTabs"/>）。下の名前はそこを読む・書くための近道。</summary>
+    private readonly RoomTabs _tabs = new();
+    private Dictionary<Guid, TerminalWorkspaceTabs> _terminalWorkspaces => _tabs.TerminalWorkspaces;
+    private Dictionary<Guid, EditorWorkspaceTabs> _editorWorkspaces => _tabs.EditorWorkspaces;
+    private Dictionary<Guid, BrowserWorkspaceTabs> _browserWorkspaces => _tabs.BrowserWorkspaces;
+    private List<TerminalTab> _terminalTabs => _tabs.Terminals;
+    private List<EditorTab> _editorTabs => _tabs.Editors;
+    private List<BrowserTab> _browserTabs => _tabs.Browsers;
+    private TerminalTab? _activeTerminalTab { get => _tabs.ActiveTerminal; set => _tabs.ActiveTerminal = value; }
+    private EditorTab? _activeEditorTab { get => _tabs.ActiveEditor; set => _tabs.ActiveEditor = value; }
+    private BrowserTab? _activeBrowserTab { get => _tabs.ActiveBrowser; set => _tabs.ActiveBrowser = value; }
+    private EditorTab? _previewEditorTab { get => _tabs.PreviewEditor; set => _tabs.PreviewEditor = value; }
     private readonly EditorSupportController _editorSupport;
     private DispatcherTimer? _editorSupportDebounceTimer;
     private static readonly string EditorSupportPreviewFolder = Services.WebViewProfile.PreviewPageFolder;
@@ -220,9 +216,6 @@ public partial class ShellWindow : Window {
         _gutterBase.Changed += (_, _) => Dispatcher.BeginInvoke(RefreshRealizedEditorGutters);
         _keybindings = keybindings;
         _keyboard = BuildKeyboardDispatcher();
-        _terminalTabs = _scratchTerminalWorkspace.Tabs;
-        _editorTabs = _scratchEditorWorkspace.Tabs;
-        _browserTabs = _scratchBrowserWorkspace.Tabs;
         InitializePanes();
         HookBranchSwitchers();
         HookExternalFileChanges();

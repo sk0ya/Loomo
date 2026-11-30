@@ -33,7 +33,7 @@ public partial class ShellWindow {
     }
 
     private void RecordTerminalCommandRun(Guid tabId, RecentTerminalCommandRun run) {
-        var owner = _terminalWorkspaces.FirstOrDefault(pair => pair.Value.Tabs.Any(t => t.Id == tabId)).Key;
+        var owner = _tabs.OwnerOfTerminal(tabId);
         if (owner == Guid.Empty)
             return;   // どのワークスペースにも属さない仮のタブ（ワークスペース未選択時）は残さない
         // 1回ずつの記録（この日のまとめ・§24.23）。最近のコマンドは同じ行をまとめてしまうので別に残す。
