@@ -247,7 +247,7 @@ public static class PaletteNavigationItems
         var result = new List<PaletteLocation>();
         foreach (var symbol in symbols)
         {
-            if (CodeEditorSupport.TryUriToLocalPath(symbol.Location?.Uri) is not { } path)
+            if (LspLocalPath.TryFromUri(symbol.Location?.Uri) is not { } path)
                 continue;
             result.Add(new PaletteLocation(path, toDisplayPath(path),
                 (symbol.Location?.Range?.Start?.Line ?? 0) + 1,

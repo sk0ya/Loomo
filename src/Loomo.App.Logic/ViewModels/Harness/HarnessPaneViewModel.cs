@@ -24,19 +24,6 @@ public sealed record HarnessOpenRequest(string Path, int Line);
 public sealed record HarnessTicketOpenRequest(string Url, string Title);
 
 /// <summary>
-/// チケットの題と画面 URL を引く口（§37.3.2）。ハーネスは記録だけから決まる（問い合わせない）ので、題は
-/// 既に読み込んである一覧から引けたときだけ添える。実装は Work Items（Azure DevOps）。
-/// </summary>
-public interface IHarnessTicketDirectory
-{
-    string? TitleOf(HarnessTicketRef ticket);
-    string? UrlOf(HarnessTicketRef ticket);
-
-    /// <summary>引ける題が変わった（一覧を読み込んだ）。UI スレッドで上がる。</summary>
-    event EventHandler? TicketsChanged;
-}
-
-/// <summary>
 /// ハーネスペイン（<see cref="PaneKind.Harness"/>、§37）。記録を見て、版を比べ、直し所探しを Claude Code に渡す作業台。
 /// <para><b>観測事実だけを出す</b>：数値は記録にあるものだけ（料金が無ければ「不明」）。直し所の推測はペインではせず、
 /// 記録を読ませるプロンプトにして渡す（§37.5）。</para>

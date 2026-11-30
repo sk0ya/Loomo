@@ -9,7 +9,7 @@ namespace sk0ya.Loomo.App.Services;
 internal sealed partial class TabShelfFeature
 {
     private readonly IRoomBrowser browser;
-    private readonly IRoomEditors editors;
+    private readonly IRoomEditorViews editors;
     private readonly IRoomWorkspace room;
     private readonly IRoomWindow window;
 
@@ -17,7 +17,7 @@ internal sealed partial class TabShelfFeature
     private readonly EditWaitFeature EditWait;
     private readonly IRoomEditorSupport editorSupport;
 
-    public TabShelfFeature(ShellViewModel vm, EditWaitFeature editWait, IRoomEditorSupport editorSupport, IRoomBrowser browser, IRoomEditors editors, IRoomWorkspace room, IRoomWindow window)
+    public TabShelfFeature(ShellViewModel vm, EditWaitFeature editWait, IRoomEditorSupport editorSupport, IRoomBrowser browser, IRoomEditorViews editors, IRoomWorkspace room, IRoomWindow window)
     {
         _vm = vm;
         EditWait = editWait;

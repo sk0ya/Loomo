@@ -31,6 +31,6 @@ public partial class DebugProblemsView : UserControl
     private void OnHandProblemToClaudeClick(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is ProblemItemViewModel problem)
-            Services.ClaudeHandoff.Instance.Request(Services.ClaudeHandoff.ForProblem(problem));
+            Services.ClaudeHandoff.Instance.Request(Services.ClaudeHandoffRequests.ForProblem(problem));
     }
 }

@@ -7,12 +7,6 @@ using sk0ya.Loomo.App.Services;
 
 namespace sk0ya.Loomo.App.Layout;
 
-/// <summary>ドロップ・ナビゲーションの方向（ターゲットのどの辺か）。</summary>
-public enum DropZone { Left, Right, Above, Below }
-
-/// <summary>分割方向。Rows＝上下に積む、Columns＝左右に並べる。</summary>
-public enum SplitKind { Rows, Columns }
-
 /// <summary>レイアウトツリーの1ノード（リーフ＝ペイン、スプリット＝入れ子の行/列）。</summary>
 public abstract class PaneNode
 {

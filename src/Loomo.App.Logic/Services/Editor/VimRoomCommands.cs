@@ -30,14 +30,14 @@ internal sealed class VimRoomCommands
     private readonly UIElement paneHost;
     private readonly IRoomWorkspace room;
     private readonly IRoomWindow window;
-    private readonly IRoomEditors editors;
+    private readonly IRoomEditorViews editors;
     private readonly IRoomTerminals terminals;
     private readonly IRoomPanes panes;
 
     /// <param name="isTerminalBusy">そのターミナルのタブで前面のコマンドが動いているか。</param>
     /// <param name="paneHost">ペインを並べている要素（分割の窓の位置を測る基準）。</param>
     public VimRoomCommands(IWorkspaceService workspace, SearchPanelViewModel search, Func<Guid, bool> isTerminalBusy, UIElement paneHost,
-        IRoomWorkspace room, IRoomWindow window, IRoomEditors editors, IRoomTerminals terminals, IRoomPanes panes)
+        IRoomWorkspace room, IRoomWindow window, IRoomEditorViews editors, IRoomTerminals terminals, IRoomPanes panes)
     {
         this.workspace = workspace;
         this.search = search;

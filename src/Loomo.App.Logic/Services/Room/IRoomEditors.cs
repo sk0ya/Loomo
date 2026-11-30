@@ -52,9 +52,6 @@ internal interface IRoomEditors
     /// <summary>そのエディタの中身を保存する（名前が無ければ保存先を訊く）。書けたら true。</summary>
     Task<bool> SaveControlAsync(VimEditorControl control);
 
-    /// <summary>エディタのペインの分割（窓）。まだ作っていなければ null。</summary>
-    PaneSplitView? Views { get; }
-
     /// <summary>焦点のある窓（分割）を閉じる。</summary>
     void CloseView();
 

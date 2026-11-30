@@ -76,27 +76,11 @@ public sealed class CodeEditorSupport
         return list;
     }
 
-    /// <summary>
-    /// LSP の <c>Uri</c>（通常は <c>file://</c> URI・パーセントエンコード込み）をローカルパスへ変換する。
-    /// file URI ならデコードしたローカルパスを、絶対 URI でなければ（既にパスとみなして）そのまま返す。
-    /// </summary>
-    internal static string? TryUriToLocalPath(string? uri)
-    {
-        if (string.IsNullOrEmpty(uri))
-            return null;
-        // 絶対 URI（Windows の rooted パス C:\… も file URI として解釈される）は file スキームだけ受け、
-        // untitled:/http: 等の飛べないスキームは null（＝ジャンプ不可）にする。
-        // 変換自体は LspUri に委ねる（tsserver 系が返す "file:///c%3A/…" を素の Uri.LocalPath で
-        // 変換すると "/c:/…" になり、どのファイルにも当たらなくなるため）。
-        if (Uri.TryCreate(uri, UriKind.Absolute, out _))
-            return LspUri.TryToLocalPath(uri);
-        return uri; // 絶対 URI でない＝相対パス等の素の文字列としてそのまま返す
-    }
 
-    /// <summary><see cref="TryUriToLocalPath"/> したパスのファイル名部分（表示用）。取れなければ空文字。</summary>
+    /// <summary><see cref="LspLocalPath.TryFromUri"/> したパスのファイル名部分（表示用）。取れなければ空文字。</summary>
     internal static string DisplayFileName(string? uri)
     {
-        var path = TryUriToLocalPath(uri);
+        var path = LspLocalPath.TryFromUri(uri);
         if (string.IsNullOrEmpty(path))
             return "";
         try { return Path.GetFileName(path); }
@@ -385,7 +369,7 @@ internal static class CallPanelModel
                 it.Symbol,
                 CodeEditorSupport.DisplayFileName(it.Uri),
                 it.Line0 + 1, // 0 始まり(LSP) → 1 始まり(表示・ジャンプ)
-                CodeEditorSupport.TryUriToLocalPath(it.Uri),
+                LspLocalPath.TryFromUri(it.Uri),
                 it.Column0));
         }
         return new Section(title, items.Count, rows, Math.Max(0, items.Count - MaxRows));

@@ -2,17 +2,6 @@ using sk0ya.Loomo.App.Services;
 
 namespace sk0ya.Loomo.App.Layout;
 
-/// <summary>ドックモードでペインが住む領域。</summary>
-public enum DockRegion
-{
-    /// <summary>中央＝主役の面を1枚立てる場所（畳めない）。</summary>
-    Center,
-    /// <summary>下のツールウィンドウ領域。</summary>
-    Bottom,
-    /// <summary>右のツールウィンドウ領域。</summary>
-    Right
-}
-
 /// <summary>ドックモード（IDE 風ツールウィンドウ）のUI非依存な状態を所有する。
 /// <para><b>3つの領域（中央・下・右）すべてが「同時に1枚」</b>で、帯のアイコンがその1枚を選ぶ
 /// （＝アイコンがタブを兼ねる）。中央は主役の面を立てる場所、下／右は道具を添える場所だが、

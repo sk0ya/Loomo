@@ -6,7 +6,7 @@ namespace sk0ya.Loomo.App.Views;
 /// ShellWindow: 部屋の窓口（<see cref="IRoomEditors"/>・<see cref="IRoomDiff"/>）の実装。機能のクラス（Loomo.App.Logic）は
 /// ShellWindow を知らず、ここを通してだけタブや Diff に触れる。中身は既存のメソッドへそのまま渡す。
 /// </summary>
-public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomWindow, IRoomPalette, IRoomStatus, IRoomTerminals, IRoomPanes, IRoomBrowser, IRoomEditorSupport, IRoomWorkspace {
+public partial class ShellWindow : IRoomEditorViews, IRoomDiff, IRoomViewers, IRoomWindow, IRoomPalette, IRoomStatus, IRoomTerminals, IRoomPanes, IRoomBrowser, IRoomEditorSupport, IRoomWorkspace {
     IReadOnlyList<EditorTab> IRoomEditors.Tabs => _editorTabs;
     EditorTab? IRoomEditors.ActiveTab => _activeEditorTab;
     VimEditorControl? IRoomEditors.FocusedControl => FocusedEditorControl();
@@ -22,7 +22,7 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
     }
     Task IRoomEditors.OpenNewAsync(string? path) => OpenEditorTabFromEditorAsync(path);
     Task<bool> IRoomEditors.SaveControlAsync(VimEditorControl control) => _editor.SaveFileAsync(control);
-    PaneSplitView? IRoomEditors.Views => _editorViews;
+    PaneSplitView? IRoomEditorViews.Views => _editorViews;
     void IRoomEditors.CloseView() => CloseEditorView();
     void IRoomEditors.Refresh(EditorTab tab) => UpdateEditorTab(tab);
     void IRoomEditors.OpenExcerpts(string title, IReadOnlyList<ExcerptRequest> requests, string? note) => ExcerptTabs.OpenExcerptTab(title, requests, note);

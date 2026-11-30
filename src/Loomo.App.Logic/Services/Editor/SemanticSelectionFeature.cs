@@ -10,11 +10,11 @@ internal sealed partial class SemanticSelectionFeature
 {
     private readonly RoomTabs _tabs;
     private readonly KeybindingService _keybindings;
-    private readonly IRoomEditors editors;
+    private readonly IRoomEditorViews editors;
     private readonly IRoomPanes panes;
     private readonly IRoomStatus status;
 
-    public SemanticSelectionFeature(RoomTabs tabs, KeybindingService keybindings, IRoomEditors editors, IRoomPanes panes, IRoomStatus status)
+    public SemanticSelectionFeature(RoomTabs tabs, KeybindingService keybindings, IRoomEditorViews editors, IRoomPanes panes, IRoomStatus status)
     {
         _tabs = tabs;
         _keybindings = keybindings;

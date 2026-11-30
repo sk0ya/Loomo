@@ -33,7 +33,7 @@ public partial class DebugTestsView : UserControl
     private void OnHandFailedTestToClaudeClick(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is TestItemViewModel { HasMessage: true } test)
-            Services.ClaudeHandoff.Instance.Request(Services.ClaudeHandoff.ForFailedTest(test));
+            Services.ClaudeHandoff.Instance.Request(Services.ClaudeHandoffRequests.ForFailedTest(test));
     }
 
     // テスト葉のダブルクリック：スタックトレースから拾った位置へジャンプ（葉＝TreeViewItem 上のときだけ。

@@ -1031,10 +1031,10 @@ public sealed partial class SearchPanelViewModel : ObservableObject
     }
 
     /// <summary>1シンボルをファイルパス・ジャンプ位置・表示テキストへ変換する。ローカルパスへ解決できない
-    /// （<see cref="CodeEditorSupport.TryUriToLocalPath"/> が null を返す）シンボルは除外する。</summary>
+    /// （<see cref="LspLocalPath.TryFromUri"/> が null を返す）シンボルは除外する。</summary>
     private static (string FullPath, int Line, int Column, string Preview)? ToSymbolMatch(LspSymbolInformation symbol)
     {
-        var path = CodeEditorSupport.TryUriToLocalPath(symbol.Location?.Uri);
+        var path = LspLocalPath.TryFromUri(symbol.Location?.Uri);
         if (path is null) return null;
         var line = (symbol.Location?.Range?.Start?.Line ?? 0) + 1;
         var column = (symbol.Location?.Range?.Start?.Character ?? 0) + 1;

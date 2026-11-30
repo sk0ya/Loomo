@@ -15,7 +15,7 @@ public class ClaudeHandoffTests
         var problem = new ProblemItemViewModel(@"C:\w\app\src\Main.cs", 42, 5, ProblemSeverity.Error,
             "CS0103", "名前 'x' は現在のコンテキストに存在しません。");
 
-        var input = ClaudeHandoffInput.Compose(ClaudeHandoff.ForProblem(problem), Cwd);
+        var input = ClaudeHandoffInput.Compose(ClaudeHandoffRequests.ForProblem(problem), Cwd);
 
         Assert.Equal("@src/Main.cs#L42 CS0103: 名前 'x' は現在のコンテキストに存在しません。 ", input);
         Assert.Equal("Main.cs:42", problem.HandoffLabel);
@@ -28,7 +28,7 @@ public class ClaudeHandoffTests
             "lint", "一行目\r\n  二行目", endLine1: 12, hasCode: false);
 
         Assert.Equal("@src/Main.cs#L10-12 一行目 二行目 ",
-            ClaudeHandoffInput.Compose(ClaudeHandoff.ForProblem(problem), Cwd));
+            ClaudeHandoffInput.Compose(ClaudeHandoffRequests.ForProblem(problem), Cwd));
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public class ClaudeHandoffTests
         };
         test.Update(TestStatus.Failed, "Assert.Equal() Failure\nExpected: 1\nActual:   2", @"C:\w\app\tests\ShellTests.cs", 24);
 
-        var request = ClaudeHandoff.ForFailedTest(test);
+        var request = ClaudeHandoffRequests.ForFailedTest(test);
 
         Assert.Empty(request.Locations);
         Assert.Equal("test-failure.md", request.DocumentName);

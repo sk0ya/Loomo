@@ -149,22 +149,22 @@ public class CodeEditorSupportTests
     [Fact]
     public void TryUriToLocalPath_fileURIをローカルパスへ変換()
     {
-        Assert.Equal(@"C:\work\Foo.cs", CodeEditorSupport.TryUriToLocalPath("file:///C:/work/Foo.cs"));
+        Assert.Equal(@"C:\work\Foo.cs", LspLocalPath.TryFromUri("file:///C:/work/Foo.cs"));
     }
 
     [Fact]
     public void TryUriToLocalPath_パーセントエンコードをデコード()
     {
         // %20（空白）を含む file URI もデコードされる。
-        Assert.Equal(@"C:\my dir\Foo.cs", CodeEditorSupport.TryUriToLocalPath("file:///C:/my%20dir/Foo.cs"));
+        Assert.Equal(@"C:\my dir\Foo.cs", LspLocalPath.TryFromUri("file:///C:/my%20dir/Foo.cs"));
     }
 
     [Fact]
     public void TryUriToLocalPath_fileでないものはそのまま_空はnull()
     {
-        Assert.Equal(@"C:\work\Foo.cs", CodeEditorSupport.TryUriToLocalPath(@"C:\work\Foo.cs")); // 既にパス
-        Assert.Null(CodeEditorSupport.TryUriToLocalPath(null));
-        Assert.Null(CodeEditorSupport.TryUriToLocalPath(""));
+        Assert.Equal(@"C:\work\Foo.cs", LspLocalPath.TryFromUri(@"C:\work\Foo.cs")); // 既にパス
+        Assert.Null(LspLocalPath.TryFromUri(null));
+        Assert.Null(LspLocalPath.TryFromUri(""));
     }
 
     [Fact]
@@ -173,7 +173,7 @@ public class CodeEditorSupportTests
         // tsserver 系（vscode-uri）は "file:///c%3A/…" を返す。素の Uri.LocalPath だと
         // "/c:/work/App.ts" になり、アウトラインからのジャンプが全て外れていた。
         Assert.Equal(@"c:\work\App.ts",
-            CodeEditorSupport.TryUriToLocalPath("file:///c%3A/work/App.ts"), ignoreCase: true);
+            LspLocalPath.TryFromUri("file:///c%3A/work/App.ts"), ignoreCase: true);
     }
 
     [Fact]
