@@ -3,7 +3,7 @@ namespace sk0ya.Loomo.App.Views;
 /// 下／右の領域へ割り当てたペインだけがタイルから抜け、右端の帯のアイコンで開閉する（アイコンがタブを兼ねる）。
 /// <b>表示の差し替えだけ</b>で切替わり、レイアウトツリー（<c>_root</c>）には触れない——
 /// 分割モードへ戻せば元のタイル配置・比率がそのまま戻る。状態は <see cref="DockLayoutCoordinator"/>。</summary>
-public partial class ShellWindow {
+public partial class ShellWindow : IDockRoomView {
     private readonly DockLayoutCoordinator _dockMode = new();
     private bool _dockActive => _dockMode.Active;
     /// <summary>右帯の幅。ActivityBar と同じ 48px（対になる帯なので幅を揃える）。</summary>
@@ -86,62 +86,19 @@ public partial class ShellWindow {
         }
         RefreshOpenPaneMenu();
     }
-    private void EnterDockMode() {
-        if (!_dockMode.Enter())
-            return;
-        _zoomedPane = null;
-        _dockMode.DropInapplicable(IsPaneApplicable);
-        CollapseWingsForFullscreen();   // 袖とドックの領域は同時に成り立たない（§26.3.1）
-        DockBar.Visibility = Visibility.Visible;
-        DockBarColumn.Width = new GridLength(DockBarWidth);
-        UpdateModeButtons();
-        RebuildPaneLayout();      // 中央は1枚に、下／右へ割り当てた面はそれぞれの領域へ
-        RebuildDock();
-        if (_dockMode.CenterPane is { } center)
-            FocusPane(center);
-        SaveActiveWorkspaceSnapshot();
-    }
-    private void ExitDockMode() {
-        if (!_dockMode.Exit())
-            return;
-        ClearDockHosts();
-        UpdateModeButtons();
-        RebuildPaneLayout();      // ドックへ出していたペインがタイルへ戻る
-        SaveActiveWorkspaceSnapshot();
-    }
-    /// <summary>ワークスペース切替のための後始末（保存も再構築もしない）。</summary>
-    private void ClearDockModeForWorkspaceSwitch() {
-        if (!_dockMode.Exit())
-            return;
-        ClearDockHosts();
-        UpdateModeButtons();
-    }
+    private DockModeController? _dockController;
+    /// <summary>ドックの手順（<see cref="DockModeController"/>）。画面の操作は下の <see cref="IDockRoomView"/> の実装から。</summary>
+    private DockModeController DockMode => _dockController ??= new DockModeController(_dockMode, this);
+    private void EnterDockMode() => DockMode.Enter();
+    private void ExitDockMode() => DockMode.Exit();
     private void ClearDockHosts() {
         DockPresenter.ClearHosts();
     }
 
     // ===== 復元・保存 =====
 
-    /// <summary>ワークスペース復元の前半：状態だけ入れて器を出す（中身は
-    /// <see cref="CompleteDockSnapshotRestore"/> で組む）。</summary>
-    private void PrepareDockSnapshot(bool dock, DockSnapshot? snapshot) {
-        ClearDockModeForWorkspaceSwitch();
-        _dockMode.Restore(dock, snapshot);
-        if (!dock)
-            return;
-        _dockMode.DropInapplicable(IsPaneApplicable);
-        CollapseWingsForFullscreen();   // 分割の部屋から切り替えたときに袖が残らないように
-        DockBar.Visibility = Visibility.Visible;
-        DockBarColumn.Width = new GridLength(DockBarWidth);
-        UpdateModeButtons();
-    }
-    private void CompleteDockSnapshotRestore() {
-        if (!_dockActive)
-            return;
-        RebuildDock();
-        if (_dockMode.IsOpen(PaneKind.EditorSupport))
-            InvalidateEditorSupport();
-    }
+    private void PrepareDockSnapshot(bool dock, DockSnapshot? snapshot) => DockMode.PrepareRestore(dock, snapshot);
+    private void CompleteDockSnapshotRestore() => DockMode.CompleteRestore();
     private DockSnapshot CaptureDockSnapshot() => _dockMode.CaptureSnapshot();
 
     // ===== 問い合わせ =====
@@ -184,75 +141,34 @@ public partial class ShellWindow {
 
     // ===== 開閉 =====
 
-    /// <summary>帯のアイコン。出ていれば畳み、そうでなければ出して前面へ。3領域とも同じで、
-    /// 開閉のどちらも <see cref="TryCloseDockPane"/>／<see cref="OpenDockPane"/> に通す
-    /// ——閉じる側をここで直接書くと、フォーカスの受け渡しがこの1経路だけ抜ける。</summary>
-    private void ToggleDockPane(PaneKind kind) {
-        if (!_dockActive || TryCloseDockPane(kind))
-            return;
-        BeginTrailLayoutChange();
-        OpenDockPane(kind, focus: true);
+    private void ToggleDockPane(PaneKind kind) => DockMode.Toggle(kind);
+    /// <summary>そのペインをその領域の1枚として出す（中央・下・右で扱いは同じ）。焦点は呼び出し側が当てる。</summary>
+    private void EnsureDockPaneShown(PaneKind kind) => DockMode.Open(kind, focus: false);
+    private bool TryCloseDockPane(PaneKind kind) => DockMode.TryClose(kind);
+    private void CycleDockCenter(int direction) => DockMode.CycleCenter(direction);
+    private void PlaceDockPane(PaneKind kind, DockRegion region) => DockMode.Place(kind, region);
+
+    // ===== ドックの画面の側（IDockRoomView） =====
+
+    void IDockRoomView.BeginLayoutChange() => BeginTrailLayoutChange();
+    void IDockRoomView.Save() => SaveActiveWorkspaceSnapshot();
+    void IDockRoomView.Focus(PaneKind kind) => FocusPane(kind);
+    PaneKind? IDockRoomView.FocusedPane => _focusedRegion?.Pane;
+    void IDockRoomView.ForgetFocus() => _focusedRegion = null;
+    void IDockRoomView.RebuildDock() => RebuildDock();
+    void IDockRoomView.RebuildTiles() => RebuildPaneLayout();
+    void IDockRoomView.ShowDockBar(bool shown) {
+        DockBar.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+        if (shown)
+            DockBarColumn.Width = new GridLength(DockBarWidth);
     }
-    /// <summary>そのペインをその領域の1枚として出す（中央・下・右で扱いは同じ）。</summary>
-    private void EnsureDockPaneShown(PaneKind kind) => OpenDockPane(kind, focus: false);
-    /// <summary>ドックの領域にその1枚を立てる。<paramref name="focus"/> は
-    /// <c>FocusPane</c> から呼ばれる場合は false——向こうがこの後フォーカスを当てるので、
-    /// ここで当てると同じ経路を二度回る。</summary>
-    private bool OpenDockPane(PaneKind kind, bool focus) {
-        if (!_dockActive || !_dockMode.Open(kind))
-            return false;
-        RebuildDock();
-        MarkPaneActivitySeen(kind);   // 出した＝目に入ったので未確認バッジを流す
-        if (kind == PaneKind.EditorSupport)
-            InvalidateEditorSupport();
-        if (focus)
-            FocusPane(kind);
-        SaveActiveWorkspaceSnapshot();
-        return true;
-    }
-    /// <summary>ペインヘッダーの「—」等からの非表示要求をドックの畳みに読み替える。受けたら true。
-    /// 3領域とも同じで、閉じたぶんはその場が空くだけ。中央だけ次の面へ差し替えていたが、
-    /// それでは閉じる操作が切り替える操作になり、押した面はいつまでも消えない。</summary>
-    private bool TryCloseDockPane(PaneKind kind) {
-        if (!_dockActive || !_dockMode.IsOpen(kind))
-            return false;
-        BeginTrailLayoutChange();
-        var wasFocused = _focusedRegion?.Pane == kind;
-        _dockMode.Close(_dockMode.RegionOf(kind));
-        RebuildDock();
-        if (wasFocused)
-            HandOffFocusFromClosedDockPane();
-        SaveActiveWorkspaceSnapshot();
-        return true;
-    }
-    /// <summary>畳んだ面に「現在地」を残さない。残すと、パレットを閉じた・ズームを解いた拍子の
-    /// 「元居た場所へ戻す」（<c>FocusPane</c>）が畳んだはずの面を開き直し、F11 は画面に居ない
-    /// 要素を全画面にしようとして落ちる。渡す先は残って見えている面（中央→下→右）で、
-    /// 1つも無ければ現在地ごと捨てる。</summary>
-    private void HandOffFocusFromClosedDockPane() {
-        if (_dockMode.ResolveShownPane(preferred: null) is { } next)
-            FocusPane(next);
-        else
-            _focusedRegion = null;
-    }
-    /// <summary>ドックモードの Ctrl+T 相当：中央に立てる面を順に切り替える
-    /// （中央を畳んであるなら、まず中央の先頭の面を立て直す）。</summary>
-    private void CycleDockCenter(int direction) {
-        var next = _dockMode.NextInRegion(DockRegion.Center, _dockMode.CenterPane, direction, IsPaneApplicable);
-        if (next is { } target)
-            ToggleDockPane(target);   // 出す側に回るので、フォーカスもそこで当たる
-    }
-    /// <summary>ペインの住む領域を変える（帯とビュー・スイッチャーの右クリックから）。</summary>
-    private void PlaceDockPane(PaneKind kind, DockRegion region) {
-        if (!_dockActive || _dockMode.RegionOf(kind) == region)
-            return;
-        BeginTrailLayoutChange();   // 変える *前* の配置キーを捕まえないと軌跡に点が残らない
-        _dockMode.Place(kind, region);
-        _dockMode.EnsureCenterPane(IsPaneApplicable);   // 中央から出て行ったら次の面を立てる
-        RebuildDock();
-        FocusPane(kind);
-        SaveActiveWorkspaceSnapshot();
-    }
+    void IDockRoomView.ClearDockHosts() => ClearDockHosts();
+    void IDockRoomView.CollapseWings() => CollapseWingsForFullscreen();
+    void IDockRoomView.ClearZoom() => _zoomedPane = null;
+    void IDockRoomView.UpdateModeButtons() => UpdateModeButtons();
+    void IDockRoomView.MarkSeen(PaneKind kind) => MarkPaneActivitySeen(kind);
+    void IDockRoomView.RefreshEditorSupport() => InvalidateEditorSupport();
+    bool IDockRoomView.IsApplicable(PaneKind kind) => IsPaneApplicable(kind);
 
     // ===== 組み立て =====
 
