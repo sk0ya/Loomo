@@ -8,4 +8,10 @@ internal interface IRoomBrowser
 
     /// <summary>ブラウザペインの新しいタブで開いて前に出す。</summary>
     Task OpenInNewTabAsync(string url);
+
+    /// <summary>ブラウザペインの新しいタブで開く。前に出ているページはそのまま（人が見ているページを置き換えない）。</summary>
+    Task OpenInBackgroundTabAsync(string url);
+
+    /// <summary>前に出ているタブのページ（まだ無ければ null）。</summary>
+    Microsoft.Web.WebView2.Core.CoreWebView2? ActivePage { get; }
 }

@@ -19,6 +19,16 @@ internal interface IRoomTerminals
     /// 名前を渡すとタブの見出しになる。シェルが起きる前に返るので、打ち込むなら <see cref="TerminalPrompt.WaitForFirstAsync"/> を待つ。</summary>
     TerminalTab OpenAt(string directory, string? name = null);
 
+    /// <summary><paramref name="directory"/> を場所にした新しいタブを、前に出さずに起こす（出ているタブが 1 つも無ければ出す）。
+    /// ペインが出ていないときは呼ばない（置き場が見た目の木に無くシェルが起きない）。</summary>
+    TerminalTab OpenInBackground(string directory, string? name);
+
+    /// <summary>シェルが付いているタブ（どのワークスペースのものも）。どのスレッドから読んでもよい。</summary>
+    IEnumerable<Guid> ShellTabIds { get; }
+
+    /// <summary>そのタブのシェルのプロセス ID（分からなければ null）。どのスレッドから読んでもよい。</summary>
+    int? ShellProcessId(Guid tabId);
+
     /// <summary>エクスプローラーの「ターミナルでここへ」と同じ道：前に出ているタブの場所をそこへ移す（ファイルならパスを入力するだけ）。</summary>
     void SetLocation(TerminalSetRequest request);
 }

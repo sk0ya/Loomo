@@ -61,7 +61,7 @@ public partial class ShellWindow {
             ["nuget.manage"] = () => OpenNuGetPackageManager(),
             ["claude.sendLocation"] = () => ClaudeInput.SendLocationOf(_activeEditorTab?.Control),
             ["claude.browserScreen"] = () => { _ = HandBrowserScreenToClaudeAsync(); },
-            ["claude.agents"] = ClaudeAgents.Open, ["github.pullRequests"] = GitHub.OpenPullRequests, ["github.issues"] = GitHub.OpenIssues, ["azure.pullRequests"] = AzurePullRequests.OpenPullRequests, ["claude.resumeSession"] = ClaudeHooks.OpenSessions, ["claude.installHooks"] = ClaudeHooks.Install, ["claude.uninstallHooks"] = ClaudeHooks.Uninstall, ["claude.reviewNote"] = WriteReviewNoteForClaude, ["claude.status"] = ClaudeStatus.Open, ["definitions.export"] = ExportLoomoDefinitions, ["definitions.import"] = ImportLoomoDefinitions,
+            ["claude.agents"] = ClaudeAgents.Open, ["github.pullRequests"] = GitHub.OpenPullRequests, ["github.issues"] = GitHub.OpenIssues, ["azure.pullRequests"] = AzurePullRequests.OpenPullRequests, ["claude.resumeSession"] = ClaudeHooks.OpenSessions, ["claude.installHooks"] = ClaudeHooks.Install, ["claude.uninstallHooks"] = ClaudeHooks.Uninstall, ["claude.reviewNote"] = LoomoMcp.WriteReviewNote, ["claude.status"] = ClaudeStatus.Open, ["definitions.export"] = ExportLoomoDefinitions, ["definitions.import"] = ImportLoomoDefinitions,
             ["editor.copyLocationLink"] = () => CopyLocationLink(),
             ["editor.inspectEncoding"] = InspectActiveFileEncoding,
             ["editor.save"] = SaveActiveEditor,

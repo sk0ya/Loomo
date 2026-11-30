@@ -25,6 +25,7 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
     void IRoomDiff.CompareFiles(FileCompareRequest request) => CompareFilesInDiff(request);
 
     void IRoomViewers.Emit(string name, JsonNode? data, string requiredApi) => EmitToViewers(name, data, requiredApi);
+    Task<ViewerTabHost?> IRoomViewers.ShowAsync(string id) => PaneContent<ViewerPaneView>(ViewerPaneHost).ShowViewerAsync(id);
 
     Window IRoomWindow.Window => this;
     bool IRoomWindow.IsActive => IsActive;
@@ -53,15 +54,36 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
         SaveActiveWorkspaceSnapshot();
         return tab;
     }
+    TerminalTab IRoomTerminals.OpenInBackground(string directory, string? name) {
+        var created = CreateTerminalTab(directory, focusOnStart: false);
+        created.CustomName = name;
+        _terminalTabs.Add(created);
+        _vm.Tabs.AddTerminalTab(created.Id, created.View.HeaderTitle, false, created.CustomName);
+        if (_terminalViews?.FocusedTabId is null)
+            ActivateTerminalTab(created.Id, focusView: false);
+        else
+            _terminalViews.Rebuild();   // 前に出さずに置き場へ入れる（ここに入らないとシェルが起きない）
+        SaveActiveWorkspaceSnapshot();
+        return created;
+    }
+    IEnumerable<Guid> IRoomTerminals.ShellTabIds => _terminalShells.Keys;
+    int? IRoomTerminals.ShellProcessId(Guid tabId) => TerminalShellProcessId(tabId);
     void IRoomTerminals.SetLocation(TerminalSetRequest request) => OnSetInTerminalRequested(this, request);
 
     void IRoomPanes.Focus(PaneKind kind) => FocusPane(kind);
+    PaneKind? IRoomPanes.Focused => _focusedRegion?.Pane;
+    bool IRoomPanes.IsShown(PaneKind kind) => IsPaneMaterialized(kind);
     void IRoomPanes.EnsureVisible(PaneKind kind) => EnsurePaneVisibleOrSwapTopLeft(kind);
     void IRoomPanes.Show(PaneKind kind) => SetPaneVisible(kind, true);
     Task<T> IRoomPanes.KeepFocusAsync<T>(Func<Task<T>> act) => WithoutStealingFocusAsync(act);
 
     Task IRoomBrowser.OpenUrlAsync(string url, string? title) => OpenUrlInBrowserAsync(url, title);
     Task IRoomBrowser.OpenInNewTabAsync(string url) => OpenUrlInNewBrowserTabAsync(url);
+    async Task IRoomBrowser.OpenInBackgroundTabAsync(string url) {
+        await CreateBrowserTabAsync(url);
+        SaveActiveWorkspaceSnapshot();
+    }
+    Microsoft.Web.WebView2.Core.CoreWebView2? IRoomBrowser.ActivePage => ActiveBrowserView.TryCore();
 
     WorkspaceSnapshot? IRoomWorkspace.Active => _activeWorkspace;
     WorkspaceTransitionGate IRoomWorkspace.Transition => _workspaceTransition;

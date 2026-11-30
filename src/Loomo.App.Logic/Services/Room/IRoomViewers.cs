@@ -7,4 +7,7 @@ internal interface IRoomViewers
 {
     /// <summary><paramref name="requiredApi"/> を宣言している Viewer にだけ、イベント <paramref name="name"/> を届ける。</summary>
     void Emit(string name, JsonNode? data, string requiredApi);
+
+    /// <summary>Viewer のペインにその Viewer を出す（ペインを作っていなければ作る）。読めなければ null。</summary>
+    Task<ViewerTabHost?> ShowAsync(string id);
 }

@@ -271,7 +271,7 @@ public partial class ShellWindow : Window {
         InitializeDebugMonitor();
         StartClaudeHooks();   // パイプ名を先に決める（ターミナルの環境変数に入る）
         StartClaudeIde();
-        InitializeLoomoMcp();
+        LoomoMcp.Start();
         EditWait.Start();
         vm.Settings.Saved += ApplyVimEnabledToOpenEditorTabs;
         vm.Settings.Saved += ApplyEditorSettingsToOpenEditorTabs;

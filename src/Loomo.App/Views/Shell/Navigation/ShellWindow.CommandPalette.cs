@@ -364,7 +364,7 @@ public partial class ShellWindow {
         list.Add(new("Claude Code", "Claude 接続の状態（フック・窓口・登録・添える知らせ）", ClaudeStatus.Open, Sc("claude.status"), "claude.status"));
         list.Add(new("Loomo", "定義を書き出す（Viewer・見どころ・言いつけ。許しは含めない）", ExportLoomoDefinitions, null, "definitions.export"));
         list.Add(new("Loomo", "定義を取り込む（書き出したフォルダーから・許しは PC ごと）", ImportLoomoDefinitions, null, "definitions.import"));
-        list.Add(new("Claude Code", "Claude への指摘を書く（カーソルの行に宛てて、次の頼みごとに添える）", WriteReviewNoteForClaude,
+        list.Add(new("Claude Code", "Claude への指摘を書く（カーソルの行に宛てて、次の頼みごとに添える）", LoomoMcp.WriteReviewNote,
             Sc("claude.reviewNote"), "claude.reviewNote"));
         list.Add(new("エディタ", "この場所へのリンクをコピー（loomo://）", () => CopyLocationLink(),
             Sc("editor.copyLocationLink"), "editor.copyLocationLink"));
@@ -381,7 +381,7 @@ public partial class ShellWindow {
         list.Add(new("軌跡", "しおり一覧", OpenTrailBookmarks, Sc("trail.bookmarks"), "trail.bookmarks"));
         list.Add(new("軌跡", "この日のまとめ", Away.ShowTrailDay, Sc("trail.daySummary"), "trail.daySummary"));
         list.Add(new("軌跡", "留守中のまとめをもう一度表示", Away.Reshow, Sc("trail.reshowAway"), "trail.reshowAway"));
-        list.Add(new("Claude Code", "Loomo の道具（MCP）を Claude Code に登録するコマンドをコピー", CopyLoomoMcpRegistrationCommand));
+        list.Add(new("Claude Code", "Loomo の道具（MCP）を Claude Code に登録するコマンドをコピー", LoomoMcp.CopyRegistrationCommand));
         // 生えるViewer（§44.2）：置いてあるViewerを開く・生やす頼みごとの下書き。
         list.Add(new("Viewer", "Viewerを生やす頼みごとの下書きをコピー", CopyViewerGrowPrompt));
         foreach (var (title, open) in ViewerPaletteEntries())

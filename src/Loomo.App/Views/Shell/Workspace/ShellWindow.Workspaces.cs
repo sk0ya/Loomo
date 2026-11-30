@@ -298,7 +298,7 @@ public partial class ShellWindow {
         SaveAllUndoHistories();    // エディタを捨てる前に、取り消しの履歴を書き出して書き切る（§24.96）
         RememberAllEditorPositions();   // カーソル位置も同じく
         _localHistoryFeature?.Store.Dispose();   // 積んである版を書き切る（§36）
-        DisposeLoomoMcp();
+        _loomoMcp?.Stop();
         _claudeIdeIntegration?.Dispose();        // lock ファイルを消す（残すと claude が死んだポートへ繋ぎに来る）
         _claudeHooksFeature?.Dispose();
         _editWait?.Dispose();

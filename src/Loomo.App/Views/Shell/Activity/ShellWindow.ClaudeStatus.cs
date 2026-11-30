@@ -6,7 +6,7 @@ public partial class ShellWindow {
 
     private ClaudeStatusFeature ClaudeStatus => _claudeStatus ??= new ClaudeStatusFeature(
         _claudeNotes, ClaudeHooks, ClaudeAgents, this,
-        () => _loomoMcp is not null, CopyLoomoMcpRegistrationCommand,
+        () => _loomoMcp?.IsRunning == true, () => LoomoMcp.CopyRegistrationCommand(),
         () => {
             if (_activeEditorTab is { IsRealized: true } active)
                 _pullRequestComments.RefreshExtraMarkers(active.Control);

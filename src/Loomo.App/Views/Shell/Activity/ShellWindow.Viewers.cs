@@ -161,7 +161,7 @@ public partial class ShellWindow {
         const string prompt = "Loomo に Viewer を生やして：（ここに、ほしい道具を書く。例：いまポートを握っているプロセスの一覧。行を押すとそのプロセスを止められる）";
         try { Clipboard.SetText(prompt); }
         catch { ToastService.Error("クリップボードへコピーできませんでした"); return; }
-        ToastService.Info(_loomoMcp is null
+        ToastService.Info(_loomoMcp?.IsRunning != true
             ? "頼みごとの下書きをコピーしました（Claude Code から Viewer を出すには、設定の Claude Code 連携と MCP の登録が要ります）"
             : "頼みごとの下書きをコピーしました。ターミナルの Claude Code に貼って、ほしい道具を書いてください");
     }
@@ -171,25 +171,6 @@ public partial class ShellWindow {
         yield return ("パスを指定して Viewer で開く…", ShowViewerOpenCard);
         foreach (var viewer in _viewerStore.List().Where(viewer => !ViewerPath.IsGenerated(viewer.Id)))
             yield return ($"Viewer を開く：{viewer.Title}", () => OpenViewer(viewer.Id));
-    }
-
-    /// <summary>Claude がViewerを出す（MCP の <c>show_viewer</c>）。フォーカスは奪わず、隠れているペインを出すための並べ替えもしない。</summary>
-    private async Task<LoomoRoomResult> ShowViewerFromClaudeAsync(string id) {
-        var entry = await Task.Run(() => _viewerStore.Find(id));
-        if (entry.Manifest is not { } manifest)
-            return new LoomoRoomResult(false, entry.Error ?? "The viewer could not be read.");
-        var viewer = await WithoutStealingFocusAsync(() => PaneContent<ViewerPaneView>(ViewerPaneHost).ShowViewerAsync(id));
-        var hidden = HiddenNote(PaneKind.Viewer);
-        if (viewer?.Status == ViewerTabStatus.NeedsApproval) {
-            ToastService.Info($"Claude が Viewer「{manifest.Title}」を生やしました。Viewer のペインで中身を確かめて許すと開きます{hidden}");
-            return new LoomoRoomResult(true,
-                $"The viewer \"{manifest.Title}\" is placed in the viewer pane and is waiting for the user's one-time approval of its api and commands. "
-                + "It opens as soon as they approve; you do not need to do anything else.");
-        }
-        if (viewer?.Status != ViewerTabStatus.Running)
-            return new LoomoRoomResult(false, viewer?.Error ?? "The viewer could not be shown.");
-        ToastService.Info($"Claude が Viewer「{manifest.Title}」を出しました{hidden}");
-        return new LoomoRoomResult(true, $"Shown in the viewer pane: {manifest.Title}. Saving files in its folder reloads it.");
     }
 
     /// <summary>Viewerの口のうち画面が要るもの。Viewerのページから届くので、どれも Dispatcher を通す。</summary>
