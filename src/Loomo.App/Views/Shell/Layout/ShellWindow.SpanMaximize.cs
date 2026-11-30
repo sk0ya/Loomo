@@ -22,9 +22,9 @@ public partial class ShellWindow {
         => new(rect.Left, rect.Top, rect.Right, rect.Bottom);
     private static RECT ToNativeRect(ScreenRect rect)
         => new() { Left = rect.Left, Top = rect.Top, Right = rect.Right, Bottom = rect.Bottom };
-    private bool _isSpanMaximized;
+    private bool _isSpanMaximized { get => _paneLayout.IsSpanMaximized; set => _paneLayout.IsSpanMaximized = value; }
     private RECT? _spanRestoreBounds;
-    private PaneNode? _spanSavedRoot;
+    private PaneNode? _spanSavedRoot { get => _paneLayout.SpanSavedRoot; set => _paneLayout.SpanSavedRoot = value; }
     private bool TrySpanMaximize() {
         var hwnd = new WindowInteropHelper(this).Handle;
         if (hwnd == IntPtr.Zero)

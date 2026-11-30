@@ -211,13 +211,10 @@ public partial class ShellWindow {
         if (!visible && VisibleLeafCount() <= 1)
             return;
         CaptureLayoutSizes();
-        _paneLayout.SetVisible(kind, visible, appendToLastColumn: _isSpanMaximized);
+        _paneLayout.SetVisibleEverywhere(kind, visible);
         if (!visible) {
             if (_focusedRegion?.Pane == kind)
                 _focusedRegion = null; // 起点が消えたので次回ナビゲーションは可視ペインから選び直す
-        }
-        if (_isSpanMaximized && _spanSavedRoot is { } savedRoot) {
-            _spanSavedRoot = PaneLayoutCoordinator.SetVisibleOnSavedTree(savedRoot, kind, visible);
         }
         if (kind == PaneKind.EditorSupport && visible)
             InvalidateEditorSupport();

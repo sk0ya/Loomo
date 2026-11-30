@@ -7,6 +7,56 @@ public sealed class PaneLayoutCoordinator
 {
     public PaneNode? Root { get; set; }
 
+    /// <summary>横並びのモニタへ広げた疑似最大化の最中か。その間はペインをモニタ単位の列へ振り分けた木が <see cref="Root"/> で、
+    /// 広げる前の木を <see cref="SpanSavedRoot"/> に退避している（戻すときにそれを載せる）。</summary>
+    public bool IsSpanMaximized { get; set; }
+
+    /// <summary>広げる前の木。最中の配置の変更（移動・表示切替など）は、戻したときに失わないようこちらにも当てる。</summary>
+    public PaneNode? SpanSavedRoot { get; set; }
+
+    /// <summary>退避した木にも同じ変更を当てる（最中でなければ何もしない）。</summary>
+    private void AlsoOnSaved(Func<PaneNode, PaneNode?> change)
+    {
+        if (IsSpanMaximized && SpanSavedRoot is { } saved)
+            SpanSavedRoot = change(saved);
+    }
+
+    /// <summary>ペインを動かす。退避した木にも当てる。</summary>
+    public void MoveEverywhere(PaneKind source, PaneKind target, DropZone zone, bool span = false)
+    {
+        Move(source, target, zone, span);
+        AlsoOnSaved(saved => PaneLayoutTree.MoveInTree(saved, source, target, zone, span));
+    }
+
+    /// <summary>配置全体を回す・裏返すなど（§24.84）。退避した木にも当てる。</summary>
+    public void TransformEverywhere(Func<PaneNode, PaneNode> transform)
+    {
+        if (Root is not null)
+            Root = PaneLayoutTree.Normalize(transform(Root));
+        AlsoOnSaved(saved => PaneLayoutTree.Normalize(transform(saved)));
+    }
+
+    /// <summary>袖のペインをタイルへ置く。退避した木にも当てる。</summary>
+    public void PlaceEverywhere(PaneKind dragged, PaneKind target, bool center, DropZone? zone, bool span = false)
+    {
+        Place(dragged, target, center, zone, span);
+        AlsoOnSaved(saved => Place(saved, dragged, target, center, zone, span));
+    }
+
+    /// <summary>ペインを出す・しまう。最中は新しいペインを最後の列へ足す。退避した木にも当てる。</summary>
+    public void SetVisibleEverywhere(PaneKind kind, bool visible)
+    {
+        SetVisible(kind, visible, appendToLastColumn: IsSpanMaximized);
+        AlsoOnSaved(saved => SetVisibleOnSavedTree(saved, kind, visible));
+    }
+
+    /// <summary>退避した木に <paramref name="kind"/> が無ければ、<paramref name="anchor"/> の右に隠した葉として足す（戻したときに出せるように）。</summary>
+    public void EnsureOnSavedBeside(PaneKind kind, PaneKind anchor)
+        => AlsoOnSaved(saved => PaneLayoutTree.AllLeaves(saved).All(l => l.Kind != kind)
+                                && PaneLayoutTree.AllLeaves(saved).FirstOrDefault(l => l.Kind == anchor) is { } anchorLeaf
+            ? PaneLayoutTree.InsertRelative(saved, new PaneLeaf { Kind = kind, Hidden = true }, anchorLeaf, DropZone.Right)
+            : saved);
+
     public IEnumerable<PaneLeaf> Leaves(PaneNode? node = null)
         => PaneLayoutTree.AllLeaves(node ?? Root);
 

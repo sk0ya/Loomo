@@ -1,23 +1,13 @@
 namespace sk0ya.Loomo.App.Views;
 /// <summary>ShellWindow: 分割表示の保存配置（自由タイル配置に名前を付けたもの）の保存・呼び出し・巡回。 ワークスペース毎に保持し、タイトルバーのビュー・スイッチャーから切り替える。Ctrl+T で巡回する（未保存の変更は単一スクラッチ枠へ退避）。巡回の純ロジックは <see cref="LayoutCycleLogic"/>。</summary>
 public partial class ShellWindow {
-    private readonly List<SavedLayout> _layouts = new();
-    private PaneNodeSnapshot? _scratchLayout;
-    private int _activeLayoutIndex = -1;
-    private bool _layoutDirty;
+    /// <summary>保存配置の状態（<see cref="SavedLayoutSet"/>）。ここは選ぶ窓の見た目と、選んだ配置を画面へ載せることだけ。</summary>
+    private readonly SavedLayoutSet _savedLayouts = new();
     private void LoadLayouts(IEnumerable<SavedLayout> layouts, PaneNodeSnapshot? scratch, int activeIndex, bool dirty) {
-        _layouts.Clear();
-        _layouts.AddRange(layouts);
-        if (_layouts.Count == 0)
-            _layouts.AddRange(SavedLayout.Defaults());
-        _scratchLayout = scratch;
-        _activeLayoutIndex = activeIndex;
-        _layoutDirty = dirty;
+        _savedLayouts.Load(layouts, scratch, activeIndex, dirty);
         UpdateModeButtons();
     }
-    /// <summary>保存済みの配置に一致していないときのラベル。<see cref="ShellWindow.UpdateMainPaneHeader"/> が
-    /// ヘッダー向けの言い回しへ差し替えるので、判定はこの定数と突き合わせる。</summary>
-    private const string UnsavedLayoutLabel = "（未保存）";
+    private const string UnsavedLayoutLabel = SavedLayoutSet.UnsavedLabel;
     private void UpdateModeButtons() {
         if (MainPaneButton is null)   // InitializeComponent 前のガード
             return;
@@ -43,40 +33,28 @@ public partial class ShellWindow {
         icon.Stroke = (Brush)FindResource(active ? "Accent" : "FgDim");
         text.Foreground = (Brush)FindResource(active ? "Accent" : "Fg");
     }
-    private string CurrentLayoutLabel() {
-        if (!_layoutDirty && _activeLayoutIndex >= 0 && _activeLayoutIndex < _layouts.Count)
-            return _layouts[_activeLayoutIndex].Name;
-        return UnsavedLayoutLabel;
-    }
+    private string CurrentLayoutLabel() => _savedLayouts.CurrentLabel();
     private void CycleLayout(int direction) {
         if (_dockActive)   // 配置（タイルの組み方）は分割表示だけの概念
             return;
         CaptureLayoutSizes();
-        var transition = LayoutCycleLogic.Advance(
-            _layouts, _activeLayoutIndex, _layoutDirty, _scratchLayout,
-            _root is null ? null : ToSnapshot(_root), direction);
-        _activeLayoutIndex = transition.ActiveIndex;
-        _layoutDirty = transition.IsDirty;
-        _scratchLayout = transition.ScratchLayout;
-        if (!transition.ShouldLoad)
+        var (shouldLoad, tree) = _savedLayouts.Cycle(_root is null ? null : ToSnapshot(_root), direction);
+        if (!shouldLoad)
             return;   // 1枚しかない等、行き先が無い
-        LoadLayoutAt(transition.NextIndex);
+        ShowLayout(tree);
         SaveActiveWorkspaceSnapshot();
     }
-    private void LoadLayoutAt(int index) {
+    private void LoadLayoutAt(int index) => ShowLayout(_savedLayouts.Select(index));
+    /// <summary>選んだ配置を画面へ載せる。</summary>
+    private void ShowLayout(PaneNodeSnapshot? snapshot) {
         BeginTrailLayoutChange();
-        var snapshot = index < 0
-            ? _scratchLayout
-            : index < _layouts.Count ? _layouts[index].Tree : null;
-        _activeLayoutIndex = index;
-        _layoutDirty = false;
         ApplyPaneLayout(snapshot);
         UpdateModeButtons();
         if (AllLeaves().FirstOrDefault(l => !l.Hidden)?.Kind is { } first)
             FocusPane(first);
     }
     private void LoadLayout(int index) {
-        if (index < 0 || index >= _layouts.Count)
+        if (index < 0 || index >= _savedLayouts.Layouts.Count)
             return;
         LoadLayoutAt(index);
         SaveActiveWorkspaceSnapshot();
@@ -86,27 +64,25 @@ public partial class ShellWindow {
         if (name.Length == 0 || _root is null)
             return;
         CaptureLayoutSizes();
-        _activeLayoutIndex = LayoutCycleLogic.Save(_layouts, name, ToSnapshot(_root));
-        _layoutDirty = false;
+        _savedLayouts.Save(name, ToSnapshot(_root));
         UpdateModeButtons();
         SaveActiveWorkspaceSnapshot();
     }
     private void DeleteLayout(int index) {
-        if (!LayoutCycleLogic.TryDelete(_layouts, index, _activeLayoutIndex, out var nextActiveIndex))
+        if (!_savedLayouts.Delete(index))
             return;
-        _activeLayoutIndex = nextActiveIndex;
         UpdateModeButtons();
         SaveActiveWorkspaceSnapshot();
     }
     private void BuildLayoutPopup() {
         LayoutPopupList.Children.Clear();
-        LayoutEmptyHint.Visibility = _layouts.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        LayoutEmptyHint.Visibility = _savedLayouts.Layouts.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         var accent = (Brush)FindResource("Accent");
         var fg = (Brush)FindResource("Fg");
         var fgDim = (Brush)FindResource("FgDim");
-        for (var i = 0; i < _layouts.Count; i++) {
+        for (var i = 0; i < _savedLayouts.Layouts.Count; i++) {
             var index = i;
-            var layout = _layouts[i];
+            var layout = _savedLayouts.Layouts[i];
             var row = new DockPanel { LastChildFill = true };
             var del = new Button {
                 Content = "×", FontSize = UiFontManager.Scaled(12), ToolTip = "この配置を削除",
@@ -118,7 +94,7 @@ public partial class ShellWindow {
             DockPanel.SetDock(del, Dock.Right);
             row.Children.Add(del);
             var item = BuildPopupRow(layout.Name, LayoutRowIcon);
-            item.SetState(!_layoutDirty && index == _activeLayoutIndex, enabled: true, accent, fg, fgDim);
+            item.SetState(!_savedLayouts.IsDirty && index == _savedLayouts.ActiveIndex, enabled: true, accent, fg, fgDim);
             item.Button.ToolTip = ShellLayoutPresentation.LayoutSummary(layout, PaneLabel);
             item.Button.Click += (_, _) => {
                 PaneTogglePopup.IsOpen = false;
@@ -152,7 +128,7 @@ public partial class ShellWindow {
     private void OnLayoutSaveClick(object sender, RoutedEventArgs e) {
         var name = LayoutNameInput.Text;
         if (string.IsNullOrWhiteSpace(name))
-            name = $"配置 {_layouts.Count + 1}";
+            name = $"配置 {_savedLayouts.Layouts.Count + 1}";
         SaveCurrentLayout(name);
         LayoutNameInput.Clear();
         LayoutSaveRow.Visibility = Visibility.Collapsed;

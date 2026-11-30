@@ -148,11 +148,7 @@ public partial class ShellWindow {
         SetPaneVisible(PaneKind.EditorSupport, true);
     }
     private void EnsureEditorSupportLeafBesideEditor() {
-        if (_isSpanMaximized && _spanSavedRoot is { } savedRoot
-            && AllLeaves(savedRoot).All(l => l.Kind != PaneKind.EditorSupport)
-            && AllLeaves(savedRoot).FirstOrDefault(l => l.Kind == PaneKind.Editor) is { } savedEditor) {
-            _spanSavedRoot = PaneLayoutTree.InsertRelative(savedRoot, new PaneLeaf { Kind = PaneKind.EditorSupport, Hidden = true }, savedEditor, DropZone.Right);
-        }
+        _paneLayout.EnsureOnSavedBeside(PaneKind.EditorSupport, PaneKind.Editor);
         if (FindLeaf(PaneKind.EditorSupport) is not null)
             return;
         if (FindLeaf(PaneKind.Editor) is not { } editorLeaf)

@@ -163,10 +163,8 @@ public partial class ShellWindow {
         SaveActiveWorkspaceSnapshot();
     }
     private void MarkLayoutDirty() {
-        if (_layoutDirty)
-            return;
-        _layoutDirty = true;
-        UpdateModeButtons();
+        if (_savedLayouts.MarkDirty())
+            UpdateModeButtons();
     }
     private void ToggleZoom() {
         if (_zoomedPane is not null) {

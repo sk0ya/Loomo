@@ -10,9 +10,7 @@ public partial class ShellWindow {
             return;
         BeginTrailLayoutChange();
         CaptureLayoutSizes();
-        _paneLayout.Move(source, target, zone, span);
-        if (_isSpanMaximized && _spanSavedRoot is { } savedRoot)
-            _spanSavedRoot = PaneLayoutTree.MoveInTree(savedRoot, source, target, zone, span);
+        _paneLayout.MoveEverywhere(source, target, zone, span);
         MarkLayoutDirty();
         RebuildPaneLayout();
         SaveActiveWorkspaceSnapshot();
@@ -29,9 +27,7 @@ public partial class ShellWindow {
             return;
         BeginTrailLayoutChange();
         CaptureLayoutSizes();
-        _root = PaneLayoutTree.Normalize(transform(_root));
-        if (_isSpanMaximized && _spanSavedRoot is { } savedRoot)
-            _spanSavedRoot = PaneLayoutTree.Normalize(transform(savedRoot));
+        _paneLayout.TransformEverywhere(transform);
         MarkLayoutDirty();
         RebuildPaneLayout();
         SaveActiveWorkspaceSnapshot();
@@ -42,9 +38,7 @@ public partial class ShellWindow {
         BeginTrailLayoutChange();
         CaptureLayoutSizes();
         _enabledSessions.Add(dragged);   // タイルに出る＝有効
-        _paneLayout.Place(dragged, target, center, zone, span);
-        if (_isSpanMaximized && _spanSavedRoot is { } savedRoot)
-            _spanSavedRoot = PaneLayoutCoordinator.Place(savedRoot, dragged, target, center, zone, span);
+        _paneLayout.PlaceEverywhere(dragged, target, center, zone, span);
         MarkLayoutDirty();
         RebuildPaneLayout();
         FocusPane(dragged);

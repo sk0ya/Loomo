@@ -284,7 +284,7 @@ public partial class ShellWindow {
             WorkspaceSessionCoordinator.CaptureStage(_wingWidth, _isWingCollapsed),
             CaptureDockSnapshot(), _focusedRegion?.Pane);
         WorkspaceSessionCoordinator.CaptureLayouts(
-            snapshot, _layouts, _scratchLayout, _activeLayoutIndex, _layoutDirty,
+            snapshot, _savedLayouts.Layouts, _savedLayouts.Scratch, _savedLayouts.ActiveIndex, _savedLayouts.IsDirty,
             _editorViews?.Capture());
         WorkspaceSessionCoordinator.CapturePaneLayout(
             snapshot, _isSpanMaximized, _spanSavedRoot, _root,
