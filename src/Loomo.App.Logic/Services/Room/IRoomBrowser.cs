@@ -12,6 +12,12 @@ internal interface IRoomBrowser
     /// <summary>ブラウザペインの新しいタブで開く。前に出ているページはそのまま（人が見ているページを置き換えない）。</summary>
     Task OpenInBackgroundTabAsync(string url);
 
+    /// <summary>いまのワークスペースのタブ（並び順）。</summary>
+    IReadOnlyList<BrowserTab> Tabs { get; }
+
+    /// <summary>そのタブを閉じる。</summary>
+    Task CloseAsync(Guid tabId);
+
     /// <summary>前に出ているタブ（無ければ null）。</summary>
     BrowserTab? ActiveTab { get; }
 

@@ -307,7 +307,7 @@ public partial class ShellWindow : Window {
         PreviewGotKeyboardFocus += OnWindowPreviewGotKeyboardFocus;
         Deactivated += OnWindowDeactivated;
         Away.Start();
-        InitializeTabShelf();
+        TabShelf.Start();
         InitializeWindowTitle();
         HttpRequests.Start();
         var startDir = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);

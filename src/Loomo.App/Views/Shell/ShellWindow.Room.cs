@@ -23,6 +23,13 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
     PaneSplitView? IRoomEditors.Views => _editorViews;
     void IRoomEditors.CloseView() => CloseEditorView();
     void IRoomEditors.Refresh(EditorTab tab) => UpdateEditorTab(tab);
+    EditorTab IRoomEditors.AddPending(EditorTabSnapshot snapshot) {
+        var tab = CreatePendingEditorTab(snapshot);
+        _editorTabs.Add(tab);
+        _vm.Tabs.AddEditorTab(tab.Id, snapshot.FilePath, false, false);
+        return tab;
+    }
+    void IRoomEditors.EnsurePaneFor(string? path) => EnsureEditorPaneForOpenedFile(path);
     void IRoomEditors.OpenUntitled(string text) => OpenTextInNewEditorTab(text);
     async Task IRoomEditors.OpenCopyAsync(string fileName, string content) {
         EnsurePaneVisibleOrSwapTopLeft(PaneKind.Editor);
@@ -99,6 +106,8 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
     }
     Microsoft.Web.WebView2.Core.CoreWebView2? IRoomBrowser.ActivePage => ActiveBrowserView.TryCore();
     BrowserTab? IRoomBrowser.ActiveTab => _activeBrowserTab;
+    IReadOnlyList<BrowserTab> IRoomBrowser.Tabs => _browserTabs;
+    Task IRoomBrowser.CloseAsync(Guid tabId) => CloseBrowserTabAsync(tabId);
 
     WorkspaceSnapshot? IRoomWorkspace.Active => _activeWorkspace;
     WorkspaceTransitionGate IRoomWorkspace.Transition => _workspaceTransition;
@@ -109,6 +118,7 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
         if (ReferenceEquals(_editorSupport.Source, tab))
             InvalidateEditorSupport();
     }
+    EditorTab? IRoomEditorSupport.Source => _editorSupport.Source;
     void IRoomEditorSupport.ShowFor(EditorTab tab) {
         if (!ReferenceEquals(_editorSupport.Source, tab) || !CanRenderEditorSupport())
             OpenEditorSupport(tab);

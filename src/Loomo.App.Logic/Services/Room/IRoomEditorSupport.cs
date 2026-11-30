@@ -6,6 +6,9 @@ internal interface IRoomEditorSupport
     /// <summary>そのタブの EditorSupport を出す（いま出ていなければ・描けない状態なら出し直す）。</summary>
     void ShowFor(EditorTab tab);
 
+    /// <summary>いま追従しているタブ（無ければ null）。</summary>
+    EditorTab? Source { get; }
+
     /// <summary>そのタブを追従元にしていれば描き直す（中身が変わった）。</summary>
     void Refresh(EditorTab tab);
 

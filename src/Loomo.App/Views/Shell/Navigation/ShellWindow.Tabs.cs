@@ -67,7 +67,7 @@ public partial class ShellWindow {
         _terminalViews?.Activate(id, focusView);
         profile?.Lap("terminal.views");
         tab.LastSeenUtc = DateTime.UtcNow;   // 閉じたときの戻り先（§24.44）
-        TouchTabMru(TabEntryKind.Terminal, id);   // Ctrl+Tab の並び（§24.65）
+        TabSwitcher.Touch(TabEntryKind.Terminal, id);   // Ctrl+Tab の並び（§24.65）
         _activeTerminalTab = tab;
         CurrentTerminalWorkspace.ActiveTabId = id;
         _terminal.Attach(tab.View);
@@ -85,7 +85,7 @@ public partial class ShellWindow {
     }
     private void SetActiveTerminalTab(TerminalTab tab) {
         tab.LastSeenUtc = DateTime.UtcNow;
-        TouchTabMru(TabEntryKind.Terminal, tab.Id);
+        TabSwitcher.Touch(TabEntryKind.Terminal, tab.Id);
         _activeTerminalTab = tab;
         CurrentTerminalWorkspace.ActiveTabId = tab.Id;
         _terminal.Attach(tab.View);
@@ -141,8 +141,8 @@ public partial class ShellWindow {
         _editorViews?.Activate(id, focusView);
         profile?.Lap("editor.views");
         tab.LastSeenUtc = DateTime.UtcNow;   // 見た（棚の判定・§24.29）
-        TouchTabMru(TabEntryKind.Editor, id);   // Ctrl+Tab の並び（§24.65）
-        ScheduleShelveOverflow();
+        TabSwitcher.Touch(TabEntryKind.Editor, id);   // Ctrl+Tab の並び（§24.65）
+        TabShelf.ScheduleShelveOverflow();
         _activeEditorTab = tab;
         CurrentEditorWorkspace.ActiveTabId = id;
         _editor.Attach(tab.Control);
@@ -159,7 +159,7 @@ public partial class ShellWindow {
     }
     private void SetActiveEditorTab(EditorTab tab) {
         tab.LastSeenUtc = DateTime.UtcNow;
-        TouchTabMru(TabEntryKind.Editor, tab.Id);
+        TabSwitcher.Touch(TabEntryKind.Editor, tab.Id);
         _activeEditorTab = tab;
         CurrentEditorWorkspace.ActiveTabId = tab.Id;
         _editor.Attach(tab.Control);
@@ -192,7 +192,7 @@ public partial class ShellWindow {
         SidebarFolderTree.FollowActiveFile(filePath);
         OnEditorOutlineFileChanged();   // Editor ペインのアウトラインを見ているファイルへ
         Locations.SeedEditorLocationHistory(tab);
-        ForgetShelvedFile(filePath);   // 棚にあるファイルを別の道から開き直した（§24.29）
+        TabShelf.ForgetShelvedFile(filePath);   // 棚にあるファイルを別の道から開き直した（§24.29）
     }
     private void CloseEditorTab(Guid id) {
         var index = _editorTabs.FindIndex(t => t.Id == id);

@@ -52,6 +52,12 @@ internal interface IRoomEditors
     /// <summary>焦点のある窓（分割）を閉じる。</summary>
     void CloseView();
 
+    /// <summary>まだ読み込んでいないタブ（開いたときに読む）を並びの最後に足す。前には出さない。</summary>
+    EditorTab AddPending(EditorTabSnapshot snapshot);
+
+    /// <summary>ファイルを開くときと同じく、エディタのペインを出す（そのファイルを出すペインの決まりに従う）。</summary>
+    void EnsurePaneFor(string? path);
+
     /// <summary>タブの見出し（名前・未保存・削除済み）を中身に合わせて描き直す。</summary>
     void Refresh(EditorTab tab);
 

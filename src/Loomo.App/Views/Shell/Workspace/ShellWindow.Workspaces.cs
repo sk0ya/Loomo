@@ -214,7 +214,7 @@ public partial class ShellWindow {
         profile?.Lap("stage");
         // 棚の期限切れはタブを戻し終えてから落とす。切替の途中（前のタブを外し、新しいタブをまだ戻していない間）に
         // 保存が走ると、空のタブ一覧を復元元のスナップショットへ書き込んでしまう（§24.29）。
-        PurgeExpiredShelf();
+        TabShelf.PurgeExpiredShelf();
         SaveActiveWorkspaceSnapshot();
         profile?.Lap("scheduleSave");
     }
