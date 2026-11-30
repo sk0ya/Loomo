@@ -149,7 +149,7 @@ public partial class ShellWindow {
             // そちらもグリフを捨てるので、ここで送り直す。
             WorkspaceSessionCoordinator.RestoreEditor(control, snapshot);
             // 取り消しの履歴（§24.96）。未保存の本文を戻したタブでも、閉じたときの本文に結び付いた履歴なら戻る。
-            RestoreUndoHistory(control);
+            UndoHistory.RestoreUndoHistory(control);
             // 逆コンパイルタブの読み取り専用とローカル履歴の起点も、こちらの経路で付け直す（§36）。
             // 未保存本文を復元したタブでも、起点はディスクの中身（RecordOpened はディスクを読む）。
             ApplyMetadataSourceReadOnly(control);
@@ -226,7 +226,7 @@ public partial class ShellWindow {
                 sk0ya.Loomo.CSharp.Editor.CSharpSemanticTokenService.GetAsync(
                     _solutionModel?.Current, path, source, ct, FindOpenCSharpEditorTexts()),
             HostHoverProvider = (path, source, line, character, ct) =>
-                RequestCSharpHoverFallbackAsync(path, source, line, character, ct),
+                HoverInfo.RequestCSharpHoverFallbackAsync(path, source, line, character, ct),
             HostDocumentHighlightProvider = (path, source, line, character, ct) =>
             {
                 if (!string.Equals(Path.GetExtension(path), ".cs", StringComparison.OrdinalIgnoreCase))
@@ -399,7 +399,7 @@ public partial class ShellWindow {
         if (!tab.IsRealized)
             _ = tab.Control;   // 実体化はここで済ませる（await の後に走らせない）
         var control = tab.Control;
-        var position = _editorPositions.GetAsync(path);   // 前回の位置は読み込みと並べて引く
+        var position = EditorPositions.Store.GetAsync(path);   // 前回の位置は読み込みと並べて引く
         var prepared = await Task.Run(() => PreparedFileLoad.Prepare(path));
         var lastPosition = await position;
         if (!_editorTabs.Contains(tab) || !tab.IsRealized || !ReferenceEquals(tab.Control, control))
@@ -407,19 +407,19 @@ public partial class ShellWindow {
         SaveUndoHistoryBeforeReplacing(control, path);
         control.LoadFile(path, prepared);
         AfterEditorFileLoaded(control);
-        RestoreEditorPosition(control, lastPosition);
+        EditorPositions.RestoreEditorPosition(control, lastPosition);
     }
     /// <summary>同じエディタへ別のファイルを読む（プレビューのタブの使い回しなど）前に、今のファイルの取り消しの履歴を書き出し（§24.96）、
     /// カーソル位置を覚える。</summary>
     private void SaveUndoHistoryBeforeReplacing(VimEditorControl control, string nextPath) {
         if (control.FilePath is { Length: > 0 } current && !string.Equals(current, nextPath, StringComparison.OrdinalIgnoreCase)) {
-            SaveUndoHistory(control);
-            RememberEditorPosition(control);
+            UndoHistory.SaveUndoHistory(control);
+            EditorPositions.RememberEditorPosition(control);
         }
     }
     private void AfterEditorFileLoaded(VimEditorControl control) {
         ApplyMetadataSourceReadOnly(control);
-        RestoreUndoHistory(control);
+        UndoHistory.RestoreUndoHistory(control);
         LocalHistory.Store.RecordOpened(control.FilePath);
         _appearance.ApplyUsingFoldingOnOpen(control);
         SyncEditorTestGlyphs(control);   // LoadFile はグリフを捨てるが BufferChanged を出さない

@@ -26,8 +26,8 @@ public partial class ShellWindow {
         AddCSharpPeekMenuItem(e.NavigateMenu, control);
         // ② コードを選ぶ・書き換える
         AddMenuGroup(e.Menu, menu => {
-            AddSemanticSelectionMenuItems(menu, control);
-            AddEmmetMenuItem(menu, control);
+            SemanticSelection.AddSemanticSelectionMenuItems(menu, control);
+            EmmetEditing.AddEmmetMenuItem(menu, control);
             AddRefactorMenuItems(menu, control);
             AddCSharpMenuItems(menu, control);
         });

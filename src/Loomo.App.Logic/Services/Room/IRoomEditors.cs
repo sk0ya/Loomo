@@ -12,6 +12,9 @@ internal interface IRoomEditors
     /// <summary>前に出ているタブ。</summary>
     EditorTab? ActiveTab { get; }
 
+    /// <summary>キーボードの焦点があるエディタ（分割ではフォーカス中の窓のタブ・切り離した窓のエディタも）。エディタに焦点が無ければ null。</summary>
+    VimEditorControl? FocusedControl { get; }
+
     /// <summary><paramref name="path"/> を開いているタブ（実体化はしない）。</summary>
     EditorTab? FindTab(string path);
 

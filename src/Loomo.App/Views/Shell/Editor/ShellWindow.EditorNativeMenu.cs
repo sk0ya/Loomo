@@ -31,5 +31,5 @@ public partial class ShellWindow
             menu,
             control is not null,
             () => BuildQuickFixMenuItem(control!),
-            () => BuildHoverInfoMenuItem(control!, anchor));
+            () => HoverInfo.BuildHoverInfoMenuItem(control!, anchor));
 }

@@ -51,7 +51,7 @@ public partial class ShellWindow {
         _testGlyphController.DebugTestAtCaret(ActiveTestEditor());
     }
     /// <summary>キャレット行のテスト（コマンドパレットの出し分け用。無ければ null＝項目を出さない）。
-    /// 対象エディタの決め方は意味的な選択（§24.9）と同じ <see cref="FocusedEditorControl"/> に揃える
+    /// 対象エディタの決め方は意味的な選択（§24.9）と同じ <see cref="SemanticSelection.FocusedEditorControl"/> に揃える
     /// ——分割・切り離しでも「いま打っているエディタ」に効かせるため。</summary>
     private VimEditorControl? ActiveTestEditor()
         => FocusedEditorControl() ?? (_activeEditorTab is { IsRealized: true } tab ? tab.Control : null);

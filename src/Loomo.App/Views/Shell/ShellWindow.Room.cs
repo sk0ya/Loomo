@@ -9,6 +9,7 @@ namespace sk0ya.Loomo.App.Views;
 public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomWindow, IRoomPalette, IRoomStatus, IRoomTerminals, IRoomPanes, IRoomBrowser, IRoomEditorSupport, IRoomWorkspace {
     IReadOnlyList<EditorTab> IRoomEditors.Tabs => _editorTabs;
     EditorTab? IRoomEditors.ActiveTab => _activeEditorTab;
+    VimEditorControl? IRoomEditors.FocusedControl => FocusedEditorControl();
     EditorTab? IRoomEditors.FindTab(string path) => FindEditorTabByPath(path);
     Task IRoomEditors.OpenFileAsync(string path) => OpenFileInNewEditorTabAsync(path);
     Task IRoomEditors.OpenAtAsync(string path, int line, int column, bool alignTop) => OpenPathInEditorAsync(path, line, column, alignTop);
@@ -122,6 +123,24 @@ public partial class ShellWindow : IRoomEditors, IRoomDiff, IRoomViewers, IRoomW
     void IRoomEditorSupport.ShowFor(EditorTab tab) {
         if (!ReferenceEquals(_editorSupport.Source, tab) || !CanRenderEditorSupport())
             OpenEditorSupport(tab);
+    }
+
+    /// <summary>フォーカス要素から対象のEditor controlを得る。分割ビューではフォーカス中のタブを優先する。</summary>
+    private VimEditorControl? FocusedEditorControl()
+    {
+        for (var node = Keyboard.FocusedElement as DependencyObject; node is not null; node = AnyParent(node))
+            if (node is VimEditorControl focused) return focused;
+
+        if (_focusedRegion is not { Pane: PaneKind.Editor }) return null;
+        if (_editorViews?.FocusedTabId is { } id
+            && _editorTabs.FirstOrDefault(t => t.Id == id) is { IsRealized: true } tab)
+            return tab.Control;
+        return _activeEditorTab is { IsRealized: true } active ? active.Control : null;
+
+        static DependencyObject? AnyParent(DependencyObject d)
+            => d is Visual or System.Windows.Media.Media3D.Visual3D
+                ? VisualTreeHelper.GetParent(d)
+                : LogicalTreeHelper.GetParent(d);
     }
 
     /// <summary><paramref name="path"/> を開いているタブ（実体化はしない）。</summary>

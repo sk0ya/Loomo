@@ -165,15 +165,15 @@ public partial class ShellWindow {
             Sc("claude.installHooks"), "claude.installHooks"));
         list.Add(new("Claude Code", "Claude Code のフックを外す", ClaudeHooks.Uninstall, Sc("claude.uninstallHooks"), "claude.uninstallHooks"));
         list.Add(new("Claude Code", "Claude 接続の状態（フック・窓口・登録・添える知らせ）", ClaudeStatus.Open, Sc("claude.status"), "claude.status"));
-        list.Add(new("Loomo", "定義を書き出す（Viewer・見どころ・言いつけ。許しは含めない）", ExportLoomoDefinitions, null, "definitions.export"));
-        list.Add(new("Loomo", "定義を取り込む（書き出したフォルダーから・許しは PC ごと）", ImportLoomoDefinitions, null, "definitions.import"));
+        list.Add(new("Loomo", "定義を書き出す（Viewer・見どころ・言いつけ。許しは含めない）", Definitions.ExportLoomoDefinitions, null, "definitions.export"));
+        list.Add(new("Loomo", "定義を取り込む（書き出したフォルダーから・許しは PC ごと）", Definitions.ImportLoomoDefinitions, null, "definitions.import"));
         list.Add(new("Claude Code", "Claude への指摘を書く（カーソルの行に宛てて、次の頼みごとに添える）", LoomoMcp.WriteReviewNote,
             Sc("claude.reviewNote"), "claude.reviewNote"));
         list.Add(new("エディタ", "この場所へのリンクをコピー（loomo://）", () => CopyLocationLink(),
             Sc("editor.copyLocationLink"), "editor.copyLocationLink"));
         list.Add(new("ペイン", "直前のペインへフォーカス（もう一度で元へ）", FocusPreviousPane,
             Sc("pane.focus.previous"), "pane.focus.previous"));
-        list.Add(new("文字コード", "文字コードを調べる（BOM・改行・見えない文字・文字化け）", InspectActiveFileEncoding,
+        list.Add(new("文字コード", "文字コードを調べる（BOM・改行・見えない文字・文字化け）", EncodingInspection.InspectActiveFileEncoding,
             Sc("editor.inspectEncoding"), "editor.inspectEncoding"));
         list.Add(new("タスク", "既定のビルドタスクを実行", Tasks.RunDefaultBuild,
             Sc("tasks.runDefaultBuild"), "tasks.runDefaultBuild"));
@@ -214,12 +214,12 @@ public partial class ShellWindow {
         }
         // 意味的な選択（§24.9）。キー・右クリックメニューと同じ実装へ入る（§31.2 原則6）。
         list.Add(new("エディタ", "現在のファイルを保存", SaveActiveEditor, Sc("editor.save"), "editor.save"));
-        list.Add(new("エディタ", "選択を意味的に広げる", ExpandSemanticSelection, Sc("editor.selection.expand"), "editor.selection.expand"));
-        list.Add(new("エディタ", "選択を1段戻す", ShrinkSemanticSelection, Sc("editor.selection.shrink"), "editor.selection.shrink"));
+        list.Add(new("エディタ", "選択を意味的に広げる", SemanticSelection.ExpandSemanticSelection, Sc("editor.selection.expand"), "editor.selection.expand"));
+        list.Add(new("エディタ", "選択を1段戻す", SemanticSelection.ShrinkSemanticSelection, Sc("editor.selection.shrink"), "editor.selection.shrink"));
         if (Emmet.SyntaxFor(_activeEditorTab?.PeekFilePath) is not null)
         {
-            list.Add(new("エディタ", "Emmet: 略記を展開", ExpandEmmetAbbreviation, Sc("editor.emmet.expand"), "editor.emmet.expand"));
-            list.Add(new("エディタ", "Emmet: 選択を略記で囲む…", WrapWithEmmetAbbreviation, Sc("editor.emmet.wrap"), "editor.emmet.wrap"));
+            list.Add(new("エディタ", "Emmet: 略記を展開", EmmetEditing.ExpandEmmetAbbreviation, Sc("editor.emmet.expand"), "editor.emmet.expand"));
+            list.Add(new("エディタ", "Emmet: 選択を略記で囲む…", EmmetEditing.WrapWithEmmetAbbreviation, Sc("editor.emmet.wrap"), "editor.emmet.wrap"));
         }
         if (ActiveCSharpEditor() is not null)
         {

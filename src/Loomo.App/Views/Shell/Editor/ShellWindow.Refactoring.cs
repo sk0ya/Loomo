@@ -115,27 +115,16 @@ public partial class ShellWindow
     }
 
     /// <summary>開いているタブが持つ最新テキスト（未保存を含む）。開いていなければ null。</summary>
-    private string? FindOpenEditorText(string path)
-        => _editorTabs.FirstOrDefault(tab =>
-                tab.IsRealized && EditorPathMatches(tab.Control, path))
-            ?.Control.Text;
+    private string? FindOpenEditorText(string path) => _tabs.OpenText(path);
 
     /// <summary>意味モデルを作るときに、開いているC#タブの未保存本文をすべて渡す。
     /// 対象ファイルだけを上書きすると、別ファイルの未保存method group／呼び出しを
     /// 古いディスク内容で安全確認してしまう。</summary>
-    private IReadOnlyDictionary<string, string> FindOpenCSharpEditorTexts()
-        => _editorTabs
-            .Where(tab => tab.IsRealized &&
-                string.Equals(Path.GetExtension(tab.Control.FilePath ?? ""), ".cs",
-                    StringComparison.OrdinalIgnoreCase) &&
-                tab.Control.FilePath is { Length: > 0 })
-            .GroupBy(tab => Path.GetFullPath(tab.Control.FilePath!), StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(group => group.Key, group => group.First().Control.Text,
-                StringComparer.OrdinalIgnoreCase);
+    private IReadOnlyDictionary<string, string> FindOpenCSharpEditorTexts() => _tabs.OpenCSharpTexts();
     /// <summary>コマンドの実効キー表記（利用者の割当を優先し、無ければカタログの既定、
     /// どちらも無ければ空文字＝キー表記の欄を出さない）。</summary>
     private string GestureFor(string commandId)
-        => DescribeBinding(commandId) is { Length: > 0 } effective
+        => _keybindings.Describe(commandId) is { Length: > 0 } effective
             ? effective
             : CSharpEditorMenu.GestureFor(commandId) ?? "";
 }

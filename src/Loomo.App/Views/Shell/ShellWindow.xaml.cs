@@ -122,7 +122,7 @@ public partial class ShellWindow : Window {
         // 保存前処理が入れる変更（整形・C# の整理）は人の編集ではないので、軌跡の「編集」に数えない。
         _editor.BeforeSaveAsync = async (control, targetPath) => {
             _trailEditCommit.BeginSavePreparation(control);
-            try { await PrepareEditorSaveAsync(control, targetPath); }
+            try { await SaveFormatting.PrepareEditorSaveAsync(control, targetPath); }
             finally { _trailEditCommit.EndSavePreparation(control); }
         };
         _browser = browser;
@@ -358,7 +358,7 @@ public partial class ShellWindow : Window {
             RevealSearchHit(h);
         };
         vm.SearchPanel.ClearHighlightRequested += (_, _) => _activeEditorTab?.Control.HighlightSearch("");
-        WireEditorFooterEncodingEntry();
+        EncodingInspection.WireEditorFooterEncodingEntry(EditorSharedStatusBar);
         vm.SearchPanel.PropertyChanged += (_, e) => {
             if (e.PropertyName == nameof(SearchPanelViewModel.CurrentSearchRootPath)
                 && vm.SearchPanel.CurrentSearchRootPath is { } searchRoot)

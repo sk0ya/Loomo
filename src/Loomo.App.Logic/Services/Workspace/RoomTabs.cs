@@ -66,6 +66,21 @@ internal sealed class RoomTabs
     public EditorTab? FindEditorByPath(string path)
         => Editors.FirstOrDefault(tab => tab.PeekFilePath is { Length: > 0 } open && FilePathRelations.AreEqual(open, path));
 
+    /// <summary>開いているタブが持つ最新の本文（未保存を含む）。開いていなければ null。</summary>
+    public string? OpenText(string path)
+        => Editors.FirstOrDefault(tab => tab.IsRealized && ViewportSplitPolicy.EditorPathMatches(tab.Control.FilePath, path))
+            ?.Control.Text;
+
+    /// <summary>意味モデルを作るときに、開いているC#タブの未保存本文をすべて渡す。対象ファイルだけを上書きすると、
+    /// 別ファイルの未保存method group／呼び出しを古いディスク内容で安全確認してしまう。</summary>
+    public IReadOnlyDictionary<string, string> OpenCSharpTexts()
+        => Editors
+            .Where(tab => tab.IsRealized &&
+                string.Equals(System.IO.Path.GetExtension(tab.Control.FilePath ?? ""), ".cs", StringComparison.OrdinalIgnoreCase) &&
+                tab.Control.FilePath is { Length: > 0 })
+            .GroupBy(tab => System.IO.Path.GetFullPath(tab.Control.FilePath!), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.First().Control.Text, StringComparer.OrdinalIgnoreCase);
+
     /// <summary>その種類のペインの N 番目のタブの ID（§24.47・ピン留めを先に数える）。無ければ null。</summary>
     public Guid? Numbered(PaneKind kind, int number) => kind switch
     {

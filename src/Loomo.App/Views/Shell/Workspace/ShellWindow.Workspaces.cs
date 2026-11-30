@@ -295,8 +295,8 @@ public partial class ShellWindow {
         SaveActiveWorkspaceSnapshot(immediate: true);
     }
     private void OnClosed(object? sender, EventArgs e) {
-        SaveAllUndoHistories();    // エディタを捨てる前に、取り消しの履歴を書き出して書き切る（§24.96）
-        RememberAllEditorPositions();   // カーソル位置も同じく
+        UndoHistory.SaveAllUndoHistories();    // エディタを捨てる前に、取り消しの履歴を書き出して書き切る（§24.96）
+        EditorPositions.RememberAllEditorPositions();   // カーソル位置も同じく
         _localHistoryFeature?.Store.Dispose();   // 積んである版を書き切る（§36）
         _loomoMcp?.Stop();
         _claudeIdeIntegration?.Dispose();        // lock ファイルを消す（残すと claude が死んだポートへ繋ぎに来る）
