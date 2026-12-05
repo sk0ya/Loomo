@@ -371,7 +371,16 @@ internal sealed class DiffSideEditorPresenter : IDisposable
         };
         editor.ContextMenuBuilding += (_, e) => ContextMenuBuilding?.Invoke(left, editor, e);
         editor.PreviewMouseDown += (_, _) => UserInteracted?.Invoke();
-        editor.PreviewMouseWheel += (_, _) => UserInteracted?.Invoke();
+        editor.PreviewMouseWheel += (_, e) =>
+        {
+            UserInteracted?.Invoke();
+            // 横のスクロールバーを出さないので、Shift+ホイールで横へ送る（1 目盛り 3 行の高さぶん）。
+            // 反対側は ViewportScrolled の写しで付いてくる。
+            if ((Keyboard.Modifiers & ModifierKeys.Shift) == 0 || editor.LineHeight <= 0) return;
+            var dx = -e.Delta / 120.0 * 3 * editor.LineHeight;
+            editor.ScrollToOffset(editor.VerticalOffset, Math.Max(0, editor.HorizontalOffset + dx));
+            e.Handled = true;
+        };
         editor.PreviewKeyDown += (_, _) => UserInteracted?.Invoke();
         return editor;
     }
@@ -380,7 +389,8 @@ internal sealed class DiffSideEditorPresenter : IDisposable
     /// 部屋の見た目を当てたうえで、差分に要る形へ固める。折り返すと1行が複数の表示行になって左右の高さが
     /// ずれるので折り返さない。畳むのも同じ理由で行の揃いを崩すので、行番号の右の折りたたみ印の列も要らない。
     /// ミニマップ・パンくず・インレイヒント・ゴースト補完は差分では幅と行を取るだけ。
-    /// 縦スクロールは左右で連動するので、スクロールバーは右の1本で足りる（左は外して本文に回す）。
+    /// スクロールバーは左右とも外す：縦の位置と変更の印は左端の見取り図の帯が受け持つ（押す・引きずる・ホイール）。
+    /// Editor の scrollbar は縦横いっしょに消えるので横のバーも無くなる——長い行は「行の詳細」と Shift+ホイールで読む。
     /// ステータスバーは Vim のモードとコマンド行のためのもので、Vim を使わないなら仮想文書の名前と
     /// 文字コードしか出ない——左右で共有する1本ごと畳む。
     /// </summary>
@@ -393,7 +403,7 @@ internal sealed class DiffSideEditorPresenter : IDisposable
         editor.ExecuteCommand("set nobreadcrumb");
         editor.ExecuteCommand("set noinlayhints");
         editor.ExecuteCommand("set noinlinesuggest");
-        editor.ExecuteCommand(left ? "set noscrollbar" : "set scrollbar");
+        editor.ExecuteCommand("set noscrollbar");
         _statusBar.Visibility = editor.VimEnabled ? Visibility.Visible : Visibility.Collapsed;
     }
 
