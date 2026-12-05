@@ -1,4 +1,5 @@
 using System.IO;
+using System.Windows.Threading;
 
 namespace sk0ya.Loomo.App.Services;
 
@@ -121,13 +122,144 @@ internal sealed class ClaudeInputSender(PaneActivityTracker paneActivity, IRoomT
             _ = HandTextAsync(request.DocumentName ?? "handoff.md", text, ToastService.Warning);
             return;
         }
-        if (ClaudeTab() is not { } tab)
+        // その差分を見せた会話（Diff のファイル一覧から）に Claude が居ればそこへ、居なければいつもの宛先へ。
+        var tab = request.TargetTabId is { } preferred && TargetFor(preferred) is { } target
+            ? terminals.Tabs.FirstOrDefault(t => t.Id == target.TabId)
+            : null;
+        if ((tab ?? ClaudeTab()) is not { } destination)
         {
             ToastService.Warning("Claude Code が動いているターミナルがありません。ターミナルで claude を起動してください。");
             return;
         }
-        Send(tab, ClaudeHandoffInput.Compose(request, tab.View.WorkingDirectory));
+        Send(destination, ClaudeHandoffInput.Compose(request, destination.View.WorkingDirectory));
     }
+
+    // ── 頼みごとを送る（§24.114） ─────────────────────────────────
+
+    /// <summary>渡し先の Claude Code（<see cref="ClaudeHandoff.TargetFor"/> の中身）。<paramref name="preferredTab"/> があればそのタブに
+    /// Claude が居るときだけそれ（別の Claude へ黙って回さない）。無ければ前に出ているタブ（Claude なら）か最後に動いた Claude。</summary>
+    public ClaudeHandoffTarget? TargetFor(Guid? preferredTab)
+    {
+        var tabId = preferredTab ?? paneActivity.AgentTabFor(terminals.ActiveTab?.Id);
+        if (tabId is not { } id || AgentOf(id) is not { } agent || terminals.Tabs.FirstOrDefault(t => t.Id == id) is not { } tab)
+            return null;
+        var name = tab.CustomName is { Length: > 0 } custom ? custom
+            : agent.Title is { Length: > 0 } title ? title
+            : "";
+        return new ClaudeHandoffTarget(id, name);
+    }
+
+    private ClaudeAgentTab? AgentOf(Guid tabId) => paneActivity.AgentTabs().FirstOrDefault(t => t.TabId == tabId);
+
+    /// <summary>承認を求めてから、まだ答えの出ていないタブ。タイトルの印は承認待ちでも ✳（入力待ちと同じ）なので、フックで覚える。
+    /// 頼みごとをこの間に打つと、承認の選択肢に文字と Enter が入ってしまう。</summary>
+    private readonly HashSet<Guid> _awaitingApproval = new();
+    private readonly List<ClaudeInstruction> _pending = new();
+    /// <summary>タブごとの最後に送った時刻。送った直後はタイトルの印が作業中に変わるまでの間があるので、続けて送らない。</summary>
+    private readonly Dictionary<Guid, DateTime> _lastSent = new();
+    private DispatcherTimer? _pendingTimer;
+
+    /// <summary>そのタブの Claude が承認を求めた（Notification フック）。</summary>
+    public void OnPermissionRequested(Guid tabId) => _awaitingApproval.Add(tabId);
+
+    /// <summary>承認待ちが解けた合図（次の頼みごと・ターンの終わり・しばらく入力を待っている知らせ）。</summary>
+    public void OnApprovalSettled(Guid tabId) => _awaitingApproval.Remove(tabId);
+
+    /// <summary>頼みごとを受ける（<see cref="ClaudeHandoff.Instructed"/>）。入力を待っていればすぐ送り、作業中・承認待ちなら
+    /// 待ってから送る。フックが入っていないと承認待ちが分からないので送らない（承認の選択肢を選んでしまわないように）。</summary>
+    public void OnInstructed(ClaudeInstruction instruction)
+    {
+        var target = instruction.Target;
+        if (paneActivity.AgentSessionOf(target.TabId) is null)
+        {
+            ToastService.Warning("この Claude Code が承認待ちかどうかが分からないので送れません。"
+                + "コマンドパレットの「Claude Code のフックを設定」をしてから、claude を起動し直してください。");
+            return;
+        }
+        _pending.Add(instruction);
+        DeliverPending();
+        if (!_pending.Contains(instruction))
+            return;
+        ToastService.Info($"{Describe(target)}は{(IsAwaitingApproval(target.TabId) ? "承認を待っている" : "作業中")}ので、入力を待つ状態になったら送ります");
+        if (_pendingTimer is null)
+        {
+            _pendingTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+            _pendingTimer.Tick += (_, _) => DeliverPending();
+        }
+        _pendingTimer.Start();
+    }
+
+    private static string Describe(ClaudeHandoffTarget target)
+        => target.Name.Length > 0 ? $"Claude Code（{target.Name}）" : "Claude Code ";
+
+    private bool IsAwaitingApproval(Guid tabId)
+        => _awaitingApproval.Contains(tabId) || AgentOf(tabId)?.State == ClaudeAgentState.NeedsApproval;
+
+    /// <summary>待っている頼みごとのうち、宛先が入力を待っているものを送る。Claude が居なくなったものは捨てる（頼みごとはクリップボードへ）。</summary>
+    private void DeliverPending()
+    {
+        foreach (var instruction in _pending.ToList())
+        {
+            var tabId = instruction.Target.TabId;
+            if (AgentOf(tabId) is not { } agent)
+            {
+                _pending.Remove(instruction);
+                ClipboardText.Set(instruction.Request.Note ?? "");
+                ToastService.Warning($"{Describe(instruction.Target)}が居なくなったので送れませんでした。頼みごとはクリップボードに写しました。");
+                continue;
+            }
+            if (agent.State == ClaudeAgentState.Working)
+            {
+                _awaitingApproval.Remove(tabId);   // 承認に答えて作業へ戻った
+                continue;
+            }
+            if (IsAwaitingApproval(tabId)
+                || (_lastSent.TryGetValue(tabId, out var sent) && DateTime.UtcNow - sent < TimeSpan.FromSeconds(3))
+                || terminals.Tabs.FirstOrDefault(t => t.Id == tabId) is not { } tab)   // 別のワークスペースのタブ：戻ってきたら送る
+                continue;
+            _pending.Remove(instruction);
+            _lastSent[tabId] = DateTime.UtcNow;
+            _ = SubmitAsync(tab, instruction);
+        }
+        if (_pending.Count == 0)
+            _pendingTimer?.Stop();
+    }
+
+    /// <summary>入力欄へ打ち、少し置いて Enter を押す。フォーカスは動かさない（人は差分を読み続けられる）。</summary>
+    private async Task SubmitAsync(TerminalTab tab, ClaudeInstruction instruction)
+    {
+        var request = instruction.Request;
+        string? document = null;
+        if (request.DocumentText is { } text)
+        {
+            document = Path.Combine(ClaudeHandoffFiles.Folder,
+                $"{Path.GetFileNameWithoutExtension(request.DocumentName ?? "diff-selection")}-{DateTime.Now:HHmmss}-{Guid.NewGuid().ToString("N")[..8]}.md");
+            try
+            {
+                Directory.CreateDirectory(ClaudeHandoffFiles.Folder);
+                await File.WriteAllTextAsync(document, text);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                ClipboardText.Set(request.Note ?? "");
+                ToastService.Warning($"選んだ行を書き出せなかったので送れませんでした（{ex.Message}）。頼みごとはクリップボードに写しました。");
+                return;
+            }
+        }
+        if (!tab.View.SendTerminalInput(ClaudeHandoffInput.ComposeInstruction(request, document, tab.View.WorkingDirectory)))
+        {
+            ClipboardText.Set(request.Note ?? "");
+            ToastService.Warning($"{Describe(instruction.Target)}へ送れませんでした。頼みごとはクリップボードに写しました。");
+            return;
+        }
+        await Task.Delay(SubmitDelay);
+        if (terminals.Tabs.Any(t => t.Id == tab.Id))
+            tab.View.SendTerminalInput("\r");
+        ToastService.Info($"{Describe(instruction.Target)}へ送りました");
+    }
+
+    /// <summary>打ってから Enter までの間。続けて届くと Claude Code は貼り付けと見なし、Enter が改行になる。</summary>
+    private static readonly TimeSpan SubmitDelay = TimeSpan.FromMilliseconds(250);
 
     private void SendReference(TerminalTab tab, string path, int? start, int? end)
         => Send(tab, ClaudeCodeReference.Format(path, tab.View.WorkingDirectory, start, end));

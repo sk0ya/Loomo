@@ -241,6 +241,17 @@ internal sealed class PaneActivityTracker
     public string? RunningAgentSessionOf(Guid tabId)
         => _terminals.TryGetValue(tabId, out var state) && state.Agent is not null ? state.SessionId : null;
 
+    /// <summary>そのセッションの Claude Code が<b>いま</b>動いているタブ（<see cref="RunningAgentSessionOf"/> の逆引き）。無ければ null。</summary>
+    public Guid? TabOfRunningSession(string sessionId)
+    {
+        foreach (var (id, state) in _terminals)
+        {
+            if (state.Agent is not null && string.Equals(state.SessionId, sessionId, StringComparison.OrdinalIgnoreCase))
+                return id;
+        }
+        return null;
+    }
+
     public bool ForgetTerminal(Guid tabId) => _terminals.Remove(tabId);
 
     /// <summary>コマンドが進捗を知らせてきた（OSC 9;4・§24.35）。表示が変わるなら true

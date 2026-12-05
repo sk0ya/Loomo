@@ -36,6 +36,9 @@ internal sealed class ClaudeHooksFeature(
     /// <summary>そのタブの Claude が承認を求めている。</summary>
     public event Action<Guid>? PermissionRequested;
 
+    /// <summary>そのタブの Claude がしばらく入力を待っている（Notification の <c>idle_prompt</c>）。承認待ちではない。</summary>
+    public event Action<Guid>? IdlePrompted;
+
     public void Start()
     {
         try
@@ -75,6 +78,9 @@ internal sealed class ClaudeHooksFeature(
                 PermissionRequested?.Invoke(tabId);
                 if (!window.IsActive)
                     window.FlashUntilForeground();
+                break;
+            case "Notification" when (string?)hookEvent["notification_type"] == "idle_prompt":
+                IdlePrompted?.Invoke(tabId);
                 break;
         }
     }

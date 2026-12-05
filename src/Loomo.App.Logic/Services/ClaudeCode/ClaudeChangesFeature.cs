@@ -136,18 +136,20 @@ internal sealed class ClaudeChangesFeature(
 
     /// <summary>札の「差分」（人が押したので、Diff を前に出してよい）。</summary>
     public void ShowPlace(ClaudeChangesPlace place, IReadOnlyList<ClaudeChangesPlace> all) {
+        // 札もパレットも前に出ているタブの会話のもの：そのタブが「Claude Code に頼む」の宛先になる。
+        var claudeTab = terminals.ActiveTab?.Id;
         if (place.Scope is { Missing: false } scope) {
-            diff.Show(ClaudeWorkTarget(scope, all.Select(p => p.Scope).OfType<ClaudeWorkScope>()));
+            diff.Show(ClaudeWorkTarget(scope, all.Select(p => p.Scope).OfType<ClaudeWorkScope>()) with { ClaudeTabId = claudeTab });
             return;
         }
         if (place.OutsideGitFiles.Count > 0 && terminals.ActiveTab is { } tab && _transcripts.TryGetValue(tab.Id, out var transcript))
-            _ = ShowOutsideGitWritesAsync(transcript, place.OutsideGitFiles, takeFocus: true);
+            _ = ShowOutsideGitWritesAsync(transcript, place.OutsideGitFiles, takeFocus: true, tab.Id);
     }
 
     /// <summary>git の外に書いたファイルを、会話の前と後で見せる（頼みごとの差分と同じ組み方・§43.6 A3）。
     /// 前はファイルごとに<b>そのファイルを最初に触った頼みごと</b>の前（ファイル履歴はその頼みごとに結ばれている）、
     /// 後は会話の書き込みを全部当て直したもの。</summary>
-    private async Task<int> ShowOutsideGitWritesAsync(string transcript, IReadOnlyList<string> files, bool takeFocus) {
+    private async Task<int> ShowOutsideGitWritesAsync(string transcript, IReadOnlyList<string> files, bool takeFocus, Guid claudeTab) {
         var wanted = files.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var comparisons = await Task.Run(() => {
             var sessionId = Path.GetFileNameWithoutExtension(transcript);
@@ -166,7 +168,7 @@ internal sealed class ClaudeChangesFeature(
             ToastService.Info("git の外に書いたファイルの前と後を、記録から組めませんでした");
             return 0;
         }
-        diff.Show(new DiffOpenTarget.Request(comparisons, "git 管理外の書き込み"), takeFocus);
+        diff.Show(new DiffOpenTarget.Request(comparisons, "git 管理外の書き込み") { ClaudeTabId = claudeTab }, takeFocus);
         return comparisons.Count;
     }
 
@@ -287,8 +289,10 @@ internal sealed class ClaudeChangesFeature(
                     ? $"Shown in the diff pane: {files}your {scope.SessionCommits.Count} commit(s) in this conversation plus uncommitted changes, in {scope.RepositoryRoot}."
                     : $"Shown in the diff pane: {files}uncommitted changes in {scope.RepositoryRoot} (no commits from this conversation there).") + others, null);
         });
-        if (resolved.Target is not { } target)
+        if (resolved.Target is not { } resolvedTarget)
             return new LoomoRoomResult(false, resolved.Message);
+        // 呼んだ Claude のタブを宛先に持たせる（人がこの差分から「Claude Code に頼む」と、この会話へ届く）。
+        var target = resolvedTarget with { ClaudeTabId = caller?.Tab };
         await panes.KeepFocusAsync(() => {
             diff.Show(target, takeFocus: false);
             return Task.FromResult(true);

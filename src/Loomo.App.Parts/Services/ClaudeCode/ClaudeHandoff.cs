@@ -11,11 +11,23 @@ public sealed record ClaudeHandoffLocation(string FilePath, int? StartLine0 = nu
 /// <see cref="DocumentText"/> があれば、それを一時ファイルに書いてその <c>@参照</c> を渡す（長いものが頼みごとを埋めないように）。
 /// どちらも入力するだけで、送信はしない（§24.3.1）。
 /// </summary>
+/// <param name="TargetTabId">渡し先にしたい Claude Code のタブ（その差分を見せた会話など）。そこに Claude が居なければ、いつもの宛先。</param>
 public sealed record ClaudeHandoffRequest(
     IReadOnlyList<ClaudeHandoffLocation> Locations,
     string? Note = null,
     string? DocumentName = null,
-    string? DocumentText = null);
+    string? DocumentText = null,
+    System.Guid? TargetTabId = null);
+
+/// <summary>渡し先の Claude Code（ターミナルのタブと、人に見せる名前）。</summary>
+public sealed record ClaudeHandoffTarget(System.Guid TabId, string Name);
+
+/// <summary>
+/// 人が Loomo で書いた頼みごとを、決まったタブの Claude Code へ<b>送る</b>（§24.114）。場所（<see cref="ClaudeHandoffRequest.Locations"/>・
+/// 抜き出し）と頼みごと（<see cref="ClaudeHandoffRequest.Note"/>）を入力欄へ入れて Enter まで押す。Claude が作業中・承認待ちなら、
+/// 入力を待つ状態になってから送る。
+/// </summary>
+public sealed record ClaudeInstruction(ClaudeHandoffTarget Target, ClaudeHandoffRequest Request);
 
 /// <summary>
 /// 問題・失敗したテスト・Git の変更・Diff の一覧から Claude Code へ渡す口（§24.112）。右クリックの項目は XAML にあり、
@@ -51,5 +63,24 @@ public sealed class ClaudeHandoff : INotifyPropertyChanged
         if (request.Locations.Count == 0 && request.DocumentText is null)
             return;
         Requested?.Invoke(request);
+    }
+
+    private System.Func<System.Guid?, ClaudeHandoffTarget?>? _resolveTarget;
+
+    /// <summary>宛先の決め方を渡す（部屋が起動時に 1 回）。</summary>
+    public void UseTargetResolver(System.Func<System.Guid?, ClaudeHandoffTarget?> resolve) => _resolveTarget = resolve;
+
+    /// <summary>渡し先の Claude Code。<paramref name="preferredTab"/> を渡したら、そのタブに Claude が居るときだけそれ（居なければ null）。
+    /// 渡さなければ、前に出ているタブ（Claude なら）か最後に動いた Claude。</summary>
+    public ClaudeHandoffTarget? TargetFor(System.Guid? preferredTab) => _resolveTarget?.Invoke(preferredTab);
+
+    /// <summary>頼みごとを送ってほしい（部屋が受ける）。</summary>
+    public event System.Action<ClaudeInstruction>? Instructed;
+
+    public void Instruct(ClaudeInstruction instruction)
+    {
+        if (string.IsNullOrWhiteSpace(instruction.Request.Note))
+            return;
+        Instructed?.Invoke(instruction);
     }
 }

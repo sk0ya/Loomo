@@ -8,7 +8,8 @@ public partial class ShellWindow {
 
     private ClaudeProvenanceFeature Provenance => _claudeProvenanceFeature ??= new ClaudeProvenanceFeature(
         _workspace, this, this, this, this, this,
-        (path, line, tabId) => _terminalSupport.ShowRecordAsync(path, line, tabId), ClaudeHooks.ResumeSession);
+        (path, line, tabId) => _terminalSupport.ShowRecordAsync(path, line, tabId), ClaudeHooks.ResumeSession,
+        _paneActivity.TabOfRunningSession);
 
     /// <summary>行を書いた頼みごとの索引（エディタの blame・動きの記録・MCP も引く）。</summary>
     private sk0ya.Loomo.Services.ClaudeCode.ClaudeProvenanceIndex ClaudeProvenance => Provenance.Index;

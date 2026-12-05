@@ -16,7 +16,14 @@ public partial class ShellWindow {
         ClaudeHooks.PromptSubmitted += ClaudeChanges.OnPromptSubmitted;
         ClaudeHooks.PermissionRequested += tabId => {
             PaneActivity.AgentNeedsApproval(tabId);
+            ClaudeInput.OnPermissionRequested(tabId);
         };
+        // 承認待ちが解けた合図：頼みごと（§24.114）を待たせていたら送れるようになる。
+        ClaudeHooks.PromptSubmitted += (tabId, _) => ClaudeInput.OnApprovalSettled(tabId);
+        ClaudeHooks.Stopped += (tabId, _) => ClaudeInput.OnApprovalSettled(tabId);
+        ClaudeHooks.IdlePrompted += ClaudeInput.OnApprovalSettled;
+        Services.ClaudeHandoff.Instance.UseTargetResolver(ClaudeInput.TargetFor);
+        Services.ClaudeHandoff.Instance.Instructed += ClaudeInput.OnInstructed;
         ClaudeHooks.Start();
     }
 }

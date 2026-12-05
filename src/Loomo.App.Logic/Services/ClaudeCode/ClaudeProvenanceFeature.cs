@@ -11,9 +11,10 @@ namespace sk0ya.Loomo.App.Services;
 /// </summary>
 /// <param name="showRecord">ターミナルサポートに記録を留めてそのターンを開く（記録のパス・プロンプトの行・前に出ているタブ）。</param>
 /// <param name="resumeSession">新しいタブで <c>claude --resume</c>（<see cref="ClaudeHooksFeature.ResumeSession"/>）。</param>
+/// <param name="tabOfSession">そのセッションの Claude Code がいま動いているタブ（頼みごとの差分から「Claude Code に頼む」の宛先）。</param>
 internal sealed class ClaudeProvenanceFeature(
     IWorkspaceService workspace, IRoomEditors editors, IRoomDiff diff, IRoomPalette palette, IRoomPanes panes, IRoomTerminals terminals,
-    Func<string, int, Guid?, Task> showRecord, Action<string> resumeSession)
+    Func<string, int, Guid?, Task> showRecord, Action<string> resumeSession, Func<string, Guid?> tabOfSession)
 {
     private ClaudeProvenanceIndex? _index;
     private ProvenanceUsageLog? _usage;
@@ -150,7 +151,7 @@ internal sealed class ClaudeProvenanceFeature(
         var comparisons = await Task.Run(() => ClaudeRequestComparisons.Build(
             ClaudeRequestDiffBuilder.Build(writes), origin, workspace.ToDisplayPath));
         if (comparisons.Count > 0)
-            diff.Show(new DiffOpenTarget.Request(comparisons, origin.PromptHead), takeFocus);
+            diff.Show(new DiffOpenTarget.Request(comparisons, origin.PromptHead) { ClaudeTabId = tabOfSession(origin.SessionId) }, takeFocus);
         return comparisons.Count;
     }
 

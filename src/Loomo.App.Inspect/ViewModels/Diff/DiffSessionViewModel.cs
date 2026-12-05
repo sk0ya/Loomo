@@ -490,6 +490,9 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
     /// <summary>最後に開いた要求（窓のタブ名をいま見ているものに合わせる——コミット一覧で場所を移ると変わる）。</summary>
     [ObservableProperty] private DiffOpenTarget? _lastTarget;
 
+    /// <summary>いま見ている差分を見せた Claude Code のタブ（「Claude Code に頼む」の宛先）。Claude と関わりが無ければ null。</summary>
+    public Guid? ClaudeTabId => LastTarget?.ClaudeTabId;
+
     /// <summary>
     /// 表示要求（<see cref="DiffOpenTarget"/>）を、この VM の対応する表示へ振り分ける唯一の入口。
     /// ペインの VM と切り離しウィンドウの VM が<b>同じ要求を同じように</b>開けることが要点——

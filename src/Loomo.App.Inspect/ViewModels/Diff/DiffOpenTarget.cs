@@ -39,6 +39,10 @@ public abstract record DiffOpenTarget
     /// <summary>この差分の出どころのファイル（タブのアイコンに使う。無ければ空）。</summary>
     public virtual string IconPath => "";
 
+    /// <summary>この差分を見せた Claude Code が居るターミナルのタブ（札・パレット・<c>show_diff</c> から開いたとき）。
+    /// 本文の右クリック「Claude Code に頼む」の宛先になる。Claude と関わりの無い差分では null。</summary>
+    public Guid? ClaudeTabId { get; init; }
+
     /// <summary>Git のコミット範囲（1コミットなら <paramref name="FromHash"/> は null）。</summary>
     public sealed record CommitRange(string? FromHash, string ToHash, string Label) : DiffOpenTarget
     {

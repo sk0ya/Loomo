@@ -335,6 +335,11 @@ public partial class DiffSessionView : UserControl, IDisposable
         var row = _sideEditors.RowAtCaret(editor);
         var selected = e.SelectedText;
         e.Menu.Items.Add(new Separator());
+        if (ClaudeItemForSide(vm, left, editor) is { } claude)
+        {
+            e.Menu.Items.Add(claude);
+            e.Menu.Items.Add(new Separator());
+        }
         AddSideLineActions(vm, editor, e.Menu);
         e.Menu.Items.Add(NewMenuItem("この行をエディタで開く", "右クリックした行に対応するファイルの行をエディタで開く",
             () => vm.RequestOpenRowInEditor(row)));
@@ -583,7 +588,8 @@ public partial class DiffSessionView : UserControl, IDisposable
     private void OnHandFileToClaude(object sender, RoutedEventArgs e)
     {
         if (ContextItem(sender) is { CanHandToClaude: true } item)
-            Services.ClaudeHandoff.Instance.Request(new Services.ClaudeHandoffRequest([new Services.ClaudeHandoffLocation(item.FullPath)]));
+            Services.ClaudeHandoff.Instance.Request(new Services.ClaudeHandoffRequest([new Services.ClaudeHandoffLocation(item.FullPath)],
+                TargetTabId: Vm?.ClaudeTabId));   // この差分を見せた会話へ
     }
 
     private void OnToggleViewed(object sender, RoutedEventArgs e)
@@ -671,6 +677,7 @@ public partial class DiffSessionView : UserControl, IDisposable
         if (sender is not ContextMenu menu) return;
         foreach (var stale in menu.Items.OfType<FrameworkElement>().Where(i => Equals(i.Tag, LineActionTag)).ToList())
             menu.Items.Remove(stale);
+        AddUnifiedClaudeItem(menu);
         if (Vm is not { } current || (!current.CanStageLines && !current.CanRevertCommitLines)) return;
         var vm = current;
 
@@ -712,6 +719,75 @@ public partial class DiffSessionView : UserControl, IDisposable
     }
 
     private const string LineActionTag = "diff-line-action";
+
+    // ===== 選んだ行を Claude Code に頼む（§24.114） =====
+
+    /// <summary>この差分を見せた Claude Code（無ければ前に出ている Claude）。その会話の Claude がもう居なければ null（項目を出さない）。</summary>
+    private Services.ClaudeHandoffTarget? ClaudeTarget(DiffSessionViewModel vm)
+        => Services.ClaudeHandoff.Instance.TargetFor(vm.ClaudeTabId);
+
+    private static string ClaudeName(Services.ClaudeHandoffTarget target)
+        => target.Name.Length > 0 ? $"Claude Code（{target.Name}）" : "Claude Code";
+
+    /// <summary>左右並びのエディタの「Claude Code に頼む…」。右がいまのファイル（編集できる・保存していない編集が無い）なら行の場所、
+    /// それ以外は選んだ行の抜き出しを渡す。</summary>
+    private MenuItem? ClaudeItemForSide(DiffSessionViewModel vm, bool left, VimEditorControl editor)
+    {
+        if (ClaudeTarget(vm) is not { } target || vm.SelectedFile?.FullPath is not { Length: > 0 } path)
+            return null;
+        Services.DiffClaudeSelection? selection;
+        if (!left && !editor.IsReadOnly && !_sideEditors.HasUnsavedEdits)
+        {
+            var (start, end) = editor.HasSelection && editor.SelectionAsLspRange() is { } range
+                ? Services.ClaudeCodeReference.LinesOfSelection(range.Start.Line, range.End.Line, range.End.Character)
+                : (editor.Caret.Line, editor.Caret.Line);
+            selection = Services.DiffClaudeSelection.ForCurrentFile(path, start, end);
+        }
+        else
+        {
+            var (fromRow, toRow, _) = _sideEditors.SelectedRows(editor);
+            selection = Services.DiffClaudeSelection.FromSideRows(path, DiffTitle(vm, path), vm.SideRows, fromRow, toRow, left);
+        }
+        return selection is null ? null : ClaudeMenuItem(target, selection);
+    }
+
+    /// <summary>統合表示の「Claude Code に頼む…」：選んだ行（無ければキャレットの行）の抜き出しを渡す。</summary>
+    private void AddUnifiedClaudeItem(ContextMenu menu)
+    {
+        if (Vm is not { } vm || ClaudeTarget(vm) is not { } target)
+            return;
+        var rows = DiffRowLineMapper.SelectedRowIndices(UnifiedBox.Document, UnifiedBox.Selection).ToList();
+        var first = rows.Where(i => i >= 0 && i < vm.DiffRows.Count).DefaultIfEmpty(-1).Min();
+        // 通しで読む（§24.50）ときは行ごとにファイルが違う：最初の行のファイルにする。
+        var path = first >= 0 && vm.DiffRows[first].Owner is { FullPath.Length: > 0 } owner ? owner.FullPath : vm.SelectedFile?.FullPath;
+        if (path is not { Length: > 0 }
+            || Services.DiffClaudeSelection.FromUnifiedRows(path, DiffTitle(vm, path), vm.DiffRows, rows) is not { } selection)
+            return;
+        var item = ClaudeMenuItem(target, selection);
+        item.Tag = LineActionTag;
+        menu.Items.Add(new Separator { Tag = LineActionTag });
+        menu.Items.Add(item);
+    }
+
+    private static string DiffTitle(DiffSessionViewModel vm, string path) => vm.LastTarget?.TitleFor(path) ?? "";
+
+    private MenuItem ClaudeMenuItem(Services.ClaudeHandoffTarget target, Services.DiffClaudeSelection selection)
+    {
+        var name = ClaudeName(target);
+        var item = new MenuItem
+        {
+            Header = $"{name}に頼む…",
+            ToolTip = $"選んだ行（{selection.Place}）について頼みごとを書き、{name}へ送る",
+        };
+        item.Click += (_, _) =>
+        {
+            if (ClaudeInstructionDialog.Ask(Window.GetWindow(this), name, selection.Place) is not { Length: > 0 } note)
+                return;
+            Services.ClaudeHandoff.Instance.Instruct(new Services.ClaudeInstruction(target,
+                new Services.ClaudeHandoffRequest(selection.Locations, note, "diff-selection.md", selection.Excerpt)));
+        };
+        return item;
+    }
 
     private static async Task RevertCommitUnifiedAsync(DiffSessionViewModel vm, IReadOnlySet<int> rows)
     {

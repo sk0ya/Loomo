@@ -256,7 +256,7 @@ public sealed partial class DiffSessionViewModel
             ScopeChoices.Add(new DiffScopeChoice(
                 place.PlaceName.Length > 0 ? place.PlaceName : place.Label, place.RepositoryRoot,
                 string.Equals(place.RepositoryRoot, target.RepositoryRoot, StringComparison.OrdinalIgnoreCase),
-                place with { Places = target.Places }));
+                place with { Places = target.Places, ClaudeTabId = target.ClaudeTabId }));   // 場所を移っても宛先の Claude は同じ会話
         }
         OnPropertyChanged(nameof(HasScopeChoices));
         ApplyWholeScope();

@@ -1,0 +1,87 @@
+using System.Windows;
+using System.Windows.Input;
+
+namespace sk0ya.Loomo.App.Views;
+
+/// <summary>
+/// 「Claude Code に頼む」（§24.114）の入力欄。宛先（どの Claude Code か）と場所（選んだ行）を見せ、頼みごとを書いてもらう。
+/// Enter で送る・Shift+Enter で改行・Esc でやめる（Claude Code の入力欄と同じ手）。送るのは呼んだ側。
+/// </summary>
+public partial class ClaudeInstructionDialog : Window
+{
+    private ClaudeInstructionDialog()
+    {
+        InitializeComponent();
+    }
+
+    /// <summary>開いて頼みごとを返す（前後の空白は除く）。やめたら null。</summary>
+    public static string? Ask(Window? owner, string target, string place)
+    {
+        var dialog = new ClaudeInstructionDialog { Owner = owner };
+        dialog.TargetText.Text = target;
+        dialog.PlaceText.Text = place;
+        dialog.Loaded += (_, _) => dialog.InstructionBox.Focus();
+        return dialog.ShowDialog() == true ? dialog.InstructionBox.Text.Trim() : null;
+    }
+
+    /// <summary>ハーネスで撮るための窓（開かない）。</summary>
+    public static ClaudeInstructionDialog CreateForPreview(string target, string place)
+    {
+        var dialog = new ClaudeInstructionDialog();
+        dialog.SetHeaderForPreview(target, place);
+        return dialog;
+    }
+
+    /// <summary>宛先と場所を書き換える（ハーネスで長い名前を撮る）。</summary>
+    public void SetHeaderForPreview(string target, string place)
+    {
+        TargetText.Text = target;
+        PlaceText.Text = place;
+    }
+
+    /// <summary>窓の中身を外して返す（ハーネスで別の枠に載せて撮る）。</summary>
+    public FrameworkElement DetachContentForPreview()
+    {
+        var content = (FrameworkElement)Content;
+        Content = null;
+        return content;
+    }
+
+    /// <summary>頼みごとの欄（ハーネスが文字を入れる）。</summary>
+    public System.Windows.Controls.TextBox InstructionInput => InstructionBox;
+
+    /// <summary>送る（ハーネスが空で送ったときの知らせを撮る。ShowDialog していない窓では DialogResult を書かない）。</summary>
+    public void TrySendForPreview()
+    {
+        if (string.IsNullOrWhiteSpace(InstructionBox.Text))
+            ShowEmptyError();
+    }
+
+    private void OnInstructionKeyDown(object sender, KeyEventArgs e)
+    {
+        // 変換中の Enter は IME が持つ（e.Key は ImeProcessed になる）。確定済みの Enter だけ送る。
+        if (e.Key != Key.Enter)
+            return;
+        if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0)
+            return;   // Shift+Enter は改行（AcceptsReturn に任せる）
+        e.Handled = true;
+        OnSend(sender, e);
+    }
+
+    private void OnSend(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(InstructionBox.Text))
+        {
+            ShowEmptyError();
+            InstructionBox.Focus();
+            return;
+        }
+        DialogResult = true;
+    }
+
+    private void ShowEmptyError()
+    {
+        HintText.Text = "頼みごとを書いてください。Enter で送る・Shift+Enter で改行・Esc でやめる";
+        HintText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "Error");
+    }
+}
