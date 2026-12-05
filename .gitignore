@@ -76,6 +76,7 @@ Desktop.ini
 !.claude/skills/
 .claude/skills/*
 !.claude/skills/ui-usability/
+!.claude/skills/publish-stable/
 
 # ビルド時に取得・生成する同梱 Web アセット（Loomo.App.csproj の DownloadMermaid / BundleMarp ターゲット参照）
 src/Loomo.App/Assets/Web/mermaid.min.js
