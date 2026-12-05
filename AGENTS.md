@@ -30,6 +30,8 @@ dotnet test tests/Loomo.Tests --no-build --filter "Category!=Slow"           # e
   the run to 7 min. A test that reads back a store written by a `*Deferred` path must call that store's `Flush()` first.
   A test that `Show()`s a real window joins `WpfViewTests` (shared dispatcher) or `WpfWindowCollection` (own STA
   thread). Windows on parallel STA threads can crash the test host (`UCEERR_RENDERTHREADFAILURE`).
+  Show it with `ShowOffscreen()`; `TestWindowCloak` hides every window the test host creates (dialogs and popups too)
+  — set `LOOMO_TEST_WINDOWS_VISIBLE=1` to watch them.
 - Mark tests that take seconds (real MSBuild/Roslyn/node, waiting out a timeout) `[Trait("Category", "Slow")]`.
 
 - TFM: each `*.csproj` is the source of truth (App/Tests use `-windows`). The exe is always

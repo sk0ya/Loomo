@@ -41,7 +41,11 @@ public sealed class GitCredentialDialogTests
             };
             timer.Start();
 
-            var answer = GitCredentialDialog.Show(null, new GitAskPass.Request(prompt, Context: "git push origin main"), kind, null, cancel.Token);
+            // 持ち主を画面の外に置く：入力欄は持ち主の真ん中（CenterOwner）に出るので、テストの間に画面へ出ない。
+            var owner = new Window { Width = 400, Height = 300 }.ShowOffscreen();
+            GitCredentialAnswer? answer;
+            try { answer = GitCredentialDialog.Show(owner, new GitAskPass.Request(prompt, Context: "git push origin main"), kind, null, cancel.Token); }
+            finally { owner.Close(); }
 
             Assert.Null(answer);
             Assert.NotNull(seen);

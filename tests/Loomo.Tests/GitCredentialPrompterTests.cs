@@ -24,7 +24,12 @@ public sealed class GitCredentialPrompterTests
     [Fact]
     public async Task exeの問いが入力欄に出て_打った答えがexeから出てくる()
     {
-        using var server = new GitAskPassServer(new GitCredentialPrompter(GitCredentialDialog.Show), Path.Combine(AppContext.BaseDirectory, GitAskPass.ExecutableName));
+        // 持ち主を画面の外に置く：入力欄は持ち主の真ん中（CenterOwner）に出るので、テストの間に画面へ出ない。
+        Window? owner = null;
+        _host.Run(() => owner = new Window { Width = 400, Height = 300 }.ShowOffscreen());
+        using var server = new GitAskPassServer(
+            new GitCredentialPrompter((request, kind, remember, cancel) => GitCredentialDialog.Show(owner, request, kind, remember, cancel)),
+            Path.Combine(AppContext.BaseDirectory, GitAskPass.ExecutableName));
         var info = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, GitAskPass.ExecutableName))
         {
             UseShellExecute = false,
