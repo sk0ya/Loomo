@@ -37,6 +37,20 @@ internal static class StartupArguments
     /// 素の位置引数だと .html はエディタで開くファイルと区別できない。</summary>
     public const string BrowserOption = "--browser";
 
+    /// <summary>新しい版への乗り換え（<c>handoff</c>）で前の Loomo に起こされた：その PID が終わるまで待ってから立ち上がる。
+    /// 前の Loomo が常駐ホストのシェルを掴んだままだと、同じシェルは先勝ち（§34.5）なので繋ぎ直せない。</summary>
+    public const string HandoffFromOption = "--handoff-from";
+
+    /// <summary><c>--handoff-from &lt;pid&gt;</c> の PID。無ければ null。</summary>
+    public static int? TryGetHandoffFrom(IReadOnlyList<string> args)
+    {
+        for (var i = 0; i + 1 < args.Count; i++)
+            if (string.Equals(args[i], HandoffFromOption, StringComparison.OrdinalIgnoreCase)
+                && int.TryParse(args[i + 1], out var processId) && processId > 0)
+                return processId;
+        return null;
+    }
+
     /// <summary>
     /// <c>--workspace &lt;folder&gt;</c> と、互換性のための単独フォルダー引数を受け付ける。
     /// 存在しないパスやファイル引数は起動ワークスペースにしない。
@@ -67,6 +81,11 @@ internal static class StartupArguments
             {
                 if (i + 1 < args.Count && TryFullPath(args[++i]) is { } candidate && Directory.Exists(candidate))
                     folder ??= candidate;
+                continue;
+            }
+            if (string.Equals(arg, HandoffFromOption, StringComparison.OrdinalIgnoreCase))
+            {
+                i++;   // PID は開くものではない
                 continue;
             }
             if (string.Equals(arg, BrowserOption, StringComparison.OrdinalIgnoreCase))

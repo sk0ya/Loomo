@@ -13,12 +13,20 @@ public partial class App : Application
 {
     private ServiceProvider? _services;
     private InstanceRelayServer? _relay;
+    /// <summary>新しい版へ乗り換えるために閉じている（ターミナルのシェルを常駐ホストに残す）。</summary>
+    private bool _handoff;
+    /// <summary>乗り換えで閉じたあとに起こす新しい版の実行ファイル。</summary>
+    private string? _handoffTo;
 
     protected override void OnStartup(StartupEventArgs e)
     {
         // データのフォルダーの指定（LOOMO_DATA_DIR）を読んで、子のプロセスへは渡さない（LoomoDataPaths.Capture）。
         LoomoDataPaths.Capture();
         StartupProfiler.Mark("OnStartup 開始");
+
+        // 乗り換えで前の Loomo に起こされた：前の Loomo が常駐ホストのシェルを放すまで待つ（同じシェルは先勝ち・§34.5）。
+        if (StartupArguments.TryGetHandoffFrom(e.Args) is { } previous)
+            WaitForPreviousLoomo(previous);
 
         // 既定のアプリとして起こされた（ファイル・URL・フォルダーが渡された）なら、まず起動中の部屋へ渡す。
         // 全部渡せたらこのプロセスは何も開かずに終わる——部屋を増やさない（ExternalOpenRouting）。
@@ -100,6 +108,21 @@ public partial class App : Application
         shell.AttachExternalOpen(_relay, startupRequest);
         shell.AttachFileMoveParticipant(_services.GetRequiredService<LspFileMoveParticipant>());
         StartupProfiler.Mark("ShellWindow 解決完了");
+        // 新しい版への乗り換え（普段使いの安定版の入れ替え）：ふつうに閉じるがホストへ「終わる」とは言わない。
+        // シェルは落ちたときと同じく常駐ホストに残り、次に起きた版が同じタブ ID で繋ぎ直す——ターミナルの
+        // 中で動いている Claude Code もそのまま続く（§34.6）。
+        var shellClosed = false;
+        shell.Closed += (_, _) => shellClosed = true;
+        _relay.HandoffRequested += executable => Dispatcher.BeginInvoke(() =>
+        {
+            if (shellClosed)
+                return;
+            _handoff = true;
+            _handoffTo = executable;
+            shell.Close();   // Closed は Close の中で同期に飛ぶ
+            if (!shellClosed)
+                (_handoff, _handoffTo) = (false, null);   // 閉じられなかった。次のふつうの終了ではシェルを片づける
+        });
         shell.ContentRendered += (_, _) => StartupProfiler.Mark("ContentRendered（初フレーム）");
         // 裏での取得（§24.92）は初フレームの後から。起動の重い時間に git を足さない。
         shell.ContentRendered += (_, _) => _services.GetRequiredService<GitAutoFetchScheduler>().Start();
@@ -195,11 +218,58 @@ public partial class App : Application
         sk0ya.Loomo.App.Services.SignInDialogRaiser.Stop();
         // 端末の常駐ホスト（§34.6）：最後の Loomo が正常に終わるならシェルを残さない。落ちたときはここを通らないので、
         // シェルは生き残って次の起動で戻る。
-        try { _services?.GetService<sk0ya.Loomo.Services.Terminal.PtyHostClient>()?.Leave(); } catch { }
+        // 新しい版への乗り換えのときは伝えない（シェルを次の版へ渡す）。
+        if (!_handoff)
+            try { _services?.GetService<sk0ya.Loomo.Services.Terminal.PtyHostClient>()?.Leave(); } catch { }
         // 文書の本文検索の一時キャッシュは、最後の Loomo が終わるときに捨てる（ほかが動いていれば残す）。
         try { sk0ya.Loomo.Services.Search.DocumentTextCache.CleanupIfLastInstance(); } catch { }
+        if (_handoffTo is { } next)
+            StartHandoffTarget(next);
         _relay?.Dispose();
         _services?.Dispose();
         base.OnExit(e);
+    }
+
+    /// <summary>乗り換えで閉じた：新しい版を起こす（<c>--handoff-from</c> でこのプロセスの終わりを待たせる）。
+    /// 起こすのはこのプロセス——頼んできたターミナルの中から起こすと、新しい版がそのタブと一緒に終わるため。</summary>
+    private static void StartHandoffTarget(string executable)
+    {
+        try
+        {
+            var start = new System.Diagnostics.ProcessStartInfo(executable)
+            {
+                UseShellExecute = false,
+                WorkingDirectory = System.IO.Path.GetDirectoryName(executable)!,
+            };
+            start.ArgumentList.Add(StartupArguments.HandoffFromOption);
+            start.ArgumentList.Add(Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            // 同じデータのまま乗り換える。データの置き場所の指定は起動時にこのプロセスの環境から消してあるので
+            // （LoomoDataPaths.Capture）、明示して渡さないと開発版の乗り換えが普段使いのデータで立ち上がる。
+            if (LoomoDataPaths.IsOverridden)
+                start.Environment[LoomoDataPaths.DataDirectoryVariable] = LoomoDataPaths.Roaming;
+            System.Diagnostics.Process.Start(start)?.Dispose();
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or System.IO.IOException)
+        {
+            // 起こせなかった。シェルはホストに残っているので、人がスタートメニューから開けば繋ぎ直す。
+            System.Diagnostics.Trace.WriteLine($"新しい版を起こせませんでした: {ex.Message}");
+        }
+    }
+
+    /// <summary>前の Loomo が終わるまで待つ（長くても 30 秒。それを過ぎたら待たずに立ち上がる）。</summary>
+    private static void WaitForPreviousLoomo(int processId)
+    {
+        try
+        {
+            using var previous = System.Diagnostics.Process.GetProcessById(processId);
+            using var self = System.Diagnostics.Process.GetCurrentProcess();
+            // 前の Loomo がもう終わって PID が別のプロセスに使い回されていたら、待つ相手ではない。
+            if (string.Equals(previous.ProcessName, self.ProcessName, StringComparison.OrdinalIgnoreCase))
+                previous.WaitForExit(TimeSpan.FromSeconds(30));
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            // もう居ない。
+        }
     }
 }

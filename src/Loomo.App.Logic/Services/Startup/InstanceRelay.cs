@@ -27,7 +27,8 @@ internal static class InstanceRelay
         string? Folder = null,
         string[]? Files = null,
         string[]? Urls = null,
-        Location[]? Locations = null);
+        Location[]? Locations = null,
+        string? Executable = null);
 
     /// <summary>行付きの場所（<c>loomo://</c>・§24.59）。古い受け手は知らない項目として読み飛ばす。</summary>
     internal sealed record Location(string File, int Line, int Column, string? Folder = null, string? Commit = null);
@@ -174,6 +175,7 @@ internal sealed class InstanceRelayServer : IDisposable
                 "probe" => new InstanceRelay.Reply(true, _folders,
                     new DateTime(Interlocked.Read(ref _lastActiveTicks), DateTimeKind.Utc)),
                 "open" => Accept(message),
+                "handoff" => Handoff(message.Executable),
                 _ => new InstanceRelay.Reply(false),
             };
             await InstanceRelay.WriteLineAsync(pipe,
@@ -202,6 +204,26 @@ internal sealed class InstanceRelayServer : IDisposable
         handler?.Invoke(request);
         return new InstanceRelay.Reply(true);
     }
+
+    /// <summary>
+    /// 新しい版へ乗り換えるので、ターミナルのシェルを残したまま閉じてほしい（普段使いの安定版の入れ替え・
+    /// tools/dev/Restart-LoomoStable.ps1）。閉じたあと、渡された新しい版を起こすのは閉じる側——頼んできたのが
+    /// ターミナルの中のスクリプトだと、そこから起こした Loomo はそのタブと一緒に終わる（シェルの kill-on-close のジョブに入る）。
+    /// 受け手はパイプのスレッドから呼ばれる。受け手がまだ居ない・新しい版が Loomo の実行ファイルでなければ断る。
+    /// </summary>
+    public event Action<string>? HandoffRequested;
+
+    private InstanceRelay.Reply Handoff(string? executable)
+    {
+        if (HandoffRequested is not { } handoff || !IsLoomoExecutable(executable))
+            return new InstanceRelay.Reply(false);
+        handoff(executable!);
+        return new InstanceRelay.Reply(true);
+    }
+
+    internal static bool IsLoomoExecutable(string? path)
+        => !string.IsNullOrWhiteSpace(path) && Path.IsPathFullyQualified(path) && File.Exists(path)
+           && string.Equals(Path.GetFileName(path), "sk0ya.Loomo.App.exe", StringComparison.OrdinalIgnoreCase);
 
     public void Dispose() => _cts.Cancel();
 }
