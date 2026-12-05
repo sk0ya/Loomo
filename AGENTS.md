@@ -40,7 +40,7 @@ dotnet test tests/Loomo.Tests --no-build --filter "Category!=Slow"           # e
   natives for every platform land in the output. Don't remove it.
 - If a running Loomo locks `bin/Debug` and breaks the build, stop that `sk0ya.Loomo.App.exe` (only the one running
   from `bin/Debug`, never the stable build) and rebuild.
-- Daily-use Loomo runs from `%LOCALAPPDATA%\Loomo\stable\<stamp>\` (made by `tools/dev/Publish-LoomoStable.ps1`),
+- Daily-use Loomo runs from `%LOCALAPPDATA%\Loomo\stable\app\` — a fixed path; the new build waits in `stable\next\` and is copied in on handoff (`StableInstall`; made by `tools/dev/Publish-LoomoStable.ps1`),
   so it never locks `bin/Debug`. After a milestone (committed, tests green) refresh it with the project skill
   `publish-stable` without being asked. Try the dev build with `tools/dev/Start-LoomoDev.ps1`: separate data via
   `LOOMO_DATA_DIR` (`%APPDATA%\Loomo-dev`). Data paths go through `LoomoDataPaths` (Core) — never hard-code

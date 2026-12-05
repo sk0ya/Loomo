@@ -28,6 +28,13 @@ public partial class App : Application
         if (StartupArguments.TryGetHandoffFrom(e.Args) is { } previous)
             WaitForPreviousLoomo(previous);
 
+        // 普段使いの安定版の置き場（stable\next）から起きた：前の版が閉じたので固定のフォルダーへ写し、そこから起こし直す。
+        if (StableInstall.TryInstallAndRelaunch(e.Args))
+        {
+            Shutdown();
+            return;
+        }
+
         // 既定のアプリとして起こされた（ファイル・URL・フォルダーが渡された）なら、まず起動中の部屋へ渡す。
         // 全部渡せたらこのプロセスは何も開かずに終わる——部屋を増やさない（ExternalOpenRouting）。
         // 何も渡されていない普通の起動は問い合わせすらしない（起動を遅くしない）。

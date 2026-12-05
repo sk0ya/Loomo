@@ -1,23 +1,20 @@
 <#
 .SYNOPSIS
-  普段使いの Loomo（安定版）を作る：Release でビルドし、出力を %LOCALAPPDATA%\Loomo\stable\<日時>\ へ写して、
-  スタートメニューの「Loomo」をそこへ向ける。
+  普段使いの Loomo（安定版）を作る：Release でビルドし、出力を置き場 %LOCALAPPDATA%\Loomo\stable\next\ へ写す。
+  スタートメニューの「Loomo」はいつも %LOCALAPPDATA%\Loomo\stable\app\ を指す。
 
 .DESCRIPTION
   開発中のビルド（bin\Debug）とは別のフォルダーから動かすので、普段使いの Loomo を開いたままでもビルド・テストが
-  ロックで落ちない。動いている安定版のフォルダーには触らず、毎回新しいフォルダーへ写す（古いものは -Keep 個だけ残す）。
+  ロックで落ちない。動いている版は stable\app をロックしているので、新しい版はいったん置き場に置く。置き場には
+  写し先を書いた目印（install-to.txt）を入れておき、乗り換え（Restart-LoomoStable.ps1）で前の版が閉じたあと、
+  置き場から起きた Loomo が stable\app へ写してそこから起こし直す（StableInstall）。だからパスは毎回同じ。
   データ（%APPDATA%\Loomo）はいつもの場所をそのまま使う。
 
 .EXAMPLE
   pwsh tools/dev/Publish-LoomoStable.ps1
-  pwsh tools/dev/Publish-LoomoStable.ps1 -Launch
 #>
 [CmdletBinding()]
 param(
-    # 写したあと、新しい安定版を起こす（動いている安定版は閉じない——自分で閉じてから開き直す）。
-    [switch]$Launch,
-    # 残す版の数（今回の分を含む）。使用中で消せないフォルダーは残る。
-    [int]$Keep = 3,
     # スタートメニューのショートカットを作らない。
     [switch]$NoShortcut
 )
@@ -38,35 +35,37 @@ if (-not (Test-Path (Join-Path $output $exeName))) { throw "$output に $exeName
 $commit = (git -C $repo rev-parse --short HEAD 2>$null)
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $name = if ($commit) { "$stamp-$commit" } else { $stamp }
-$target = Join-Path $stableRoot $name
-New-Item -ItemType Directory -Force $target | Out-Null
+$next = Join-Path $stableRoot 'next'
+$app = Join-Path $stableRoot 'app'
 
-Write-Host "写しています: $target" -ForegroundColor Cyan
+if (Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($exeName)) -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -and $_.Path.StartsWith($next, [StringComparison]::OrdinalIgnoreCase) }) {
+    throw "置き場（$next）から Loomo が動いています（前の入れ替えで stable\app へ写せなかった）。その Loomo を閉じてからやり直してください。"
+}
+
+Write-Host "置き場へ写しています: $next" -ForegroundColor Cyan
 # サブフォルダー（ptyhost\x64\OpenConsole.exe・mcpbridge・netfxdbg・runtimes…）ごと写す。
-robocopy $output $target /E /NFL /NDL /NJH /NJS /NP /XF *.pdb | Out-Null
+robocopy $output $next /MIR /NFL /NDL /NJH /NJS /NP /XF *.pdb | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "写せませんでした（robocopy 終了コード $LASTEXITCODE）。" }
-Set-Content -Path (Join-Path $stableRoot 'current.txt') -Value $target -Encoding utf8
+Set-Content -Path (Join-Path $next 'version.txt') -Value $name -Encoding utf8
+Set-Content -Path (Join-Path $next 'install-to.txt') -Value $app -Encoding utf8
 
 if (-not $NoShortcut) {
     $programs = [Environment]::GetFolderPath('Programs')
     $link = Join-Path $programs 'Loomo.lnk'
     $shell = New-Object -ComObject WScript.Shell
     $shortcut = $shell.CreateShortcut($link)
-    $shortcut.TargetPath = Join-Path $target $exeName
-    $shortcut.WorkingDirectory = $target
-    $shortcut.Description = "Loomo（安定版 $name）"
+    $shortcut.TargetPath = Join-Path $app $exeName
+    $shortcut.WorkingDirectory = $app
+    $shortcut.Description = 'Loomo（安定版）'
     $shortcut.Save()
-    Write-Host "スタートメニューの「Loomo」を更新しました: $link"
 }
 
-# 古い版を片づける（動いている版はロックされていて消えないので、そのまま残る）。
-Get-ChildItem $stableRoot -Directory | Sort-Object Name -Descending | Select-Object -Skip $Keep | ForEach-Object {
+# 日時入りのフォルダーに置いていたころの版を片づける（動いている版はロックされていて消えないので、そのまま残る）。
+Get-ChildItem $stableRoot -Directory | Where-Object { $_.Name -match '^\d{8}-\d{6}' } | ForEach-Object {
     try { Remove-Item $_.FullName -Recurse -Force -ErrorAction Stop; Write-Host "古い版を消しました: $($_.Name)" }
     catch { Write-Host "使用中なので残しました: $($_.Name)" -ForegroundColor DarkYellow }
 }
+Remove-Item (Join-Path $stableRoot 'current.txt') -ErrorAction SilentlyContinue
 
-Write-Host "安定版を用意しました: $target" -ForegroundColor Green
-if ($Launch) {
-    $env:LOOMO_DATA_DIR = $null   # 開発版のデータを指したまま起こさない
-    Start-Process -FilePath (Join-Path $target $exeName) -WorkingDirectory $target
-}
+Write-Host "新しい版（$name）を置き場に用意しました。Restart-LoomoStable.ps1 で $app へ入れ替えます。" -ForegroundColor Green

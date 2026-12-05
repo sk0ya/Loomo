@@ -19,7 +19,8 @@
 #>
 [CmdletBinding()]
 param(
-    # 起こす版のフォルダー。省略すると stable\current.txt の版。
+    # 起こす版のフォルダー。省略すると置き場（stable\next）に新しい版があればそれ、無ければ stable\app。
+    # 置き場から起きた Loomo は stable\app へ写して、そこから起こし直す（StableInstall）。
     [string]$Target,
     # 前の版が閉じて新しい版が立ち上がるのを待つ秒数。
     [int]$TimeoutSeconds = 90
@@ -29,7 +30,11 @@ $ErrorActionPreference = 'Stop'
 $stableRoot = Join-Path $env:LOCALAPPDATA 'Loomo\stable'
 $exeName = 'sk0ya.Loomo.App.exe'
 $processName = [IO.Path]::GetFileNameWithoutExtension($exeName)
-if (-not $Target) { $Target = (Get-Content (Join-Path $stableRoot 'current.txt') -Raw).Trim() }
+$app = Join-Path $stableRoot 'app'
+if (-not $Target) {
+    $next = Join-Path $stableRoot 'next'
+    $Target = if (Test-Path (Join-Path $next 'install-to.txt')) { $next } else { $app }
+}
 $exe = Join-Path $Target $exeName
 if (-not (Test-Path $exe)) { throw "新しい版がありません: $exe" }
 
@@ -80,14 +85,14 @@ if (-not $old.WaitForExit($TimeoutSeconds * 1000)) {
     exit 3
 }
 
-$deadline = (Get-Date).AddSeconds(20)
+$deadline = (Get-Date).AddSeconds(60)   # 置き場からは stable\app へ写してから立ち上がる
 while ((Get-Date) -lt $deadline) {
-    $new = Get-StableLoomo | Where-Object { $_.Path.StartsWith($Target, [StringComparison]::OrdinalIgnoreCase) }
+    $new = Get-StableLoomo | Where-Object { $_.Path.StartsWith($app, [StringComparison]::OrdinalIgnoreCase) }
     if ($new) {
-        Write-Host "新しい版が立ち上がりました: PID $($new[0].Id)（$(Split-Path $Target -Leaf)）" -ForegroundColor Green
+        Write-Host "新しい版が立ち上がりました: PID $($new[0].Id)（$((Get-Content (Join-Path $app 'version.txt') -ErrorAction SilentlyContinue) -join '')）" -ForegroundColor Green
         exit 0
     }
     Start-Sleep -Milliseconds 250
 }
-Write-Host "新しい版が立ち上がりません。シェルはホストに残っているので、スタートメニューの「Loomo」から開けば繋ぎ直します。" -ForegroundColor Yellow
+Write-Host "stable\app から新しい版が立ち上がりません（写せなかったときは置き場の版のまま動いています）。シェルはホストに残っているので、スタートメニューの「Loomo」から開けば繋ぎ直します。" -ForegroundColor Yellow
 exit 4
