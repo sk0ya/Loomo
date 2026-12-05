@@ -180,10 +180,21 @@
            Text="Loomo.CSharpの実行時出力ディレクトリを解決できません。" />
   </Target>
 
+  <!-- Scripting は Features.dll の参照として参照解決が Loomo.CSharp の出力から拾い、コピーに載せる。下の Exclude と同じ理由で外す。 -->
+  <Target Name="DropUnusedRoslynCopyLocal" AfterTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <ReferenceCopyLocalPaths Remove="@(ReferenceCopyLocalPaths)"
+                               Condition="$([System.String]::Copy('%(Filename)').StartsWith('Microsoft.CodeAnalysis.Scripting'))" />
+    </ItemGroup>
+  </Target>
+
   <Target Name="CopyCSharpCompletionProvider" AfterTargets="Build">
     <ItemGroup>
       <!-- CSharp DLLのRoslyn実装はcompile referenceにせず、実行時依存だけを同梱する。 -->
-      <CSharpRuntimeAssemblies Include="$(CSharpRuntimeDirectory)Microsoft.CodeAnalysis*.dll" />
+      <!-- AnalyzerUtilities と Scripting は Features の推移依存だが、Loomo の使う道（補完・リネーム・整形・StyleCop の修正）は
+           読み込まない（2026-12-06、C# まわりのテスト 521 件を両者抜きで確認）。Elfie は MEF の組み立てで読まれるので要る。 -->
+      <CSharpRuntimeAssemblies Include="$(CSharpRuntimeDirectory)Microsoft.CodeAnalysis*.dll"
+                               Exclude="$(CSharpRuntimeDirectory)Microsoft.CodeAnalysis.AnalyzerUtilities.dll;$(CSharpRuntimeDirectory)Microsoft.CodeAnalysis.Scripting.dll" />
       <CSharpRuntimeAssemblies Include="$(CSharpRuntimeDirectory)System.Composition*.dll"
                                Condition="Exists('$(CSharpRuntimeDirectory)System.Composition*.dll')" />
       <CSharpRuntimeAssemblies Include="$(CSharpRuntimeDirectory)Microsoft.DiaSymReader.dll"

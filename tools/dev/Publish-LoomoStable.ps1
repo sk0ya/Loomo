@@ -27,6 +27,9 @@ $exeName = 'sk0ya.Loomo.App.exe'
 
 # MSBuild の常駐ノードがパイプを握って固まるのを避ける（AGENTS.md 参照のメモ）。
 $env:MSBUILDDISABLENODEREUSE = '1'
+# 出力フォルダーは空から作る。ビルドは古いファイルを消さないので、外した依存（2026-12-06 の Microsoft.Windows.SDK.NET.dll 等）が
+# 残って下の /MIR で安定版にまで運ばれる。
+if (Test-Path $output) { Remove-Item $output -Recurse -Force }
 Write-Host "Release でビルドしています…" -ForegroundColor Cyan
 dotnet build (Join-Path $repo 'src\Loomo.App\Loomo.App.csproj') -c Release -nologo -v:minimal
 if ($LASTEXITCODE -ne 0) { throw "ビルドに失敗しました（終了コード $LASTEXITCODE）。" }
