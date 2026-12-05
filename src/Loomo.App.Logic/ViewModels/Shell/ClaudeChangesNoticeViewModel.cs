@@ -55,8 +55,9 @@ public sealed partial class ClaudeChangesNoticeViewModel : ObservableObject
             Dismiss(tab);
             return;
         }
-        // 見出しは 1 行だけ。説明の 2 行目は置かない（2026-12-05 の指示）——数は場所ごとの行と同じ「N ファイル・コミット M」の形で見出しに入れる。
-        string message;
+        // 見出しは場所が 1 つの札だけ（1 行・説明の行は置かない）。数は場所ごとの行と同じ「N ファイル・コミット M」の形。
+        // 2 つ以上・見せられない 1 か所・git 管理外は見出しを置かず、場所ごとの行だけ（2026-12-05 の指示）。
+        var message = "";
         if (IsSinglePlace(rows) && rows[0].Scope is { } only)
         {
             var files = fileCounts.TryGetValue(only.RepositoryRoot, out var n) ? n : 0;
@@ -64,10 +65,6 @@ public sealed partial class ClaudeChangesNoticeViewModel : ObservableObject
             message = files > 0 ? $"Claude が {files} ファイルを変更しました{commits}（{rows[0].Name}）"
                 : $"Claude が変更しました{commits}（{rows[0].Name}）";
         }
-        else if (rows.Count == 1 && !rows[0].CanShow)
-            message = "Claude が変更しました";   // 場所の名前と見られない理由は下の行に出る
-        else
-            message = $"Claude が {rows.Count} か所で変更しました";
         _byTab[tab] = new Notice(message, rows);
         Refresh();
     }
