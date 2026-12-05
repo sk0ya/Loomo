@@ -414,7 +414,7 @@ public class EditorSupportTests
                     WindowStyle = WindowStyle.None
                 };
 
-                window.Show();
+                window.ShowOffscreen();
                 WpfLayoutTestHost.PumpDispatcher();
                 support.PrepareAsync(imagePath, "", CancellationToken.None)
                        .GetAwaiter().GetResult()

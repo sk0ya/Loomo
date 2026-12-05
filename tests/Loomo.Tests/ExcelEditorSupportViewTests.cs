@@ -36,7 +36,7 @@ public class ExcelEditorSupportViewTests
                 var window = new Window { Width = 480, Height = 320, Content = view, ShowInTaskbar = false };
                 try
                 {
-                    window.Show();
+                    window.ShowOffscreen();
                     PumpUntil(ApplyPrepared(visual, path));
 
                     // タブ帯はトップ Grid の直下の ListBox（グリッド内部の CommandPalette 等の

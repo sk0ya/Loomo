@@ -120,7 +120,7 @@ public class DetachedPaneWindowTests
         RunSta(() =>
         {
             var owner = new Window { Width = 200, Height = 200, ShowInTaskbar = false };
-            owner.Show();                       // Owner に指定するには表示済みである必要がある
+            owner.ShowOffscreen();                       // Owner に指定するには表示済みである必要がある
             var manager = NewManager(owner);
             try
             {
@@ -149,7 +149,7 @@ public class DetachedPaneWindowTests
         RunSta(() =>
         {
             var owner = new Window { Width = 200, Height = 200, ShowInTaskbar = false };
-            owner.Show();
+            owner.ShowOffscreen();
             var manager = NewManager(owner);
             try
             {
@@ -180,7 +180,7 @@ public class DetachedPaneWindowTests
         RunSta(() =>
         {
             var owner = new Window { Width = 200, Height = 200, ShowInTaskbar = false };
-            owner.Show();
+            owner.ShowOffscreen();
             var manager = NewManager(owner);
             try
             {
@@ -428,10 +428,9 @@ public class DetachedPaneWindowTests
         var window = new Window
         {
             Width = 200, Height = 200, ShowInTaskbar = false,
-            Left = -4000, Top = -4000,      // 検証の窓が画面に出て邪魔をしないよう画面外へ
             Content = host,
         };
-        window.Show();
+        window.ShowOffscreen();
         Pump();
         return window;
     }
@@ -511,7 +510,8 @@ public class DetachedPaneWindowTests
 
     /// <summary>本体（ShellWindow）と同じく、窓は DetachedPaneWindow で作る。</summary>
     private static DetachedWindowManager NewManager(Window owner)
-        => new(owner, manager => new DetachedPaneWindow(manager));
+        => new(owner, manager => new DetachedPaneWindow(manager).PlaceOffscreen(),
+            placementFile: System.IO.Path.Combine(System.IO.Path.GetTempPath(), "loomo-tests", $"detached-window-{Guid.NewGuid():N}.json"));   // 人の置き場所を書き換えない
 
     private static DetachedItem NewItem(string title, Action? dispose = null)
         => new(DetachKind.EditorMirror, title, new Border(), icon: null, dispose: dispose);

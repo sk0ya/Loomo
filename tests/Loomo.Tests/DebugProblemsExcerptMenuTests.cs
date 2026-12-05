@@ -33,7 +33,7 @@ public sealed class DebugProblemsExcerptMenuTests
             {
                 Width = 640, Height = 420, Content = view, ShowInTaskbar = false, WindowStyle = WindowStyle.None,
             };
-            window.Show();
+            window.ShowOffscreen();
             try
             {
                 window.UpdateLayout();
@@ -97,7 +97,7 @@ public sealed class DebugProblemsExcerptMenuTests
             {
                 Width = 640, Height = 420, Content = view, ShowInTaskbar = false, WindowStyle = WindowStyle.None,
             };
-            window.Show();
+            window.ShowOffscreen();
             try
             {
                 window.UpdateLayout();

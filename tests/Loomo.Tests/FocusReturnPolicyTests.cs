@@ -142,7 +142,7 @@ public class FocusReturnPolicyTests
             var window = new Window { Width = 320, Height = 180, Content = root, ShowInTaskbar = false };
             try
             {
-                window.Show();
+                window.ShowOffscreen();
                 Pump();
                 var remembered = Reference(editor);
                 editor.Focus();
@@ -175,7 +175,7 @@ public class FocusReturnPolicyTests
             var window = new Window { Width = 320, Height = 180, Content = inner, ShowInTaskbar = false };
             try
             {
-                window.Show();
+                window.ShowOffscreen();
                 Pump();
                 Assert.NotNull(FocusReturnElement.ResolveLive(Reference(inner), window));
 
@@ -198,8 +198,8 @@ public class FocusReturnPolicyTests
             var other = new Window { Width = 320, Height = 180, ShowInTaskbar = false };
             try
             {
-                window.Show();
-                other.Show();
+                window.ShowOffscreen();
+                other.ShowOffscreen();
                 Pump();
 
                 // 切り離しウィンドウへ移った相当：本体の配下ではないので戻り先にしない。

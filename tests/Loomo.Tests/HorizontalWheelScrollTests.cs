@@ -30,7 +30,7 @@ public class HorizontalWheelScrollTests
             var window = new Window { Width = 320, Height = 180, Content = grid, ShowInTaskbar = false };
             try
             {
-                window.Show();
+                window.ShowOffscreen();
                 PumpDispatcher();
 
                 var viewer = FindDescendant<ScrollViewer>(grid);
@@ -74,7 +74,7 @@ public class HorizontalWheelScrollTests
             var window = new Window { Width = 320, Height = 180, Content = box, ShowInTaskbar = false };
             try
             {
-                window.Show();
+                window.ShowOffscreen();
                 PumpDispatcher();
 
                 var viewer = (ScrollViewer?)box.Template.FindName("PART_ContentHost", box);

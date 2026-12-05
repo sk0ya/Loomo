@@ -55,7 +55,7 @@ public sealed class FilesColumnViewLayoutTests
                 };
                 try
                 {
-                    window.Show();
+                    window.ShowOffscreen();
                     window.UpdateLayout();
 
                     var list = FindDescendant<ListBox>(view);
@@ -207,7 +207,7 @@ public sealed class FilesColumnViewLayoutTests
                 };
                 try
                 {
-                    window.Show();
+                    window.ShowOffscreen();
                     window.UpdateLayout();
 
                     // 幅のつまみは列ごとに1つ。場所パネルの GridSplitter も Thumb なので Tag で選り分ける。
@@ -320,7 +320,7 @@ public sealed class FilesColumnViewLayoutTests
                 };
                 try
                 {
-                    window.Show();
+                    window.ShowOffscreen();
                     window.UpdateLayout();
 
                     var list = FindDescendant<ListBox>(view)!;
@@ -425,7 +425,7 @@ public sealed class FilesColumnViewLayoutTests
                 };
                 try
                 {
-                    window.Show();
+                    window.ShowOffscreen();
                     window.UpdateLayout();
                     var list = (ListBox)view.FindName("EntryList")!;
                     var widths = new FilesColumnWidthPresenter(list, view);

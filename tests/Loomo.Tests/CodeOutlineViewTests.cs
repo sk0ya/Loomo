@@ -38,7 +38,7 @@ public class CodeOutlineViewTests
                     new[] { new OutlineNode("Bar", SymbolKind.Method, 2, 5, 3, 12, Array.Empty<OutlineNode>()) },
                     currentLine1: 0,
                     CallPanels.Empty);
-                window.Show();
+                window.ShowOffscreen();
                 Pump();
 
                 var rows = new List<Border>();
@@ -101,7 +101,7 @@ public class CodeOutlineViewTests
             var window = new Window { Width = 360, Height = 640, Content = view, ShowInTaskbar = false };
             try
             {
-                window.Show();
+                window.ShowOffscreen();
 
                 var roots = new[]
                 {
@@ -150,7 +150,7 @@ public class CodeOutlineViewTests
                         new[] { new CallReference("Caller", "file:///C:/work/Caller.cs", 41, 7) },
                         Array.Empty<CallReference>(),
                         Array.Empty<CallReference>()));
-                window.Show();
+                window.ShowOffscreen();
                 Pump();
 
                 var rows = new List<Border>();
@@ -182,7 +182,7 @@ public class CodeOutlineViewTests
             var window = new Window { Width = 360, Height = 640, Content = view, ShowInTaskbar = false };
             try
             {
-                window.Show();
+                window.ShowOffscreen();
 
                 var info = new LspPromptInfo(
                     ".rs", LspPromptKind.NotInstalled,
@@ -224,7 +224,7 @@ public class CodeOutlineViewTests
             try
             {
                 view.ShowOutline(LargeOutline(), currentLine1: 0, PanelsWithOneCaller());
-                window.Show();
+                window.ShowOffscreen();
                 Pump();
 
                 // 600 項目すべてではなく、640px に見えるぶん（＋前後の余白）だけがコンテナになる。
@@ -250,7 +250,7 @@ public class CodeOutlineViewTests
             try
             {
                 view.ShowOutline(LargeOutline(), currentLine1: 0, PanelsWithOneCaller());
-                window.Show();
+                window.ShowOffscreen();
                 Pump();
 
                 var blocks = new List<TextBlock>();

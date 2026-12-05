@@ -49,11 +49,16 @@ internal sealed class DetachedWindowManager
     private Point _windowDragStart;
 
     /// <param name="createWindow">新しい切り離しウィンドウ（DetachedPaneWindow）を作る。窓はこのマネージャーへ知らせを返す。</param>
-    public DetachedWindowManager(Window owner, Func<DetachedWindowManager, IDetachedPaneWindow> createWindow, Action? changed = null)
+    /// <param name="placementFile">窓の置き場所を覚えるファイル。省けば <c>%APPDATA%/Loomo/detached-window.json</c>
+    /// （テストは人の置き場所を書き換えないよう別のファイルを渡す）。</param>
+    public DetachedWindowManager(Window owner, Func<DetachedWindowManager, IDetachedPaneWindow> createWindow, Action? changed = null,
+        string? placementFile = null)
     {
         _owner = owner;
         _createWindow = createWindow;
         _changed = changed ?? (() => { });
+        _placementStore = new(placementFile ?? System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Loomo", "detached-window.json"));
     }
 
     internal bool IsDragging => _dragItem is not null;
@@ -150,8 +155,7 @@ internal sealed class DetachedWindowManager
     }
 
     /// <summary>別ウィンドウの置き場所。モニタ構成に付く状態なのでワークスペースごとでなくアプリ全体で 1 つ。</summary>
-    private readonly ShellWindowPlacementStore _placementStore = new(System.IO.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Loomo", "detached-window.json"));
+    private readonly ShellWindowPlacementStore _placementStore;
 
     /// <summary>窓が閉じるときに置き場所を書く（最後に閉じた窓の位置が次の新しい窓の位置になる）。</summary>
     internal void RememberPlacement(IDetachedPaneWindow window)

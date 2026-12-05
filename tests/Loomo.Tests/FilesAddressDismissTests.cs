@@ -129,7 +129,7 @@ public sealed class FilesAddressDismissTests
             ShowInTaskbar = false,
             WindowStyle = WindowStyle.None,
         };
-        window.Show();
+        window.ShowOffscreen();
         window.UpdateLayout();
         return new Pane(view, window, column, root);
     }

@@ -41,7 +41,7 @@ public sealed class CSharpSolutionExplorerViewTests
             };
             try
             {
-                window.Show();
+                window.ShowOffscreen();
                 window.UpdateLayout();
 
                 var tree = FindVisual<TreeView>(view);
@@ -98,7 +98,7 @@ public sealed class CSharpSolutionExplorerViewTests
             };
             try
             {
-                window.Show();
+                window.ShowOffscreen();
                 window.UpdateLayout();
 
                 var tree = FindVisual<TreeView>(view);
@@ -164,7 +164,7 @@ public sealed class CSharpSolutionExplorerViewTests
             };
             try
             {
-                window.Show();
+                window.ShowOffscreen();
                 window.UpdateLayout();
                 var projectItem = FindVisual<TreeViewItem>(view,
                     item => item.DataContext is CSharpSolutionNodeViewModel
@@ -222,7 +222,7 @@ public sealed class CSharpSolutionExplorerViewTests
             var window = new Window { Width = 520, Height = 420, Content = view, ShowInTaskbar = false };
             try
             {
-                window.Show();
+                window.ShowOffscreen();
                 window.UpdateLayout();
 
                 var secondary = Application.Current!.Resources["SecondaryButton"];
@@ -266,7 +266,7 @@ public sealed class CSharpSolutionExplorerViewTests
             var window = new Window { Width = 520, Height = 420, Content = view, ShowInTaskbar = false };
             try
             {
-                window.Show();
+                window.ShowOffscreen();
                 window.UpdateLayout();
 
                 var tree = FindVisual<TreeView>(view)!;
