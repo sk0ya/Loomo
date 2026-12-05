@@ -54,6 +54,15 @@ public static class LspServerCatalog
             [new(".cs", "csharp")],
             CSharpLanguageServerCatalog.RoslynInstallCommand, CSharpLanguageServerCatalog.RoslynArgs,
             "https://github.com/dotnet/roslyn"),
+        // F# は fsautocomplete（Ionide が使うのと同じサーバー）。dotnet グローバルツールなので
+        // PATH 上のシム名がそのまま実行ファイル名になる。引数無しで stdio の LSP として動く。
+        // 注意：fsproj を読み込ませる AutomaticWorkspaceInit は initializationOptions でしか渡せず、
+        // LspServerDef では表現できない。いまは .fsx（スクリプト）は満額、プロジェクト内の .fs は
+        // 単独ファイル扱い（他ファイル・参照パッケージの型が解けない）になる。
+        new LspServerInfo("fsautocomplete", "F# (FsAutoComplete)",
+            [new(".fs", "fsharp"), new(".fsi", "fsharp"), new(".fsx", "fsharp")],
+            "dotnet tool install --global fsautocomplete", [],
+            "https://github.com/ionide/FsAutoComplete"),
         // ESM/CJS 明示の拡張子（.mts/.cts/.mjs/.cjs）も同じ tsserver が扱う。languageId は VS Code の
         // 組み込み定義に合わせる（typescript ← .ts/.mts/.cts、javascript ← .js/.mjs/.cjs）。
         // 促し対象（LspManagementService.PromptableSourceExtensions）にはあるのにカタログに候補が無く、

@@ -20,5 +20,8 @@ public static class CSharpEditorIntegration
             static () => new CSharpSyntaxLanguage(), RegistrationPolicy.Replace);
         languages.Register(new SyntaxLanguageDescriptor("Solution", [".sln", ".slnx"]),
             static () => new SolutionSyntax(), RegistrationPolicy.Replace);
+        // エディタ本体のパッケージに F# が無いので、同じ .NET の言語としてここで足す。
+        languages.Register(new SyntaxLanguageDescriptor("F#", [".fs", ".fsi", ".fsx"]),
+            static () => new FSharpSyntaxLanguage(), RegistrationPolicy.Replace);
     }
 }

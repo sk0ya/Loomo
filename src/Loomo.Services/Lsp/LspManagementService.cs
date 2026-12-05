@@ -126,7 +126,7 @@ public sealed class LspManagementService
     private static readonly HashSet<string> PromptableSourceExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx", ".m", ".mm",
-        ".cs", ".csx", ".fs", ".fsx", ".vb",
+        ".cs", ".csx", ".fs", ".fsi", ".fsx", ".vb",
         ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".vue", ".svelte",
         ".py", ".pyi", ".rb", ".php", ".go", ".rs", ".java", ".kt", ".kts", ".scala", ".groovy",
         ".swift", ".dart", ".zig", ".hs", ".ex", ".exs", ".erl", ".lua", ".pl", ".pm", ".r", ".jl",
