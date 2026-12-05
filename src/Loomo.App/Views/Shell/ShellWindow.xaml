@@ -1000,7 +1000,6 @@
                                 Style="{StaticResource CaptionButton}" Height="24" Padding="6,0" Margin="0,0,4,0"
                                 Visibility="{Binding IsVisible, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}"
                                 Command="{Binding RefreshCommand}" Click="OnClaudeUsageClick"
-                                PreviewMouseLeftButtonDown="OnClaudeUsagePreviewMouseDown"
                                 ToolTipOpening="OnClaudeUsageToolTipOpening"
                                 ToolTipService.ShowDuration="60000">
                             <!-- 枠ごとの横棒：塗り＝使用率、縦線＝枠の時間がどこまで経ったか（塗りが線より手前なら、このペースで枠内に収まる） -->
@@ -1045,7 +1044,8 @@
                         <!-- クリックで開く詳細。ホバーのツールチップはマウスが離れると閉じるので、こちらは外をクリックするまで残す -->
                         <Popup x:Name="ClaudeUsagePopup" DockPanel.Dock="Right" DataContext="{Binding ClaudeUsage}"
                                PlacementTarget="{Binding ElementName=ClaudeUsageButton}" Placement="Bottom"
-                               StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+                               StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade"
+                               Opened="OnClaudeUsagePopupOpened" Closed="OnClaudeUsagePopupClosed">
                             <Border Background="{DynamicResource BgAlt}" BorderBrush="{DynamicResource Border}"
                                     BorderThickness="1" CornerRadius="4" Padding="10,8">
                                 <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource ClaudeUsageDetailTemplate}" />

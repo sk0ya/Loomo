@@ -557,18 +557,20 @@ public partial class ShellWindow : Window {
     }
 
     /// <summary>Claude Code 使用量のクリック：取り直し（Command）に加えて、ホバーを待たずに詳細を開く。
-    /// 開いている最中の再クリックは閉じる（外クリックで閉じた直後に開き直さないよう、押下時点の状態で判定）。</summary>
+    /// 開いている最中に Click が来るのはキーボード（Enter/Space）だけなので、そのときは閉じる。</summary>
     private void OnClaudeUsageClick(object sender, RoutedEventArgs e) {
-        if (_claudeUsagePopupWasOpen) { _claudeUsagePopupWasOpen = false; return; }
+        if (ClaudeUsagePopup.IsOpen) { ClaudeUsagePopup.IsOpen = false; return; }
         _vm.ClaudeUsage?.RefreshDetail();
         if (ClaudeUsageButton.ToolTip is System.Windows.Controls.ToolTip tip) tip.IsOpen = false;
         ClaudeUsagePopup.IsOpen = true;
     }
 
-    private bool _claudeUsagePopupWasOpen;
+    // 開いている間はボタンにマウスを当てない。StaysOpen=False の Popup は押下を先に取って閉じるが、同じ押下が
+    // そのあとボタンにも届いて Click になり、開き直してしまう（閉じかけの窓に隠れて見えず、次のクリックで現れる）。
+    // Closed は閉じる演出のあとに来るので、その押下が届く時点ではまだ当たらない。
+    private void OnClaudeUsagePopupOpened(object? sender, EventArgs e) => ClaudeUsageButton.IsHitTestVisible = false;
 
-    private void OnClaudeUsagePreviewMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e) =>
-        _claudeUsagePopupWasOpen = ClaudeUsagePopup.IsOpen;
+    private void OnClaudeUsagePopupClosed(object? sender, EventArgs e) => ClaudeUsageButton.IsHitTestVisible = true;
 
     private async void OnLoaded(object sender, RoutedEventArgs e) {
         StartupProfiler.Mark("OnLoaded 開始");
