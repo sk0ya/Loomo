@@ -183,16 +183,62 @@ public sealed class ClaudeCodeHooksTests
     }
 
     [Fact]
-    public void 書いた時点の札_フックの入力から書いたファイルを絶対パスで取る()
+    public void 書いた時点の札_書く道具とコミットが成功した行だけを変更として見分ける()
     {
-        var edit = JsonNode.Parse("""{"hook_event_name":"PostToolUse","tool_name":"Edit","tool_input":{"file_path":"C:\\repo\\a.cs"}}""")!.AsObject();
-        Assert.Equal(@"C:\repo\a.cs", ClaudeChangesFeature.WrittenPath(edit, null));
+        var scanner = new ClaudeWorkLineScanner();
+        static string Use(string id, string name, string input)
+            => $$$"""{"type":"assistant","message":{"content":[{"type":"tool_use","id":"{{{id}}}","name":"{{{name}}}","input":{{{input}}}}]}}""";
+        static string Result(string id, bool error = false)
+            => $$$"""{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"{{{id}}}","is_error":{{{(error ? "true" : "false")}}},"content":"ok"}]}}""";
 
-        var notebook = JsonNode.Parse("""{"tool_input":{"notebook_path":"n.ipynb"}}""")!.AsObject();
-        Assert.Equal(@"C:\repo\n.ipynb", ClaudeChangesFeature.WrittenPath(notebook, @"C:\repo"));
-        Assert.Null(ClaudeChangesFeature.WrittenPath(notebook, null));
+        Assert.False(scanner.Feed(Use("e1", "Edit", """{"file_path":"C:/r/a.cs"}""")));   // 呼んだだけではまだ
+        Assert.True(scanner.Feed(Result("e1")));
+        Assert.False(scanner.Feed(Result("e1")));   // 同じ結果を二度数えない
 
-        var bash = JsonNode.Parse("""{"tool_input":{"command":"ls"}}""")!.AsObject();
-        Assert.Null(ClaudeChangesFeature.WrittenPath(bash, @"C:\repo"));
+        Assert.False(scanner.Feed(Use("w1", "Write", """{"file_path":"C:/r/b.cs"}""")));
+        Assert.False(scanner.Feed(Result("w1", error: true)));   // 失敗した書き込みは変更ではない
+
+        Assert.False(scanner.Feed(Use("b1", "Bash", """{"command":"ls -la"}""")));
+        Assert.False(scanner.Feed(Result("b1")));   // ただのコマンド
+        Assert.False(scanner.Feed(Use("b2", "Bash", """{"command":"git commit -q -m x"}""")));
+        Assert.True(scanner.Feed(Result("b2")));   // コミットを作る git
+
+        Assert.False(scanner.Feed("""{"type":"user","message":{"content":"次の頼みごと"}}"""));
+        Assert.False(scanner.Feed("壊れた行"));
+    }
+
+    [Fact]
+    public void 書いた時点の札_記録の見張りは始めた後に足された行だけを読み_途中で切れた行は続きを待つ()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"loomo-tail-{Guid.NewGuid():N}.jsonl");
+        const string use = """{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"Edit","input":{"file_path":"C:/r/a.cs"}}]}}""";
+        const string result = """{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}}""";
+        const string old = """{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t0","name":"Edit","input":{}}]}}""";
+        const string oldResult = """{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t0","content":"ok"}]}}""";
+        try
+        {
+            File.WriteAllText(path, old + "\n" + oldResult + "\n");   // 見張る前の書き込みは数えない
+            using var tail = new ClaudeTranscriptTail(path, TimeSpan.FromHours(1));   // タイマーは使わず Poll を直接呼ぶ
+            var changed = 0;
+            tail.Changed += () => changed++;
+
+            tail.Poll();
+            Assert.Equal(0, changed);
+
+            File.AppendAllText(path, use + "\n" + result[..20]);   // 結果の行は書きかけ
+            tail.Poll();
+            Assert.Equal(0, changed);
+
+            File.AppendAllText(path, result[20..] + "\r\n");
+            tail.Poll();
+            Assert.Equal(1, changed);
+
+            tail.Poll();   // 何も足されていない
+            Assert.Equal(1, changed);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 }

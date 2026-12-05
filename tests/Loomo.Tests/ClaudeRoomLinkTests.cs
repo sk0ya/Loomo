@@ -174,8 +174,6 @@ public sealed class ClaudeRoomLinkTests : IDisposable
         Assert.False(ClaudeHookInstaller.IsLegacyInstalled(config));
         Assert.True(ClaudeHookInstaller.IsInstalled(config, exe));
         Assert.NotNull(settings["hooks"]!["PreToolUse"]);   // 人のフックは残る
-        // ファイルを書いた時点で札を出すフックは、書く道具だけに絞る（ほかの道具ごとに exe を起こさない）
-        Assert.Equal(ClaudeHookInstaller.PostToolUseMatcher, (string?)settings["hooks"]!["PostToolUse"]![0]!["matcher"]);
         Assert.False(ClaudeHookInstaller.Install(config, exe));
 
         Assert.True(ClaudeHookInstaller.Uninstall(config, exe));

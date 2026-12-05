@@ -38,7 +38,7 @@ public sealed record ClaudeCommitMade(string Hash, string? Directory)
 public static class ClaudeSessionWorkReader
 {
     /// <summary>ファイルを書き換える道具（<see cref="ClaudeProvenanceIndex"/> と同じ集合）。</summary>
-    private static readonly HashSet<string> WritingTools = new(StringComparer.Ordinal)
+    internal static readonly HashSet<string> WritingTools = new(StringComparer.Ordinal)
     {
         "Edit", "MultiEdit", "Write", "NotebookEdit",
     };
@@ -50,7 +50,7 @@ public static class ClaudeSessionWorkReader
 
     /// <summary>コミットを作る git のコマンド（commit・cherry-pick・merge・revert・rebase・am）。結果の 1 行目を読むのはこれだけ
     /// ——<c>echo '[main abc1234] …'</c> のような文字を出すだけのコマンドを拾わないように。</summary>
-    private static readonly Regex CommittingGit = new(
+    internal static readonly Regex CommittingGit = new(
         @"\bgit\b[^|;&\r\n]*?\b(commit|cherry-pick|merge|revert|rebase|am)\b", RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     /// <summary><c>git -C &lt;dir&gt;</c> の場所。</summary>
@@ -84,7 +84,7 @@ public static class ClaudeSessionWorkReader
     }
 
     /// <summary>コマンドを動かす道具。PowerShell の道具でも git を叩く。</summary>
-    private static readonly HashSet<string> ShellTools = new(StringComparer.Ordinal) { "Bash", "PowerShell" };
+    internal static readonly HashSet<string> ShellTools = new(StringComparer.Ordinal) { "Bash", "PowerShell" };
 
     private sealed record ToolUse(string Name, bool IsGit, string? Directory, string? FilePath, DateTimeOffset? At);
 
@@ -247,7 +247,66 @@ public static class ClaudeSessionWorkReader
            && DateTimeOffset.TryParse(text, System.Globalization.CultureInfo.InvariantCulture,
                System.Globalization.DateTimeStyles.AssumeUniversal, out var at) ? at : null;
 
-    private static string? Text(JsonElement element, string name)
+    internal static string? Text(JsonElement element, string name)
         => element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value)
            && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+}
+
+/// <summary>
+/// 会話の記録に足された行を順に読み、Claude が<b>ファイルを変えた</b>（書く道具が成功した・コミットを作る git が成功した）行を見分ける
+/// （ターンの途中の札・§15.4）。道具の呼び出し（assistant の tool_use）を覚え、その結果（user の tool_result）が来た行で答える。
+/// 見分けは <see cref="ClaudeSessionWorkReader"/> と同じ。中身（どこを変えたか）は札を作るときに記録全体から読み直す。
+/// </summary>
+public sealed class ClaudeWorkLineScanner
+{
+    private readonly HashSet<string> _pending = new(StringComparer.Ordinal);
+
+    /// <summary>1 行読む。この行で、変更する道具の呼び出しが成功で終わったなら true。</summary>
+    public bool Feed(string line)
+    {
+        if (line.Length == 0 || line[0] != '{')
+            return false;
+        JsonDocument document;
+        try { document = JsonDocument.Parse(line); }
+        catch (JsonException) { return false; }
+        using (document)
+        {
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object
+                || !root.TryGetProperty("message", out var message) || message.ValueKind != JsonValueKind.Object
+                || !message.TryGetProperty("content", out var content) || content.ValueKind != JsonValueKind.Array)
+                return false;
+            var changed = false;
+            switch (ClaudeSessionWorkReader.Text(root, "type"))
+            {
+                case "assistant":
+                    foreach (var item in content.EnumerateArray())
+                    {
+                        if (ClaudeSessionWorkReader.Text(item, "type") != "tool_use"
+                            || ClaudeSessionWorkReader.Text(item, "id") is not { } id
+                            || ClaudeSessionWorkReader.Text(item, "name") is not { } name)
+                            continue;
+                        item.TryGetProperty("input", out var input);
+                        if (ClaudeSessionWorkReader.WritingTools.Contains(name)
+                            || (ClaudeSessionWorkReader.ShellTools.Contains(name)
+                                && ClaudeSessionWorkReader.Text(input, "command") is { } command
+                                && ClaudeSessionWorkReader.CommittingGit.IsMatch(command)))
+                            _pending.Add(id);
+                    }
+                    break;
+                case "user":
+                    foreach (var item in content.EnumerateArray())
+                    {
+                        if (ClaudeSessionWorkReader.Text(item, "type") != "tool_result"
+                            || ClaudeSessionWorkReader.Text(item, "tool_use_id") is not { } id
+                            || !_pending.Remove(id))
+                            continue;
+                        var failed = item.TryGetProperty("is_error", out var error) && error.ValueKind == JsonValueKind.True;
+                        changed |= !failed;
+                    }
+                    break;
+            }
+            return changed;
+        }
+    }
 }
