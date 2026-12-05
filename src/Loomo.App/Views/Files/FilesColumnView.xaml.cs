@@ -341,13 +341,31 @@ public partial class FilesColumnView : UserControl
 
     private void CreateEntry(bool isDirectory)
     {
-        _fileCommands.CreateEntry(Vm, isDirectory, requestedDirectory =>
+        if (!isDirectory)
         {
-            var title = requestedDirectory ? "新規フォルダー" : "新規ファイル";
-            return requestedDirectory
-                ? InputDialog.Prompt(OwnerWindow, title, $"{title}名を入力:")
-                : NewFileDialog.Prompt(OwnerWindow);
-        });
+            CreateFileFromTemplate();
+            return;
+        }
+        _fileCommands.CreateEntry(Vm, isDirectory, _ => InputDialog.Prompt(OwnerWindow, "新規フォルダー", "新規フォルダー名を入力:"));
+    }
+
+    /// <summary>テンプレートを選んで現在地にファイルを作り、主なファイルを開く。</summary>
+    private void CreateFileFromTemplate()
+    {
+        if (Vm is not { TargetDirectory: { } directory } vm)
+            return;
+        var location = vm.NewFileLocationFor(directory);
+        var creation = NewFileDialog.Prompt(OwnerWindow, new NewFileDialogRequest(
+            location,
+            directory,
+            (template, name, cancellationToken) => vm.CreateFromTemplateAsync(template, name, location, cancellationToken)));
+        if (creation is null)
+            return;
+        if (creation.Note is { } note)
+            ToastService.Info(note);
+        if (creation.Created.FirstOrDefault(System.IO.File.Exists) is { } main)
+            vm.OpenEntry(vm.Entries.FirstOrDefault(
+                entry => string.Equals(entry.FullPath, main, StringComparison.OrdinalIgnoreCase)));
     }
 
     private void OnRenameClick(object sender, RoutedEventArgs e) => RenameEntry(SingleSelection());

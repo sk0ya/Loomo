@@ -2,81 +2,176 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="新規ファイル"
-        Width="440"
-        SizeToContent="Height"
-        ResizeMode="NoResize"
+        Width="820" Height="560" MinWidth="560" MinHeight="380"
+        ResizeMode="CanResize"
+        WindowStyle="None"
         ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
-        Background="{DynamicResource Bg}"
-        FontFamily="Segoe UI">
-    <Grid Margin="16">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
+        Background="{DynamicResource Panel}"
+        Foreground="{DynamicResource Fg}"
+        FontFamily="Segoe UI"
+        PreviewKeyDown="OnPreviewKeyDown">
 
-        <TextBlock Grid.Row="0"
-                   Text="ファイル名と拡張子を指定してください。"
-                   Foreground="{DynamicResource Fg}"
-                   FontSize="{DynamicResource Fs13}"
-                   Margin="0,0,0,10" />
+    <!-- 設定窓・確認ダイアログと同じ自前キャプション。Windows 既定の枠を出さず、部屋の中の一枚として見せる。 -->
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="30" ResizeBorderThickness="6"
+                      CornerRadius="0" GlassFrameThickness="0"
+                      UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
 
-        <Grid Grid.Row="1">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="112" />
-            </Grid.ColumnDefinitions>
-            <TextBox x:Name="NameBox"
-                     Grid.Column="0"
-                     FontSize="{DynamicResource Fs13}"
-                     ToolTip="例: MainWindow、または MainWindow.xaml" />
-            <ComboBox x:Name="ExtensionBox"
-                      Grid.Column="1"
-                      Margin="8,0,0,0"
-                      IsEditable="True"
-                      FontSize="{DynamicResource Fs13}"
-                      ToolTip="拡張子を選択または入力（例: .cs）">
-                <ComboBoxItem Content="（なし）" />
-                <ComboBoxItem Content=".md" />
-                <ComboBoxItem Content=".pochi.json" />
-                <ComboBoxItem Content=".flow" />
-            </ComboBox>
+    <DockPanel>
+        <Grid DockPanel.Dock="Top" Height="30" Background="{DynamicResource ActivityBarBg}">
+            <TextBlock Text="{Binding Caption}" VerticalAlignment="Center" Margin="12,0,48,0"
+                       Foreground="{DynamicResource FgDim}" FontSize="{DynamicResource Fs12}"
+                       TextTrimming="CharacterEllipsis" />
+            <Button Style="{DynamicResource CaptionCloseButton}" HorizontalAlignment="Right" Height="Auto"
+                    WindowChrome.IsHitTestVisibleInChrome="True"
+                    ToolTip="閉じる（Esc）" AutomationProperties.Name="閉じる" Click="OnCloseClicked">
+                <Path Stretch="None" StrokeThickness="1" SnapsToDevicePixels="True"
+                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                      Data="M0,0 L10,10 M0,10 L10,0" />
+            </Button>
         </Grid>
 
-        <TextBlock Grid.Row="2"
-                   Text="名前に拡張子が含まれている場合は、そちらをそのまま使います。"
-                   Foreground="{DynamicResource FgDim}"
-                   FontSize="{DynamicResource Fs11}"
-                   TextWrapping="Wrap"
-                   Margin="0,6,0,0" />
+        <!-- 下：状態・誤り・ボタン -->
+        <Grid DockPanel.Dock="Bottom" Margin="16,8,16,14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button Grid.Column="0" Style="{StaticResource SecondaryButton}"
+                    Content="自分のテンプレートのフォルダーを開く"
+                    ToolTip="ここに置いたファイルが一覧の「自分のテンプレート」に出ます。{{name}} {{namespace}} が置き換わります"
+                    Command="{Binding OpenTemplatesFolderCommand}"
+                    Visibility="{Binding IsCompact, Converter={StaticResource InverseBoolToVis}}" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Style="{StaticResource FlatButton}" MinWidth="80"
+                        Content="{Binding CreateLabel}" IsDefault="True"
+                        IsEnabled="{Binding CanCreate}"
+                        Command="{Binding CreateCommand}" />
+                <Button Style="{StaticResource SecondaryButton}" MinWidth="88" Margin="8,0,0,0"
+                        Content="キャンセル" Click="OnCancelClicked" />
+            </StackPanel>
+        </Grid>
 
-        <TextBlock x:Name="ErrorText"
-                   Grid.Row="3"
-                   Foreground="#FFE4676B"
-                   FontSize="{DynamicResource Fs11}"
-                   TextWrapping="Wrap"
-                   Visibility="Collapsed"
-                   Margin="0,6,0,0" />
+        <Grid Margin="16,12,16,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="4"
-                    Orientation="Horizontal"
-                    HorizontalAlignment="Right"
-                    Margin="0,16,0,0">
-            <Button Content="作成"
-                    Style="{StaticResource FlatButton}"
-                    IsDefault="True"
-                    MinWidth="76"
-                    Click="OnOk" />
-            <Button Content="キャンセル"
-                    Style="{StaticResource FlatButton}"
-                    Background="{DynamicResource BgAlt}"
-                    Foreground="{DynamicResource Fg}"
-                    IsCancel="True"
-                    MinWidth="92"
-                    Margin="8,0,0,0" />
-        </StackPanel>
-    </Grid>
+            <!-- 名前（最初にフォーカス。↑↓で一覧の選択を動かせる） -->
+            <TextBlock Grid.Row="0" Style="{StaticResource FieldLabel}" Margin="0,0,0,3"
+                       Text="{Binding NameLabel}" />
+            <TextBox x:Name="NameBox" Grid.Row="1" FontSize="{DynamicResource Fs13}"
+                     Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                     AutomationProperties.Name="名前"
+                     PreviewKeyDown="OnNameBoxPreviewKeyDown" />
+
+            <!-- 誤り・状態（該当する場所＝名前の下に出す） -->
+            <TextBlock Grid.Row="2" Text="{Binding ErrorText}" Foreground="{DynamicResource Error}"
+                       FontSize="{DynamicResource Fs11}" TextWrapping="Wrap" Margin="0,4,0,0"
+                       Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}" />
+            <TextBlock Grid.Row="3" Text="{Binding StatusText}" Style="{StaticResource FieldHint}"
+                       Visibility="{Binding HasStatus, Converter={StaticResource BoolToVis}}" />
+
+            <Grid Grid.Row="4" Margin="0,10,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="5*" MinWidth="220" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="6*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- テンプレートの一覧（名前だけ聞く形のときは出さない） -->
+                <DockPanel Grid.Column="0"
+                           Visibility="{Binding IsCompact, Converter={StaticResource InverseBoolToVis}}">
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource FieldLabel}" Margin="0,0,0,3"
+                               Text="テンプレート（名前・種類で絞り込み）" />
+                    <TextBox x:Name="FilterBox" DockPanel.Dock="Top" FontSize="{DynamicResource Fs12}"
+                             Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="テンプレートを絞り込む"
+                             ToolTip="名前・種類・dotnet new の短い名前で絞り込み（空白区切りは AND）" />
+                    <Grid Margin="0,6,0,0">
+                    <ListBox x:Name="TemplateList"
+                             ItemsSource="{Binding TemplatesView}"
+                             SelectedItem="{Binding SelectedTemplate}"
+                             Background="{DynamicResource Bg}" BorderBrush="{DynamicResource Border}"
+                             Foreground="{DynamicResource Fg}"
+                             VirtualizingPanel.IsVirtualizing="True"
+                             VirtualizingPanel.IsVirtualizingWhenGrouping="True"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             AutomationProperties.Name="テンプレートの一覧"
+                             MouseDoubleClick="OnTemplateDoubleClick">
+                        <ListBox.GroupStyle>
+                            <GroupStyle>
+                                <GroupStyle.HeaderTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Name}" Foreground="{DynamicResource FgDim}"
+                                                   FontSize="{DynamicResource Fs11}" FontWeight="SemiBold"
+                                                   Margin="6,8,0,2" />
+                                    </DataTemplate>
+                                </GroupStyle.HeaderTemplate>
+                            </GroupStyle>
+                        </ListBox.GroupStyle>
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Padding" Value="12,3,6,3" />
+                                <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="Bd" Background="Transparent" Padding="{TemplateBinding Padding}">
+                                                <ContentPresenter />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BgAlt}" />
+                                                </Trigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectionBg}" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Title}" FontSize="{DynamicResource Fs13}"
+                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Description}" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock Text="{Binding NoMatchText}" Style="{StaticResource FieldHint}"
+                               Margin="12,10,12,0" VerticalAlignment="Top"
+                               Visibility="{Binding HasNoMatch, Converter={StaticResource BoolToVis}}" />
+                    </Grid>
+                </DockPanel>
+
+                <!-- 作られるもののプレビュー（名前だけ聞く形のときは幅いっぱい） -->
+                <DockPanel x:Name="PreviewPanel" Grid.Column="2">
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource FieldLabel}" Margin="0,0,0,3"
+                               Text="作られるファイル" />
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding PreviewPaths}" FontSize="{DynamicResource Fs12}"
+                               Foreground="{DynamicResource Fg}" TextWrapping="Wrap" />
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding NameHint}" Style="{StaticResource FieldHint}" />
+                    <Border Margin="0,8,0,0" Background="{DynamicResource Bg}" BorderBrush="{DynamicResource Border}"
+                            BorderThickness="1">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                            <TextBlock Text="{Binding PreviewContent}" Margin="8,6"
+                                       FontFamily="Cascadia Mono, Consolas" FontSize="{DynamicResource Fs12}"
+                                       Foreground="{DynamicResource Fg}"
+                                       AutomationProperties.Name="中身のプレビュー" />
+                        </ScrollViewer>
+                    </Border>
+                </DockPanel>
+            </Grid>
+        </Grid>
+    </DockPanel>
 </Window>

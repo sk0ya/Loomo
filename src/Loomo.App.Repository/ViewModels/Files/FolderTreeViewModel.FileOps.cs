@@ -44,6 +44,28 @@ public sealed partial class FolderTreeViewModel
         return fullPath;
     }
 
+    /// <summary>新規作成の置き場所（フォルダーと、それを含む .NET プロジェクト）。プロジェクトはワークスペースの
+    /// フォルダーより上へは探しにいかない。</summary>
+    public NewFileLocation NewFileLocationFor(string directory)
+        => NewFileLocation.For(directory, _workspace.FolderFor(directory));
+
+    /// <summary>新規作成の窓に出す作成先（ワークスペースからの見え方）。</summary>
+    public string DisplayPathFor(string directory)
+    {
+        var display = _workspace.ToDisplayPath(directory);
+        return string.IsNullOrEmpty(display) || display == "." ? Path.GetFileName(directory.TrimEnd('\\', '/')) : display;
+    }
+
+    /// <summary>テンプレートから作る（取り消しは Ctrl+Z の 1 手）。作ったあとツリーを読み直す。</summary>
+    public async Task<NewFileCreation> CreateFromTemplateAsync(
+        NewFileTemplate template, string name, NewFileLocation location, CancellationToken cancellationToken)
+    {
+        EnsureFileSystemPath(location.Directory);
+        var creation = await NewFileTemplateCreator.CreateAsync(template, name, location, _fileCommands, cancellationToken);
+        RefreshWorkspace();
+        return creation;
+    }
+
     /// <summary>ノードを新しい名前へ変更し、変更後のフルパスを返す。</summary>
     public string RenameEntry(FileNodeViewModel node, string newName)
     {

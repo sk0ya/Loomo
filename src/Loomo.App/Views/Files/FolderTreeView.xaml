@@ -237,9 +237,9 @@
                          （項目に効く操作は下の ItemTemplate 側のメニュー）。空き領域で押す目的はたいてい
                          「ここに作る／貼る」なのでそれを先頭に、部屋の外へ出る Explorer は項目のメニューと同じく最下段。 -->
                     <ContextMenu Style="{StaticResource FileContextMenu}" Opened="OnTreeContextMenuOpened">
-                        <MenuItem Header="新規ファイル" Tag="FileSystemOnly" Click="OnNewFileClick"
-                                  ToolTip="名前と拡張子を選んで作成します" />
-                        <MenuItem Header="新規フォルダー" Tag="FileSystemOnly" Click="OnNewFolderClick" />
+                        <MenuItem Header="新規ファイル…" Tag="FileSystemOnly" Click="OnNewFileClick"
+                                  ToolTip="テンプレート（空のファイル・C#・dotnet new・Visual Studio・Rider・自分の）を選んで作ります" />
+                        <MenuItem Header="新規フォルダー…" Tag="FileSystemOnly" Click="OnNewFolderClick" />
                         <Separator />
                         <MenuItem Header="貼り付け" Tag="FileSystemOnly" InputGestureText="Ctrl+V" Click="OnPasteClick" />
                         <!-- 見出しと表示可否は Opened で次の一手に合わせる（履歴が空なら隠す）。 -->
@@ -407,10 +407,11 @@
                                                   ToolTip="Windows の『アプリで開く』画面を表示します" />
                                     </MenuItem>
                                     <Separator />
-                                    <MenuItem Header="新規作成" Tag="AutoGroup">
-                                        <MenuItem Header="新規ファイル" Tag="FileSystemOnly" Click="OnNewFileClick"
-                                                  ToolTip="名前と拡張子を選んで作成します" />
-                                        <MenuItem Header="新規フォルダー" Tag="FileSystemOnly" Click="OnNewFolderClick" />
+                                    <!-- Uid は FileContextMenuPresenter が「C# クラス…」等を差し込む先の目印。 -->
+                                    <MenuItem Header="新規作成" Tag="AutoGroup" Uid="NewMenu">
+                                        <MenuItem Header="新規ファイル…" Tag="FileSystemOnly" Click="OnNewFileClick"
+                                                  ToolTip="テンプレート（空のファイル・C#・dotnet new・Visual Studio・Rider・自分の）を選んで作ります" />
+                                        <MenuItem Header="新規フォルダー…" Tag="FileSystemOnly" Click="OnNewFolderClick" />
                                     </MenuItem>
                                     <MenuItem Header="複製" InputGestureText="Ctrl+D" Click="OnDuplicateClick"
                                               ToolTip="同じフォルダーに「 - コピー」を付けて複製します"

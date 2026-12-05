@@ -1,0 +1,368 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Data;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using sk0ya.Loomo.App.Services;
+
+namespace sk0ya.Loomo.App.ViewModels;
+
+/// <summary>新規ファイルの窓の頼み方。<see cref="FixedTemplateId"/> があれば一覧を出さず名前だけ聞く
+/// （右クリック「新規作成 ▸ C# クラス…」から）。</summary>
+public sealed record NewFileDialogRequest(
+    NewFileLocation Location,
+    string DisplayDirectory,
+    Func<NewFileTemplate, string, CancellationToken, Task<NewFileCreation>> Create,
+    string? FixedTemplateId = null);
+
+/// <summary>新規ファイルの窓。名前・テンプレートの一覧（同梱・自分の・dotnet new・Rider・Visual Studio）・
+/// 作られるパスと中身のプレビュー。dotnet new・VS・Rider の一覧は裏で読み、読めたものから足す。</summary>
+public sealed partial class NewFileDialogViewModel : ObservableObject
+{
+    private readonly NewFileDialogRequest _request;
+    private readonly ObservableCollection<NewFileTemplate> _templates = [];
+    private readonly Dictionary<NewFileTemplateSource, IReadOnlyList<NewFileTemplate>> _bySource = [];
+    private CancellationTokenSource? _creating;
+
+    public NewFileDialogViewModel(NewFileDialogRequest request)
+    {
+        _request = request;
+        TemplatesView = CollectionViewSource.GetDefaultView(_templates);
+        TemplatesView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(NewFileTemplate.Group)));
+        TemplatesView.Filter = item => item is NewFileTemplate template && Matches(template, Filter);
+
+        _bySource[NewFileTemplateSource.Builtin] = LoomoFileTemplates.Builtin;
+        _bySource[NewFileTemplateSource.User] = LoomoFileTemplates.LoadUser();
+        // 前に読んだ dotnet new・VS の一覧はすぐ出す（読み直しは開いたあと裏で）。
+        if (DotnetNewTemplates.Cached() is { } cached)
+            _bySource[NewFileTemplateSource.DotnetNew] = cached;
+        if (VisualStudioItemTemplates.Cached() is { } visualStudio)
+            _bySource[NewFileTemplateSource.VisualStudio] = visualStudio;
+        Rebuild();
+
+        var preferred = request.FixedTemplateId
+            ?? request.Location.Project?.Language switch
+            {
+                "C#" => LoomoFileTemplates.CSharpClassId,
+                "F#" => LoomoFileTemplates.FSharpModuleId,
+                _ => LoomoFileTemplates.MarkdownId,
+            };
+        SelectedTemplate = _templates.FirstOrDefault(template => template.Id == preferred) ?? _templates.FirstOrDefault();
+        IsCompact = request.FixedTemplateId is not null && SelectedTemplate?.Id == request.FixedTemplateId;
+    }
+
+    public ICollectionView TemplatesView { get; }
+
+    /// <summary>一覧を出さず名前だけ聞く形か。</summary>
+    public bool IsCompact { get; }
+
+    /// <summary>窓の見出し（「新規ファイル — Models\」「C# クラス — Models\」）。</summary>
+    public string Caption => (IsCompact && SelectedTemplate is { } template ? QuickTitle(template) : "新規ファイル")
+        + " — " + _request.DisplayDirectory;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanCreate))]
+    private string _name = "";
+
+    [ObservableProperty]
+    private string _filter = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NameLabel), nameof(NameHint), nameof(CanCreate), nameof(Caption))]
+    private NewFileTemplate? _selectedTemplate;
+
+    /// <summary>作られるファイル（複数なら 1 行 1 件）。</summary>
+    [ObservableProperty] private string _previewPaths = "";
+
+    /// <summary>中身の先頭。</summary>
+    [ObservableProperty] private string _previewContent = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasError), nameof(CanCreate))]
+    private string _errorText = "";
+
+    /// <summary>裏で読んでいる一覧の進み具合（「dotnet new の一覧を読み込み中…」）。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStatus))]
+    private string _statusText = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanCreate), nameof(CreateLabel))]
+    private bool _isBusy;
+
+    public bool HasError => ErrorText.Length > 0;
+    public bool HasStatus => StatusText.Length > 0;
+
+    public string NameLabel => SelectedTemplate switch
+    {
+        { NeedsName: false } => "名前（このテンプレートは名前が決まっています）",
+        { Language: "C#" or "F#" or "VB" } => "名前（型の名前・ファイル名）",
+        _ => "名前",
+    };
+
+    public string NameHint => SelectedTemplate?.Description ?? "";
+
+    public bool CanCreate => !IsBusy && SelectedTemplate is not null && !HasError
+        && (SelectedTemplate.NeedsName ? Name.Trim().Length > 0 : true);
+
+    public string CreateLabel => IsBusy ? "作成中…" : "作成";
+
+    /// <summary>作れたもの（窓を閉じたあと呼び出し側が開く・選ぶ）。</summary>
+    public NewFileCreation? Result { get; private set; }
+
+    /// <summary>作り終えた（窓を閉じる合図）。</summary>
+    public event EventHandler? Completed;
+
+    /// <summary>右クリックの「新規作成 ▸」に出す名前（「C# クラス」「F# モジュール」）。</summary>
+    public static string QuickTitle(NewFileTemplate template)
+        => template.Language is { } language && template.Group == language ? $"{language} {template.Title}" : template.Title;
+
+    partial void OnNameChanged(string value) => UpdatePreview();
+
+    partial void OnSelectedTemplateChanged(NewFileTemplate? value) => UpdatePreview();
+
+    /// <summary>絞り込みで何も残っていないときの説明（一覧の中に出す）。</summary>
+    public string NoMatchText => TemplatesView.IsEmpty && Filter.Trim().Length > 0
+        ? $"「{Filter.Trim()}」に合うテンプレートはありません。"
+        : "";
+
+    public bool HasNoMatch => NoMatchText.Length > 0;
+
+    partial void OnFilterChanged(string value)
+    {
+        TemplatesView.Refresh();
+        OnPropertyChanged(nameof(NoMatchText));
+        OnPropertyChanged(nameof(HasNoMatch));
+        // 絞り込みで選択が見えなくなったら、見えている先頭へ。
+        if (SelectedTemplate is null || !Matches(SelectedTemplate, value))
+            SelectedTemplate = TemplatesView.Cast<NewFileTemplate>().FirstOrDefault();
+    }
+
+    /// <summary>名前の欄で ↑↓ を押したとき、一覧の選択を動かす（手を名前の欄から離さずに選べる）。</summary>
+    public void MoveSelection(int delta)
+    {
+        var visible = TemplatesView.Cast<NewFileTemplate>().ToList();
+        if (visible.Count == 0)
+            return;
+        var index = SelectedTemplate is null ? -1 : visible.IndexOf(SelectedTemplate);
+        SelectedTemplate = visible[Math.Clamp(index + delta, 0, visible.Count - 1)];
+    }
+
+    /// <summary>dotnet new・Rider・Visual Studio の一覧を裏で読む（窓を開いたあと 1 回）。</summary>
+    public async Task LoadMoreAsync()
+    {
+        if (IsCompact)
+            return;
+        var pending = new List<string>();
+        void ShowPending() => StatusText = pending.Count == 0 ? "" : string.Join("・", pending) + " を読み込み中…";
+        var failures = new List<string>();
+
+        async Task Load(string label, NewFileTemplateSource source, Func<Task<(IReadOnlyList<NewFileTemplate>, string?)>> load)
+        {
+            pending.Add(label);
+            ShowPending();
+            try
+            {
+                var (templates, error) = await load();
+                if (error is not null)
+                    failures.Add(error);
+                if (templates.Count > 0 || !_bySource.ContainsKey(source))
+                {
+                    _bySource[source] = templates;
+                    Rebuild();
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                failures.Add($"{label}を読めませんでした: {ex.Message}");
+            }
+            finally
+            {
+                pending.Remove(label);
+                ShowPending();
+                if (pending.Count == 0 && failures.Count > 0)
+                    StatusText = string.Join(" ", failures);
+            }
+        }
+
+        var directory = _request.Location.Directory;
+        await Task.WhenAll(
+            Load("Visual Studio のテンプレート", NewFileTemplateSource.VisualStudio,
+                async () => ((await VisualStudioItemTemplates.RefreshAsync()), null)),
+            Load("Rider のテンプレート", NewFileTemplateSource.Rider,
+                async () => ((await Task.Run(() => RiderFileTemplates.Load(RiderFileTemplates.SolutionSettingsFiles(directory)))), null)),
+            Load("dotnet new の一覧", NewFileTemplateSource.DotnetNew,
+                async () =>
+                {
+                    var list = await DotnetNewTemplates.RefreshAsync();
+                    return (list.Templates, list.Error);
+                }));
+    }
+
+    [RelayCommand]
+    private async Task CreateAsync()
+    {
+        if (!CanCreate || SelectedTemplate is not { } template)
+            return;
+        IsBusy = true;
+        ErrorText = "";
+        if (template.IsDotnetNew)
+            StatusText = $"dotnet new {template.DotnetShortName} で作っています（プロジェクトの評価に数秒〜数十秒かかることがあります。キャンセルで止められます）…";
+        _creating = new CancellationTokenSource();
+        try
+        {
+            Result = await _request.Create(template, Name.Trim(), _creating.Token);
+            StatusText = "";
+            Completed?.Invoke(this, EventArgs.Empty);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText = "作成をやめました。";
+        }
+        catch (InvalidOperationException ex)
+        {
+            StatusText = "";
+            ErrorText = ex.Message;
+        }
+        finally
+        {
+            IsBusy = false;
+            _creating.Dispose();
+            _creating = null;
+        }
+    }
+
+    /// <summary>作成中なら止める（true を返したら窓は閉じない）。</summary>
+    public bool CancelRunning()
+    {
+        if (_creating is null)
+            return false;
+        _creating.Cancel();
+        return true;
+    }
+
+    [RelayCommand]
+    private static void OpenTemplatesFolder()
+    {
+        try
+        {
+            FileExplorerLauncher.OpenInExplorer(LoomoFileTemplates.EnsureUserTemplatesDirectory());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ToastService.Error($"テンプレートのフォルダーを開けませんでした: {ex.Message}");
+        }
+    }
+
+    private void UpdatePreview()
+    {
+        ErrorText = "";
+        if (SelectedTemplate is not { } template)
+        {
+            PreviewPaths = "";
+            PreviewContent = "";
+            return;
+        }
+        var typed = Name.Trim();
+        if (template.IsDotnetNew)
+        {
+            var name = NewFileTemplatePlanner.ValuesFor(template, typed, _request.Location).Name;
+            PreviewPaths = $"dotnet new {template.DotnetShortName}"
+                + (template.NeedsName && name.Length > 0 ? $" -n {name}" : "")
+                + $" -o {_request.DisplayDirectory}";
+            PreviewContent = "中身とファイル名は dotnet new が決めます。";
+            return;
+        }
+        if (template.NeedsName && typed.Length == 0)
+        {
+            // 名前が無いうちは、形が分かるよう仮の名前で見せる。
+            var sample = NewFileTemplatePlanner.Plan(template, "Name", _request.Location, out _);
+            PreviewPaths = string.Join(Environment.NewLine, sample.Select(file => "例: " + Display(file.FullPath)));
+            PreviewContent = Head(sample.FirstOrDefault()?.Content);
+            return;
+        }
+        var planned = NewFileTemplatePlanner.Plan(template, typed, _request.Location, out var error);
+        if (error is not null)
+        {
+            ErrorText = error;
+            PreviewPaths = "";
+            PreviewContent = "";
+            return;
+        }
+        PreviewPaths = string.Join(Environment.NewLine, planned.Select(file => Display(file.FullPath)));
+        PreviewContent = Head(planned.FirstOrDefault()?.Content);
+        var existing = NewFileTemplatePlanner.Existing(planned);
+        if (existing.Count > 0)
+            ErrorText = $"{string.Join("、", existing.Select(Path.GetFileName))} はもうあります。別の名前にしてください。";
+    }
+
+    private string Display(string fullPath)
+    {
+        var relative = Path.GetRelativePath(_request.Location.Directory, fullPath);
+        // 作成先の見え方（ワークスペースからの表示は / 区切り）に区切りを揃える。
+        const char Back = '\\';
+        var separator = _request.DisplayDirectory.Contains('/') && !_request.DisplayDirectory.Contains(Back) ? '/' : Back;
+        return _request.DisplayDirectory.TrimEnd('/', Back) + separator
+            + relative.Replace(Back, separator).Replace('/', separator);
+    }
+
+    private static string Head(string? content)
+    {
+        if (string.IsNullOrEmpty(content))
+            return "（空のファイル）";
+        var lines = content.Replace("\r", "").Split('\n');
+        return string.Join(Environment.NewLine, lines.Take(40)) + (lines.Length > 40 ? Environment.NewLine + "…" : "");
+    }
+
+    /// <summary>一覧を作り直す。並びは「その場所の言語に合うもの → ファイル → 自分の → dotnet new → Rider → VS」。
+    /// 選択は Id で保つ。</summary>
+    private void Rebuild()
+    {
+        var selectedId = SelectedTemplate?.Id;
+        var language = _request.Location.Project?.Language;
+        int Rank(NewFileTemplate template)
+        {
+            var languageMatch = language is not null && template.Language == language;
+            return (template.Source, languageMatch) switch
+            {
+                (NewFileTemplateSource.Builtin, true) => 0,
+                (NewFileTemplateSource.Builtin, false) when template.Language is null => 1,
+                (NewFileTemplateSource.User, _) => 2,
+                (NewFileTemplateSource.DotnetNew, _) => 3,
+                (NewFileTemplateSource.Rider, _) => 4,
+                (NewFileTemplateSource.VisualStudio, true) => 5,
+                (NewFileTemplateSource.Builtin, false) => 6, // ほかの言語の同梱分
+                _ => 7,
+            };
+        }
+
+        var ordered = _bySource.Values.SelectMany(list => list)
+            .Select((template, index) => (template, index))
+            .OrderBy(pair => Rank(pair.template))
+            .ThenBy(pair => pair.template.Group, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(pair => pair.index)
+            .Select(pair => pair.template)
+            .ToList();
+        _templates.Clear();
+        foreach (var template in ordered)
+            _templates.Add(template);
+        if (selectedId is not null)
+            SelectedTemplate = _templates.FirstOrDefault(template => template.Id == selectedId) ?? SelectedTemplate;
+    }
+
+    private static bool Matches(NewFileTemplate template, string filter)
+    {
+        var words = filter.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return words.All(word =>
+            template.Title.Contains(word, StringComparison.CurrentCultureIgnoreCase)
+            || template.Group.Contains(word, StringComparison.CurrentCultureIgnoreCase)
+            || (template.DotnetShortName?.Contains(word, StringComparison.OrdinalIgnoreCase) ?? false)
+            || (template.Description?.Contains(word, StringComparison.CurrentCultureIgnoreCase) ?? false));
+    }
+}

@@ -1533,6 +1533,21 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
         return created;
     }
 
+    /// <summary>新規作成の置き場所（現在地と、それを含む .NET プロジェクト）。</summary>
+    public NewFileLocation NewFileLocationFor(string directory)
+        => NewFileLocation.For(directory, _workspace.FolderFor(directory));
+
+    /// <summary>テンプレートから現在地へ作る（取り消しは Ctrl+Z の 1 手）。作ったものを選ぶ。</summary>
+    public async Task<NewFileCreation> CreateFromTemplateAsync(
+        NewFileTemplate template, string name, NewFileLocation location, CancellationToken cancellationToken)
+    {
+        var creation = await NewFileTemplateCreator.CreateAsync(template, name, location, _commands, cancellationToken);
+        Refresh();
+        if (creation.Created.FirstOrDefault() is { } first)
+            PendingSelection = first;
+        return creation;
+    }
+
     public string RenameEntry(FileEntryViewModel entry, string newName)
     {
         var oldPath = Path.GetFullPath(entry.FullPath);

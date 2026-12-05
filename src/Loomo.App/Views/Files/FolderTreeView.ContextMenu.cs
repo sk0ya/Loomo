@@ -45,17 +45,48 @@ public partial class FolderTreeView
 
     private void OnNewFolderClick(object sender, RoutedEventArgs e) => CreateEntry(ContextNode(sender), isDirectory: true);
 
+    /// <summary>テンプレートを選んで（<paramref name="fixedTemplateId"/> があればそれで名前だけ聞いて）ファイルを作る。</summary>
+    private void CreateFileFromTemplate(FileNodeViewModel? contextNode, string? fixedTemplateId)
+    {
+        if (DataContext is not FolderTreeViewModel vm || vm.GetTargetDirectory(contextNode) is not { } parent)
+            return;
+        var location = vm.NewFileLocationFor(parent);
+        var creation = NewFileDialog.Prompt(OwnerWindow, new NewFileDialogRequest(
+            location,
+            vm.DisplayPathFor(parent),
+            (template, name, cancellationToken) => vm.CreateFromTemplateAsync(template, name, location, cancellationToken),
+            fixedTemplateId));
+        if (creation is null)
+            return;
+        if (creation.Note is { } note)
+            ToastService.Info(note);
+
+        // 作ったものを見せ、主なファイルはエディタで開く。ツリー再構築の直後はコンテナ未生成なので、レイアウト確定後に。
+        var main = creation.Created.FirstOrDefault(System.IO.File.Exists) ?? creation.Created.FirstOrDefault();
+        if (main is null)
+            return;
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+        {
+            RevealPath(main);
+            if (System.IO.File.Exists(main))
+                (DataContext as FolderTreeViewModel)?.NotifyActivated(main);
+        }));
+    }
+
     private void CreateEntry(FileNodeViewModel? contextNode, bool isDirectory)
     {
         if (DataContext is not FolderTreeViewModel vm)
             return;
+        if (!isDirectory)
+        {
+            CreateFileFromTemplate(contextNode, fixedTemplateId: null);
+            return;
+        }
 
         var created = FolderTreeFileCommandController.CreateEntry(vm, contextNode, isDirectory, directory =>
         {
             var title = directory ? "新規フォルダー" : "新規ファイル";
-            return directory
-                ? InputDialog.Prompt(OwnerWindow, title, $"{title}名を入力:")
-                : NewFileDialog.Prompt(OwnerWindow);
+            return InputDialog.Prompt(OwnerWindow, title, $"{title}名を入力:");
         });
         if (created is null)
             return;
@@ -308,7 +339,8 @@ public partial class FolderTreeView
             cm,
             DataContext as FolderTreeViewModel,
             node,
-            CurrentSelection(node));
+            CurrentSelection(node),
+            templateId => CreateFileFromTemplate(node, templateId));
     }
 
     private void OnPinClick(object sender, RoutedEventArgs e)

@@ -964,9 +964,9 @@
                                           ToolTip="Windows の「プログラムから開く」を出します" />
                             </MenuItem>
                             <MenuItem Header="新規作成" Tag="AutoGroup">
-                                <MenuItem Header="新規ファイル" Click="OnNewFileClick"
-                                          ToolTip="名前と拡張子を選んで作成します" />
-                                <MenuItem Header="新規フォルダー" Click="OnNewFolderClick" />
+                                <MenuItem Header="新規ファイル…" Click="OnNewFileClick"
+                                          ToolTip="テンプレート（空のファイル・C#・dotnet new・Visual Studio・Rider・自分の）を選んで作ります" />
+                                <MenuItem Header="新規フォルダー…" Click="OnNewFolderClick" />
                             </MenuItem>
                             <Separator />
                             <MenuItem Header="切り取り" InputGestureText="Ctrl+X" Tag="Selection" Click="OnCutClick" />

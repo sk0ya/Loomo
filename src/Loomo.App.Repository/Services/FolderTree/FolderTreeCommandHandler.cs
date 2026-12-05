@@ -81,6 +81,39 @@ public sealed class FolderTreeCommandHandler
         return fullPath;
     }
 
+    /// <summary>中身付きでファイルを作る（テンプレートから）。途中のフォルダーが無ければ作り、そのフォルダーの作成も
+    /// 履歴に積む（取り消すとフォルダーごと消える）。複数ファイルをまとめて 1 手にするのは呼び出し側の
+    /// <see cref="FileOperationHistory.BeginBatch"/>。</summary>
+    public string CreateFile(string fullPath, string content)
+    {
+        ValidateName(Path.GetFileName(fullPath));
+        fullPath = Resolve(fullPath);
+        if (File.Exists(fullPath) || Directory.Exists(fullPath))
+            throw new InvalidOperationException($"{Path.GetFileName(fullPath)} はもうあります。");
+
+        var parent = Path.GetDirectoryName(fullPath)!;
+        string? firstMissing = null;
+        for (var current = parent; current is not null && !Directory.Exists(current); current = Path.GetDirectoryName(current))
+            firstMissing = current;
+        try
+        {
+            Directory.CreateDirectory(parent);
+            File.WriteAllText(fullPath, content, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new InvalidOperationException($"作成に失敗しました: {ex.Message}", ex);
+        }
+        if (firstMissing is not null)
+            _history.Record(FileOperation.Created(firstMissing, isDirectory: true));
+        _history.Record(FileOperation.Created(fullPath, isDirectory: false));
+        return fullPath;
+    }
+
+    /// <summary>ほかの道具（dotnet new）が作ったものを、取り消せるよう履歴に積む。</summary>
+    public void RecordCreated(string fullPath, bool isDirectory)
+        => _history.Record(FileOperation.Created(Path.GetFullPath(fullPath), isDirectory));
+
     public string Rename(string path, string newName, bool isDirectory)
     {
         ValidateName(newName);

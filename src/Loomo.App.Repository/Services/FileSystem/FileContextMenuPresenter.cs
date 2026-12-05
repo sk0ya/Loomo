@@ -95,8 +95,10 @@ internal static class FileContextMenuPresenter
         ContextMenu menu,
         FolderTreeViewModel? vm,
         FileNodeViewModel? node,
-        IReadOnlyList<FileNodeViewModel> selection)
+        IReadOnlyList<FileNodeViewModel> selection,
+        Action<string>? createFromTemplate = null)
     {
+        PopulateQuickTemplates(menu, vm, node, createFromTemplate);
         if (vm is not null)
         {
             UpdateFolderTreeQuickAccessItems(menu, vm, selection);
@@ -222,6 +224,38 @@ internal static class FileContextMenuPresenter
             };
             item.Click += (_, _) => vm.SwitchRootOption(headerNode, option);
             switchMenu.Items.Add(item);
+        }
+    }
+
+    private const string QuickTemplateTag = "QuickTemplate";
+
+    /// <summary>「新規作成 ▸」の中に、作成先の言語に合うひな形（C# クラス…・F# モジュール…）を並べる。押すと名前だけ聞く。
+    /// 作成先が C#／F# のプロジェクトの中でなければ何も足さない。</summary>
+    private static void PopulateQuickTemplates(
+        ContextMenu menu, FolderTreeViewModel? vm, FileNodeViewModel? node, Action<string>? createFromTemplate)
+    {
+        if (Descendants(menu).FirstOrDefault(item => item.Uid == "NewMenu") is not { } newMenu)
+            return;
+        foreach (var stale in newMenu.Items.OfType<FrameworkElement>()
+                     .Where(item => item.Tag as string == QuickTemplateTag).ToList())
+            newMenu.Items.Remove(stale);
+
+        if (vm is null || createFromTemplate is null || node is { IsShellItem: true }
+            || vm.GetTargetDirectory(node) is not { } directory)
+            return;
+        var language = vm.NewFileLocationFor(directory).Project?.Language;
+        var quick = LoomoFileTemplates.QuickFor(language);
+        if (quick.Count == 0)
+            return;
+        newMenu.Items.Add(new Separator { Tag = QuickTemplateTag });
+        foreach (var template in quick)
+        {
+            var header = NewFileDialogViewModel.QuickTitle(template) + "…";
+            var item = new MenuItem { Header = header, Tag = QuickTemplateTag, ToolTip = template.Description };
+            AutomationProperties.SetName(item, header);
+            var id = template.Id;
+            item.Click += (_, _) => createFromTemplate(id);
+            newMenu.Items.Add(item);
         }
     }
 
