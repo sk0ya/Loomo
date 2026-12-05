@@ -3,6 +3,7 @@ using System.IO;
 using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.App.ViewModels;
 using sk0ya.Loomo.Services.Definitions;
+using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.App.Services;
 
@@ -25,7 +26,7 @@ internal sealed partial class DefinitionsFeature
     /// 許し・録った動き・盆は持ち出さない（<see cref="LoomoDefinitions"/>）。フォルダーは人が選ぶ（標準のフォルダー選択）。
     /// </summary>
     private static string LoomoAppDataRoot()
-        => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Loomo");
+        => LoomoDataPaths.Roaming;
 
     public void ExportLoomoDefinitions() {
         var dialog = new OpenFolderDialog {

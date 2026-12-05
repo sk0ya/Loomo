@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.App.Layout;
 
@@ -61,7 +62,7 @@ public sealed class ShellWindowPlacementStore
     public ShellWindowPlacementStore(string filePath) => _filePath = filePath;
 
     public static string DefaultPath() => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Loomo", "window.json");
+        LoomoDataPaths.Roaming, "window.json");
 
     /// <summary>無い・壊れている・寸法がおかしいときは null（既定の大きさで中央に開く）。</summary>
     public ShellWindowPlacement? Load()

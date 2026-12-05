@@ -8,6 +8,7 @@ using System.Windows.Threading;
 using sk0ya.Loomo.App.Views;
 using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.App.Layout;
+using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.App.Detach;
 
@@ -58,7 +59,7 @@ internal sealed class DetachedWindowManager
         _createWindow = createWindow;
         _changed = changed ?? (() => { });
         _placementStore = new(placementFile ?? System.IO.Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Loomo", "detached-window.json"));
+            LoomoDataPaths.Roaming, "detached-window.json"));
     }
 
     internal bool IsDragging => _dragItem is not null;

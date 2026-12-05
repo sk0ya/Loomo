@@ -5,6 +5,7 @@ using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.App.Views;
 using sk0ya.Loomo.App.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
+using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.App;
 
@@ -15,6 +16,8 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // データのフォルダーの指定（LOOMO_DATA_DIR）を読んで、子のプロセスへは渡さない（LoomoDataPaths.Capture）。
+        LoomoDataPaths.Capture();
         StartupProfiler.Mark("OnStartup 開始");
 
         // 既定のアプリとして起こされた（ファイル・URL・フォルダーが渡された）なら、まず起動中の部屋へ渡す。
@@ -165,7 +168,7 @@ public partial class App : Application
         try
         {
             var path = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Loomo", "crash.log");
+                LoomoDataPaths.Roaming, "crash.log");
             File.AppendAllText(path,
                 $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] 未処理例外（{source}）{Environment.NewLine}{ex}{Environment.NewLine}{Environment.NewLine}");
         }

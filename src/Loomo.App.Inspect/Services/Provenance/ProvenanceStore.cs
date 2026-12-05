@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.Data.Sqlite;
 using sk0ya.Loomo.Core.Harness;
 using sk0ya.Loomo.Services.ClaudeCode;
+using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.App.Services;
 
@@ -29,7 +30,7 @@ public sealed class ProvenanceStore : IClaudeProvenanceStore, IDisposable
     }
 
     public static string DefaultPath() => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Loomo", "provenance.db");
+        LoomoDataPaths.Roaming, "provenance.db");
 
     public IReadOnlyDictionary<(string Hash, int OriginalLine), ClaudeWrite> Load(string filePath)
     {

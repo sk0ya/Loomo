@@ -13,6 +13,7 @@ using sk0ya.Loomo.Core.Viewers;
 using sk0ya.Loomo.Core.Motion;
 using sk0ya.Loomo.Core.Processes;
 using sk0ya.Loomo.Services.Viewers;
+using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.Services.Motion;
 
@@ -32,7 +33,7 @@ public sealed class MotionStore
     public MotionStore(string? root = null)
     {
         Root = root ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Loomo", "motion");
+            LoomoDataPaths.Roaming, "motion");
     }
 
     public string Root { get; }

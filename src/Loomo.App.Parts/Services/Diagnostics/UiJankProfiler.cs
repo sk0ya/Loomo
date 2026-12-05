@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Threading;
 using System.Windows.Media;
 using System.Windows.Threading;
+using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.App.Services;
 
@@ -47,8 +48,7 @@ internal static class UiJankProfiler
 
     private static readonly object Lock = new();
     private static readonly string LogPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "Loomo", "jank.log");
+        LoomoDataPaths.Roaming, "jank.log");
 
     private static Dispatcher? _dispatcher;
     private static Thread? _pingThread;

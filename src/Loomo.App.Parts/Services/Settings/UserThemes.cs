@@ -8,6 +8,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Threading;
 using System.Windows.Media;
+using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.App.Services;
 
@@ -392,7 +393,7 @@ public static class UserThemes
     private static Timer? _debounce;
 
     public static string Folder { get; set; } = System.IO.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Loomo", "themes");
+        LoomoDataPaths.Roaming, "themes");
 
     public static string FolderFor(CustomThemeKind kind) => System.IO.Path.Combine(Folder, ThemeSchemas.For(kind).Folder);
 

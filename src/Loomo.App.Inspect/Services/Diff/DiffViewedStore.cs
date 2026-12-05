@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.App.Services;
 
@@ -48,7 +49,7 @@ public sealed class DiffViewedStore : IDisposable
     }
 
     public static string DefaultPath() => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Loomo", "diff-viewed.json");
+        LoomoDataPaths.Roaming, "diff-viewed.json");
 
     /// <summary>鍵：見方と、正規化した絶対パス（Windows では大文字小文字を区別しない）。</summary>
     public static string Key(string scope, string path) => scope + "|" + Path.GetFullPath(path).ToUpperInvariant();

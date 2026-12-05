@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using sk0ya.Loomo.App.ViewModels;
 using sk0ya.Loomo.Core.Http;
+using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.App.Services;
 
@@ -38,7 +39,7 @@ public sealed class HttpEditorSupport : IEditorSupportVisualProvider, IDisposabl
     /// <summary>既定の置き場（<c>%APPDATA%/Loomo/http-responses</c>）へ応答を残す。</summary>
     /// <param name="createView">表示面の見た目（Views.HttpRequestView）を作る。DI の組み立て側が渡す。</param>
     public HttpEditorSupport(HttpRequestViewFactory createView)
-        : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Loomo", "http-responses"), createView) { }
+        : this(Path.Combine(LoomoDataPaths.Roaming, "http-responses"), createView) { }
 
     /// <param name="archiveFolder">応答を残すフォルダー。null なら残さない（起動中だけ）。</param>
     /// <param name="createView">表示面の見た目を作る。</param>

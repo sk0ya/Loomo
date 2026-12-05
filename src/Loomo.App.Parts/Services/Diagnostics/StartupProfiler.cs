@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.App.Services;
 
@@ -29,8 +30,7 @@ internal static class StartupProfiler
     private static bool _begun;
 
     private static readonly string LogPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "Loomo", "startup.log");
+        LoomoDataPaths.Roaming, "startup.log");
 
     private static long ComputeProcessStartOffsetMs()
     {

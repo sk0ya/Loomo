@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using sk0ya.Loomo.Core.Safety;
+using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.Core.Pty;
 
@@ -34,7 +35,7 @@ public static class TerminalArchive
 
     /// <summary>既定の置き場（<c>%APPDATA%\Loomo\terminal-archive</c>）。ホストと Loomo が同じ場所を見る。</summary>
     public static string DefaultDirectory
-        => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Loomo", "terminal-archive");
+        => Path.Combine(LoomoDataPaths.Roaming, "terminal-archive");
 
     private sealed record Meta(Guid SessionId, Guid? WorkspaceId, string? Title, string? WorkingDirectory,
                                DateTime ClosedUtc, int LineCount, bool HeadOmitted, int MaskedSecrets);

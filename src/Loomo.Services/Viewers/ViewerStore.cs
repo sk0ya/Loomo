@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using sk0ya.Loomo.Core.Viewers;
+using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.Services.Viewers;
 
@@ -29,7 +30,7 @@ public sealed class ViewerStore
     public ViewerStore(string? root = null)
     {
         Root = root ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Loomo", "viewers");
+            LoomoDataPaths.Roaming, "viewers");
     }
 
     public string Root { get; }
@@ -154,7 +155,7 @@ public sealed class ViewerRoomState
     public ViewerRoomState(string? path = null)
     {
         _path = path ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Loomo", "viewers-state.json");
+            LoomoDataPaths.Roaming, "viewers-state.json");
         _root = Load(_path);
     }
 

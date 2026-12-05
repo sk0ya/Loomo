@@ -3,6 +3,7 @@ using System.IO;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.Services;
 
@@ -46,7 +47,7 @@ public sealed class ClaudeUsageSource
     }
 
     public static string DefaultStatePath() => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Loomo", "claude-usage.json");
+        LoomoDataPaths.Roaming, "claude-usage.json");
 
     /// <summary>保存してある状態（取りに行かない）。起動直後の表示用。</summary>
     public ClaudeUsageSnapshot LoadCached() => ToSnapshot(ReadState());

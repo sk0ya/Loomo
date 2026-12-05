@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
+using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.App.Services;
 
@@ -74,7 +75,7 @@ public sealed class LocalHistoryStore : IDisposable
     }
 
     public static string DefaultRoot() => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Loomo", "history");
+        LoomoDataPaths.Roaming, "history");
 
     /// <summary>エディタで開いたファイルの、いまのディスクの中身を起点として残す（直前の版と同じなら何もしない）。
     /// 読むのも書き込みスレッド側。</summary>

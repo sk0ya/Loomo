@@ -1,3 +1,4 @@
+using sk0ya.Loomo.Core.Settings;
 namespace sk0ya.Loomo.App.Services;
 
 /// <summary>ブラウザペイン・EditorSupport・切り離しウィンドウが<b>共有する</b> WebView2 プロファイルの置き場所。
@@ -7,7 +8,7 @@ internal static class WebViewProfile
 {
     /// <summary>共有 UserDataFolder。</summary>
     public static string UserDataFolder { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Loomo", "WebView2");
+        LoomoDataPaths.Roaming, "WebView2");
 
     /// <summary>EditorSupport の一時ページを置くフォルダー（仮想ホストで公開する）。</summary>
     public static string PreviewPageFolder { get; } = Path.Combine(UserDataFolder, "preview-page");

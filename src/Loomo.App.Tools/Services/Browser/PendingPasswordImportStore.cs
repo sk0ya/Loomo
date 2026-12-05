@@ -1,5 +1,6 @@
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
+using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.App.Services;
 
@@ -25,8 +26,7 @@ public sealed class PendingPasswordImportStore
     public PendingPasswordImportStore(string path) => _path = path;
 
     public static string DefaultPath() => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "Loomo", "pending-password-import.bin");
+        LoomoDataPaths.Roaming, "pending-password-import.bin");
 
     /// <summary>待ちが1件でもあるか。<b>起動時の判定をこれだけで済ませる</b>ため、
     /// 復号もせずファイルの有無だけを見る（無いときが大半で、そこに DPAPI を挟む理由が無い）。</summary>

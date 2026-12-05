@@ -9,6 +9,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using Json.Schema;
+using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.App.Services;
 
@@ -40,7 +41,7 @@ public sealed class JsonSchemaValidator
 
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10) };
     private static readonly string CacheDir = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Loomo", "schema-cache");
+        LoomoDataPaths.Roaming, "schema-cache");
 
     private static readonly JsonDocumentOptions DocOptions = new()
     {

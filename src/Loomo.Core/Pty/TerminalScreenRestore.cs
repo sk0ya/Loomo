@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using sk0ya.Loomo.Core.Safety;
+using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.Core.Pty;
 
@@ -41,7 +42,7 @@ public static class TerminalScreenRestore
 
     /// <summary>既定の置き場（<c>%APPDATA%\Loomo\terminal-restore</c>）。ホストと Loomo が同じ場所を見る。</summary>
     public static string DefaultDirectory
-        => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Loomo", "terminal-restore");
+        => Path.Combine(LoomoDataPaths.Roaming, "terminal-restore");
 
     /// <summary>残した画面の添え書き。</summary>
     public sealed record Saved(Guid SessionId, Guid? WorkspaceId, DateTime ClosedUtc, string Screen);

@@ -8,6 +8,7 @@ using sk0ya.Loomo.CSharp.Testing;
 using sk0ya.Loomo.Core.Abstractions;
 using sk0ya.Loomo.Services;
 using sk0ya.Loomo.Services.Search;
+using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.App.DependencyInjection;
 
@@ -241,8 +242,7 @@ internal static class LoomoServiceCollectionExtensions
             sp.GetRequiredService<ITerminalService>(),
             sp.GetRequiredService<IBrowserService>(),
             new sk0ya.Loomo.Core.Debug.DebugLaunchProfileStore(System.IO.Path.Combine(
-                System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData),
-                "Loomo", "tsLaunchProfiles.json"))));
+                LoomoDataPaths.Roaming, "tsLaunchProfiles.json"))));
         services.AddSingleton<TrailStore>();
         services.AddSingleton<TrailViewModel>();
         services.AddSingleton(_ => new ClaudeUsageSource(new ClaudeUsageClient(), ClaudeUsageSource.DefaultStatePath()));
@@ -282,8 +282,7 @@ internal static class LoomoServiceCollectionExtensions
         {
             var engineServices = Editor.Core.Engine.VimEngineServices.CreateApplication(
                 formatterStorePath ?? System.IO.Path.Combine(
-                    System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData),
-                    "Loomo", "formatters.json"));
+                    LoomoDataPaths.Roaming, "formatters.json"));
             sk0ya.Loomo.CSharp.Editor.CSharpEditorIntegration.Configure(engineServices);
             return engineServices;
         });

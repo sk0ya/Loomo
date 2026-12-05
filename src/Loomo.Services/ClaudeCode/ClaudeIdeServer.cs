@@ -47,7 +47,7 @@ public sealed class ClaudeIdeServer : IDisposable
         _tools = new ClaudeIdeTools(host, workspaceFolders);
         _ideDirectory = Path.Combine(claudeConfigDirectory ?? DefaultClaudeConfigDirectory(), "ide");
         _portFile = portFile ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Loomo", "claude-ide-port");
+            sk0ya.Loomo.Core.Settings.LoomoDataPaths.Local, "claude-ide-port");
         AuthToken = Guid.NewGuid().ToString();
     }
 

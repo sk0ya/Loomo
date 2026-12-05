@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
+using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.App.Services;
 
@@ -39,7 +40,7 @@ public sealed class PaletteCommandHistory
     }
 
     public static string DefaultPath() => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Loomo", "palette-history.json");
+        LoomoDataPaths.Roaming, "palette-history.json");
 
     public IReadOnlyList<Entry> Entries => _entries;
 

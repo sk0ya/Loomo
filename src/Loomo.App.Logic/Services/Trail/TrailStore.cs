@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using Microsoft.Data.Sqlite;
+using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.App.Services;
 
@@ -77,8 +78,7 @@ public sealed class TrailStore : IDisposable
     private static string DefaultPath()
         => Environment.GetEnvironmentVariable("LOOMO_TRAIL_DB") is { Length: > 0 } overridePath
             ? overridePath
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                "Loomo", "trail.db");
+            : Path.Combine(LoomoDataPaths.Roaming, "trail.db");
 
     public TrailStore(string dbPath)
     {

@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Windows.Media.Imaging;
+using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.App.Services;
 
@@ -108,8 +109,7 @@ public sealed class FaviconService
     internal readonly record struct SiteFetch(BitmapSource? Icon, bool Reached);
 
     public static string DefaultCacheDirectory() => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "Loomo", "favicons");
+        LoomoDataPaths.Roaming, "favicons");
 
     /// <summary>すでに手元にある絵だけを返す（同期・通信もディスクも触らない）。</summary>
     public ImageSource? TryGetCached(string? url)

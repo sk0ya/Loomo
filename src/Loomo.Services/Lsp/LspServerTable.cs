@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Editor.Core.Lsp;
 using sk0ya.Loomo.CSharp.LanguageServer;
+using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.Services.Lsp;
 
@@ -46,8 +47,7 @@ public sealed class LspServerTable : ILspServerAdmin
     /// <summary>既定の永続化先: <c>%APPDATA%/Loomo/lsp-servers.json</c>。</summary>
     public static string DefaultStorePath() =>
         Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "Loomo", "lsp-servers.json");
+            LoomoDataPaths.Roaming, "lsp-servers.json");
 
     /// <summary>
     /// 書き換え直前の内容を退避する先（<c>lsp-servers.backup.json</c>）。

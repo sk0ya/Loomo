@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using sk0ya.Loomo.Services.Lsp;
+using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.Services.Debug.Js;
 
@@ -15,8 +16,7 @@ public static class JsDebugAdapterLocator
     /// <summary>展開先ルート。tar.gz 内のトップが <c>js-debug/</c> フォルダなので、実体はこの下の
     /// <c>js-debug/src/dapDebugServer.js</c> になる。</summary>
     public static string RootDir => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "Loomo", "debug-adapters", "js-debug");
+        LoomoDataPaths.Roaming, "debug-adapters", "js-debug");
 
     /// <summary>DAP サーバ本体（<c>node dapDebugServer.js &lt;port&gt;</c> で TCP 待ち受けする）。</summary>
     public static string DapServerPath => Path.Combine(RootDir, "js-debug", "src", "dapDebugServer.js");

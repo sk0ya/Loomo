@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.App.Services;
 
@@ -17,8 +18,7 @@ internal static class PaneLayoutDebugLog
 
     private static readonly object Lock = new();
     private static readonly string LogPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "Loomo", "panelayout-debug.log");
+        LoomoDataPaths.Roaming, "panelayout-debug.log");
     private static bool _started;
 
     /// <summary>1行記録する。<paramref name="withCaller"/>=true なら直近の呼び出し元チェーンも添える

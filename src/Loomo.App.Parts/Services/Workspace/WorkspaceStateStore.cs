@@ -7,6 +7,7 @@ using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using sk0ya.Loomo.App.ViewModels;
+using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.App.Services;
 
@@ -42,8 +43,7 @@ public sealed class WorkspaceStateStore : IDisposable
     }
 
     public static string DefaultPath() => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "Loomo", "workspaces.json");
+        LoomoDataPaths.Roaming, "workspaces.json");
 
     // 起動時の先読み。索引＋アクティブぶんの読込と System.Text.Json の初回コスト（実機 ~137ms）は
     // WPF の初期化と重ならない位置（ShellViewModel 解決中）で払っていた。App.OnStartup の頭で

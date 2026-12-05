@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using sk0ya.Loomo.Core.Orders;
 using sk0ya.Loomo.Core.Processes;
 using sk0ya.Loomo.Services.Motion;
+using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.Services.Orders;
 
@@ -35,9 +36,8 @@ public sealed class OrderService
 
     public OrderService(string? root = null, string? worktreeRoot = null)
     {
-        _root = root ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Loomo", "orders");
-        _worktreeRoot = worktreeRoot ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Loomo", "orders");
+        _root = root ?? Path.Combine(LoomoDataPaths.Roaming, "orders");
+        _worktreeRoot = worktreeRoot ?? Path.Combine(LoomoDataPaths.Local, "orders");
     }
 
     /// <summary>いま進めている言いつけの名前（無ければ null）。</summary>

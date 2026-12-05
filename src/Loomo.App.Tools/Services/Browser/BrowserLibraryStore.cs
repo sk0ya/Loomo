@@ -1,3 +1,4 @@
+using sk0ya.Loomo.Core.Settings;
 namespace sk0ya.Loomo.App.Services;
 
 /// <summary>ブックマークの1件。</summary>
@@ -67,8 +68,7 @@ public sealed class BrowserLibraryStore
     }
 
     public static string DefaultPath() => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "Loomo", "browser.json");
+        LoomoDataPaths.Roaming, "browser.json");
 
     public BrowserLibrarySnapshot Load()
     {

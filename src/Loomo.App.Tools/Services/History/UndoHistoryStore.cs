@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.App.Services;
 
@@ -32,7 +33,7 @@ public sealed class UndoHistoryStore : IDisposable
     }
 
     public static string DefaultRoot() => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Loomo", "undo");
+        LoomoDataPaths.Roaming, "undo");
 
     /// <summary>文書の鍵：正規化した絶対パス（Windows では大文字小文字を区別しない）。</summary>
     public static string DocumentId(string path) => Path.GetFullPath(path).ToUpperInvariant();

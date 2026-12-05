@@ -1,3 +1,4 @@
+using sk0ya.Loomo.Core.Settings;
 namespace sk0ya.Loomo.App.Services;
 
 /// <summary>
@@ -15,7 +16,7 @@ internal static class RefactorDebugLog
         string.Equals(Environment.GetEnvironmentVariable("LOOMO_REFACTOR_DEBUG"), "1", StringComparison.Ordinal);
 
     private static readonly string LogPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Loomo", "refactor-debug.log");
+        LoomoDataPaths.Roaming, "refactor-debug.log");
 
     internal static bool IsEnabled => Enabled;
 

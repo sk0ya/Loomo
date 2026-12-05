@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.App.Services;
 
@@ -18,8 +19,7 @@ internal sealed class WorkspaceSwitchProfiler : IDisposable
             StringComparison.Ordinal);
     private static readonly object LogLock = new();
     private static readonly string LogPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "Loomo", "workspace-switch.log");
+        LoomoDataPaths.Roaming, "workspace-switch.log");
 
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly string _target;

@@ -1,5 +1,6 @@
 using System.Net.Http;
 using System.Text.Json.Nodes;
+using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.App.Services;
 
@@ -63,8 +64,7 @@ public sealed class BrowserExtensionStore
     }
 
     public static string DefaultRoot() => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "Loomo", "BrowserExtensions");
+        LoomoDataPaths.Roaming, "BrowserExtensions");
 
     /// <summary>ストアの URL か ID を受け取って ID を取り出す。
     /// 貼り付けるのは普通ストアのページの URL なので、そこから拾えないと使い物にならない。</summary>

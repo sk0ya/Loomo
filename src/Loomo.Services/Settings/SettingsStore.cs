@@ -36,8 +36,7 @@ public sealed class SettingsStore
     public string FilePath => _filePath;
 
     public static string DefaultPath() => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "Loomo", "settings.json");
+        LoomoDataPaths.Roaming, "settings.json");
 
     /// <summary>保存済み設定を読み込み <paramref name="settings"/> に反映する。
     /// ファイルが無い・壊れている場合は既定値のままにして何もしない。</summary>

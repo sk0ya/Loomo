@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.Core.Debug;
 
@@ -28,8 +29,7 @@ public sealed class DebugLaunchProfileStore
     public DebugLaunchProfileStore(string filePath) => _filePath = filePath;
 
     public static string DefaultPath() => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "Loomo", "launchProfiles.json");
+        LoomoDataPaths.Roaming, "launchProfiles.json");
 
     /// <summary>指定ワークスペースの保存済みプロファイル一覧と選択中IDを返す。エントリが無ければ空一覧＋null。</summary>
     public (IReadOnlyList<DebugLaunchProfile> Profiles, string? SelectedId) Load(string rootPath)

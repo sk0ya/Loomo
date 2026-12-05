@@ -1,4 +1,5 @@
 using System.IO;
+using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.App.Services;
 
@@ -21,8 +22,7 @@ internal static class ConflictBackupJournal
     private static string _path = DefaultPath();
 
     private static string DefaultPath() => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "Loomo", "pending-conflicts.txt");
+        LoomoDataPaths.Roaming, "pending-conflicts.txt");
 
     /// <summary>台帳の場所を差し替える（テスト用。null で既定＝%APPDATA%/Loomo へ戻す）。</summary>
     internal static void UseFile(string? path)

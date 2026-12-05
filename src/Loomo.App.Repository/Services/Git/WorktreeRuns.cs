@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text;
 using System.Text.Json;
+using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.App.Services;
 
@@ -62,7 +63,7 @@ public static class WorktreeRuns
 
     /// <summary>リポジトリ（メインのワークツリー）ごとに覚えるコマンドの置き場（<c>%APPDATA%\Loomo\worktree-run-commands.json</c>）。</summary>
     public static string DefaultStorePath
-        => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Loomo", "worktree-run-commands.json");
+        => Path.Combine(LoomoDataPaths.Roaming, "worktree-run-commands.json");
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
