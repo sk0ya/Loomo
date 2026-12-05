@@ -99,6 +99,9 @@ public sealed class GitCommandRunner
     {
         if (string.IsNullOrEmpty(workingDirectory) || !Directory.Exists(workingDirectory))
             return new GitCommandResult(-1, "", $"フォルダーがありません: {workingDirectory}");
+        // もう中止されていれば git を起こさない。起こすと、git が待ちより先に終わったときに中止ではなく結果が返る
+        // （同じ中止が、その時の速さで「中止」にも「結果」にもなっていた）。
+        cancellationToken.ThrowIfCancellationRequested();
 
         var startInfo = CreateStartInfo(workingDirectory, extraEnvironment, args, out var invocation);
         GitCommandResult? outcome = null;
