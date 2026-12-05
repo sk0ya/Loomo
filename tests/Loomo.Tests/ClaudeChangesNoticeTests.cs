@@ -38,6 +38,6 @@ public sealed class ClaudeChangesNoticeTests
         vm.Post(tab, new ClaudeWorkPlaces([scope], []), new Dictionary<string, int> { [@"C:\repo"] = 2 });
 
         Assert.True(vm.IsSingle);
-        Assert.Contains("この会話のコミット 1 件", vm.Detail);
+        Assert.Equal("Claude が 2 ファイルを変更しました・コミット 1（repo）", vm.Message);
     }
 }

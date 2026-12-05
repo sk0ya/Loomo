@@ -134,7 +134,7 @@ internal sealed class ClaudeChangesFeature(
     /// <summary>札を出したタブ → その会話の記録（git の外の書き込みを前と後で見せるときに読む）。</summary>
     private readonly Dictionary<Guid, string> _transcripts = new();
 
-    /// <summary>札の「差分を見る」（人が押したので、Diff を前に出してよい）。</summary>
+    /// <summary>札の「差分」（人が押したので、Diff を前に出してよい）。</summary>
     public void ShowPlace(ClaudeChangesPlace place, IReadOnlyList<ClaudeChangesPlace> all) {
         if (place.Scope is { Missing: false } scope) {
             diff.Show(ClaudeWorkTarget(scope, all.Select(p => p.Scope).OfType<ClaudeWorkScope>()));

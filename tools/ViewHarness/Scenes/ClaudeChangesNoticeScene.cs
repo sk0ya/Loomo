@@ -48,7 +48,7 @@ public sealed class ClaudeChangesNoticeScene : IScene
     [
         new SceneStep("no-commits", () => _vm.Post(_tab,
             new ClaudeWorkPlaces([Scope(@"C:\Projects\Loomo", "Loomo", false, 0, "feature/diff-commit-picker")], []), Counts((@"C:\Projects\Loomo", 2)))),
-        // 見せられない場所が 1 つだけ（消したワークツリーでコミットしていた）：「差分を見る」は出さず、押せない行で。
+        // 見せられない場所が 1 つだけ（消したワークツリーでコミットしていた）：「差分」は出さず、押せない行で。
         new SceneStep("single-missing", () => _vm.Post(_tab,
             new ClaudeWorkPlaces([Scope(@"C:\Work\gone-wt", "gone-wt", true, 0, missing: true)], []), Counts())),
         new SceneStep("places", () => _vm.Post(_tab, new ClaudeWorkPlaces(

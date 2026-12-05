@@ -2,8 +2,8 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!-- Claude がファイルを変えたターンを終えたときの札（§15.4）。ターミナルの右上に重ねる。DataContext は ClaudeChangesNoticeViewModel。
-         触った場所が 1 つなら 1 行と「差分を見る」、2 つ以上（別のリポジトリ・ワークツリー・git の外）なら場所ごとの行（§15.4.1）。
-         フォーカスは取らない（出るだけ）。次の頼みごと・閉じるで消える。 -->
+         触った場所が 1 つなら 1 行と「差分」、2 つ以上（別のリポジトリ・ワークツリー・git の外）なら場所ごとの行（§15.4.1）。
+         フォーカスは取らない（出るだけ）。閉じるで消える。見出しは 1 行だけ（説明の行は置かない）。 -->
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
     </UserControl.Resources>
@@ -17,7 +17,7 @@
         <StackPanel>
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-                    <Button Content="差分を見る" Style="{StaticResource FlatButton}"
+                    <Button Content="差分" Style="{StaticResource FlatButton}"
                             FontSize="{DynamicResource Fs12}" Padding="10,3" Margin="0,0,4,0"
                             ToolTip="この会話で Claude がしたこと（コミット済みと作業中）を Diff で見る"
                             Command="{Binding ShowChangesCommand}"
@@ -26,12 +26,8 @@
                             ToolTip="この知らせを閉じる" AutomationProperties.Name="閉じる"
                             Command="{Binding CloseCommand}" />
                 </StackPanel>
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap"
-                               FontSize="{DynamicResource Fs12}" Foreground="{DynamicResource Fg}" />
-                    <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" Margin="0,1,0,0"
-                               FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource FgDim}" />
-                </StackPanel>
+                <TextBlock Text="{Binding Message}" TextWrapping="Wrap" VerticalAlignment="Center"
+                           FontSize="{DynamicResource Fs12}" Foreground="{DynamicResource Fg}" />
             </DockPanel>
             <!-- 場所ごとの行（2 つ以上のとき）。Diff は 1 つの場所ずつ。見た行には印。 -->
             <ItemsControl ItemsSource="{Binding Places}" Margin="0,6,0,0" Focusable="False">
@@ -51,7 +47,7 @@
                             <TextBlock Grid.Column="1" Text="見た" VerticalAlignment="Center" Margin="0,0,8,0"
                                        FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource FgDim}"
                                        Visibility="{Binding Viewed, Converter={StaticResource BoolToVis}}" />
-                            <Button Grid.Column="2" Content="差分を見る" Style="{StaticResource SecondaryButton}"
+                            <Button Grid.Column="2" Content="差分" Style="{StaticResource SecondaryButton}"
                                     FontSize="{DynamicResource Fs11}" Padding="8,2" Margin="0,0,34,0"
                                     ToolTip="この場所で Claude がしたことを Diff で見る"
                                     IsEnabled="{Binding CanShow}"
