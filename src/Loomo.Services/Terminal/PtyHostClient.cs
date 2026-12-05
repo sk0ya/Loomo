@@ -246,20 +246,52 @@ public sealed class PtyHostClient
         };
     }
 
+    /// <summary>
+    /// ホストが動いていなければ、いま起こしておく（繋ぎはしない）。Loomo の起動時に裏で呼ぶ——ホストの起動
+    /// （.NET のプロセス 1 本ぶん）を WPF の初期化と並べ、最初のターミナルがそれを待たないようにする。
+    /// 同梱されていない・起こせないときは何もしない（タブを開いたときに改めて起こそうとする）。
+    /// </summary>
+    public void EnsureHostStarted()
+    {
+        if (!IsAvailable || IsHostRunning())
+            return;
+        try
+        {
+            lock (_launchGate)
+            {
+                if (!IsHostRunning())
+                    LaunchHost();
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception)
+        {
+            System.Diagnostics.Trace.WriteLine($"端末の常駐ホストを先に起こせませんでした: {ex.Message}");
+        }
+    }
+
     private NamedPipeClientStream? Connect(bool launchIfMissing, TimeSpan timeout)
     {
         var deadline = DateTime.UtcNow + timeout;
-        if (TryConnect(TimeSpan.FromMilliseconds(300)) is { } first)
+        // ホストが居ないと分かっているなら、パイプへの接続は試さない。パイプが無いと Connect は待ち時間いっぱい
+        // 粘るので、居ないホストに 0.3 秒＋0.1 秒を捨ててから起こしていた。居るか（起動の途中か）はミューテックスで分かる。
+        if (IsHostRunning() && TryConnect(TimeSpan.FromMilliseconds(300)) is { } first)
             return first;
         if (!launchIfMissing)
             return null;
 
         lock (_launchGate)
         {
-            // 待っている間に別のタブが起こしているかもしれない。
-            if (TryConnect(TimeSpan.FromMilliseconds(100)) is { } raced)
-                return raced;
-            LaunchHost();
+            // 待っている間に別のタブ（か起動時の先起こし）が起こしているかもしれない。起動の途中でまだパイプが
+            // 無いなら、もう一つ起こしても先のミューテックスに負けて終わるだけなので、下で出来上がりを待つ。
+            if (IsHostRunning())
+            {
+                if (TryConnect(TimeSpan.FromMilliseconds(100)) is { } raced)
+                    return raced;
+            }
+            else
+            {
+                LaunchHost();
+            }
         }
 
         while (DateTime.UtcNow < deadline)

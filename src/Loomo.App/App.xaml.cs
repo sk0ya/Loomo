@@ -59,6 +59,15 @@ public partial class App : Application
 
         _services.GetRequiredService<AppBootstrapper>().Initialize();
 
+        // 端末の常駐ホスト（§34）を先に起こしておく。前回ふつうに閉じたならホストも終わっていて、最初の
+        // ターミナルがホストの起動を待つことになる。WPF の初期化と並べればその待ちが消える（使わなければ
+        // ホストはセッションの無いまま 1 分で自分から終わる）。
+        if (_services.GetRequiredService<LoomoSettings>().PersistentTerminalSessions)
+        {
+            var ptyHost = _services.GetRequiredService<sk0ya.Loomo.Services.Terminal.PtyHostClient>();
+            _ = Task.Run(ptyHost.EnsureHostStarted);
+        }
+
         // 文書の本文検索の一時キャッシュ：ほかに Loomo がいなければ、前回落ちて消し損ねたぶんを捨てる。
         // プロセス列挙を伴うので起動の臨界パスには載せない。
         _ = Task.Run(sk0ya.Loomo.Services.Search.DocumentTextCache.CleanupIfLastInstance);
