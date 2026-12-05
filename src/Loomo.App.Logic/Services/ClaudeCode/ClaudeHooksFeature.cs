@@ -66,7 +66,6 @@ internal sealed class ClaudeHooksFeature(
                 SessionStarted?.Invoke(tabId);
                 break;
             case "UserPromptSubmit":
-                vm.ClaudeChanges.Dismiss(tabId);   // 次の頼みごと：前のターンの札は役目を終えた
                 PromptSubmitted?.Invoke(tabId, hookEvent);
                 break;
             case "Stop":

@@ -68,10 +68,26 @@ internal sealed class ClaudeChangesFeature(
         if ((string?)hookEvent["transcript_path"] is not { Length: > 0 } transcript
             || SynchronizationContext.Current is not { } ui)
             return;
-        var hookCwd = (string?)hookEvent["cwd"];
+        StartWatching(tabId, transcript, (string?)hookEvent["cwd"], ui);
+    }
+
+    private void StartWatching(Guid tabId, string transcript, string? hookCwd, SynchronizationContext ui) {
         var tail = new ClaudeTranscriptTail(transcript);
         tail.Changed += () => ui.Post(_ => OnTranscriptChanged(tabId, tail, hookCwd), null);
         _tails[tabId] = tail;
+    }
+
+    /// <summary>
+    /// 繋ぎ直したタブで動いている Claude Code を見つけた（UI スレッド）：札は Loomo のメモリにしか無いので、Loomo を入れ替える
+    /// （乗り換え・§34.6）と消える。会話の記録から最後のターンの札を出し直し、ターンの途中なら記録の見張りも続ける——
+    /// そのターンの UserPromptSubmit は前の Loomo が受け取っていて、こちらには来ない。
+    /// </summary>
+    public void OnRestored(Guid tabId, string transcript, bool working) {
+        var generation = NextGeneration(tabId);
+        StopWatching(tabId);
+        if (working && SynchronizationContext.Current is { } ui)
+            StartWatching(tabId, transcript, null, ui);
+        _ = PostAsync(tabId, generation, transcript, null);
     }
 
     /// <summary>見張っている記録に、Claude がファイルを変えた行が来た（UI スレッド）。続けて変えたら最後の 1 回だけ読む。</summary>
@@ -90,7 +106,8 @@ internal sealed class ClaudeChangesFeature(
             tail.Dispose();
     }
 
-    /// <summary>Stop フックから：見張りをやめ、記録を読み、ターンで何か変えていれば札を出す（最終の数）。</summary>
+    /// <summary>Stop フックから：見張りをやめ、記録を読み、この会話で変えたものが残っていれば札を出す（最終の数）。
+    /// 最後のターンが質問だけでも、会話の変更があれば出す——札は会話全体の変更の入口（2026-12-05 の指示）。</summary>
     public Task PostNoticeAsync(Guid tabId, JsonObject hookEvent) {
         StopWatching(tabId);
         if ((string?)hookEvent["transcript_path"] is not { Length: > 0 } transcript)
@@ -101,10 +118,8 @@ internal sealed class ClaudeChangesFeature(
     private async Task PostAsync(Guid tabId, int generation, string transcript, string? hookCwd) {
         try {
             var read = await Task.Run(async () => {
-                var work = ClaudeSessionWorkReader.Read(transcript);
-                if (!work.LastTurnChanged)
-                    return null;
-                var (places, counts, _) = await ReadClaudeWorkAsync(work, hookCwd);
+                // 会話全体で触った場所を読む。何も残っていなければ（書いて戻した・触っていない）札は出ない（Post が消す）。
+                var (places, counts, _) = await ReadClaudeWorkAsync(ClaudeSessionWorkReader.Read(transcript), hookCwd);
                 return new { Places = places, Counts = counts };
             });
             if (read is null || !IsCurrent(tabId, generation) || terminals.Tabs.All(tab => tab.Id != tabId))

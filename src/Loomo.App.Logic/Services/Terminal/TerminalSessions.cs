@@ -134,6 +134,10 @@ internal sealed partial class TerminalSessions
     /// シェルの子孫の対話の claude（<c>~/.claude/sessions/&lt;pid&gt;.json</c>）が 1 つだけのときに結ぶ。新しく立てたシェルでは
     /// 何も見つからないだけ。繋いだ直後はシェルの PID がまだ来ていないことがあるので少し待ち、裏で調べる。
     /// </summary>
+    /// <summary>繋ぎ直したタブで動いている Claude Code を見つけた（タブ・会話の記録・ターンの途中か。UI スレッド）。
+    /// Loomo のメモリにだけあったもの（Claude の変更の札）を、記録から出し直すのに使う。</summary>
+    public event Action<Guid, string, bool>? RestoredClaudeFound;
+
     private void DiscoverRestoredClaude(Guid tabId) => _ = Task.Run(async () => {
         try {
             await Task.Delay(TimeSpan.FromSeconds(2));
@@ -155,6 +159,8 @@ internal sealed partial class TerminalSessions
                 PaneActivity.ApplyClaudeTransition(tabId, _paneActivity.TerminalAgentDiscovered(tabId, session.SessionId, transcript, status));
                 if (_activeTerminalTab?.Id == tabId)
                     ClaudeHooks.RefreshContext();
+                if (transcript is { Length: > 0 })
+                    RestoredClaudeFound?.Invoke(tabId, transcript, status == ClaudeCodeStatus.Working);
             });
         } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception
                                      or InvalidOperationException or TaskCanceledException) {
