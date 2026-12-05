@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using Editor.Controls;
 using sk0ya.Loomo.App.ViewModels;
+using sk0ya.Loomo.App.Views;
 
 namespace sk0ya.Loomo.App.Services;
 
@@ -87,8 +88,60 @@ internal sealed class DiffSideEditorPresenter : IDisposable
     /// <summary>ユーザーが本文を触った（自動ジャンプの取り下げに使う）。</summary>
     internal event Action? UserInteracted;
 
+    /// <summary>左右どちらかのキャレットが動いた（行の詳細に出す行が変わる）。</summary>
+    internal event Action? CaretRowChanged;
+
+    /// <summary>最後にキャレットが動いた側のキャレットの行（行の添字）。その側に行が無ければ反対側で探す。-1 は無し。</summary>
+    internal int CaretRow
+    {
+        get
+        {
+            if (_left is null || _right is null || _rows.Count == 0) return -1;
+            if (_pinnedRow >= 0 && _pinnedRow < _rows.Count) return _pinnedRow;
+            var primary = _caretOnLeft ? _left : _right;
+            var row = RowAtCaret(primary);
+            return row >= 0 ? row : RowAtCaret(ReferenceEquals(primary, _left) ? _right : _left);
+        }
+    }
+
+    /// <summary>行 <paramref name="index"/>（範囲外は null）。</summary>
+    internal DiffSideRowVm? RowAt(int index) => index >= 0 && index < _rows.Count ? _rows[index] : null;
+
+    private bool _caretOnLeft;
+    /// <summary>次/前の変更で飛んだ先の行（キャレットを人が動かすまで）。片側にしか無い行へ飛ぶと、反対側の
+    /// キャレットは手前の行に止まるので、キャレットからは飛んだ先の行を取り戻せない。</summary>
+    private int _pinnedRow = -1;
+    private bool _navigating;
+
     internal VimEditorControl? Left => _left;
     internal VimEditorControl? Right => _right;
+
+    /// <summary>いま出ている行の、左右それぞれの見え方（見取り図の帯に描くもの）。行を組み直すたびに作り直す。</summary>
+    internal (DiffOverviewCell[] Left, DiffOverviewCell[] Right) OverviewCells { get; private set; } = ([], []);
+
+    /// <summary>見取り図の帯のための、いま見えている範囲（先頭の行・見えている行数・全体の表示行の数）。</summary>
+    internal (double FirstRow, double VisibleRows, int TotalRows)? Viewport
+        => _left is { LineHeight: > 0 } left
+            ? (left.VerticalOffset / left.LineHeight, left.TextViewportHeight / left.LineHeight,
+               Math.Max(_rows.Count, left.VisualLineCount))
+            : null;
+
+    /// <summary>行 <paramref name="row"/>（小数）を画面の真ん中へ出す（見取り図の帯を押した・引きずった）。
+    /// キャレットは動かさない——見に行っただけで、読んでいた場所は変えない。</summary>
+    internal void ScrollToCenterRow(double row)
+    {
+        if (_left is not { LineHeight: > 0 } left) return;
+        var target = Math.Max(0, row * left.LineHeight - left.TextViewportHeight / 2);
+        left.ScrollToOffset(target, left.HorizontalOffset);
+    }
+
+    /// <summary>見取り図の帯の上のホイール：本文と同じく 1 目盛り 3 行ずつ。</summary>
+    internal void ScrollByWheel(int delta)
+    {
+        if (_left is not { LineHeight: > 0 } left) return;
+        var lines = -delta / 120.0 * 3;
+        left.ScrollToOffset(Math.Max(0, left.VerticalOffset + lines * left.LineHeight), left.HorizontalOffset);
+    }
 
     /// <summary>右が映している文書に、まだ保存していない編集があるか。あるうちは作業ツリーを書き換える操作
     /// （範囲の破棄）を止める——ディスクの行番号で作ったパッチが、見えている本文とずれるため。
@@ -203,8 +256,15 @@ internal sealed class DiffSideEditorPresenter : IDisposable
     {
         if (_left is null || _right is null || _rows.Count == 0) return;
         rowIndex = Math.Clamp(rowIndex, 0, _rows.Count - 1);
-        _left.NavigateTo(DiffEditorAlignment.LineOfRow(_rows, rowIndex, left: true), 0);
-        _right.NavigateTo(DiffEditorAlignment.LineOfRow(_rows, rowIndex, left: false), 0);
+        _navigating = true;
+        try
+        {
+            _left.NavigateTo(DiffEditorAlignment.LineOfRow(_rows, rowIndex, left: true), 0);
+            _right.NavigateTo(DiffEditorAlignment.LineOfRow(_rows, rowIndex, left: false), 0);
+        }
+        finally { _navigating = false; }
+        _pinnedRow = rowIndex;
+        CaretRowChanged?.Invoke();
         var lineHeight = _left.LineHeight;
         if (lineHeight <= 0) return;
         var target = Math.Max(0, rowIndex * lineHeight - _left.TextViewportHeight * 0.35);
@@ -302,6 +362,13 @@ internal sealed class DiffSideEditorPresenter : IDisposable
         ApplyAppearance(editor, left);
         editor.SetSharedStatusBar(_statusBar);
         editor.ViewportScrolled += OnViewportScrolled;
+        editor.CaretMoved += (_, _) =>
+        {
+            if (_navigating) return;
+            _pinnedRow = -1;
+            _caretOnLeft = left;
+            CaretRowChanged?.Invoke();
+        };
         editor.ContextMenuBuilding += (_, e) => ContextMenuBuilding?.Invoke(left, editor, e);
         editor.PreviewMouseDown += (_, _) => UserInteracted?.Invoke();
         editor.PreviewMouseWheel += (_, _) => UserInteracted?.Invoke();
@@ -448,6 +515,7 @@ internal sealed class DiffSideEditorPresenter : IDisposable
 
     private void ApplyLayout(IReadOnlyList<DiffSideRowVm> rows)
     {
+        if (!ReferenceEquals(_rows, rows)) _pinnedRow = -1;   // 行が組み直された：飛んだ先の添字はもう同じ行を指さない
         _rows = rows;
         _inlineCache.Rotate();
         var (left, right) = DiffEditorAlignment.Build(
@@ -455,6 +523,7 @@ internal sealed class DiffSideEditorPresenter : IDisposable
             _inlineCache.Get);
         _left.SetDiffDecorations(left.Decorations);
         _right.SetDiffDecorations(right.Decorations);
+        OverviewCells = DiffEditorAlignment.OverviewCells(rows, _inlineCache.Get);
         // 空き行が変わると片側だけ行が増減する。右を左の位置へ揃え直す。
         Mirror(_left, _right);
         LayoutChanged?.Invoke();

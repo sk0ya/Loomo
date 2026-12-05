@@ -2,6 +2,7 @@ using System.Linq;
 using Editor.Core.Editing;
 using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.App.ViewModels;
+using sk0ya.Loomo.App.Views;
 
 namespace sk0ya.Loomo.Tests;
 
@@ -61,6 +62,47 @@ public class DiffEditorAlignmentTests
         Assert.False(left.Decorations.Lines.ContainsKey(0));
         Assert.Equal(DiffDecorationKind.Added, right.Decorations.Lines[1]);
         Assert.Equal(DiffDecorationKind.Added, right.Decorations.Lines[2]);
+    }
+
+    /// <summary>同じ高さに似た行が並んだ書き換えは「書き換え」の種別（左右とも）。似ていない2行は追加・削除のまま。</summary>
+    [Fact]
+    public void 似た行の書き換えは書き換えの種別になる()
+    {
+        var rows = new[]
+        {
+            Changed(1, "var total = Sum(items);", 1, "var total = Sum(items, tax);"),
+            Changed(2, "abc", 2, "完全に別の行です"),
+        };
+
+        var (left, right) = DiffEditorAlignment.Build(rows);
+
+        Assert.Equal(DiffDecorationKind.Modified, left.Decorations.Lines[0]);
+        Assert.Equal(DiffDecorationKind.Modified, right.Decorations.Lines[0]);
+        Assert.NotEmpty(right.Decorations.InlineChanges[0]);
+        Assert.Equal(DiffDecorationKind.Removed, left.Decorations.Lines[1]);
+        Assert.Equal(DiffDecorationKind.Added, right.Decorations.Lines[1]);
+    }
+
+    /// <summary>見取り図の帯の左右の列：反対側にしか無い行は「無い」、書き換えは左右とも書き換え、共通の行は塗らない。</summary>
+    [Fact]
+    public void 見取り図の帯の見え方は行ごとに左右で決まる()
+    {
+        var rows = new[]
+        {
+            Context(1, 1, "a"),
+            Removed(2, "b"),
+            Added(2, "c"),
+            Changed(3, "var total = Sum(items);", 3, "var total = Sum(items, tax);"),
+        };
+
+        var (left, right) = DiffEditorAlignment.OverviewCells(rows);
+
+        Assert.Equal(
+            new[] { DiffOverviewCell.None, DiffOverviewCell.Removed, DiffOverviewCell.Missing, DiffOverviewCell.Modified },
+            left);
+        Assert.Equal(
+            new[] { DiffOverviewCell.None, DiffOverviewCell.Missing, DiffOverviewCell.Added, DiffOverviewCell.Modified },
+            right);
     }
 
     /// <summary>エディタは末尾改行を「空の最終行」として持つ（git の行には無い）。そのぶん反対側の

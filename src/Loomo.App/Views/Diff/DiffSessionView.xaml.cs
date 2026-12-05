@@ -30,6 +30,7 @@ public partial class DiffSessionView : UserControl, IDisposable
     private readonly DiffAutoJumpController _autoJumpController;
     private readonly DiffSessionBindingController _bindingController;
     private readonly DiffSideEditorPresenter _sideEditors;
+    private readonly DiffLineDetailPresenter _lineDetail;
 
     private ScrollViewer? _unifiedSv;
     /// <summary>左右並びの組み直しが予約済みか（行の差し替えは Clear＋Add の連発で届くので、1回にまとめる）。</summary>
@@ -56,6 +57,20 @@ public partial class DiffSessionView : UserControl, IDisposable
             () => CenterGutter.ActualWidth > 0 ? CenterGutter.ActualWidth : 36,
             () => _sideEditors.HasUnsavedEdits);
         _sideEditors.LayoutChanged += _sideBlockPresenter.Render;
+        _sideEditors.LayoutChanged += UpdateOverviewStrip;
+        _lineDetail = new DiffLineDetailPresenter(
+            LineDetailLeftNumber, LineDetailLeftText, LineDetailRightNumber, LineDetailRightText);
+        _sideEditors.CaretRowChanged += UpdateLineDetail;
+        OverviewStrip.ScrollRequested += row =>
+        {
+            CancelAutoJump();
+            _sideEditors.ScrollToCenterRow(row);
+        };
+        OverviewStrip.WheelScrolled += delta =>
+        {
+            CancelAutoJump();
+            _sideEditors.ScrollByWheel(delta);
+        };
         _sideEditors.UserInteracted += CancelAutoJump;
         _sideEditors.ContextMenuBuilding += OnSideEditorContextMenuBuilding;
         _markdownRenderController = new DiffMarkdownRenderController(MarkdownRenderHost, Dispatcher);
@@ -206,6 +221,7 @@ public partial class DiffSessionView : UserControl, IDisposable
     {
         _sideBlockPresenter.SetCurrentAnchor(anchor);
         _sideBlockPresenter.Render();
+        UpdateOverviewCurrent(anchor);
         if (anchor < 0)
             _rowNavigationPresenter.ClearMarks();
     }
@@ -229,8 +245,32 @@ public partial class DiffSessionView : UserControl, IDisposable
         _sideEditors.Sync();
         _sideBlockPresenter.SetRows(rows);
         _sideBlockPresenter.Render();
+        UpdateOverviewStrip();
+        UpdateOverviewCurrent(vm.CurrentChangeAnchor);
+        UpdateLineDetail();
         HighlightChangeFilter();
     }
+
+    /// <summary>見取り図の帯へ、行の見え方といま見えている範囲を渡す（スクロールのたびに呼ばれる。行は同じ配列なら組み直さない）。</summary>
+    private void UpdateOverviewStrip()
+    {
+        var (left, right) = _sideEditors.OverviewCells;
+        OverviewStrip.SetCells(left, right);
+        if (_sideEditors.Viewport is { } viewport)
+            OverviewStrip.SetViewport(viewport.FirstRow, viewport.VisibleRows, viewport.TotalRows);
+    }
+
+    /// <summary>↑↓ で選んでいる変更を見取り図の帯にも印す。</summary>
+    private void UpdateOverviewCurrent(int anchor)
+    {
+        if (Vm is { IsSideBySide: true } vm && anchor >= 0 && anchor < vm.SideRows.Count)
+            OverviewStrip.SetCurrent(anchor, vm.ChangeBlockEnd(anchor));
+        else
+            OverviewStrip.SetCurrent(-1, -1);
+    }
+
+    /// <summary>行の詳細へキャレットの行を出す。</summary>
+    private void UpdateLineDetail() => _lineDetail.Show(_sideEditors.RowAt(_sideEditors.CaretRow));
 
     /// <summary>左右並びの本文で、変更に含む語（§24.85）を塗る。エディタの検索の塗りと同じ（文字どおりの一致・カーソルは動かさない）。</summary>
     private void HighlightChangeFilter()

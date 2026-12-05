@@ -84,6 +84,21 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
     private bool _suppressModeChangeRefresh;
     [ObservableProperty] private bool _isSideBySide = true;
 
+    /// <summary>左右並びの下に「行の詳細」（キャレットの行を左右2段・折り返しで）を出すか。長い行の違いを
+    /// 横スクロールせずに読むためのもの（WinMerge の詳細ペイン）。既定で出す。</summary>
+    [ObservableProperty] private bool _showLineDetail = true;
+
+    /// <summary>ファイル一覧をフォルダーの階層で分けるか。既定は分けない（ファイル名を頭に出し、フォルダーは後ろへ淡く）。</summary>
+    [ObservableProperty] private bool _groupFilesByFolder;
+
+    partial void OnGroupFilesByFolderChanged(bool value)
+    {
+        if (Files.Count == 0) return;
+        var selected = SelectedFile;
+        ReplaceFileTree(DiffFileTreeNode.Build(Files.ToList(), value));
+        SyncTreeSelection(selected);
+    }
+
     /// <summary>
     /// 空白の違いを無視して比べる（<c>git diff -w</c> と同じ）。字下げの付け直し・整形だけの変更を消して、
     /// 本当の変更だけを読むためのもの。行番号は実ファイルのままなので、ステージ・破棄・行へ飛ぶはそのまま使える。
@@ -1027,9 +1042,8 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
                 EmptyMessage = kept.Count == 0 ? $"「{term}」を含む変更はありません（{result.Items.Count} ファイル中）。" : result.EmptyMessage,
             };
         }
-        // 一覧はフォルダ階層で見せるので、フラットな Files も画面に並ぶ順（深さ優先）に揃える
-        // ——「次／前のファイル」がツリーを上から下へ辿るように。
-        var tree = DiffFileTreeNode.Build(result.Items);
+        // フラットな Files も画面に並ぶ順（階層なら深さ優先）に揃える——「次／前のファイル」が一覧を上から下へ辿るように。
+        var tree = DiffFileTreeNode.Build(result.Items, GroupFilesByFolder);
         var items = DiffFileTreeNode.Leaves(tree).Select(n => n.File!).ToList();
         var emptyMessage = result.EmptyMessage;
 

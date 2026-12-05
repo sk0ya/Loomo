@@ -505,18 +505,26 @@
                 </DockPanel>
                 <!-- 変更に含む語で絞る（§24.85）。追加・削除の行にその語を含むファイルだけを残し、左右並びの本文ではその語を塗る。
                      空のうちは薄い案内だけ（場所は取るが 1 行・一覧の真上に置いて何を絞るのかを近くで分からせる）。 -->
-                <Grid DockPanel.Dock="Top" Margin="6,0,6,4">
-                    <TextBox x:Name="ChangeFilterBox" Text="{Binding ChangeFilter, UpdateSourceTrigger=PropertyChanged}"
-                             FontSize="{DynamicResource Fs12}" Padding="4,1,20,1"
-                             ToolTip="変更（追加・削除の行）にこの語を含むファイルだけを残す。大文字小文字は区別しない（Esc で消す）"
-                             KeyDown="OnChangeFilterKeyDown" />
-                    <TextBlock Text="変更に含む語で絞る" IsHitTestVisible="False" Margin="7,0,0,0" VerticalAlignment="Center"
-                               FontSize="{DynamicResource Fs12}" Foreground="{DynamicResource FgDim}"
-                               Visibility="{Binding ChangeFilter, Converter={StaticResource EmptyToVis}}" />
-                    <Button HorizontalAlignment="Right" Style="{StaticResource PaneHeaderGhostButton}" Content="×"
-                            ToolTip="絞り込みを外す" Command="{Binding ClearChangeFilterCommand}"
-                            Visibility="{Binding ChangeFilter, Converter={StaticResource NonEmptyToVis}}" />
-                </Grid>
+                <!-- 一覧をフォルダーの階層で分ける・分けない（既定は分けない＝ファイル名を頭に出し、フォルダーは後ろへ淡く）。
+                     見出しの行に置くと狭い列で「ファイル 1/3」が押し潰されるので、絞り込み欄の右に置く。 -->
+                <DockPanel DockPanel.Dock="Top" Margin="6,0,4,4">
+                    <ToggleButton DockPanel.Dock="Right" Style="{StaticResource PaneHeaderGhostToggle}" Content="フォルダー別"
+                                  Margin="4,0,0,0"
+                                  ToolTip="一覧をフォルダーの階層で分けて出す（切ると、ファイル名を先に並べてフォルダーは名前の後ろに出す）"
+                                  IsChecked="{Binding GroupFilesByFolder}" />
+                    <Grid>
+                        <TextBox x:Name="ChangeFilterBox" Text="{Binding ChangeFilter, UpdateSourceTrigger=PropertyChanged}"
+                                 FontSize="{DynamicResource Fs12}" Padding="4,1,20,1"
+                                 ToolTip="変更（追加・削除の行）にこの語を含むファイルだけを残す。大文字小文字は区別しない（Esc で消す）"
+                                 KeyDown="OnChangeFilterKeyDown" />
+                        <TextBlock Text="変更に含む語で絞る" IsHitTestVisible="False" Margin="7,0,0,0" VerticalAlignment="Center"
+                                   FontSize="{DynamicResource Fs12}" Foreground="{DynamicResource FgDim}"
+                                   Visibility="{Binding ChangeFilter, Converter={StaticResource EmptyToVis}}" />
+                        <Button HorizontalAlignment="Right" Style="{StaticResource PaneHeaderGhostButton}" Content="×"
+                                ToolTip="絞り込みを外す" Command="{Binding ClearChangeFilterCommand}"
+                                Visibility="{Binding ChangeFilter, Converter={StaticResource NonEmptyToVis}}" />
+                    </Grid>
+                </DockPanel>
                 <!-- 比較の照会が長引いているとき（大きなリポジトリで作業ツリーを固める・広い差分の列挙）だけ出る帯。
                      何をしているか・何秒待っているかを出し、いつでも止められるようにする（時間では刈らないため）。 -->
                 <Border DockPanel.Dock="Top" Margin="6,2,6,4" Padding="8,4" CornerRadius="3"
@@ -689,7 +697,9 @@
                                                    Foreground="{DynamicResource Accent}" Margin="8,0,0,0" VerticalAlignment="Center" />
                                         <!-- 見たファイルは名前を淡くして、まだ読むものを目立たせる（§24.107）。
                                              幅が足りないときは真ん中で省く（前半だけ縮め、語尾と拡張子は残す）。 -->
-                                        <local:PathTrimPanel VerticalAlignment="Center" HorizontalAlignment="Left">
+                                        <!-- フォルダーで分けない一覧では、名前の後ろにフォルダーを淡く添える。名前を先に取り、
+                                             余った幅にだけフォルダーを出す（足りなければフォルダーの方を末尾で省く）。 -->
+                                        <local:PathTrimPanel DockPanel.Dock="Left" VerticalAlignment="Center" HorizontalAlignment="Left">
                                             <local:PathTrimPanel.Resources>
                                                 <Style TargetType="TextBlock">
                                                     <Setter Property="VerticalAlignment" Value="Center" />
@@ -703,6 +713,9 @@
                                             <TextBlock Text="{Binding NameHead}" TextTrimming="CharacterEllipsis" />
                                             <TextBlock Text="{Binding NameTail}" TextTrimming="CharacterEllipsis" />
                                         </local:PathTrimPanel>
+                                        <TextBlock Text="{Binding Folder}" TextTrimming="CharacterEllipsis" Margin="8,0,0,0"
+                                                   VerticalAlignment="Center" FontSize="{DynamicResource Fs11}"
+                                                   Foreground="{DynamicResource FgDim}" />
                                     </DockPanel>
                                 </Grid>
                             </HierarchicalDataTemplate>
@@ -819,6 +832,11 @@
                                       ToolTip="空白の違いを無視して比べる（字下げ・整形だけの変更を消す）"
                                       IsChecked="{Binding IgnoreWhitespace}"
                                       Visibility="{Binding CanChooseTextLayout, Converter={StaticResource BoolToVis}}" />
+                        <!-- 行の詳細（左右並びの下の2段）を出す・畳む。左右並びのときだけ効くので、そのときだけ出す。 -->
+                        <ToggleButton Style="{StaticResource PaneHeaderGhostToggle}" Content="行の詳細" Margin="0,0,8,0"
+                                      ToolTip="キャレットの行を、旧・新の2段に折り返して本文の下に出す（長い行の違いを横スクロールせずに読む）"
+                                      IsChecked="{Binding ShowLineDetail}"
+                                      Visibility="{Binding ShowSideText, Converter={StaticResource BoolToVis}}" />
                         <!-- Markdown 差分のレンダリング表示（§24.10）。テキスト／描画の切り替えは
                              **対象が Markdown のときだけ**出す（押せるのに何も起きない項目を作らない・§24.7）。 -->
                         <Border Style="{StaticResource SegmentGroup}"
@@ -874,41 +892,82 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" MinWidth="120" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" MinWidth="120" />
                     </Grid.ColumnDefinitions>
 
-                    <Border x:Name="LeftEditorHost" Grid.Column="0" />
+                    <!-- 見取り図の帯（WinMerge のロケーションペイン）：ファイル全体を縦に縮め、左の列＝旧・右の列＝新に
+                         変更の位置を描き、いま見えている範囲を枠で囲む。押す・引きずるとその場所を真ん中に出す。 -->
+                    <local:DiffOverviewStrip x:Name="OverviewStrip" Grid.Column="0"
+                                             Background="{DynamicResource BgAlt}" ViewportBrush="{DynamicResource Fg}"
+                                             AutomationProperties.Name="差分の見取り図" />
+
+                    <Border x:Name="LeftEditorHost" Grid.Column="1" />
 
                     <!-- 中央：左右サイズ変更スプリッタ（左端の帯）＋中央ゲター。
                          中央ゲターは変更ブロックを帯で示し、クリックでその範囲を破棄する（Rider 風）。
                          スプリッタは破棄帯と重ならないよう左端の専用ストリップに置く。 -->
-                    <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Left"
+                    <GridSplitter Grid.Column="2" Width="6" HorizontalAlignment="Left"
                                   VerticalAlignment="Stretch" Background="Transparent"
                                   ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" />
                     <!-- 中央の帯：左半分 ↶ 元に戻す・右半分 ステージの印。2つ並べて押し分けられる幅にしてある。 -->
-                    <Grid Grid.Column="1" Width="36" Margin="6,0,0,0" Background="{DynamicResource BgAlt}">
+                    <Grid Grid.Column="2" Width="36" Margin="6,0,0,0" Background="{DynamicResource BgAlt}">
                         <Border Width="1" HorizontalAlignment="Center" Background="{DynamicResource Border}" />
                         <Canvas x:Name="CenterGutter" ClipToBounds="True" Background="Transparent" />
                     </Grid>
 
-                    <Border x:Name="RightEditorHost" Grid.Column="2" />
+                    <Border x:Name="RightEditorHost" Grid.Column="3" />
 
                     <!-- ↑↓ で選んでいる変更ブロックの枠。左右の本文と中央の帯にまたがって被せる（押せない）。 -->
-                    <Canvas x:Name="CurrentChangeOverlay" Grid.ColumnSpan="3" ClipToBounds="True"
+                    <Canvas x:Name="CurrentChangeOverlay" Grid.Column="1" Grid.ColumnSpan="3" ClipToBounds="True"
                             IsHitTestVisible="False" />
 
                     <!-- 行が無い差分（「差分はありません」など）の知らせ。エディタの上に被せる。 -->
-                    <Border x:Name="SideMessagePanel" Grid.ColumnSpan="3" Background="{DynamicResource BgAlt}"
+                    <Border x:Name="SideMessagePanel" Grid.ColumnSpan="4" Background="{DynamicResource BgAlt}"
                             Visibility="Collapsed">
                         <TextBlock x:Name="SideMessageText" Margin="14,10" TextWrapping="Wrap"
                                    Foreground="{DynamicResource FgDim}" />
                     </Border>
 
-                    <editor:VimStatusBar x:Name="SideStatusBar" Grid.Row="1" Grid.ColumnSpan="3" />
+                    <!-- 行の詳細（WinMerge の詳細ペイン）：キャレットの行を旧・新の2段に折り返して出す。左右のエディタは
+                         折り返さないので、長い行の違いはここで読む。変わった範囲の空白は「·」「→」で見せる。 -->
+                    <Border x:Name="LineDetailPanel" Grid.Row="1" Grid.ColumnSpan="4"
+                            Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0"
+                            Visibility="{Binding ShowLineDetail, Converter={StaticResource BoolToVis}}"
+                            AutomationProperties.Name="行の詳細">
+                        <ScrollViewer MaxHeight="160" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <Grid Margin="0,3,8,3">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="旧" Margin="8,1,6,1" FontSize="{DynamicResource Fs11}"
+                                           Foreground="{DynamicResource FgDim}" />
+                                <TextBlock x:Name="LineDetailLeftNumber" FontFamily="Cascadia Mono, Consolas" Grid.Row="0" Grid.Column="1" Margin="0,1,8,1" MinWidth="28"
+                                           TextAlignment="Right" FontSize="{DynamicResource Fs12}" Foreground="{DynamicResource FgDim}" />
+                                <TextBlock x:Name="LineDetailLeftText" FontFamily="Cascadia Mono, Consolas" Grid.Row="0" Grid.Column="2" Padding="4,1" TextWrapping="Wrap"
+                                           FontSize="{DynamicResource Fs12}" Foreground="{DynamicResource Fg}" />
+                                <TextBlock Grid.Row="1" Grid.Column="0" Text="新" Margin="8,1,6,1" FontSize="{DynamicResource Fs11}"
+                                           Foreground="{DynamicResource FgDim}" />
+                                <TextBlock x:Name="LineDetailRightNumber" FontFamily="Cascadia Mono, Consolas" Grid.Row="1" Grid.Column="1" Margin="0,1,8,1" MinWidth="28"
+                                           TextAlignment="Right" FontSize="{DynamicResource Fs12}" Foreground="{DynamicResource FgDim}" />
+                                <TextBlock x:Name="LineDetailRightText" FontFamily="Cascadia Mono, Consolas" Grid.Row="1" Grid.Column="2" Padding="4,1" TextWrapping="Wrap"
+                                           FontSize="{DynamicResource Fs12}" Foreground="{DynamicResource Fg}" />
+                            </Grid>
+                        </ScrollViewer>
+                    </Border>
+
+                    <editor:VimStatusBar x:Name="SideStatusBar" Grid.Row="2" Grid.ColumnSpan="4" />
                 </Grid>
 
                 <!-- Markdown 差分のレンダリング表示（設計書 §24.10）。対象が .md/.markdown で

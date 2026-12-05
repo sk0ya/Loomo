@@ -17,7 +17,7 @@ public class DiffFileTreeTests
             File("README.md"),
             File("src/Loomo.App/Views/A.xaml"),
             File("src/Loomo.App/ViewModels/B.cs"),
-        });
+        }, groupByFolder: true);
 
         Assert.Equal(new[] { "src/Loomo.App", "README.md" }, roots.Select(n => n.Name));
         var app = roots[0];
@@ -35,7 +35,7 @@ public class DiffFileTreeTests
             File("z.txt"),
             File("a/b.cs"),
             File("a/a.cs"),
-        });
+        }, groupByFolder: true);
 
         Assert.Equal(new[] { "a/a.cs", "a/b.cs", "z.txt" },
             DiffFileTreeNode.Leaves(roots).Select(n => n.File!.DisplayPath));
@@ -59,5 +59,24 @@ public class DiffFileTreeTests
 
         Assert.Equal(new[] { newer, older }, roots.Select(n => n.File));
         Assert.All(roots, n => Assert.Empty(n.Children));
+    }
+
+    /// <summary>既定（フォルダーで分けない）：ファイル名を行の頭に、フォルダーは後ろへ。同じフォルダーは続けて並ぶ。</summary>
+    [Fact]
+    public void 既定はファイル名を頭にしてフォルダーを添える()
+    {
+        var roots = DiffFileTreeNode.Build(new[]
+        {
+            File("src/Loomo.App/Views/Shell/Workspace/ShellWindow.Sessions.cs"),
+            File("README.md"),
+            File("src/Loomo.App/App.xaml.cs"),
+            File("src/Loomo.App/Views/Terminal/A.xaml"),
+        });
+
+        Assert.All(roots, n => Assert.False(n.IsDirectory));
+        Assert.Equal(new[] { "README.md", "App.xaml.cs", "ShellWindow.Sessions.cs", "A.xaml" }, roots.Select(n => n.Name));
+        Assert.Equal(new[] { "", "src/Loomo.App", "src/Loomo.App/Views/Shell/Workspace", "src/Loomo.App/Views/Terminal" },
+            roots.Select(n => n.Folder));
+        Assert.Equal(roots.Select(n => n.File), DiffFileTreeNode.Leaves(roots).Select(n => n.File));
     }
 }

@@ -18,14 +18,19 @@ public sealed class DiffFileTreeNode : ObservableObject
     private bool _isExpanded = true;
     private bool _isSelected;
 
-    private DiffFileTreeNode(string name, DiffFileTreeNode? parent, DiffFileItem? file)
+    private DiffFileTreeNode(string name, DiffFileTreeNode? parent, DiffFileItem? file, string folder = "")
     {
         Name = name;
         Parent = parent;
         File = file;
+        Folder = folder;
     }
 
     public string Name { get; private set; }
+
+    /// <summary>フォルダーで分けない一覧（<see cref="Build(IEnumerable{DiffFileItem}, bool)"/> の既定）で、
+    /// ファイル名の後ろに淡く添えるフォルダー（ルートからの相対・ルート直下なら空）。階層で見せるときは空。</summary>
+    public string Folder { get; }
 
     /// <summary>ファイル名の末尾（拡張子と、その前の最後の語）。一覧の幅が足りないとき、名前は真ん中で省いて
     /// これを必ず残す——末尾で省くと「DetachedWindowManag…」のように、見分けに効く語尾と拡張子から消える。</summary>
@@ -138,19 +143,32 @@ public sealed class DiffFileTreeNode : ObservableObject
     }
 
     /// <summary>
-    /// 一覧をフォルダ階層に組み直し、最上位ノードの並びを返す。比較項目は元の順（新しいものが先頭）のまま
-    /// 最上位の先頭へ、パスを持つ項目はフォルダ優先・名前順に並べる。
+    /// 一覧を組み、最上位ノードの並びを返す。比較項目は元の順（新しいものが先頭）のまま最上位の先頭へ置く。
+    /// <paramref name="groupByFolder"/> なら、パスを持つ項目をフォルダ階層に割り、フォルダ優先・名前順に並べる。
+    /// そうでなければ（既定）階層に割らず、<b>ファイル名を行の頭に</b>出してフォルダーは後ろへ添える
+    /// （<see cref="Folder"/>）。並びはフォルダー順・その中で名前順——同じフォルダーのファイルは続けて並ぶ。
+    /// 階層にすると、狭い列では深い字下げと増減の数に押されて肝心のファイル名が真ん中で切れていた。
     /// </summary>
-    public static IReadOnlyList<DiffFileTreeNode> Build(IEnumerable<DiffFileItem> items)
+    public static IReadOnlyList<DiffFileTreeNode> Build(IEnumerable<DiffFileItem> items, bool groupByFolder = false)
     {
         var root = new DiffFileTreeNode("", null, null);
         var comparisons = new List<DiffFileTreeNode>();
+        var flat = new List<DiffFileTreeNode>();
         foreach (var item in items)
         {
             if (item.IsCompare)
                 comparisons.Add(new DiffFileTreeNode(item.DisplayPath, null, item));
-            else
+            else if (groupByFolder)
                 root.Add(item);
+            else
+                flat.Add(FlatLeaf(item));
+        }
+        if (!groupByFolder)
+        {
+            var ordered = flat
+                .OrderBy(n => n.Folder, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(n => n.Name, StringComparer.OrdinalIgnoreCase);
+            return comparisons.Concat(ordered).ToArray();
         }
         root.CompactAndSort();
         root.Recalculate();
@@ -180,6 +198,15 @@ public sealed class DiffFileTreeNode : ObservableObject
             foreach (var dir in Directories(node.Children))
                 yield return dir;
         }
+    }
+
+    private static DiffFileTreeNode FlatLeaf(DiffFileItem item)
+    {
+        var path = item.DisplayPath.Replace('\\', '/').TrimEnd('/');
+        var slash = path.LastIndexOf('/');
+        return slash < 0
+            ? new DiffFileTreeNode(path, null, item)
+            : new DiffFileTreeNode(path[(slash + 1)..], null, item, path[..slash]);
     }
 
     private void Add(DiffFileItem item)

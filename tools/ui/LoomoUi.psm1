@@ -219,6 +219,8 @@ function Get-LoomoWindow {
     <# Loomo（sk0ya.Loomo.App）の見えている窓。-Title は部分一致（既定は全部）。 #>
     param([string]$Title)
     $pids = @(Get-Process -Name 'sk0ya.Loomo.App' -ErrorAction SilentlyContinue | ForEach-Object Id)
+    # 安定版と開発版が両方動いていると窓の題名が同じ（「Loomo」）になる。$env:LOOMO_UI_PID でプロセスを絞れる。
+    if ($env:LOOMO_UI_PID) { $pids = @($pids | Where-Object { $_ -eq [int]$env:LOOMO_UI_PID }) }
     if ($pids.Count -eq 0) { throw 'Loomo が起動していない（sk0ya.Loomo.App のプロセスが無い）。' }
     $all = [LoomoUi.Native]::Windows([int[]]$pids)
     if ($Title) { $all = @($all | Where-Object { $_.Title -like "*$Title*" }) }

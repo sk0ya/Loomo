@@ -1,5 +1,6 @@
 using Editor.Core.Editing;
 using sk0ya.Loomo.App.ViewModels;
+using sk0ya.Loomo.App.Views;
 using sk0ya.Loomo.Core.Diff;
 
 namespace sk0ya.Loomo.App.Services;
@@ -54,6 +55,42 @@ public static class DiffEditorAlignment
         // 両側に同じだけ余りがあれば（どちらも末尾改行で終わる）、その行どうしが揃うので足さない。
         var common = Math.Min(leftExtra, rightExtra);
         return (WithTrailingSpacers(left, rightExtra - common), WithTrailingSpacers(right, leftExtra - common));
+    }
+
+    /// <summary>
+    /// 行ごとの左右の見え方（見取り図の帯に描くもの）。行 i は左右どちらのエディタでも表示行 i なので、
+    /// 帯もこの添字をそのまま縦の位置にする。書き換えの判定はエディタの装飾と同じ（行内差分が取れた組）。
+    /// </summary>
+    public static (DiffOverviewCell[] Left, DiffOverviewCell[] Right) OverviewCells(
+        IReadOnlyList<DiffSideRowVm> rows, Func<DiffSideRowVm, InlineChange?>? inlineOf = null)
+    {
+        var inline = InlineChanges(rows, inlineOf ?? DiffInlineHighlighter.ForSideRow);
+        var left = new DiffOverviewCell[rows.Count];
+        var right = new DiffOverviewCell[rows.Count];
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var row = rows[i];
+            if (inline[i] is not null && IsChangedPair(row))
+            {
+                left[i] = right[i] = DiffOverviewCell.Modified;
+                continue;
+            }
+            left[i] = Cell(row.LeftLine, row.LeftKind, row.RightLine);
+            right[i] = Cell(row.RightLine, row.RightKind, row.LeftLine);
+        }
+        return (left, right);
+
+        static DiffOverviewCell Cell(string number, string kind, string otherNumber)
+        {
+            if (!HasLine(number))
+                return HasLine(otherNumber) ? DiffOverviewCell.Missing : DiffOverviewCell.None;
+            return kind switch
+            {
+                nameof(SideCellKind.Added) => DiffOverviewCell.Added,
+                nameof(SideCellKind.Removed) => DiffOverviewCell.Removed,
+                _ => DiffOverviewCell.None,
+            };
+        }
     }
 
     /// <summary>行だけから組み立てる（エディタの行数が本文の行数どおりのとき）。</summary>
@@ -186,7 +223,10 @@ public static class DiffEditorAlignment
                 spacers[lines.Count] = pending;
                 pending = 0;
             }
-            if (kind == nameof(SideCellKind.Added)) kinds[lines.Count] = DiffDecorationKind.Added;
+            // 同じ高さに似た行が並んだ書き換え（行内差分が取れた組）は、追加／削除とは別の「書き換え」の色にする。
+            // 似ていない行どうしが並んだだけの組は、足した行・消した行のまま（直した行だと言わない）。
+            if (inline[index] is not null && IsChangedPair(row)) kinds[lines.Count] = DiffDecorationKind.Modified;
+            else if (kind == nameof(SideCellKind.Added)) kinds[lines.Count] = DiffDecorationKind.Added;
             else if (kind == nameof(SideCellKind.Removed)) kinds[lines.Count] = DiffDecorationKind.Removed;
             // 移動の行は左＝移動元・右＝移動先（Editor が行内差分を描かずに移動の色で塗る）。
             if (movedRows.Contains(index) && kinds.ContainsKey(lines.Count))
@@ -242,6 +282,10 @@ public static class DiffEditorAlignment
     private static int EditorLineCount(IReadOnlyList<string> lines) => Math.Max(1, lines.Count);
 
     private static bool HasLine(string number) => number.Length > 0;
+
+    /// <summary>左が削除・右が追加で同じ高さに並んだ行（書き換えの候補）。</summary>
+    internal static bool IsChangedPair(DiffSideRowVm row)
+        => row is { LeftKind: nameof(SideCellKind.Removed), RightKind: nameof(SideCellKind.Added) };
 
     /// <summary>git の出力は UTF-8 として読むので、BOM 付きファイルの1行目には BOM の文字が残る。
     /// エディタは BOM を剥がして読むので、残したままだと1行目が常に「違う」ことになる。</summary>
