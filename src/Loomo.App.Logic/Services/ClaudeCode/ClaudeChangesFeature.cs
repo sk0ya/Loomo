@@ -7,7 +7,7 @@ namespace sk0ya.Loomo.App.Services;
 /// <summary>
 /// Claude がしたことを Diff で見る入口（§15.4・§15.4.1）。
 /// <list type="bullet">
-/// <item>ターミナルの札：Claude がファイルを変えたターンを終えたら（Stop フック）、そのタブの右上に札を出す。触った場所
+/// <item>ターミナルの札：Claude がファイルを書いた時点（PostToolUse フック）と、ターンを終えたとき（Stop フック）に、そのタブの右上に札を出す・数を更新する。触った場所
 ///   （作業フォルダーとは別のリポジトリ・ワークツリー・git の外を含む）ごとに差分を見られる。Diff は 1 つの場所ずつ。</item>
 /// <item>パレット「Claude の変更を Diff で見る…」：札を閉じたあとでも・キーボードだけでも、前のタブの会話の場所を選べる。</item>
 /// <item>MCP の <c>show_diff</c>：範囲を指定して置く。会話で触った場所なら、ワークスペースの外のリポジトリも開ける。</item>
@@ -20,7 +20,12 @@ internal sealed class ClaudeChangesFeature(
     IRoomTerminals terminals, IRoomDiff diff, IRoomPalette palette, IRoomPanes panes)
 {
     /// <summary>そのタブを閉じた（札の会話の記録を忘れる）。</summary>
-    public void Forget(Guid tabId) => _transcripts.Remove(tabId);
+    public void Forget(Guid tabId) {
+        _transcripts.Remove(tabId);
+        _generations.Remove(tabId);
+        _turnWrites.Remove(tabId);
+    }
+
     /// <summary>会話で触った場所を読む（記録と git）。重いので裏から呼ぶ。<paramref name="fallbackCwd"/> は記録に cwd が無いとき。</summary>
     private async Task<(ClaudeWorkPlaces Places, Dictionary<string, int> FileCounts, ClaudeSessionWork Work)> ReadClaudeWorkAsync(
         string transcript, string? fallbackCwd) {
@@ -42,20 +47,80 @@ internal sealed class ClaudeChangesFeature(
         return (places, counts, work);
     }
 
-    /// <summary>Stop フックから：記録を読み、ターンで何か変えていれば札を出す。</summary>
-    public async Task PostNoticeAsync(Guid tabId, JsonObject hookEvent) {
+    /// <summary>タブごとの札の読み出しの世代。新しい読み出し・次の頼みごとで進み、古い読み出しの答えは札にしない
+    /// （ターンの途中の読み出しが Stop の札や次の頼みごとのあとを上書きしないように）。</summary>
+    private readonly Dictionary<Guid, int> _generations = new();
+    /// <summary>このターンで PostToolUse が知らせた書き込み（絶対パス）。フックの時点では記録にまだ道具の結果が
+    /// 書かれていないことがあるので、記録から読んだものに足す。</summary>
+    private readonly Dictionary<Guid, List<string>> _turnWrites = new();
+
+    private int NextGeneration(Guid tabId) => _generations[tabId] = _generations.GetValueOrDefault(tabId) + 1;
+    private bool IsCurrent(Guid tabId, int generation) => _generations.GetValueOrDefault(tabId) == generation;
+
+    /// <summary>ターンの途中で続けて書いたぶんをまとめて 1 回読む待ち時間。</summary>
+    internal static readonly TimeSpan WhileWorkingDelay = TimeSpan.FromMilliseconds(700);
+
+    /// <summary>次の頼みごと：前のターンの読み出し・書き込みの覚えを捨てる（札は ViewModel 側で消える）。</summary>
+    public void OnPromptSubmitted(Guid tabId) {
+        NextGeneration(tabId);
+        _turnWrites.Remove(tabId);
+    }
+
+    /// <summary>PostToolUse（書く道具）から：ターンの終わりを待たず、書いた時点で札を出す・数を更新する（§15.4）。
+    /// 続けて書いたら最後の 1 回だけ読む。</summary>
+    public async void OnFileWritten(Guid tabId, JsonObject hookEvent) {
         if ((string?)hookEvent["transcript_path"] is not { Length: > 0 } transcript)
             return;
         var hookCwd = (string?)hookEvent["cwd"];
+        if (WrittenPath(hookEvent, hookCwd) is { } path) {
+            if (!_turnWrites.TryGetValue(tabId, out var writes))
+                _turnWrites[tabId] = writes = [];
+            if (!writes.Contains(path, StringComparer.OrdinalIgnoreCase))
+                writes.Add(path);
+        }
+        var generation = NextGeneration(tabId);
+        await Task.Delay(WhileWorkingDelay);
+        if (!IsCurrent(tabId, generation))
+            return;
+        await PostAsync(tabId, generation, transcript, hookCwd);
+    }
+
+    /// <summary>フックの <c>tool_input</c> から書いたファイル（Edit・Write・MultiEdit は file_path、NotebookEdit は notebook_path）。</summary>
+    internal static string? WrittenPath(JsonObject hookEvent, string? cwd) {
+        if (hookEvent["tool_input"] is not JsonObject input)
+            return null;
+        var file = (string?)input["file_path"] ?? (string?)input["notebook_path"];
+        if (file is not { Length: > 0 })
+            return null;
+        try {
+            return Path.IsPathRooted(file) ? Path.GetFullPath(file)
+                : cwd is { Length: > 0 } ? Path.GetFullPath(Path.Combine(cwd, file)) : null;
+        } catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) {
+            return null;
+        }
+    }
+
+    /// <summary>Stop フックから：記録を読み、ターンで何か変えていれば札を出す。</summary>
+    public Task PostNoticeAsync(Guid tabId, JsonObject hookEvent) {
+        if ((string?)hookEvent["transcript_path"] is not { Length: > 0 } transcript)
+            return Task.CompletedTask;
+        return PostAsync(tabId, NextGeneration(tabId), transcript, (string?)hookEvent["cwd"]);
+    }
+
+    private async Task PostAsync(Guid tabId, int generation, string transcript, string? hookCwd) {
+        var writes = _turnWrites.TryGetValue(tabId, out var known) ? known.ToList() : [];
         try {
             var read = await Task.Run(async () => {
                 var work = ClaudeSessionWorkReader.Read(transcript);
+                var missing = writes.Where(path => !work.WrittenFiles.Contains(path, StringComparer.OrdinalIgnoreCase)).ToList();
+                if (missing.Count > 0)
+                    work = work with { LastTurnChanged = true, WrittenFiles = [.. work.WrittenFiles, .. missing] };
                 if (!work.LastTurnChanged)
                     return null;
                 var (places, counts, _) = await ReadClaudeWorkAsync(work, hookCwd);
                 return new { Places = places, Counts = counts };
             });
-            if (read is null || terminals.Tabs.All(tab => tab.Id != tabId))
+            if (read is null || !IsCurrent(tabId, generation) || terminals.Tabs.All(tab => tab.Id != tabId))
                 return;
             _transcripts[tabId] = transcript;
             vm.ClaudeChanges.Post(tabId, read.Places, read.Counts);

@@ -30,6 +30,12 @@ internal sealed class ClaudeHooksFeature(
     /// <summary>そのタブのターンが終わった（Stop フックの中身付き）。</summary>
     public event Action<Guid, JsonObject>? Stopped;
 
+    /// <summary>そのタブの Claude がファイルを書いた（PostToolUse フックの中身付き。ターンの途中）。</summary>
+    public event Action<Guid, JsonObject>? FileWritten;
+
+    /// <summary>そのタブで次の頼みごとが送られた。</summary>
+    public event Action<Guid>? PromptSubmitted;
+
     /// <summary>そのタブの Claude が承認を求めている。</summary>
     public event Action<Guid>? PermissionRequested;
 
@@ -64,6 +70,10 @@ internal sealed class ClaudeHooksFeature(
                 break;
             case "UserPromptSubmit":
                 vm.ClaudeChanges.Dismiss(tabId);   // 次の頼みごと：前のターンの札は役目を終えた
+                PromptSubmitted?.Invoke(tabId);
+                break;
+            case "PostToolUse":
+                FileWritten?.Invoke(tabId, hookEvent);
                 break;
             case "Stop":
                 Stopped?.Invoke(tabId, hookEvent);

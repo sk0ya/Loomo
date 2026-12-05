@@ -181,4 +181,18 @@ public sealed class ClaudeCodeHooksTests
         Assert.False((await second).Accepted);
         Assert.False(sut.IsVisible);
     }
+
+    [Fact]
+    public void 書いた時点の札_フックの入力から書いたファイルを絶対パスで取る()
+    {
+        var edit = JsonNode.Parse("""{"hook_event_name":"PostToolUse","tool_name":"Edit","tool_input":{"file_path":"C:\\repo\\a.cs"}}""")!.AsObject();
+        Assert.Equal(@"C:\repo\a.cs", ClaudeChangesFeature.WrittenPath(edit, null));
+
+        var notebook = JsonNode.Parse("""{"tool_input":{"notebook_path":"n.ipynb"}}""")!.AsObject();
+        Assert.Equal(@"C:\repo\n.ipynb", ClaudeChangesFeature.WrittenPath(notebook, @"C:\repo"));
+        Assert.Null(ClaudeChangesFeature.WrittenPath(notebook, null));
+
+        var bash = JsonNode.Parse("""{"tool_input":{"command":"ls"}}""")!.AsObject();
+        Assert.Null(ClaudeChangesFeature.WrittenPath(bash, @"C:\repo"));
+    }
 }

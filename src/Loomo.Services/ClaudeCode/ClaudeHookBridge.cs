@@ -128,8 +128,13 @@ public static class ClaudeHookInstaller
     public const string ScriptFileName = "loomo-claude-hook.ps1";
 
     /// <summary>Loomo が聞くフック。Notification＝承認待ちの区別、SessionStart＝どのタブがどのセッションか
-    /// （再開・コンテキスト量の表示に使う）、UserPromptSubmit＝次の頼みごとに Loomo の知らせ（動きの変化・指摘）を添える（§45.6）。</summary>
-    public static readonly string[] Events = ["Notification", "SessionStart", "UserPromptSubmit", "Stop"];
+    /// （再開・コンテキスト量の表示に使う）、UserPromptSubmit＝次の頼みごとに Loomo の知らせ（動きの変化・指摘）を添える（§45.6）、
+    /// PostToolUse＝ファイルを書いた時点でターミナルの札を出す（ターンの終わりを待たない・§15.4。書く道具だけに絞る）。</summary>
+    public static readonly string[] Events = ["Notification", "SessionStart", "UserPromptSubmit", "Stop", "PostToolUse"];
+
+    /// <summary>PostToolUse で聞く道具（ファイルを書き換えるもの。<c>ClaudeSessionWorkReader</c> と同じ集合）。ほかの道具ごとに
+    /// フックの exe を起こさないよう、設定の matcher で絞る。</summary>
+    public const string PostToolUseMatcher = "Edit|MultiEdit|Write|NotebookEdit";
 
     /// <summary>フックの待ち時間（秒）。Stop は動きを録り終えるまで待つので長い（§45.6）。他は短いまま。</summary>
     public const int StopTimeoutSeconds = 100;
@@ -201,7 +206,7 @@ public static class ClaudeHookInstaller
             hooks[eventName] = entries = new JsonArray();
         entries.Add(new JsonObject
         {
-            ["matcher"] = "",
+            ["matcher"] = eventName == "PostToolUse" ? PostToolUseMatcher : "",
             ["hooks"] = new JsonArray(new JsonObject
             {
                 ["type"] = "command",

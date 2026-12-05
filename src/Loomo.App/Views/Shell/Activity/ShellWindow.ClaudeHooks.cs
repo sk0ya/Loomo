@@ -13,6 +13,8 @@ public partial class ShellWindow {
     private void StartClaudeHooks() {
         ClaudeHooks.SessionStarted += _ => RequestTerminalSupportRefresh();
         ClaudeHooks.Stopped += (tabId, hookEvent) => _ = ClaudeChanges.PostNoticeAsync(tabId, hookEvent);
+        ClaudeHooks.FileWritten += ClaudeChanges.OnFileWritten;
+        ClaudeHooks.PromptSubmitted += ClaudeChanges.OnPromptSubmitted;
         ClaudeHooks.PermissionRequested += tabId => {
             PaneActivity.AgentNeedsApproval(tabId);
         };
