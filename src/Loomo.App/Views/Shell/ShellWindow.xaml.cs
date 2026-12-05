@@ -435,6 +435,7 @@ public partial class ShellWindow : Window {
             tab?.Control.ExecuteCommand("Gblame");
         };
         vm.FolderTree.GitHistoryRequested += async (_, fullPath) => await SelectionActions.ShowGitHistoryAsync(fullPath);
+        vm.FolderTree.DotNetProjectActionRequested += async (_, request) => await SolutionActions.OnFolderTreeProjectActionRequested(request);
         // リポジトリの印（§40.7）から頼まれた、画面の切替が要る操作。
         if (repositoryActions is not null) repositoryActions.Requested += OnRepositoryActionRequested;
         vm.FolderTree.CompareRequested += (_, request) => SelectionActions.CompareFilesInDiff(request);

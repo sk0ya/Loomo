@@ -54,7 +54,9 @@ public static class CSharpProjectDiscovery
         catch { /* アクセス不能ディレクトリは無視 */ }
     }
 
-    private static bool IsTestProject(string csprojPath)
+    /// <summary>プロジェクトファイル（.csproj／.fsproj）がテストプロジェクトか。IsTestProject の指定か、
+    /// Microsoft.NET.Test.Sdk の参照で見る。読めなければ false。</summary>
+    public static bool IsTestProject(string csprojPath)
     {
         try
         {

@@ -68,7 +68,11 @@ internal sealed class FolderTreeKeyboardController(FolderTreeKeyboardActions act
         if ((modifiers & (ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Windows)) != 0)
             return false;
 
-        if (e.Key == Key.F10 && (modifiers & ModifierKeys.Shift) != 0)
+        // F10 は WPF では Key.System（実キーは SystemKey）で届く。e.Key だけを見ると Shift+F10 が
+        // 一度も当たらず、TreeView 自身の空き領域メニューが開いていた。メニューキー（Apps）も同じ扱い。
+        var isShiftF10 = (modifiers & ModifierKeys.Shift) != 0
+            && (e.Key == Key.F10 || (e.Key == Key.System && e.SystemKey == Key.F10));
+        if (isShiftF10 || (e.Key == Key.Apps && modifiers == ModifierKeys.None))
         {
             actions.OpenSelectedContextMenu(tree);
             return true;

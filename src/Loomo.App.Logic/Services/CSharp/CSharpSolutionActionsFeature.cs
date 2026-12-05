@@ -89,22 +89,64 @@ internal sealed partial class CSharpSolutionActionsFeature
             return;
         }
 
-        if (e.Action == CSharpSolutionAction.Run)
+        await RunTargetAsync(target, e.Action, e.Node.Kind == CSharpSolutionNodeKind.Project, e.Node.CanRunTests);
+    }
+
+    /// <summary>フォルダーツリーの「C# プロジェクト（名前）」「F# プロジェクト（名前）」から。
+    /// ソリューション エクスプローラーのプロジェクト行と同じ経路で実行する。</summary>
+    public async Task OnFolderTreeProjectActionRequested(DotNetProjectActionRequest request)
+    {
+        if (_terminal.IsExecuting || _vm.Debug.IsTaskRunning)
+        {
+            ShowRefactorStatus("別のBuild／Testが実行中です。");
+            return;
+        }
+        var target = Path.GetFullPath(request.ProjectPath);
+        if (!File.Exists(target))
+        {
+            ShowRefactorStatus($"対象が見つかりません: {target}");
+            return;
+        }
+        var action = request.Action switch
+        {
+            DotNetProjectAction.Test => CSharpSolutionAction.Test,
+            DotNetProjectAction.Run => CSharpSolutionAction.Run,
+            DotNetProjectAction.Debug => CSharpSolutionAction.Debug,
+            _ => CSharpSolutionAction.Build,
+        };
+        try
+        {
+            await RunTargetAsync(target, action, isProject: true, request.IsTestProject);
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException or InvalidOperationException or UnauthorizedAccessException)
+        {
+            // メニューの1項目の失敗で部屋ごと落とさない。何が起きたかはステータスに出す。
+            ShowRefactorStatus($"{Path.GetFileName(target)} を操作できませんでした: {ex.Message}");
+        }
+    }
+
+    /// <summary>ビルド／テスト／実行／デバッグの共通部。<paramref name="target"/> は実在する .sln／プロジェクトファイル。</summary>
+    private async Task RunTargetAsync(string target, CSharpSolutionAction action, bool isProject, bool isTestProject)
+    {
+        if (action == CSharpSolutionAction.Run)
         {
             // Solution ExplorerのRunもDebugペインと同じ起動プロジェクト文脈を使う。
             // 既に選択中のプロジェクトなら、ユーザーが選んだlaunchSettingsプロファイルを保持できる。
+            // 一覧の先頭の「自動検出」は FullPath が空（GetFullPath に渡すと例外で落ちる）。対象が一覧に無い
+            // とき（フォルダーツリーから頼んだソリューション外のプロジェクト等）は最後まで見るので必ず除く。
             var selected = _vm.Debug.Profiles.AvailableProjects.FirstOrDefault(project =>
-                string.Equals(Path.GetFullPath(project.FullPath), target,
+                !string.IsNullOrEmpty(project.FullPath)
+                && string.Equals(Path.GetFullPath(project.FullPath), target,
                     StringComparison.OrdinalIgnoreCase));
             if (selected is not null)
                 _vm.Debug.Profiles.SelectedProject = selected;
         }
 
-        if (e.Action == CSharpSolutionAction.Debug)
+        if (action == CSharpSolutionAction.Debug)
         {
             var project = new DebugProjectDiscovery.ProjectEntry(
                 Path.GetFileNameWithoutExtension(target), target, Path.GetFileName(target),
-                e.Node.CanRunTests);
+                isTestProject);
             if (_vm.Debug.Launch.RunProjectCommand.CanExecute(project))
                 await _vm.Debug.Launch.RunProjectCommand.ExecuteAsync(project);
             else
@@ -112,10 +154,10 @@ internal sealed partial class CSharpSolutionActionsFeature
             return;
         }
 
-        var tfm = e.Node.Kind == CSharpSolutionNodeKind.Project
+        var tfm = isProject
             ? CSharpSolutionExplorerPolicy.SelectedTargetFrameworkFor(_solutionModel?.Current, target)
             : null;
-        await ExecuteCSharpTargetAsync(target, e.Action, tfm);
+        await ExecuteCSharpTargetAsync(target, action, tfm);
     }
 
     /// <summary>C# 対象（.sln／.csproj）のビルド／テスト／実行そのもの。出力は可視ターミナルへ流し、
