@@ -13,6 +13,9 @@ public sealed class LoomoWebView2 : WebView2CompositionControl
 {
     public LoomoWebView2()
     {
+        // 生成プロパティを渡さない呼び元のための既定（渡す呼び元は後から上書きする）。指定が無いと WebView2 は
+        // exe の隣にプロファイルを作り、アプリのフォルダーにキャッシュが溜まる（→ WebViewProfile.PlainUserDataFolder）。
+        CreationProperties = new CoreWebView2CreationProperties { UserDataFolder = Services.WebViewProfile.PlainUserDataFolder };
         // ローカルファイルをパスだけで開く口（https://file.loomo/C:/…）は、どの WebView2 にも同じに付ける。
         // 初期化完了は EnsureCoreWebView2Async の待ちが明ける前・Source への最初の遷移より前に届く。
         CoreWebView2InitializationCompleted += (_, e) =>
