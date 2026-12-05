@@ -11,8 +11,9 @@ namespace sk0ya.Loomo.Services.ClaudeCode;
 /// <summary>
 /// Claude Code のセッションの記録から読んだ「この会話でしたこと」（§15.4）：作ったコミット（古い順・短いハッシュのまま・作った場所）、
 /// 書いたファイル（古い順）、最後の頼みごとのターンでファイルを変えたか、最後に居たフォルダー。
-/// <para>コミットは Bash の結果に git が書く <c>[main abc1234] 件名</c> から拾う——記録に残っているので、
-/// セッションを再開しても同じ答えになる（再開した時点の HEAD を起点にすると、それより前の分が抜ける）。</para>
+/// <para>コミットは Bash・PowerShell の結果に git が書く <c>[main abc1234] 件名</c> から拾う——記録に残っているので、
+/// セッションを再開しても同じ答えになる（再開した時点の HEAD を起点にすると、それより前の分が抜ける）。<c>-q</c> で静かに
+/// コミットすると結果にその行が無いので、動かした間（記録の時刻）を覚えておき、その間の reflog から拾う。</para>
 /// <para>作業フォルダーとは別のリポジトリ（ハーネスのリポジトリで動かし、成果物は別のリポジトリ・ワークツリーへ）にも書くので、
 /// 場所はコミットごと・ファイルごとに持つ（§15.4.1）。</para>
 /// </summary>
@@ -25,7 +26,12 @@ public sealed record ClaudeSessionWork(IReadOnlyList<ClaudeCommitMade> Commits, 
 }
 
 /// <summary>会話で作ったコミット。<paramref name="Directory"/> は git を動かした場所（<c>-C</c>・<c>cd … &amp;&amp;</c>・その時の cwd）。</summary>
-public sealed record ClaudeCommitMade(string Hash, string? Directory);
+public sealed record ClaudeCommitMade(string Hash, string? Directory)
+{
+    /// <summary>ハッシュが結果に出なかった（<c>git commit -q</c> など）ときの、コマンドを出してから結果が返るまでの間。
+    /// <see cref="Hash"/> は空で、作ったコミットはその間のリポジトリの reflog から拾う（<see cref="ClaudeWorkScopeResolver"/>）。</summary>
+    public (DateTimeOffset From, DateTimeOffset To)? Window { get; init; }
+}
 
 /// <summary><see cref="ClaudeSessionWork"/> を記録（jsonl）から読む。頼みごとの見分けは
 /// <c>ClaudeTranscriptParser</c> と同じ考え（文字の本文を持つ user・メタは除く）で、ツールの結果の本文も読む。</summary>
@@ -77,7 +83,10 @@ public static class ClaudeSessionWorkReader
             yield return line;
     }
 
-    private sealed record ToolUse(string Name, bool IsGit, string? Directory, string? FilePath);
+    /// <summary>コマンドを動かす道具。PowerShell の道具でも git を叩く。</summary>
+    private static readonly HashSet<string> ShellTools = new(StringComparer.Ordinal) { "Bash", "PowerShell" };
+
+    private sealed record ToolUse(string Name, bool IsGit, string? Directory, string? FilePath, DateTimeOffset? At);
 
     public static ClaudeSessionWork Parse(IEnumerable<string> lines)
     {
@@ -112,10 +121,11 @@ public static class ClaudeSessionWorkReader
                             if (Text(item, "type") != "tool_use" || Text(item, "id") is not { } id || Text(item, "name") is not { } name)
                                 continue;
                             item.TryGetProperty("input", out var input);
-                            var command = name == "Bash" ? Text(input, "command") : null;
+                            var command = ShellTools.Contains(name) ? Text(input, "command") : null;
                             var isGit = command is not null && CommittingGit.IsMatch(command);
                             var file = WritingTools.Contains(name) ? Text(input, "file_path") ?? Text(input, "notebook_path") : null;
-                            tools[id] = new ToolUse(name, isGit, isGit ? GitDirectory(command!, cwd) : null, Absolute(file, cwd));
+                            tools[id] = new ToolUse(name, isGit, isGit ? GitDirectory(command!, cwd) : null, Absolute(file, cwd),
+                                isGit ? Timestamp(root) : null);
                         }
                         break;
                     case "user":
@@ -140,11 +150,18 @@ public static class ClaudeSessionWorkReader
                             }
                             if (!tool.IsGit)
                                 continue;
+                            var found = false;
                             foreach (Match match in CommitLine.Matches(ResultText(item)))
                             {
                                 var hash = match.Groups["hash"].Value;
                                 if (!commits.Any(c => c.Hash == hash))
                                     commits.Add(new ClaudeCommitMade(hash, tool.Directory));
+                                changed = found = true;
+                            }
+                            // -q で静かにコミットすると結果にハッシュが出ない。動かした間を覚え、reflog から拾う。
+                            if (!found && !failed && tool.At is { } from && Timestamp(root) is { } to)
+                            {
+                                commits.Add(new ClaudeCommitMade("", tool.Directory) { Window = (from, to) });
                                 changed = true;
                             }
                         }
@@ -223,6 +240,12 @@ public static class ClaudeSessionWorkReader
         }
         return builder.ToString();
     }
+
+    /// <summary>記録の行の時刻（<c>timestamp</c>）。</summary>
+    private static DateTimeOffset? Timestamp(JsonElement root)
+        => Text(root, "timestamp") is { } text
+           && DateTimeOffset.TryParse(text, System.Globalization.CultureInfo.InvariantCulture,
+               System.Globalization.DateTimeStyles.AssumeUniversal, out var at) ? at : null;
 
     private static string? Text(JsonElement element, string name)
         => element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value)

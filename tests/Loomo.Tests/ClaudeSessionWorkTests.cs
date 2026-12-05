@@ -73,6 +73,71 @@ public sealed class ClaudeSessionWorkTests : IDisposable
     }
 
     [Fact]
+    public void 静かなコミットはハッシュの代わりに動かした間を覚える_PowerShell_の道具も数える()
+    {
+        var work = ClaudeSessionWorkReader.Parse([
+            Prompt("直してコミットして", @"C:\repo"),
+            At(ToolUse("t1", "Bash", new { command = "git add -A && git commit -q -F - <<'EOF'\nfix\nEOF" }), "2026-12-05T07:00:00.500Z"),
+            At(ToolResult("t1", "warning: CRLF will be replaced by LF in a.cs."), "2026-12-05T07:00:02.100Z"),
+            At(ToolUse("t2", "PowerShell", new { command = "git -C C:\\other commit -q -m x" }), "2026-12-05T07:01:00Z"),
+            At(ToolResult("t2", ""), "2026-12-05T07:01:01Z"),
+            At(ToolUse("t3", "Bash", new { command = "git commit -q -m nothing" }), "2026-12-05T07:02:00Z"),
+            At(ToolResult("t3", "nothing to commit", isError: true), "2026-12-05T07:02:01Z"),
+        ]);
+
+        Assert.True(work.LastTurnChanged);   // 編集のツールを使わずコミットだけでも、このターンで変えた
+        Assert.Collection(work.Commits,
+            c =>
+            {
+                Assert.Equal("", c.Hash);
+                Assert.Equal(@"C:\repo", c.Directory);
+                Assert.Equal(DateTimeOffset.Parse("2026-12-05T07:00:00.500Z"), c.Window!.Value.From);
+                Assert.Equal(DateTimeOffset.Parse("2026-12-05T07:00:02.100Z"), c.Window!.Value.To);
+            },
+            c => Assert.Equal(@"C:\other", c.Directory));   // 失敗したコミットは覚えない
+    }
+
+    [Fact]
+    public async Task 静かなコミットは動かした間の_reflog_から拾って起点にする()
+    {
+        var repo = Repo("quiet");
+        var before = Git(repo, "rev-parse", "HEAD").Trim();
+        var from = DateTimeOffset.UtcNow.AddSeconds(-1);
+        Commit(repo, "b.txt", "first by claude");
+        var first = Git(repo, "rev-parse", "HEAD").Trim();
+        Commit(repo, "c.txt", "second by claude");
+        var window = (from, DateTimeOffset.UtcNow.AddSeconds(1));
+        var git = new GitService(new FakeWorkspaceService(repo));
+
+        var scope = await ClaudeWorkScopeResolver.ResolveAsync(git,
+            new ClaudeSessionWork([new("", repo) { Window = window }], true, repo));
+
+        Assert.Equal(before, scope!.StartCommit);
+        Assert.Equal(2, scope.CommitCount);
+        Assert.Contains(first, scope.SessionCommits);
+
+        // 間の外のコミットは拾わない。
+        var earlier = await ClaudeWorkScopeResolver.ResolveAsync(git,
+            new ClaudeSessionWork([new("", repo) { Window = (from.AddHours(-2), from.AddHours(-1)) }], true, repo));
+        Assert.Equal(Git(repo, "rev-parse", "HEAD").Trim(), earlier!.StartCommit);
+    }
+
+    [Fact]
+    public void reflog_の行を読み_コミットを作った動きだけを間で拾う()
+    {
+        var reflog = ClaudeWorkScopeResolver.ParseReflog(string.Join("\n",
+            "c3\tHEAD@{1000010}\tcommit (amend): x",
+            "c2\tHEAD@{1000005}\treset: moving to HEAD~1",
+            "c1\tHEAD@{1000004}\trebase (pick): y",
+            "c0\tHEAD@{1000003}\tcommit: z",
+            "old\tHEAD@{999000}\tcommit: old"));
+        var at = DateTimeOffset.FromUnixTimeSeconds(1000004);
+
+        Assert.Equal(["c0", "c1"], ClaudeWorkScopeResolver.CommitsIn(reflog, (at, at)));   // 秒の切り捨てぶん前後 1 秒
+        Assert.Equal(["c0", "c1", "c3"], ClaudeWorkScopeResolver.CommitsIn(reflog, (at, at.AddSeconds(9))));
+    }
+
+    [Fact]
     public async Task 起点は会話で最初に作ったコミットの親_書き直されて辿れないものは飛ばす()
     {
         var repo = Repo("repo");
@@ -257,6 +322,14 @@ public sealed class ClaudeSessionWorkTests : IDisposable
             type = "user",
             message = new { role = "user", content = new object[] { new { type = "tool_result", tool_use_id = id, content = text, is_error = isError } } },
         });
+
+    /// <summary>記録の行に時刻を付ける。</summary>
+    private static string At(string line, string timestamp)
+    {
+        var node = System.Text.Json.Nodes.JsonNode.Parse(line)!.AsObject();
+        node["timestamp"] = timestamp;
+        return node.ToJsonString();
+    }
 
     private string Repo(string name)
     {

@@ -67,6 +67,7 @@ public static class ClaudeWorkScopeResolver
             // 無くなった場所（消したワークツリー・片づけた作業用フォルダー）に書いただけのものは、いま見せる変更が無い。
         }
         var commitRoots = new List<(ClaudeCommitMade Commit, string? Root)>();
+        var reflogs = new Dictionary<string, IReadOnlyList<ReflogEntry>>(StringComparer.OrdinalIgnoreCase);
         foreach (var commit in work.Commits)
         {
             string? root = null;
@@ -77,6 +78,18 @@ public static class ClaudeWorkScopeResolver
                     Add(root = found, where.IsWorktree, false);
                 else if (where.Gone is { } gone)
                     Add(root = gone, true, true);   // コミットした場所ごと消えた：そのコミットは見えなくなっている
+            }
+            if (commit.Window is { } window)
+            {
+                // ハッシュが結果に出なかった（-q）：その間に HEAD の reflog に載ったコミットがそれ。
+                if (root is not null && !roots.Any(r => r.Gone && SamePath(r.Root, root)))
+                {
+                    if (!reflogs.TryGetValue(root, out var reflog))
+                        reflogs[root] = reflog = await ReadReflogAsync(git.For(root)).ConfigureAwait(false);
+                    foreach (var hash in CommitsIn(reflog, window))
+                        commitRoots.Add((commit with { Hash = hash, Window = null }, root));
+                }
+                continue;
             }
             commitRoots.Add((commit, root));
         }
@@ -213,6 +226,52 @@ public static class ClaudeWorkScopeResolver
                 one.Add(full);
         }
         return one;
+    }
+
+    /// <summary>HEAD の reflog の 1 行：入ったコミット・時刻（秒）・何で動いたか（<c>commit: 件名</c> など）。</summary>
+    internal sealed record ReflogEntry(string Hash, DateTimeOffset At, string Subject);
+
+    /// <summary>コミットを作った動き（reset・checkout は作っていない）。</summary>
+    private static readonly string[] CommittingMoves = ["commit", "cherry-pick", "merge", "revert", "rebase", "am"];
+
+    /// <summary>HEAD の reflog（新しい順）。読めなければ空。</summary>
+    private static async Task<IReadOnlyList<ReflogEntry>> ReadReflogAsync(GitService repository)
+    {
+        var result = await repository.RunAsync("reflog", "show", "--date=unix", "--format=%H%x09%gd%x09%gs", "HEAD", "--").ConfigureAwait(false);
+        return result.Success ? ParseReflog(result.Output) : [];
+    }
+
+    internal static IReadOnlyList<ReflogEntry> ParseReflog(string output)
+    {
+        var entries = new List<ReflogEntry>();
+        foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var parts = line.Split('\t', 3);
+            // %gd は --date=unix で HEAD@{1733390000}
+            if (parts.Length < 3)
+                continue;
+            var open = parts[1].IndexOf("@{", StringComparison.Ordinal);
+            if (open < 0 || !long.TryParse(parts[1].AsSpan(open + 2).TrimEnd('}'), out var seconds))
+                continue;
+            entries.Add(new ReflogEntry(parts[0], DateTimeOffset.FromUnixTimeSeconds(seconds), parts[2]));
+        }
+        return entries;
+    }
+
+    /// <summary>その間に作られたコミット（古い順・重複なし）。reflog の時刻は秒で切り捨てなので、前後に 1 秒の余裕をみる。</summary>
+    internal static IReadOnlyList<string> CommitsIn(IReadOnlyList<ReflogEntry> reflog, (DateTimeOffset From, DateTimeOffset To) window)
+    {
+        var from = window.From.AddSeconds(-1);
+        var to = window.To.AddSeconds(1);
+        return reflog
+            .Where(entry => entry.At >= from && entry.At <= to
+                            && CommittingMoves.Any(move => entry.Subject.StartsWith(move, StringComparison.Ordinal)
+                                                           && entry.Subject.Length > move.Length
+                                                           && entry.Subject[move.Length] is ':' or ' '))
+            .Select(entry => entry.Hash)
+            .Reverse()
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
     }
 
     private static bool SamePath(string left, string right)
