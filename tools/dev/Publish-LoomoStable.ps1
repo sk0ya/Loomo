@@ -63,8 +63,9 @@ if (-not $NoShortcut) {
 
 # 日時入りのフォルダーに置いていたころの版を片づける（動いている版はロックされていて消えないので、そのまま残る）。
 Get-ChildItem $stableRoot -Directory | Where-Object { $_.Name -match '^\d{8}-\d{6}' } | ForEach-Object {
-    try { Remove-Item $_.FullName -Recurse -Force -ErrorAction Stop; Write-Host "古い版を消しました: $($_.Name)" }
-    catch { Write-Host "使用中なので残しました: $($_.Name)" -ForegroundColor DarkYellow }
+    $old = $_
+    try { Remove-Item $old.FullName -Recurse -Force -ErrorAction Stop; Write-Host "古い版を消しました: $($old.Name)" }
+    catch { Write-Host "使用中なので残しました: $($old.Name)" -ForegroundColor DarkYellow }
 }
 Remove-Item (Join-Path $stableRoot 'current.txt') -ErrorAction SilentlyContinue
 
