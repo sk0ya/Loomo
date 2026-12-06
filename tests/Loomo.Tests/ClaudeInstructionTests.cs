@@ -1,4 +1,4 @@
-using sk0ya.Loomo.App.Services;
+﻿using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.App.ViewModels;
 using Xunit;
 
@@ -104,5 +104,16 @@ public class ClaudeInstructionTests
         handoff.Instruct(new ClaudeInstruction(target, new ClaudeHandoffRequest([], "直して")));
 
         Assert.Equal(1, received);
+    }
+
+    [Fact]
+    public void 決まった頼みごとは名前が重ならず聞くだけのものは変えないよう添える()
+    {
+        var presets = DiffClaudeRequest.Presets;
+
+        Assert.Equal(presets.Count, presets.Select(p => p.Label).Distinct().Count());
+        Assert.All(presets, p => Assert.False(string.IsNullOrWhiteSpace(p.Note)));
+        Assert.Contains("変えないで", presets.Single(p => p.Label == "なぜこう変えたか聞く").Note);
+        Assert.Contains("先に教えて", presets.Single(p => p.Label == "バグや見落としがないか見てもらう").Note);
     }
 }

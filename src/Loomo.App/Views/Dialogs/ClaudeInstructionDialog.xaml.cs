@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Input;
 
 namespace sk0ya.Loomo.App.Views;
@@ -12,6 +12,27 @@ public partial class ClaudeInstructionDialog : Window
     private ClaudeInstructionDialog()
     {
         InitializeComponent();
+        foreach (var preset in Services.DiffClaudeRequest.Presets)
+        {
+            var button = new System.Windows.Controls.Button
+            {
+                Content = preset.Label,
+                ToolTip = $"「{preset.Note}」を欄に入れる（続けて書き足せる）",
+                Margin = new Thickness(0, 0, 6, 4),
+            };
+            button.SetResourceReference(StyleProperty, "SecondaryButton");
+            button.Click += (_, _) => InsertPreset(preset.Note);
+            PresetPanel.Children.Add(button);
+        }
+    }
+
+    /// <summary>決まった文を欄に入れる。空ならそれだけ、書いてあれば次の行に足す。キャレットは末尾（続けて書き足す）。</summary>
+    internal void InsertPreset(string note)
+    {
+        var text = InstructionBox.Text.TrimEnd();
+        InstructionBox.Text = text.Length == 0 ? note : text + "\n" + note;
+        InstructionBox.Focus();
+        InstructionBox.CaretIndex = InstructionBox.Text.Length;
     }
 
     /// <summary>開いて頼みごとを返す（前後の空白は除く）。やめたら null。</summary>
@@ -46,6 +67,9 @@ public partial class ClaudeInstructionDialog : Window
         Content = null;
         return content;
     }
+
+    /// <summary>決まった文を入れる（ハーネスが撮る）。</summary>
+    public void InsertPresetForPreview(int index) => InsertPreset(Services.DiffClaudeRequest.Presets[index].Note);
 
     /// <summary>頼みごとの欄（ハーネスが文字を入れる）。</summary>
     public System.Windows.Controls.TextBox InstructionInput => InstructionBox;

@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using sk0ya.Loomo.App.Views;
@@ -13,7 +13,7 @@ public sealed class ClaudeInstructionScene : IScene
 
     public string Name => "claude-instruction";
     public string Description => "Diff の「Claude Code に頼む…」の入力欄（宛先・場所・頼みごと）";
-    public Size Size => new(520, 340);
+    public Size Size => new(520, 560);
 
     public FrameworkElement Build()
     {
@@ -34,6 +34,12 @@ public sealed class ClaudeInstructionScene : IScene
                 "Claude Code（左右並びの差分を WinMerge のように読む：見取り図の帯・書き換えの色・行の詳細）",
                 "DiffSessionViewModel.CommitPicker.cs の前の版 1204–1288 行（選んだ行を抜き出して渡す）");
             dialog.InstructionInput.Text = "この分岐は要らないはず。\n消して、代わりに上の ApplyWholeScope に寄せて。\nテストも直して。";
+        });
+        yield return new SceneStep("preset", () =>
+        {
+            dialog.InstructionInput.Text = "";
+            dialog.InsertPresetForPreview(0);
+            dialog.InstructionInput.AppendText("特に null を返すようにした理由。");
         });
         yield return new SceneStep("empty-error", () =>
         {
