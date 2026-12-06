@@ -306,6 +306,49 @@ public sealed class ClaudeSessionWorkTests : IDisposable
         Assert.True(scope.Unborn);
     }
 
+    [Fact]
+    public async Task この会話のファイルは書いたファイルと会話のコミットのファイル_ほかのタブや人の変更は入らない()
+    {
+        var repo = Repo("shared");
+        Commit(repo, "other.txt", "人のファイル");
+        Commit(repo, "mine.txt", "会話が書くファイル");
+        var start = Git(repo, "rev-parse", "HEAD").Trim();
+        // この会話：mine.txt を書き、日本語名のファイルをコミットした。
+        Commit(repo, "会話の.txt", "会話のコミット");
+        var made = Git(repo, "rev-parse", "--short", "HEAD").Trim();
+        File.WriteAllText(Path.Combine(repo, "mine.txt"), "会話が書いた");
+        // ほかのタブの Claude・人の手：other.txt と a.txt を書き換えた（作業中）。
+        File.WriteAllText(Path.Combine(repo, "other.txt"), "人が書いた");
+        File.WriteAllText(Path.Combine(repo, "a.txt"), "別のタブが書いた");
+        var lines = new[]
+        {
+            Prompt("直して", repo),
+            ToolUse("w1", "Edit", new { file_path = Path.Combine(repo, "mine.txt") }),
+            ToolResult("w1", "ok"),
+            ToolUse("g1", "Bash", new { command = "git commit -am x" }),
+            ToolResult("g1", $"[main {made}] 会話のコミット"),
+        };
+        var git = new GitService(new FakeWorkspaceService(repo));
+
+        var places = await ClaudeWorkScopeResolver.ResolveAllAsync(git, ClaudeSessionWorkReader.Parse(lines));
+
+        var scope = Assert.Single(places.Repositories);
+        Assert.Equal(start, scope.StartCommit);
+        Assert.Equal(
+            new[] { Path.Combine(repo, "mine.txt"), Path.Combine(repo, "会話の.txt") }.Order(StringComparer.OrdinalIgnoreCase),
+            scope.SessionFiles.Order(StringComparer.OrdinalIgnoreCase));
+        var changed = (await git.For(repo).GetCompareChangesAsync(scope.StartCommit)).Files;
+        Assert.Equal(4, changed.Count);
+        Assert.Equal(2, scope.CountSessionFiles(changed.Select(f => (f.Path, f.OrigPath))));
+    }
+
+    [Fact]
+    public void 名前の一覧は_NUL区切りとコミットの間の改行を読む()
+    {
+        Assert.Equal(["a.txt", "dir/b c.txt", "日本語.txt"],
+            ClaudeWorkScopeResolver.ParseNameList("a.txt\0dir/b c.txt\0\n日本語.txt\0"));
+    }
+
     private static string Prompt(string text, string cwd)
         => JsonSerializer.Serialize(new { type = "user", cwd, message = new { role = "user", content = text } });
 

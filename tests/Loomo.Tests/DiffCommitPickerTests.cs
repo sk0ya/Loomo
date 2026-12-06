@@ -233,6 +233,48 @@ public sealed class DiffCommitPickerTests : IDisposable
     });
 
     [Fact]
+    public void 札から開くとまずこの会話のファイルだけ_すべてで同じリポジトリのほかの変更も並ぶ() => RunSta(() =>
+    {
+        var vm = CreateViewModel();
+        // この会話が書いたのは c.txt と e.txt。b・d はほかのタブの Claude や人のコミット。
+        var show = vm.ShowAsync(new DiffOpenTarget.CommitScope(_repo, _start, null, "Claude の変更")
+        {
+            SessionFiles = [Path.Combine(_repo, "c.txt"), Path.Combine(_repo, "e.txt")],
+        });
+        PumpUntil(() => show.IsCompleted && vm.Files.Count == 2);
+
+        Assert.True(vm.HasSessionFileFilter);
+        Assert.True(vm.IsSessionFilesOnly);
+        Assert.Equal(["c.txt", "e.txt"], Names(vm));
+        Assert.Equal("この会話のファイル 2", vm.SessionFilesLabel);
+        Assert.Equal("すべて 4", vm.AllScopeFilesLabel);
+
+        vm.IsAllScopeFiles = true;
+        PumpUntil(() => vm.Files.Count == 4);
+        Assert.False(vm.IsSessionFilesOnly);
+
+        // 選んでいるほうを押し直しても（ToggleButton が false を書く）切り替わらない。
+        vm.IsAllScopeFiles = false;
+        Assert.True(vm.IsAllScopeFiles);
+
+        // この会話のファイルが無いコミットを選ぶと、空の理由と「すべて」への道を言う。
+        vm.IsSessionFilesOnly = true;
+        PumpUntil(() => vm.Files.Count == 2);
+        vm.CommitRows.Single(r => r.Subject == "b を足す").IsSelected = true;
+        PumpUntil(() => vm.Files.Count == 0 && vm.EmptyMessage.Length > 0);
+        Assert.Contains("「すべて」", vm.EmptyMessage);
+    });
+
+    [Fact]
+    public void 会話のファイルを渡さない開き方には切り替えを出さない() => RunSta(() =>
+    {
+        var vm = CreateViewModel();
+        var show = vm.ShowAsync(new DiffOpenTarget.CommitScope(_repo, _start, null, "Claude の変更"));
+        PumpUntil(() => show.IsCompleted && vm.Files.Count == 4);
+        Assert.False(vm.HasSessionFileFilter);
+    });
+
+    [Fact]
     public void 起点が見つからなければ理由を出したまま止まる() => RunSta(() =>
     {
         var vm = CreateViewModel();

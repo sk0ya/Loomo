@@ -27,22 +27,24 @@ internal sealed class ClaudeChangesFeature(
     }
 
     /// <summary>会話で触った場所を読む（記録と git）。重いので裏から呼ぶ。<paramref name="fallbackCwd"/> は記録に cwd が無いとき。</summary>
-    private async Task<(ClaudeWorkPlaces Places, Dictionary<string, int> FileCounts, ClaudeSessionWork Work)> ReadClaudeWorkAsync(
+    private async Task<(ClaudeWorkPlaces Places, Dictionary<string, ClaudeFileCounts> FileCounts, ClaudeSessionWork Work)> ReadClaudeWorkAsync(
         string transcript, string? fallbackCwd) {
         var work = ClaudeSessionWorkReader.Read(transcript);
         return await ReadClaudeWorkAsync(work, fallbackCwd);
     }
 
-    private async Task<(ClaudeWorkPlaces Places, Dictionary<string, int> FileCounts, ClaudeSessionWork Work)> ReadClaudeWorkAsync(
+    private async Task<(ClaudeWorkPlaces Places, Dictionary<string, ClaudeFileCounts> FileCounts, ClaudeSessionWork Work)> ReadClaudeWorkAsync(
         ClaudeSessionWork work, string? fallbackCwd) {
         if (work.Cwd is null && fallbackCwd is { Length: > 0 })
             work = work with { Cwd = fallbackCwd };
         var places = await ClaudeWorkScopeResolver.ResolveAllAsync(git, work);
-        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var counts = new Dictionary<string, ClaudeFileCounts>(StringComparer.OrdinalIgnoreCase);
         foreach (var scope in places.Repositories.Where(s => !s.Missing)) {
             var repository = git.For(scope.RepositoryRoot);
             repository.InvalidateReadCache();   // 基準ごとの答えを覚えているので、ターンをまたいだ古い数を使わない
-            counts[scope.RepositoryRoot] = (await repository.GetCompareChangesAsync(scope.StartCommit)).Files.Count;
+            var files = (await repository.GetCompareChangesAsync(scope.StartCommit)).Files;
+            // この会話のファイルと、同じリポジトリのほかの変更（ほかのタブの Claude・人の手）を分けて数える。
+            counts[scope.RepositoryRoot] = new ClaudeFileCounts(scope.CountSessionFiles(files.Select(f => (f.Path, f.OrigPath))), files.Count);
         }
         return (places, counts, work);
     }
@@ -139,7 +141,8 @@ internal sealed class ClaudeChangesFeature(
         // 札もパレットも前に出ているタブの会話のもの：そのタブが「Claude Code に頼む」の宛先になる。
         var claudeTab = terminals.ActiveTab?.Id;
         if (place.Scope is { Missing: false } scope) {
-            diff.Show(ClaudeWorkTarget(scope, all.Select(p => p.Scope).OfType<ClaudeWorkScope>()) with { ClaudeTabId = claudeTab });
+            // 札・パレットから：最初はこの会話のファイルだけ（「すべて」でほかの変更も・§15.4）。
+            diff.Show(ClaudeWorkTarget(scope, all.Select(p => p.Scope).OfType<ClaudeWorkScope>(), sessionFilter: true) with { ClaudeTabId = claudeTab });
             return;
         }
         if (place.OutsideGitFiles.Count > 0 && terminals.ActiveTab is { } tab && _transcripts.TryGetValue(tab.Id, out var transcript))
@@ -181,7 +184,7 @@ internal sealed class ClaudeChangesFeature(
             return;
         }
         ClaudeWorkPlaces places;
-        Dictionary<string, int> counts;
+        Dictionary<string, ClaudeFileCounts> counts;
         try {
             (places, counts, _) = await Task.Run(() => ReadClaudeWorkAsync(transcript, null));
         } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) {
@@ -213,7 +216,7 @@ internal sealed class ClaudeChangesFeature(
         var resolved = await Task.Run<(DiffOpenTarget? Target, string Message, IReadOnlyList<string>? Outside)>(async () => {
             var (places, counts, work) = transcript is { Length: > 0 }
                 ? await ReadClaudeWorkAsync(transcript, null)
-                : (ClaudeWorkPlaces.None, new Dictionary<string, int>(), ClaudeSessionWork.Empty);
+                : (ClaudeWorkPlaces.None, new Dictionary<string, ClaudeFileCounts>(), ClaudeSessionWork.Empty);
             var touched = places.Repositories.Where(s => !s.Missing).ToList();
 
             (string Root, bool IsWorktree)? found;
@@ -253,7 +256,7 @@ internal sealed class ClaudeChangesFeature(
             var choices = scope is { Missing: false } ? PlacesWith(scope, touched) : touched;
             DiffOpenTarget.CommitScope Decorate(DiffOpenTarget.CommitScope target) => target with {
                 SessionCommits = marks,
-                Places = choices.Count > 1 ? PlaceTargets(choices) : [],
+                Places = choices.Count > 1 ? PlaceTargets(choices, sessionFilter: false) : [],
                 PlaceName = scope is { Missing: false } ? ClaudeChangesNoticeViewModel.PlaceName(scope) : "",
             };
 
@@ -283,8 +286,9 @@ internal sealed class ClaudeChangesFeature(
             // 範囲の指定なし：この会話で Claude がしたこと（札と同じ）。会話で触っていない場所なら作業中の変更だけ。
             if (scope is null || scope.Missing)
                 return (null, "Could not find the repository's HEAD (empty repository?).", null);
-            var files = counts.TryGetValue(scope.RepositoryRoot, out var n) ? $"{n} file(s), " : "";
-            return (ClaudeWorkTarget(scope, touched),
+            var files = counts.TryGetValue(scope.RepositoryRoot, out var n) ? $"{n.Total} file(s), " : "";
+            // show_diff は Claude が範囲を決めて見せる口なので、会話のファイルに絞らず全体を出す。
+            return (ClaudeWorkTarget(scope, touched, sessionFilter: false),
                 (scope.SessionCommits.Count > 0
                     ? $"Shown in the diff pane: {files}your {scope.SessionCommits.Count} commit(s) in this conversation plus uncommitted changes, in {scope.RepositoryRoot}."
                     : $"Shown in the diff pane: {files}uncommitted changes in {scope.RepositoryRoot} (no commits from this conversation there).") + others, null);
@@ -333,13 +337,14 @@ internal sealed class ClaudeChangesFeature(
 
     /// <summary>会話で触った場所それぞれの「この会話でしたこと」（Diff のコミット一覧の見出しで切り替える・§15.4.1）。
     /// 切り替えた先でもどの場所かが札・タブ名で分かるよう、名前を付けて名乗る。</summary>
-    private static IReadOnlyList<DiffOpenTarget.CommitScope> PlaceTargets(IEnumerable<ClaudeWorkScope> scopes)
-        => scopes.Where(s => !s.Missing).Select(s => BaseTarget(s, named: true)).ToList();
+    private static IReadOnlyList<DiffOpenTarget.CommitScope> PlaceTargets(IEnumerable<ClaudeWorkScope> scopes, bool sessionFilter)
+        => scopes.Where(s => !s.Missing).Select(s => BaseTarget(s, named: true, sessionFilter)).ToList();
 
-    private static DiffOpenTarget.CommitScope ClaudeWorkTarget(ClaudeWorkScope scope, IEnumerable<ClaudeWorkScope> places) {
+    /// <param name="sessionFilter">Diff に「この会話のファイル／すべて」の切り替えを持たせ、この会話のファイルから見せる（札・パレット）。</param>
+    private static DiffOpenTarget.CommitScope ClaudeWorkTarget(ClaudeWorkScope scope, IEnumerable<ClaudeWorkScope> places, bool sessionFilter) {
         var all = PlacesWith(scope, places);
-        return BaseTarget(scope, named: all.Count > 1 || scope.IsWorktree) with {
-            Places = all.Count > 1 ? PlaceTargets(all) : [],
+        return BaseTarget(scope, named: all.Count > 1 || scope.IsWorktree, sessionFilter) with {
+            Places = all.Count > 1 ? PlaceTargets(all, sessionFilter) : [],
         };
     }
 
@@ -352,7 +357,7 @@ internal sealed class ClaudeChangesFeature(
         return all;
     }
 
-    private static DiffOpenTarget.CommitScope BaseTarget(ClaudeWorkScope scope, bool named)
+    private static DiffOpenTarget.CommitScope BaseTarget(ClaudeWorkScope scope, bool named, bool sessionFilter)
         => new(scope.RepositoryRoot, scope.StartCommit, null,
             named ? $"{scope.Label} の Claude の変更" : "Claude の変更",
             scope.SessionCommits.Count > 0
@@ -360,5 +365,6 @@ internal sealed class ClaudeChangesFeature(
                 : "作業中の変更（この会話で Claude はまだコミットしていません）") {
             SessionCommits = scope.SessionCommits,
             PlaceName = ClaudeChangesNoticeViewModel.PlaceName(scope),
+            SessionFiles = sessionFilter ? scope.SessionFiles : null,
         };
 }

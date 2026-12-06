@@ -25,6 +25,9 @@ public sealed class DiffCommitPickerScene : IScene
     public string Description => "Diff のコミット帯（出した・ホバー・1 つ・範囲・前を足す・コミット無し）";
     public Size Size => new(980, 560);
 
+    private DiffOpenTarget.CommitScope? _here;
+    private DiffOpenTarget.CommitScope[]? _places;
+
     public FrameworkElement Build()
     {
         _repo = Path.Combine(Path.GetTempPath(), "loomo-harness-picker-" + Guid.NewGuid().ToString("N"));
@@ -62,6 +65,7 @@ public sealed class DiffCommitPickerScene : IScene
             here with { PlaceName = "product-b・feature/api" },
             here with { PlaceName = "diff-commit-picker（ワークツリー）" },
         };
+        (_here, _places) = (here, places);
         OnUi(() => _ = _vm.ShowAsync(here with { Places = places }));
         return view;
     }
@@ -85,6 +89,18 @@ public sealed class DiffCommitPickerScene : IScene
         new SceneStep("change-origin", () => OnUi(() => _vm!.JumpToFirstChange())),
         new SceneStep("earlier", () => OnUi(() => _vm!.ShowEarlierCommitsCommand.Execute(null))),
         new SceneStep("whole", () => OnUi(() => _vm!.ShowWholeScopeCommand.Execute(null))),
+        // 札から開いた形（§15.4）：この会話のファイルだけ → すべて → この会話のファイルが無いコミットを選んだ空。
+        new SceneStep("session-files", () => OnUi(() => _ = _vm!.ShowAsync(_here! with
+        {
+            Places = _places!,
+            SessionFiles = [Path.Combine(_repo, "src", "Detach", "DetachedWindowManagerService.cs"), Path.Combine(_repo, "src", "Parser.cs")],
+        }))),
+        new SceneStep("session-all", () => OnUi(() => _vm!.IsAllScopeFiles = true)),
+        new SceneStep("session-empty", () => OnUi(() =>
+        {
+            _vm!.IsSessionFilesOnly = true;
+            _vm.CommitRows.First(r => r.Subject == "テストを足す").IsSelected = true;
+        })),
         new SceneStep("no-commits", () => OnUi(() =>
         {
             _ = _vm!.ShowAsync(new DiffOpenTarget.CommitScope(_repo, "HEAD", null, "Claude の変更"));

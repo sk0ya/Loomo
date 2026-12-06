@@ -5,6 +5,18 @@ using sk0ya.Loomo.Services.ClaudeCode;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
+/// <summary>1 つの場所の変わったファイルの数（§15.4）：<see cref="Session"/> はこの会話のファイル（<see cref="ClaudeWorkScope.SessionFiles"/>）、
+/// 残り（<see cref="Other"/>）は同じリポジトリのほかの変更（ほかのタブの Claude・人の手・コマンド）。</summary>
+public readonly record struct ClaudeFileCounts(int Session, int Total)
+{
+    public int Other => Math.Max(0, Total - Session);
+
+    /// <summary>「ほかの変更」の説明（札の数にマウスを載せたとき）。</summary>
+    public const string OtherExplanation =
+        "ほかの変更：同じリポジトリにある、この会話が書いていない作業中の変更（ほかのタブの Claude・手での編集・コマンドで変わったファイル）。"
+        + "Claude が Bash で書き換えてまだコミットしていないファイルも、記録からは分からないのでここに入ります。";
+}
+
 /// <summary>札の 1 行（§15.4.1）：会話で触った場所の 1 つ（リポジトリ・ワークツリー）か、git の外に書いたファイルのまとまり。</summary>
 public sealed partial class ClaudeChangesPlace : ObservableObject
 {
@@ -30,13 +42,15 @@ public sealed partial class ClaudeChangesPlace : ObservableObject
 /// </summary>
 public sealed partial class ClaudeChangesNoticeViewModel : ObservableObject
 {
-    private sealed record Notice(string Message, IReadOnlyList<ClaudeChangesPlace> Places);
+    private sealed record Notice(string Message, string? MessageToolTip, IReadOnlyList<ClaudeChangesPlace> Places);
 
     private readonly Dictionary<Guid, Notice> _byTab = new();
     private Guid? _activeTab;
 
     [ObservableProperty] private bool _isVisible;
     [ObservableProperty] private string _message = "";
+    /// <summary>1 行の札の説明（ほかの変更があるときだけ。無ければ null で、ツールチップを出さない）。</summary>
+    [ObservableProperty] private string? _messageToolTip;
     [ObservableProperty] private bool _isSingle;
 
     /// <summary>場所ごとの行（2 つ以上のとき）。</summary>
@@ -45,9 +59,9 @@ public sealed partial class ClaudeChangesNoticeViewModel : ObservableObject
     /// <summary>「差分」：この場所を Diff に出してほしい（2 つ目の引数は同じ会話のほかの場所）。</summary>
     public event Action<ClaudeChangesPlace, IReadOnlyList<ClaudeChangesPlace>>? ShowRequested;
 
-    /// <summary>タブの札を置く（同じタブの前の札は置き換わる）。<paramref name="fileCounts"/> はリポジトリの根 → 変わったファイルの数。
-    /// 見せるものが無ければ置かない。</summary>
-    public void Post(Guid tab, ClaudeWorkPlaces places, IReadOnlyDictionary<string, int> fileCounts)
+    /// <summary>タブの札を置く（同じタブの前の札は置き換わる）。<paramref name="fileCounts"/> はリポジトリの根 → 変わったファイルの数
+    /// （この会話のもの・全体）。見せるものが無ければ置かない。</summary>
+    public void Post(Guid tab, ClaudeWorkPlaces places, IReadOnlyDictionary<string, ClaudeFileCounts> fileCounts)
     {
         var rows = BuildPlaces(places, fileCounts);
         if (rows.Count == 0)
@@ -57,20 +71,28 @@ public sealed partial class ClaudeChangesNoticeViewModel : ObservableObject
         }
         // 見出しは場所が 1 つの札だけ（1 行・説明の行は置かない）。数は場所ごとの行と同じ「N ファイル・コミット M」の形。
         // 2 つ以上・見せられない 1 か所・git 管理外は見出しを置かず、場所ごとの行だけ（2026-12-05 の指示）。
+        // 数はこの会話のファイルだけ。同じリポジトリのほかの変更（ほかのタブの Claude・人の手）は「ほかの変更 N」と分けて添える。
         var message = "";
+        string? toolTip = null;
         if (IsSinglePlace(rows) && rows[0].Scope is { } only)
         {
-            var files = fileCounts.TryGetValue(only.RepositoryRoot, out var n) ? n : 0;
+            var counts = fileCounts.GetValueOrDefault(only.RepositoryRoot);
             var commits = only.SessionCommits.Count > 0 ? $"・コミット {only.SessionCommits.Count}" : "";
-            message = files > 0 ? $"Claude が {files} ファイルを変更しました{commits}（{rows[0].Name}）"
-                : $"Claude が変更しました{commits}（{rows[0].Name}）";
+            message = counts.Session > 0 ? $"Claude が {counts.Session} ファイルを変更しました{commits}（{rows[0].Name}）"
+                : only.SessionCommits.Count > 0 ? $"Claude が変更しました{commits}（{rows[0].Name}）"
+                : $"この会話のファイルに変更はありません（{rows[0].Name}）";
+            if (counts.Other > 0)
+            {
+                message += $"・ほかの変更 {counts.Other}";
+                toolTip = ClaudeFileCounts.OtherExplanation;
+            }
         }
-        _byTab[tab] = new Notice(message, rows);
+        _byTab[tab] = new Notice(message, toolTip, rows);
         Refresh();
     }
 
     /// <summary>行を組む：変わったもの・コミットがあるリポジトリと、消えた場所（押せない行）、git の外のまとまり。</summary>
-    internal static List<ClaudeChangesPlace> BuildPlaces(ClaudeWorkPlaces places, IReadOnlyDictionary<string, int> fileCounts)
+    internal static List<ClaudeChangesPlace> BuildPlaces(ClaudeWorkPlaces places, IReadOnlyDictionary<string, ClaudeFileCounts> fileCounts)
     {
         var rows = new List<ClaudeChangesPlace>();
         foreach (var scope in places.Repositories)
@@ -93,15 +115,21 @@ public sealed partial class ClaudeChangesNoticeViewModel : ObservableObject
                 });
                 continue;
             }
-            var files = fileCounts.TryGetValue(scope.RepositoryRoot, out var n) ? n : 0;
-            if (files == 0 && scope.CommitCount == 0)
+            var counts = fileCounts.GetValueOrDefault(scope.RepositoryRoot);
+            if (counts.Total == 0 && scope.CommitCount == 0)
                 continue;   // 書いて元に戻した・何も残っていない
+            var detail = $"{counts.Session} ファイル";
+            if (scope.SessionCommits.Count > 0)
+                detail += $"・コミット {scope.SessionCommits.Count}";
+            if (counts.Other > 0)
+                detail += $"・ほか {counts.Other}";
             rows.Add(new ClaudeChangesPlace
             {
                 Name = PlaceName(scope),
-                Detail = scope.SessionCommits.Count > 0 ? $"{files} ファイル・コミット {scope.SessionCommits.Count}" : $"{files} ファイル",
+                Detail = detail,
                 Scope = scope,
-                ToolTip = $"{PlaceName(scope)}{Environment.NewLine}{scope.RepositoryRoot}",
+                ToolTip = $"{PlaceName(scope)}{Environment.NewLine}{scope.RepositoryRoot}"
+                          + (counts.Other > 0 ? Environment.NewLine + ClaudeFileCounts.OtherExplanation : ""),
             });
         }
         if (places.OutsideGitFiles.Count > 0)
@@ -171,6 +199,7 @@ public sealed partial class ClaudeChangesNoticeViewModel : ObservableObject
     {
         var notice = _activeTab is { } tab && _byTab.TryGetValue(tab, out var found) ? found : null;
         Message = notice?.Message ?? "";
+        MessageToolTip = notice?.MessageToolTip;
         IsSingle = notice is not null && IsSinglePlace(notice.Places);
         Places.Clear();
         if (notice is not null && !IsSingle)

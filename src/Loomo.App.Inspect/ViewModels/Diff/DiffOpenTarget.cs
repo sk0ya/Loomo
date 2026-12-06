@@ -139,6 +139,10 @@ public abstract record DiffOpenTarget
 
         /// <summary>場所の切り替えに出す短い名前（リポジトリ・ワークツリーの名前）。</summary>
         public string PlaceName { get; init; } = "";
+
+        /// <summary>この会話のファイル（絶対パス・§15.4）。あれば一覧に「この会話のファイル／すべて」の切り替えを出し、この会話のファイルから見せる。
+        /// null は切り替えなし（全部を見せる）。</summary>
+        public IReadOnlyCollection<string>? SessionFiles { get; init; }
     }
 
     /// <summary>タブ名の上限。日本語混じりでも一目で読める程度に詰める。</summary>

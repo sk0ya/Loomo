@@ -27,13 +27,14 @@ public sealed class ClaudeChangesNoticeScene : IScene
             SessionCommits = Enumerable.Range(0, commits).Select(i => $"{i:x40}").ToList(),
         };
 
-    private static Dictionary<string, int> Counts(params (string Root, int Files)[] counts)
-        => counts.ToDictionary(c => c.Root, c => c.Files, StringComparer.OrdinalIgnoreCase);
+    /// <summary>場所ごとの数（この会話のファイル・全体）。ほかの変更の無い場所は全体を省いてよい。</summary>
+    private static Dictionary<string, ClaudeFileCounts> Counts(params (string Root, int Session, int Total)[] counts)
+        => counts.ToDictionary(c => c.Root, c => new ClaudeFileCounts(c.Session, Math.Max(c.Session, c.Total)), StringComparer.OrdinalIgnoreCase);
 
     public FrameworkElement Build()
     {
         _vm.ShowFor(_tab);
-        _vm.Post(_tab, new ClaudeWorkPlaces([Scope(@"C:\Projects\Loomo", "Loomo", false, 3)], []), Counts((@"C:\Projects\Loomo", 7)));
+        _vm.Post(_tab, new ClaudeWorkPlaces([Scope(@"C:\Projects\Loomo", "Loomo", false, 3)], []), Counts((@"C:\Projects\Loomo", 7, 7)));
         var host = new Grid();
         host.SetResourceReference(Panel.BackgroundProperty, "Bg");
         host.Children.Add(new ClaudeChangesNoticeView
@@ -47,7 +48,13 @@ public sealed class ClaudeChangesNoticeScene : IScene
     public IEnumerable<SceneStep> Steps(FrameworkElement root) =>
     [
         new SceneStep("no-commits", () => _vm.Post(_tab,
-            new ClaudeWorkPlaces([Scope(@"C:\Projects\Loomo", "Loomo", false, 0, "feature/diff-commit-picker")], []), Counts((@"C:\Projects\Loomo", 2)))),
+            new ClaudeWorkPlaces([Scope(@"C:\Projects\Loomo", "Loomo", false, 0, "feature/diff-commit-picker")], []), Counts((@"C:\Projects\Loomo", 2, 2)))),
+        // 同じリポジトリでほかのタブの Claude・人の手も変えている：この会話の数と分けて「ほかの変更」を添える。
+        new SceneStep("other-changes", () => _vm.Post(_tab,
+            new ClaudeWorkPlaces([Scope(@"C:\Projects\Loomo", "Loomo", false, 1)], []), Counts((@"C:\Projects\Loomo", 3, 11)))),
+        // この会話のファイルはもう残っていない（書いて戻した・Bash だけ）が、ほかの変更はある。
+        new SceneStep("only-other", () => _vm.Post(_tab,
+            new ClaudeWorkPlaces([Scope(@"C:\Projects\Loomo", "Loomo", false, 0, "feature/diff-commit-picker")], []), Counts((@"C:\Projects\Loomo", 0, 6)))),
         // 見せられない場所が 1 つだけ（消したワークツリーでコミットしていた）：「差分」は出さず、押せない行で。
         new SceneStep("single-missing", () => _vm.Post(_tab,
             new ClaudeWorkPlaces([Scope(@"C:\Work\gone-wt", "gone-wt", true, 0, missing: true)], []), Counts())),
@@ -59,7 +66,7 @@ public sealed class ClaudeChangesNoticeScene : IScene
                 Scope(@"C:\Work\gone-wt", "gone-wt", true, 0, missing: true),
                 Scope(@"C:\Work\newproj", "newproj", false, 0, unborn: true),
             ], [@"C:\Users\me\notes\memo.md", @"C:\Users\me\notes\todo.md"]),
-            Counts((@"C:\Work\harness", 1), (@"C:\Work\product-b", 5), (@"C:\Work\product-b-wt\diff-commit-picker-and-terminal-notice", 12)))),
+            Counts((@"C:\Work\harness", 1, 1), (@"C:\Work\product-b", 5, 14), (@"C:\Work\product-b-wt\diff-commit-picker-and-terminal-notice", 12, 12)))),
         new SceneStep("places-viewed", () => _vm.ShowPlaceCommand.Execute(_vm.Places[1])),
         new SceneStep("closed", () => _vm.CloseCommand.Execute(null)),
     ];

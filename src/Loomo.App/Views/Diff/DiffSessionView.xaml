@@ -503,6 +503,17 @@
                                TextTrimming="CharacterEllipsis"
                                Foreground="{DynamicResource FgDim}" Text="{Binding FileListHeader}" />
                 </DockPanel>
+                <!-- 札から Claude の変更を開いたときだけ（§15.4）：同じリポジトリのほかの変更（ほかのタブの Claude・人の手）と分けて、
+                     まずこの会話のファイルだけを並べる。「すべて」で範囲の全体。場所の段と同じトグルの見た目。 -->
+                <WrapPanel DockPanel.Dock="Top" Margin="4,0,4,4"
+                           Visibility="{Binding HasSessionFileFilter, Converter={StaticResource BoolToVis}}">
+                    <ToggleButton Style="{StaticResource PaneHeaderGhostToggle}" Content="{Binding SessionFilesLabel}"
+                                  ToolTip="この会話で Claude が書いたファイルと、この会話のコミットに入っているファイルだけを並べる（Bash で書き換えてまだコミットしていないファイルは記録から分からないので「すべて」側）"
+                                  IsChecked="{Binding IsSessionFilesOnly}" />
+                    <ToggleButton Style="{StaticResource PaneHeaderGhostToggle}" Content="{Binding AllScopeFilesLabel}"
+                                  ToolTip="同じリポジトリのほかの変更（ほかのタブの Claude・手での編集・コマンドで変わったファイル）も含めて全部並べる"
+                                  IsChecked="{Binding IsAllScopeFiles}" />
+                </WrapPanel>
                 <!-- 変更に含む語で絞る（§24.85）。追加・削除の行にその語を含むファイルだけを残し、左右並びの本文ではその語を塗る。
                      空のうちは薄い案内だけ（場所は取るが 1 行・一覧の真上に置いて何を絞るのかを近くで分からせる）。 -->
                 <!-- 一覧をフォルダーの階層で分ける・分けない（既定は分けない＝ファイル名を頭に出し、フォルダーは後ろへ淡く）。

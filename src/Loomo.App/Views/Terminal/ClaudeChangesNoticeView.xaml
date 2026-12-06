@@ -21,9 +21,9 @@
                 <DockPanel Visibility="{Binding IsSingle, Converter={StaticResource BoolToVis}}">
                     <Button DockPanel.Dock="Right" Content="差分" Style="{StaticResource FlatButton}" VerticalAlignment="Center"
                             FontSize="{DynamicResource Fs12}" Padding="10,3" Margin="12,0,0,0"
-                            ToolTip="この会話で Claude がしたこと（コミット済みと作業中）を Diff で見る"
+                            ToolTip="この会話で Claude がしたこと（コミット済みと作業中）を Diff で見る。最初はこの会話のファイルだけを出し、「すべて」でほかの変更も見られる"
                             Command="{Binding ShowChangesCommand}" />
-                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" VerticalAlignment="Center"
+                    <TextBlock Text="{Binding Message}" ToolTip="{Binding MessageToolTip}" TextWrapping="Wrap" VerticalAlignment="Center"
                                FontSize="{DynamicResource Fs12}" Foreground="{DynamicResource Fg}" />
                 </DockPanel>
                 <!-- 場所ごとの行（2 つ以上・見せられない 1 か所・git 管理外）。Diff は 1 つの場所ずつ。見た行には印。 -->

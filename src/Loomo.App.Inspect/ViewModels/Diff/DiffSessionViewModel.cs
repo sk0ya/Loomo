@@ -365,6 +365,7 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(IsGitMode));
         OnPropertyChanged(nameof(IsCompareMode));
+        OnPropertyChanged(nameof(HasSessionFileFilter));   // 「この会話のファイル／すべて」は Git の表示のときだけ
         // 比較を見ているかどうかで意味が変わる（帯を畳む・比較専用の操作を殺す・一覧の見出し）。
         OnPropertyChanged(nameof(HasComparison));
         OnPropertyChanged(nameof(CompareCaption));
@@ -1031,6 +1032,8 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
         if (refreshGeneration != Volatile.Read(ref _refreshGeneration)) return;
         if (result.IsCanceled && OnCompareCanceled(result.EmptyMessage))
             return;
+        // この会話のファイルだけにする（札から開いた Claude の変更・§15.4）。語で絞る前に。
+        result = ApplySessionFileFilter(result);
         // 変更に含む語で絞る（§24.85）。絞る前の件数は見出しに出す（何件から絞ったかが分からないと、無いのか隠れているのかが分からない）。
         _unfilteredFileCount = result.Items.Count;
         if (ActiveChangeFilter is { } term && result.Items.Count > 0)

@@ -59,6 +59,9 @@ internal sealed record DiffCommitScope(string Root, string Start, string Tip, bo
 {
     /// <summary>この会話で Claude が作ったコミット（印を付ける）。</summary>
     public IReadOnlySet<string> SessionCommits { get; init; } = new HashSet<string>();
+
+    /// <summary>この会話のファイル（正規化した絶対パス・§15.4）。null なら「この会話のファイル／すべて」の切り替えを出さない。</summary>
+    public IReadOnlySet<string>? SessionFiles { get; init; }
 }
 
 /// <summary>コミット一覧の見出しに並べる「同じ会話で触った場所」の 1 つ（§15.4.1）。</summary>
@@ -100,8 +103,13 @@ public sealed partial class DiffSessionViewModel
         }
         // 見えている段（場所・点・一覧・本文）は空にせず、移った先が揃ったところで差し替える。一度空にすると、
         // 照会を待つ間に場所の段が畳まれて下が丸ごと跳ね、点も一覧も消えて出直す——切り替えるたびにチカチカした。
-        await ShowCoreAsync(choice.Target, keepShownScope: true);
+        _switchingPlace = true;
+        try { await ShowCoreAsync(choice.Target, keepShownScope: true); }
+        finally { _switchingPlace = false; }
     }
+
+    /// <summary>帯の中で場所を移っている最中（「この会話のファイル／すべて」の選択を開き直しで戻さない）。</summary>
+    private bool _switchingPlace;
 
     [ObservableProperty] private bool _isCommitPickerOpen;
 
@@ -212,6 +220,7 @@ public sealed partial class DiffSessionViewModel
     private void ResetCommitScope(bool keepShown = false)
     {
         _scope = null;
+        NotifySessionFileFilter();
         _scopeSeed = null;
         _commitRowsGeneration++;
         _commitPickTimer?.Stop();
@@ -249,7 +258,12 @@ public sealed partial class DiffSessionViewModel
         _scope = new DiffCommitScope(target.RepositoryRoot, start, tip, target.ToRef is null, target.Label, caption)
         {
             SessionCommits = target.SessionCommits.ToHashSet(StringComparer.OrdinalIgnoreCase),
+            SessionFiles = target.SessionFiles?.Select(NormalizeSessionPath).ToHashSet(StringComparer.OrdinalIgnoreCase),
         };
+        // 札から開いたら、まずこの会話のファイルだけ（場所を移るときは選んでいたほうのまま）。
+        if (!_switchingPlace)
+            SetOnlySessionFilesQuietly(true);
+        NotifySessionFileFilter();
         CommitPickerCaption = caption;
         ReplaceScopeChoices(target.Places.Select(place => new DiffScopeChoice(
             place.PlaceName.Length > 0 ? place.PlaceName : place.Label, place.RepositoryRoot,

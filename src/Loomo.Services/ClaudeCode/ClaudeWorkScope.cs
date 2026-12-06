@@ -26,6 +26,23 @@ public sealed record ClaudeWorkScope(string RepositoryRoot, string StartCommit, 
 
     /// <summary><see cref="Missing"/> のうち、リポジトリとしては読めるがまだ 1 つもコミットが無い（<c>git init</c> した直後）。</summary>
     public bool Unborn { get; init; }
+
+    /// <summary>
+    /// この会話のファイル（絶対パス）：この場所に Claude が書いたファイル（編集・書き込みの道具）と、この会話が作ったコミットに入っているファイル。
+    /// 同じリポジトリでほかのタブの Claude・人の手・コマンドが変えたものと分けるための物差し（§15.4）。Bash で書き換えてまだコミットして
+    /// いないファイルは記録からは分からないので入らない。
+    /// </summary>
+    public IReadOnlyList<string> SessionFiles { get; init; } = [];
+
+    /// <summary>変わったファイルの一覧（リポジトリの根からの相対パス）のうち、この会話のファイルの数。名前を変えたものは元の名前でも当てる。</summary>
+    public int CountSessionFiles(IEnumerable<(string Path, string? OrigPath)> changed)
+    {
+        if (SessionFiles.Count == 0)
+            return 0;
+        var mine = new HashSet<string>(SessionFiles.Select(ClaudeWorkScopeResolver.NormalizePath), StringComparer.OrdinalIgnoreCase);
+        return changed.Count(file => mine.Contains(ClaudeWorkScopeResolver.NormalizePath(Path.Combine(RepositoryRoot, file.Path)))
+            || (file.OrigPath is { Length: > 0 } orig && mine.Contains(ClaudeWorkScopeResolver.NormalizePath(Path.Combine(RepositoryRoot, orig)))));
+    }
 }
 
 /// <summary>会話で触った場所の全部（§15.4.1）：リポジトリ（ワークツリーを含む・触った順）と、git の外に書いたファイル。</summary>
@@ -105,7 +122,18 @@ public static class ClaudeWorkScopeResolver
                 continue;
             }
             var commits = commitRoots.Where(c => c.Root is null || SamePath(c.Root, root)).Select(c => c.Commit.Hash).ToList();
-            scopes.Add(await ResolveRepositoryAsync(git, root, isWorktree, commits).ConfigureAwait(false));
+            var scope = await ResolveRepositoryAsync(git, root, isWorktree, commits).ConfigureAwait(false);
+            if (!scope.Missing)
+            {
+                // 書いたファイルのうちこの場所のもの（入れ子のリポジトリ・ワークツリーに書いたものは、そちらの場所のもの）。
+                var written = work.WrittenFiles.Where(file => FindWorkingRoot(Path.GetDirectoryName(file) ?? file) is { } at && SamePath(at.Root, root));
+                var committed = await FilesOfCommitsAsync(git.For(root), root, scope.SessionCommits).ConfigureAwait(false);
+                scope = scope with
+                {
+                    SessionFiles = written.Concat(committed).Select(NormalizePath).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
+                };
+            }
+            scopes.Add(scope);
         }
         return new ClaudeWorkPlaces(scopes, outside);
     }
@@ -272,6 +300,27 @@ public static class ClaudeWorkScopeResolver
             .Reverse()
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
+    }
+
+    /// <summary>コミットに入っているファイル（絶対パス）。git は 1 回。読めなければ空。</summary>
+    private static async Task<IReadOnlyList<string>> FilesOfCommitsAsync(GitService repository, string root, IReadOnlyList<string> commits)
+    {
+        if (commits.Count == 0)
+            return [];
+        // -z：引用符で囲まれたパス（タブ・改行・"を含む）をそのまま読む。
+        var result = await repository.RunAsync(["log", "--no-walk=unsorted", "--format=", "--name-only", "-z", .. commits, "--"]).ConfigureAwait(false);
+        return result.Success ? ParseNameList(result.Output).Select(path => Path.Combine(root, path)).ToList() : [];
+    }
+
+    /// <summary><c>--name-only -z</c> の出力（NUL 区切り・コミットの間に改行が入ることがある）。</summary>
+    internal static IReadOnlyList<string> ParseNameList(string output)
+        => output.Split('\0').Select(part => part.Trim('\n', '\r')).Where(part => part.Length > 0).ToList();
+
+    /// <summary>比べるためのパスの形（区切りを \ に揃えた絶対パス）。</summary>
+    internal static string NormalizePath(string path)
+    {
+        try { return Path.GetFullPath(path).TrimEnd('\\', '/'); }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return path; }
     }
 
     private static bool SamePath(string left, string right)
