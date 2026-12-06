@@ -14,11 +14,11 @@ public static class GitHubJson
 {
     /// <summary><c>gh pr list</c> に渡す欄。</summary>
     public const string PullRequestListFields =
-        "number,title,author,headRefName,baseRefName,isDraft,updatedAt,url,reviewDecision,statusCheckRollup,isCrossRepository";
+        "number,title,author,headRefName,baseRefName,isDraft,updatedAt,url,reviewDecision,statusCheckRollup,isCrossRepository,mergeable";
 
     /// <summary><c>gh pr view</c> に渡す欄。</summary>
     public const string PullRequestViewFields = PullRequestListFields +
-        ",body,state,additions,deletions,headRefOid,mergeable,files,comments,reviews";
+        ",body,state,additions,deletions,headRefOid,files,comments,reviews";
 
     /// <summary><c>gh issue list</c> に渡す欄。</summary>
     public const string IssueListFields = "number,title,author,labels,updatedAt,url,comments,state";
@@ -106,7 +106,8 @@ public static class GitHubJson
     private static GitHubPullRequest PullRequest(JsonElement e) => new(
         Int(e, "number"), Str(e, "title"), Login(e), Str(e, "headRefName"), Str(e, "baseRefName"),
         Bool(e, "isDraft"), Date(e, "updatedAt"), Str(e, "url"), Str(e, "reviewDecision"),
-        Summarize(Array(e, "statusCheckRollup").Select(c => Check(c).State)), Bool(e, "isCrossRepository"));
+        Summarize(Array(e, "statusCheckRollup").Select(c => Check(c).State)), Bool(e, "isCrossRepository"),
+        Str(e, "mergeable"));
 
     private static GitHubIssue Issue(JsonElement e) => new(
         Int(e, "number"), Str(e, "title"), Login(e),

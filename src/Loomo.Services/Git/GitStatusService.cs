@@ -58,13 +58,7 @@ public sealed class GitStatusService
         if (gitDir is null)
             return snapshot;
 
-        return snapshot with
-        {
-            RebaseInProgress = Directory.Exists(Path.Combine(gitDir, "rebase-merge"))
-                || Directory.Exists(Path.Combine(gitDir, "rebase-apply")),
-            MergeInProgress = File.Exists(Path.Combine(gitDir, "MERGE_HEAD")),
-            CherryPickInProgress = File.Exists(Path.Combine(gitDir, "CHERRY_PICK_HEAD")),
-        };
+        return snapshot with { Operation = GitStoppedOperations.Detect(gitDir) };
     }
 
     /// <summary>

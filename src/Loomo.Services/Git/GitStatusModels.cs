@@ -34,8 +34,8 @@ public sealed record GitStatusSnapshot
     public int Behind { get; init; }
     public IReadOnlyList<GitChangeEntry> Staged { get; init; } = Array.Empty<GitChangeEntry>();
     public IReadOnlyList<GitChangeEntry> Unstaged { get; init; } = Array.Empty<GitChangeEntry>();
-    public bool RebaseInProgress { get; init; }
-    public bool MergeInProgress { get; init; }
-    public bool CherryPickInProgress { get; init; }
-    public bool OperationInProgress => RebaseInProgress || MergeInProgress || CherryPickInProgress;
+    /// <summary>git が途中で止めている操作（<see cref="GitStoppedOperations.Detect"/>）。</summary>
+    public GitStoppedOperation Operation { get; init; }
+    public bool RebaseInProgress => Operation == GitStoppedOperation.Rebase;
+    public bool OperationInProgress => Operation != GitStoppedOperation.None;
 }

@@ -61,6 +61,38 @@ public sealed class BranchPullRequestsTests
         => Assert.Equal(expected, BranchPullRequests.StateLabel(Pr(1, "x", draft: draft, review: review)));
 
     [Fact]
+    public void ベースと競合しているPRは行に競合ありを出し_解消したら消える()
+    {
+        var tree = BranchTreeBuilder.Build([new GitBranchInfo("fix", true, false, null)]);
+        var conflicting = Pr(5, "fix") with { Mergeable = "CONFLICTING" };
+        BranchPullRequests.Apply(tree, BranchPullRequests.ByHead([conflicting]));
+        var leaf = Leaves(tree).Single();
+
+        Assert.True(leaf.PullRequestHasConflicts);
+        Assert.Contains("main と競合あり", leaf.PullRequestToolTip);
+        Assert.Contains("競合あり", GitHubMarkdown.Badge(conflicting));
+
+        BranchPullRequests.Apply(tree, BranchPullRequests.ByHead([conflicting with { Mergeable = "MERGEABLE" }]));
+        Assert.False(leaf.PullRequestHasConflicts);
+        Assert.DoesNotContain("競合", leaf.PullRequestToolTip);
+    }
+
+    [Fact]
+    public void 一覧のJSONから競合の有無を読む_まだ計算していなければ競合なし扱い()
+    {
+        var pulls = GitHubJson.ParsePullRequests("""
+            [{"number":1,"headRefName":"a","mergeable":"CONFLICTING"},
+             {"number":2,"headRefName":"b","mergeable":"UNKNOWN"},
+             {"number":3,"headRefName":"c"}]
+            """);
+
+        Assert.Equal([true, false, false], pulls.Select(pr => pr.HasConflicts));
+        Assert.Contains("mergeable", GitHubJson.PullRequestListFields);
+        // 詳細の欄は一覧の欄を含むので、同じ欄を二度渡さない
+        Assert.Single(GitHubJson.PullRequestViewFields.Split(','), field => field == "mergeable");
+    }
+
+    [Fact]
     public void リモート名を外して比べる()
     {
         Assert.Equal("feature/a", BranchPullRequests.HeadName("origin/feature/a", isRemote: true));

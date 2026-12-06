@@ -6,10 +6,16 @@ namespace sk0ya.Loomo.Services.GitHub;
 /// <summary>チェック（CI）のまとめ。</summary>
 public enum GitHubChecksState { None, Pending, Success, Failure }
 
-/// <summary>一覧の1行ぶんの PR。</summary>
+/// <summary>一覧の1行ぶんの PR。<see cref="Mergeable"/> は GitHub の答えそのまま（<c>MERGEABLE</c> / <c>CONFLICTING</c> /
+/// まだ計算していなければ <c>UNKNOWN</c>）。</summary>
 public sealed record GitHubPullRequest(
     int Number, string Title, string Author, string HeadRef, string BaseRef, bool IsDraft,
-    DateTimeOffset? UpdatedAt, string Url, string ReviewDecision, GitHubChecksState Checks, bool IsCrossRepository);
+    DateTimeOffset? UpdatedAt, string Url, string ReviewDecision, GitHubChecksState Checks, bool IsCrossRepository,
+    string Mergeable = "")
+{
+    /// <summary>ベースと競合していて、このままではマージできない。</summary>
+    public bool HasConflicts => Mergeable == "CONFLICTING";
+}
 
 /// <summary>PR・Issue の会話の1件（コメント／レビュー）。<see cref="State"/> はレビューのときだけ
 /// （<c>APPROVED</c> / <c>CHANGES_REQUESTED</c> / <c>COMMENTED</c> …）。</summary>

@@ -351,18 +351,21 @@
                  置きたいため。ペインヘッダーにあったブランチ切替ポップアップは、この一覧と操作バーが
                  同じ操作を常に見える形で持つので消した（タイトルバー側のポップアップだけが残る）。 -->
 
-            <!-- 進行中操作（rebase / merge / cherry-pick）のバナー -->
+            <!-- 進行中操作（rebase / am / merge / スカッシュマージ / cherry-pick / revert）のバナー -->
             <Border DockPanel.Dock="Top" Margin="8,4,8,4" Padding="8,6" CornerRadius="4"
                     Background="#33E5A23B" BorderBrush="#FFE5A23B" BorderThickness="1"
                     Visibility="{Binding OperationInProgress, Converter={StaticResource BoolToVis}}">
                 <DockPanel LastChildFill="True">
                     <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="6,0,0,0"
-                            Content="中止" Command="{Binding AbortOperationCommand}" />
+                            Content="中止" Command="{Binding AbortOperationCommand}"
+                            ToolTip="{Binding OperationAbortToolTip}" />
                     <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="6,0,0,0"
                             Content="スキップ" Command="{Binding SkipOperationCommand}"
+                            ToolTip="{Binding OperationSkipToolTip}"
                             Visibility="{Binding OperationCanSkip, Converter={StaticResource BoolToVis}}" />
                     <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="6,0,0,0"
-                            Content="続行" Command="{Binding ContinueOperationCommand}" />
+                            Content="続行" Command="{Binding ContinueOperationCommand}"
+                            ToolTip="{Binding OperationContinueToolTip}" />
                     <TextBlock Text="{Binding OperationLabel}" VerticalAlignment="Center" TextWrapping="Wrap" />
                 </DockPanel>
             </Border>

@@ -88,6 +88,7 @@ public static class GitHubMarkdown
     {
         var parts = new List<string>();
         if (pr.IsDraft) parts.Add("下書き");
+        if (pr.HasConflicts) parts.Add("競合あり");
         if (pr.Checks is not GitHubChecksState.None) parts.Add(CheckMark(pr.Checks));
         if (pr.ReviewDecision == "APPROVED") parts.Add("承認");
         else if (pr.ReviewDecision == "CHANGES_REQUESTED") parts.Add("要修正");

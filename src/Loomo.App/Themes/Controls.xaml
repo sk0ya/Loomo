@@ -1323,6 +1323,11 @@
                     </ControlTemplate>
                 </Button.Template>
             </Button>
+            <!-- PR がベースと競合している（gh-dash v4.27.0 の conflicts 列）。どのブランチに手を戻すかを一覧のまま見る。 -->
+            <TextBlock Margin="2,0,0,0" VerticalAlignment="Center" Text="競合あり"
+                       FontSize="{DynamicResource Fs10}" Foreground="{DynamicResource Error}"
+                       ToolTip="{Binding PullRequestToolTip}"
+                       Visibility="{Binding PullRequestHasConflicts, Converter={StaticResource BoolToVis}}" />
 
             <!-- 最終コミットの相対日時（どれが生きているブランチかの目安） -->
             <TextBlock Text="{Binding RelativeDate}" FontSize="{DynamicResource Fs10}"

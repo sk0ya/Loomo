@@ -66,11 +66,14 @@ public sealed partial class GitSessionViewModel : ObservableObject
         ? new Uri(url).AbsolutePath.Trim('/')
         : "";
 
-    /// <summary>rebase / merge / cherry-pick が進行中か（続行・中止バナーの表示）。</summary>
+    /// <summary>git が途中で止めている操作があるか（続行・中止バナーの表示）。種類は <see cref="GitStoppedOperation"/>。</summary>
     [ObservableProperty] private bool _operationInProgress;
     [ObservableProperty] private string _operationLabel = "";
-    /// <summary>進行中操作が「スキップ」を持つか（rebase / cherry-pick のみ）。</summary>
+    /// <summary>進行中操作が「スキップ」を持つか（rebase / am / cherry-pick / revert）。</summary>
     [ObservableProperty] private bool _operationCanSkip;
+    [ObservableProperty] private string _operationContinueToolTip = "";
+    [ObservableProperty] private string _operationSkipToolTip = "";
+    [ObservableProperty] private string _operationAbortToolTip = "";
 
     /// <summary>下段のコミット詳細（選択コミットの <c>git show --stat</c>）を表示するか。
     /// Git ペインのタイトル領域のトグルで切り替え、設定へ永続化する。</summary>
@@ -426,11 +429,11 @@ public sealed partial class GitSessionViewModel : ObservableObject
         };
 
         OperationInProgress = _status.OperationInProgress;
-        OperationLabel = _status.RebaseInProgress ? "リベースが進行中です（コンフリクトを解消してください）"
-            : _status.MergeInProgress ? "マージが進行中です（コンフリクトを解消してください）"
-            : _status.CherryPickInProgress ? "チェリーピックが進行中です（コンフリクトを解消してください）"
-            : "";
-        OperationCanSkip = _status.RebaseInProgress || _status.CherryPickInProgress;
+        OperationLabel = GitStoppedOperationText.Label(_status.Operation);
+        OperationContinueToolTip = GitStoppedOperationText.ContinueToolTip(_status.Operation);
+        OperationSkipToolTip = GitStoppedOperationText.SkipToolTip(_status.Operation);
+        OperationAbortToolTip = GitStoppedOperationText.AbortToolTip(_status.Operation);
+        OperationCanSkip = GitStoppedOperations.CanSkip(_status.Operation);
         await RefreshBisectStateAsync();
 
         // 構成が変わらなければ同一インスタンスが返り、ビュー（開閉・選択）はそのまま保たれる

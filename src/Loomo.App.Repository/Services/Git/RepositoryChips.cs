@@ -132,7 +132,9 @@ public sealed partial class RepositoryChipViewModel : ObservableObject
         var operation = state.Operation switch
         {
             GitRepositoryOperation.Rebase => "REBASING",
+            GitRepositoryOperation.ApplyMailbox => "AM",
             GitRepositoryOperation.Merge => "MERGING",
+            GitRepositoryOperation.SquashMerge => "MERGING (SQUASH)",
             GitRepositoryOperation.CherryPick => "CHERRY-PICKING",
             GitRepositoryOperation.Revert => "REVERTING",
             GitRepositoryOperation.Bisect => "BISECTING",

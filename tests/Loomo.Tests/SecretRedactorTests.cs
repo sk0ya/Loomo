@@ -29,6 +29,14 @@ public sealed class SecretRedactorTests
     [InlineData("set DB_PASSWORD=hunter2")]
     [InlineData("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghijklmnop")]
     [InlineData("-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXk\n-----END OPENSSH PRIVATE KEY-----")]
+    [InlineData("curl -H \"Cookie: session=abc123; theme=dark\" https://example.com")]
+    [InlineData("Set-Cookie: sid=abc123; Path=/; HttpOnly")]
+    [InlineData("curl --cookie \"sid=abc123\" https://example.com")]
+    [InlineData("curl -H \"X-Api-Key: abc123\" https://api.example.com")]
+    [InlineData("curl -H 'Ocp-Apim-Subscription-Key: 0123abcd' https://example.azure-api.net")]
+    [InlineData("curl --header \"PRIVATE-TOKEN: abc123\" https://gitlab.example.com/api/v4/projects")]
+    [InlineData("curl \"https://maps.example.com/api?q=tokyo&key=abc123\"")]
+    [InlineData("az storage blob download --blob-url \"https://a.blob.core.windows.net/c/f?sv=2024&sig=abc%2Bdef\"")]
     public void Finds_secrets(string text)
         => Assert.True(SecretRedactor.ContainsSecret(text));
 
@@ -43,6 +51,11 @@ public sealed class SecretRedactorTests
     [InlineData("git push https://github.com/sk0ya/Loomo.git main")]
     [InlineData("cd C:\\Projects\\Loomo; dotnet test --filter Token")]
     [InlineData("4f9c1b2a7e8d3c6b5a49081726354f3e2d1c0b9a")]   // コミットのハッシュ
+    [InlineData("curl -H \"X-Api-Key: $API_KEY\" https://api.example.com")]   // 変数の参照
+    [InlineData("curl -H \"Cookie: $COOKIE\" https://example.com")]
+    [InlineData("Get-Help Get-Cookie")]
+    [InlineData("curl \"https://example.com/search?q=key&page=2\"")]   // key は値でなく語
+    [InlineData("dotnet test --filter Category!=Slow")]
     public void Leaves_ordinary_commands_alone(string text)
         => Assert.False(SecretRedactor.ContainsSecret(text));
 
@@ -66,6 +79,17 @@ public sealed class SecretRedactorTests
     public void Redact_masks_url_password_but_keeps_user_and_host()
         => Assert.Equal($"https://me:{SecretRedactor.Mask}@example.com/r.git",
             SecretRedactor.Redact("https://me:hunter2@example.com/r.git"));
+
+    [Fact]
+    public void Redact_keeps_header_names_and_other_url_parameters()
+    {
+        Assert.Equal($"curl -H \"Cookie: {SecretRedactor.Mask}\" https://example.com",
+            SecretRedactor.Redact("curl -H \"Cookie: session=abc123; theme=dark\" https://example.com"));
+        Assert.Equal($"curl -H \"X-Api-Key: {SecretRedactor.Mask}\" https://api.example.com",
+            SecretRedactor.Redact("curl -H \"X-Api-Key: abc123\" https://api.example.com"));
+        Assert.Equal($"https://maps.example.com/api?q=tokyo&key={SecretRedactor.Mask}&lang=ja",
+            SecretRedactor.Redact("https://maps.example.com/api?q=tokyo&key=abc123&lang=ja"));
+    }
 
     // ===== 最近のコマンド =====
 

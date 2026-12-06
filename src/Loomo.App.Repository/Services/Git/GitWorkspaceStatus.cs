@@ -253,7 +253,7 @@ public sealed class GitWorkspaceStatus : IDisposable
         return first switch
         {
             "HEAD" or "index" or "packed-refs" or "refs"
-                or "MERGE_HEAD" or "CHERRY_PICK_HEAD" or "REVERT_HEAD" or "BISECT_LOG"
+                or "MERGE_HEAD" or "CHERRY_PICK_HEAD" or "REVERT_HEAD" or "BISECT_LOG" or "SQUASH_MSG"
                 or "rebase-merge" or "rebase-apply" => true,
             // ワークツリーの共通ディレクトリを見ているとき、worktrees/<名前>/ の中はそのワークツリー自身の
             // git ディレクトリ（別の監視が見ている）——ここで拾うと別のワークツリーの変化で鳴る。

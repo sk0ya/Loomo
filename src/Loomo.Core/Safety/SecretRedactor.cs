@@ -50,6 +50,15 @@ public static class SecretRedactor
             Options | RegexOptions.IgnoreCase),
         // https://user:pass@host
         new(@"(?<name>\b[a-z][a-z0-9+.\-]*://[^\s:/@]+:)(?<value>[^\s@/]+)(?=@)", Options | RegexOptions.IgnoreCase),
+        // Cookie: a=b; c=d ／ Set-Cookie: …（ヘッダーの値はログインそのもの。引用符か行の終わりまで）
+        new(@"(?<name>(?<![\w-])(?:Set-)?Cookie\s*:\s*)(?<value>[^\s""'$][^\r\n""']*)", Options | RegexOptions.IgnoreCase),
+        // curl --cookie "a=b" ／ --cookie=a=b
+        new(@"(?<name>(?<![\w-])--cookie(?:=|\s+))(?<value>""[^""]*""|'[^']*'|[^\s""'$][^\s]*)", Options | RegexOptions.IgnoreCase),
+        // X-Api-Key: xxx ／ Api-Key: ／ X-Auth-Token: ／ Private-Token: ／ Ocp-Apim-Subscription-Key:（ハイフン区切りのヘッダー名）
+        new(@"(?<name>(?<![\w-])(?:[A-Za-z]+-)*(?:Api-?Key|Auth-Token|Access-Token|Private-Token|Subscription-Key)\s*:\s*)(?<value>[^\s""'$][^\s""']*)",
+            Options | RegexOptions.IgnoreCase),
+        // URL のパラメーターの鍵・署名（?key=… ／ &sig=…。…TOKEN…= の形は上で拾う）
+        new(@"(?<name>[?&](?:key|sig|signature|client_secret|password|pwd)=)(?<value>[^\s&#""'$]+)", Options | RegexOptions.IgnoreCase),
     ];
 
     /// <summary>秘密らしい文字列を含むか。</summary>

@@ -221,20 +221,34 @@ public sealed class GitSessionCommandHandler
             : RunAsync($"スカッシュ（{hashes.Count} 件）", () => _git.SquashAsync(hashes, message));
     }
 
-    public Task<GitCommandResult?> ContinueAsync(GitStatusSnapshot status) =>
-        status.RebaseInProgress ? RunAsync("リベース続行", _git.RebaseContinueAsync)
-        : status.CherryPickInProgress ? RunAsync("チェリーピック続行", _git.CherryPickContinueAsync)
-        : status.MergeInProgress ? RunAsync("マージ続行", _git.MergeContinueAsync)
-        : Task.FromResult<GitCommandResult?>(null);
-    public Task<GitCommandResult?> SkipAsync(GitStatusSnapshot status) =>
-        status.RebaseInProgress ? RunAsync("リベーススキップ", _git.RebaseSkipAsync)
-        : status.CherryPickInProgress ? RunAsync("チェリーピックスキップ", _git.CherryPickSkipAsync)
-        : Task.FromResult<GitCommandResult?>(null);
-    public Task<GitCommandResult?> AbortAsync(GitStatusSnapshot status) =>
-        status.RebaseInProgress ? RunAsync("リベース中止", _git.RebaseAbortAsync)
-        : status.CherryPickInProgress ? RunAsync("チェリーピック中止", _git.CherryPickAbortAsync)
-        : status.MergeInProgress ? RunAsync("マージ中止", _git.MergeAbortAsync)
-        : Task.FromResult<GitCommandResult?>(null);
+    public Task<GitCommandResult?> ContinueAsync(GitStatusSnapshot status) => status.Operation switch
+    {
+        GitStoppedOperation.Rebase => RunAsync("リベース続行", _git.RebaseContinueAsync),
+        GitStoppedOperation.ApplyMailbox => RunAsync("パッチの適用（git am）続行", _git.ApplyMailboxContinueAsync),
+        GitStoppedOperation.CherryPick => RunAsync("チェリーピック続行", _git.CherryPickContinueAsync),
+        GitStoppedOperation.Revert => RunAsync("リバート続行", _git.RevertContinueAsync),
+        GitStoppedOperation.Merge => RunAsync("マージ続行", _git.MergeContinueAsync),
+        GitStoppedOperation.SquashMerge => RunAsync("スカッシュマージをコミット", _git.SquashMergeCommitAsync),
+        _ => Task.FromResult<GitCommandResult?>(null),
+    };
+    public Task<GitCommandResult?> SkipAsync(GitStatusSnapshot status) => status.Operation switch
+    {
+        GitStoppedOperation.Rebase => RunAsync("リベーススキップ", _git.RebaseSkipAsync),
+        GitStoppedOperation.ApplyMailbox => RunAsync("パッチの適用（git am）スキップ", _git.ApplyMailboxSkipAsync),
+        GitStoppedOperation.CherryPick => RunAsync("チェリーピックスキップ", _git.CherryPickSkipAsync),
+        GitStoppedOperation.Revert => RunAsync("リバートスキップ", _git.RevertSkipAsync),
+        _ => Task.FromResult<GitCommandResult?>(null),
+    };
+    public Task<GitCommandResult?> AbortAsync(GitStatusSnapshot status) => status.Operation switch
+    {
+        GitStoppedOperation.Rebase => RunAsync("リベース中止", _git.RebaseAbortAsync),
+        GitStoppedOperation.ApplyMailbox => RunAsync("パッチの適用（git am）中止", _git.ApplyMailboxAbortAsync),
+        GitStoppedOperation.CherryPick => RunAsync("チェリーピック中止", _git.CherryPickAbortAsync),
+        GitStoppedOperation.Revert => RunAsync("リバート中止", _git.RevertAbortAsync),
+        GitStoppedOperation.Merge => RunAsync("マージ中止", _git.MergeAbortAsync),
+        GitStoppedOperation.SquashMerge => RunAsync("スカッシュマージ中止", _git.SquashMergeAbortAsync),
+        _ => Task.FromResult<GitCommandResult?>(null),
+    };
 
     private Task<GitCommandResult?> ForCommit(
         GitLogRow row, string label, Func<string, Task<GitCommandResult>> operation) => row.Hash is null

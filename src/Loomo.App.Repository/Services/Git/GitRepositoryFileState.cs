@@ -19,6 +19,10 @@ public enum GitRepositoryOperation
     CherryPick,
     Revert,
     Bisect,
+    /// <summary><c>git am</c> の途中（<see cref="sk0ya.Loomo.Services.GitStoppedOperation.ApplyMailbox"/>）。</summary>
+    ApplyMailbox,
+    /// <summary><c>git merge --squash</c> の途中（<c>SQUASH_MSG</c> だけが残る）。</summary>
+    SquashMerge,
 }
 
 /// <summary>
@@ -343,14 +347,21 @@ public sealed class GitRepositoryFileState
 
     internal static GitRepositoryOperation DetectOperation(string gitDirectory)
     {
+        // 止まっている操作は Git ペインの帯と同じ読み分け（GitStoppedOperations）。bisect は止まっている操作ではないので後から見る
+        var stopped = GitStoppedOperations.Detect(gitDirectory) switch
+        {
+            GitStoppedOperation.Rebase => GitRepositoryOperation.Rebase,
+            GitStoppedOperation.ApplyMailbox => GitRepositoryOperation.ApplyMailbox,
+            GitStoppedOperation.Merge => GitRepositoryOperation.Merge,
+            GitStoppedOperation.SquashMerge => GitRepositoryOperation.SquashMerge,
+            GitStoppedOperation.CherryPick => GitRepositoryOperation.CherryPick,
+            GitStoppedOperation.Revert => GitRepositoryOperation.Revert,
+            _ => GitRepositoryOperation.None,
+        };
+        if (stopped != GitRepositoryOperation.None)
+            return stopped;
         try
         {
-            if (Directory.Exists(Path.Combine(gitDirectory, "rebase-merge"))
-                || Directory.Exists(Path.Combine(gitDirectory, "rebase-apply")))
-                return GitRepositoryOperation.Rebase;
-            if (File.Exists(Path.Combine(gitDirectory, "MERGE_HEAD"))) return GitRepositoryOperation.Merge;
-            if (File.Exists(Path.Combine(gitDirectory, "CHERRY_PICK_HEAD"))) return GitRepositoryOperation.CherryPick;
-            if (File.Exists(Path.Combine(gitDirectory, "REVERT_HEAD"))) return GitRepositoryOperation.Revert;
             if (File.Exists(Path.Combine(gitDirectory, "BISECT_LOG"))) return GitRepositoryOperation.Bisect;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)

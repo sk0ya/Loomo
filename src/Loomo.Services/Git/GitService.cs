@@ -832,6 +832,15 @@ public sealed class GitService
     public Task<GitCommandResult> CherryPickSkipAsync() => _merge.SkipCherryPickAsync();
     public Task<GitCommandResult> CherryPickAbortAsync() => _merge.AbortCherryPickAsync();
 
+    public Task<GitCommandResult> RevertContinueAsync() => _merge.ContinueRevertAsync();
+    public Task<GitCommandResult> RevertSkipAsync() => _merge.SkipRevertAsync();
+    public Task<GitCommandResult> RevertAbortAsync() => _merge.AbortRevertAsync();
+    public Task<GitCommandResult> SquashMergeCommitAsync() => _merge.CommitSquashMergeAsync();
+    public Task<GitCommandResult> SquashMergeAbortAsync() => _merge.AbortSquashMergeAsync();
+    public Task<GitCommandResult> ApplyMailboxContinueAsync() => _merge.ContinueApplyMailboxAsync();
+    public Task<GitCommandResult> ApplyMailboxSkipAsync() => _merge.SkipApplyMailboxAsync();
+    public Task<GitCommandResult> ApplyMailboxAbortAsync() => _merge.AbortApplyMailboxAsync();
+
     public Task<GitCommandResult> RevertAsync(string hash) => _merge.RevertAsync(hash);
 
     /// <summary>打ち消しコミットを作らず、打ち消す変更だけ作業ツリーへ入れる（<c>revert --no-commit</c>）。</summary>

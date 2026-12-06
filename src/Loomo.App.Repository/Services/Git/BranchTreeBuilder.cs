@@ -72,12 +72,16 @@ public sealed class BranchTreeNode : INotifyPropertyChanged
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PullRequestLabel)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PullRequestToolTip)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasPullRequest)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PullRequestHasConflicts)));
         }
     }
 
     private Loomo.Services.GitHub.GitHubPullRequest? _pullRequest;
 
     public bool HasPullRequest => _pullRequest is not null;
+
+    /// <summary>PR がベースと競合している（行の「競合あり」）。</summary>
+    public bool PullRequestHasConflicts => _pullRequest?.HasConflicts == true;
 
     /// <summary>
     /// このブランチを<b>別の場所に</b>置いているワークツリー（いまの場所のものは付けない＝現在ブランチの ● で足りる）。
@@ -164,7 +168,9 @@ public sealed class BranchTreeNode : INotifyPropertyChanged
     public string PullRequestLabel => _pullRequest is { } pr ? $"#{pr.Number}" : "";
 
     public string? PullRequestToolTip => _pullRequest is { } pr
-        ? $"#{pr.Number} {pr.Title}\n{BranchPullRequests.StateLabel(pr)}・押すと PR でできることを開く"
+        ? $"#{pr.Number} {pr.Title}\n{BranchPullRequests.StateLabel(pr)}" +
+          (pr.HasConflicts ? $"・{pr.BaseRef} と競合あり（このままではマージできません）" : "") +
+          "・押すと PR でできることを開く"
         : null;
 
     public event PropertyChangedEventHandler? PropertyChanged;
