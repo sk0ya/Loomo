@@ -196,15 +196,26 @@ public sealed class DiffCommitPickerTests : IDisposable
             var there = new DiffOpenTarget.CommitScope(other, otherStart, null, "あちら") { PlaceName = "there" };
             var vm = CreateViewModel();
             var show = vm.ShowAsync(here with { Places = [here, there] });
-            PumpUntil(() => show.IsCompleted && vm.ScopeCommitCount == 3);
+            PumpUntil(() => show.IsCompleted && vm.ScopeCommitCount == 3 && vm.Files.Count == 4);
 
             Assert.True(vm.HasScopeChoices);
             Assert.Equal(["here", "there"], vm.ScopeChoices.Select(c => c.Name));
             Assert.True(vm.ScopeChoices[0].IsCurrent);
             Assert.Equal(["c を足す"], vm.CommitRows.Where(r => r.IsSessionCommit).Select(r => r.Subject));
 
+            // 移る間も、場所の段・点・一覧は空にならない（空にしてから出し直すとチカチカする）。画面に出るのは
+            // ディスパッチャーの手番の合間なので、合間ごとに見る。
+            var blanks = new List<string>();
             var move = vm.SwitchScopeCommand.ExecuteAsync(vm.ScopeChoices[1]);
-            PumpUntil(() => move.IsCompleted && vm.Files.Count == 1 && vm.Files[0].DisplayPath == "y.txt");
+            PumpUntil(() =>
+            {
+                if (!vm.HasScopeChoices) blanks.Add("場所の段");
+                if (vm.CommitRows.Count == 0) blanks.Add("点");
+                if (vm.Files.Count == 0) blanks.Add("一覧");
+                return move.IsCompleted && vm.Files.Count == 1 && vm.Files[0].DisplayPath == "y.txt"
+                    && vm.CommitRows.Any(r => r.IsWorking) && vm.CommitRows.All(r => r.Subject != "d を足す");
+            });
+            Assert.Empty(blanks.Distinct());
             Assert.True(vm.IsCommitPickerOpen);
             Assert.True(vm.ScopeChoices[1].IsCurrent);
             Assert.Equal(2, vm.ScopeChoices.Count);   // 移った先でもほかの場所へ戻れる

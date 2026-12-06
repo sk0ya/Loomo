@@ -98,7 +98,9 @@ public sealed partial class DiffSessionViewModel
                 ScopeChoices[index] = choice with { };
             return;
         }
-        await ShowAsync(choice.Target);
+        // 見えている段（場所・点・一覧・本文）は空にせず、移った先が揃ったところで差し替える。一度空にすると、
+        // 照会を待つ間に場所の段が畳まれて下が丸ごと跳ね、点も一覧も消えて出直す——切り替えるたびにチカチカした。
+        await ShowCoreAsync(choice.Target, keepShownScope: true);
     }
 
     [ObservableProperty] private bool _isCommitPickerOpen;
@@ -188,7 +190,7 @@ public sealed partial class DiffSessionViewModel
         IReadOnlySet<string>? touched = null;
         if (row is { IsWorking: true })
             touched = Files.Where(f => f.Entry is not null).Select(f => f.FullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        else if (row is { Hash: { } hash } && _scope is { } scope)
+        else if (row is { Hash: { } hash } && _scope is { } scope && ReferenceEquals(_rowsScope, scope))
         {
             if (!_commitFilesCache.TryGetValue(hash, out touched))
             {
@@ -205,19 +207,17 @@ public sealed partial class DiffSessionViewModel
     }
 
     /// <summary>外から別の差分が来た：範囲を捨てる（一覧は次に開いたとき、いまの表示から作り直す）。</summary>
-    private void ResetCommitScope()
+    /// <param name="keepShown">見えている点・場所の段・見出しは消さずに残す（場所を移るとき：移った先が揃ったところで
+    /// 差し替わる）。残った点は前の範囲のものなので、差し替わるまで選んでも何もしない（<see cref="_rowsScope"/>）。</param>
+    private void ResetCommitScope(bool keepShown = false)
     {
         _scope = null;
         _scopeSeed = null;
         _commitRowsGeneration++;
         _commitPickTimer?.Stop();
-        ReplaceCommitRows([]);
-        ScopeChoices.Clear();
-        OnPropertyChanged(nameof(HasScopeChoices));
-        ScopeCommitCount = null;
+        if (!keepShown)
+            ClearShownScope();
         IsWholeScopeShown = true;
-        CommitPickerCaption = "";
-        CommitPickerMessage = "";
         _laterPool = [];
         _laterShown = 0;
         HasMoreLater = false;
@@ -251,20 +251,39 @@ public sealed partial class DiffSessionViewModel
             SessionCommits = target.SessionCommits.ToHashSet(StringComparer.OrdinalIgnoreCase),
         };
         CommitPickerCaption = caption;
-        foreach (var place in target.Places)
-        {
-            ScopeChoices.Add(new DiffScopeChoice(
-                place.PlaceName.Length > 0 ? place.PlaceName : place.Label, place.RepositoryRoot,
-                string.Equals(place.RepositoryRoot, target.RepositoryRoot, StringComparison.OrdinalIgnoreCase),
-                place with { Places = target.Places, ClaudeTabId = target.ClaudeTabId }));   // 場所を移っても宛先の Claude は同じ会話
-        }
-        OnPropertyChanged(nameof(HasScopeChoices));
+        ReplaceScopeChoices(target.Places.Select(place => new DiffScopeChoice(
+            place.PlaceName.Length > 0 ? place.PlaceName : place.Label, place.RepositoryRoot,
+            string.Equals(place.RepositoryRoot, target.RepositoryRoot, StringComparison.OrdinalIgnoreCase),
+            place with { Places = target.Places, ClaudeTabId = target.ClaudeTabId })).ToList());   // 場所を移っても宛先の Claude は同じ会話
         ApplyWholeScope();
         _ = LoadCommitRowsAsync();   // 数をトグルに出すため、閉じたままでも読んでおく
     }
 
+    /// <summary>場所の段を差し替える。同じ場所の並びなら、変わった行（「いま」の印が移った 2 つ）だけ置き換える
+    /// （全部を作り直すと段のボタンが一斉に出直す）。</summary>
+    private void ReplaceScopeChoices(IReadOnlyList<DiffScopeChoice> choices)
+    {
+        var samePlaces = choices.Count == ScopeChoices.Count
+            && choices.Zip(ScopeChoices).All(pair => pair.First.Name == pair.Second.Name
+                && string.Equals(pair.First.ToolTip, pair.Second.ToolTip, StringComparison.OrdinalIgnoreCase));
+        if (samePlaces)
+        {
+            for (var i = 0; i < choices.Count; i++)
+                if (!Equals(choices[i], ScopeChoices[i]))
+                    ScopeChoices[i] = choices[i];
+        }
+        else
+        {
+            ScopeChoices.Clear();
+            foreach (var choice in choices)
+                ScopeChoices.Add(choice);
+        }
+        OnPropertyChanged(nameof(HasScopeChoices));
+    }
+
     private void ShowScopeFailure(string message)
     {
+        ClearShownScope();   // 場所を移って失敗したとき、前の場所の点や場所の段を残さない
         SetCommitRange(null);
         _rangeFailure = message;
         GitTargetLabel = "比べられませんでした";
@@ -381,6 +400,7 @@ public sealed partial class DiffSessionViewModel
             rows.Add(new DiffCommitRow { Kind = DiffCommitRowKind.Working, Subject = "作業中の変更（コミット前）" });
         rows.AddRange(commits.Where(c => c.IsCommit).Select(c => ToRow(c, DiffCommitRowKind.Commit, scope.SessionCommits)));
         _earlierLoaded = 0;
+        _rowsScope = scope;
         ReplaceCommitRows(rows);
         ScopeCommitCount = rows.Count(r => r.Kind == DiffCommitRowKind.Commit);
         CommitPickerMessage = ScopeCommitCount == 0
@@ -442,6 +462,21 @@ public sealed partial class DiffSessionViewModel
         FirstParent = row.Parents.FirstOrDefault(),
     };
 
+    /// <summary>点・場所の段・見出しを空にする。</summary>
+    private void ClearShownScope()
+    {
+        _rowsScope = null;
+        ReplaceCommitRows([]);
+        ScopeChoices.Clear();
+        OnPropertyChanged(nameof(HasScopeChoices));
+        ScopeCommitCount = null;
+        CommitPickerCaption = "";
+        CommitPickerMessage = "";
+    }
+
+    /// <summary>いま並んでいる点がどの範囲のものか。場所を移る間は前の範囲の点が残るので、<see cref="_scope"/> と違えば選んでも写さない。</summary>
+    private DiffCommitScope? _rowsScope;
+
     private void ReplaceCommitRows(IReadOnlyList<DiffCommitRow> rows)
     {
         foreach (var old in CommitRows) old.PropertyChanged -= OnCommitRowChanged;
@@ -486,7 +521,7 @@ public sealed partial class DiffSessionViewModel
     /// </summary>
     internal void ApplyCommitSelection()
     {
-        if (_scope is not { } scope) return;
+        if (_scope is not { } scope || !ReferenceEquals(_rowsScope, scope)) return;
         var selected = CommitRows.Select((row, index) => (row, index)).Where(x => x.row.IsSelected).ToList();
         if (selected.Count == 0)
         {
@@ -525,6 +560,7 @@ public sealed partial class DiffSessionViewModel
     {
         if (_scope is not { } scope) return;
         _loaded = true;
+        var forceRefresh = false;
         if (to is null && from == scope.Tip
             && string.Equals(DiffRepositoryRouting.SelectedRepository(_git), scope.Root, StringComparison.OrdinalIgnoreCase))
         {
@@ -549,9 +585,9 @@ public sealed partial class DiffSessionViewModel
                 new GitCompareEndpoint(GitCompareEndpointKind.Worktree, scope.Root, scope.Label.Length > 0 ? $"{scope.Label}（作業中）" : "作業中"),
                 FromMergeBase: false, label);
             GitTargetLabel = label;
-            ReplaceFileTree(Array.Empty<DiffFileTreeNode>());
-            SelectedFile = null;
-            EmptyMessage = "";
+            // 一覧・本文は空にしない：2 点を固める間は今の一覧を出したままにして、組み上がったら差し替える
+            // （空にしてから出し直すと、場所を移るたびに一覧と本文が消えて出直してチカチカする）。
+            forceRefresh = true;   // 中身の見た目が同じ一覧でも、範囲が変わったので本文ごと組み直す
         }
         else
         {
@@ -565,6 +601,6 @@ public sealed partial class DiffSessionViewModel
         if (!IsGitMode)
             IsGitMode = true;
         else
-            _ = RefreshAsync();
+            _ = RefreshAsync(forceRefresh);
     }
 }

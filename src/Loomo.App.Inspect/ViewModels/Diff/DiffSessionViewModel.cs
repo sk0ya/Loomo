@@ -499,10 +499,13 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
     /// ここが1本でないと「ペインが隠れていたら別ウィンドウ」が出し先ごとに別機能になってしまう。
     /// ペインの表示・フォーカス・窓を開くのは呼び出し側（ShellWindow）の仕事。
     /// </summary>
-    public Task ShowAsync(DiffOpenTarget target)
+    public Task ShowAsync(DiffOpenTarget target) => ShowCoreAsync(target, keepShownScope: false);
+
+    /// <param name="keepShownScope">コミット帯の点・場所の段を、新しい範囲が揃うまで出したままにする（帯の中で場所を移るとき）。</param>
+    private Task ShowCoreAsync(DiffOpenTarget target, bool keepShownScope)
     {
         // 外から来た要求は、コミット一覧の範囲を作り直す（一覧の中で選び直すのはこの入口を通らない）。
-        ResetCommitScope();
+        ResetCommitScope(keepShownScope);
         LastTarget = target;
         switch (target)
         {
