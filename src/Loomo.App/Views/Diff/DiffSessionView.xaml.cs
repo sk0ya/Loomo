@@ -771,32 +771,23 @@ public partial class DiffSessionView : UserControl, IDisposable
 
     private static string DiffTitle(DiffSessionViewModel vm, string path) => vm.LastTarget?.TitleFor(path) ?? "";
 
-    /// <summary>「Claude Code（…）に頼む ▸」：決まった頼みごと（押せばすぐ送る）と「自由に書く…」（入力欄で書いて送る）。</summary>
+    /// <summary>「Claude Code（…）に頼む…」：入力欄を開き、書いた頼みごと（決まった文を「＋」で入れて書き足してもよい）を送る。</summary>
     private MenuItem ClaudeMenuItem(Services.ClaudeHandoffTarget target, Services.DiffClaudeSelection selection)
     {
         var name = ClaudeName(target);
-        var menu = new MenuItem
+        var item = new MenuItem
         {
-            Header = $"{name}に頼む",
-            ToolTip = $"選んだ行（{selection.Place}）について、{name}へ頼む",
+            Header = $"{name}に頼む…",
+            ToolTip = $"選んだ行（{selection.Place}）について頼みごとを書き、{name}へ送る",
         };
-        void Send(string note) => Services.ClaudeHandoff.Instance.Instruct(new Services.ClaudeInstruction(target,
-            new Services.ClaudeHandoffRequest(selection.Locations, note, "diff-selection.md", selection.Excerpt)));
-        foreach (var request in Services.DiffClaudeRequest.Presets)
+        item.Click += (_, _) =>
         {
-            var item = new MenuItem { Header = request.Label, ToolTip = $"「{request.Note}」と送る" };
-            item.Click += (_, _) => Send(request.Note);
-            menu.Items.Add(item);
-        }
-        menu.Items.Add(new Separator());
-        var free = new MenuItem { Header = "自由に書く…", ToolTip = "頼みごとを書いて送る" };
-        free.Click += (_, _) =>
-        {
-            if (ClaudeInstructionDialog.Ask(Window.GetWindow(this), name, selection.Place) is { Length: > 0 } note)
-                Send(note);
+            if (ClaudeInstructionDialog.Ask(Window.GetWindow(this), name, selection.Place) is not { Length: > 0 } note)
+                return;
+            Services.ClaudeHandoff.Instance.Instruct(new Services.ClaudeInstruction(target,
+                new Services.ClaudeHandoffRequest(selection.Locations, note, "diff-selection.md", selection.Excerpt)));
         };
-        menu.Items.Add(free);
-        return menu;
+        return item;
     }
 
     private static async Task RevertCommitUnifiedAsync(DiffSessionViewModel vm, IReadOnlySet<int> rows)

@@ -57,7 +57,7 @@
                      AutomationProperties.Name="頼みごと"
                      PreviewKeyDown="OnInstructionKeyDown" />
 
-            <!-- 決まった頼みごと（右クリックのサブメニューと同じ名前・同じ文）を欄に入れ、書き足してから送る。
+            <!-- 決まった頼みごとを欄に入れ、書き足してから送る。
                  左の余白を負にして、枠の無いボタンの文字の頭を入力欄の左端に揃える。 -->
             <WrapPanel x:Name="PresetPanel" Grid.Row="2" Margin="-6,4,0,0" />
 
