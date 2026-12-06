@@ -39,14 +39,41 @@ public partial class ClaudeInstructionDialog : Window
         InstructionBox.CaretIndex = InstructionBox.Text.Length;
     }
 
-    /// <summary>開いて頼みごとを返す（前後の空白は除く）。やめたら null。</summary>
-    public static string? Ask(Window? owner, string target, string place)
+    /// <summary>開いて頼みごとを返す（前後の空白は除く）。やめたら null。<paramref name="draft"/> は Claude の入力欄の書きかけ：
+    /// 持ってこられるなら欄の頭に入れる（送ると Claude の入力欄はこの中身に入れ替わる）。</summary>
+    public static string? Ask(Window? owner, string target, string place, Services.ClaudePromptDraft? draft = null)
     {
         var dialog = new ClaudeInstructionDialog { Owner = owner };
-        dialog.TargetText.Text = $"{target}に頼む";
-        dialog.PlaceText.Text = place;
-        dialog.Loaded += (_, _) => dialog.InstructionBox.Focus();
+        dialog.SetHeaderForPreview(target, place);
+        dialog.ShowDraft(draft);
+        dialog.Loaded += (_, _) =>
+        {
+            dialog.InstructionBox.Focus();
+            dialog.InstructionBox.CaretIndex = dialog.InstructionBox.Text.Length;
+        };
         return dialog.ShowDialog() == true ? dialog.InstructionBox.Text.Trim() : null;
+    }
+
+    /// <summary>書きかけを欄に入れて知らせる。貼り付け・画像を含むものは持ってこず、後ろに続くことを知らせる。</summary>
+    public void ShowDraft(Services.ClaudePromptDraft? draft)
+    {
+        if (draft is null || draft.Text.Length == 0)
+        {
+            DraftText.Visibility = Visibility.Collapsed;
+            return;
+        }
+        DraftText.Visibility = Visibility.Visible;
+        if (draft.CanTake)
+        {
+            InstructionBox.Text = draft.Text + "\n";
+            DraftText.Text = "Claude の入力欄の書きかけを入れました（送ると、Claude の入力欄はこの中身に入れ替わります）";
+            DraftText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "FgDim");
+        }
+        else
+        {
+            DraftText.Text = "Claude の入力欄に貼り付け・画像を含む書きかけがあります。持ってこられないので、送るとその後ろに続きます";
+            DraftText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "Fg");   // 貼り付けが後ろに続くことは気づいてほしいので、薄くしない
+        }
     }
 
     /// <summary>ハーネスで撮るための窓（開かない）。</summary>

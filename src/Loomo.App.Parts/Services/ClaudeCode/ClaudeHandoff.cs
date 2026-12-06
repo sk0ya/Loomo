@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.ComponentModel;
 
 namespace sk0ya.Loomo.App.Services;
@@ -12,12 +12,15 @@ public sealed record ClaudeHandoffLocation(string FilePath, int? StartLine0 = nu
 /// どちらも入力するだけで、送信はしない（§24.3.1）。
 /// </summary>
 /// <param name="TargetTabId">渡し先にしたい Claude Code のタブ（その差分を見せた会話など）。そこに Claude が居なければ、いつもの宛先。</param>
+/// <param name="ReplacesDraft">頼みごと（§24.114）が Claude の入力欄の書きかけ（<see cref="ClaudePromptDraft"/>）を持ってきたもの。
+/// 送る直前に入力欄がまだこの書きかけなら、空にしてから送る（二重にしない）。</param>
 public sealed record ClaudeHandoffRequest(
     IReadOnlyList<ClaudeHandoffLocation> Locations,
     string? Note = null,
     string? DocumentName = null,
     string? DocumentText = null,
-    System.Guid? TargetTabId = null);
+    System.Guid? TargetTabId = null,
+    string? ReplacesDraft = null);
 
 /// <summary>渡し先の Claude Code（ターミナルのタブと、人に見せる名前）。</summary>
 public sealed record ClaudeHandoffTarget(System.Guid TabId, string Name);
@@ -73,6 +76,26 @@ public sealed class ClaudeHandoff : INotifyPropertyChanged
     /// <summary>渡し先の Claude Code。<paramref name="preferredTab"/> を渡したら、そのタブに Claude が居るときだけそれ（居なければ null）。
     /// 渡さなければ、前に出ているタブ（Claude なら）か最後に動いた Claude。</summary>
     public ClaudeHandoffTarget? TargetFor(System.Guid? preferredTab) => _resolveTarget?.Invoke(preferredTab);
+
+    private System.Func<System.Guid, System.Threading.Tasks.Task<string?>>? _readScreen;
+
+    /// <summary>タブの画面の末尾を文字で読む口（部屋が渡す。常駐ホストが無ければ null を返す）。</summary>
+    public void UseScreenReader(System.Func<System.Guid, System.Threading.Tasks.Task<string?>> readScreen) => _readScreen = readScreen;
+
+    /// <summary>そのタブの Claude Code の入力欄の書きかけ。読めない・入力欄が見えないなら null。</summary>
+    public async System.Threading.Tasks.Task<ClaudePromptDraft?> ReadDraftAsync(System.Guid tabId)
+    {
+        if (_readScreen is not { } read)
+            return null;
+        try
+        {
+            return ClaudePromptDraft.Parse(await read(tabId));
+        }
+        catch (System.Exception ex) when (ex is System.IO.IOException or System.TimeoutException or System.InvalidOperationException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>頼みごとを送ってほしい（部屋が受ける）。</summary>
     public event System.Action<ClaudeInstruction>? Instructed;

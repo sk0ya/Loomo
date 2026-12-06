@@ -13,7 +13,7 @@ public sealed class ClaudeInstructionScene : IScene
 
     public string Name => "claude-instruction";
     public string Description => "Diff の「Claude Code に頼む…」の入力欄（宛先・場所・頼みごと）";
-    public Size Size => new(600, 400);
+    public Size Size => new(600, 440);
 
     public FrameworkElement Build()
     {
@@ -40,6 +40,16 @@ public sealed class ClaudeInstructionScene : IScene
             dialog.InstructionInput.Text = "";
             dialog.InsertPresetForPreview(0);
             dialog.InstructionInput.AppendText("特に null を返すようにした理由。");
+        });
+        yield return new SceneStep("draft", () =>
+        {
+            dialog.InstructionInput.Text = "";
+            dialog.ShowDraft(new sk0ya.Loomo.App.Services.ClaudePromptDraft("さっきの ApplyWholeScope、名前が分かりにくい", false));
+        });
+        yield return new SceneStep("draft-attachment", () =>
+        {
+            dialog.InstructionInput.Text = "";
+            dialog.ShowDraft(new sk0ya.Loomo.App.Services.ClaudePromptDraft("[Pasted text #1 +20 lines] これを見て", true));
         });
         yield return new SceneStep("empty-error", () =>
         {

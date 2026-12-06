@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Windows.Threading;
 
 namespace sk0ya.Loomo.App.Services;
@@ -246,6 +246,22 @@ internal sealed class ClaudeInputSender(PaneActivityTracker paneActivity, IRoomT
                 return;
             }
         }
+        var draftKept = false;
+        if (request.ReplacesDraft is { Length: > 0 } replaced)
+        {
+            // 書きかけを頼みごとへ持ってきた：入力欄がまだその書きかけなら空にしてから打つ（Ctrl+C は中身があれば入力欄を空にするだけ）。
+            // 変わっていたら（人が書き足した・送った）消さない。読み直せないときも消さない。
+            var current = await ClaudeHandoff.Instance.ReadDraftAsync(tab.Id);
+            if (current?.Text == replaced)
+            {
+                tab.View.SendTerminalInput(CtrlC);
+                await Task.Delay(ClearDelay);
+            }
+            else
+            {
+                draftKept = current is not { Text.Length: 0 };
+            }
+        }
         if (!tab.View.SendTerminalInput(ClaudeHandoffInput.ComposeInstruction(request, document, tab.View.WorkingDirectory)))
         {
             ClipboardText.Set(request.Note ?? "");
@@ -255,8 +271,17 @@ internal sealed class ClaudeInputSender(PaneActivityTracker paneActivity, IRoomT
         await Task.Delay(SubmitDelay);
         if (terminals.Tabs.Any(t => t.Id == tab.Id))
             tab.View.SendTerminalInput("\r");
-        ToastService.Info($"{Describe(instruction.Target)}へ送りました");
+        if (draftKept)
+            ToastService.Warning($"{Describe(instruction.Target)}へ送りました。入力欄の書きかけが持ってきたときと変わっていたので、消さずに一緒に送りました");
+        else
+            ToastService.Info($"{Describe(instruction.Target)}へ送りました");
     }
+
+    /// <summary>入力欄を空にしてから打つまでの間（空にした描き直しを待つ）。</summary>
+    private static readonly TimeSpan ClearDelay = TimeSpan.FromMilliseconds(150);
+
+    /// <summary>Ctrl+C。Claude Code は入力欄に中身があれば空にするだけ（作業中なら止めるが、送るのは入力を待つときだけ）。</summary>
+    private const string CtrlC = "\u0003";
 
     /// <summary>打ってから Enter までの間。続けて届くと Claude Code は貼り付けと見なし、Enter が改行になる。</summary>
     private static readonly TimeSpan SubmitDelay = TimeSpan.FromMilliseconds(250);

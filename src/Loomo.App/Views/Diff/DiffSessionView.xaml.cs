@@ -780,12 +780,15 @@ public partial class DiffSessionView : UserControl, IDisposable
             Header = $"{name}に頼む…",
             ToolTip = $"選んだ行（{selection.Place}）について頼みごとを書き、{name}へ送る",
         };
-        item.Click += (_, _) =>
+        item.Click += async (_, _) =>
         {
-            if (ClaudeInstructionDialog.Ask(Window.GetWindow(this), name, selection.Place) is not { Length: > 0 } note)
+            // Claude の入力欄の書きかけを持ってくる（送ると後ろに続いて一緒に送られてしまうので、入れ替える）。
+            var draft = await Services.ClaudeHandoff.Instance.ReadDraftAsync(target.TabId);
+            if (ClaudeInstructionDialog.Ask(Window.GetWindow(this), name, selection.Place, draft) is not { Length: > 0 } note)
                 return;
             Services.ClaudeHandoff.Instance.Instruct(new Services.ClaudeInstruction(target,
-                new Services.ClaudeHandoffRequest(selection.Locations, note, "diff-selection.md", selection.Excerpt)));
+                new Services.ClaudeHandoffRequest(selection.Locations, note, "diff-selection.md", selection.Excerpt,
+                    ReplacesDraft: draft is { CanTake: true } ? draft.Text : null)));
         };
         return item;
     }

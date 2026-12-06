@@ -43,13 +43,19 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <TextBlock x:Name="PlaceText" Grid.Row="0"
                        Foreground="{DynamicResource FgDim}" FontSize="{DynamicResource Fs12}"
                        TextWrapping="Wrap" Margin="0,0,0,8" />
 
-            <TextBox x:Name="InstructionBox" Grid.Row="1"
+            <!-- Claude の入力欄の書きかけ（持ってきた・持ってこられなかった）の知らせ。無ければ畳む。 -->
+            <TextBlock x:Name="DraftText" Grid.Row="1" Visibility="Collapsed"
+                       Foreground="{DynamicResource FgDim}" FontSize="{DynamicResource Fs12}"
+                       TextWrapping="Wrap" Margin="0,0,0,6" />
+
+            <TextBox x:Name="InstructionBox" Grid.Row="2"
                      FontSize="{DynamicResource Fs13}"
                      AcceptsReturn="True" TextWrapping="Wrap"
                      VerticalScrollBarVisibility="Auto"
@@ -59,9 +65,9 @@
 
             <!-- 決まった頼みごとを欄に入れ、書き足してから送る。
                  左の余白を負にして、枠の無いボタンの文字の頭を入力欄の左端に揃える。 -->
-            <WrapPanel x:Name="PresetPanel" Grid.Row="2" Margin="-6,4,0,0" />
+            <WrapPanel x:Name="PresetPanel" Grid.Row="3" Margin="-6,4,0,0" />
 
-            <Grid Grid.Row="3" Margin="0,10,0,0">
+            <Grid Grid.Row="4" Margin="0,10,0,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />

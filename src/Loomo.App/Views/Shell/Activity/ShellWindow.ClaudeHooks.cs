@@ -1,4 +1,4 @@
-namespace sk0ya.Loomo.App.Views;
+﻿namespace sk0ya.Loomo.App.Views;
 /// <summary>
 /// ShellWindow: Claude Code のフック（§24.1.1・§38.4）の配線。中身は <see cref="ClaudeHooksFeature"/>。受けたフックで
 /// 起こす部屋の側の仕事（ターミナルサポートの読み直し・変更の札・袖のバッジ）をここでつなぐ。
@@ -24,6 +24,10 @@ public partial class ShellWindow {
         ClaudeHooks.IdlePrompted += ClaudeInput.OnApprovalSettled;
         Services.ClaudeHandoff.Instance.UseTargetResolver(ClaudeInput.TargetFor);
         Services.ClaudeHandoff.Instance.Instructed += ClaudeInput.OnInstructed;
+        // Claude の入力欄の書きかけを読む（§24.114）：画面は常駐ホストの画面モデルから（覗く §24.108 と同じ口）。
+        Services.ClaudeHandoff.Instance.UseScreenReader(tabId => TerminalSessions.PersistentTerminalsEnabled
+            ? _ptyHost.TailAsync(tabId, 60)
+            : Task.FromResult<string?>(null));
         ClaudeHooks.Start();
     }
 }

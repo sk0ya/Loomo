@@ -116,4 +116,61 @@ public class ClaudeInstructionTests
         Assert.Contains("変えないで", presets.Single(p => p.Label == "理由を聞く").Note);
         Assert.Contains("先に教えて", presets.Single(p => p.Label == "見落としを探す").Note);
     }
+
+    private static readonly string Rule = new('─', 84);
+
+    /// <summary>Claude Code の画面の末尾（実物の形：上に会話・横線 2 本に挟まれた入力欄・下に状態の行）。</summary>
+    private static string Screen(params string[] box) =>
+        string.Join("\n", ["● 直しました。", "", "✻ Worked for 35s", "", Rule, .. box, Rule,
+            "  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt"]);
+
+    [Fact]
+    public void 入力欄が空なら書きかけは無い()
+    {
+        var draft = ClaudePromptDraft.Parse(Screen(">"));
+
+        Assert.NotNull(draft);
+        Assert.Equal("", draft!.Text);
+        Assert.False(draft.CanTake);
+    }
+
+    [Fact]
+    public void 書きかけを読み改行して書いた行は改行のまま()
+    {
+        var draft = ClaudePromptDraft.Parse(Screen("> 一行目を直して", "  二行目も"));
+
+        Assert.Equal("一行目を直して\n二行目も", draft!.Text);
+        Assert.True(draft.CanTake);
+    }
+
+    [Fact]
+    public void 右端まで埋まった行は折り返しとしてつなぐ()
+    {
+        var full = new string('a', 82);   // 「> 」の 2 桁＋82 桁＝横線と同じ 84 桁
+        var wide = new string('あ', 41);   // 全角は 2 桁
+
+        Assert.Equal(full + "bbb", ClaudePromptDraft.Parse(Screen("> " + full, "  bbb"))!.Text);
+        Assert.Equal(wide + "い", ClaudePromptDraft.Parse(Screen("> " + wide, "  い"))!.Text);
+    }
+
+    [Fact]
+    public void 貼り付けや画像を含む書きかけは持ってこない()
+    {
+        Assert.False(ClaudePromptDraft.Parse(Screen("> [Pasted text #1 +20 lines] これを見て"))!.CanTake);
+        Assert.True(ClaudePromptDraft.Parse(Screen("> [Image #2] この画面"))!.HasAttachments);
+    }
+
+    [Fact]
+    public void 空の入力欄に薄く出る例は書きかけにしない()
+    {
+        Assert.Equal("", ClaudePromptDraft.Parse(Screen("> Try \"fix lint errors\""))!.Text);
+    }
+
+    [Fact]
+    public void 入力欄が見えないときは読まない()
+    {
+        Assert.Null(ClaudePromptDraft.Parse(null));
+        Assert.Null(ClaudePromptDraft.Parse("Do you want to proceed?\n❯ 1. Yes\n  2. No"));
+        Assert.Null(ClaudePromptDraft.Parse(Screen("! git status")));   // Bash モード
+    }
 }
