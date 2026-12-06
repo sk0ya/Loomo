@@ -113,7 +113,7 @@ public class ClaudeInstructionTests
 
         Assert.Equal(presets.Count, presets.Select(p => p.Label).Distinct().Count());
         Assert.All(presets, p => Assert.False(string.IsNullOrWhiteSpace(p.Note)));
-        Assert.Contains("変えないで", presets.Single(p => p.Label == "なぜこう変えたか聞く").Note);
-        Assert.Contains("先に教えて", presets.Single(p => p.Label == "バグや見落としがないか見てもらう").Note);
+        Assert.Contains("変えないで", presets.Single(p => p.Label == "理由を聞く").Note);
+        Assert.Contains("先に教えて", presets.Single(p => p.Label == "見落としを探す").Note);
     }
 }

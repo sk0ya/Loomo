@@ -9,6 +9,9 @@ namespace sk0ya.Loomo.App.Views;
 /// </summary>
 public partial class ClaudeInstructionDialog : Window
 {
+    private static readonly System.Windows.Media.Geometry PlusIcon =
+        System.Windows.Media.Geometry.Parse("M6,1 L6,11 M1,6 L11,6");
+
     private ClaudeInstructionDialog()
     {
         InitializeComponent();
@@ -18,9 +21,10 @@ public partial class ClaudeInstructionDialog : Window
             {
                 Content = preset.Label,
                 ToolTip = $"「{preset.Note}」を欄に入れる（続けて書き足せる）",
-                Margin = new Thickness(0, 0, 6, 4),
+                Margin = new Thickness(0, 0, 2, 0),
             };
-            button.SetResourceReference(StyleProperty, "SecondaryButton");
+            button.SetResourceReference(StyleProperty, "PaneHeaderGhostButton");
+            button.Tag = PlusIcon;   // 「欄に入れる」の印（枠の無いボタンでも押せるものだと分かる）
             button.Click += (_, _) => InsertPreset(preset.Note);
             PresetPanel.Children.Add(button);
         }
@@ -39,7 +43,7 @@ public partial class ClaudeInstructionDialog : Window
     public static string? Ask(Window? owner, string target, string place)
     {
         var dialog = new ClaudeInstructionDialog { Owner = owner };
-        dialog.TargetText.Text = target;
+        dialog.TargetText.Text = $"{target}に頼む";
         dialog.PlaceText.Text = place;
         dialog.Loaded += (_, _) => dialog.InstructionBox.Focus();
         return dialog.ShowDialog() == true ? dialog.InstructionBox.Text.Trim() : null;
@@ -56,7 +60,7 @@ public partial class ClaudeInstructionDialog : Window
     /// <summary>宛先と場所を書き換える（ハーネスで長い名前を撮る）。</summary>
     public void SetHeaderForPreview(string target, string place)
     {
-        TargetText.Text = target;
+        TargetText.Text = $"{target}に頼む";
         PlaceText.Text = place;
     }
 
@@ -103,9 +107,11 @@ public partial class ClaudeInstructionDialog : Window
         DialogResult = true;
     }
 
+    private void OnCancel(object sender, RoutedEventArgs e) => DialogResult = false;
+
     private void ShowEmptyError()
     {
-        HintText.Text = "頼みごとを書いてください。Enter で送る・Shift+Enter で改行・Esc でやめる";
+        HintText.Text = "頼みごとを書いてください";
         HintText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "Error");
     }
 }

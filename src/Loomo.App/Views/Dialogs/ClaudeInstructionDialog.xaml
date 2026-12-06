@@ -2,70 +2,86 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="Claude Code に頼む"
-    Width="520"
+    Width="600"
     SizeToContent="Height"
     ResizeMode="NoResize"
+    WindowStyle="None"
     ShowInTaskbar="False"
     WindowStartupLocation="CenterOwner"
-    Background="{DynamicResource Bg}"
+    Background="{DynamicResource Panel}"
+    Foreground="{DynamicResource Fg}"
     FontFamily="Segoe UI">
-    <!-- Diff の本文で選んだ行について、その差分を見せた Claude Code へ頼みごとを送る（§24.114）。 -->
-    <Grid Margin="16">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
+    <!-- Diff の本文で選んだ行について、その差分を見せた Claude Code へ頼みごとを送る（§24.114）。
+         主役は入力欄。宛先はキャプションに、場所はその下の 1 行に、決まった文は入力欄の下の枠の無い 1 行に置く
+         （枠付きのボタンを積むと入力欄より目立ち、部屋から浮いた。2026-12-06）。 -->
 
-        <TextBlock Grid.Row="0" Grid.Column="0" Text="宛先"
-                   Foreground="{DynamicResource FgDim}" FontSize="{DynamicResource Fs12}" Margin="0,0,12,4" />
-        <TextBlock x:Name="TargetText" Grid.Row="0" Grid.Column="1"
-                   Foreground="{DynamicResource Fg}" FontSize="{DynamicResource Fs12}"
-                   TextWrapping="Wrap" Margin="0,0,0,4" />
+    <!-- 設定窓・LoomoMessageBox と同じ自前キャプション。 -->
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="30" ResizeBorderThickness="0"
+                      CornerRadius="0" GlassFrameThickness="0"
+                      UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
 
-        <TextBlock Grid.Row="1" Grid.Column="0" Text="場所"
-                   Foreground="{DynamicResource FgDim}" FontSize="{DynamicResource Fs12}" Margin="0,0,12,8" />
-        <TextBlock x:Name="PlaceText" Grid.Row="1" Grid.Column="1"
-                   Foreground="{DynamicResource Fg}" FontSize="{DynamicResource Fs12}"
-                   TextWrapping="Wrap" Margin="0,0,0,8" />
+    <DockPanel>
+        <Grid DockPanel.Dock="Top" Height="30" Background="{DynamicResource ActivityBarBg}">
+            <TextBlock x:Name="TargetText" VerticalAlignment="Center" Margin="12,0,40,0"
+                       Foreground="{DynamicResource FgDim}" FontSize="{DynamicResource Fs12}"
+                       TextTrimming="CharacterEllipsis"
+                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+            <Button Style="{DynamicResource CaptionCloseButton}" HorizontalAlignment="Right" Height="Auto"
+                    WindowChrome.IsHitTestVisibleInChrome="True"
+                    ToolTip="やめる（Esc）" Click="OnCancel">
+                <Path Stretch="None" StrokeThickness="1" SnapsToDevicePixels="True"
+                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                      Data="M0,0 L10,10 M0,10 L10,0" />
+            </Button>
+        </Grid>
 
-        <!-- 決まった頼みごと（右クリックのサブメニューと同じ文）を欄に入れ、書き足してから送る。 -->
-        <TextBlock Grid.Row="2" Grid.Column="0" Text="文を入れる"
-                   Foreground="{DynamicResource FgDim}" FontSize="{DynamicResource Fs12}"
-                   VerticalAlignment="Top" Margin="0,5,12,8" />
-        <WrapPanel x:Name="PresetPanel" Grid.Row="2" Grid.Column="1" Margin="0,0,0,4" />
+        <Grid Margin="16,12,16,14">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
 
-        <TextBox x:Name="InstructionBox" Grid.Row="3" Grid.ColumnSpan="2"
-                 FontSize="{DynamicResource Fs13}"
-                 AcceptsReturn="True" TextWrapping="Wrap"
-                 VerticalScrollBarVisibility="Auto"
-                 MinHeight="96" MaxHeight="320"
-                 AutomationProperties.Name="頼みごと"
-                 PreviewKeyDown="OnInstructionKeyDown" />
+            <TextBlock x:Name="PlaceText" Grid.Row="0"
+                       Foreground="{DynamicResource FgDim}" FontSize="{DynamicResource Fs12}"
+                       TextWrapping="Wrap" Margin="0,0,0,8" />
 
-        <TextBlock x:Name="HintText" Grid.Row="4" Grid.ColumnSpan="2"
-                   Text="Enter で送る・Shift+Enter で改行・Esc でやめる"
-                   Foreground="{DynamicResource FgDim}" FontSize="{DynamicResource Fs11}"
-                   TextWrapping="Wrap" Margin="0,6,0,0" />
+            <TextBox x:Name="InstructionBox" Grid.Row="1"
+                     FontSize="{DynamicResource Fs13}"
+                     AcceptsReturn="True" TextWrapping="Wrap"
+                     VerticalScrollBarVisibility="Auto"
+                     MinHeight="96" MaxHeight="320"
+                     AutomationProperties.Name="頼みごと"
+                     PreviewKeyDown="OnInstructionKeyDown" />
 
-        <StackPanel Grid.Row="5" Grid.ColumnSpan="2" Orientation="Horizontal"
-                    HorizontalAlignment="Right" Margin="0,16,0,0">
-            <Button x:Name="SendButton" Content="送る"
-                    Style="{StaticResource FlatButton}"
-                    MinWidth="76"
-                    Click="OnSend" />
-            <Button Content="やめる"
-                    Style="{StaticResource SecondaryButton}"
-                    IsCancel="True"
-                    MinWidth="76"
-                    Margin="8,0,0,0" />
-        </StackPanel>
-    </Grid>
+            <!-- 決まった頼みごと（右クリックのサブメニューと同じ名前・同じ文）を欄に入れ、書き足してから送る。
+                 左の余白を負にして、枠の無いボタンの文字の頭を入力欄の左端に揃える。 -->
+            <WrapPanel x:Name="PresetPanel" Grid.Row="2" Margin="-6,4,0,0" />
+
+            <Grid Grid.Row="3" Margin="0,10,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="HintText"
+                           Text="Enter で送る・Shift+Enter で改行"
+                           Foreground="{DynamicResource FgDim}" FontSize="{DynamicResource Fs11}"
+                           TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
+                <!-- 主の操作（送る）が右端、従の操作（やめる）がその左（LoomoMessageBox と同じ並び）。 -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <Button Content="やめる"
+                            Style="{StaticResource SecondaryButton}"
+                            IsCancel="True"
+                            MinWidth="76" />
+                    <Button x:Name="SendButton" Content="送る"
+                            Style="{StaticResource FlatButton}"
+                            MinWidth="76" Margin="8,0,0,0"
+                            Click="OnSend" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </DockPanel>
 </Window>

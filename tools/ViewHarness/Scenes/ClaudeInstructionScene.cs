@@ -13,14 +13,14 @@ public sealed class ClaudeInstructionScene : IScene
 
     public string Name => "claude-instruction";
     public string Description => "Diff の「Claude Code に頼む…」の入力欄（宛先・場所・頼みごと）";
-    public Size Size => new(520, 560);
+    public Size Size => new(600, 400);
 
     public FrameworkElement Build()
     {
         _dialog = ClaudeInstructionDialog.CreateForPreview("Claude Code（Diff の右クリック）", "Main.cs 12–18 行");
         return new Border
         {
-            Background = (Brush)Application.Current.FindResource("Bg"),
+            Background = (Brush)Application.Current.FindResource("Panel"),
             Child = _dialog.DetachContentForPreview(),
         };
     }
