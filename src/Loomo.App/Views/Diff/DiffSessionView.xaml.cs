@@ -207,7 +207,8 @@ public partial class DiffSessionView : UserControl, IDisposable
     {
         // 行が同じでも出どころのファイルが変われば、右で編集させるファイル・見出しが変わる。
         // 左右並びへ切り替えた瞬間も、隠れていた間に届いた行へ合わせ直す。
-        if (e.PropertyName is nameof(DiffSessionViewModel.SideRowsItem) or nameof(DiffSessionViewModel.ShowSideText))
+        if (e.PropertyName is nameof(DiffSessionViewModel.SideRowsItem) or nameof(DiffSessionViewModel.ShowSideText)
+            or nameof(DiffSessionViewModel.SideShown))
             ScheduleSide();
         if (e.PropertyName == nameof(DiffSessionViewModel.ActiveChangeFilter))
             HighlightChangeFilter();
@@ -243,6 +244,7 @@ public partial class DiffSessionView : UserControl, IDisposable
         var rows = vm.SideRows.ToList();
         ShowSideMessage(rows);
         _sideEditors.Sync();
+        ApplySideColumns(_sideEditors.Shown);
         _sideBlockPresenter.SetRows(rows);
         _sideBlockPresenter.Render();
         UpdateOverviewStrip();
@@ -307,6 +309,41 @@ public partial class DiffSessionView : UserControl, IDisposable
         if (e.Key != Key.Escape || Vm is not { } vm || vm.ChangeFilter.Length == 0) return;
         vm.ChangeFilter = "";
         e.Handled = true;
+    }
+
+    /// <summary>左右の列の幅（人がスプリッタで動かした幅を含む）。片側を畳む間はここに取っておき、左右に戻すときに返す。</summary>
+    private (GridLength Left, GridLength Right)? _sideColumnWidths;
+
+    /// <summary>
+    /// 片側にしか中身が無い（追加・削除されたファイル）なら、無い側の列を 0 に畳んで、ある側のエディタを全幅にする（§24.117）。
+    /// 中央の帯（元に戻す・ステージの印）と見取り図の帯は残す。左右の幅を変えるスプリッタは動かす相手が無いので隠す。
+    /// </summary>
+    private void ApplySideColumns(DiffShownSides shown)
+    {
+        if (shown == DiffShownSides.Both)
+        {
+            if (_sideColumnWidths is not { } widths) return;
+            _sideColumnWidths = null;
+            SetColumn(SideLeftColumn, widths.Left, 120);
+            SetColumn(SideRightColumn, widths.Right, 120);
+            SideSplitter.Visibility = Visibility.Visible;
+            SideGutter.Margin = new Thickness(6, 0, 0, 0);
+            return;
+        }
+        _sideColumnWidths ??= (SideLeftColumn.Width, SideRightColumn.Width);
+        var star = new GridLength(1, GridUnitType.Star);
+        var hidden = new GridLength(0);
+        SetColumn(SideLeftColumn, shown == DiffShownSides.RightOnly ? hidden : star, shown == DiffShownSides.RightOnly ? 0 : 120);
+        SetColumn(SideRightColumn, shown == DiffShownSides.LeftOnly ? hidden : star, shown == DiffShownSides.LeftOnly ? 0 : 120);
+        SideSplitter.Visibility = Visibility.Collapsed;
+        // スプリッタの分の余白（左の 6px）は、スプリッタが無ければ空いた隙間になるだけ。
+        SideGutter.Margin = new Thickness(0);
+
+        static void SetColumn(ColumnDefinition column, GridLength width, double minWidth)
+        {
+            column.MinWidth = minWidth;
+            column.Width = width;
+        }
     }
 
     /// <summary>行が「差分はありません」のような知らせだけなら、エディタの上に文面を出す。</summary>

@@ -98,7 +98,12 @@ internal sealed class DiffSideEditorPresenter : IDisposable
         {
             if (_left is null || _right is null || _rows.Count == 0) return -1;
             if (_pinnedRow >= 0 && _pinnedRow < _rows.Count) return _pinnedRow;
-            var primary = _caretOnLeft ? _left : _right;
+            var primary = Shown switch
+            {
+                DiffShownSides.LeftOnly => _left,
+                DiffShownSides.RightOnly => _right,
+                _ => _caretOnLeft ? _left : _right,
+            };
             var row = RowAtCaret(primary);
             return row >= 0 ? row : RowAtCaret(ReferenceEquals(primary, _left) ? _right : _left);
         }
@@ -116,31 +121,38 @@ internal sealed class DiffSideEditorPresenter : IDisposable
     internal VimEditorControl? Left => _left;
     internal VimEditorControl? Right => _right;
 
+    /// <summary>いま出しているエディタ（§24.117：追加は右だけ・削除は左だけ、ふつうは左右とも）。</summary>
+    internal DiffShownSides Shown { get; private set; }
+
+    /// <summary>位置の基準にするエディタ。スクロール・見えている範囲・中央の帯の縦位置はこれから取り、反対側へ写す。
+    /// ふつうは左。右だけを出しているときは右（畳んだエディタは高さが 0 で、スクロールも見えている範囲も取れない）。</summary>
+    private VimEditorControl? Primary => Shown == DiffShownSides.RightOnly ? _right : _left;
+
     /// <summary>いま出ている行の、左右それぞれの見え方（見取り図の帯に描くもの）。行を組み直すたびに作り直す。</summary>
     internal (DiffOverviewCell[] Left, DiffOverviewCell[] Right) OverviewCells { get; private set; } = ([], []);
 
     /// <summary>見取り図の帯のための、いま見えている範囲（先頭の行・見えている行数・全体の表示行の数）。</summary>
     internal (double FirstRow, double VisibleRows, int TotalRows)? Viewport
-        => _left is { LineHeight: > 0 } left
-            ? (left.VerticalOffset / left.LineHeight, left.TextViewportHeight / left.LineHeight,
-               Math.Max(_rows.Count, left.VisualLineCount))
+        => Primary is { LineHeight: > 0 } primary
+            ? (primary.VerticalOffset / primary.LineHeight, primary.TextViewportHeight / primary.LineHeight,
+               Math.Max(_rows.Count, primary.VisualLineCount))
             : null;
 
     /// <summary>行 <paramref name="row"/>（小数）を画面の真ん中へ出す（見取り図の帯を押した・引きずった）。
     /// キャレットは動かさない——見に行っただけで、読んでいた場所は変えない。</summary>
     internal void ScrollToCenterRow(double row)
     {
-        if (_left is not { LineHeight: > 0 } left) return;
-        var target = Math.Max(0, row * left.LineHeight - left.TextViewportHeight / 2);
-        left.ScrollToOffset(target, left.HorizontalOffset);
+        if (Primary is not { LineHeight: > 0 } primary) return;
+        var target = Math.Max(0, row * primary.LineHeight - primary.TextViewportHeight / 2);
+        primary.ScrollToOffset(target, primary.HorizontalOffset);
     }
 
     /// <summary>見取り図の帯の上のホイール：本文と同じく 1 目盛り 3 行ずつ。</summary>
     internal void ScrollByWheel(int delta)
     {
-        if (_left is not { LineHeight: > 0 } left) return;
+        if (Primary is not { LineHeight: > 0 } primary) return;
         var lines = -delta / 120.0 * 3;
-        left.ScrollToOffset(Math.Max(0, left.VerticalOffset + lines * left.LineHeight), left.HorizontalOffset);
+        primary.ScrollToOffset(Math.Max(0, primary.VerticalOffset + lines * primary.LineHeight), primary.HorizontalOffset);
     }
 
     /// <summary>右が映している文書に、まだ保存していない編集があるか。あるうちは作業ツリーを書き換える操作
@@ -191,6 +203,7 @@ internal sealed class DiffSideEditorPresenter : IDisposable
         var left = _left!;
         var right = _right!;
         var rows = vm.SideRows.ToList();
+        SetShown(vm.SideShown);
         var (leftLines, rightLines) = DiffEditorAlignment.SideLines(rows);
         _leftLines = leftLines;
         // 選択ではなく「いま出ている行の出どころ」で決める（選択が移ってから新しい行が届くまでの間に、
@@ -265,15 +278,16 @@ internal sealed class DiffSideEditorPresenter : IDisposable
         finally { _navigating = false; }
         _pinnedRow = rowIndex;
         CaretRowChanged?.Invoke();
-        var lineHeight = _left.LineHeight;
+        var primary = Primary!;
+        var lineHeight = primary.LineHeight;
         if (lineHeight <= 0) return;
-        var target = Math.Max(0, rowIndex * lineHeight - _left.TextViewportHeight * 0.35);
-        _left.ScrollToOffset(target, _left.HorizontalOffset);
+        var target = Math.Max(0, rowIndex * lineHeight - primary.TextViewportHeight * 0.35);
+        primary.ScrollToOffset(target, primary.HorizontalOffset);
     }
 
-    /// <summary>中央の帯を置くための縦位置（左エディタ基準：本文の上端・スクロール・行の高さ）。</summary>
+    /// <summary>中央の帯を置くための縦位置（基準のエディタの本文の上端・スクロール・行の高さ）。</summary>
     internal (double TextTop, double VerticalOffset, double LineHeight)? Geometry
-        => _left is { LineHeight: > 0 } left ? (left.TextAreaTop, left.VerticalOffset, left.LineHeight) : null;
+        => Primary is { LineHeight: > 0 } primary ? (primary.TextAreaTop, primary.VerticalOffset, primary.LineHeight) : null;
 
     /// <summary>右クリックされた（＝キャレットのある）行の添字。</summary>
     internal int RowAtCaret(VimEditorControl editor)
@@ -523,6 +537,18 @@ internal sealed class DiffSideEditorPresenter : IDisposable
         _link = null;
     }
 
+    /// <summary>出すエディタを切り替える。畳んだ側も本文と装飾は持ったまま（戻したときに読み込み直さない）。
+    /// 畳む側にキャレットの記憶があれば、出している側へ移す（行の詳細・右クリックの行が畳んだ側を指さない）。</summary>
+    private void SetShown(DiffShownSides shown)
+    {
+        if (Shown == shown) return;
+        Shown = shown;
+        _leftHost.Visibility = shown == DiffShownSides.RightOnly ? Visibility.Collapsed : Visibility.Visible;
+        _rightHost.Visibility = shown == DiffShownSides.LeftOnly ? Visibility.Collapsed : Visibility.Visible;
+        if (shown != DiffShownSides.Both)
+            _caretOnLeft = shown == DiffShownSides.LeftOnly;
+    }
+
     private void ApplyLayout(IReadOnlyList<DiffSideRowVm> rows)
     {
         if (!ReferenceEquals(_rows, rows)) _pinnedRow = -1;   // 行が組み直された：飛んだ先の添字はもう同じ行を指さない
@@ -534,8 +560,13 @@ internal sealed class DiffSideEditorPresenter : IDisposable
         _left.SetDiffDecorations(left.Decorations);
         _right.SetDiffDecorations(right.Decorations);
         OverviewCells = DiffEditorAlignment.OverviewCells(rows, _inlineCache.Get);
-        // 空き行が変わると片側だけ行が増減する。右を左の位置へ揃え直す。
-        Mirror(_left, _right);
+        // 空き行が変わると片側だけ行が増減する。畳んでいる側を、出している側（ふつうは左）の位置へ揃え直す。
+        var primary = Primary!;
+        Mirror(primary, ReferenceEquals(primary, _left) ? _right : _left);
+        // 共有のステータスバーは後から本文を入れた側（右）の名前を出している。片側だけのときは、出している側を持ち主にする
+        // （削除されたファイルで、見えない右の「（新）」が出ていた）。
+        if (Shown == DiffShownSides.LeftOnly) _left.SyncStatusBar();
+        else if (Shown == DiffShownSides.RightOnly) _right.SyncStatusBar();
         LayoutChanged?.Invoke();
     }
 
@@ -564,6 +595,9 @@ internal sealed class DiffSideEditorPresenter : IDisposable
     private void OnViewportScrolled(object? sender, EventArgs e)
     {
         if (_syncingScroll || sender is not VimEditorControl source) return;
+        // 畳んでいる側は高さが 0 なので、自分のレイアウトでスクロール位置が 0 へ寄ることがある。それを出している側へ
+        // 写すと、読んでいた位置が先頭へ跳ぶ。写すのは出している側からだけ。
+        if (Shown != DiffShownSides.Both && !ReferenceEquals(source, Primary)) return;
         var other = ReferenceEquals(source, _left) ? _right : _left;
         if (other is not null) Mirror(source, other);
         LayoutChanged?.Invoke();

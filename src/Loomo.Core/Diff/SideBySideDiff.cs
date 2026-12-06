@@ -83,7 +83,11 @@ public static class SideBySideDiff
         // ハンクの中かどうか。中では先頭1文字だけで分類する（本文の `---`/`+++` をヘッダと読まないため）。
         var inHunk = false;
 
-        foreach (var raw in patchText.Replace("\r\n", "\n").Split('\n'))
+        var lines = patchText.Replace("\r\n", "\n").Split('\n');
+        // パッチは改行で終わるので、割ると最後に空の要素が残る。それは行ではない——文脈行として数えると、
+        // 削除されたファイルの右（新側）に「0 行目」が生える（§24.117 で片側だけを出す判定を狂わせた）。
+        var count = lines.Length > 0 && lines[^1].Length == 0 ? lines.Length - 1 : lines.Length;
+        foreach (var raw in lines.AsSpan(0, count))
         {
             switch (ClassifyPatchLine(raw, inHunk))
             {

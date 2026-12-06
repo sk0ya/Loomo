@@ -303,6 +303,7 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
     {
         DiffRows.Clear();
         SetSideRowsItem(null);
+        SetSideShown(DiffShownSides.Both);
         SideRows.Clear();
     }
 
@@ -1094,6 +1095,7 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
         {
             DiffRows.Clear();
             SetSideRowsItem(null);
+            SetSideShown(DiffShownSides.Both);
             SideRows.Clear();
         }
     }
@@ -1163,6 +1165,7 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
         SelectedFile = null;
         DiffRows.Clear();
         SetSideRowsItem(null);
+        SetSideShown(DiffShownSides.Both);
         SideRows.Clear();
     }
 

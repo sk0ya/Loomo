@@ -47,6 +47,11 @@ public sealed partial class DiffSessionViewModel
     /// </summary>
     public DiffFileItem? SideRowsItem { get; private set; }
 
+    /// <summary>左右並びで本文のエディタをどちらに出すか（§24.117）。追加されたファイルは右だけ・削除されたファイルは左だけ。
+    /// git から読んだ行で決め、右で打っている最中の取り直しでは変えない（<see cref="DiffShownSidesRule.For"/>）。
+    /// 行と同じ読込で、行より先に差し替える（ビューは行の変化で組み直すときにこれを読む）。</summary>
+    public DiffShownSides SideShown { get; private set; }
+
     /// <summary>
     /// 左右並びの右側を、そのファイルとして編集・保存できるならそのパス（できなければ null）。
     /// 右側が作業ツリーのファイルそのものである差分だけ——未ステージの変更と、比較基準（ブランチ／
@@ -160,6 +165,7 @@ public sealed partial class DiffSessionViewModel
             if (version != _diffLoadVersion)
                 return; // より新しい読込が始まっている
             SetSideRowsItem(item);
+            SetSideShown(DiffShownSidesRule.For(content.Rows));
             ReplaceIfChanged(SideRows, stageMap is null ? content.Rows : MarkStaged(content.Rows, stageMap));
         }
         else
@@ -325,6 +331,13 @@ public sealed partial class DiffSessionViewModel
         => new([SharedRow("Header", message)]);
 
     /// <summary>行の出どころを差し替える。見出し・編集できるかが変わるので、行が同じでもビューに知らせる。</summary>
+    private void SetSideShown(DiffShownSides shown)
+    {
+        if (SideShown == shown) return;
+        SideShown = shown;
+        OnPropertyChanged(nameof(SideShown));
+    }
+
     private void SetSideRowsItem(DiffFileItem? item)
     {
         if (ReferenceEquals(SideRowsItem, item)) return;

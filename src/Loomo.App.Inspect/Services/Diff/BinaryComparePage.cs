@@ -13,8 +13,11 @@ public enum BinaryPreviewKind
 }
 
 /// <summary>左右の片側。<paramref name="Url"/> が null なら出せない側で、<paramref name="Missing"/> がその理由。
-/// <paramref name="Bytes"/> は見出しに添える大きさ（分からなければ null）。</summary>
-public sealed record BinaryCompareSide(string Title, string? Url, string? Missing = null, long? Bytes = null);
+/// <paramref name="Bytes"/> は見出しに添える大きさ（分からなければ null）。
+/// <paramref name="Absent"/> はその版にファイルが<b>無い</b>（追加・削除）こと。大きすぎる・読めないとは分ける——
+/// 無い側は並べずに、ある側だけを全幅で出す（§24.117）。</summary>
+public sealed record BinaryCompareSide(
+    string Title, string? Url, string? Missing = null, long? Bytes = null, bool Absent = false);
 
 /// <summary>ページの色と文字の大きさ。WebView2 の中ではテーマの資源を引けないので、組み立てる側が今のテーマから写して渡す。</summary>
 public sealed record BinaryComparePalette(string Background, string Foreground, string Dim, string Border, double FontPx);
@@ -61,8 +64,16 @@ public static class BinaryComparePage
             .Append("background-size:16px 16px;outline:1px solid ").Append(palette.Border).Append('}')
             .Append(".missing{color:").Append(palette.Dim).Append(";padding:16px;text-align:center;line-height:1.6}")
             .Append("</style></head><body><div class=\"wrap\">");
-        AppendSide(html, kind, left, "l");
-        AppendSide(html, kind, right, "r");
+        // 片方の版に無い（追加・削除）なら、空の半分を並べずにある側だけを全幅で出し、見出しにどちらなのかを書く（§24.117）。
+        if (left.Absent && !right.Absent)
+            AppendSide(html, kind, right, "r", "追加されたファイル（前の版はありません）");
+        else if (right.Absent && !left.Absent)
+            AppendSide(html, kind, left, "l", "削除されたファイル（後の版はありません）");
+        else
+        {
+            AppendSide(html, kind, left, "l");
+            AppendSide(html, kind, right, "r");
+        }
         html.Append("</div>");
         if (kind == BinaryPreviewKind.Image)
             html.Append("<script>").Append(FitImagesScript).Append("</script>");
@@ -70,10 +81,16 @@ public static class BinaryComparePage
         return html.ToString();
     }
 
-    private static void AppendSide(StringBuilder html, BinaryPreviewKind kind, BinaryCompareSide side, string id)
+    private static void AppendSide(
+        StringBuilder html, BinaryPreviewKind kind, BinaryCompareSide side, string id, string? onlyNote = null)
     {
-        html.Append("<section class=\"side\"><div class=\"head\" title=\"").Append(Encode(side.Title)).Append("\">")
-            .Append("<span class=\"title\">").Append(Encode(side.Title)).Append("</span>")
+        var tooltip = onlyNote is null ? side.Title : $"{onlyNote}・{side.Title}";
+        html.Append("<section class=\"side\"><div class=\"head\" title=\"").Append(Encode(tooltip)).Append("\">");
+        if (onlyNote is not null)
+            html.Append("<span class=\"title\">").Append(Encode(onlyNote)).Append("</span><span class=\"meta\">");
+        else
+            html.Append("<span class=\"title\">");
+        html.Append(Encode(side.Title)).Append("</span>")
             .Append("<span class=\"meta\" id=\"meta-").Append(id).Append("\">");
         if (side.Bytes is { } bytes) html.Append(Encode(FormatBytes(bytes)));
         html.Append("</span><span class=\"meta\" id=\"scale-").Append(id).Append("\"></span></div><div class=\"body\">");

@@ -66,17 +66,17 @@ public sealed partial class DiffSessionViewModel
             var shortTo = ShortHash(range.To);
             var leftTitle = range.From is { } from ? $"前：{ShortHash(from)}" : $"前：{shortTo} の親";
             left = commitFile.Status == 'A'
-                ? new BinaryCompareSide(leftTitle, null, AddedMessage)
+                ? new BinaryCompareSide(leftTitle, null, AddedMessage, Absent: true)
                 : await FromRevisionAsync(git, range.From ?? range.To + "^", commitFile.OrigPath ?? commitFile.Path, "l", leftTitle, AddedMessage);
             right = commitFile.Status == 'D'
-                ? new BinaryCompareSide($"後：{shortTo}", null, DeletedMessage)
+                ? new BinaryCompareSide($"後：{shortTo}", null, DeletedMessage, Absent: true)
                 : await FromRevisionAsync(git, range.To, commitFile.Path, "r", $"後：{shortTo}", DeletedMessage);
         }
         else if (item.CompareBaseFile is { } compare)
         {
             var leftTitle = $"前：{compare.BaseRef}";
             left = compare.Change.Status == 'A'
-                ? new BinaryCompareSide(leftTitle, null, AddedMessage)
+                ? new BinaryCompareSide(leftTitle, null, AddedMessage, Absent: true)
                 : await FromRevisionAsync(_git, compare.BaseRef, compare.Change.OrigPath ?? compare.Change.Path, "l", leftTitle, AddedMessage);
             right = await FromWorkingTreeAsync();
         }
@@ -85,7 +85,7 @@ public sealed partial class DiffSessionViewModel
             var entry = item.Entry!;
             const string leftTitle = "前：HEAD";
             left = entry.IndexStatus is 'A' or '?' || entry.WorkStatus == '?'
-                ? new BinaryCompareSide(leftTitle, null, AddedMessage)
+                ? new BinaryCompareSide(leftTitle, null, AddedMessage, Absent: true)
                 : await FromRevisionAsync(_git.ForItem(item), "HEAD", entry.OrigPath ?? entry.Path, "l", leftTitle, AddedMessage);
             right = await FromWorkingTreeAsync();
         }
@@ -107,8 +107,9 @@ public sealed partial class DiffSessionViewModel
                 return new BinaryCompareSide(title, null, TooLargeMessage);
             // 版に無い（根のコミットの親・名前の変わる前に無かった）ときも git は失敗で答える。理由は 1 行だけ見せる。
             var reason = result.Message.Split('\n', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Trim();
-            return new BinaryCompareSide(title, null,
-                IsMissingInRevision(reason) ? missing : $"この版を取り出せませんでした（{reason}）");
+            return IsMissingInRevision(reason)
+                ? new BinaryCompareSide(title, null, missing, Absent: true)
+                : new BinaryCompareSide(title, null, $"この版を取り出せませんでした（{reason}）");
         }
 
         async Task<BinaryCompareSide> FromWorkingTreeAsync()
@@ -121,7 +122,7 @@ public sealed partial class DiffSessionViewModel
                 {
                     var info = new FileInfo(source);
                     if (!info.Exists)
-                        return new BinaryCompareSide(title, null, DeletedMessage);
+                        return new BinaryCompareSide(title, null, DeletedMessage, Absent: true);
                     if (info.Length > BinaryComparePage.MaxBytes)
                         return new BinaryCompareSide(title, null, TooLargeMessage, info.Length);
                     File.Copy(source, Path.Combine(folder, "r", name), overwrite: true);

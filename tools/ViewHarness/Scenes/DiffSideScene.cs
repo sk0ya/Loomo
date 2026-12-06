@@ -15,6 +15,7 @@ namespace ViewHarness.Scenes;
 /// Diff の左右並び（2026-12-05 の作り直し）。実物の <see cref="DiffSessionView"/> と <see cref="DiffSessionViewModel"/> を、一時フォルダーに作った
 /// 本物の git リポジトリで描く：書き換え（似た行）・足しただけの塊・消しただけの塊・長い行・深いフォルダーのファイル。
 /// 見取り図の帯・書き換えの色・無地の空き行・行の詳細・フォルダーで分けない一覧を、最初・次の変更・長い行・フォルダー別・詳細を畳む、で撮る。
+/// 足したファイル・消したファイル（片側だけを全幅で出す・§24.117）と、そこから左右へ戻るところも撮る。
 /// </summary>
 public sealed class DiffSideScene : IScene
 {
@@ -55,6 +56,7 @@ public sealed class DiffSideScene : IScene
         WriteFile("src/Loomo.App/Views/Shell/Workspace/ShellWindow.Sessions.cs", changed);
         WriteFile("tests/Loomo.Tests/ShellSessionTests.cs", ["a", "B", "c", "d"]);
         WriteFile("tools/dev/Restart-LoomoStable.ps1", ["param()", "Write-Host 'restart'"]);
+        File.Delete(Path.Combine(_repo, "README.md"));                                // 消したファイル（左だけを出す・§24.117）
 
         var workspace = new WorkspaceService();
         workspace.OpenFolder(_repo);
@@ -84,7 +86,18 @@ public sealed class DiffSideScene : IScene
             _vm!.GroupFilesByFolder = false;
             _vm.ShowLineDetail = false;
         })),
+        // §24.117：片側にしか中身が無いファイルは、ある側のエディタだけを全幅で出す。両側あるファイルへ戻ると左右に戻る。
+        new SceneStep("added-file", () => OnUi(() =>
+        {
+            _vm!.ShowLineDetail = true;
+            Select("Restart-LoomoStable.ps1");
+        })),
+        new SceneStep("deleted-file", () => OnUi(() => Select("README.md"))),
+        new SceneStep("back-to-both", () => OnUi(SelectSessions)),
     ];
+
+    private void Select(string fileName)
+        => _vm!.SelectedFile = _vm.Files.FirstOrDefault(f => f.DisplayPath.EndsWith(fileName)) ?? _vm.SelectedFile;
 
     private void SelectSessions()
         => _vm!.SelectedFile = _vm.Files.FirstOrDefault(f => f.DisplayPath.EndsWith("ShellWindow.Sessions.cs")) ?? _vm.SelectedFile;
