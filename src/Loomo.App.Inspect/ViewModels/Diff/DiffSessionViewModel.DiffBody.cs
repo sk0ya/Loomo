@@ -136,6 +136,15 @@ public sealed partial class DiffSessionViewModel
             ApplyMarkdownRender(render);
             return;
         }
+        if (UseBinaryCompare(item))
+        {
+            // 画像・PDF は前後の版を左右に並べる（§24.116）。テキストの行（git の「Binary files differ」）は作らない。
+            var render = await BuildBinaryCompareAsync(item!);
+            if (version != _diffLoadVersion)
+                return;
+            ApplyMarkdownRender(render);
+            return;
+        }
         if (version != _diffLoadVersion)
             return;                  // より新しい読込が始まっている
         // モードを戻したら前の HTML を残さない。**世代チェックの内側で**消すのが要点——外でやると、

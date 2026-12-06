@@ -43,8 +43,9 @@ public sealed partial class DiffSessionViewModel
     public bool CanRenderMarkdown
         => MarkdownBlockDiff.IsMarkdownPath(SelectedFile?.FullPath) && !Conflict.IsConflictMode && !IsContinuous;
 
-    /// <summary>いまレンダリング表示が効いているか（トグルが倒れていて、対象が Markdown）。</summary>
-    public bool IsMarkdownRenderActive => IsMarkdownRender && CanRenderMarkdown;
+    /// <summary>いまテキストの代わりに描画の器（WebView2）を出しているか：Markdown の描画（トグルが倒れていて、対象が Markdown）か、
+    /// 画像・PDF を前後に並べている（§24.116。切り替えは無く、選んだら並べる）か。</summary>
+    public bool IsMarkdownRenderActive => (IsMarkdownRender && CanRenderMarkdown) || IsBinaryCompareActive;
 
     /// <summary>「左右／統合」の切り替えを出すか。レンダリング表示中は<b>出さない</b>——
     /// 押すと差分の読み直し（レンダリング全体の作り直し）だけが走って、画面は何も変わらない。</summary>

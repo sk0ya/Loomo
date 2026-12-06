@@ -55,6 +55,79 @@ public sealed class GitCommandRunner
         return RunInAsync(root, null, TimeoutFor(cancellationToken), cancellationToken, args);
     }
 
+    /// <summary>
+    /// ある版のファイル（<c>rev:path</c>）の中身を、<b>バイトのまま</b> <paramref name="outputPath"/> へ書く
+    /// （<c>git cat-file --filters</c>＝作業ツリーへ出すときと同じ変換。LFS の指し示しも中身になる）。
+    /// <see cref="RunAsync(string[])"/> は出力を UTF-8 の文字列として読むので、画像・PDF が壊れる——そのための別の口。
+    /// 出力は専用スレッドでファイルへ流す（ChildProcessIo の約束）。<paramref name="maxBytes"/> を超えたら読むのをやめて失敗にする。
+    /// </summary>
+    internal async Task<GitCommandResult> WriteObjectAsync(string objectSpec, string outputPath, long maxBytes)
+    {
+        var root = _rootState.CurrentRoot;
+        if (string.IsNullOrEmpty(root) || !Directory.Exists(root))
+            return new GitCommandResult(-1, "", "ワークスペースフォルダが開かれていません。");
+        var startInfo = CreateStartInfo(root, null, ["--no-optional-locks", "cat-file", "--filters", objectSpec], out _);
+        try
+        {
+            using var process = Process.Start(startInfo);
+            if (process is null)
+                return new GitCommandResult(-1, "", "git を起動できませんでした。");
+            var stderr = ChildProcessIo.ReadToEndAsync(process.StandardError, "git:stderr");
+            var copy = ChildProcessIo.RunOffPoolAsync("git:object", () =>
+            {
+                var buffer = new byte[81920];
+                long total = 0;
+                using var output = File.Create(outputPath);
+                var source = process.StandardOutput.BaseStream;
+                int read;
+                while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    total += read;
+                    if (total > maxBytes)
+                        return false;   // 大きすぎる。プロセスは下で止める
+                    output.Write(buffer, 0, read);
+                }
+                return true;
+            });
+            using var timeout = new CancellationTokenSource(_timeout);
+            var fits = await copy.WaitAsync(timeout.Token).ConfigureAwait(false);
+            if (!fits)
+            {
+                TryKill(process);
+                TryDeleteFile(outputPath);
+                return new GitCommandResult(-1, "", GitObjectTooLarge);
+            }
+            await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+            var result = new GitCommandResult(process.ExitCode, "", await stderr.ConfigureAwait(false));
+            if (!result.Success)
+                TryDeleteFile(outputPath);
+            return result;
+        }
+        catch (OperationCanceledException)
+        {
+            TryDeleteFile(outputPath);
+            return new GitCommandResult(-1, "", $"git がタイムアウトしました（{_timeout.TotalSeconds:0}秒）。");
+        }
+        catch (Win32Exception)
+        {
+            return new GitCommandResult(-1, "",
+                "git コマンドが見つかりません。Git for Windows をインストールして PATH を通してください。");
+        }
+        catch (IOException ex)
+        {
+            TryDeleteFile(outputPath);
+            return new GitCommandResult(-1, "", ex.Message);
+        }
+    }
+
+    /// <summary><see cref="WriteObjectAsync"/> が大きすぎて書くのをやめたときの文言（呼び出し側が見分ける）。</summary>
+    internal const string GitObjectTooLarge = "大きすぎるため取り出しませんでした。";
+
+    private static void TryDeleteFile(string path)
+    {
+        try { File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+    }
+
     internal async Task<string?> GetGitDirectoryAsync()
     {
         var result = await RunAsync("rev-parse", "--git-dir").ConfigureAwait(false);

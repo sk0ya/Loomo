@@ -404,6 +404,15 @@ public sealed class GitService
         GitChangeEntry entry, int contextLines = 3, bool ignoreWhitespace = false) =>
         _diff.GetHeadDiffTextAsync(entry, contextLines, ignoreWhitespace);
 
+    /// <summary>ある版（<paramref name="revision"/>）のファイル（リポジトリの根からの <paramref name="repositoryPath"/>）を、
+    /// バイトのまま <paramref name="outputPath"/> へ書く。画像・PDF の差分を並べるため（§24.116）。
+    /// 失敗の <see cref="GitCommandResult.Error"/> が <see cref="ObjectTooLargeMessage"/> なら大きすぎた。</summary>
+    public Task<GitCommandResult> WriteFileAtRevisionAsync(
+        string revision, string repositoryPath, string outputPath, long maxBytes) =>
+        _runner.WriteObjectAsync($"{revision}:{repositoryPath.Replace('\\', '/')}", outputPath, maxBytes);
+
+    public const string ObjectTooLargeMessage = GitCommandRunner.GitObjectTooLarge;
+
     // ===== 比較基準（作業ツリー／ブランチ／分岐点） =====
 
     /// <summary>比較基準として選べる ref（ローカル＋リモート追跡ブランチ）。</summary>

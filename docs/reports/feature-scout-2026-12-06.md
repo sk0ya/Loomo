@@ -92,3 +92,12 @@
 - 11-27 以降に新しい版が出ていなかったもの：Windows Terminal・Ghostty・WezTerm・Warp・Helix・Alacritty・Tabby・Git Extensions・GitButler・tmux・zellij・kitty・Files・Yaak・yazi・Rio・Obsidian・contour・RAD Debugger・Insomnia・Bruno・jjui・GitLens・lazydocker。
 - Visual Studio と JetBrains：今回は調べていない（前回、18.12.1・Rider 2026.3 より後の版は見つからなかった）。Fork は GitHub に releases が無い（404）。
 - 見ていないもの：Chrome／Edge DevTools、Cursor／Windsurf（AI が主役）、Arc（開発停止）、Notion（クラウド前提）。理由は前回と同じ。
+
+## 実装済み（2026-12-06）
+
+| 推す | 状態 |
+|---|---|
+| 1. 止まっている am・リバート・スカッシュマージ | 入れた。読み分けを `GitStoppedOperations` 一本にし、Git ペインの帯とリポジトリの帯の札の両方がそこを通る。設計は §24.115 |
+| 2. Diff で PDF・画像を並べる | 入れた。手順の台本で合意してから作り、開発版で PNG（変更・削除・追加）と本物の PDF 2 版を並べて、一覧のキーボード操作まで確かめた。設計は §24.116 |
+| 3. Cookie と API キーのヘッダーを伏せる | 入れた。§24.115 |
+| 4. ブランチの PR に「競合あり」 | 入れた。パレットの PR 一覧の右端にも出す。§24.115 |
