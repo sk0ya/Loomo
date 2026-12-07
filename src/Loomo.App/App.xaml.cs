@@ -45,9 +45,8 @@ public partial class App : Application
             return;
         }
 
-        // 未処理例外でアプリが落ちるとき、Debug.Assert で例外の詳細（型・メッセージ・スタック）を出す。
-        // Debug ビルドではアサートダイアログに全文が表示され、その場で内訳を確認できる（Release は無効）。
-        RegisterUnhandledExceptionAsserts();
+        // 未処理例外：crash.log に残し、何が起きたかをダイアログで出す。UI スレッドの例外は落とさずに続ける。
+        RegisterUnhandledExceptionHandlers();
 
         // エディタ構築の初回JITコスト（.vimrc 解析パス, 約250ms）をバックグラウンドで先に償却する。
         // WPF 初期化と並行して走らせ、最初の VimEditorControl 生成がウォーム済みパス（約1ms）に
@@ -131,6 +130,8 @@ public partial class App : Application
                 (_handoff, _handoffTo) = (false, null);   // 閉じられなかった。次のふつうの終了ではシェルを片づける
         });
         shell.ContentRendered += (_, _) => StartupProfiler.Mark("ContentRendered（初フレーム）");
+        // ここからは UI スレッドの未処理例外を落とさずに続ける（部屋が出来上がっている）。
+        shell.ContentRendered += (_, _) => _roomReady = true;
         // 裏での取得（§24.92）は初フレームの後から。起動の重い時間に git を足さない。
         shell.ContentRendered += (_, _) => _services.GetRequiredService<GitAutoFetchScheduler>().Start();
         shell.Show();
@@ -180,41 +181,104 @@ public partial class App : Application
             .AddLoomoPresentation();
     }
 
-    // アプリを落としうる 3 系統の未処理例外をそれぞれ捕まえ、Debug.Assert で詳細を出す。
-    //   - DispatcherUnhandledException : UI スレッド（大半のクラッシュ）
-    //   - AppDomain.UnhandledException : UI 以外のスレッド（バックグラウンドスレッド等）
-    //   - TaskScheduler.UnobservedTaskException : await されず GC された Task の例外
-    private void RegisterUnhandledExceptionAsserts()
+    // アプリを落としうる 3 系統の未処理例外をそれぞれ捕まえ、crash.log に残して人に見せる。
+    //   - DispatcherUnhandledException : UI スレッド（大半）。部屋が出来上がっていれば処理済みにして続ける
+    //     ——いまの操作は途中で止まるが、Loomo ごと落ちてターミナルの中の作業まで失うよりよい。
+    //   - AppDomain.UnhandledException : UI 以外のスレッド。.NET はここから戻ると必ず終了するので、知らせてから終わる。
+    //   - TaskScheduler.UnobservedTaskException : await されず GC された Task の例外。落ちないので、トーストで知らせる。
+    // 以前は Debug.Assert を出していたが、.NET の Debug.Assert はダイアログを出さずに FailFast する（Debug ビルドが即終了した）。
+    private void RegisterUnhandledExceptionHandlers()
     {
         DispatcherUnhandledException += (_, args) =>
-            AssertException(args.Exception, "Dispatcher（UI スレッド）");
+        {
+            const string source = "Dispatcher（UI スレッド）";
+            WriteCrashLog(args.Exception, source);
+            BreakIfDebugging();
+            // 起動の途中（部屋がまだ無い）は続けても窓の無い Loomo が残るだけ。知らせて今までどおり終わる。
+            var continuing = _roomReady;
+            args.Handled = continuing;
+            if (continuing)
+            {
+                // 投げた処理のスタックを抜けてから出す（ダイアログの入れ子のメッセージループで同じ処理が走り直さないように）。
+                var exception = args.Exception;
+                Dispatcher.BeginInvoke(() => ShowCrashDialog(exception, source, continuing: true));
+            }
+            else
+            {
+                ShowCrashDialog(args.Exception, source, continuing: false);
+            }
+        };
 
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
-            AssertException(args.ExceptionObject as Exception, "AppDomain（非 UI スレッド）");
+        {
+            const string source = "AppDomain（非 UI スレッド）";
+            if (args.ExceptionObject is not Exception exception)
+                return;
+            WriteCrashLog(exception, source);
+            BreakIfDebugging();
+            // このスレッドから戻るとプロセスは終わる。終わる前に何が起きたかだけは見せる（Win32 のメッセージボックス：どのスレッドからでも出せる）。
+            try
+            {
+                MessageBox.Show(UnhandledExceptionReport.DialogText(exception, source, CrashLogPath, continuing: false),
+                    "Loomo：例外", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            catch { }
+        };
 
         System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (_, args) =>
-            AssertException(args.Exception, "未観測 Task");
+        {
+            WriteCrashLog(args.Exception, "未観測 Task");
+            args.SetObserved();
+            var text = UnhandledExceptionReport.ToastText(args.Exception);
+            // 呼ばれるのはファイナライザーのスレッド。
+            Dispatcher.BeginInvoke(() => ToastService.Warning(text));
+        };
     }
 
-    private static void AssertException(Exception? ex, string source)
-    {
-        if (ex is null)
-            return;
+    /// <summary>部屋（ShellWindow）が初フレームまで出来上がった。ここからは UI スレッドの未処理例外を落とさずに続ける。</summary>
+    private volatile bool _roomReady;
 
-        // Debug.Assert は Debug ビルドでプロセスを即 FailFast させる＝直後に何も書けないので、
-        // 先に %APPDATA%/Loomo/crash.log へ残す（アサートのダイアログが出ない環境では、これだけが
-        // 手掛かりになる）。書き込み自体が失敗してもアサートは必ず出す。
+    /// <summary>同じ所で投げ続けるとき（描画・レイアウトのたび等）、ダイアログを積み重ねない。閉じてから 5 秒は記録だけ。</summary>
+    private readonly UnhandledExceptionThrottle _crashDialogs = new(TimeSpan.FromSeconds(5));
+
+    private static string CrashLogPath => Path.Combine(LoomoDataPaths.Roaming, "crash.log");
+
+    private static void WriteCrashLog(Exception exception, string source)
+    {
+        // 書き込み自体が失敗しても、見せる・続けるほうは止めない。
+        try { File.AppendAllText(CrashLogPath, UnhandledExceptionReport.LogEntry(exception, source, DateTime.Now)); }
+        catch { }
+    }
+
+    private static void BreakIfDebugging()
+    {
+        if (System.Diagnostics.Debugger.IsAttached)
+            System.Diagnostics.Debugger.Break();
+    }
+
+    private void ShowCrashDialog(Exception exception, string source, bool continuing)
+    {
+        if (!_crashDialogs.TryBegin())
+            return;   // 出している間・閉じた直後の続きは crash.log にだけ残る
         try
         {
-            var path = Path.Combine(
-                LoomoDataPaths.Roaming, "crash.log");
-            File.AppendAllText(path,
-                $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] 未処理例外（{source}）{Environment.NewLine}{ex}{Environment.NewLine}{Environment.NewLine}");
+            LoomoMessageBox.Show(null, UnhandledExceptionReport.DialogText(exception, source, CrashLogPath, continuing),
+                "Loomo：例外", MessageBoxButton.OK, MessageBoxImage.Error);
         }
-        catch { }
-
-        // ToString() は型・メッセージ・スタックトレース・InnerException 連鎖まで含む。
-        System.Diagnostics.Debug.Assert(false, $"未処理例外（{source}）", ex.ToString());
+        catch
+        {
+            // 自前のダイアログが出せない（リソースが壊れた等）ときは Win32 の箱で。
+            try
+            {
+                MessageBox.Show(UnhandledExceptionReport.DialogText(exception, source, CrashLogPath, continuing),
+                    "Loomo：例外", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            catch { }
+        }
+        finally
+        {
+            _crashDialogs.Closed();
+        }
     }
 
     protected override void OnExit(ExitEventArgs e)
