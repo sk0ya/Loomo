@@ -33,11 +33,18 @@ public sealed class DiffFileTreeNode : ObservableObject
     public string Folder { get; }
 
     /// <summary>ファイル名の末尾（拡張子と、その前の最後の語）。一覧の幅が足りないとき、名前は真ん中で省いて
-    /// これを必ず残す——末尾で省くと「DetachedWindowManag…」のように、見分けに効く語尾と拡張子から消える。</summary>
-    public string NameTail => Name[^TailLength(Name)..];
+    /// これを必ず残す——末尾で省くと「DetachedWindowManag…」のように、見分けに効く語尾と拡張子から消える。
+    /// フォルダー行（1 本道をまとめた <c>src/Loomo.App/Views/Shell</c>）は最後の段（<c>Shell</c>）を残す。</summary>
+    public string NameTail => Name[^(IsDirectory ? DirectoryTailLength(Name) : TailLength(Name))..];
 
     /// <summary><see cref="NameTail"/> の前の部分（ここだけを「…」で縮める）。</summary>
-    public string NameHead => Name[..^TailLength(Name)];
+    public string NameHead => Name[..^(IsDirectory ? DirectoryTailLength(Name) : TailLength(Name))];
+
+    private static int DirectoryTailLength(string name)
+    {
+        var slash = name.LastIndexOf('/');
+        return slash < 0 ? name.Length : name.Length - slash - 1;
+    }
 
     /// <summary>
     /// 残す末尾の長さ。拡張子（最初の「.」から・<c>.xaml.cs</c> も 1 つ）と、その前の最後の語（大文字・区切り記号・数字の

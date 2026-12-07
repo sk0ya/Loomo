@@ -80,10 +80,11 @@ public sealed class DiffSideScene : IScene
             _vm!.JumpToNextChangeCommand.Execute(null);
             _vm.JumpToNextChangeCommand.Execute(null);
         })),
-        new SceneStep("group-by-folder", () => OnUi(() => _vm!.GroupFilesByFolder = true)),
+        // 一覧の既定はフォルダー別。切ると、ファイル名を頭にフォルダーを後ろへ淡く添える。
+        new SceneStep("flat-list", () => OnUi(() => _vm!.GroupFilesByFolder = false)),
         new SceneStep("detail-off", () => OnUi(() =>
         {
-            _vm!.GroupFilesByFolder = false;
+            _vm!.GroupFilesByFolder = true;
             _vm.ShowLineDetail = false;
         })),
         // §24.117：片側にしか中身が無いファイルは、ある側のエディタだけを全幅で出す。両側あるファイルへ戻ると左右に戻る。

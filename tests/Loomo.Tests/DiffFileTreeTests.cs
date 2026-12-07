@@ -28,6 +28,17 @@ public class DiffFileTreeTests
     }
 
     [Fact]
+    public void まとめたフォルダーは前を省いて最後の段を残す()
+    {
+        var roots = DiffFileTreeNode.Build(new[] { File("src/Loomo.App/Views/Shell/A.cs") }, groupByFolder: true);
+
+        var dir = roots[0];
+        Assert.Equal("src/Loomo.App/Views/Shell", dir.Name);
+        Assert.Equal("src/Loomo.App/Views/", dir.NameHead);
+        Assert.Equal("Shell", dir.NameTail);
+    }
+
+    [Fact]
     public void ファイル行は画面に並ぶ順で列挙される()
     {
         var roots = DiffFileTreeNode.Build(new[]

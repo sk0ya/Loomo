@@ -14,6 +14,7 @@ using sk0ya.Loomo.Core.Abstractions;
 using sk0ya.Loomo.Core.Diff;
 using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.Services;
+using sk0ya.Loomo.Services.Settings;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
@@ -31,6 +32,7 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
     /// 引くために持つ。<b>必須</b>——既定へ落ちるオーバーロードを置くと、既定値の写しが増えて
     /// プレビューと静かにズレる（LSP のテーブルで踏んだのと同じ轍）。</summary>
     private readonly LoomoSettings _settings;
+    private readonly SettingsStore? _settingsStore;
     /// <summary>比較基準（作業ツリー／ブランチ／分岐点）。サイドバー Git パネルと共有する Singleton
     /// なので、どちらのヘッダーで切り替えても一覧と差分本体の両方がその基準になる。</summary>
     public GitCompareBaseViewModel CompareBase { get; }
@@ -88,11 +90,18 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
     /// 横スクロールせずに読むためのもの（WinMerge の詳細ペイン）。既定で出す。</summary>
     [ObservableProperty] private bool _showLineDetail = true;
 
-    /// <summary>ファイル一覧をフォルダーの階層で分けるか。既定は分けない（ファイル名を頭に出し、フォルダーは後ろへ淡く）。</summary>
+    /// <summary>ファイル一覧をフォルダーの階層で分けるか（切ると、ファイル名を頭に出してフォルダーは後ろへ淡く）。
+    /// 正本は設定の <see cref="LoomoSettings.DiffGroupFilesByFolder"/>（既定は分ける）で、切り替えたら書き戻す。</summary>
     [ObservableProperty] private bool _groupFilesByFolder;
 
     partial void OnGroupFilesByFolderChanged(bool value)
     {
+        if (_settings.DiffGroupFilesByFolder != value)
+        {
+            _settings.DiffGroupFilesByFolder = value;
+            try { _settingsStore?.Save(_settings); }
+            catch { /* 永続化に失敗しても表示の切り替え自体は効かせる */ }
+        }
         if (Files.Count == 0) return;
         var selected = SelectedFile;
         ReplaceFileTree(DiffFileTreeNode.Build(Files.ToList(), value));
@@ -174,9 +183,12 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
     public DiffSessionViewModel(
         GitService git, IEditorService editor, IWorkspaceService workspace,
         DiffFileGateway files, DiffSessionQuery query, DiffSessionCommandHandler commands,
-        LoomoSettings settings, GitCompareBaseViewModel compareBase, DiffViewedStore? viewed = null)
+        LoomoSettings settings, GitCompareBaseViewModel compareBase, DiffViewedStore? viewed = null,
+        SettingsStore? settingsStore = null)
     {
         _viewed = viewed;
+        _settingsStore = settingsStore;
+        _groupFilesByFolder = settings.DiffGroupFilesByFolder;
         _git = git;
         _editor = editor;
         _workspace = workspace;

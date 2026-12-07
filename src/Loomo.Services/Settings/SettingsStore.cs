@@ -111,6 +111,9 @@ public sealed class SettingsStore
         /// <summary>Git ペインのコミット詳細の表示ON/OFF。null=旧設定（未指定）→ 既定（表示）を維持。</summary>
         public bool? GitCommitDetailVisible { get; set; }
 
+        /// <summary>Diff ペインの一覧をフォルダー別に出すか。null=旧設定（未指定）→ 既定（分ける）を維持。</summary>
+        public bool? DiffGroupFilesByFolder { get; set; }
+
         /// <summary>Git ペインのブランチ一覧列の表示ON/OFF。null=旧設定（未指定）→ 既定（表示）を維持。</summary>
         public bool? GitBranchColumnVisible { get; set; }
 
@@ -149,6 +152,7 @@ public sealed class SettingsStore
             TrailVisible = s.TrailVisible,
             TrailExpanded = s.TrailExpanded,
             GitCommitDetailVisible = s.GitCommitDetailVisible,
+            DiffGroupFilesByFolder = s.DiffGroupFilesByFolder,
             GitBranchColumnVisible = s.GitBranchColumnVisible,
             GitSessionMode = s.GitSessionMode,
             GitLogColumns = PersistedGitLogColumns.From(s.GitLogColumns),
@@ -178,6 +182,7 @@ public sealed class SettingsStore
             if (TrailVisible is { } trail) s.TrailVisible = trail; // 旧設定（null）は既定（表示）を維持
             if (TrailExpanded is { } trailExpanded) s.TrailExpanded = trailExpanded; // 同上（既定は閉じる）
             if (GitCommitDetailVisible is { } gitDetail) s.GitCommitDetailVisible = gitDetail; // 同上
+            if (DiffGroupFilesByFolder is { } diffByFolder) s.DiffGroupFilesByFolder = diffByFolder; // 同上
             if (GitBranchColumnVisible is { } gitBranches) s.GitBranchColumnVisible = gitBranches; // 同上
             if (GitSessionMode is { Length: > 0 } gitMode) s.GitSessionMode = gitMode;           // 同上
             GitLogColumns?.ApplyTo(s.GitLogColumns);                                              // 同上
