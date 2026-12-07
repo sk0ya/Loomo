@@ -40,9 +40,8 @@ internal sealed class ClaudeChangesFeature(
         var places = await ClaudeWorkScopeResolver.ResolveAllAsync(git, work);
         var counts = new Dictionary<string, ClaudeFileCounts>(StringComparer.OrdinalIgnoreCase);
         foreach (var scope in places.Repositories.Where(s => !s.Missing)) {
-            var repository = git.For(scope.RepositoryRoot);
-            repository.InvalidateReadCache();   // 基準ごとの答えを覚えているので、ターンをまたいだ古い数を使わない
-            var files = (await repository.GetCompareChangesAsync(scope.StartCommit)).Files;
+            // 範囲の変わったファイル（未追跡を含む）は場所を決めるときに読んである。
+            var files = scope.ChangedFiles;
             // この会話のファイルと、同じリポジトリのほかの変更（ほかのタブの Claude・人の手）を分けて数える。
             counts[scope.RepositoryRoot] = new ClaudeFileCounts(scope.CountSessionFiles(files.Select(f => (f.Path, f.OrigPath))), files.Count);
         }
@@ -158,21 +157,45 @@ internal sealed class ClaudeChangesFeature(
             var sessionId = Path.GetFileNameWithoutExtension(transcript);
             var writes = ClaudeProvenanceIndex.ReadSessionWrites(sessionId, transcript)
                 .Where(write => wanted.Contains(Path.GetFullPath(write.FilePath))).ToList();
-            if (writes.Count == 0)
-                return [];
-            // 最初に触った頼みごとごとにまとめて組む（ファイル履歴を読むのは頼みごとごとに 1 回）。
-            var diffs = writes.GroupBy(write => write.FilePath, StringComparer.OrdinalIgnoreCase)
-                .GroupBy(file => file.First().PromptLine)
-                .SelectMany(request => ClaudeRequestDiffBuilder.Build(request.SelectMany(file => file).ToList()))
-                .ToList();
-            return ClaudeRequestComparisons.Build(diffs, writes[0], path => path, $"session:{sessionId}:outside-git");
+            var built = new List<DiffComparison>();
+            if (writes.Count > 0) {
+                // 最初に触った頼みごとごとにまとめて組む（ファイル履歴を読むのは頼みごとごとに 1 回）。
+                var diffs = writes.GroupBy(write => write.FilePath, StringComparer.OrdinalIgnoreCase)
+                    .GroupBy(file => file.First().PromptLine)
+                    .SelectMany(request => ClaudeRequestDiffBuilder.Build(request.SelectMany(file => file).ToList()))
+                    .ToList();
+                built.AddRange(ClaudeRequestComparisons.Build(diffs, writes[0], path => path, $"session:{sessionId}:outside-git"));
+            }
+            // コマンド（sed -i・cat > 等）で書いたファイルは前の版が記録に無い：いまの中身だけを出す。
+            var covered = writes.Select(write => Path.GetFullPath(write.FilePath)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var file in files.Where(file => !covered.Contains(file)).Order(StringComparer.OrdinalIgnoreCase)) {
+                if (ReadTextOrNull(file) is not { } text)
+                    continue;
+                built.Add(new DiffComparison("コマンドで書く前（記録に無い）", "", "いま", text, file) {
+                    Label = file + "  ※コマンドで書いた",
+                });
+            }
+            return built;
         });
         if (comparisons.Count == 0) {
-            ToastService.Info("git の外に書いたファイルの前と後を、記録から組めませんでした");
+            ToastService.Info("git の外に書いたファイルを読めませんでした（消えたか、テキストではありません）");
             return 0;
         }
         diff.Show(new DiffOpenTarget.Request(comparisons, "git 管理外の書き込み") { ClaudeTabId = claudeTab }, takeFocus);
         return comparisons.Count;
+    }
+
+    /// <summary>テキストとして読めるファイルの中身。読めない・大きすぎる（2MB 超）・バイナリ（NUL を含む）なら null。</summary>
+    private static string? ReadTextOrNull(string path) {
+        try {
+            var info = new FileInfo(path);
+            if (!info.Exists || info.Length > 2 * 1024 * 1024)
+                return null;
+            var text = File.ReadAllText(path);
+            return text.Contains(' ') ? null : text;
+        } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+            return null;
+        }
     }
 
     /// <summary>パレット「Claude の変更を Diff で見る…」：前に出ているタブの会話で触った場所を並べる。</summary>

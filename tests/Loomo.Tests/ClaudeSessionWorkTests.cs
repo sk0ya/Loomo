@@ -343,6 +343,108 @@ public sealed class ClaudeSessionWorkTests : IDisposable
     }
 
     [Fact]
+    public async Task コマンドで書いたファイルも会話のファイル_ワークツリーとgitの外も拾い_通っただけの場所は足さない()
+    {
+        var repo = Repo("main");
+        Commit(repo, "edited.txt", "元");
+        Commit(repo, "gone.txt", "消すファイル");
+        Commit(repo, "moved.txt", "動かすファイル");
+        var worktree = Repo("wt");        // ワークツリーの代わり（場所として別のリポジトリ）
+        var readOnly = Repo("readonly");  // コマンドで読んだだけ
+        var outside = Path.Combine(_root, "scratch");
+        Directory.CreateDirectory(outside);
+        var old = DateTime.UtcNow.AddHours(-1);
+        var from = DateTimeOffset.UtcNow.AddSeconds(-5);
+
+        // この会話のコマンドが書いた：sed -i・cat > の新しいファイル・rm・mv・ワークツリーへ cd して書いた・git の外へ書いた。
+        File.WriteAllText(Path.Combine(repo, "edited.txt"), "sed で書いた");
+        File.WriteAllText(Path.Combine(repo, "made.txt"), "cat で作った");
+        File.Delete(Path.Combine(repo, "gone.txt"));
+        Git(repo, "mv", "moved.txt", "renamed.txt");
+        File.SetLastWriteTimeUtc(Path.Combine(repo, "renamed.txt"), old);   // mv は更新時刻を変えない
+        File.WriteAllText(Path.Combine(worktree, "a.txt"), "ワークツリーで書いた");
+        File.WriteAllText(Path.Combine(outside, "note.txt"), "外に書いた");
+        File.WriteAllText(Path.Combine(outside, "read.txt"), "読んだだけ");
+        File.SetLastWriteTimeUtc(Path.Combine(outside, "read.txt"), old);
+        File.WriteAllText(Path.Combine(readOnly, "a.txt"), "人が前に書いた");
+        File.SetLastWriteTimeUtc(Path.Combine(readOnly, "a.txt"), old);
+        // ほかのタブ・人：コマンドの間の外に書き換えた。
+        File.WriteAllText(Path.Combine(repo, "other.txt"), "人が書いた");
+        File.SetLastWriteTimeUtc(Path.Combine(repo, "other.txt"), old);
+        var to = DateTimeOffset.UtcNow.AddSeconds(1);
+        static string Stamp(DateTimeOffset at) => at.ToString("O");
+        static string Slash(string path) => path.Replace('\\', '/');
+
+        var lines = new[]
+        {
+            Prompt("直して", repo),
+            At(ToolUse("b1", "Bash", new { command = "sed -i 's/元/x/' edited.txt && cat > made.txt <<'EOF'\nx\nEOF\nrm gone.txt && git mv moved.txt renamed.txt" }), Stamp(from)),
+            At(ToolResult("b1", ""), Stamp(to)),
+            At(ToolUse("b2", "Bash", new { command = $"cd {Slash(worktree)}\necho x > a.txt" }), Stamp(from)),
+            At(ToolResult("b2", ""), Stamp(to)),
+            At(ToolUse("b3", "PowerShell", new { command = $"Set-Content -Path '{Path.Combine(outside, "note.txt")}' x; Get-Content '{Path.Combine(outside, "read.txt")}'" }), Stamp(from)),
+            At(ToolResult("b3", ""), Stamp(to)),
+            At(ToolUse("b4", "Bash", new { command = $"cat {Slash(Path.Combine(readOnly, "a.txt"))}" }), Stamp(from)),
+            At(ToolResult("b4", "人が前に書いた"), Stamp(to)),
+        };
+        var git = new GitService(new FakeWorkspaceService(repo));
+
+        var places = await ClaudeWorkScopeResolver.ResolveAllAsync(git, ClaudeSessionWorkReader.Parse(lines));
+
+        Assert.Equal([repo, worktree], places.Repositories.Select(s => s.RepositoryRoot));   // 読んだだけのリポジトリは場所にしない
+        var main = places.Repositories[0];
+        Assert.Equal(
+            new[] { "edited.txt", "made.txt", "gone.txt", "renamed.txt" }.Select(f => Path.Combine(repo, f)).Order(StringComparer.OrdinalIgnoreCase),
+            main.SessionFiles.Order(StringComparer.OrdinalIgnoreCase));
+        Assert.Contains(main.ChangedFiles, f => f.Path == "made.txt" && f.Status == '?');   // 未追跡も数える
+        Assert.Contains(main.ChangedFiles, f => f.Path == "other.txt");
+        Assert.Equal(4, main.CountSessionFiles(main.ChangedFiles.Select(f => (f.Path, f.OrigPath))));
+        Assert.Equal([Path.Combine(worktree, "a.txt")], places.Repositories[1].SessionFiles);
+        Assert.Equal([Path.Combine(outside, "note.txt")], places.OutsideGitFiles);
+    }
+
+    [Fact]
+    public void コマンドに名前の出たパスを場所から解く()
+    {
+        var paths = ClaudeSessionWorkReader.CommandPaths(
+            "f=src/a.cs; sed -i 's/x/y/' \"$f\" b.txt --output=out/c.json /c/Work/d.md 2>/dev/null; curl https://x.example/a.js; ls *.cs; echo hello",
+            @"C:\repo");
+        Assert.Contains(@"C:\repo\src\a.cs", paths);
+        Assert.Contains(@"C:\repo\b.txt", paths);
+        Assert.Contains(@"C:\repo\out\c.json", paths);
+        Assert.Contains(@"C:\Work\d.md", paths);
+        Assert.DoesNotContain(paths, p => p.Contains("example", StringComparison.Ordinal) || p.Contains('*') || p.EndsWith("hello", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void サブエージェントの記録の書き込みとコマンドも会話に足す()
+    {
+        var transcript = Path.Combine(_root, "session.jsonl");
+        File.WriteAllLines(transcript, [
+            Prompt("直して", @"C:\repo"),
+            ToolUse("t1", "Edit", new { file_path = @"C:\repo\a.cs" }),
+            ToolResult("t1", "ok"),
+        ]);
+        var subagents = Path.Combine(_root, "session", "subagents");
+        Directory.CreateDirectory(subagents);
+        File.WriteAllLines(Path.Combine(subagents, "agent-1.jsonl"), [
+            Prompt("ワークツリーで直して", @"C:\repo\.claude\worktrees\w"),
+            ToolUse("s1", "Write", new { file_path = "b.cs" }),
+            ToolResult("s1", "ok"),
+            At(ToolUse("s2", "Bash", new { command = "git commit -am x" }), "2026-12-05T07:00:00Z"),
+            At(ToolResult("s2", "[w 1a2b3c4] x"), "2026-12-05T07:00:01Z"),
+        ]);
+
+        var work = ClaudeSessionWorkReader.Read(transcript);
+
+        Assert.Equal([@"C:\repo\a.cs", @"C:\repo\.claude\worktrees\w\b.cs"], work.WrittenFiles);
+        var commit = Assert.Single(work.Commits);
+        Assert.Equal(@"C:\repo\.claude\worktrees\w", commit.Directory);
+        Assert.Single(work.ShellRuns);
+        Assert.Equal(@"C:\repo", work.Cwd);   // 居た場所は本体のもの
+    }
+
+    [Fact]
     public void 名前の一覧は_NUL区切りとコミットの間の改行を読む()
     {
         Assert.Equal(["a.txt", "dir/b c.txt", "日本語.txt"],

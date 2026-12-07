@@ -183,7 +183,7 @@ public sealed class ClaudeCodeHooksTests
     }
 
     [Fact]
-    public void 書いた時点の札_書く道具とコミットが成功した行だけを変更として見分ける()
+    public void 書いた時点の札_書く道具が成功した行とコマンドが終わった行を変更として見分ける()
     {
         var scanner = new ClaudeWorkLineScanner();
         static string Use(string id, string name, string input)
@@ -199,7 +199,7 @@ public sealed class ClaudeCodeHooksTests
         Assert.False(scanner.Feed(Result("w1", error: true)));   // 失敗した書き込みは変更ではない
 
         Assert.False(scanner.Feed(Use("b1", "Bash", """{"command":"ls -la"}""")));
-        Assert.False(scanner.Feed(Result("b1")));   // ただのコマンド
+        Assert.True(scanner.Feed(Result("b1")));   // コマンドは何を書いたか字面では分からないので、終わったら読み直す
         Assert.False(scanner.Feed(Use("b2", "Bash", """{"command":"git commit -q -m x"}""")));
         Assert.True(scanner.Feed(Result("b2")));   // コミットを作る git
 

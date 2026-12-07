@@ -28,11 +28,15 @@ public sealed record ClaudeWorkScope(string RepositoryRoot, string StartCommit, 
     public bool Unborn { get; init; }
 
     /// <summary>
-    /// この会話のファイル（絶対パス）：この場所に Claude が書いたファイル（編集・書き込みの道具）と、この会話が作ったコミットに入っているファイル。
-    /// 同じリポジトリでほかのタブの Claude・人の手・コマンドが変えたものと分けるための物差し（§15.4）。Bash で書き換えてまだコミットして
-    /// いないファイルは記録からは分からないので入らない。
+    /// この会話のファイル（絶対パス）：この場所に Claude が書いたファイル（編集・書き込みの道具）、この会話が作ったコミットに入っているファイル、
+    /// この会話のコマンド（Bash・PowerShell）が書いたファイル——コマンドを動かしていた間に更新された変更ファイルと、コマンドに名前が出て
+    /// 増えた・消えた・名前が変わったファイル。同じリポジトリでほかのタブの Claude・人の手が変えたものと分けるための物差し（§15.4）。
+    /// コマンドの間に人やほかのタブが同じリポジトリを書き換えたら、それもこちらに入る（間でしか分からない）。
     /// </summary>
     public IReadOnlyList<string> SessionFiles { get; init; } = [];
+
+    /// <summary>起点から作業中までに変わったファイル（未追跡を含む・リポジトリの根からの相対パス）。札の数に使う。</summary>
+    public IReadOnlyList<GitCommitFileChange> ChangedFiles { get; init; } = [];
 
     /// <summary>変わったファイルの一覧（リポジトリの根からの相対パス）のうち、この会話のファイルの数。名前を変えたものは元の名前でも当てる。</summary>
     public int CountSessionFiles(IEnumerable<(string Path, string? OrigPath)> changed)
@@ -113,6 +117,24 @@ public static class ClaudeWorkScopeResolver
         if (roots.Count == 0 && work.Cwd is { } cwd && await LocateAsync(cwd).ConfigureAwait(false) is { Root: { } home } at)
             Add(home, at.IsWorktree, false);
 
+        // コマンドで書いた場所（sed -i・cat >・スクリプト・ワークツリーへ cd して書いた等）：コマンドを動かした場所と名前の出たパスの
+        // リポジトリ。書く道具でもコミットでも触っていない場所は、コマンドが書いたファイルが見つかったときだけ足す。
+        var shell = new ShellEvidence(work.ShellRuns);
+        var shellOnly = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (root, isWorktree) in shell.Repositories())
+        {
+            if (!roots.Any(r => SamePath(r.Root, root)))
+            {
+                Add(root, isWorktree, false);
+                shellOnly.Add(root);
+            }
+        }
+        foreach (var file in shell.OutsideGitWrites())
+        {
+            if (!outside.Contains(file, StringComparer.OrdinalIgnoreCase))
+                outside.Add(file);
+        }
+
         var scopes = new List<ClaudeWorkScope>();
         foreach (var (root, isWorktree, gone) in roots)
         {
@@ -125,14 +147,22 @@ public static class ClaudeWorkScopeResolver
             var scope = await ResolveRepositoryAsync(git, root, isWorktree, commits).ConfigureAwait(false);
             if (!scope.Missing)
             {
+                var repository = git.For(root);
+                var changed = await ChangedFilesAsync(repository, scope.StartCommit).ConfigureAwait(false);
                 // 書いたファイルのうちこの場所のもの（入れ子のリポジトリ・ワークツリーに書いたものは、そちらの場所のもの）。
                 var written = work.WrittenFiles.Where(file => FindWorkingRoot(Path.GetDirectoryName(file) ?? file) is { } at && SamePath(at.Root, root));
-                var committed = await FilesOfCommitsAsync(git.For(root), root, scope.SessionCommits).ConfigureAwait(false);
+                var committed = await FilesOfCommitsAsync(repository, root, scope.SessionCommits).ConfigureAwait(false);
+                var byShell = shell.WrittenIn(root, changed).ToList();
+                if (shellOnly.Contains(root) && byShell.Count == 0)
+                    continue;   // コマンドで通っただけ（読んだ・ビルドした）の場所
                 scope = scope with
                 {
-                    SessionFiles = written.Concat(committed).Select(NormalizePath).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
+                    SessionFiles = written.Concat(committed).Concat(byShell).Select(NormalizePath).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
+                    ChangedFiles = changed,
                 };
             }
+            else if (shellOnly.Contains(root))
+                continue;
             scopes.Add(scope);
         }
         return new ClaudeWorkPlaces(scopes, outside);
@@ -302,6 +332,21 @@ public static class ClaudeWorkScopeResolver
             .ToList();
     }
 
+    /// <summary>起点から作業中までに変わったファイル：<c>git diff &lt;起点&gt;</c> の一覧に未追跡（無視するものは除く）を足したもの。
+    /// 未追跡は <see cref="GitCommitFileChange.Status"/> が <c>?</c>。Diff の Claude の変更の範囲（作業中を未追跡込みで固める）と同じ数になる。</summary>
+    private static async Task<IReadOnlyList<GitCommitFileChange>> ChangedFilesAsync(GitService repository, string start)
+    {
+        repository.InvalidateReadCache();   // 基準ごとの答えを覚えているので、ターンをまたいだ古い一覧を使わない
+        var files = (await repository.GetCompareChangesAsync(start).ConfigureAwait(false)).Files.ToList();
+        var untracked = await repository.RunAsync("ls-files", "--others", "--exclude-standard", "-z").ConfigureAwait(false);
+        if (untracked.Success)
+        {
+            var known = files.Select(f => f.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            files.AddRange(ParseNameList(untracked.Output).Where(known.Add).Select(path => new GitCommitFileChange('?', path, null)));
+        }
+        return files;
+    }
+
     /// <summary>コミットに入っているファイル（絶対パス）。git は 1 回。読めなければ空。</summary>
     private static async Task<IReadOnlyList<string>> FilesOfCommitsAsync(GitService repository, string root, IReadOnlyList<string> commits)
     {
@@ -321,6 +366,102 @@ public static class ClaudeWorkScopeResolver
     {
         try { return Path.GetFullPath(path).TrimEnd('\\', '/'); }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return path; }
+    }
+
+    /// <summary>
+    /// 会話のコマンドが書いたファイルを当てる手がかり（§15.4）：動かした間（前は 1 秒・後は 2 秒の余裕）と、コマンドに名前の出たパス。
+    /// <list type="bullet">
+    /// <item>在るファイル：動かした間に更新された。名前が出ていて、git の上で増えた・名前が変わった（<c>mv</c> は更新時刻を変えない）。</item>
+    /// <item>消えたファイル：名前が出ていた（<c>rm</c>・<c>git rm</c>）。</item>
+    /// </list>
+    /// </summary>
+    private sealed class ShellEvidence
+    {
+        private readonly IReadOnlyList<ClaudeShellRun> _runs;
+        private readonly List<(DateTime From, DateTime To)> _windows;
+        private readonly HashSet<string> _named;
+        private readonly Dictionary<string, (string Root, bool IsWorktree)?> _roots = new(StringComparer.OrdinalIgnoreCase);
+
+        public ShellEvidence(IReadOnlyList<ClaudeShellRun> runs)
+        {
+            _runs = runs;
+            _windows = runs.Select(Window).ToList();
+            _named = new HashSet<string>(runs.SelectMany(run => run.Paths).Select(NormalizePath), StringComparer.OrdinalIgnoreCase);
+        }
+
+        private static (DateTime From, DateTime To) Window(ClaudeShellRun run)
+            => (run.From.UtcDateTime.AddSeconds(-1), run.To.UtcDateTime.AddSeconds(2));
+
+        private static bool Within((DateTime From, DateTime To) window, DateTime at) => at >= window.From && at <= window.To;
+
+        /// <summary>フォルダーのリポジトリ（同じフォルダーは 1 回だけ探す）。</summary>
+        private (string Root, bool IsWorktree)? RootOf(string directory)
+        {
+            if (!_roots.TryGetValue(directory, out var found))
+                _roots[directory] = found = FindWorkingRoot(directory);
+            return found;
+        }
+
+        /// <summary>コマンドを動かした場所と、名前の出たパスのリポジトリ（初めに出た順）。</summary>
+        public IEnumerable<(string Root, bool IsWorktree)> Repositories()
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var run in _runs)
+            {
+                var places = run.Directory is { } directory ? run.Paths.Select(DirectoryOf).Prepend(directory) : run.Paths.Select(DirectoryOf);
+                foreach (var place in places)
+                {
+                    if (place is not null && RootOf(place) is { } at && seen.Add(at.Root))
+                        yield return at;
+                }
+            }
+        }
+
+        private static string? DirectoryOf(string path) => Path.GetDirectoryName(path);
+
+        /// <summary>git の外で、名前が出ていてそのコマンドの間に更新されたファイル。</summary>
+        public IEnumerable<string> OutsideGitWrites()
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (var i = 0; i < _runs.Count; i++)
+            {
+                foreach (var path in _runs[i].Paths)
+                {
+                    if (!seen.Add(path) || DirectoryOf(path) is not { } directory || !File.Exists(path) || RootOf(directory) is not null)
+                        continue;
+                    if (Within(_windows[i], File.GetLastWriteTimeUtc(path)))
+                        yield return path;
+                    else
+                        seen.Remove(path);   // 後のコマンドで書いたかもしれない
+                }
+            }
+        }
+
+        /// <summary>この場所の変わったファイルのうち、会話のコマンドが書いたもの（絶対パス）。</summary>
+        public IEnumerable<string> WrittenIn(string root, IReadOnlyList<GitCommitFileChange> changed)
+        {
+            if (_runs.Count == 0)
+                yield break;
+            foreach (var change in changed)
+            {
+                var path = NormalizePath(Path.Combine(root, change.Path));
+                var named = _named.Contains(path)
+                            || (change.OrigPath is { Length: > 0 } orig && _named.Contains(NormalizePath(Path.Combine(root, orig))));
+                bool mine;
+                try
+                {
+                    mine = File.Exists(path)
+                        ? (named && change.Status != 'M') || _windows.Any(window => Within(window, File.GetLastWriteTimeUtc(path)))
+                        : named;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+                {
+                    mine = false;
+                }
+                if (mine)
+                    yield return path;
+            }
+        }
     }
 
     private static bool SamePath(string left, string right)

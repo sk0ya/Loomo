@@ -13,8 +13,8 @@ public readonly record struct ClaudeFileCounts(int Session, int Total)
 
     /// <summary>「ほかの変更」の説明（札の数にマウスを載せたとき）。</summary>
     public const string OtherExplanation =
-        "ほかの変更：同じリポジトリにある、この会話が書いていない作業中の変更（ほかのタブの Claude・手での編集・コマンドで変わったファイル）。"
-        + "Claude が Bash で書き換えてまだコミットしていないファイルも、記録からは分からないのでここに入ります。";
+        "ほかの変更：同じリポジトリにある、この会話が書いていない作業中の変更（ほかのタブの Claude・手での編集）。"
+        + "この会話のコマンドを動かしていた間に変わったファイルは、この会話のファイルに入ります。";
 }
 
 /// <summary>札の 1 行（§15.4.1）：会話で触った場所の 1 つ（リポジトリ・ワークツリー）か、git の外に書いたファイルのまとまり。</summary>

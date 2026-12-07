@@ -23,7 +23,15 @@ public sealed record ClaudeSessionWork(IReadOnlyList<ClaudeCommitMade> Commits, 
 
     /// <summary>書いたファイル（成功した Edit・Write・MultiEdit・NotebookEdit。古い順・重複なし・絶対パス）。</summary>
     public IReadOnlyList<string> WrittenFiles { get; init; } = [];
+
+    /// <summary>動かしたコマンド（Bash・PowerShell。古い順）。<c>sed -i</c>・<c>cat &gt;</c>・スクリプトで書き換えたファイルは
+    /// 書く道具の記録に残らないので、動かした間と名前の出たパスから後で当てる（<see cref="ClaudeWorkScopeResolver"/>）。</summary>
+    public IReadOnlyList<ClaudeShellRun> ShellRuns { get; init; } = [];
 }
+
+/// <summary>会話で動かしたコマンド 1 つ：動かした場所（頭の <c>cd</c>・その時の cwd）、出してから結果が返るまでの間、
+/// コマンドに名前の出たパス（場所から解いた絶対パス。在るかどうかは見ていない）。</summary>
+public sealed record ClaudeShellRun(string? Directory, DateTimeOffset From, DateTimeOffset To, IReadOnlyList<string> Paths);
 
 /// <summary>会話で作ったコミット。<paramref name="Directory"/> は git を動かした場所（<c>-C</c>・<c>cd … &amp;&amp;</c>・その時の cwd）。</summary>
 public sealed record ClaudeCommitMade(string Hash, string? Directory)
@@ -57,13 +65,28 @@ public static class ClaudeSessionWorkReader
     private static readonly Regex GitDashC = new(
         @"\bgit\s+-C\s+(?:""(?<d>[^""]+)""|'(?<d>[^']+)'|(?<d>[^\s;&|]+))", RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
-    /// <summary>コマンドの頭の <c>cd &lt;dir&gt; &amp;&amp;</c>（<c>;</c>・pushd・Set-Location も）。</summary>
+    /// <summary>コマンドの頭の <c>cd &lt;dir&gt; &amp;&amp;</c>（<c>;</c>・改行・pushd・Set-Location も）。</summary>
     private static readonly Regex LeadingCd = new(
-        @"^\s*(?:cd|pushd|Set-Location)\s+(?:""(?<d>[^""]+)""|'(?<d>[^']+)'|(?<d>[^\s;&|]+))\s*(?:&&|;)",
+        @"^\s*(?:cd|pushd|Set-Location)\s+(?:""(?<d>[^""]+)""|'(?<d>[^']+)'|(?<d>[^\s;&|]+))[ \t]*(?:&&|;|\r?\n)",
         RegexOptions.CultureInvariant | RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-    /// <summary>記録を読む。読めなければ <see cref="ClaudeSessionWork.Empty"/>。UI スレッドから呼ばないこと（数 MB になり得る）。</summary>
+    /// <summary>記録を読む。サブエージェントの記録（<c>&lt;session&gt;/subagents/*.jsonl</c>）も読んで足す——サブエージェントが
+    /// 書いたファイル・作ったコミット・動かしたコマンドは本体の記録に残らない（ワークツリーで動かしたサブエージェントの作業も）。
+    /// 読めなければ <see cref="ClaudeSessionWork.Empty"/>。UI スレッドから呼ばないこと（数 MB になり得る）。</summary>
     public static ClaudeSessionWork Read(string transcriptPath)
+    {
+        var main = ReadOne(transcriptPath);
+        if (main is null)
+            return ClaudeSessionWork.Empty;
+        foreach (var subagent in SubagentTranscripts(transcriptPath))
+        {
+            if (ReadOne(subagent) is { } sub)
+                main = Merge(main, sub);
+        }
+        return main;
+    }
+
+    private static ClaudeSessionWork? ReadOne(string transcriptPath)
     {
         try
         {
@@ -73,9 +96,34 @@ public static class ClaudeSessionWorkReader
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            return ClaudeSessionWork.Empty;
+            return null;
         }
     }
+
+    /// <summary>その会話のサブエージェントの記録（古い順）。無ければ空。</summary>
+    internal static IReadOnlyList<string> SubagentTranscripts(string transcriptPath)
+    {
+        try
+        {
+            var folder = Path.Combine(Path.GetDirectoryName(transcriptPath) ?? "", Path.GetFileNameWithoutExtension(transcriptPath), "subagents");
+            return Directory.Exists(folder)
+                ? Directory.EnumerateFiles(folder, "*.jsonl").OrderBy(File.GetLastWriteTimeUtc).ToList()
+                : [];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>本体の記録にサブエージェントの分を足す。居た場所（cwd）と最後のターンかどうかは本体のもの。</summary>
+    internal static ClaudeSessionWork Merge(ClaudeSessionWork main, ClaudeSessionWork sub)
+        => main with
+        {
+            Commits = [.. main.Commits, .. sub.Commits.Where(c => c.Hash.Length == 0 || !main.Commits.Any(m => m.Hash == c.Hash))],
+            WrittenFiles = [.. main.WrittenFiles, .. sub.WrittenFiles.Where(f => !main.WrittenFiles.Contains(f, StringComparer.OrdinalIgnoreCase))],
+            ShellRuns = [.. main.ShellRuns, .. sub.ShellRuns],
+        };
 
     private static IEnumerable<string> ReadLines(StreamReader reader)
     {
@@ -86,12 +134,13 @@ public static class ClaudeSessionWorkReader
     /// <summary>コマンドを動かす道具。PowerShell の道具でも git を叩く。</summary>
     internal static readonly HashSet<string> ShellTools = new(StringComparer.Ordinal) { "Bash", "PowerShell" };
 
-    private sealed record ToolUse(string Name, bool IsGit, string? Directory, string? FilePath, DateTimeOffset? At);
+    private sealed record ToolUse(string Name, bool IsGit, string? Directory, string? FilePath, DateTimeOffset? At, string? Command);
 
     public static ClaudeSessionWork Parse(IEnumerable<string> lines)
     {
         var commits = new List<ClaudeCommitMade>();
         var written = new List<string>();
+        var runs = new List<ClaudeShellRun>();
         var tools = new Dictionary<string, ToolUse>(StringComparer.Ordinal);
         var changed = false;
         string? cwd = null;
@@ -124,8 +173,8 @@ public static class ClaudeSessionWorkReader
                             var command = ShellTools.Contains(name) ? Text(input, "command") : null;
                             var isGit = command is not null && CommittingGit.IsMatch(command);
                             var file = WritingTools.Contains(name) ? Text(input, "file_path") ?? Text(input, "notebook_path") : null;
-                            tools[id] = new ToolUse(name, isGit, isGit ? GitDirectory(command!, cwd) : null, Absolute(file, cwd),
-                                isGit ? Timestamp(root) : null);
+                            tools[id] = new ToolUse(name, isGit, command is not null ? CommandDirectory(command, cwd) : null, Absolute(file, cwd),
+                                command is not null ? Timestamp(root) : null, command);
                         }
                         break;
                     case "user":
@@ -148,6 +197,9 @@ public static class ClaudeSessionWorkReader
                                 if (tool.FilePath is { } path && !written.Contains(path, StringComparer.OrdinalIgnoreCase))
                                     written.Add(path);
                             }
+                            // 失敗したコマンドも途中までは書いているかもしれないので、成否を問わず覚える。
+                            if (tool.Command is { } shell && tool.At is { } ranFrom && Timestamp(root) is { } ranTo)
+                                runs.Add(new ClaudeShellRun(tool.Directory, ranFrom, ranTo, CommandPaths(shell, tool.Directory)));
                             if (!tool.IsGit)
                                 continue;
                             var found = false;
@@ -169,16 +221,53 @@ public static class ClaudeSessionWorkReader
                 }
             }
         }
-        return new ClaudeSessionWork(commits, changed, cwd) { WrittenFiles = written };
+        return new ClaudeSessionWork(commits, changed, cwd) { WrittenFiles = written, ShellRuns = runs };
     }
 
-    /// <summary>git を動かした場所：<c>-C</c> → 頭の <c>cd</c> → その時の cwd。相対なら cwd から。</summary>
-    private static string? GitDirectory(string command, string? cwd)
+    /// <summary>コマンドを動かした場所：<c>git -C</c> → 頭の <c>cd</c> → その時の cwd。相対なら cwd から。</summary>
+    private static string? CommandDirectory(string command, string? cwd)
     {
         var match = GitDashC.Match(command);
         if (!match.Success)
             match = LeadingCd.Match(command);
         return match.Success ? Absolute(match.Groups["d"].Value, cwd) : cwd;
+    }
+
+    /// <summary>コマンドの字句（引用符の中身・空白や演算子で区切った語）。</summary>
+    private static readonly Regex CommandToken = new(
+        @"'(?<t>[^'\r\n]*)'|""(?<t>[^""\r\n]*)""|(?<t>[^\s;&|<>()'""`]+)", RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+    /// <summary>1 つのコマンドから拾うパスの上限（長いスクリプトで膨らませない）。</summary>
+    private const int MaxPathsPerCommand = 200;
+
+    /// <summary>
+    /// コマンドに名前の出たパス（<paramref name="directory"/> から解いた絶対パス・重複なし）。書いたかどうかはここでは決めない
+    /// ——読んだだけのファイルも入る。当てるときに、動かした間に更新されたか・git の上で増えた／消えたかで確かめる。
+    /// <c>f=a.cs</c>・<c>--output=a.cs</c> は <c>=</c> の右、<c>$</c>・ワイルドカード・URL を含む語は拾わない。
+    /// </summary>
+    internal static IReadOnlyList<string> CommandPaths(string command, string? directory)
+    {
+        var paths = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (Match match in CommandToken.Matches(command))
+        {
+            var token = match.Groups["t"].Value.Trim();
+            if (token.IndexOf('=') is var eq and >= 0)
+                token = token[(eq + 1)..];
+            if (token.StartsWith('-') || token.Length < 2 || token.Length > 260
+                || token.IndexOfAny(['$', '*', '?', '{', '}', '%', '\t']) >= 0 || token.Contains("://", StringComparison.Ordinal)
+                || (token.IndexOfAny(['/', '\\']) < 0 && !token.Contains('.')))
+                continue;
+            if (token.StartsWith("~/", StringComparison.Ordinal))
+                token = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), token[2..]);
+            if (Absolute(token, directory) is { } path && !path.StartsWith(@"\\", StringComparison.Ordinal) && seen.Add(path))
+            {
+                paths.Add(path);
+                if (paths.Count >= MaxPathsPerCommand)
+                    break;
+            }
+        }
+        return paths;
     }
 
     /// <summary>記録のパスを Windows の絶対パスへ（Git Bash の <c>/c/x</c> も）。読めなければ null。</summary>
@@ -253,15 +342,16 @@ public static class ClaudeSessionWorkReader
 }
 
 /// <summary>
-/// 会話の記録に足された行を順に読み、Claude が<b>ファイルを変えた</b>（書く道具が成功した・コミットを作る git が成功した）行を見分ける
+/// 会話の記録に足された行を順に読み、Claude が<b>ファイルを変えたかもしれない</b>（書く道具・コマンドが終わった）行を見分ける
 /// （ターンの途中の札・§15.4）。道具の呼び出し（assistant の tool_use）を覚え、その結果（user の tool_result）が来た行で答える。
 /// 見分けは <see cref="ClaudeSessionWorkReader"/> と同じ。中身（どこを変えたか）は札を作るときに記録全体から読み直す。
 /// </summary>
 public sealed class ClaudeWorkLineScanner
 {
-    private readonly HashSet<string> _pending = new(StringComparer.Ordinal);
+    /// <summary>結果を待っている呼び出し（id → コマンドか）。</summary>
+    private readonly Dictionary<string, bool> _pending = new(StringComparer.Ordinal);
 
-    /// <summary>1 行読む。この行で、変更する道具の呼び出しが成功で終わったなら true。</summary>
+    /// <summary>1 行読む。この行で、書く道具かコマンドの呼び出しが終わったなら true。</summary>
     public bool Feed(string line)
     {
         if (line.Length == 0 || line[0] != '{')
@@ -286,12 +376,11 @@ public sealed class ClaudeWorkLineScanner
                             || ClaudeSessionWorkReader.Text(item, "id") is not { } id
                             || ClaudeSessionWorkReader.Text(item, "name") is not { } name)
                             continue;
-                        item.TryGetProperty("input", out var input);
-                        if (ClaudeSessionWorkReader.WritingTools.Contains(name)
-                            || (ClaudeSessionWorkReader.ShellTools.Contains(name)
-                                && ClaudeSessionWorkReader.Text(input, "command") is { } command
-                                && ClaudeSessionWorkReader.CommittingGit.IsMatch(command)))
-                            _pending.Add(id);
+                        // コマンドは何を書いたか字面では分からない（sed -i・cat >・スクリプト）ので、どれも終わったら読み直す。
+                        if (ClaudeSessionWorkReader.ShellTools.Contains(name))
+                            _pending[id] = true;
+                        else if (ClaudeSessionWorkReader.WritingTools.Contains(name))
+                            _pending[id] = false;
                     }
                     break;
                 case "user":
@@ -299,10 +388,11 @@ public sealed class ClaudeWorkLineScanner
                     {
                         if (ClaudeSessionWorkReader.Text(item, "type") != "tool_result"
                             || ClaudeSessionWorkReader.Text(item, "tool_use_id") is not { } id
-                            || !_pending.Remove(id))
+                            || !_pending.Remove(id, out var isShell))
                             continue;
+                        // 失敗したコマンドも途中までは書いているかもしれない。失敗した書く道具は何も書いていない。
                         var failed = item.TryGetProperty("is_error", out var error) && error.ValueKind == JsonValueKind.True;
-                        changed |= !failed;
+                        changed |= isShell || !failed;
                     }
                     break;
             }
