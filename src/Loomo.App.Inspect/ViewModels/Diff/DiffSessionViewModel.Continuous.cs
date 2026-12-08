@@ -58,6 +58,26 @@ public sealed partial class DiffSessionViewModel
         set { if (value) SetLayout(sideBySide: false, continuous: true, fullFile: false); }
     }
 
+    /// <summary>表示形式の 4 択の番号（0=左右・1=統合・2=全文・3=通し。並びは帯の選択肢と同じ）。
+    /// 範囲外は捨てる（選択が外れたときに -1 が書かれても形式を変えない）。</summary>
+    public int LayoutIndex
+    {
+        get => IsLayoutContinuous ? 3 : IsLayoutFullFile ? 2 : IsLayoutUnified ? 1 : 0;
+        set
+        {
+            switch (value)
+            {
+                case 0: IsLayoutSide = true; break;
+                case 1: IsLayoutUnified = true; break;
+                case 2: IsLayoutFullFile = true; break;
+                case 3: IsLayoutContinuous = true; break;
+            }
+        }
+    }
+
+    /// <summary>帯に 1 つだけ出す、いまの表示形式の名前（マウスを乗せると 4 つが出る）。</summary>
+    public string LayoutLabel => LayoutIndex switch { 1 => "統合", 2 => "全文", 3 => "通し", _ => "左右" };
+
     /// <summary>複数の値を切り替えている途中か。途中の組み合わせを通知・読込しないための印。</summary>
     private bool _switchingLayout;
 
@@ -115,6 +135,8 @@ public sealed partial class DiffSessionViewModel
         OnPropertyChanged(nameof(IsLayoutUnified));
         OnPropertyChanged(nameof(IsLayoutFullFile));
         OnPropertyChanged(nameof(IsLayoutContinuous));
+        OnPropertyChanged(nameof(LayoutIndex));
+        OnPropertyChanged(nameof(LayoutLabel));
     }
 
     /// <summary>ファイルの見出しの行。どのファイルか・増減の行数。</summary>

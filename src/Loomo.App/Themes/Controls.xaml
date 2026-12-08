@@ -1941,6 +1941,12 @@
                             <Setter TargetName="icon" Property="Visibility" Value="Collapsed" />
                             <Setter TargetName="text" Property="Margin" Value="0" />
                         </Trigger>
+                        <!-- アイコンだけのトグル（Diff 一覧の「フォルダー別」など）。文字の前の隙間を残さず、文字が無いぶんアイコンを大きく描く。 -->
+                        <Trigger Property="Content" Value="{x:Null}">
+                            <Setter TargetName="text" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="icon" Property="Width" Value="16" />
+                            <Setter TargetName="icon" Property="Height" Value="16" />
+                        </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="b" Property="Background" Value="{DynamicResource Border}" />
                             <Setter Property="Foreground" Value="{DynamicResource Fg}" />
@@ -1950,6 +1956,14 @@
                             <Setter Property="Foreground" Value="{DynamicResource Fg}" />
                             <Setter TargetName="icon" Property="Stroke" Value="{DynamicResource Accent}" />
                         </Trigger>
+                        <!-- アイコンだけのトグルは、入でも矢印やフォルダーを色で塗らない（地の色だけで入を示す）。 -->
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsChecked" Value="True" />
+                                <Condition Property="Content" Value="{x:Null}" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="icon" Property="Stroke" Value="{DynamicResource Fg}" />
+                        </MultiTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -2045,6 +2059,7 @@
     <!-- 戻る（←）。札の × で外したコミットへ戻る口。 -->
     <StreamGeometry x:Key="DiffIcon.Back">M6,3 L2.5,7 L6,11 M2.5,7 H11.5</StreamGeometry>
     <!-- 空白（␣）。「空白無視」のトグル用。 -->
+    <StreamGeometry x:Key="DiffIcon.Folder">M1.5,2.5 H5.5 L7,4 H12.5 V11.5 H1.5 Z</StreamGeometry>
     <StreamGeometry x:Key="DiffIcon.Whitespace">M2,7.5 V10.5 H12 V7.5</StreamGeometry>
 
 </ResourceDictionary>

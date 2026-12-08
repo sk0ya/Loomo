@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -62,7 +62,8 @@ public sealed class DiffStandaloneToolbarTests
             Assert.Contains("OpenInEditorCommand", commands);
             Assert.Contains("OpenCommitInGitCommand", StripCommands(view));   // コミット範囲の札はコミット帯の段（§15.4）
 
-            // 表示形式（左右/統合・テキスト/描画）の切替もヘッダー側にしか無かった
+            // 表示形式（左右/統合/全文/通し）の切替もヘッダー側にしか無かった。帯にはいまの形式 1 つを出し、
+            // 4 つはマウスを乗せると出る選び口（Popup）の中にある。
             var toggles = Descendants(bar).OfType<RadioButton>()
                 .Select(r => BindingOperations.GetBinding(r, ToggleButton.IsCheckedProperty)?.Path.Path)
                 .ToList();
@@ -70,6 +71,8 @@ public sealed class DiffStandaloneToolbarTests
             Assert.Contains("IsLayoutFullFile", toggles);     // 統合の全文
             Assert.Contains("IsLayoutContinuous", toggles);   // 通しで読む（§24.50）
             Assert.Contains("IsMarkdownRender", toggles);
+            Assert.Contains(Descendants(bar).OfType<Button>(),
+                b => BindingOperations.GetBinding(b, ContentControl.ContentProperty)?.Path.Path == "LayoutLabel");
 
             // 空白無視は入／切の単独トグル（RadioButton だと一度入れたら押しても切れない）。
             var ignoreWhitespace = Descendants(bar).OfType<ToggleButton>()
@@ -126,7 +129,7 @@ public sealed class DiffStandaloneToolbarTests
 
             var left = Descendants(bar).OfType<StackPanel>()
                 .First(p => p.ReadLocalValue(DockPanel.DockProperty) is Dock.Left && p.Parent is DockPanel);
-            var firstButton = left.Children.OfType<ButtonBase>().First();
+            var firstButton = Descendants(left).OfType<ButtonBase>().First();
             Assert.Equal("JumpToPrevChangeCommand",
                 BindingOperations.GetBinding(firstButton, ButtonBase.CommandProperty)?.Path.Path);
         });

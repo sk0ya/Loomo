@@ -48,6 +48,51 @@
             <Setter Property="FontSize" Value="{DynamicResource Fs11}" />
         </Style>
 
+        <!-- 差分の帯の「前の変更／次の変更」。読む手の起点なので、表示の切り替え（静かなゴーストボタン）と
+             見分けが付くよう、アクセント色で塗った 1 本の札に 2 つをまとめる（間は帯の地の色の細い切れ目）。
+             文字は出さない（キーはツールチップ）。角は Tag で左右の端だけ丸める。 -->
+        <Style x:Key="DiffChangeNavButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
+            <Setter Property="Background" Value="{DynamicResource Accent}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Panel}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="MinWidth" Value="28" />
+            <Setter Property="MinHeight" Value="24" />
+            <Setter Property="Padding" Value="7,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="b" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
+                                Padding="{TemplateBinding Padding}">
+                            <Path x:Name="icon" Width="13" Height="13" Stretch="Uniform"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center"
+                                  StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                  Data="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"
+                                  Stroke="{TemplateBinding Foreground}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="{DynamicResource AccentHover}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="{DynamicResource AccentHover}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="b" Property="Opacity" Value="0.8" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="b" Property="Opacity" Value="0.4" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- 一覧の行末に出す「この比較を閉じる」。ストックした比較の行にだけ現れる（幅は予約しない）。 -->
         <Style x:Key="DiffCloseButton" TargetType="Button" BasedOn="{StaticResource FlatButton}">
             <Setter Property="Padding" Value="4,0" />
@@ -519,8 +564,10 @@
                 <!-- 一覧をフォルダーの階層で分ける・分けない（既定は分ける・切り替えは設定に残る。切るとファイル名を頭に出し、フォルダーは後ろへ淡く）。
                      見出しの行に置くと狭い列で「ファイル 1/3」が押し潰されるので、絞り込み欄の右に置く。 -->
                 <DockPanel DockPanel.Dock="Top" Margin="6,0,4,4">
-                    <ToggleButton DockPanel.Dock="Right" Style="{StaticResource PaneHeaderGhostToggle}" Content="フォルダー別"
-                                  Margin="4,0,0,0"
+                    <!-- 文字だと絞り込み欄の幅を食うので、フォルダーのアイコンだけで出す（入のときはアクセント色）。 -->
+                    <ToggleButton DockPanel.Dock="Right" Style="{StaticResource PaneHeaderGhostToggle}"
+                                  Tag="{StaticResource DiffIcon.Folder}" Margin="4,0,0,0"
+                                  AutomationProperties.Name="フォルダー別"
                                   ToolTip="一覧をフォルダーの階層で分けて出す（切ると、ファイル名を先に並べてフォルダーは名前の後ろに出す）"
                                   IsChecked="{Binding GroupFilesByFolder}" />
                     <Grid>
@@ -812,38 +859,81 @@
                         <!-- 何を見せるか（Git／比較・比較基準）はここでは選ばない。差分を開いた側（Git パネル・
                              コミット一覧・「Diff へ送る」）で中身は確定しているので、ここに並ぶのは読み方だけ。
                              変更ブロック間のジャンプは読む手の起点なので左端に置く。キーはツールチップで知らせる。
-                             矢印（∧∨）だけでは「何の前後か」（スクロール？ファイル？）が分からなかったので、文字で書く。 -->
-                        <Button Style="{StaticResource PaneHeaderGhostButton}" Tag="{StaticResource DiffIcon.Prev}"
-                                Content="前の変更"
-                                ToolTip="前の変更へ（Shift+F8／Alt+↑。先頭を越えたら前のファイルへ）"
-                                Command="{Binding JumpToPrevChangeCommand}" />
-                        <Button Style="{StaticResource PaneHeaderGhostButton}" Tag="{StaticResource DiffIcon.Next}"
-                                Content="次の変更"
-                                ToolTip="次の変更へ（F8／Alt+↓。末尾を越えたら次のファイルへ）"
-                                Command="{Binding JumpToNextChangeCommand}" />
+                             ほかの帯の操作と見分けられるよう、アクセント色で塗った 1 本の札にまとめる（Content は矢印の形）。 -->
+                        <StackPanel Orientation="Horizontal" Margin="0,0,6,0">
+                            <Button Style="{StaticResource DiffChangeNavButton}" Content="{StaticResource DiffIcon.Prev}"
+                                    Tag="4,0,0,4"
+                                    AutomationProperties.Name="前の変更へ"
+                                    ToolTip="前の変更へ（Shift+F8／Alt+↑。先頭を越えたら前のファイルへ）"
+                                    Command="{Binding JumpToPrevChangeCommand}" />
+                            <Button Style="{StaticResource DiffChangeNavButton}" Content="{StaticResource DiffIcon.Next}"
+                                    Tag="0,4,4,0" BorderThickness="1,0,0,0"
+                                    AutomationProperties.Name="次の変更へ"
+                                    ToolTip="次の変更へ（F8／Alt+↓。末尾を越えたら次のファイルへ）"
+                                    Command="{Binding JumpToNextChangeCommand}" />
+                        </StackPanel>
+                        <!-- いま何番目の変更にいるか（飛んだ先は本文側で枠を引く）。上下ボタンと一組で読むので、そのすぐ右に置く。
+                             まだ飛んでいなければ出さない（後ろは表示形式の 1 語なので、出入りでずれても困らない）。 -->
+                        <TextBlock Text="{Binding ChangePositionLabel}" VerticalAlignment="Center" Margin="0,0,6,0"
+                                   FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource FgDim}"
+                                   ToolTip="いま見ている変更ブロック / このファイルの変更ブロックの数（何番目のファイルかは一覧の見出し）"
+                                   Visibility="{Binding ChangePositionLabel, Converter={StaticResource NonEmptyToVis}}" />
                         <Border Style="{StaticResource PaneHeaderSeparator}" />
-                        <!-- 差分の表示形式（左右並び / 統合）。既定の左右を先頭に置く。
-                             Markdown をレンダリング表示している間は出さない——押しても画面は変わらず、
+                        <!-- 差分の表示形式（左右／統合／全文／通し）。いまの形式を 1 つだけ出し、マウスを乗せると 4 つが真下に出る
+                             （4 つ並べると帯の幅を食い、どれが選ばれているかも読み取りにくかった）。キーボードでは押すと出て、
+                             矢印で動き Space／Enter で選ぶ・Esc で閉じる（開け閉めは DiffSessionView.LayoutPicker.cs）。
+                             Markdown をレンダリング表示している間は出さない——選んでも画面は変わらず、
                              差分の読み直しだけが走る（押せるのに何も起きない・§24.7）。 -->
-                        <Border Style="{StaticResource SegmentGroup}"
-                                Visibility="{Binding CanChooseTextLayout, Converter={StaticResource BoolToVis}}">
-                            <StackPanel Orientation="Horizontal">
-                                <RadioButton Style="{StaticResource SourceToggle}" Content="左右"
-                                             ToolTip="削除を左・追加を右に並べて表示（side by side）"
-                                             IsChecked="{Binding IsLayoutSide}" />
-                                <RadioButton Style="{StaticResource SourceToggle}" Content="統合"
-                                             ToolTip="差分を1列で表示（unified）"
-                                             IsChecked="{Binding IsLayoutUnified}" />
-                                <!-- 統合を折りたたまず、ファイルの最初から最後まで 1 列で（左右の全文表示の 1 列版）。 -->
-                                <RadioButton Style="{StaticResource SourceToggle}" Content="全文"
-                                             ToolTip="選んだファイルの差分を、変更の周りだけでなく最初から最後まで 1 列で表示"
-                                             IsChecked="{Binding IsLayoutFullFile}" />
-                                <!-- 一覧の全ファイルを見出しを挟んで 1 本に（§24.50）。一覧で選ぶとそのファイルの見出しへ移る。 -->
-                                <RadioButton Style="{StaticResource SourceToggle}" Content="通し"
-                                             ToolTip="一覧の全ファイルの差分を 1 本に並べて、切り替えずに上から読む（一覧で選ぶとそのファイルへ移る）"
-                                             IsChecked="{Binding IsLayoutContinuous}" />
-                            </StackPanel>
-                        </Border>
+                        <Grid x:Name="LayoutPicker" Margin="0,0,8,0" VerticalAlignment="Center"
+                              MouseEnter="LayoutPicker_MouseEnter" MouseLeave="LayoutPicker_MouseLeave"
+                              Visibility="{Binding CanChooseTextLayout, Converter={StaticResource BoolToVis}}">
+                            <Button x:Name="LayoutPickerButton" Style="{StaticResource PaneHeaderGhostButton}"
+                                    Content="{Binding LayoutLabel}" Margin="0"
+                                    AutomationProperties.Name="差分の表示形式"
+                                    Click="LayoutPickerButton_Click" />
+                            <Popup x:Name="LayoutPickerPopup" PlacementTarget="{Binding ElementName=LayoutPickerButton}"
+                                   Placement="Bottom" AllowsTransparency="True" StaysOpen="True"
+                                   PreviewKeyDown="LayoutPickerPopup_PreviewKeyDown">
+                                <Border x:Name="LayoutPickerList" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Border}"
+                                        BorderThickness="1" CornerRadius="4" Padding="3"
+                                        MouseEnter="LayoutPicker_MouseEnter" MouseLeave="LayoutPicker_MouseLeave"
+                                        IsKeyboardFocusWithinChanged="LayoutPickerList_IsKeyboardFocusWithinChanged">
+                                    <StackPanel x:Name="LayoutPickerItems" KeyboardNavigation.DirectionalNavigation="Cycle">
+                                        <StackPanel.Resources>
+                                            <Style TargetType="RadioButton" BasedOn="{StaticResource SourceToggle}">
+                                                <Setter Property="MinHeight" Value="24" />
+                                                <Setter Property="GroupName" Value="DiffLayout" />
+                                                <!-- 矢印で動いたとき、いまどれにいるかが見えるように（SourceToggle には焦点の印が無い）。 -->
+                                                <Setter Property="FocusVisualStyle">
+                                                    <Setter.Value>
+                                                        <Style TargetType="Control">
+                                                            <Setter Property="Template">
+                                                                <Setter.Value>
+                                                                    <ControlTemplate>
+                                                                        <Rectangle Stroke="{DynamicResource Accent}" StrokeThickness="1" RadiusX="3" RadiusY="3" />
+                                                                    </ControlTemplate>
+                                                                </Setter.Value>
+                                                            </Setter>
+                                                        </Style>
+                                                    </Setter.Value>
+                                                </Setter>
+                                                <EventSetter Event="Click" Handler="LayoutPickerItem_Click" />
+                                            </Style>
+                                        </StackPanel.Resources>
+                                        <RadioButton Content="左右" ToolTip="削除を左・追加を右に並べて表示（side by side）"
+                                                     IsChecked="{Binding IsLayoutSide}" />
+                                        <RadioButton Content="統合" ToolTip="差分を1列で表示（unified）"
+                                                     IsChecked="{Binding IsLayoutUnified}" />
+                                        <!-- 統合を折りたたまず、ファイルの最初から最後まで 1 列で（左右の全文表示の 1 列版）。 -->
+                                        <RadioButton Content="全文" ToolTip="選んだファイルの差分を、変更の周りだけでなく最初から最後まで 1 列で表示"
+                                                     IsChecked="{Binding IsLayoutFullFile}" />
+                                        <!-- 一覧の全ファイルを見出しを挟んで 1 本に（§24.50）。一覧で選ぶとそのファイルの見出しへ移る。 -->
+                                        <RadioButton Content="通し" ToolTip="一覧の全ファイルの差分を 1 本に並べて、切り替えずに上から読む（一覧で選ぶとそのファイルへ移る）"
+                                                     IsChecked="{Binding IsLayoutContinuous}" />
+                                    </StackPanel>
+                                </Border>
+                            </Popup>
+                        </Grid>
                         <!-- 空白の違いを無視して比べる（git diff -w）。字下げ・整形だけの変更を消して本当の変更を読む。
                              行番号は実ファイルのままなので、ステージ・破棄・行へ飛ぶはそのまま使える。 -->
                         <ToggleButton Style="{StaticResource PaneHeaderGhostToggle}" Content="空白無視"
@@ -869,13 +959,6 @@
                                              IsChecked="{Binding IsMarkdownRender}" />
                             </StackPanel>
                         </Border>
-                        <!-- いま何番目の変更にいるか（前の変更／次の変更で飛んだ先は本文側で枠を引く）。まだ飛んでいなければ出さない。
-                             出たり消えたりするので左グループの末尾に置く——ボタンの直後だと、そのたびに後ろの左右／統合がズレる。
-                             ボタンから離れているので、数字だけでなく「変更」と頭に付けて何の番号かを書く。 -->
-                        <TextBlock Text="{Binding ChangePositionLabel, StringFormat=変更 {0}}" VerticalAlignment="Center" Margin="2,0,2,0"
-                                   FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource FgDim}"
-                                   ToolTip="いま見ている変更ブロック / このファイルの変更ブロックの数（何番目のファイルかは一覧の見出し）"
-                                   Visibility="{Binding ChangePositionLabel, Converter={StaticResource NonEmptyToVis}}" />
                     </StackPanel>
                 </DockPanel>
             </Border>

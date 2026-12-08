@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
@@ -151,5 +151,28 @@ public class DiffLayoutChoiceTests
         sut.IsLayoutUnified = false;
 
         Assert.True(sut.IsLayoutContinuous);
+    }
+
+    [Fact]
+    public void 番号と名前で4つの形式を読み書きできる()
+    {
+        var sut = CreateSut();
+        Assert.Equal(0, sut.LayoutIndex);   // 既定は左右
+        Assert.Equal("左右", sut.LayoutLabel);
+
+        sut.LayoutIndex = 3;
+        Assert.True(sut.IsLayoutContinuous);
+        Assert.Equal("通し", sut.LayoutLabel);
+        Assert.Equal(3, sut.LayoutIndex);
+
+        sut.LayoutIndex = 2;
+        Assert.True(sut.IsLayoutFullFile);
+
+        sut.LayoutIndex = 1;
+        Assert.True(sut.IsLayoutUnified);
+
+        sut.LayoutIndex = -1;               // 選択が外れた（項目の作り直し等）では形式を変えない
+        Assert.True(sut.IsLayoutUnified);
+        Assert.Equal(1, sut.LayoutIndex);
     }
 }
