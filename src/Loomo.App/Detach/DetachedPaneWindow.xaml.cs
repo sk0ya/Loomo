@@ -191,6 +191,7 @@ public partial class DetachedPaneWindow : Window, IDetachedPaneWindow
         base.OnSourceInitialized(e);
         if (PresentationSource.FromVisual(this) is HwndSource source)
             source.AddHook(WndProc);
+        MaximizedWorkArea.Attach(this);   // 最大化でタスクバーの上まで覆わない
         ApplyFrameColor();
         ApplyStartupPlacement();
     }

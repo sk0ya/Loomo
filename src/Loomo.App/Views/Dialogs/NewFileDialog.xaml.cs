@@ -15,6 +15,7 @@ public partial class NewFileDialog : Window
     private NewFileDialog(NewFileDialogViewModel vm)
     {
         InitializeComponent();
+        SourceInitialized += (_, _) => MaximizedWorkArea.Attach(this);   // 最大化（Win+↑ など）でタスクバーの上まで覆わない
         _vm = vm;
         DataContext = vm;
         if (vm.IsCompact)

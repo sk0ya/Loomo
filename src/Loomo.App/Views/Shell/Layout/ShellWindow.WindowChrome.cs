@@ -39,10 +39,10 @@ public partial class ShellWindow {
         base.OnSourceInitialized(e);
         var source = (HwndSource)PresentationSource.FromVisual(this)!;
         source.AddHook(WndProc);
+        MaximizedWorkArea.Attach(this);   // 最大化はタスクバーを除いた作業領域へ（全モニターへの最大化は自前の SetWindowPos）
         ApplyStartupPlacement(source.Handle);
         UpdateSpanButtonVisibility();
     }
-    private const int WM_GETMINMAXINFO = 0x0024;
     private const int WM_SYSCOMMAND = 0x0112;
     private const int WM_DISPLAYCHANGE = 0x007E;
     private const int SC_SIZE = 0xF000;
@@ -56,22 +56,6 @@ public partial class ShellWindow {
             if (SupportPane.TryHorizontalScrollEditorSupportWebView(delta) || HorizontalWheelScroll.Handle(wParam)) {
                 handled = true;
                 return new IntPtr(1);
-            }
-        } else if (msg == WM_GETMINMAXINFO) {
-            var monitor = MonitorFromWindow(hwnd, MonitorDefaultToNearest);
-            if (monitor != IntPtr.Zero) {
-                var monitorInfo = new MonitorInfo { cbSize = Marshal.SizeOf<MonitorInfo>() };
-                if (GetMonitorInfo(monitor, ref monitorInfo)) {
-                    var work = monitorInfo.rcWork;
-                    var mon = monitorInfo.rcMonitor;
-                    var mmi = Marshal.PtrToStructure<MinMaxInfo>(lParam);
-                    mmi.ptMaxPosition.X = work.Left - mon.Left;
-                    mmi.ptMaxPosition.Y = work.Top - mon.Top;
-                    mmi.ptMaxSize.X = work.Right - work.Left;
-                    mmi.ptMaxSize.Y = work.Bottom - work.Top;
-                    Marshal.StructureToPtr(mmi, lParam, true);
-                    handled = true;
-                }
             }
         } else if (msg == WM_SYSCOMMAND) {
             var command = (int)(wParam.ToInt64() & 0xFFF0);

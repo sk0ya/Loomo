@@ -17,6 +17,7 @@ public partial class SettingsWindow : Window
     public SettingsWindow(FrameworkElement content, string title)
     {
         InitializeComponent();
+        SourceInitialized += (_, _) => MaximizedWorkArea.Attach(this);   // 最大化（Win+↑ など）でタスクバーの上まで覆わない
         Body.Content = content;
         Title = $"{title} — Loomo";
         StateChanged += (_, _) => UpdateMaxRestoreGlyph();

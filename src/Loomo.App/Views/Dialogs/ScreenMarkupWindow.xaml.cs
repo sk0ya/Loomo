@@ -38,6 +38,7 @@ public partial class ScreenMarkupWindow : Window
     public ScreenMarkupWindow(BitmapSource screen, Func<byte[], Task<string?>> send)
     {
         InitializeComponent();
+        SourceInitialized += (_, _) => MaximizedWorkArea.Attach(this);   // 最大化（Win+↑ など）でタスクバーの上まで覆わない
         _screen = screen;
         _send = send;
         ScreenImage.Source = screen;
