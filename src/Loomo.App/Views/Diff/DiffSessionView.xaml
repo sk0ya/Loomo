@@ -1051,7 +1051,7 @@
 
                     <!-- 行の詳細（WinMerge の詳細ペイン）：キャレットの行を旧・新の2段に折り返して出す。左右のエディタは
                          折り返さないので、長い行の違いはここで読む。変わった範囲の空白は「·」「→」で見せる。 -->
-                    <Border x:Name="LineDetailPanel" Grid.Row="1" Grid.ColumnSpan="4"
+                    <Border x:Name="LineDetailPanel" Grid.Row="2" Grid.ColumnSpan="4"
                             Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0"
                             Visibility="{Binding ShowLineDetail, Converter={StaticResource BoolToVis}}"
                             AutomationProperties.Name="行の詳細">
@@ -1082,7 +1082,9 @@
                         </ScrollViewer>
                     </Border>
 
-                    <editor:VimStatusBar x:Name="SideStatusBar" Grid.Row="2" Grid.ColumnSpan="4" />
+                    <!-- ステータスバーまでがエディタ領域。行の詳細はその下（Row 2）に出す：本文とステータスバーの間に挟むと、
+                         エディタの一部に見えてどこまでが本文か分かりにくかった。 -->
+                    <editor:VimStatusBar x:Name="SideStatusBar" Grid.Row="1" Grid.ColumnSpan="4" />
                 </Grid>
 
                 <!-- Markdown 差分のレンダリング表示（設計書 §24.10）。対象が .md/.markdown で
