@@ -564,12 +564,23 @@
                 <!-- 一覧をフォルダーの階層で分ける・分けない（既定は分ける・切り替えは設定に残る。切るとファイル名を頭に出し、フォルダーは後ろへ淡く）。
                      見出しの行に置くと狭い列で「ファイル 1/3」が押し潰されるので、絞り込み欄の右に置く。 -->
                 <DockPanel DockPanel.Dock="Top" Margin="6,0,4,4">
-                    <!-- 文字だと絞り込み欄の幅を食うので、フォルダーのアイコンだけで出す（入のときはアクセント色）。 -->
-                    <ToggleButton DockPanel.Dock="Right" Style="{StaticResource PaneHeaderGhostToggle}"
-                                  Tag="{StaticResource DiffIcon.Folder}" Margin="4,0,0,0"
+                    <!-- 文字だと絞り込み欄の幅を食うので、フォルダーのアイコンだけで出す。分けていないときは斜線の入った
+                         フォルダーにして、地の色だけでなく形でも「いまはフォルダーで分けていない」と分かるようにする。 -->
+                    <ToggleButton DockPanel.Dock="Right" Margin="4,0,0,0"
                                   AutomationProperties.Name="フォルダー別"
                                   ToolTip="一覧をフォルダーの階層で分けて出す（切ると、ファイル名を先に並べてフォルダーは名前の後ろに出す）"
-                                  IsChecked="{Binding GroupFilesByFolder}" />
+                                  IsChecked="{Binding GroupFilesByFolder}">
+                        <ToggleButton.Style>
+                            <Style TargetType="ToggleButton" BasedOn="{StaticResource PaneHeaderGhostToggle}">
+                                <Setter Property="Tag" Value="{StaticResource DiffIcon.Folder}" />
+                                <Style.Triggers>
+                                    <Trigger Property="IsChecked" Value="False">
+                                        <Setter Property="Tag" Value="{StaticResource DiffIcon.FolderOff}" />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ToggleButton.Style>
+                    </ToggleButton>
                     <Grid>
                         <TextBox x:Name="ChangeFilterBox" Text="{Binding ChangeFilter, UpdateSourceTrigger=PropertyChanged}"
                                  FontSize="{DynamicResource Fs12}" Padding="4,1,20,1"
