@@ -75,7 +75,13 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
         _commitRange = range;
         _pendingRange = null;
         _rangeFailure = null;
+        _liveRange = null;
     }
+
+    /// <summary>いま見ているコミット範囲の元になった、端が作業中の状態の 2 点比較（Claude の変更の範囲など）。範囲の端は
+    /// 開いたときの作業ツリーを固めた tree なので、そのままではあとの書き込みが一覧に入らない。リポジトリが変わったら
+    /// これで固め直して追いかける（§24.118）。</summary>
+    private DiffOpenTarget.PointsRange? _liveRange;
 
     /// <summary>差分の出どころ（Git／アドホック比較）。ヘッダーのラジオボタンで切り替わる。</summary>
     [ObservableProperty] private DiffSource _source = DiffSource.Git;
@@ -361,6 +367,10 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
         var wanted = Files.Select(f => f.RepositoryRoot).OfType<string>()
             .Where(root => !ReferenceEquals(_git.ForItem(Files.First(f => f.RepositoryRoot == root)), _git))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // 作業中まで追いかける範囲のリポジトリ（Claude の変更のワークツリーなど・選んでいるリポジトリでなければ）。
+        if (_liveRange is not null && _rangeRepository is { } rangeRoot
+            && !string.Equals(rangeRoot, DiffRepositoryRouting.SelectedRepository(_git), StringComparison.OrdinalIgnoreCase))
+            wanted.Add(rangeRoot);
         foreach (var root in _liveOthers.Keys.Where(k => !wanted.Contains(k)).ToList())
         {
             _liveOthers[root].Dispose();
@@ -369,6 +379,9 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
         foreach (var root in wanted.Where(r => !_liveOthers.ContainsKey(r)))
             _liveOthers[root] = _git.For(root).TrackLiveChanges();
     }
+
+    /// <summary>リポジトリが変わったときの読み直し（帯を出さない・作業中まで見る範囲は固め直す）。テストから直に呼ぶ入口。</summary>
+    internal Task RefreshAfterRepositoryChangeAsync() => RefreshAsync(quiet: true);
 
     private void DispatchRefresh(bool quiet = false)
     {
@@ -1058,6 +1071,9 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
         {
             // 作業ツリー（git status）以外は大きなリポジトリで長引き得るので、帯と「中止」を出せるようにする。
             using var busy = !quiet && (HasGitTarget || !CompareBase.IsWorkingTree) ? BeginBusy() : null;
+            // 端が作業中の範囲：リポジトリが変わったら作業ツリーを固め直す（固めている途中にまた変わったら、新しく固め直す）。
+            if (quiet && _liveRange is { } live && _commitRange is not null)
+                _pendingRange = live with { };
             if (_pendingRange is { } pending && !await ResolvePendingRangeAsync(pending, refreshGeneration))
                 return;
             if (_rangeFailure is { } failure)
@@ -1175,6 +1191,11 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
         else
         {
             SetCommitRange((range.FromRef, range.ToRef!));
+            if (pending.To.Kind == GitCompareEndpointKind.Worktree || pending.From.Kind == GitCompareEndpointKind.Worktree)
+            {
+                _liveRange = pending;
+                TrackOtherRepositories();   // 選んでいるリポジトリの外（ワークツリー）の書き込みも拾えるように見張る
+            }
         }
         OnPropertyChanged(nameof(CanOpenCommitInGit));
         UpdateCanDiscard();

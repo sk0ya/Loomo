@@ -284,6 +284,32 @@ public sealed class DiffCommitPickerTests : IDisposable
         Assert.Contains("no-such-ref", vm.EmptyMessage);
     });
 
+    [Fact]
+    public void 作業中まで見る範囲は_あとから書いたファイルも追いかけて一覧に入れる() => RunSta(() =>
+    {
+        var vm = CreateViewModel();
+        var show = vm.ShowAsync(new DiffOpenTarget.CommitScope(_repo, _start, null, "Claude の変更"));
+        PumpUntil(() => show.IsCompleted && vm.Files.Count == 4);
+        var e = vm.Files.Single(f => f.DisplayPath == "e.txt");
+
+        // 開いたあとで書き足した・新しく作った → リポジトリが変わった知らせで読み直す。
+        File.WriteAllText(Path.Combine(_repo, "e.txt"), "まだコミットしていない\n書き足した\n");
+        File.WriteAllText(Path.Combine(_repo, "f.txt"), "あとから作った");
+        var refresh = vm.RefreshAfterRepositoryChangeAsync();
+        Assert.False(vm.IsBusy);   // 裏の読み直しでは帯を出さない
+        PumpUntil(() => refresh.IsCompleted);
+
+        Assert.Equal(["b.txt", "c.txt", "d.txt", "e.txt", "f.txt"], Names(vm));
+        Assert.True(vm.IsWholeScopeShown);
+        Assert.NotEqual(e.Stats, vm.Files.Single(f => f.DisplayPath == "e.txt").Stats);   // 書き足した行も数える
+
+        // もう一度書いても追いかける（固め直すのは 1 回きりではない）。
+        File.WriteAllText(Path.Combine(_repo, "g.txt"), "さらに作った");
+        refresh = vm.RefreshAfterRepositoryChangeAsync();
+        PumpUntil(() => refresh.IsCompleted);
+        Assert.Equal(6, vm.Files.Count);
+    });
+
     private DiffSessionViewModel CreateViewModel()
     {
         var workspace = new FakeWorkspaceService(_repo);
