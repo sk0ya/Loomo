@@ -38,13 +38,17 @@ public sealed partial class ClaudeChangesPlace : ObservableObject
 /// 触った場所が 1 つなら「Claude が N ファイルを変更しました・コミット M（場所）… 差分」の 1 行、2 つ以上（別のリポジトリ・ワークツリー・
 /// git の外）なら場所ごとの行を並べ、行ごとに差分を見られる（Diff は 1 つの場所ずつ・§15.4.1）。
 /// 札はタブごとに 1 枚（読み直すたびに置き換わる）で、前に出ているタブの札だけを見せる。
-/// 閉じるで消える（次の頼みごとでは消さない——中身は会話全体なので古くならない）。1 つだけの札は差分を見ても消える。フォーカスは取らない。UI スレッド専用。
+/// 閉じるで隠れる（次の頼みごとでは消さない——中身は会話全体なので古くならない）。1 つだけの札は差分を見ても隠れる。
+/// 隠した札はペインヘッダーの「変更」（<see cref="ToggleCommand"/>）で出し直せる。札が消えるのはタブを閉じたときと、見せるものが無くなったときだけ。
+/// フォーカスは取らない。UI スレッド専用。
 /// </summary>
 public sealed partial class ClaudeChangesNoticeViewModel : ObservableObject
 {
     private sealed record Notice(string Message, string? MessageToolTip, IReadOnlyList<ClaudeChangesPlace> Places);
 
     private readonly Dictionary<Guid, Notice> _byTab = new();
+    /// <summary>札はあるが隠しているタブ（閉じた・1 つだけの札で差分を見た）。</summary>
+    private readonly HashSet<Guid> _hidden = new();
     private Guid? _activeTab;
 
     [ObservableProperty] private bool _isVisible;
@@ -52,6 +56,8 @@ public sealed partial class ClaudeChangesNoticeViewModel : ObservableObject
     /// <summary>1 行の札の説明（ほかの変更があるときだけ。無ければ null で、ツールチップを出さない）。</summary>
     [ObservableProperty] private string? _messageToolTip;
     [ObservableProperty] private bool _isSingle;
+    /// <summary>前に出ているタブに札がある（出ていても隠していても）。ペインヘッダーの「変更」を出す。</summary>
+    [ObservableProperty] private bool _hasNotice;
 
     /// <summary>場所ごとの行（2 つ以上のとき）。</summary>
     public ObservableCollection<ClaudeChangesPlace> Places { get; } = new();
@@ -88,6 +94,7 @@ public sealed partial class ClaudeChangesNoticeViewModel : ObservableObject
             }
         }
         _byTab[tab] = new Notice(message, toolTip, rows);
+        _hidden.Remove(tab);   // 新しい札は出す
         Refresh();
     }
 
@@ -152,9 +159,10 @@ public sealed partial class ClaudeChangesNoticeViewModel : ObservableObject
     private static bool IsSinglePlace(IReadOnlyList<ClaudeChangesPlace> rows)
         => rows is [{ Scope: not null, CanShow: true }];
 
-    /// <summary>そのタブの札を消す（次の頼みごとを送った・タブを閉じた）。</summary>
+    /// <summary>そのタブの札を消す（タブを閉じた・見せるものが無くなった）。出し直しもできなくなる。</summary>
     public void Dismiss(Guid tab)
     {
+        _hidden.Remove(tab);
         if (_byTab.Remove(tab))
             Refresh();
     }
@@ -173,7 +181,7 @@ public sealed partial class ClaudeChangesNoticeViewModel : ObservableObject
         if (_activeTab is not { } tab || !_byTab.TryGetValue(tab, out var notice) || !IsSinglePlace(notice.Places))
             return;
         var place = notice.Places[0];
-        _byTab.Remove(tab);
+        _hidden.Add(tab);
         Refresh();
         ShowRequested?.Invoke(place, notice.Places);
     }
@@ -188,16 +196,30 @@ public sealed partial class ClaudeChangesNoticeViewModel : ObservableObject
         ShowRequested?.Invoke(place, notice.Places);
     }
 
+    /// <summary>×：札を隠す（ペインヘッダーの「変更」で出し直せる）。</summary>
     [RelayCommand]
     private void Close()
     {
-        if (_activeTab is { } tab)
-            Dismiss(tab);
+        if (_activeTab is { } tab && _byTab.ContainsKey(tab) && _hidden.Add(tab))
+            Refresh();
+    }
+
+    /// <summary>ペインヘッダーの「変更」：札を出す／隠す。</summary>
+    [RelayCommand]
+    private void Toggle()
+    {
+        if (_activeTab is not { } tab || !_byTab.ContainsKey(tab))
+            return;
+        if (!_hidden.Remove(tab))
+            _hidden.Add(tab);
+        Refresh();
     }
 
     private void Refresh()
     {
-        var notice = _activeTab is { } tab && _byTab.TryGetValue(tab, out var found) ? found : null;
+        var all = _activeTab is { } tab && _byTab.TryGetValue(tab, out var found) ? found : null;
+        HasNotice = all is not null;
+        var notice = all is not null && !_hidden.Contains(_activeTab!.Value) ? all : null;
         Message = notice?.Message ?? "";
         MessageToolTip = notice?.MessageToolTip;
         IsSingle = notice is not null && IsSinglePlace(notice.Places);

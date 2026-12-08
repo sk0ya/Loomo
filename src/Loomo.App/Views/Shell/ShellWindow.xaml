@@ -1051,6 +1051,28 @@
                                 <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource ClaudeUsageDetailTemplate}" />
                             </Border>
                         </Popup>
+                        <!-- Claude の変更の札（§15.4）を出す／隠す。閉じた・差分を見て隠れた札をここから出し直す。
+                             前に出ているタブに札があるときだけ。札が出ている間はアクセント色の文字で示す -->
+                        <Button DockPanel.Dock="Right" DataContext="{Binding ClaudeChanges}"
+                                Style="{StaticResource CaptionButton}" Width="Auto" Height="24" Margin="0,0,4,0"
+                                FontSize="{DynamicResource Fs11}" AutomationProperties.Name="Claude の変更"
+                                ToolTip="この会話で Claude が変えたものの知らせ（差分を開く札）を出す／隠す"
+                                Visibility="{Binding HasNotice, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}"
+                                Command="{Binding ToggleCommand}">
+                            <!-- CaptionButton のテンプレートは Padding を見ないので、余白は文字の側に付ける。
+                                 札が出ている間はアクセント色の文字（押すと隠れる）。隠れている間はボタンの色（薄い文字・ホバーで濃く） -->
+                            <TextBlock Text="Claude の変更" Margin="8,0">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource ContentText}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsVisible}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Button>
                         <!-- 見ているタブの見出し（シェルが付けるタイトル）。帯を外した代わりに、何を映しているかをここで言う。
                              見出しは「見ているタブ」そのものとして扱う：ホバーで × ／中クリックで閉じる／右クリックで閉じる操作 -->
                         <Grid Background="Transparent" Tag="{Binding Tabs.ActiveTerminalTab}"

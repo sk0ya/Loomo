@@ -84,4 +84,45 @@ public sealed class ClaudeChangesNoticeTests
 
         Assert.Equal(["2 ファイル・ほか 3", "1 ファイル"], rows.Select(r => r.Detail));
     }
+
+    [Fact]
+    public void 閉じた札と差分を見て隠れた札は_ヘッダーの変更で出し直せる()
+    {
+        var vm = new ClaudeChangesNoticeViewModel();
+        var tab = Guid.NewGuid();
+        vm.ShowFor(tab);
+        Assert.False(vm.HasNotice);   // 札が無いタブでは「変更」を出さない
+        var scope = new ClaudeWorkScope(@"C:\repo", "abc", "repo", false, 0);
+        vm.Post(tab, new ClaudeWorkPlaces([scope], []), new Dictionary<string, ClaudeFileCounts> { [@"C:\repo"] = new(2, 2) });
+        Assert.True(vm.IsVisible);
+        Assert.True(vm.HasNotice);
+
+        vm.CloseCommand.Execute(null);
+        Assert.False(vm.IsVisible);
+        Assert.True(vm.HasNotice);
+        vm.ToggleCommand.Execute(null);
+        Assert.True(vm.IsVisible);
+        Assert.Equal("Claude が 2 ファイルを変更しました（repo）", vm.Message);
+
+        vm.ShowChangesCommand.Execute(null);   // 1 つだけの札は差分を見ると隠れる
+        Assert.False(vm.IsVisible);
+        vm.ToggleCommand.Execute(null);
+        Assert.True(vm.IsVisible);
+        vm.ToggleCommand.Execute(null);        // 出ている札は隠す
+        Assert.False(vm.IsVisible);
+
+        // 新しいターンの札は隠していても出る。
+        vm.Post(tab, new ClaudeWorkPlaces([scope], []), new Dictionary<string, ClaudeFileCounts> { [@"C:\repo"] = new(3, 3) });
+        Assert.True(vm.IsVisible);
+
+        // ほかのタブへ移れば、そのタブに札が無いので出さない。
+        vm.ShowFor(Guid.NewGuid());
+        Assert.False(vm.HasNotice);
+        vm.ShowFor(tab);
+
+        // タブを閉じたら出し直せない。
+        vm.Dismiss(tab);
+        Assert.False(vm.HasNotice);
+        Assert.False(vm.IsVisible);
+    }
 }
