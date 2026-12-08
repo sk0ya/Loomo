@@ -217,7 +217,9 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
             if (e.PropertyName == nameof(DiffConflictViewModel.IsConflictMode))
                 NotifyMarkdownRenderState();
         };
-        _onRepositoryChanged = (_, _) => DispatchRefresh();
+        // リポジトリが変わった（Claude や人が書いた・git を動かした）ときの読み直しは人が頼んだものではないので、
+        // 「比較の準備中…」の帯は出さず、組み上がるまで今の一覧を出したままにする。
+        _onRepositoryChanged = (_, _) => DispatchRefresh(quiet: true);
         _git.RepositoryChanged += _onRepositoryChanged;
         _onCompareProgress = (_, message) => UiDispatch.Post(() => _busyStep = message);
         _git.CompareProgress += _onCompareProgress;
@@ -368,10 +370,10 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
             _liveOthers[root] = _git.For(root).TrackLiveChanges();
     }
 
-    private void DispatchRefresh()
+    private void DispatchRefresh(bool quiet = false)
     {
         if (!_loaded) return;
-        UiDispatch.Post(() => _ = RefreshAsync());
+        UiDispatch.Post(() => _ = RefreshAsync(quiet: quiet));
     }
 
     partial void OnSourceChanged(DiffSource value)
@@ -447,6 +449,30 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
         }
         CarryViewedStates(viewedStates, leaves);
         FileTree = tree;
+    }
+
+    /// <summary>同じ並びの一覧の項目を差し替える（ツリーの行はそのまま・行が持つ項目だけ替える）。選んでいた項目も新しいものへ。</summary>
+    private void ReplaceFilesInPlace(IReadOnlyList<DiffFileItem> items)
+    {
+        var selectedIndex = SelectedFile is { } selected ? Files.IndexOf(selected) : -1;
+        for (var i = 0; i < items.Count; i++)
+        {
+            var old = Files[i];
+            var item = items[i];
+            if (_fileNodes.Remove(old, out var node))
+            {
+                node.ReplaceFile(item);
+                _fileNodes[item] = node;
+            }
+            Files[i] = item;
+        }
+        if (selectedIndex >= 0)
+        {
+            // 選んでいたファイルの中身も変わったので本文を読み直す（読んでいた位置は動かさない）。ツリーの行は同じなので選択はそのまま。
+            _reselectingSameFile = true;
+            try { SelectedFile = items[selectedIndex]; }
+            finally { _reselectingSameFile = false; }
+        }
     }
 
     /// <summary>選択の正本（<see cref="SelectedFile"/>）をツリーの行へ映す。畳まれたフォルダの中なら開いて見せる。</summary>
@@ -1013,7 +1039,8 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
 
     /// <param name="force">一覧の中身が同じでも組み直す。アドホック比較の作り直しのように、
     /// 見出しが同じまま本文だけ変わり得るときに使う。</param>
-    private async Task RefreshAsync(bool force = false)
+    /// <param name="quiet">裏での読み直し（リポジトリが変わった）：長引いても帯を出さない。</param>
+    private async Task RefreshAsync(bool force = false, bool quiet = false)
     {
         _loaded = true;
         var refreshGeneration = Interlocked.Increment(ref _refreshGeneration);
@@ -1030,7 +1057,7 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
         else
         {
             // 作業ツリー（git status）以外は大きなリポジトリで長引き得るので、帯と「中止」を出せるようにする。
-            using var busy = HasGitTarget || !CompareBase.IsWorkingTree ? BeginBusy() : null;
+            using var busy = !quiet && (HasGitTarget || !CompareBase.IsWorkingTree) ? BeginBusy() : null;
             if (_pendingRange is { } pending && !await ResolvePendingRangeAsync(pending, refreshGeneration))
                 return;
             if (_rangeFailure is { } failure)
@@ -1079,6 +1106,18 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
             return;
         }
         _pendingCompareSelect = null;
+
+        // 並ぶファイルが同じで、増減の行数・印だけが変わった（Claude や人が書き足している最中）：ツリーを作り直さず行の中身だけ
+        // 差し替える。作り直すと一覧が丸ごと出直してチカチカし、スクロールも戻る。
+        if (!force && DiffSessionQuery.SamePaths(items, Files))
+        {
+            ReplaceFilesInPlace(items);
+            EmptyMessage = Files.Count > 0 ? "" : emptyMessage;
+            UpdateViewedSummary();
+            OnPropertyChanged(nameof(FileListHeader));
+            _ = RecheckViewedAsync();
+            return;
+        }
 
         ReplaceFileTree(tree);
         TrackOtherRepositories();

@@ -77,7 +77,16 @@ public sealed class DiffFileTreeNode : ObservableObject
     }
     public DiffFileTreeNode? Parent { get; private set; }
     /// <summary>ファイル行ならその項目。フォルダ行は null。</summary>
-    public DiffFileItem? File { get; }
+    public DiffFileItem? File { get; private set; }
+
+    /// <summary>同じファイルの新しい項目に差し替える（読み直しで増減の行数・印だけが変わったとき。行は作り直さない）。</summary>
+    internal void ReplaceFile(DiffFileItem file)
+    {
+        if (File is null || ReferenceEquals(File, file)) return;
+        File = file;
+        OnPropertyChanged(nameof(File));
+        OnPropertyChanged(nameof(ToolTipText));
+    }
     public bool IsDirectory => File is null;
     public ObservableCollection<DiffFileTreeNode> Children { get; } = new();
 

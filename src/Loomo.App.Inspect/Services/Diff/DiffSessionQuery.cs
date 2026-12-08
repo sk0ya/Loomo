@@ -71,6 +71,19 @@ public sealed class DiffSessionQuery
         return fullPath;
     }
 
+    /// <summary>並ぶファイル（パス・見出し・比較かどうか・基準）が同じ順で同じか。中身（増減の行数・印・ステージ）は見ない
+    /// ——同じなら一覧の行は作り直さずに項目だけ差し替えられる。</summary>
+    public static bool SamePaths(IReadOnlyList<DiffFileItem> left, IReadOnlyList<DiffFileItem> right)
+    {
+        if (left.Count != right.Count || left.Count == 0) return false;
+        return left.Zip(right).All(pair =>
+            pair.First.Comparison is null && pair.Second.Comparison is null
+            && string.Equals(pair.First.FullPath, pair.Second.FullPath, StringComparison.OrdinalIgnoreCase)
+            && pair.First.DisplayPath == pair.Second.DisplayPath
+            && pair.First.IsCompare == pair.Second.IsCompare
+            && Equals(pair.First.CompareBaseFile, pair.Second.CompareBaseFile));
+    }
+
     public static bool SameFiles(IReadOnlyList<DiffFileItem> left, IReadOnlyList<DiffFileItem> right)
     {
         if (left.Count != right.Count) return false;
