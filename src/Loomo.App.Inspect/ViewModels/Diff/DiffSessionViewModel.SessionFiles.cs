@@ -10,28 +10,15 @@ namespace sk0ya.Loomo.App.ViewModels;
 /// <summary>
 /// DiffSessionViewModel の「この会話のファイル／すべて」のパート（§15.4）。ターミナルの札から Claude の変更を開くと、範囲は
 /// リポジトリの作業中の状態まるごとなので、同じリポジトリでほかのタブの Claude や人の手が変えたファイルも入る。札が渡す
-/// 「この会話のファイル」（<see cref="DiffOpenTarget.CommitScope.SessionFiles"/>）があるときだけ一覧の上に切り替えを出し、
-/// まずこの会話のファイルだけを並べる。「すべて」で今までどおり全体。
+/// 「この会話のファイル」（<see cref="DiffOpenTarget.CommitScope.SessionFiles"/>）があるときだけ一覧の上にチェックを 1 つ出し、
+/// まずこの会話のファイルだけを並べる。外すと今までどおり全体。
+/// <para>2026-12-09 まではトグル 2 つ（「この会話のファイル 0」「すべて 5」）の選び口だったが、何を選んでいるのか・どちらが
+/// いまの状態なのかが分からず、0 件のまま空の本文を眺めることになった。「絞るかどうか」の 1 つのチェックにした。</para>
 /// </summary>
 public sealed partial class DiffSessionViewModel
 {
     /// <summary>一覧をこの会話のファイルだけにするか（切り替えがあるときだけ効く）。</summary>
     [ObservableProperty] private bool _onlySessionFiles = true;
-
-    /// <summary>「すべて」側（切り替えのもう片方。true を書いたときだけ移る——ラジオの組と同じ扱い）。選んでいるほうを押し直して
-    /// false が来たら、印を戻す（ToggleButton は自分で外れてしまう）。</summary>
-    public bool IsAllScopeFiles
-    {
-        get => !OnlySessionFiles;
-        set { if (value) OnlySessionFiles = false; else OnPropertyChanged(nameof(IsAllScopeFiles)); }
-    }
-
-    /// <summary>「この会話のファイル」側。</summary>
-    public bool IsSessionFilesOnly
-    {
-        get => OnlySessionFiles;
-        set { if (value) OnlySessionFiles = true; else OnPropertyChanged(nameof(IsSessionFilesOnly)); }
-    }
 
     /// <summary>切り替えを出すか：札から Claude の変更を開いて、範囲を見ているあいだ。</summary>
     public bool HasSessionFileFilter => Source == DiffSource.Git && _scope?.SessionFiles is not null;
@@ -39,8 +26,8 @@ public sealed partial class DiffSessionViewModel
     private int _sessionFileCount;
     private int _scopeFileCount;
 
-    public string SessionFilesLabel => $"この会話のファイル {_sessionFileCount}";
-    public string AllScopeFilesLabel => $"すべて {_scopeFileCount}";
+    /// <summary>チェックの文字：何に絞るかと、絞った数／全体の数。</summary>
+    public string SessionFilterLabel => $"この会話のファイルだけ（{_sessionFileCount} / {_scopeFileCount}）";
 
     private bool _settingOnlySessionFilesQuietly;
 
@@ -54,8 +41,6 @@ public sealed partial class DiffSessionViewModel
 
     partial void OnOnlySessionFilesChanged(bool value)
     {
-        OnPropertyChanged(nameof(IsAllScopeFiles));
-        OnPropertyChanged(nameof(IsSessionFilesOnly));
         if (!_settingOnlySessionFilesQuietly && HasSessionFileFilter)
             _ = RefreshAsync(force: true);
     }
@@ -63,8 +48,7 @@ public sealed partial class DiffSessionViewModel
     private void NotifySessionFileFilter()
     {
         OnPropertyChanged(nameof(HasSessionFileFilter));
-        OnPropertyChanged(nameof(SessionFilesLabel));
-        OnPropertyChanged(nameof(AllScopeFilesLabel));
+        OnPropertyChanged(nameof(SessionFilterLabel));
     }
 
     /// <summary>読んだ一覧を数え分け、「この会話のファイル」を選んでいれば絞る。切り替えが無ければそのまま。</summary>
@@ -83,7 +67,7 @@ public sealed partial class DiffSessionViewModel
         {
             Items = kept,
             EmptyMessage = kept.Count == 0 && others > 0
-                ? $"この会話のファイルに変更はありません（ほかの変更 {others}）。「すべて」で見られます。"
+                ? $"この会話のファイルに変更はありません（ほかの変更 {others}）。チェック「この会話のファイルだけ」を外すと見られます。"
                 : result.EmptyMessage,
         };
     }

@@ -89,16 +89,16 @@ public sealed class DiffCommitPickerScene : IScene
         new SceneStep("change-origin", () => OnUi(() => _vm!.JumpToFirstChange())),
         new SceneStep("earlier", () => OnUi(() => _vm!.ShowEarlierCommitsCommand.Execute(null))),
         new SceneStep("whole", () => OnUi(() => _vm!.ShowWholeScopeCommand.Execute(null))),
-        // 札から開いた形（§15.4）：この会話のファイルだけ → すべて → この会話のファイルが無いコミットを選んだ空。
+        // 札から開いた形（§15.4）：この会話のファイルだけ → チェックを外す → この会話のファイルが無いコミットを選んだ空。
         new SceneStep("session-files", () => OnUi(() => _ = _vm!.ShowAsync(_here! with
         {
             Places = _places!,
             SessionFiles = [Path.Combine(_repo, "src", "Detach", "DetachedWindowManagerService.cs"), Path.Combine(_repo, "src", "Parser.cs")],
         }))),
-        new SceneStep("session-all", () => OnUi(() => _vm!.IsAllScopeFiles = true)),
+        new SceneStep("session-all", () => OnUi(() => _vm!.OnlySessionFiles = false)),
         new SceneStep("session-empty", () => OnUi(() =>
         {
-            _vm!.IsSessionFilesOnly = true;
+            _vm!.OnlySessionFiles = true;
             _vm.CommitRows.First(r => r.Subject == "テストを足す").IsSelected = true;
         })),
         new SceneStep("no-commits", () => OnUi(() =>

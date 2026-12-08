@@ -233,7 +233,7 @@ public sealed class DiffCommitPickerTests : IDisposable
     });
 
     [Fact]
-    public void 札から開くとまずこの会話のファイルだけ_すべてで同じリポジトリのほかの変更も並ぶ() => RunSta(() =>
+    public void 札から開くとまずこの会話のファイルだけ_チェックを外すと同じリポジトリのほかの変更も並ぶ() => RunSta(() =>
     {
         var vm = CreateViewModel();
         // この会話が書いたのは c.txt と e.txt。b・d はほかのタブの Claude や人のコミット。
@@ -244,25 +244,19 @@ public sealed class DiffCommitPickerTests : IDisposable
         PumpUntil(() => show.IsCompleted && vm.Files.Count == 2);
 
         Assert.True(vm.HasSessionFileFilter);
-        Assert.True(vm.IsSessionFilesOnly);
+        Assert.True(vm.OnlySessionFiles);
         Assert.Equal(["c.txt", "e.txt"], Names(vm));
-        Assert.Equal("この会話のファイル 2", vm.SessionFilesLabel);
-        Assert.Equal("すべて 4", vm.AllScopeFilesLabel);
+        Assert.Equal("この会話のファイルだけ（2 / 4）", vm.SessionFilterLabel);
 
-        vm.IsAllScopeFiles = true;
+        vm.OnlySessionFiles = false;
         PumpUntil(() => vm.Files.Count == 4);
-        Assert.False(vm.IsSessionFilesOnly);
 
-        // 選んでいるほうを押し直しても（ToggleButton が false を書く）切り替わらない。
-        vm.IsAllScopeFiles = false;
-        Assert.True(vm.IsAllScopeFiles);
-
-        // この会話のファイルが無いコミットを選ぶと、空の理由と「すべて」への道を言う。
-        vm.IsSessionFilesOnly = true;
+        // この会話のファイルが無いコミットを選ぶと、空の理由とチェックを外す道を言う。
+        vm.OnlySessionFiles = true;
         PumpUntil(() => vm.Files.Count == 2);
         vm.CommitRows.Single(r => r.Subject == "b を足す").IsSelected = true;
         PumpUntil(() => vm.Files.Count == 0 && vm.EmptyMessage.Length > 0);
-        Assert.Contains("「すべて」", vm.EmptyMessage);
+        Assert.Contains("「この会話のファイルだけ」を外す", vm.EmptyMessage);
     });
 
     [Fact]
