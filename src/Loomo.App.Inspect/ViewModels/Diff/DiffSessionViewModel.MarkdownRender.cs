@@ -57,8 +57,12 @@ public sealed partial class DiffSessionViewModel
     /// <summary>左右並びテキスト差分を出すか。</summary>
     public bool ShowSideText => IsSideBySide && !IsMarkdownRenderActive;
 
+    /// <summary>Markdown の読み方の選び口に出す、いまの値の 1 語（表示形式の <see cref="LayoutLabel"/> と同じ形）。</summary>
+    public string MarkdownViewLabel => IsMarkdownRender ? "描画" : "テキスト";
+
     partial void OnIsMarkdownRenderChanged(bool value)
     {
+        OnPropertyChanged(nameof(MarkdownViewLabel));
         ResetChangeCursor();   // 行き先の並び（テキスト行／レンダリングの変更グループ）が入れ替わる
         NotifyMarkdownRenderState();
         _ = LoadAndAutoJumpAsync(SelectedFile);

@@ -1002,18 +1002,34 @@
                                       IsChecked="{Binding ShowLineDetail}"
                                       Visibility="{Binding ShowSideText, Converter={StaticResource BoolToVis}}" />
                         <!-- Markdown 差分のレンダリング表示（§24.10）。テキスト／描画の切り替えは
-                             **対象が Markdown のときだけ**出す（押せるのに何も起きない項目を作らない・§24.7）。 -->
-                        <Border Style="{StaticResource SegmentGroup}"
-                                Visibility="{Binding CanRenderMarkdown, Converter={StaticResource BoolToVis}}">
-                            <StackPanel Orientation="Horizontal">
-                                <RadioButton Style="{StaticResource SourceToggle}" Content="テキスト"
-                                             ToolTip="パッチの行をそのまま読む（既定）"
-                                             IsChecked="{Binding IsMarkdownRender, Converter={StaticResource InverseBool}}" />
-                                <RadioButton Style="{StaticResource SourceToggle}" Content="描画"
-                                             ToolTip="Markdown をレンダリングし、追加・削除をその文書の中に混ぜて読む"
-                                             IsChecked="{Binding IsMarkdownRender}" />
-                            </StackPanel>
-                        </Border>
+                             **対象が Markdown のときだけ**出す（押せるのに何も起きない項目を作らない・§24.7）。
+                             表示形式と同じ選び口：いまの読み方を 1 語だけ出し、マウスを乗せると 2 つが真下に出る。 -->
+                        <Grid Margin="0,0,8,0" VerticalAlignment="Center"
+                              MouseEnter="Picker_MouseEnter" MouseLeave="Picker_MouseLeave"
+                              Visibility="{Binding CanRenderMarkdown, Converter={StaticResource BoolToVis}}">
+                            <Button x:Name="MarkdownViewPickerButton" Style="{StaticResource PaneHeaderGhostButton}"
+                                    Content="{Binding MarkdownViewLabel}" Margin="0"
+                                    AutomationProperties.Name="Markdown の読み方"
+                                    Click="PickerButton_Click" />
+                            <Popup PlacementTarget="{Binding ElementName=MarkdownViewPickerButton}"
+                                   Placement="Bottom" AllowsTransparency="True" StaysOpen="True"
+                                   PreviewKeyDown="PickerPopup_PreviewKeyDown">
+                                <Border Style="{StaticResource DiffPickerList}"
+                                        IsKeyboardFocusWithinChanged="PickerList_IsKeyboardFocusWithinChanged">
+                                    <StackPanel KeyboardNavigation.DirectionalNavigation="Cycle">
+                                        <StackPanel.Resources>
+                                            <Style TargetType="RadioButton" BasedOn="{StaticResource DiffPickerItem}">
+                                                <Setter Property="GroupName" Value="DiffMarkdownView" />
+                                            </Style>
+                                        </StackPanel.Resources>
+                                        <RadioButton Content="テキスト" ToolTip="パッチの行をそのまま読む（既定）"
+                                                     IsChecked="{Binding IsMarkdownRender, Converter={StaticResource InverseBool}}" />
+                                        <RadioButton Content="描画" ToolTip="Markdown をレンダリングし、追加・削除をその文書の中に混ぜて読む"
+                                                     IsChecked="{Binding IsMarkdownRender}" />
+                                    </StackPanel>
+                                </Border>
+                            </Popup>
+                        </Grid>
                     </StackPanel>
                 </DockPanel>
             </Border>

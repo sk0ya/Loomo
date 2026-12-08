@@ -94,6 +94,8 @@ public sealed class DiffSideScene : IScene
             Select("Restart-LoomoStable.ps1");
         })),
         new SceneStep("deleted-file", () => OnUi(() => Select("README.md"))),
+        // Markdown では表示形式の隣に「テキスト／描画」の選び口（いまの値の 1 語）。描画にすると表示形式と空白の選び口は退く。
+        new SceneStep("markdown-render", () => OnUi(() => _vm!.IsMarkdownRender = true)),
         new SceneStep("back-to-both", () => OnUi(SelectSessions)),
     ];
 
