@@ -811,11 +811,14 @@
                     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left" ClipToBounds="True">
                         <!-- 何を見せるか（Git／比較・比較基準）はここでは選ばない。差分を開いた側（Git パネル・
                              コミット一覧・「Diff へ送る」）で中身は確定しているので、ここに並ぶのは読み方だけ。
-                             変更ブロック間のジャンプは読む手の起点なので左端に置く。キーはツールチップで知らせる。 -->
+                             変更ブロック間のジャンプは読む手の起点なので左端に置く。キーはツールチップで知らせる。
+                             矢印（∧∨）だけでは「何の前後か」（スクロール？ファイル？）が分からなかったので、文字で書く。 -->
                         <Button Style="{StaticResource PaneHeaderGhostButton}" Tag="{StaticResource DiffIcon.Prev}"
+                                Content="前の変更"
                                 ToolTip="前の変更へ（Shift+F8／Alt+↑。先頭を越えたら前のファイルへ）"
                                 Command="{Binding JumpToPrevChangeCommand}" />
                         <Button Style="{StaticResource PaneHeaderGhostButton}" Tag="{StaticResource DiffIcon.Next}"
+                                Content="次の変更"
                                 ToolTip="次の変更へ（F8／Alt+↓。末尾を越えたら次のファイルへ）"
                                 Command="{Binding JumpToNextChangeCommand}" />
                         <Border Style="{StaticResource PaneHeaderSeparator}" />
@@ -866,9 +869,10 @@
                                              IsChecked="{Binding IsMarkdownRender}" />
                             </StackPanel>
                         </Border>
-                        <!-- いま何番目の変更にいるか（↑↓ で飛んだ先は本文側で枠を引く）。まだ飛んでいなければ出さない。
-                             出たり消えたりするので左グループの末尾に置く——↑↓ の直後だと、そのたびに後ろの左右／統合がズレる。 -->
-                        <TextBlock Text="{Binding ChangePositionLabel}" VerticalAlignment="Center" Margin="2,0,2,0"
+                        <!-- いま何番目の変更にいるか（前の変更／次の変更で飛んだ先は本文側で枠を引く）。まだ飛んでいなければ出さない。
+                             出たり消えたりするので左グループの末尾に置く——ボタンの直後だと、そのたびに後ろの左右／統合がズレる。
+                             ボタンから離れているので、数字だけでなく「変更」と頭に付けて何の番号かを書く。 -->
+                        <TextBlock Text="{Binding ChangePositionLabel, StringFormat=変更 {0}}" VerticalAlignment="Center" Margin="2,0,2,0"
                                    FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource FgDim}"
                                    ToolTip="いま見ている変更ブロック / このファイルの変更ブロックの数（何番目のファイルかは一覧の見出し）"
                                    Visibility="{Binding ChangePositionLabel, Converter={StaticResource NonEmptyToVis}}" />
