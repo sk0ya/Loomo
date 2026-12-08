@@ -85,7 +85,7 @@ internal sealed class DiffSideBlockPresenter
                 continue;
 
             // 帯は左右2つの押し場所：左＝↶ 元に戻す（旧側へ寄せる向き）、右＝ステージの印（✓／◐／＋）。
-            // 操作できない表示（コミット範囲・比較など）では色だけの帯。
+            // 操作できない表示（コミット範囲・比較など）では帯の置き場（SideGutter）ごと隠れている。
             var band = new Grid { Width = width, Height = placement.Height, Background = BrushFor(block) };
             if (canStage || canRevert)
             {
