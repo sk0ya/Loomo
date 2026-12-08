@@ -48,6 +48,36 @@
             <Setter Property="FontSize" Value="{DynamicResource Fs11}" />
         </Style>
 
+        <!-- 差分の帯の選び口（表示形式・空白）の選択肢 1 つ。開け閉めは DiffSessionView.Pickers.cs。 -->
+        <Style x:Key="DiffPickerItem" TargetType="RadioButton" BasedOn="{StaticResource SourceToggle}">
+            <Setter Property="MinHeight" Value="24" />
+            <!-- 矢印で動いたとき、いまどれにいるかが見えるように（SourceToggle には焦点の印が無い）。 -->
+            <Setter Property="FocusVisualStyle">
+                <Setter.Value>
+                    <Style TargetType="Control">
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate>
+                                    <Rectangle Stroke="{DynamicResource Accent}" StrokeThickness="1" RadiusX="3" RadiusY="3" />
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+            <EventSetter Event="Click" Handler="PickerItem_Click" />
+        </Style>
+        <!-- 選択肢を並べる枠（Popup の中身）。 -->
+        <Style x:Key="DiffPickerList" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource Panel}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="3" />
+            <EventSetter Event="MouseEnter" Handler="Picker_MouseEnter" />
+            <EventSetter Event="MouseLeave" Handler="Picker_MouseLeave" />
+        </Style>
+
         <!-- 差分の帯の「前の変更／次の変更」。読む手の起点なので、表示の切り替え（静かなゴーストボタン）と
              見分けが付くよう、アクセント色で塗った 1 本の札に 2 つをまとめる（間は帯の地の色の細い切れ目）。
              文字は出さない（キーはツールチップ）。角は Tag で左右の端だけ丸める。 -->
@@ -892,43 +922,25 @@
                         <Border Style="{StaticResource PaneHeaderSeparator}" />
                         <!-- 差分の表示形式（左右／統合／全文／通し）。いまの形式を 1 つだけ出し、マウスを乗せると 4 つが真下に出る
                              （4 つ並べると帯の幅を食い、どれが選ばれているかも読み取りにくかった）。キーボードでは押すと出て、
-                             矢印で動き Space／Enter で選ぶ・Esc で閉じる（開け閉めは DiffSessionView.LayoutPicker.cs）。
+                             矢印で動き Space／Enter で選ぶ・Esc で閉じる（開け閉めは DiffSessionView.Pickers.cs）。
                              Markdown をレンダリング表示している間は出さない——選んでも画面は変わらず、
                              差分の読み直しだけが走る（押せるのに何も起きない・§24.7）。 -->
                         <Grid x:Name="LayoutPicker" Margin="0,0,8,0" VerticalAlignment="Center"
-                              MouseEnter="LayoutPicker_MouseEnter" MouseLeave="LayoutPicker_MouseLeave"
+                              MouseEnter="Picker_MouseEnter" MouseLeave="Picker_MouseLeave"
                               Visibility="{Binding CanChooseTextLayout, Converter={StaticResource BoolToVis}}">
                             <Button x:Name="LayoutPickerButton" Style="{StaticResource PaneHeaderGhostButton}"
                                     Content="{Binding LayoutLabel}" Margin="0"
                                     AutomationProperties.Name="差分の表示形式"
-                                    Click="LayoutPickerButton_Click" />
-                            <Popup x:Name="LayoutPickerPopup" PlacementTarget="{Binding ElementName=LayoutPickerButton}"
+                                    Click="PickerButton_Click" />
+                            <Popup PlacementTarget="{Binding ElementName=LayoutPickerButton}"
                                    Placement="Bottom" AllowsTransparency="True" StaysOpen="True"
-                                   PreviewKeyDown="LayoutPickerPopup_PreviewKeyDown">
-                                <Border x:Name="LayoutPickerList" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Border}"
-                                        BorderThickness="1" CornerRadius="4" Padding="3"
-                                        MouseEnter="LayoutPicker_MouseEnter" MouseLeave="LayoutPicker_MouseLeave"
-                                        IsKeyboardFocusWithinChanged="LayoutPickerList_IsKeyboardFocusWithinChanged">
-                                    <StackPanel x:Name="LayoutPickerItems" KeyboardNavigation.DirectionalNavigation="Cycle">
+                                   PreviewKeyDown="PickerPopup_PreviewKeyDown">
+                                <Border Style="{StaticResource DiffPickerList}"
+                                        IsKeyboardFocusWithinChanged="PickerList_IsKeyboardFocusWithinChanged">
+                                    <StackPanel KeyboardNavigation.DirectionalNavigation="Cycle">
                                         <StackPanel.Resources>
-                                            <Style TargetType="RadioButton" BasedOn="{StaticResource SourceToggle}">
-                                                <Setter Property="MinHeight" Value="24" />
+                                            <Style TargetType="RadioButton" BasedOn="{StaticResource DiffPickerItem}">
                                                 <Setter Property="GroupName" Value="DiffLayout" />
-                                                <!-- 矢印で動いたとき、いまどれにいるかが見えるように（SourceToggle には焦点の印が無い）。 -->
-                                                <Setter Property="FocusVisualStyle">
-                                                    <Setter.Value>
-                                                        <Style TargetType="Control">
-                                                            <Setter Property="Template">
-                                                                <Setter.Value>
-                                                                    <ControlTemplate>
-                                                                        <Rectangle Stroke="{DynamicResource Accent}" StrokeThickness="1" RadiusX="3" RadiusY="3" />
-                                                                    </ControlTemplate>
-                                                                </Setter.Value>
-                                                            </Setter>
-                                                        </Style>
-                                                    </Setter.Value>
-                                                </Setter>
-                                                <EventSetter Event="Click" Handler="LayoutPickerItem_Click" />
                                             </Style>
                                         </StackPanel.Resources>
                                         <RadioButton Content="左右" ToolTip="削除を左・追加を右に並べて表示（side by side）"
@@ -945,13 +957,45 @@
                                 </Border>
                             </Popup>
                         </Grid>
-                        <!-- 空白の違いを無視して比べる（git diff -w）。字下げ・整形だけの変更を消して本当の変更を読む。
-                             行番号は実ファイルのままなので、ステージ・破棄・行へ飛ぶはそのまま使える。 -->
-                        <ToggleButton Style="{StaticResource PaneHeaderGhostToggle}" Content="空白無視"
-                                      Tag="{StaticResource DiffIcon.Whitespace}" Margin="0,0,8,0"
-                                      ToolTip="空白の違いを無視して比べる（字下げ・整形だけの変更を消す）"
-                                      IsChecked="{Binding IgnoreWhitespace}"
-                                      Visibility="{Binding CanChooseTextLayout, Converter={StaticResource BoolToVis}}" />
+                        <!-- 空白・改行コードの比べ方（WinMerge と同じ：空白は比べる／量の違いを無視 -b／すべて無視 -w の 3 択、
+                             改行コード CRLF／LF の違いの無視は別の入／切）。無視すると字下げ・整形・改行コードだけの変更が消えて
+                             本当の変更を読める。行番号は実ファイルのままなので、ステージ・破棄・行へ飛ぶはそのまま使える。
+                             表示形式と同じ選び口：いまの比べ方を 1 語だけ出し、マウスを乗せると選択肢が出る。 -->
+                        <Grid Margin="0,0,8,0" VerticalAlignment="Center"
+                              MouseEnter="Picker_MouseEnter" MouseLeave="Picker_MouseLeave"
+                              Visibility="{Binding CanChooseTextLayout, Converter={StaticResource BoolToVis}}">
+                            <Button x:Name="ComparisonPickerButton" Style="{StaticResource PaneHeaderGhostButton}"
+                                    Content="{Binding ComparisonLabel}" Margin="0"
+                                    AutomationProperties.Name="空白と改行コードの比べ方"
+                                    Click="PickerButton_Click" />
+                            <Popup PlacementTarget="{Binding ElementName=ComparisonPickerButton}"
+                                   Placement="Bottom" AllowsTransparency="True" StaysOpen="True"
+                                   PreviewKeyDown="PickerPopup_PreviewKeyDown">
+                                <Border Style="{StaticResource DiffPickerList}"
+                                        IsKeyboardFocusWithinChanged="PickerList_IsKeyboardFocusWithinChanged">
+                                    <StackPanel KeyboardNavigation.DirectionalNavigation="Cycle">
+                                        <StackPanel.Resources>
+                                            <Style TargetType="RadioButton" BasedOn="{StaticResource DiffPickerItem}">
+                                                <Setter Property="GroupName" Value="DiffWhitespace" />
+                                            </Style>
+                                        </StackPanel.Resources>
+                                        <TextBlock Text="空白" Margin="9,2,9,2" FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource FgDim}" />
+                                        <RadioButton Content="比べる" ToolTip="空白の違いも変更として出す（既定）"
+                                                     IsChecked="{Binding IsWhitespaceCompare}" />
+                                        <RadioButton Content="量の違いを無視" ToolTip="続いた空白の数や行末の空白の違いを無視する（空白が有るか無いかの違いは残す。git diff -b）"
+                                                     IsChecked="{Binding IsWhitespaceIgnoreChange}" />
+                                        <RadioButton Content="すべて無視" ToolTip="空白の違いをすべて無視する（字下げ・整形だけの変更を消す。git diff -w）"
+                                                     IsChecked="{Binding IsWhitespaceIgnoreAll}" />
+                                        <Border Height="1" Margin="4,3" Background="{DynamicResource Border}" />
+                                        <!-- 3 択とは別の入／切。選んでも閉じない（空白と一緒に決められるように）。 -->
+                                        <ToggleButton Style="{StaticResource SegmentToggle}" MinHeight="24" HorizontalContentAlignment="Left"
+                                                      Content="改行コードの違いを無視"
+                                                      ToolTip="CRLF と LF の違いだけの行を変更として出さない（git diff --ignore-cr-at-eol）"
+                                                      IsChecked="{Binding IgnoreLineEndings}" />
+                                    </StackPanel>
+                                </Border>
+                            </Popup>
+                        </Grid>
                         <!-- 行の詳細（左右並びの下の2段）を出す・畳む。左右並びのときだけ効くので、そのときだけ出す。 -->
                         <ToggleButton Style="{StaticResource PaneHeaderGhostToggle}" Content="行の詳細" Margin="0,0,8,0"
                                       ToolTip="キャレットの行を、旧・新の2段に折り返して本文の下に出す（長い行の違いを横スクロールせずに読む）"

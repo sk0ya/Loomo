@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows.Threading;
 using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.App.ViewModels;
+using sk0ya.Loomo.Core.Diff;
 using sk0ya.Loomo.Services;
 
 namespace sk0ya.Loomo.Tests;
@@ -49,7 +50,7 @@ public class DiffWhitespaceFlowTests : IDisposable
         var vm = Show();
         Assert.Equal(5, vm.SideRows.Count(r => r.RightKind == "Added"));
 
-        vm.IgnoreWhitespace = true;
+        vm.Whitespace = DiffWhitespace.IgnoreAll;
         PumpUntil(() => vm.SideRows.Count(r => r.RightKind == "Added") == 1);
 
         var change = vm.SideRows.Single(r => r.RightKind == "Added");
@@ -59,7 +60,7 @@ public class DiffWhitespaceFlowTests : IDisposable
         var reindented = vm.SideRows.Single(r => r.LeftText == "G();");
         Assert.Equal(("Context", "        G();"), (reindented.LeftKind, reindented.RightText));
 
-        vm.IgnoreWhitespace = false;
+        vm.Whitespace = DiffWhitespace.Compare;
         PumpUntil(() => vm.SideRows.Count(r => r.RightKind == "Added") == 5);
     });
 
@@ -70,7 +71,7 @@ public class DiffWhitespaceFlowTests : IDisposable
         vm.IsSideBySide = false;
         PumpUntil(() => vm.DiffRows.Count(r => r.Kind == "Added") == 5);
 
-        vm.IgnoreWhitespace = true;
+        vm.Whitespace = DiffWhitespace.IgnoreAll;
         PumpUntil(() => vm.DiffRows.Count(r => r.Kind == "Added") == 1);
         Assert.Equal("+    int x = 2;", vm.DiffRows.Single(r => r.Kind == "Added").Text);
         Assert.Equal("-int x = 1;", vm.DiffRows.Single(r => r.Kind == "Removed").Text);
@@ -80,7 +81,7 @@ public class DiffWhitespaceFlowTests : IDisposable
     public void 空白無視のままで残った変更だけをステージできる() => RunSta(() =>
     {
         var vm = Show();
-        vm.IgnoreWhitespace = true;
+        vm.Whitespace = DiffWhitespace.IgnoreAll;
         PumpUntil(() => vm.SideRows.Count(r => r.RightKind == "Added") == 1);
 
         var stage = vm.StageLinesAsync(new HashSet<int> { 7 }, new HashSet<int> { 7 }, stage: true);
@@ -97,7 +98,7 @@ public class DiffWhitespaceFlowTests : IDisposable
         Git("add", "a.cs");
         var vm = Show();
         vm.IsSideBySide = false;
-        vm.IgnoreWhitespace = true;
+        vm.Whitespace = DiffWhitespace.IgnoreAll;
         PumpUntil(() => vm.DiffRows.Count(r => r.Kind is "Added" or "Removed") == 2
                         && vm.DiffRows.Where(r => r.Kind is "Added" or "Removed").All(r => r.Staged));
         Assert.DoesNotContain(vm.DiffRows, r => r.Kind == "Context" && r.Staged);
@@ -111,12 +112,33 @@ public class DiffWhitespaceFlowTests : IDisposable
         var entry = new GitChangeEntry("a.cs", null, ' ', 'M', IsUntracked: false, IsConflicted: false);
 
         var plain = await git.GetHeadDiffTextAsync(entry, 3);
-        var ignored = await git.GetHeadDiffTextAsync(entry, 3, ignoreWhitespace: true);
+        var ignored = await git.GetHeadDiffTextAsync(entry, 3, new DiffOptions(DiffWhitespace.IgnoreAll));
 
         Assert.Contains("+        G();", plain);
         Assert.DoesNotContain("G();", ignored.Split('\n').Where(l => l.StartsWith('+') || l.StartsWith('-')));
         Assert.Contains("+    int x = 2;", ignored);
     }
+
+    [Fact]
+    public void 比べ方はWinMergeと同じ選択肢をgitの引数にする()
+    {
+        Assert.Empty(GitCompareArgs.ComparisonArgs(DiffOptions.Default));
+        Assert.Equal(["--ignore-space-change"], GitCompareArgs.ComparisonArgs(new DiffOptions(DiffWhitespace.IgnoreChange)));
+        Assert.Equal(["--ignore-all-space", "--ignore-cr-at-eol"],
+            GitCompareArgs.ComparisonArgs(new DiffOptions(DiffWhitespace.IgnoreAll, IgnoreLineEndings: true)));
+    }
+
+    [Fact]
+    public void 改行コードの違いだけの行は_改行コードを無視すると消える() => RunSta(() =>
+    {
+        File.WriteAllText(FilePath, Original.Replace("\n", "\r\n"));   // 改行コードだけを付け替える
+        var vm = Show();
+        PumpUntil(() => vm.SideRows.Any(r => r.RightKind == "Added"));
+
+        vm.IgnoreLineEndings = true;
+        PumpUntil(() => vm.SideRows.Count > 0 && vm.SideRows.All(r => r.RightKind != "Added"));
+        Assert.Equal("改行コード無視", vm.ComparisonLabel);
+    });
 
     private DiffSessionViewModel Show()
     {

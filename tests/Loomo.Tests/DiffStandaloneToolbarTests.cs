@@ -74,11 +74,13 @@ public sealed class DiffStandaloneToolbarTests
             Assert.Contains(Descendants(bar).OfType<Button>(),
                 b => BindingOperations.GetBinding(b, ContentControl.ContentProperty)?.Path.Path == "LayoutLabel");
 
-            // 空白無視は入／切の単独トグル（RadioButton だと一度入れたら押しても切れない）。
-            var ignoreWhitespace = Descendants(bar).OfType<ToggleButton>()
-                .Where(t => t is not RadioButton)
+            // 空白は WinMerge と同じ 3 択（比べる／量の違いを無視／すべて無視）、改行コードの無視は別の入／切。
+            Assert.Contains("IsWhitespaceCompare", toggles);
+            Assert.Contains("IsWhitespaceIgnoreChange", toggles);
+            Assert.Contains("IsWhitespaceIgnoreAll", toggles);
+            var switches = Descendants(bar).OfType<ToggleButton>().Where(t => t is not RadioButton)
                 .Select(t => BindingOperations.GetBinding(t, ToggleButton.IsCheckedProperty)?.Path.Path);
-            Assert.Contains("IgnoreWhitespace", ignoreWhitespace);
+            Assert.Contains("IgnoreLineEndings", switches);
         });
     }
 

@@ -182,7 +182,7 @@ public class DiffUtilTests
 
         Assert.Equal(2, DiffUtil.ComputeFull(oldText, newText).Count(l => l.Kind != DiffLineKind.Context));
 
-        var ignored = DiffUtil.ComputeFull(oldText, newText, new DiffOptions(IgnoreWhitespace: true));
+        var ignored = DiffUtil.ComputeFull(oldText, newText, new DiffOptions(DiffWhitespace.IgnoreAll));
         Assert.All(ignored, l => Assert.Equal(DiffLineKind.Context, l.Kind));
         // 文脈行でも左右それぞれの綴りを保つ（左は旧側・右は新側）。
         Assert.Equal("foo();", ignored[1].LeftText);
@@ -193,7 +193,7 @@ public class DiffUtilTests
     [Fact]
     public void Ignore_whitespace_still_reports_real_changes()
     {
-        var options = new DiffOptions(IgnoreWhitespace: true);
+        var options = new DiffOptions(DiffWhitespace.IgnoreAll);
         var diff = DiffUtil.ComputeFull(Lines("a = 1;", "b = 2;"), Lines("a=1;", "b = 3;"), options);
         Assert.Equal(" a=1;|-b = 2;|+b = 3;", Render(diff));
         Assert.Equal((1, 1), DiffUtil.Stat("a = 1;\nb = 2;", "a=1;\nb = 3;", options));
@@ -202,7 +202,7 @@ public class DiffUtilTests
     [Fact]
     public void Ignore_whitespace_flows_into_side_by_side_with_each_sides_spelling()
     {
-        var diff = DiffUtil.ComputeFull("x\ty", "x  y", new DiffOptions(IgnoreWhitespace: true));
+        var diff = DiffUtil.ComputeFull("x\ty", "x  y", new DiffOptions(DiffWhitespace.IgnoreAll));
         var row = Assert.Single(SideBySideDiff.Build(diff));
         Assert.Equal(new SideBySideRow(SideCellKind.Context, "x\ty", SideCellKind.Context, "x  y", 1, 1), row);
     }
@@ -230,5 +230,26 @@ public class DiffUtilTests
         Assert.Equal(DiffLineKind.Added, diff[1].Kind);
         Assert.Single(diff, l => l.Kind == DiffLineKind.Gap);
         Assert.Equal(" … 14 行省略 …", diff.Single(l => l.Kind == DiffLineKind.Gap).Text);
+    }
+    [Fact]
+    public void 空白の量の違いを無視すると_続いた空白と行末の空白だけの違いは同じ行になる()
+    {
+        var options = new DiffOptions(DiffWhitespace.IgnoreChange);
+        var same = DiffUtil.ComputeFull("a  b \nc", "a\tb\nc", options);
+        Assert.All(same, l => Assert.Equal(DiffLineKind.Context, l.Kind));
+
+        // 空白が有るか無いかの違いは残る（-w との違い）。
+        var differs = DiffUtil.ComputeFull("ab", "a b", options);
+        Assert.Contains(differs, l => l.Kind == DiffLineKind.Added);
+        Assert.All(DiffUtil.ComputeFull("ab", "a b", new DiffOptions(DiffWhitespace.IgnoreAll)),
+            l => Assert.Equal(DiffLineKind.Context, l.Kind));
+    }
+
+    [Fact]
+    public void 何も無視しない比べ方だけがそのままのgitの出力を使える()
+    {
+        Assert.True(DiffOptions.Default.IsPlain);
+        Assert.False(new DiffOptions(DiffWhitespace.IgnoreChange).IsPlain);
+        Assert.False(new DiffOptions(IgnoreLineEndings: true).IsPlain);
     }
 }

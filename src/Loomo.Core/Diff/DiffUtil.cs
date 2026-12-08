@@ -22,11 +22,27 @@ public sealed record DiffLine(DiffLineKind Kind, string Text, string? OldText = 
     public string LeftText => OldText ?? Text;
 }
 
+/// <summary>空白の比べ方（WinMerge の「空白：比較する／変更を無視／すべて無視」と同じ 3 択）。</summary>
+public enum DiffWhitespace
+{
+    /// <summary>空白も 1 文字ずつ比べる。</summary>
+    Compare,
+    /// <summary>空白の量の違いを無視する（<c>git diff -b</c>：続いた空白を 1 つと見て、行末の空白は除く。
+    /// 空白が有るか無いかの違いは残る）。</summary>
+    IgnoreChange,
+    /// <summary>空白をすべて無視する（<c>git diff -w</c>：行の中の空白をすべて除いて比べる）。</summary>
+    IgnoreAll,
+}
+
 /// <summary>行差分の比べ方。</summary>
-/// <param name="IgnoreWhitespace">空白の違いを無視する（<c>git diff -w</c> と同じ：行の中の空白をすべて除いて比べる）。</param>
-public sealed record DiffOptions(bool IgnoreWhitespace = false)
+/// <param name="Whitespace">空白の比べ方。</param>
+/// <param name="IgnoreLineEndings">改行コード（CRLF／LF）の違いを無視する（<c>git diff --ignore-cr-at-eol</c>）。</param>
+public sealed record DiffOptions(DiffWhitespace Whitespace = DiffWhitespace.Compare, bool IgnoreLineEndings = false)
 {
     public static DiffOptions Default { get; } = new();
+
+    /// <summary>何も無視しない（git の出力をそのまま使える）。</summary>
+    public bool IsPlain => Whitespace == DiffWhitespace.Compare && !IgnoreLineEndings;
 }
 
 /// <summary>
@@ -165,7 +181,13 @@ public static class DiffUtil
         var keys = new int[lines.Length];
         for (var i = 0; i < lines.Length; i++)
         {
-            var key = options.IgnoreWhitespace ? WithoutWhitespace(lines[i]) : lines[i];
+            var key = options.Whitespace switch
+            {
+                DiffWhitespace.IgnoreAll => WithoutWhitespace(lines[i]),
+                DiffWhitespace.IgnoreChange => CollapseWhitespace(lines[i]),
+                // 改行は Split で \r\n を落としてあるので、残るのは古い Mac の \r だけ。
+                _ => options.IgnoreLineEndings ? lines[i].TrimEnd('\r') : lines[i],
+            };
             if (!ids.TryGetValue(key, out var id))
                 ids[key] = id = ids.Count;
             keys[i] = id;
@@ -182,6 +204,20 @@ public static class DiffUtil
         var sb = new StringBuilder(line.Length);
         foreach (var ch in line)
             if (!char.IsWhiteSpace(ch)) sb.Append(ch);
+        return sb.ToString();
+    }
+
+    /// <summary><c>git diff -b</c> の見方：続いた空白を 1 つの空白にし、行末の空白は除く。</summary>
+    private static string CollapseWhitespace(string line)
+    {
+        var sb = new StringBuilder(line.Length);
+        var inSpace = false;
+        foreach (var ch in line)
+        {
+            if (char.IsWhiteSpace(ch)) { inSpace = true; continue; }
+            if (inSpace) { sb.Append(' '); inSpace = false; }
+            sb.Append(ch);
+        }
         return sb.ToString();
     }
 

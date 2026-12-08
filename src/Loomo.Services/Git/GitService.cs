@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using sk0ya.Loomo.Core.Abstractions;
 using sk0ya.Loomo.Core.Files;
+using sk0ya.Loomo.Core.Diff;
 
 namespace sk0ya.Loomo.Services;
 
@@ -401,8 +402,8 @@ public sealed class GitService
         _diff.GetDiffTextAsync(entry, staged, contextLines);
 
     public Task<string> GetHeadDiffTextAsync(
-        GitChangeEntry entry, int contextLines = 3, bool ignoreWhitespace = false) =>
-        _diff.GetHeadDiffTextAsync(entry, contextLines, ignoreWhitespace);
+        GitChangeEntry entry, int contextLines = 3, DiffOptions? options = null) =>
+        _diff.GetHeadDiffTextAsync(entry, contextLines, options);
 
     /// <summary>ある版（<paramref name="revision"/>）のファイル（リポジトリの根からの <paramref name="repositoryPath"/>）を、
     /// バイトのまま <paramref name="outputPath"/> へ書く。画像・PDF の差分を並べるため（§24.116）。
@@ -572,8 +573,8 @@ public sealed class GitService
 
     /// <summary>基準に対する1ファイルの差分テキスト。</summary>
     public Task<string> GetCompareFileDiffAsync(
-        string baseRef, GitCommitFileChange file, int contextLines = 3, bool ignoreWhitespace = false) =>
-        _compare.GetFileDiffAsync(baseRef, file, contextLines, ignoreWhitespace);
+        string baseRef, GitCommitFileChange file, int contextLines = 3, DiffOptions? options = null) =>
+        _compare.GetFileDiffAsync(baseRef, file, contextLines, options);
 
     public Task<string> GetCommitSummaryAsync(string hash) => _history.GetCommitSummaryAsync(hash);
 
@@ -646,8 +647,8 @@ public sealed class GitService
 
     public async Task<string> GetRangeFileDiffAsync(
         string? fromHash, string toHash, GitCommitFileChange file, int contextLines = 3,
-        bool ignoreWhitespace = false)
-        => await _history.GetRangeFileDiffAsync(fromHash, toHash, file, contextLines, ignoreWhitespace)
+        DiffOptions? options = null)
+        => await _history.GetRangeFileDiffAsync(fromHash, toHash, file, contextLines, options)
             .ConfigureAwait(false);
 
     public Task<string?> GetConflictStageContentAsync(string path, int stage) =>

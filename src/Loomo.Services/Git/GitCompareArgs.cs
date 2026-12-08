@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using sk0ya.Loomo.Core.Diff;
 
 namespace sk0ya.Loomo.Services;
 
@@ -83,22 +84,31 @@ public static class GitCompareArgs
         };
 
     /// <summary>
-    /// 空白の違いを無視する <c>git diff</c> の引数（<c>-w</c>）。行の中の空白をすべて除いて比べる——
-    /// 字下げの付け直しや整形だけのコミットを読むときに、本当の変更だけを残す。
+    /// 比べ方（<see cref="DiffOptions"/>）を <c>git diff</c> の引数にする。空白は <c>-b</c>（量の違いを無視）／
+    /// <c>-w</c>（すべて無視）、改行コードは <c>--ignore-cr-at-eol</c>——字下げの付け直しや整形・改行コードだけの
+    /// 変更を消して、本当の変更だけを残す。何も無視しなければ空。
     /// </summary>
-    public const string IgnoreAllSpace = "--ignore-all-space";
+    public static IEnumerable<string> ComparisonArgs(DiffOptions? options)
+    {
+        switch (options?.Whitespace)
+        {
+            case DiffWhitespace.IgnoreChange: yield return "--ignore-space-change"; break;
+            case DiffWhitespace.IgnoreAll: yield return "--ignore-all-space"; break;
+        }
+        if (options?.IgnoreLineEndings == true) yield return "--ignore-cr-at-eol";
+    }
 
     /// <summary>基準に対する1ファイルの差分を引く引数。リネームは旧パスも pathspec に含める
     /// （新パスだけだと、名前が変わったファイルの中身の差分が空になる）。</summary>
     public static string[] FileDiffArgs(
-        string baseRef, GitCommitFileChange file, int contextLines, bool ignoreWhitespace = false)
+        string baseRef, GitCommitFileChange file, int contextLines, DiffOptions? options = null)
     {
         var args = new List<string>
         {
             "--no-optional-locks", LiteralPathspecs, "diff", $"--unified={contextLines}",
             "--find-renames", baseRef,
         };
-        if (ignoreWhitespace) args.Add(IgnoreAllSpace);
+        args.AddRange(ComparisonArgs(options));
         args.Add("--");
         if (file.OrigPath is not null)
             args.Add(file.OrigPath);

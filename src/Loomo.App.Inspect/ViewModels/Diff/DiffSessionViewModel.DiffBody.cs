@@ -174,7 +174,7 @@ public sealed partial class DiffSessionViewModel
             var content = await BuildUnifiedContentAsync(item, context);
             var rows = stageMap is null
                 ? content.Rows
-                : MarkStaged(content.Rows, await GetPatchTextAsync(item!, context, IgnoreWhitespace), context, stageMap);
+                : MarkStaged(content.Rows, await GetPatchTextAsync(item!, context, DiffOptions), context, stageMap);
             if (version != _diffLoadVersion)
                 return;
             UnifiedSyntax = content.Syntax;
@@ -202,7 +202,7 @@ public sealed partial class DiffSessionViewModel
     /// （統合↔左右）では git を再実行せずここから返す。一覧やリポジトリが変わるたびに
     /// <see cref="RefreshAsync"/> 冒頭で破棄するので、作業ツリーの変化には追従する。
     /// </summary>
-    private readonly Dictionary<(DiffFileItem Item, int Context, bool IgnoreWhitespace), string> _patchCache = new();
+    private readonly Dictionary<(DiffFileItem Item, int Context, DiffOptions Options), string> _patchCache = new();
 
     /// <summary>
     /// 作業ツリー git 差分のパッチキャッシュを、その1ファイル分だけ捨てる。ファイルを選択し直すたびに呼び、
@@ -219,19 +219,20 @@ public sealed partial class DiffSessionViewModel
 
     /// <summary>
     /// Git 差分のパッチテキストを取得する（作業ツリー／コミット範囲）。同じファイルの再取得はキャッシュで省く。
-    /// <paramref name="ignoreWhitespace"/> は <c>git diff -w</c>（統合表示の行をそのまま出すときに使う）。
+    /// <paramref name="options"/> は空白・改行コードの無視（<c>-b</c>／<c>-w</c>／<c>--ignore-cr-at-eol</c>。統合表示の行をそのまま出すときに使う）。
     /// </summary>
-    private async Task<string> GetPatchTextAsync(DiffFileItem item, int contextLines, bool ignoreWhitespace = false)
+    private async Task<string> GetPatchTextAsync(DiffFileItem item, int contextLines, DiffOptions? options = null)
     {
-        var key = (item, contextLines, ignoreWhitespace);
+        options ??= DiffOptions.Default;
+        var key = (item, contextLines, options);
         if (_patchCache.TryGetValue(key, out var cached))
             return cached;
         // 比較基準の項目は、その項目が作られたときの ref で引く（項目と ref を一緒に持たせてある）。
         var text = await (item.CommitFile is { } commitFile && _commitRange is { } range
-            ? _git.ForItem(item).GetRangeFileDiffAsync(range.From, range.To, commitFile, contextLines, ignoreWhitespace)
+            ? _git.ForItem(item).GetRangeFileDiffAsync(range.From, range.To, commitFile, contextLines, options)
             : item.CompareBaseFile is { } compareFile
-                ? _git.GetCompareFileDiffAsync(compareFile.BaseRef, compareFile.Change, contextLines, ignoreWhitespace)
-                : _git.ForItem(item).GetHeadDiffTextAsync(item.Entry!, contextLines, ignoreWhitespace));
+                ? _git.GetCompareFileDiffAsync(compareFile.BaseRef, compareFile.Change, contextLines, options)
+                : _git.ForItem(item).GetHeadDiffTextAsync(item.Entry!, contextLines, options));
         _patchCache[key] = text;
         return text;
     }
@@ -266,7 +267,7 @@ public sealed partial class DiffSessionViewModel
             });
         }
 
-        var text = await GetPatchTextAsync(item, context, options.IgnoreWhitespace);
+        var text = await GetPatchTextAsync(item, context, options);
         if (text.Length == 0) return UnifiedMessage(NoDiffMessage);
         var hidden = HiddenPatchRows(text, context);
         return await Task.Run(() =>
@@ -312,14 +313,14 @@ public sealed partial class DiffSessionViewModel
         }
 
         // 全文コンテキストの diff を取り、git ヘッダ・ハンク見出しを隠してファイルそのものに見せる。
-        // 空白を無視するときも git には -w を渡さない——-w の文脈行は新側の綴りしか持たず、左に旧側の
-        // 本当の字下げを出せなくなる。全文から左右の本文を組み直して、手元で比べ直す。
+        // 空白・改行コードを無視するときも git には -b／-w などを渡さない——その文脈行は新側の綴りしか持たず、
+        // 左に旧側の本当の字下げを出せなくなる。全文から左右の本文を組み直して、手元で比べ直す。
         var text = await GetPatchTextAsync(item, FullFileContext);
         if (text.Length == 0) return SideMessage(NoDiffMessage);
         return await Task.Run(() =>
         {
             var rows = SideBySideDiff.FromUnifiedPatch(text, hideChrome: true);
-            if (options.IgnoreWhitespace) rows = SideBySideDiff.Rediff(rows, options);
+            if (!options.IsPlain) rows = SideBySideDiff.Rediff(rows, options);
             return new SideContent(ToSideRows(rows));
         });
     }
@@ -406,7 +407,7 @@ public sealed partial class DiffSessionViewModel
         if (SelectedFile is not { } item) return (head, worktree);
         // 統合表示の行と同じ取り方（前後の行数・-w の有無）のパッチで数える——行の添字はそのパッチの行。
         var context = UnifiedContext;
-        var patch = await GetPatchTextAsync(item, context, IgnoreWhitespace);
+        var patch = await GetPatchTextAsync(item, context, DiffOptions);
         var lines = UnifiedPatchEditor.DescribeLines(patch);
         var hidden = HiddenPatchRows(patch, context);   // 全文で隠した先頭の行ぶんずらす
         foreach (var row in rowIndices)

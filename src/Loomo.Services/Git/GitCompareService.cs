@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using sk0ya.Loomo.Core.Diff;
 
 namespace sk0ya.Loomo.Services;
 
@@ -318,10 +319,10 @@ public sealed class GitCompareService
 
     /// <summary>基準に対する1ファイルの差分テキスト（失敗時は git のメッセージをそのまま返す）。</summary>
     public async Task<string> GetFileDiffAsync(
-        string baseRef, GitCommitFileChange file, int contextLines = 3, bool ignoreWhitespace = false)
+        string baseRef, GitCommitFileChange file, int contextLines = 3, DiffOptions? options = null)
     {
         var result = await _runner
-            .RunAsync(GitCompareArgs.FileDiffArgs(baseRef, file, contextLines, ignoreWhitespace)).ConfigureAwait(false);
+            .RunAsync(GitCompareArgs.FileDiffArgs(baseRef, file, contextLines, options)).ConfigureAwait(false);
         return result.Success ? result.Output : result.Message;
     }
 

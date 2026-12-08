@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using sk0ya.Loomo.Core.Git;
+using sk0ya.Loomo.Core.Diff;
 
 namespace sk0ya.Loomo.Services;
 
@@ -196,7 +197,7 @@ public sealed class GitHistoryService
 
     public async Task<string> GetRangeFileDiffAsync(
         string? fromHash, string toHash, GitCommitFileChange file, int contextLines = 3,
-        bool ignoreWhitespace = false)
+        DiffOptions? options = null)
     {
         var unified = $"--unified={contextLines}";
         var args = new List<string> { GitCompareArgs.LiteralPathspecs };
@@ -205,7 +206,7 @@ public sealed class GitHistoryService
                 { "diff-tree", "--root", "-p", unified, "-m", "--first-parent", "--no-commit-id", toHash });
         else
             args.AddRange(new[] { "diff", unified, "--find-renames", fromHash, toHash });
-        if (ignoreWhitespace) args.Add(GitCompareArgs.IgnoreAllSpace);
+        args.AddRange(GitCompareArgs.ComparisonArgs(options));
         args.Add("--");
         if (file.OrigPath is not null)
             args.Add(file.OrigPath);

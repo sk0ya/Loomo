@@ -115,13 +115,52 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// 空白の違いを無視して比べる（<c>git diff -w</c> と同じ）。字下げの付け直し・整形だけの変更を消して、
-    /// 本当の変更だけを読むためのもの。行番号は実ファイルのままなので、ステージ・破棄・行へ飛ぶはそのまま使える。
+    /// 空白の比べ方（WinMerge と同じ：比べる／量の違いを無視 <c>-b</c>／すべて無視 <c>-w</c>）。字下げの付け直し・
+    /// 整形だけの変更を消して、本当の変更だけを読むためのもの。行番号は実ファイルのままなので、ステージ・破棄・
+    /// 行へ飛ぶはそのまま使える。
     /// </summary>
-    [ObservableProperty] private bool _ignoreWhitespace;
+    [ObservableProperty] private DiffWhitespace _whitespace;
 
-    /// <summary>いまの比べ方（<see cref="IgnoreWhitespace"/>）。行を取り直す計算はすべてこれで比べる。</summary>
-    public DiffOptions DiffOptions => new(IgnoreWhitespace);
+    /// <summary>改行コード（CRLF／LF）の違いを無視する（<c>--ignore-cr-at-eol</c>）。改行コードを付け替えただけの行を消す。</summary>
+    [ObservableProperty] private bool _ignoreLineEndings;
+
+    /// <summary>いまの比べ方。行を取り直す計算・git の差分はすべてこれで比べる。</summary>
+    public DiffOptions DiffOptions => new(Whitespace, IgnoreLineEndings);
+
+    // 空白の 3 択の選択肢用（true を書いたものへ切り替え、false は捨てる：RadioButton は旧選択へ false を書く）。
+    public bool IsWhitespaceCompare
+    {
+        get => Whitespace == DiffWhitespace.Compare;
+        set { if (value) Whitespace = DiffWhitespace.Compare; }
+    }
+
+    public bool IsWhitespaceIgnoreChange
+    {
+        get => Whitespace == DiffWhitespace.IgnoreChange;
+        set { if (value) Whitespace = DiffWhitespace.IgnoreChange; }
+    }
+
+    public bool IsWhitespaceIgnoreAll
+    {
+        get => Whitespace == DiffWhitespace.IgnoreAll;
+        set { if (value) Whitespace = DiffWhitespace.IgnoreAll; }
+    }
+
+    /// <summary>帯に 1 つだけ出す、いまの比べ方の名前（マウスを乗せると選択肢が出る）。</summary>
+    public string ComparisonLabel
+    {
+        get
+        {
+            var space = Whitespace switch
+            {
+                DiffWhitespace.IgnoreChange => "空白の量は無視",
+                DiffWhitespace.IgnoreAll => "空白無視",
+                _ => IgnoreLineEndings ? "" : "空白も比べる",
+            };
+            if (!IgnoreLineEndings) return space;
+            return space.Length == 0 ? "改行コード無視" : space + "・改行コード無視";
+        }
+    }
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanReturnToGitTarget))]
     private string _gitTargetLabel = "";
@@ -517,11 +556,22 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
         CanDiscardLines = CanStageLines;
     }
 
-    partial void OnIgnoreWhitespaceChanged(bool value)
+    partial void OnWhitespaceChanged(DiffWhitespace value)
     {
-        // パッチの取り方（-w）が変わるので、覚えている git の出力は使えない。
+        OnPropertyChanged(nameof(IsWhitespaceCompare));
+        OnPropertyChanged(nameof(IsWhitespaceIgnoreChange));
+        OnPropertyChanged(nameof(IsWhitespaceIgnoreAll));
+        OnComparisonChanged();
+    }
+
+    partial void OnIgnoreLineEndingsChanged(bool value) => OnComparisonChanged();
+
+    private void OnComparisonChanged()
+    {
+        // パッチの取り方（-b／-w／--ignore-cr-at-eol）が変わるので、覚えている git の出力は使えない。
         _patchCache.Clear();
         OnPropertyChanged(nameof(DiffOptions));
+        OnPropertyChanged(nameof(ComparisonLabel));
         ResetChangeCursor();
         _ = LoadAndAutoJumpAsync(SelectedFile);
     }
@@ -804,7 +854,7 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
                 return DiffChangeFilter.TextsMatch(comparison.LeftText, comparison.RightText, term, DiffOptions);
             if (item.OldContent is not null || item.NewContent is not null)
                 return DiffChangeFilter.TextsMatch(item.OldContent ?? "", item.NewContent ?? "", term, DiffOptions);
-            return DiffChangeFilter.PatchMatches(await GetPatchTextAsync(item, 3, IgnoreWhitespace), term);
+            return DiffChangeFilter.PatchMatches(await GetPatchTextAsync(item, 3, DiffOptions), term);
         }
         catch (Exception)
         {

@@ -234,7 +234,7 @@ public class DiffInlineWiringTests
     public void Recompute_with_ignore_whitespace_keeps_reindented_lines_as_context()
     {
         var rows = DiffEditorAlignment.Recompute(["if (x)", "y();"], "if (x)\n    y();\n",
-            new DiffOptions(IgnoreWhitespace: true));
+            new DiffOptions(DiffWhitespace.IgnoreAll));
 
         Assert.All(rows, r => Assert.Equal("Context", r.LeftKind));
         Assert.Equal(("y();", "    y();"), (rows[1].LeftText, rows[1].RightText));
@@ -250,7 +250,7 @@ public class DiffInlineWiringTests
             "+  b",
             " c"), hideChrome: true);
 
-        var rediffed = SideBySideDiff.Rediff(rows, new DiffOptions(IgnoreWhitespace: true));
+        var rediffed = SideBySideDiff.Rediff(rows, new DiffOptions(DiffWhitespace.IgnoreAll));
 
         Assert.Equal(3, rediffed.Count);
         Assert.Equal(new SideBySideRow(SideCellKind.Context, "b", SideCellKind.Context, "  b", 2, 2), rediffed[1]);

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Threading.Tasks;
+using sk0ya.Loomo.Core.Diff;
 
 namespace sk0ya.Loomo.Services;
 
@@ -61,7 +62,7 @@ public sealed class GitDiffService
     /// まだコミットが無ければ空のツリーと比べる。
     /// </summary>
     public async Task<string> GetHeadDiffTextAsync(
-        GitChangeEntry entry, int contextLines = 3, bool ignoreWhitespace = false)
+        GitChangeEntry entry, int contextLines = 3, DiffOptions? options = null)
     {
         if (entry.IsUntracked)
             return await GetDiffTextAsync(entry, staged: false, contextLines).ConfigureAwait(false);
@@ -70,7 +71,7 @@ public sealed class GitDiffService
         var literal = GitCompareArgs.LiteralPathspecs;
         var hasHead = (await _runner.RunAsync("rev-parse", "--verify", "--quiet", "HEAD").ConfigureAwait(false)).Success;
         var args = new List<string> { literal, "diff", hasHead ? "HEAD" : EmptyTree, unified };
-        if (ignoreWhitespace) args.Add(GitCompareArgs.IgnoreAllSpace);
+        args.AddRange(GitCompareArgs.ComparisonArgs(options));
         args.Add("--");
         args.Add(entry.Path);
         var result = await _runner.RunAsync(args.ToArray()).ConfigureAwait(false);
