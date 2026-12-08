@@ -246,7 +246,7 @@ public sealed class DiffCommitPickerTests : IDisposable
         Assert.True(vm.HasSessionFileFilter);
         Assert.True(vm.OnlySessionFiles);
         Assert.Equal(["c.txt", "e.txt"], Names(vm));
-        Assert.Equal("この会話のファイルだけ（2 / 4）", vm.SessionFilterLabel);
+        Assert.Equal("この会話のファイルだけ（2）", vm.SessionFilterLabel);
 
         vm.OnlySessionFiles = false;
         PumpUntil(() => vm.Files.Count == 4);

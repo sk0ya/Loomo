@@ -391,7 +391,9 @@
                         <Border x:Name="box" Grid.Column="0" Width="16" Height="16"
                                 CornerRadius="3" Margin="0,1,8,0" VerticalAlignment="Top"
                                 Background="{TemplateBinding Background}"
-                                BorderBrush="{DynamicResource Border}" BorderThickness="1">
+                                BorderBrush="{DynamicResource FgDim}" BorderThickness="1">
+                            <!-- 外れた四角の枠は区切り線の色（Border）だと地に溶けて、チェックだと気づけなかった（2026-12-09）。
+                                 押せる部品なので、薄い文字の色で形を見せる。 -->
                             <Path x:Name="check" Width="10" Height="10" Stretch="Uniform"
                                   Visibility="Collapsed"
                                   Stroke="{DynamicResource AccentFg}" StrokeThickness="2"

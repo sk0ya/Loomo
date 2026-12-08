@@ -26,8 +26,9 @@ public sealed partial class DiffSessionViewModel
     private int _sessionFileCount;
     private int _scopeFileCount;
 
-    /// <summary>チェックの文字：何に絞るかと、絞った数／全体の数。</summary>
-    public string SessionFilterLabel => $"この会話のファイルだけ（{_sessionFileCount} / {_scopeFileCount}）";
+    /// <summary>チェックの文字：何に絞るかと、この会話のファイルの数。「1 / 3」と全体を添えると、すぐ上の「ファイル 2/3」
+    /// （何番目か）と同じ形で意味が違い、読み違えた。全体の数は外せば一覧と見出しが言う。</summary>
+    public string SessionFilterLabel => $"この会話のファイルだけ（{_sessionFileCount}）";
 
     private bool _settingOnlySessionFilesQuietly;
 
