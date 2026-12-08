@@ -108,8 +108,9 @@ public sealed class ClaudeChangesNoticeTests
         Assert.False(vm.IsVisible);
         vm.ToggleCommand.Execute(null);
         Assert.True(vm.IsVisible);
-        vm.ToggleCommand.Execute(null);        // 出ている札は隠す
+        vm.IsShowing = false;                   // ヘッダーのオン／オフを切った：出ている札は隠す
         Assert.False(vm.IsVisible);
+        Assert.False(vm.IsShowing);
 
         // 新しいターンの札は隠していても出る。
         vm.Post(tab, new ClaudeWorkPlaces([scope], []), new Dictionary<string, ClaudeFileCounts> { [@"C:\repo"] = new(3, 3) });

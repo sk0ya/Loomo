@@ -204,7 +204,20 @@ public sealed partial class ClaudeChangesNoticeViewModel : ObservableObject
             Refresh();
     }
 
-    /// <summary>ペインヘッダーの「差分」：札を出す／隠す。</summary>
+    /// <summary>ペインヘッダーの「差分」のオン／オフ（札が出ているか）。書くと出す／隠す。</summary>
+    public bool IsShowing
+    {
+        get => IsVisible;
+        set
+        {
+            if (value != IsVisible)
+                Toggle();
+        }
+    }
+
+    partial void OnIsVisibleChanged(bool value) => OnPropertyChanged(nameof(IsShowing));
+
+    /// <summary>札を出す／隠す。</summary>
     [RelayCommand]
     private void Toggle()
     {
