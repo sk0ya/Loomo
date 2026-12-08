@@ -86,12 +86,12 @@ public sealed class ClaudeChangesNoticeTests
     }
 
     [Fact]
-    public void 閉じた札と差分を見て隠れた札は_ヘッダーの変更で出し直せる()
+    public void 閉じた札と差分を見て隠れた札は_ヘッダーの差分で出し直せる()
     {
         var vm = new ClaudeChangesNoticeViewModel();
         var tab = Guid.NewGuid();
         vm.ShowFor(tab);
-        Assert.False(vm.HasNotice);   // 札が無いタブでは「変更」を出さない
+        Assert.False(vm.HasNotice);   // 札が無いタブでは「差分」を出さない
         var scope = new ClaudeWorkScope(@"C:\repo", "abc", "repo", false, 0);
         vm.Post(tab, new ClaudeWorkPlaces([scope], []), new Dictionary<string, ClaudeFileCounts> { [@"C:\repo"] = new(2, 2) });
         Assert.True(vm.IsVisible);

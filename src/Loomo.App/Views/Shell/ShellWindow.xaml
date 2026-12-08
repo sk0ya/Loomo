@@ -1055,13 +1055,13 @@
                              前に出ているタブに札があるときだけ。札が出ている間はアクセント色の文字で示す -->
                         <Button DockPanel.Dock="Right" DataContext="{Binding ClaudeChanges}"
                                 Style="{StaticResource CaptionButton}" Width="Auto" Height="24" Margin="0,0,4,0"
-                                FontSize="{DynamicResource Fs11}" AutomationProperties.Name="Claude の変更"
+                                FontSize="{DynamicResource Fs11}" AutomationProperties.Name="差分"
                                 ToolTip="この会話で Claude が変えたものの知らせ（差分を開く札）を出す／隠す"
                                 Visibility="{Binding HasNotice, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}"
                                 Command="{Binding ToggleCommand}">
                             <!-- CaptionButton のテンプレートは Padding を見ないので、余白は文字の側に付ける。
                                  札が出ている間はアクセント色の文字（押すと隠れる）。隠れている間はボタンの色（薄い文字・ホバーで濃く） -->
-                            <TextBlock Text="Claude の変更" Margin="8,0">
+                            <TextBlock Text="差分" Margin="8,0">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock" BasedOn="{StaticResource ContentText}">
                                         <Style.Triggers>

@@ -39,7 +39,7 @@ public sealed partial class ClaudeChangesPlace : ObservableObject
 /// git の外）なら場所ごとの行を並べ、行ごとに差分を見られる（Diff は 1 つの場所ずつ・§15.4.1）。
 /// 札はタブごとに 1 枚（読み直すたびに置き換わる）で、前に出ているタブの札だけを見せる。
 /// 閉じるで隠れる（次の頼みごとでは消さない——中身は会話全体なので古くならない）。1 つだけの札は差分を見ても隠れる。
-/// 隠した札はペインヘッダーの「変更」（<see cref="ToggleCommand"/>）で出し直せる。札が消えるのはタブを閉じたときと、見せるものが無くなったときだけ。
+/// 隠した札はペインヘッダーの「差分」（<see cref="ToggleCommand"/>）で出し直せる。札が消えるのはタブを閉じたときと、見せるものが無くなったときだけ。
 /// フォーカスは取らない。UI スレッド専用。
 /// </summary>
 public sealed partial class ClaudeChangesNoticeViewModel : ObservableObject
@@ -56,7 +56,7 @@ public sealed partial class ClaudeChangesNoticeViewModel : ObservableObject
     /// <summary>1 行の札の説明（ほかの変更があるときだけ。無ければ null で、ツールチップを出さない）。</summary>
     [ObservableProperty] private string? _messageToolTip;
     [ObservableProperty] private bool _isSingle;
-    /// <summary>前に出ているタブに札がある（出ていても隠していても）。ペインヘッダーの「変更」を出す。</summary>
+    /// <summary>前に出ているタブに札がある（出ていても隠していても）。ペインヘッダーの「差分」を出す。</summary>
     [ObservableProperty] private bool _hasNotice;
 
     /// <summary>場所ごとの行（2 つ以上のとき）。</summary>
@@ -196,7 +196,7 @@ public sealed partial class ClaudeChangesNoticeViewModel : ObservableObject
         ShowRequested?.Invoke(place, notice.Places);
     }
 
-    /// <summary>×：札を隠す（ペインヘッダーの「変更」で出し直せる）。</summary>
+    /// <summary>×：札を隠す（ペインヘッダーの「差分」で出し直せる）。</summary>
     [RelayCommand]
     private void Close()
     {
@@ -204,7 +204,7 @@ public sealed partial class ClaudeChangesNoticeViewModel : ObservableObject
             Refresh();
     }
 
-    /// <summary>ペインヘッダーの「変更」：札を出す／隠す。</summary>
+    /// <summary>ペインヘッダーの「差分」：札を出す／隠す。</summary>
     [RelayCommand]
     private void Toggle()
     {
