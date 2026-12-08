@@ -282,21 +282,33 @@ public sealed partial class DiffSessionViewModel
     }
 
     /// <summary>
-    /// 全文の統合表示で隠すパッチ先頭の行数（<c>diff --git</c>・<c>index</c>・<c>---</c>/<c>+++</c>・唯一の <c>@@</c> まで）。
-    /// 全文はハンクが 1 つでファイルの 1 行目から始まるので、これらはファイルを読む邪魔でしかない（左右の全文表示も隠している）。
-    /// 行番号は @@ が無ければ 1 行目から数える（<see cref="DiffRowLineMapper.LineForUnifiedRow"/>）ので消してよい。
+    /// 統合表示で隠すパッチ先頭の行数。<c>diff --git</c>・<c>index</c>・<c>---</c>/<c>+++</c>（と新規・削除のモード行）は、
+    /// どのファイルかを一覧と見出しが既に言っているので、読む邪魔でしかない（左右の表示も隠している）。
+    /// 全文はハンクが 1 つでファイルの 1 行目から始まるので、唯一の <c>@@</c> まで隠す（行番号は @@ が無ければ 1 行目から
+    /// 数える＝<see cref="DiffRowLineMapper.LineForUnifiedRow"/>）。折りたたむ表示はハンクの切れ目に @@ が要るので、その手前まで。
     /// 行の添字をパッチの行へ戻す所（ステージの印・選んだ行の行番号）は、必ずこの数だけずらして数える。
-    /// 折りたたむ統合表示はハンクの切れ目に @@ が要るので隠さない（0）。
+    /// 折りたたむ表示で、名前の変更・モードの変更などを言う行が混じる見出しは、それが中身なので残す（0）。
     /// </summary>
     internal static int HiddenPatchRows(string patch, int context)
     {
-        if (context != FullFileContext) return 0;
         var lines = patch.Replace("\r\n", "\n").Split('\n');
         for (var i = 0; i < lines.Length; i++)
+        {
             if (lines[i].StartsWith("@@", StringComparison.Ordinal))
-                return i + 1;
+                return context == FullFileContext ? i + 1 : i;
+            if (context != FullFileContext && !IsPlainPatchChrome(lines[i]))
+                return 0;
+        }
         return 0;   // ハンクの無いパッチ（バイナリ・モード変更だけ）は見出しが中身なので残す
     }
+
+    private static bool IsPlainPatchChrome(string line)
+        => line.StartsWith("diff --git ", StringComparison.Ordinal)
+           || line.StartsWith("index ", StringComparison.Ordinal)
+           || line.StartsWith("--- ", StringComparison.Ordinal)
+           || line.StartsWith("+++ ", StringComparison.Ordinal)
+           || line.StartsWith("new file mode ", StringComparison.Ordinal)
+           || line.StartsWith("deleted file mode ", StringComparison.Ordinal);
 
     private async Task<SideContent> BuildSideContentAsync(DiffFileItem? item)
     {

@@ -118,8 +118,10 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
     /// 空白の比べ方（WinMerge と同じ：比べる／量の違いを無視 <c>-b</c>／すべて無視 <c>-w</c>）。字下げの付け直し・
     /// 整形だけの変更を消して、本当の変更だけを読むためのもの。行番号は実ファイルのままなので、ステージ・破棄・
     /// 行へ飛ぶはそのまま使える。
+    /// <para>既定は「量の違いを無視」（<c>-b</c>）。要素で包み直しただけの字下げの付け直しで、中身の同じ行まで
+    /// 赤と緑のかたまりに入り、本当の変更が埋もれていた。字下げを足した・消した（0 ↔ あり）行は -b でも残る。</para>
     /// </summary>
-    [ObservableProperty] private DiffWhitespace _whitespace;
+    [ObservableProperty] private DiffWhitespace _whitespace = DiffWhitespace.IgnoreChange;
 
     /// <summary>改行コード（CRLF／LF）の違いを無視する（<c>--ignore-cr-at-eol</c>）。改行コードを付け替えただけの行を消す。</summary>
     [ObservableProperty] private bool _ignoreLineEndings;

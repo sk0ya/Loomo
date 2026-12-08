@@ -50,7 +50,8 @@ internal static class DiffInlineHighlighter
             {
                 if (r < 0 || a < 0) continue;
                 var (leftRow, rightRow) = (removed[r], added[a]);
-                if (InlineDiff.Compute(Body(rows[leftRow].Text, offset), Body(rows[rightRow].Text, offset)) is not { } change)
+                var (leftBody, rightBody) = (Body(rows[leftRow].Text, offset), Body(rows[rightRow].Text, offset));
+                if (WithoutWhitespaceOnly(InlineDiff.Compute(leftBody, rightBody), leftBody, rightBody) is not { } change)
                     continue;
                 result[leftRow] = Shift(change.Left, offset);
                 result[rightRow] = Shift(change.Right, offset);
@@ -65,8 +66,35 @@ internal static class DiffInlineHighlighter
     /// </summary>
     internal static InlineChange? ForSideRow(DiffSideRowVm row)
         => row is { LeftKind: "Removed", RightKind: "Added" }
-            ? InlineDiff.Compute(row.LeftText, row.RightText)
+            ? WithoutWhitespaceOnly(InlineDiff.Compute(row.LeftText, row.RightText), row.LeftText, row.RightText)
             : null;
+
+    /// <summary>
+    /// 範囲の両端の空白を削り、空白だけの範囲は捨てる（両側とも残らなければ null）。字下げを付け直した行では、
+    /// 行内でいちばん濃い印が行頭の空白の四角になり、意味の無い所がいちばん目立っていた。空白だけが違う行は、
+    /// 行の背景色がもう「変わった」と言っている。
+    /// </summary>
+    internal static InlineChange? WithoutWhitespaceOnly(InlineChange? change, string left, string right)
+    {
+        if (change is null) return null;
+        var leftSpans = Trim(change.Left, left);
+        var rightSpans = Trim(change.Right, right);
+        return leftSpans.Count == 0 && rightSpans.Count == 0 ? null : new InlineChange(leftSpans, rightSpans);
+    }
+
+    private static IReadOnlyList<TextSpan> Trim(IReadOnlyList<TextSpan> spans, string text)
+    {
+        var result = new List<TextSpan>(spans.Count);
+        foreach (var span in spans)
+        {
+            var start = Math.Clamp(span.Start, 0, text.Length);
+            var end = Math.Clamp(span.End, start, text.Length);
+            while (start < end && char.IsWhiteSpace(text[start])) start++;
+            while (end > start && char.IsWhiteSpace(text[end - 1])) end--;
+            if (end > start) result.Add(new TextSpan(start, end - start));
+        }
+        return result;
+    }
 
     private static string Body(string text, int offset) => offset > 0 && text.Length >= offset ? text[offset..] : text;
 

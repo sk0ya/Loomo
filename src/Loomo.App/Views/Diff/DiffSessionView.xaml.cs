@@ -537,6 +537,15 @@ public partial class DiffSessionView : UserControl, IDisposable
         UnifiedBox.PreviewMouseRightButtonDown += OnBodyRightButtonDown;
         // キーボード（メニューキー／Shift+F10）で開いたときはマウス座標が無いのでキャレット行を対象にする。
         UnifiedBox.ContextMenuOpening += OnBodyContextMenuOpening;
+        // 行番号の欄は本文ではないので、コピーには載せない（Ctrl+C・右クリックの「コピー」どちらもここを通る）。
+        DataObject.AddCopyingHandler(UnifiedBox, OnUnifiedCopying);
+    }
+
+    private void OnUnifiedCopying(object sender, DataObjectCopyingEventArgs e)
+    {
+        if (e.IsDragDrop) return;
+        e.CancelCommand();
+        ClipboardText.Set(DiffFlowDocumentRenderer.SelectedText(UnifiedBox.Selection));
     }
 
     /// <summary>Shift 押下中のホイールを統合表示の横スクロールに割り当てる。</summary>
@@ -683,7 +692,7 @@ public partial class DiffSessionView : UserControl, IDisposable
     {
         if (Vm is not { } vm) return;
         var box = (sender as MenuItem)?.Parent is ContextMenu { PlacementTarget: RichTextBox target } ? target : null;
-        CompareWithClipboard(vm, box?.Selection.Text ?? "");
+        CompareWithClipboard(vm, box is null ? "" : DiffFlowDocumentRenderer.SelectedText(box.Selection));
     }
 
     private static void CompareWithClipboard(DiffSessionViewModel vm, string selected)

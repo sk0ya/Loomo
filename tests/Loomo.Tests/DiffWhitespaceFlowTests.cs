@@ -133,11 +133,21 @@ public class DiffWhitespaceFlowTests : IDisposable
     {
         File.WriteAllText(FilePath, Original.Replace("\n", "\r\n"));   // 改行コードだけを付け替える
         var vm = Show();
+        // 既定の「空白の量は無視」（-b）は行末の CR も空白として無視するので、空白も比べる見方で確かめる。
+        vm.Whitespace = DiffWhitespace.Compare;
         PumpUntil(() => vm.SideRows.Any(r => r.RightKind == "Added"));
 
         vm.IgnoreLineEndings = true;
         PumpUntil(() => vm.SideRows.Count > 0 && vm.SideRows.All(r => r.RightKind != "Added"));
         Assert.Equal("改行コード無視", vm.ComparisonLabel);
+    });
+
+    [Fact]
+    public void 既定の比べ方は空白の量を無視する() => RunSta(() =>
+    {
+        var vm = Show();
+        Assert.Equal(DiffWhitespace.IgnoreChange, vm.Whitespace);
+        Assert.Equal("空白の量は無視", vm.ComparisonLabel);
     });
 
     private DiffSessionViewModel Show()

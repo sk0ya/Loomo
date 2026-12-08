@@ -15,10 +15,15 @@ internal readonly record struct DiffUnifiedDocumentBuild(FlowDocument Document, 
 internal sealed class DiffFlowDocumentRenderer
 {
     internal const double LineHeight = 16.0;
-    private static readonly Brush AddedBackground = FrozenBrush("#1F4CAF50");
+    // 増減は行の背景と行頭の +／- の色だけで言う。本文の文字は染めない——赤い地に赤い字はコントラストが落ち、
+    // 構文色の付かない所（XAML の続きの行の属性など）だけ赤／緑になって、色の意味が 2 つに割れていた。
+    private static readonly Brush AddedBackground = FrozenBrush("#264CAF50");
     private static readonly Brush AddedForeground = FrozenBrush("#FF81C784");
-    private static readonly Brush RemovedBackground = FrozenBrush("#1FE57373");
+    private static readonly Brush RemovedBackground = FrozenBrush("#26E57373");
     private static readonly Brush RemovedForeground = FrozenBrush("#FFE57373");
+
+    /// <summary>行番号の Run の印。コピーするときはこの Run を外す（<see cref="SelectedText"/>）。</summary>
+    internal static readonly object GutterTag = new();
     // 行内差分（行の中で実際に変わった文字）。行の背景と同じ色相をずっと濃くして、行の色の上に重ねる。
     private static readonly Brush AddedChangeBackground = FrozenBrush("#664CAF50");
     private static readonly Brush RemovedChangeBackground = FrozenBrush("#66E57373");
@@ -40,15 +45,25 @@ internal sealed class DiffFlowDocumentRenderer
     {
         inline ??= DiffInlineHighlighter.None;
         moves ??= DiffMoveHighlighter.None;
+        var numbers = DiffUnifiedGutter.LineNumbers(rows);
+        var indent = DiffUnifiedGutter.CommonIndent(rows);
+        var digits = numbers.Max(n => n?.ToString(CultureInfo.InvariantCulture).Length) ?? 0;
+        string Gutter(int index) => digits == 0
+            ? ""
+            : (numbers[index]?.ToString(CultureInfo.InvariantCulture) ?? "").PadLeft(digits) + " ";
         // 左端のステージの帯（枠3＋余白3）のぶん広げる。足さないと最長の行が折り返す。
-        var document = NewDocument(MeasureMaxWidth(rows.Select(row => row.Text)) + StagedBarWidth);
+        var shown = rows.Select((row, i) => Gutter(i) + (row.Kind == "Gap"
+            ? DiffUnifiedGutter.GapLabel(row.Text)
+            : row.Text.Remove(DiffUnifiedGutter.MarkerLength(row), indent[i])));
+        var document = NewDocument(MeasureMaxWidth(shown) + StagedBarWidth);
         var build = new ChunkedAppendState(rows.Count, (start, end) =>
         {
             for (var index = start; index < end; index++)
             {
                 var paragraph = TextParagraph(
                     rows[index].Text, rows[index].Kind, TokensAt(syntax, index), rows[index].Staged,
-                    index < inline.Count ? inline[index] : null);
+                    index < inline.Count ? inline[index] : null,
+                    DiffUnifiedGutter.MarkerLength(rows[index]), indent[index], Gutter(index));
                 if (index < moves.Count && moves[index] is { } move)
                     MarkMoved(paragraph, move, rows[index].Staged, document);
                 document.Blocks.Add(paragraph);
@@ -95,14 +110,15 @@ internal sealed class DiffFlowDocumentRenderer
         return runs;
     }
 
-    /// <summary>行内差分の範囲だけ背景を濃くした、構文色なしの Run 列。</summary>
-    internal static List<Run> PlainRuns(string text, IReadOnlyList<TextSpan> changes, Brush foreground, Brush changeBackground)
+    /// <summary>行内差分の範囲だけ背景を濃くした、構文色なしの Run 列（文字は本文の色）。</summary>
+    internal static List<Run> PlainRuns(string text, IReadOnlyList<TextSpan> changes, Brush changeBackground)
     {
         var whole = new[] { new DiffSyntaxRun(0, text.Length, null) };
         var runs = new List<Run>();
         foreach (var segment in DiffSyntaxRunMapper.SplitByChanges(whole, changes))
         {
-            var run = new Run(text[segment.Start..segment.End]) { Foreground = foreground };
+            var run = new Run(text[segment.Start..segment.End]);
+            run.SetResourceReference(TextElement.ForegroundProperty, "Fg");
             if (segment.Changed) run.Background = changeBackground;
             runs.Add(run);
         }
@@ -135,9 +151,12 @@ internal sealed class DiffFlowDocumentRenderer
     private static readonly Brush StagedBar = FrozenBrush("#FF42A5F5");
     private const double StagedBarWidth = 6;
 
+    /// <param name="markerLength">行頭の +／-／空白の 1 文字（git のパッチ）の長さ。本文と分けて、増減の色はここにだけ付ける。</param>
+    /// <param name="strip">本文の頭から詰める共通の字下げの文字数（<see cref="DiffUnifiedGutter.CommonIndent"/>）。</param>
+    /// <param name="gutter">行番号の欄（桁を揃えた文字列。空なら出さない）。</param>
     private static Paragraph TextParagraph(
         string text, string kind, SyntaxToken[]? tokens = null, bool staged = false,
-        IReadOnlyList<TextSpan>? changes = null)
+        IReadOnlyList<TextSpan>? changes = null, int markerLength = 0, int strip = 0, string gutter = "")
     {
         var paragraph = NewParagraph();
         // 帯の幅ぶん、ステージしていない行も左を空けて桁を揃える。
@@ -150,35 +169,118 @@ internal sealed class DiffFlowDocumentRenderer
             "Removed" => RemovedBackground,
             _ => null,
         };
+        if (gutter.Length > 0)
+        {
+            var number = new Run(gutter) { Tag = GutterTag };
+            number.SetResourceReference(TextElement.ForegroundProperty, "FgDim");
+            paragraph.Inlines.Add(number);
+        }
+        if (kind is "Gap" or "Header")
+        {
+            var label = new Run(kind == "Gap" ? DiffUnifiedGutter.GapLabel(text) : text);
+            label.SetResourceReference(TextElement.ForegroundProperty, "FgDim");
+            if (text.StartsWith("━━", StringComparison.Ordinal))
+            {
+                // 通しで読むときのファイルの見出し：本文の色・太字で、ファイルの切れ目を目立たせる
+                label.SetResourceReference(TextElement.ForegroundProperty, "Fg");
+                label.FontWeight = FontWeights.SemiBold;
+            }
+            paragraph.Inlines.Add(label);
+            return paragraph;
+        }
+
+        markerLength = Math.Clamp(markerLength, 0, text.Length);
+        strip = Math.Clamp(strip, 0, text.Length - markerLength);
+        if (markerLength > 0)
+        {
+            var marker = new Run(text[..markerLength]);
+            switch (kind)
+            {
+                case "Added": marker.Foreground = AddedForeground; break;
+                case "Removed": marker.Foreground = RemovedForeground; break;
+                default: marker.SetResourceReference(TextElement.ForegroundProperty, "FgDim"); break;
+            }
+            paragraph.Inlines.Add(marker);
+        }
+        var offset = markerLength + strip;
+        var body = text[offset..];
         var changeBackground = kind switch
         {
             "Added" => AddedChangeBackground,
             "Removed" => RemovedChangeBackground,
             _ => null,
         };
+        var bodyChanges = ShiftSpans(changes, offset, body.Length);
         if (tokens is { Length: > 0 })
         {
-            paragraph.Inlines.AddRange(SyntaxRuns(text, tokens, changes: changes, changeBackground: changeBackground));
+            paragraph.Inlines.AddRange(SyntaxRuns(
+                body, ShiftTokens(tokens, offset), changes: bodyChanges, changeBackground: changeBackground));
             return paragraph;
         }
-        if (changes is { Count: > 0 } && changeBackground is not null)
+        if (bodyChanges is { Count: > 0 } && changeBackground is not null)
         {
-            paragraph.Inlines.AddRange(PlainRuns(
-                text, changes, kind == "Added" ? AddedForeground : RemovedForeground, changeBackground));
+            paragraph.Inlines.AddRange(PlainRuns(body, bodyChanges, changeBackground));
             return paragraph;
         }
 
-        var run = new Run(text);
-        switch (kind)
-        {
-            case "Added": run.Foreground = AddedForeground; break;
-            case "Removed": run.Foreground = RemovedForeground; break;
-            case "Gap": run.SetResourceReference(TextElement.ForegroundProperty, "Accent"); break;
-            case "Header": run.SetResourceReference(TextElement.ForegroundProperty, "FgDim"); break;
-            default: run.SetResourceReference(TextElement.ForegroundProperty, "Fg"); break;
-        }
+        var run = new Run(body);
+        run.SetResourceReference(TextElement.ForegroundProperty, "Fg");
         paragraph.Inlines.Add(run);
         return paragraph;
+    }
+
+    /// <summary>表示行の桁のトークンを、頭の <paramref name="offset"/> 文字を落とした本文の桁へ移す（落ちた所に掛かる分は切る）。</summary>
+    private static SyntaxToken[] ShiftTokens(SyntaxToken[] tokens, int offset)
+    {
+        if (offset == 0) return tokens;
+        var shifted = new List<SyntaxToken>(tokens.Length);
+        foreach (var token in tokens)
+        {
+            var start = Math.Max(token.StartColumn - offset, 0);
+            var end = token.StartColumn + token.Length - offset;
+            if (end > start) shifted.Add(token with { StartColumn = start, Length = end - start });
+        }
+        return shifted.ToArray();
+    }
+
+    private static IReadOnlyList<TextSpan>? ShiftSpans(IReadOnlyList<TextSpan>? spans, int offset, int length)
+    {
+        if (spans is not { Count: > 0 } || offset == 0) return spans;
+        var shifted = new List<TextSpan>(spans.Count);
+        foreach (var span in spans)
+        {
+            var start = Math.Clamp(span.Start - offset, 0, length);
+            var end = Math.Clamp(span.End - offset, start, length);
+            if (end > start) shifted.Add(new TextSpan(start, end - start));
+        }
+        return shifted;
+    }
+
+    /// <summary>
+    /// 選んだ範囲の文字（行番号の欄を除く）。行番号は本文ではないので、コピーやクリップボードとの比較に混ぜない。
+    /// 段落（＝差分の 1 行）ごとに改行でつなぐ。
+    /// </summary>
+    internal static string SelectedText(TextSelection selection)
+    {
+        if (selection.IsEmpty) return "";
+        var (start, end) = (selection.Start, selection.End);
+        if (start.Paragraph is not { } first) return selection.Text;
+        var lines = new List<string>();
+        for (Block? block = first; block is not null; block = block.NextBlock)
+        {
+            if (block.ContentStart.CompareTo(end) >= 0) break;
+            if (block is not Paragraph paragraph) continue;
+            var line = new System.Text.StringBuilder();
+            foreach (var inline in paragraph.Inlines)
+            {
+                if (inline is Run { Tag: var tag } && ReferenceEquals(tag, GutterTag)) continue;
+                var from = inline.ContentStart.CompareTo(start) < 0 ? start : inline.ContentStart;
+                var to = inline.ContentEnd.CompareTo(end) > 0 ? end : inline.ContentEnd;
+                if (from.CompareTo(to) < 0) line.Append(new TextRange(from, to).Text);
+            }
+            lines.Add(line.ToString());
+        }
+        return string.Join(Environment.NewLine, lines);
     }
 
     private static Paragraph NewParagraph() => new()
