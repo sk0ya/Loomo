@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Windows.Controls;
 using System.Windows.Threading;
@@ -11,7 +12,13 @@ namespace sk0ya.Loomo.App.Services;
 /// （左右並びはエディタ2つで出すので、ここでは組み立てない＝<see cref="DiffSideEditorPresenter"/>）。</summary>
 internal sealed class DiffDocumentBuildController : IDisposable
 {
-    private const int BuildChunkRows = 100;
+    // 最初の 1 回は 1 画面ぶんを一度に出す（開いた直後に上が空いて見えないように）。
+    private const int FirstChunkRows = 60;
+    // あとは行数ではなく時間で区切る。表示中の RichTextBox に段落を足すのは 1 行 0.2ms ほど、その後のレイアウトも
+    // ほぼ同じだけかかる。100 行ずつだと 1 回で 50ms 前後 UI が止まり、長い差分を開くと数秒カクついた。
+    // 足す側を 6ms で切れば、レイアウトと合わせても 1 フレームに収まり、合間にキー入力・スクロールが通る。
+    private const int SliceRows = 10;
+    private static readonly TimeSpan StepBudget = TimeSpan.FromMilliseconds(6);
 
     private readonly Dispatcher _dispatcher;
     private readonly Func<DiffSessionViewModel?> _viewModel;
@@ -65,13 +72,19 @@ internal sealed class DiffDocumentBuildController : IDisposable
         var document = _renderer.BuildUnified(rows, syntax, inline, moves);
         _unifiedBox.Document = document.Document;
         _unifiedBuild = document.Build;
+        _unifiedBuild.Step(FirstChunkRows);
         Pump(_unifiedBuild);
     }
 
     private void Pump(ChunkedAppendState build)
     {
-        build.Step(BuildChunkRows);
         if (!build.IsRunning) return;
-        _dispatcher.BeginInvoke(new Action(() => Pump(build)), DispatcherPriority.Background);
+        _dispatcher.BeginInvoke(new Action(() =>
+        {
+            var started = Stopwatch.GetTimestamp();
+            do build.Step(SliceRows);
+            while (build.IsRunning && Stopwatch.GetElapsedTime(started) < StepBudget);
+            Pump(build);
+        }), DispatcherPriority.Background);
     }
 }

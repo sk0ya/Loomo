@@ -12,6 +12,8 @@
         <!-- 差分本体テキスト（読み取り専用 RichTextBox）：普通のテキストとして文字単位で選択・コピーできる -->
         <Style x:Key="DiffTextBox" TargetType="RichTextBox">
             <Setter Property="IsReadOnly" Value="True" />
+            <!-- 読み取り専用なので取り消しの記録は要らない。有効なままだと段落を足すたびに記録され、組み立てが 3 割ほど重くなる -->
+            <Setter Property="IsUndoEnabled" Value="False" />
             <Setter Property="IsReadOnlyCaretVisible" Value="False" />
             <Setter Property="IsDocumentEnabled" Value="True" />
             <Setter Property="IsInactiveSelectionHighlightEnabled" Value="True" />
