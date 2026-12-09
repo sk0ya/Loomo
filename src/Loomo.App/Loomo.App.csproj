@@ -228,4 +228,11 @@
           WorkingDirectory="$(MarpWorkDir)" />
   </Target>
 
+  <!-- リモートデスクトップ越しでも WPF を GPU で描く。既定では RDP セッションに入ると WPF はソフトウェア描画へ落ち、
+       エディタ・ターミナルのスクロールや差分が重くなる。runtimeconfig.json に入り起動時に効く（.NET Core 3.0 以降のスイッチ）。
+       相手側 PC に GPU が無い／RDP が GPU を使わない設定なら、WPF は自分でソフトウェア描画へ戻る。 -->
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="Switch.System.Windows.Media.EnableHardwareAccelerationInRdp" Value="true" />
+  </ItemGroup>
+
 </Project>
