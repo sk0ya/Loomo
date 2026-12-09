@@ -447,44 +447,62 @@ internal sealed class PaneSplitView
             }
             _root = ViewportTree.Normalize(_root);
 
-            // 既存の親から全コントロール・全コンテナを外してから組み直す。
-            foreach (var el in _allControls())
+            // 組み直すのは見せるコントロールとビューポートの枠だけ。退避中のコントロールは parking に置いたまま動かさない：
+            // 外して付け直すと全タブに Unloaded / Loaded が走り（ターミナルならプロファイル探しと描画キャッシュの作り直し）、
+            // タブ切替の重さがタブの数に比例する（Claude Code のタブを並べると切替が重い・2026-12-09）。
+            var shown = new HashSet<FrameworkElement>();
+            foreach (var leaf in Leaves())
+            {
+                if (_resolve(leaf.TabId) is { } control)
+                    shown.Add(control);
+            }
+            foreach (var el in shown)
                 ViewportTree.Detach(el);
             foreach (var leaf in Leaves())
             {
                 leaf.Container.Child = null;
                 ViewportTree.Detach(leaf.Container);
             }
-            ViewportTree.Detach(_parking);
-            _host.Children.Clear();
+            for (var i = _host.Children.Count - 1; i >= 0; i--)
+            {
+                if (!ReferenceEquals(_host.Children[i], _parking))
+                    _host.Children.RemoveAt(i);
+            }
             _host.RowDefinitions.Clear();
             _host.ColumnDefinitions.Clear();
 
             var visual = Build(_root!);
-            _host.Children.Add(visual);
+            _host.Children.Insert(0, visual);
 
-            // 各ビューポートに表示コントロールを差し込み、残りは parking へ退避。
-            var shown = new HashSet<FrameworkElement>();
+            // 各ビューポートに表示コントロールを差し込み、残りで parking に居ないものだけ退避する。
             foreach (var leaf in Leaves())
             {
                 if (_resolve(leaf.TabId) is { } control)
                 {
-                    ViewportTree.Detach(control);
                     control.Visibility = Visibility.Visible;
                     leaf.Container.Child = control;
-                    shown.Add(control);
                 }
             }
-            _parking.Children.Clear();
-            foreach (var el in _allControls())
+            var all = _allControls().ToHashSet();
+            for (var i = _parking.Children.Count - 1; i >= 0; i--)
             {
-                if (shown.Contains(el))
+                // 閉じたタブのコントロールは parking から降ろす（以前は毎回 Clear していた）。
+                if (_parking.Children[i] is FrameworkElement parked && !all.Contains(parked))
+                    _parking.Children.RemoveAt(i);
+            }
+            foreach (var el in all)
+            {
+                if (shown.Contains(el) || ReferenceEquals(el.Parent, _parking))
                     continue;
                 ViewportTree.Detach(el);
                 el.Visibility = Visibility.Collapsed;
                 _parking.Children.Add(el);
             }
-            _host.Children.Add(_parking);
+            if (!ReferenceEquals(_parking.Parent, _host))
+            {
+                ViewportTree.Detach(_parking);
+                _host.Children.Add(_parking);
+            }
 
             UpdateFocusBorders();
         }
