@@ -173,12 +173,16 @@ public class DiffWhitespaceFlowTests : IDisposable
         return output;
     }
 
-    private static void PumpUntil(Func<bool> condition)
+    private static void PumpUntil(
+        Func<bool> condition,
+        [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(condition))] string? what = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
     {
         var deadline = DateTime.UtcNow.AddSeconds(20);
         while (!condition())
         {
-            if (DateTime.UtcNow > deadline) throw new TimeoutException("条件が満たされないまま時間切れ");
+            if (DateTime.UtcNow > deadline)
+                throw new TimeoutException($"条件が満たされないまま時間切れ（{line} 行目: {what}）");
             var frame = new DispatcherFrame();
             _ = Dispatcher.CurrentDispatcher.BeginInvoke(
                 DispatcherPriority.ApplicationIdle, new Action(() => frame.Continue = false));

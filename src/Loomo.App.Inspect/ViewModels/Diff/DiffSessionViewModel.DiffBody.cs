@@ -161,33 +161,23 @@ public sealed partial class DiffSessionViewModel
         var stageMap = await LoadStageMapAsync(item);
         if (IsSideBySide)
         {
-            var content = await BuildSideContentAsync(item);
+            var content = await BuildSideContentAsync(item, stageMap);
             if (version != _diffLoadVersion)
                 return; // より新しい読込が始まっている
-            var sideRows = stageMap is null ? content.Rows : await Task.Run(() => MarkStaged(content.Rows, stageMap));
-            if (version != _diffLoadVersion)
-                return;
             SetSideRowsItem(item);
-            SetSideShown(DiffShownSidesRule.For(sideRows));
-            ReplaceIfChanged(SideRows, sideRows);
+            SetSideShown(DiffShownSidesRule.For(content.Rows));
+            ReplaceIfChanged(SideRows, content.Rows);
         }
         else
         {
             var context = UnifiedContext;
-            var content = await BuildUnifiedContentAsync(item, context);
-            var rows = content.Rows;
-            if (stageMap is not null)
-            {
-                // 印付けはパッチ全体を行に分けて数えるので、全文表示では数千行ぶんの仕事になる。UI スレッドの外で。
-                var patch = await GetPatchTextAsync(item!, context, DiffOptions);
-                rows = await Task.Run(() => MarkStaged(content.Rows, patch, context, stageMap));
-            }
+            var content = await BuildUnifiedContentAsync(item, context, stageMap);
             if (version != _diffLoadVersion)
                 return;
             UnifiedSyntax = content.Syntax;
             UnifiedInline = content.Inline;
             UnifiedMoves = content.Moves;
-            ReplaceIfChanged(DiffRows, rows);
+            ReplaceIfChanged(DiffRows, content.Rows);
         }
     }
 
@@ -249,7 +239,9 @@ public sealed partial class DiffSessionViewModel
     // 逃がせるのはここまで——この後の FlowDocument 構築とレイアウトは UI スレッドでしかできない。
 
     /// <param name="context">変更の前後に残す行数。<see cref="FullFileContext"/> なら全文（「全文」の形式）。</param>
-    private async Task<UnifiedContent> BuildUnifiedContentAsync(DiffFileItem? item, int context)
+    /// <param name="stageMap">行に付ける「ステージ済み」の印の対応表（null なら付けない）。印付けもパッチ全体を行に分けて
+    /// 数えるので、組み立てと同じ <c>Task.Run</c> の中でやる（UI スレッドにもスレッドプールの往復にも足さない）。</param>
+    private async Task<UnifiedContent> BuildUnifiedContentAsync(DiffFileItem? item, int context, StagedChangeMap? stageMap = null)
     {
         if (item is null)
             return new UnifiedContent(new List<DiffRowVm>(), DiffSyntaxHighlighter.None, DiffInlineHighlighter.None);
@@ -280,6 +272,7 @@ public sealed partial class DiffSessionViewModel
             var rows = new List<DiffRowVm>();
             foreach (var raw in text.Replace("\r\n", "\n").Split('\n').Skip(hidden))
                 rows.Add(new DiffRowVm(SideBySideDiff.ClassifyPatchLine(raw).ToString(), raw) { Prefixed = true });
+            if (stageMap is not null) rows = MarkStaged(rows, text, context, stageMap);
             return new UnifiedContent(
                 rows, DiffSyntaxHighlighter.ForUnified(path, hasPatchPrefix: true, rows),
                 DiffInlineHighlighter.ForUnified(rows, hasPatchPrefix: true)).WithMoves();
@@ -315,7 +308,7 @@ public sealed partial class DiffSessionViewModel
            || line.StartsWith("new file mode ", StringComparison.Ordinal)
            || line.StartsWith("deleted file mode ", StringComparison.Ordinal);
 
-    private async Task<SideContent> BuildSideContentAsync(DiffFileItem? item)
+    private async Task<SideContent> BuildSideContentAsync(DiffFileItem? item, StagedChangeMap? stageMap = null)
     {
         if (item is null)
             return new SideContent(new List<DiffSideRowVm>());
@@ -338,7 +331,8 @@ public sealed partial class DiffSessionViewModel
         {
             var rows = SideBySideDiff.FromUnifiedPatch(text, hideChrome: true);
             if (!options.IsPlain) rows = SideBySideDiff.Rediff(rows, options);
-            return new SideContent(ToSideRows(rows));
+            var sideRows = ToSideRows(rows);
+            return new SideContent(stageMap is null ? sideRows : MarkStaged(sideRows, stageMap));
         });
     }
 
