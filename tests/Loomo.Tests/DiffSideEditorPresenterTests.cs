@@ -235,6 +235,39 @@ public class DiffSideEditorPresenterTests : IDisposable
         });
     }
 
+    [Fact]
+    public void 複製は打鍵ごとの変わった範囲だけで両方向に揃い続ける()
+    {
+        RunSta(() =>
+        {
+            var events = new EditorDocumentEvents();
+            var body = string.Join("\n", Enumerable.Range(0, 200).Select(i => $"line {i}"));
+            var source = new VimEditorControl(new VimEditorControlOptions { WatchFileOnDisk = false });
+            source.SetText(body);
+            var mirror = new VimEditorControl(new VimEditorControlOptions { WatchFileOnDisk = false });
+            mirror.SetText(body);
+            using var sync = new EditorTextMirror(source, mirror, events);
+
+            // 挿入・改行・後退（行をまたいで消す）・行の削除・取り消しを、両側から混ぜて打つ。
+            Keys(source, "5", "G", "A", "x", "y", "Return", "z", "Back", "Back", "Back", "Escape");
+            Assert.Equal(source.Text, mirror.Text);
+            Keys(mirror, "1", "0", "0", "G", "d", "d", "j", "d", "d", "i", "Return", "Return", "Escape");
+            Assert.Equal(mirror.Text, source.Text);
+            Keys(source, "g", "g", "d", "j", "u");
+            Assert.Equal(source.Text, mirror.Text);
+            Keys(mirror, "G", "o", "e", "n", "d", "Escape");
+            Assert.Equal(mirror.Text, source.Text);
+            Assert.EndsWith("end", source.Text);
+        });
+    }
+
+    /// <summary>キーをエンジンへ直に入れる（実物の打鍵と同じく、1 手ごとに本文の変更が通知される）。</summary>
+    private static void Keys(VimEditorControl editor, params string[] keys)
+    {
+        foreach (var key in keys)
+            editor.Engine.ProcessKey(key);
+    }
+
     // ===== 組み立て =====
 
     private (DiffSideEditorPresenter Presenter, DiffSessionViewModel Vm) Show(FakeDocuments docs)

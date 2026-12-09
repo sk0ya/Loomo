@@ -498,8 +498,10 @@ internal sealed class DiffSideEditorPresenter : IDisposable
         try { source = existing ?? _documents.Open(_editablePath); }
         finally { _adopting = false; }
         if (source is null) return;
-        _link = new EditorTextMirror(source, _right, _documents.Events);
+        // 先にタブへ右の本文を入れてから同期をつなぐ。同期は変わった範囲だけを運ぶので、つないだ後に入れると
+        // その編集が右へ戻ってきて二重に入る。
         EditorTextMirror.ApplyAsEdit(source, _right.Text);
+        _link = new EditorTextMirror(source, _right, _documents.Events);
     }
 
     /// <summary>

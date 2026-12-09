@@ -1,4 +1,5 @@
 using Editor.Controls;
+using Editor.Core.Buffer;
 using Editor.Core.Lsp;
 
 namespace sk0ya.Loomo.App.Services;
@@ -11,6 +12,10 @@ namespace sk0ya.Loomo.App.Services;
 /// <para>受け側へは<b>編集として</b>入れる（<see cref="ApplyAsEdit"/>）。<c>SetText</c> は読み込みの扱いで、
 /// <c>BufferChanged</c> も LSP への変更通知も出さず Undo にも残らない——受け側のタブの未保存マーク・
 /// LSP・プレビューが取り残され、差分の取り直しも走らない。</para>
+///
+/// <para>運ぶのは変わった範囲だけ（<see cref="VimEditorControl.TextEdited"/>）。キー入力のたびに両方の本文を
+/// 丸ごと取り出して比べると、大きなファイルでは打つたびに文書数個ぶんの複製が UI スレッドで走る。
+/// 読み込み（<c>SetText</c>・<c>LoadFile</c>）は運ばない——それは呼び手が両方へ入れる。</para>
 ///
 /// <para>編集として入れるので受け側も「未保存」になる。片方を保存したら、本文が同じもう片方も保存済みに
 /// 揃える（<see cref="EditorDocumentEvents.Saved"/>）——揃えないと、保存した後も複製側に未保存の印が残り、
@@ -28,8 +33,8 @@ internal sealed class EditorTextMirror : IDisposable
         _source = source;
         _mirror = mirror;
         _events = events;
-        _source.BufferChanged += OnSourceBufferChanged;
-        _mirror.BufferChanged += OnMirrorBufferChanged;
+        _source.TextEdited += OnSourceEdited;
+        _mirror.TextEdited += OnMirrorEdited;
         if (_events is not null) _events.Saved += OnSaved;
     }
 
@@ -37,8 +42,8 @@ internal sealed class EditorTextMirror : IDisposable
 
     public void Dispose()
     {
-        _source.BufferChanged -= OnSourceBufferChanged;
-        _mirror.BufferChanged -= OnMirrorBufferChanged;
+        _source.TextEdited -= OnSourceEdited;
+        _mirror.TextEdited -= OnMirrorEdited;
         if (_events is not null) _events.Saved -= OnSaved;
     }
 
@@ -87,15 +92,27 @@ internal sealed class EditorTextMirror : IDisposable
         return new LspPosition(line, offset - lineStart);
     }
 
-    private void OnSourceBufferChanged(object? sender, EventArgs e) => Sync(_source, _mirror);
-    private void OnMirrorBufferChanged(object? sender, EventArgs e) => Sync(_mirror, _source);
+    private void OnSourceEdited(object? sender, EditorTextEditedEventArgs e) => Forward(_source, _mirror, e);
+    private void OnMirrorEdited(object? sender, EditorTextEditedEventArgs e) => Forward(_mirror, _source, e);
 
-    private void Sync(VimEditorControl from, VimEditorControl to)
+    /// <summary><paramref name="from"/> で起きた 1 つの変更を、同じ範囲の編集として <paramref name="to"/> へ入れる。
+    /// 変更の座標は変更前の本文のもので、両方の本文は揃っている前提——入れられなかったときや、入れた後の行数が
+    /// 食い違ったとき（前提が崩れていた）だけ、本文を丸ごと比べて揃え直す。</summary>
+    private void Forward(VimEditorControl from, VimEditorControl to, EditorTextEditedEventArgs e)
     {
-        if (_syncing || string.Equals(to.Text, from.Text, StringComparison.Ordinal))
+        if (_syncing || !e.IsCurrentBuffer || e.Change.Kind == TextBufferChangeKind.Reload)
             return;
+        var change = e.Change;
+        var edit = new LspTextEdit(
+            new LspRange(new LspPosition(change.StartLine, change.StartColumn), new LspPosition(change.EndLine, change.EndColumn)),
+            change.NewText);
         _syncing = true;
-        try { ApplyAsEdit(to, from.Text); }
+        try
+        {
+            if (!to.TryApplyLspTextEdits([edit], expectedVersion: null, out _)
+                || to.Engine.CurrentBuffer.Text.LineCount != from.Engine.CurrentBuffer.Text.LineCount)
+                ApplyAsEdit(to, from.Text);
+        }
         finally { _syncing = false; }
     }
 }

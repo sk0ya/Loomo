@@ -164,17 +164,24 @@ public sealed partial class DiffSessionViewModel
             var content = await BuildSideContentAsync(item);
             if (version != _diffLoadVersion)
                 return; // より新しい読込が始まっている
+            var sideRows = stageMap is null ? content.Rows : await Task.Run(() => MarkStaged(content.Rows, stageMap));
+            if (version != _diffLoadVersion)
+                return;
             SetSideRowsItem(item);
-            SetSideShown(DiffShownSidesRule.For(content.Rows));
-            ReplaceIfChanged(SideRows, stageMap is null ? content.Rows : MarkStaged(content.Rows, stageMap));
+            SetSideShown(DiffShownSidesRule.For(sideRows));
+            ReplaceIfChanged(SideRows, sideRows);
         }
         else
         {
             var context = UnifiedContext;
             var content = await BuildUnifiedContentAsync(item, context);
-            var rows = stageMap is null
-                ? content.Rows
-                : MarkStaged(content.Rows, await GetPatchTextAsync(item!, context, DiffOptions), context, stageMap);
+            var rows = content.Rows;
+            if (stageMap is not null)
+            {
+                // 印付けはパッチ全体を行に分けて数えるので、全文表示では数千行ぶんの仕事になる。UI スレッドの外で。
+                var patch = await GetPatchTextAsync(item!, context, DiffOptions);
+                rows = await Task.Run(() => MarkStaged(content.Rows, patch, context, stageMap));
+            }
             if (version != _diffLoadVersion)
                 return;
             UnifiedSyntax = content.Syntax;
@@ -184,14 +191,12 @@ public sealed partial class DiffSessionViewModel
         }
     }
 
-    /// <summary>同一内容なら再描画しない差し替え（行 VM は record なので値比較）。</summary>
-    private static void ReplaceIfChanged<T>(ObservableCollection<T> target, List<T> rows)
+    /// <summary>同一内容なら再描画しない差し替え（行 VM は record なので値比較）。差し替えの知らせは 1 回だけ出す。</summary>
+    private static void ReplaceIfChanged<T>(RowCollection<T> target, List<T> rows)
     {
         if (rows.Count == target.Count && rows.SequenceEqual(target))
             return;
-        target.Clear();
-        foreach (var row in rows)
-            target.Add(row);
+        target.ReplaceAll(rows);
     }
 
     /// <summary>左右並びの全文表示で使うコンテキスト行数（ファイル全体を含めるための大きな値）。</summary>
@@ -269,9 +274,9 @@ public sealed partial class DiffSessionViewModel
 
         var text = await GetPatchTextAsync(item, context, options);
         if (text.Length == 0) return UnifiedMessage(NoDiffMessage);
-        var hidden = HiddenPatchRows(text, context);
         return await Task.Run(() =>
         {
+            var hidden = HiddenPatchRows(text, context);
             var rows = new List<DiffRowVm>();
             foreach (var raw in text.Replace("\r\n", "\n").Split('\n').Skip(hidden))
                 rows.Add(new DiffRowVm(SideBySideDiff.ClassifyPatchLine(raw).ToString(), raw) { Prefixed = true });

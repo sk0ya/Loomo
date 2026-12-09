@@ -218,8 +218,8 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
     /// <summary><see cref="Files"/> の項目 → その行のノード（VM 側から選択を移すときに引く）。</summary>
     private readonly Dictionary<DiffFileItem, DiffFileTreeNode> _fileNodes = new();
     private DiffFileTreeNode? _selectedNode;
-    public ObservableCollection<DiffRowVm> DiffRows { get; } = new();
-    public ObservableCollection<DiffSideRowVm> SideRows { get; } = new();
+    public RowCollection<DiffRowVm> DiffRows { get; } = new();
+    public RowCollection<DiffSideRowVm> SideRows { get; } = new();
 
     public event EventHandler<string>? CommitOpenInGitRequested;
 
