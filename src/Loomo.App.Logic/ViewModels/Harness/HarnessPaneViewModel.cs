@@ -267,7 +267,7 @@ public sealed partial class HarnessPaneViewModel : ObservableObject
         AnalysisPrompt = runs.Count == 0
             ? ""
             : HarnessAnalysisPrompt.Build(runs, snapshot.Verdicts, snapshot.VersionOf, snapshot.Definition.Components,
-                snapshot.Since, DateTimeOffset.Now, DisplayPath);
+                snapshot.Since, DateTimeOffset.Now, DisplayPath, snapshot.Definition.Enforcements);
         if (runs.Count == 0)
         {
             AnalysisSummary = "";
@@ -307,8 +307,11 @@ public sealed partial class HarnessPaneViewModel : ObservableObject
 
     private void ApplyConfig(HarnessSnapshot snapshot)
     {
-        var previous = SelectedConfig?.Component.Id;
+        var previous = SelectedConfig?.Key;
         ConfigRows.Clear();
+        // 強制の段を先頭に（見出しは最初に現れた順に並ぶ）。
+        foreach (var row in EnforcementRows(snapshot))
+            ConfigRows.Add(row);
         // 開きに来ることが多いもの（指示・設定）を先に、ワークスペースのものをユーザー全体のものより先に並べる。
         // Hook は設定ファイルの中身なので行を分けず、その設定ファイルの行に「hooks: …」として添える（同じファイルが3行並ばない）。
         var hooksByFile = snapshot.Definition.Components.Where(c => c.Kind == HarnessComponentKind.Hook)
@@ -324,7 +327,36 @@ public sealed partial class HarnessPaneViewModel : ObservableObject
             ConfigRows.Add(new HarnessConfigRow(component, usage, DisplayPath(component.Path)));
         }
         ConfigNote = "Claude Code が読む指示・設定・Skill など（設定されているもの）と、期間内の使用（観測）。";
-        SelectedConfig = ConfigRows.FirstOrDefault(r => r.Component.Id == previous);
+        SelectedConfig = ConfigRows.FirstOrDefault(r => r.Key == previous);
+    }
+
+    /// <summary>強制の段（§37.12）：設定された hooks・deny・ask と、記録の跡との突き合わせ。決まらない跡は1行にまとめる。</summary>
+    private IEnumerable<HarnessConfigRow> EnforcementRows(HarnessSnapshot snapshot)
+    {
+        var enforcements = snapshot.Definition.Enforcements;
+        var usage = HarnessEnforcementMatch.Count(enforcements, snapshot.Runs);
+        if (enforcements.Count == 0)
+            yield return new HarnessConfigRow("enforcement:none", "", "設定ファイルに hooks・deny・ask は無い", "", "", null, 0,
+                "守らせたいこと（してはいけない操作・編集後の検証）は .claude/settings.json の hooks か permissions.deny に書ける");
+        foreach (var e in enforcements)
+        {
+            var place = DisplayPath(e.SettingsPath) + (e.Line is { } line ? $":{line}" : "");
+            yield return new HarnessConfigRow(e.Id, HarnessEnforcementText.KindLabel(e.Kind), HarnessEnforcementText.Name(e),
+                HarnessEnforcementText.Usage(e, usage.For(e)),
+                e.Kind == HarnessEnforcementKind.Hook ? $"{e.Rule} — {place}" : place,
+                e.SettingsPath, e.Line ?? 0,
+                e.Kind == HarnessEnforcementKind.Hook ? $"{e.Rule}\n{e.SettingsPath}" : e.SettingsPath);
+        }
+        if (usage.Unattributed.Count > 0)
+        {
+            var first = usage.Unattributed[0];
+            yield return new HarnessConfigRow("enforcement:unattributed", "フック", "どの設定か特定できない跡",
+                string.Join("・", usage.Unattributed.GroupBy(o => o.KindLabel).Select(g => $"{g.Key} {g.Count()}")),
+                "プラグインのフック・同じ呼び出しに掛かる複数のフック（開くと最初の跡の記録）",
+                first.TranscriptPath, first.LineNumber,
+                string.Join("\n", usage.Unattributed.GroupBy(o => (o.SourceLabel, o.KindLabel)).OrderByDescending(g => g.Count())
+                    .Take(10).Select(g => $"{g.Key.SourceLabel}が{g.Key.KindLabel} {g.Count()} 回")));
+        }
     }
 
     /// <summary>Hook の構成要素名「Notification（settings.json）」からイベント名だけを取る。</summary>
@@ -400,8 +432,13 @@ public sealed partial class HarnessPaneViewModel : ObservableObject
         RunDetail = value?.Detail ?? "";
         if (value is null)
             return;
+        // 実行の後にフックが返した・失敗した跡を、その呼び出しの行に添える（止めた跡は呼び出しが自分で持つ）。
+        var afterwards = value.Run.HookOutcomes
+            .Where(o => o.ToolUseId is not null && o.Kind is not (HarnessHookOutcomeKind.Blocked or HarnessHookOutcomeKind.Denied))
+            .GroupBy(o => o.ToolUseId!, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<HarnessHookOutcome>)g.ToList(), StringComparer.Ordinal);
         foreach (var call in value.Run.ToolCalls)
-            RunCalls.Add(new HarnessCallRow(call));
+            RunCalls.Add(new HarnessCallRow(call, call.ToolUseId is { } id && afterwards.TryGetValue(id, out var list) ? list : null));
     }
 
     partial void OnSelectedCallChanged(HarnessCallRow? value)
@@ -456,8 +493,8 @@ public sealed partial class HarnessPaneViewModel : ObservableObject
     [RelayCommand]
     private void OpenConfig(HarnessConfigRow? row)
     {
-        if ((row ?? SelectedConfig)?.Component.Path is { } path && File.Exists(path))
-            OpenRequested?.Invoke(this, new HarnessOpenRequest(path, 0));
+        if ((row ?? SelectedConfig) is { OpenPath: { } path } target && File.Exists(path))
+            OpenRequested?.Invoke(this, new HarnessOpenRequest(path, target.OpenLine));
     }
 
     private void ApplyVersions(HarnessSnapshot snapshot)

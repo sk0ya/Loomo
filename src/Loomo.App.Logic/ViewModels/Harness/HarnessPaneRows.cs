@@ -100,6 +100,14 @@ public sealed class HarnessRunRow(HarnessRun run, HarnessVersion? version, Harne
                 $"費用: {(run.CostUsd is { } c ? "$" + c.ToString("0.00", CultureInfo.InvariantCulture) + "（CLI の記録）" : "不明（記録なし）")}",
                 $"ツール: {run.ToolCallCountExcludingRejected} 回 ・ 失敗 {run.ToolErrorCount} ・ サブエージェント {run.SubagentCount}",
             };
+            // 強制（フック・deny）が効いた跡（§37.12）。ツール呼び出しに付かない跡（Stop・UserPromptSubmit）は中身も出す。
+            if (run.HookOutcomes.Count > 0)
+            {
+                lines.Add("強制: " + string.Join("・", run.HookOutcomes.GroupBy(o => o.KindLabel).Select(g => $"{g.Key} {g.Count()}")));
+                var callIds = run.ToolCalls.Select(c => c.ToolUseId).OfType<string>().ToHashSet(StringComparer.Ordinal);
+                foreach (var o in run.HookOutcomes.Where(o => o.ToolUseId is null || !callIds.Contains(o.ToolUseId)).Take(5))
+                    lines.Add($"  {o.SourceLabel}が{o.KindLabel}{(o.Message.Length > 0 ? ": " + o.Message : "")}");
+            }
             if (run.SkillsUsed.Count > 0)
                 lines.Add($"Skill: {string.Join(", ", run.SkillsUsed.Distinct())}");
             if (links.Any(l => l.Basis == HarnessTaskLinkBasis.Declared))
@@ -145,7 +153,8 @@ public sealed class HarnessRunRow(HarnessRun run, HarnessVersion? version, Harne
     }
 }
 
-public sealed class HarnessCallRow(RunToolCall call)
+/// <summary>ツール呼び出しの1行。<paramref name="afterwards"/> は実行の後にフックが返した・失敗した跡（§37.12）。</summary>
+public sealed class HarnessCallRow(RunToolCall call, IReadOnlyList<HarnessHookOutcome>? afterwards = null)
 {
     /// <summary>結果の字数をアクセント色で目立たせる目安（Claude Code が逃がす大きさに近い）。</summary>
     public const int LargeOutputChars = 20_000;
@@ -153,23 +162,93 @@ public sealed class HarnessCallRow(RunToolCall call)
     public RunToolCall Call => call;
     public string Time => call.At is { } t ? t.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture) : "";
     public string Tool => call.FromSubagent ? "↳ " + call.Tool : call.Tool;
-    public string Summary => call.IsError && call.ErrorHead is { } e ? $"{call.Summary}  ⟶ {e}" : call.Summary;
+    /// <summary>
+    /// 止められた・指摘された呼び出しは、理由をパスより先に出す（後ろに付けると長いパスに押されて見えない）。
+    /// deny の本文は「Permission to use … has been denied.」でコマンドの繰り返しなので出さない。
+    /// </summary>
+    public string Summary
+    {
+        get
+        {
+            var marks = Marks.ToList();
+            if (marks.Count == 0)
+                return call.IsError && call.ErrorHead is { } e ? $"{call.Summary}  ⟶ {e}" : call.Summary;
+            return string.Join("  ", marks.Select(Describe)) + "  ←  " + call.Summary;
+        }
+    }
+
+    /// <summary>止めた・指摘したの短い印（列に出す）。無ければ空。</summary>
+    public string MarkLabel => string.Join("・", Marks.Select(o => o.Kind switch
+    {
+        HarnessHookOutcomeKind.Blocked or HarnessHookOutcomeKind.Denied => "止めた",
+        HarnessHookOutcomeKind.Feedback => "指摘",
+        HarnessHookOutcomeKind.TimedOut => "時間切れ",
+        _ => "フック失敗",
+    }).Distinct());
+
+    public string MarkTip => string.Join(Environment.NewLine, Marks.Select(o => $"{o.SourceLabel}が{o.KindLabel}"
+        + (o.Message.Length > 0 && o.Kind != HarnessHookOutcomeKind.Denied ? ": " + o.Message : "")));
+
+    public bool IsStopped => call.StoppedBy is not null;
+
+    private IEnumerable<HarnessHookOutcome> Marks
+        => (call.StoppedBy is { } s ? new[] { s } : []).Concat(afterwards ?? []);
+
+    private static string Describe(HarnessHookOutcome o)
+        => o.Kind == HarnessHookOutcomeKind.Denied || o.Message.Length == 0 ? o.SourceLabel : $"{o.Message}（{o.SourceLabel}）";
+
     public string CharsLabel => call.ResultChars > 0 ? $"{call.ResultChars:N0} 字" : "";
     public bool IsError => call.IsError;
     public bool IsLarge => call.OutputPersisted || call.ResultChars >= LargeOutputChars;
 }
 
-/// <summary>構成タブの1行（設定されているもの＋観測された使用）。</summary>
-public sealed class HarnessConfigRow(HarnessComponent component, string usage, string displayPath)
+/// <summary>
+/// 構成タブの1行（設定されているもの＋観測された使用）。構成要素の行と、強制（フック・禁止・確認、§37.12）の行がある。
+/// 強制の行は効く範囲ではなく「強制」の見出しの下にまとめる（守らせる仕組みを1か所で見られるように）。
+/// </summary>
+public sealed class HarnessConfigRow
 {
-    public HarnessComponent Component => component;
-    public string KindLabel => HarnessFormat.Kind(component.Kind);
-    public string Name => component.Name;
-    /// <summary>効く範囲：このワークスペース／ユーザー全体（<c>~/.claude</c>）。</summary>
-    public string ScopeLabel => component.UserScope ? "ユーザー全体（~/.claude）— どのワークスペースにも効く" : "このワークスペース";
-    public bool IsUserScope => component.UserScope;
-    public string Usage => usage;
-    public string PathLabel => displayPath;
+    /// <summary>強制の行の見出し。一覧の先頭に出る。</summary>
+    public const string EnforcementGroup = "強制（フック・禁止・確認）— 文章の指示ではなく Claude Code が守らせるもの";
+
+    public HarnessConfigRow(HarnessComponent component, string usage, string displayPath)
+    {
+        Key = component.Id;
+        KindLabel = HarnessFormat.Kind(component.Kind);
+        Name = component.Name;
+        ScopeLabel = component.UserScope ? "ユーザー全体（~/.claude）— どのワークスペースにも効く" : "このワークスペース";
+        Usage = usage;
+        PathLabel = displayPath;
+        OpenPath = component.Path;
+        Tip = component.Path;
+    }
+
+    /// <summary>強制の行（<paramref name="openPath"/> が null なら開くものが無い説明の行）。</summary>
+    public HarnessConfigRow(string key, string kindLabel, string name, string usage, string pathLabel, string? openPath, int line, string tip)
+    {
+        Key = key;
+        KindLabel = kindLabel;
+        Name = name;
+        ScopeLabel = EnforcementGroup;
+        Usage = usage;
+        PathLabel = pathLabel;
+        OpenPath = openPath;
+        OpenLine = line;
+        Tip = tip;
+    }
+
+    /// <summary>更新を跨いで選択を戻すための鍵。</summary>
+    public string Key { get; }
+    public string KindLabel { get; }
+    public string Name { get; }
+    /// <summary>見出し：このワークスペース／ユーザー全体（<c>~/.claude</c>）／強制。</summary>
+    public string ScopeLabel { get; }
+    public string Usage { get; }
+    public string PathLabel { get; }
+    /// <summary>開くとエディタで開くファイルと行（1始まり、0 なら先頭）。</summary>
+    public string? OpenPath { get; }
+    public int OpenLine { get; }
+    public string Tip { get; }
 }
 
 public sealed class HarnessVersionRowViewModel(HarnessVersionRow row)

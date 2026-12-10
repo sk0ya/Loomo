@@ -28,6 +28,7 @@ public static class HarnessDefinitionReader
     public static HarnessDefinition Read(IEnumerable<string> folders, string? userClaudeDir = null)
     {
         var components = new List<HarnessComponent>();
+        var enforcements = new List<HarnessEnforcement>();
         var tasks = new List<HarnessTask>();
         var harnessFolders = new List<string>();
         string? harnessId = null, version = null;
@@ -36,7 +37,7 @@ public static class HarnessDefinitionReader
         {
             if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder))
                 continue;
-            ReadClaudeCode(folder, components);
+            ReadClaudeCode(folder, components, enforcements);
             // チケット駆動のワークスペース（§37.11）：.harness/ が無くても形で検出して読む。archive/ はここでは読まない。
             tasks.AddRange(HarnessLocalTickets.ReadActive(folder));
             foreach (var file in HarnessLocalTickets.WorkflowSpecFiles(folder))
@@ -60,13 +61,13 @@ public static class HarnessDefinitionReader
         }
 
         if (!string.IsNullOrEmpty(userClaudeDir) && Directory.Exists(userClaudeDir))
-            ReadClaudeFolder(userClaudeDir, components, userScope: true);
+            ReadClaudeFolder(userClaudeDir, components, enforcements, userScope: true);
 
-        return new HarnessDefinition(harnessFolders, harnessId, version, components, tasks);
+        return new HarnessDefinition(harnessFolders, harnessId, version, components, tasks) { Enforcements = enforcements };
     }
 
     /// <summary>Claude Code が読む構成要素（設定されているもの）。ワークスペースのフォルダー側。</summary>
-    private static void ReadClaudeCode(string folder, List<HarnessComponent> components)
+    private static void ReadClaudeCode(string folder, List<HarnessComponent> components, List<HarnessEnforcement> enforcements)
     {
         AddIfExists(components, HarnessComponentKind.Instructions, Path.Combine(folder, "CLAUDE.md"), userScope: false);
         AddIfExists(components, HarnessComponentKind.Instructions, Path.Combine(folder, "AGENTS.md"), userScope: false,
@@ -76,14 +77,14 @@ public static class HarnessDefinitionReader
 
         var claude = Path.Combine(folder, ".claude");
         if (Directory.Exists(claude))
-            ReadClaudeFolder(claude, components, userScope: false);
+            ReadClaudeFolder(claude, components, enforcements, userScope: false);
     }
 
     /// <summary>
     /// <c>.claude</c> フォルダー1つ（プロジェクトの <c>&lt;folder&gt;/.claude</c> とユーザーの <c>~/.claude</c> は同じ形）。
     /// 設定ファイルは hooks の有無によらず並べる——開きたいのは hooks だけではない（権限・モデル・環境変数）。
     /// </summary>
-    private static void ReadClaudeFolder(string claude, List<HarnessComponent> components, bool userScope)
+    private static void ReadClaudeFolder(string claude, List<HarnessComponent> components, List<HarnessEnforcement> enforcements, bool userScope)
     {
         AddIfExists(components, HarnessComponentKind.Instructions, Path.Combine(claude, "CLAUDE.md"), userScope);
         foreach (var settings in new[] { "settings.json", "settings.local.json" })
@@ -114,6 +115,7 @@ public static class HarnessDefinitionReader
             foreach (var hookEvent in ReadHookEvents(path))
                 components.Add(new HarnessComponent($"hook:{path}#{hookEvent}",
                     HarnessComponentKind.Hook, $"{hookEvent}（{settings}）", path, userScope));
+            enforcements.AddRange(HarnessEnforcementMatch.Read(path, userScope));
         }
     }
 

@@ -59,6 +59,9 @@ public sealed record HarnessDefinition(
 {
     public static HarnessDefinition Empty { get; } = new([], null, null, [], []);
 
+    /// <summary>設定ファイルに書かれた強制（hooks・permissions.deny／ask、§37.12）。</summary>
+    public IReadOnlyList<HarnessEnforcement> Enforcements { get; init; } = [];
+
     /// <summary><c>.harness/</c> がどこかのフォルダーにあるか。</summary>
     public bool HasHarnessFolder => HarnessFolders.Count > 0;
 }
@@ -129,6 +132,8 @@ public sealed record RunToolCall
     public string? AgentPrompt { get; init; }
     /// <summary>Agent／Task の結果に記録された起動したサブエージェントの id（<c>toolUseResult.agentId</c>）。</summary>
     public string? AgentId { get; init; }
+    /// <summary>フック・<c>permissions.deny</c> がこの呼び出しを止めた跡（§37.12）。止められていなければ null。</summary>
+    public HarnessHookOutcome? StoppedBy { get; init; }
 }
 
 /// <summary>Run＝エージェントの1セッション（本体＋サブエージェント、§37.3.1）。</summary>
@@ -163,6 +168,8 @@ public sealed record HarnessRun
     /// <summary>呼ばれたサブエージェントの種類（観測）。</summary>
     public IReadOnlyList<string> AgentsUsed { get; init; } = [];
     public int SubagentCount { get; init; }
+    /// <summary>強制（フック・deny）が効いた・失敗した跡（観測、§37.12）。止めた呼び出しのぶんも含む。</summary>
+    public IReadOnlyList<HarnessHookOutcome> HookOutcomes { get; init; } = [];
 
     public TimeSpan? Duration => StartedAt is { } s && EndedAt is { } e && e >= s ? e - s : null;
     public int ToolErrorCount { get; init; }

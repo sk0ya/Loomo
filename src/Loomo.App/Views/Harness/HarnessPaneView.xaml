@@ -286,13 +286,22 @@
                                                        Foreground="{DynamicResource Accent}" TextTrimming="CharacterEllipsis" />
                                             <TextBlock DockPanel.Dock="Right" Text="{Binding CharsLabel}" x:Name="chars"
                                                        Foreground="{DynamicResource FgDim}" Margin="8,0,0,0" />
+                                            <!-- フック・deny が止めた／実行後に指摘した印（§37.12）。中身はツールチップと本文の先頭に出す -->
+                                            <TextBlock DockPanel.Dock="Left" Text="{Binding MarkLabel}" x:Name="mark" Margin="0,0,8,0"
+                                                       Foreground="{DynamicResource Fg}" FontWeight="SemiBold" ToolTip="{Binding MarkTip}" />
                                             <TextBlock Text="{Binding Summary}" x:Name="summary" TextTrimming="CharacterEllipsis"
-                                                       Foreground="{DynamicResource Fg}" />
+                                                       Foreground="{DynamicResource Fg}" ToolTip="{Binding Summary}" />
                                         </DockPanel>
                                         <DataTemplate.Triggers>
                                             <DataTrigger Binding="{Binding IsError}" Value="True">
                                                 <Setter TargetName="tool" Property="Foreground" Value="{DynamicResource Error}" />
                                                 <Setter TargetName="summary" Property="Foreground" Value="{DynamicResource Error}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding MarkLabel}" Value="">
+                                                <Setter TargetName="mark" Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsStopped}" Value="True">
+                                                <Setter TargetName="mark" Property="Foreground" Value="{DynamicResource Error}" />
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding IsLarge}" Value="True">
                                                 <Setter TargetName="chars" Property="Foreground" Value="{DynamicResource Accent}" />
@@ -320,7 +329,8 @@
                         <!-- 効く範囲（このワークスペース／ユーザー全体）で見出しを分ける。行ごとに範囲を書くと同じ語が並ぶだけになる -->
                         <ListBox x:Name="ConfigList" Style="{StaticResource HarnessList}" ItemsSource="{Binding ConfigView}"
                                  SelectedItem="{Binding SelectedConfig}" MouseDoubleClick="OnConfigDoubleClick"
-                                 KeyDown="OnConfigKeyDown" VirtualizingPanel.IsVirtualizingWhenGrouping="True">
+                                 KeyDown="OnConfigKeyDown" VirtualizingPanel.IsVirtualizingWhenGrouping="True"
+                                 Grid.IsSharedSizeScope="True">
                             <ListBox.GroupStyle>
                                 <GroupStyle>
                                     <GroupStyle.HeaderTemplate>
@@ -333,15 +343,22 @@
                             </ListBox.GroupStyle>
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <DockPanel ToolTip="ダブルクリック・Enter で開く" Margin="8,1,0,1">
-                                        <TextBlock DockPanel.Dock="Left" Text="{Binding KindLabel}" Width="84" Style="{StaticResource Dim}" />
-                                        <TextBlock DockPanel.Dock="Left" Text="{Binding Name}" Width="220" TextTrimming="CharacterEllipsis"
+                                    <!-- 列の幅は中身に合わせて揃える（一覧全体で共有。固定幅だと「禁止（deny）」や「観測なし（…）」が切れる） -->
+                                    <Grid ToolTip="ダブルクリック・Enter で開く" Margin="8,1,0,1">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" MinWidth="84" SharedSizeGroup="ConfigKind" />
+                                            <ColumnDefinition Width="Auto" MinWidth="220" SharedSizeGroup="ConfigName" />
+                                            <ColumnDefinition Width="Auto" MinWidth="190" SharedSizeGroup="ConfigUsage" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding KindLabel}" Margin="0,0,8,0" Style="{StaticResource Dim}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Name}" Margin="0,0,8,0" MaxWidth="360" TextTrimming="CharacterEllipsis"
                                                    ToolTip="{Binding Name}" />
-                                        <TextBlock DockPanel.Dock="Left" Text="{Binding Usage}" Width="190" Style="{StaticResource Dim}"
+                                        <TextBlock Grid.Column="2" Text="{Binding Usage}" Margin="0,0,8,0" MaxWidth="320" Style="{StaticResource Dim}"
                                                    TextTrimming="CharacterEllipsis" ToolTip="{Binding Usage}" />
-                                        <TextBlock Text="{Binding PathLabel}" Style="{StaticResource Dim}" TextTrimming="CharacterEllipsis"
-                                                   ToolTip="{Binding Component.Path}" />
-                                    </DockPanel>
+                                        <TextBlock Grid.Column="3" Text="{Binding PathLabel}" Style="{StaticResource Dim}" TextTrimming="CharacterEllipsis"
+                                                   ToolTip="{Binding Tip}" />
+                                    </Grid>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>

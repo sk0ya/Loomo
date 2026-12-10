@@ -68,6 +68,7 @@ public static class ClaudeTranscriptParser
             SkillsUsed = state.Skills.ToList(),
             AgentsUsed = state.Agents.ToList(),
             SubagentCount = subagentCount,
+            HookOutcomes = state.HookOutcomes.ToList(),
             ToolErrorCount = calls.Count(c => c.IsError),
             ToolCallCountExcludingRejected = calls.Count(c => !c.IsRejected),
         };
@@ -146,8 +147,52 @@ public static class ClaudeTranscriptParser
                          && Str(origin, "kind") is { } kind && kind != "human"):
                     AddPrompt(state, Str(attachment, "prompt"), new RunPromptMark(lineNumber, at));
                     break;
+                // フックが Claude に返した・失敗した・時間切れになった跡（§37.12）。止めたフック（PreToolUse）は添付を残さず、
+                // ツールの結果の本文に出る（FillResult で読む）。
+                case "attachment"
+                    when root.TryGetProperty("attachment", out var hookAttachment) && hookAttachment.ValueKind == JsonValueKind.Object
+                         && HookOutcomeKindOf(Str(hookAttachment, "type")) is { } hookKind:
+                    ReadHookAttachment(state, hookAttachment, hookKind, path, lineNumber, at, isSubagent);
+                    break;
+                case "system" when Str(root, "subtype") == "stop_hook_summary"
+                                   && root.TryGetProperty("preventedContinuation", out var prevented) && prevented.ValueKind == JsonValueKind.True:
+                    state.HookOutcomes.Add(new HarnessHookOutcome(HarnessHookOutcomeKind.StopPrevented,
+                        isSubagent ? "SubagentStop" : "Stop", null, null, Str(root, "stopReason") ?? "", Str(root, "toolUseID"),
+                        path, lineNumber, at, isSubagent));
+                    break;
             }
         }
+    }
+
+    private static HarnessHookOutcomeKind? HookOutcomeKindOf(string? attachmentType) => attachmentType switch
+    {
+        "hook_blocking_error" => HarnessHookOutcomeKind.Feedback,
+        "hook_non_blocking_error" => HarnessHookOutcomeKind.Error,
+        "hook_cancelled" => HarnessHookOutcomeKind.TimedOut,
+        _ => null,
+    };
+
+    private static void ReadHookAttachment(
+        ParseState state, JsonElement attachment, HarnessHookOutcomeKind kind, string path, int lineNumber, DateTimeOffset? at, bool isSubagent)
+    {
+        var (hookEvent, tool) = HarnessEnforcementMatch.SplitHookName(Str(attachment, "hookName") ?? Str(attachment, "hookEvent") ?? "?");
+        // exit 2 の中身は blockingError に入れ子で入る（{ blockingError: "[コマンド]: 標準エラー", command }）。
+        string? command = Str(attachment, "command");
+        string message;
+        if (attachment.TryGetProperty("blockingError", out var blocking) && blocking.ValueKind == JsonValueKind.Object)
+        {
+            command = Str(blocking, "command") ?? command;
+            message = Str(blocking, "blockingError") ?? "";
+            if (command is not null && message.StartsWith($"[{command}]: ", StringComparison.Ordinal))
+                message = message[(command.Length + 4)..];
+        }
+        else if (kind == HarnessHookOutcomeKind.TimedOut)
+            message = attachment.TryGetProperty("timeoutMs", out var t) && t.ValueKind == JsonValueKind.Number
+                ? $"{t.GetInt64() / 1000.0:0.#} 秒で打ち切り" : "打ち切り";
+        else
+            message = Str(attachment, "stderr") is { Length: > 0 } err ? err : Str(attachment, "content") ?? Str(attachment, "stdout") ?? "";
+        state.HookOutcomes.Add(new HarnessHookOutcome(kind, hookEvent, tool, command, Shorten(message, ErrorHeadMax),
+            Str(attachment, "toolUseID"), path, lineNumber, at, isSubagent));
     }
 
     private static void ReadAssistant(
@@ -239,6 +284,8 @@ public static class ClaudeTranscriptParser
                     {
                         FillResult(call, block);
                         call.ResultLineNumber = lineNumber;
+                        if (call.StoppedBy is { } stopped)
+                            state.HookOutcomes.Add(call.StoppedBy = stopped with { ToolUseId = id, LineNumber = lineNumber, At = at });
                         // 起動したサブエージェントの id（同期・非同期どちらの結果にも載る）。記録のファイル名と同じ。
                         if (call.Tool is "Agent" or "Task" && root.TryGetProperty("toolUseResult", out var toolResult)
                             && toolResult.ValueKind == JsonValueKind.Object && Str(toolResult, "agentId") is { Length: > 0 } agentId)
@@ -312,7 +359,13 @@ public static class ClaudeTranscriptParser
             }
         }
         if (isError)
+        {
             call.ErrorHead = Shorten(text, ErrorHeadMax);
+            // フック・deny が止めた呼び出し（§37.12）。位置は呼び出し側で埋める。
+            if (HarnessEnforcementMatch.ParseStoppedResult(text) is { } s)
+                call.StoppedBy = new HarnessHookOutcome(s.Kind, s.Event, s.Tool ?? call.Tool, s.Command, Shorten(s.Message, ErrorHeadMax),
+                    call.ToolUseId, call.TranscriptPath, 0, null, call.FromSubagent);
+        }
     }
 
     private static string ResultText(JsonElement block)
@@ -428,6 +481,7 @@ public static class ClaudeTranscriptParser
         public readonly List<HarnessCommandInvocation> Commands = new();
         public readonly List<string> Skills = new();
         public readonly List<string> Agents = new();
+        public readonly List<HarnessHookOutcome> HookOutcomes = new();
     }
 
     internal sealed class CallBuilder
@@ -454,6 +508,7 @@ public static class ClaudeTranscriptParser
         public int ResultLineNumber;
         public string? AgentPrompt;
         public string? AgentId;
+        public HarnessHookOutcome? StoppedBy;
 
         public RunToolCall Build(int index) => new()
         {
@@ -480,6 +535,7 @@ public static class ClaudeTranscriptParser
             ResultLineNumber = ResultLineNumber,
             AgentPrompt = AgentPrompt,
             AgentId = AgentId,
+            StoppedBy = StoppedBy,
         };
     }
 }
