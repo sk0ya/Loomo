@@ -169,7 +169,7 @@
                 <TextBlock Style="{StaticResource Dim}" Text="費用" ToolTip="CLI が記録した料金（cost-state）。記録の無い Run は推計で埋めない" />
                 <TextBlock Style="{StaticResource MetricValue}" Text="{Binding CostLabel}" />
                 <TextBlock Style="{StaticResource Dim}" Text="{Binding HarnessLabel}" Margin="0,0,14,0" />
-                <TextBlock Style="{StaticResource Dim}" Text="{Binding StatusText}" Foreground="{DynamicResource Accent}" />
+                <TextBlock Style="{StaticResource Dim}" Text="{Binding StatusText}" Foreground="{DynamicResource Fg}" />
             </WrapPanel>
         </Border>
 
@@ -232,7 +232,7 @@
                                                            Width="52" TextAlignment="Right" />
                                                 <TextBlock DockPanel.Dock="Right" Text="{Binding VersionLabel}" Style="{StaticResource Dim}" Margin="8,0,0,0"
                                                            Width="64" FontFamily="Cascadia Mono, Consolas" />
-                                                <TextBlock x:Name="tasks" DockPanel.Dock="Right" Text="{Binding TasksLabel}" Foreground="{DynamicResource Accent}"
+                                                <TextBlock x:Name="tasks" DockPanel.Dock="Right" Text="{Binding TasksLabel}" Foreground="{DynamicResource Fg}" FontWeight="SemiBold"
                                                            FontSize="{DynamicResource Fs11}" VerticalAlignment="Center" Margin="8,0,0,0"
                                                            MaxWidth="160" TextTrimming="CharacterEllipsis" ToolTip="{Binding TasksLabel}" />
                                                 <TextBlock DockPanel.Dock="Left" Text="{Binding Started}" Width="76" Style="{StaticResource Dim}" />
@@ -291,7 +291,7 @@
                                         <DockPanel>
                                             <TextBlock DockPanel.Dock="Left" Text="{Binding Time}" Width="64" Foreground="{DynamicResource FgDim}" />
                                             <TextBlock DockPanel.Dock="Left" Text="{Binding Tool}" Width="96" x:Name="tool"
-                                                       Foreground="{DynamicResource Accent}" TextTrimming="CharacterEllipsis" />
+                                                       Foreground="{DynamicResource Fg}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                             <TextBlock DockPanel.Dock="Right" Text="{Binding CharsLabel}" x:Name="chars"
                                                        Foreground="{DynamicResource FgDim}" Margin="8,0,0,0" />
                                             <!-- フック・deny が止めた／実行後に指摘した印（§37.12）。中身はツールチップと本文の先頭に出す -->
@@ -312,7 +312,7 @@
                                                 <Setter TargetName="mark" Property="Foreground" Value="{DynamicResource Error}" />
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding IsLarge}" Value="True">
-                                                <Setter TargetName="chars" Property="Foreground" Value="{DynamicResource Accent}" />
+                                                <Setter TargetName="chars" Property="Foreground" Value="{DynamicResource Fg}" />
                                                 <Setter TargetName="chars" Property="FontWeight" Value="Bold" />
                                             </DataTrigger>
                                             <!-- 選択中は色付きの文字を本文色に（最後に置いて上の色より勝たせる。止めた・失敗は文字で分かる） -->
