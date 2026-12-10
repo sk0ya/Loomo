@@ -1350,6 +1350,9 @@
          選択は控えめな Border 色（現在ブランチの ✓ と紛れないように） -->
     <Style x:Key="BranchTreeItem" TargetType="TreeViewItem">
         <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+        <!-- 選択中の行の塗り。既定は控えめな Border 色。「いま開いているもの」を示す一覧（差分のファイル一覧）は
+             BasedOn した側で SelectionBg へ上書きする。 -->
+        <Setter Property="Background" Value="{DynamicResource Border}" />
         <Setter Property="Foreground" Value="{DynamicResource Fg}" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="Padding" Value="4,1" />
@@ -1423,7 +1426,7 @@
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BgAlt}" />
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Border}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{Binding Background, RelativeSource={RelativeSource TemplatedParent}}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

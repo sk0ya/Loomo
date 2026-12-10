@@ -654,6 +654,8 @@
                         <TreeView.ItemContainerStyle>
                             <Style TargetType="TreeViewItem" BasedOn="{StaticResource BranchTreeItem}">
                                 <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+                                <!-- 選択中の行＝右に開いているファイル。ホバー（BgAlt）と見分けが付くよう選択色で塗る。 -->
+                                <Setter Property="Background" Value="{DynamicResource SelectionBg}" />
                             </Style>
                         </TreeView.ItemContainerStyle>
                         <TreeView.ItemTemplate>
@@ -810,7 +812,7 @@
                                                    Foreground="{DynamicResource FgDim}" />
                                     </DockPanel>
                                     <!-- ホバーで右端へ重ねる操作（場所は取らない）：まだ見ていない行の「○ 見た」と、比較の ✕。
-     下地を行のホバー色（選択中は選択色）で塗って、下の種別・行数を隠す。 -->
+     下地を行のホバー色（選択中は選択色 SelectionBg）で塗って、下の種別・行数を隠す。 -->
                                     <Border HorizontalAlignment="Right" VerticalAlignment="Stretch" CornerRadius="3" Padding="2,0">
                                         <Border.Style>
                                             <Style TargetType="Border">
@@ -827,7 +829,7 @@
                                                     </MultiDataTrigger>
                                                     <DataTrigger Binding="{Binding IsSelected,
                                                         RelativeSource={RelativeSource AncestorType=TreeViewItem}}" Value="True">
-                                                        <Setter Property="Background" Value="{DynamicResource Border}" />
+                                                        <Setter Property="Background" Value="{DynamicResource SelectionBg}" />
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
