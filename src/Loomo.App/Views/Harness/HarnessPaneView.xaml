@@ -6,7 +6,9 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
 
-        <!-- 一覧の行（TraceSessionView と同じ見た目） -->
+        <!-- 一覧の行。選択中は選択色（SelectionBg）で塗る——Border 色だとホバー（BgAlt）と見分けが付かず、HighContrast では
+             明るい水色の上に色付きの文字が読めなかった。選択中の行の色付きの文字は各テンプレートの末尾の IsSelected の
+             トリガーで本文色に揃える（Error・Accent は選択色の上で読めない組み合わせがある） -->
         <Style x:Key="HarnessListItem" TargetType="ListBoxItem">
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="Padding" Value="6,2" />
@@ -22,7 +24,7 @@
                                 <Setter TargetName="b" Property="Background" Value="{DynamicResource BgAlt}" />
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="b" Property="Background" Value="{DynamicResource Border}" />
+                                <Setter TargetName="b" Property="Background" Value="{DynamicResource SelectionBg}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -223,14 +225,14 @@
                                                 <!-- 右の数字は幅を決めて揃える（失敗の有無で版やトークンの列がずれないように） -->
                                                 <TextBlock x:Name="verdict" DockPanel.Dock="Right" Text="{Binding VerdictLabel}"
                                                            Style="{StaticResource Dim}" Margin="8,0,0,0" />
-                                                <TextBlock DockPanel.Dock="Right" Text="{Binding ErrorsLabel}" Width="48" TextAlignment="Right"
+                                                <TextBlock x:Name="errors" DockPanel.Dock="Right" Text="{Binding ErrorsLabel}" MinWidth="48" TextAlignment="Right"
                                                            Foreground="{DynamicResource Error}" FontSize="{DynamicResource Fs11}"
                                                            VerticalAlignment="Center" Margin="8,0,0,0" />
                                                 <TextBlock DockPanel.Dock="Right" Text="{Binding TokensLabel}" Style="{StaticResource Dim}" Margin="8,0,0,0"
                                                            Width="52" TextAlignment="Right" />
                                                 <TextBlock DockPanel.Dock="Right" Text="{Binding VersionLabel}" Style="{StaticResource Dim}" Margin="8,0,0,0"
                                                            Width="64" FontFamily="Cascadia Mono, Consolas" />
-                                                <TextBlock DockPanel.Dock="Right" Text="{Binding TasksLabel}" Foreground="{DynamicResource Accent}"
+                                                <TextBlock x:Name="tasks" DockPanel.Dock="Right" Text="{Binding TasksLabel}" Foreground="{DynamicResource Accent}"
                                                            FontSize="{DynamicResource Fs11}" VerticalAlignment="Center" Margin="8,0,0,0"
                                                            MaxWidth="160" TextTrimming="CharacterEllipsis" ToolTip="{Binding TasksLabel}" />
                                                 <TextBlock DockPanel.Dock="Left" Text="{Binding Started}" Width="76" Style="{StaticResource Dim}" />
@@ -242,6 +244,12 @@
                                                 </DataTrigger>
                                                 <DataTrigger Binding="{Binding IsRejected}" Value="True">
                                                     <Setter TargetName="verdict" Property="Foreground" Value="{DynamicResource Error}" />
+                                                </DataTrigger>
+                                                <!-- 選択中は色付きの文字を本文色に（最後に置いて上の色より勝たせる） -->
+                                                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                                    <Setter TargetName="verdict" Property="Foreground" Value="{DynamicResource Fg}" />
+                                                    <Setter TargetName="errors" Property="Foreground" Value="{DynamicResource Fg}" />
+                                                    <Setter TargetName="tasks" Property="Foreground" Value="{DynamicResource Fg}" />
                                                 </DataTrigger>
                                             </DataTemplate.Triggers>
                                         </DataTemplate>
@@ -306,6 +314,13 @@
                                             <DataTrigger Binding="{Binding IsLarge}" Value="True">
                                                 <Setter TargetName="chars" Property="Foreground" Value="{DynamicResource Accent}" />
                                                 <Setter TargetName="chars" Property="FontWeight" Value="Bold" />
+                                            </DataTrigger>
+                                            <!-- 選択中は色付きの文字を本文色に（最後に置いて上の色より勝たせる。止めた・失敗は文字で分かる） -->
+                                            <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                                <Setter TargetName="tool" Property="Foreground" Value="{DynamicResource Fg}" />
+                                                <Setter TargetName="summary" Property="Foreground" Value="{DynamicResource Fg}" />
+                                                <Setter TargetName="mark" Property="Foreground" Value="{DynamicResource Fg}" />
+                                                <Setter TargetName="chars" Property="Foreground" Value="{DynamicResource Fg}" />
                                             </DataTrigger>
                                         </DataTemplate.Triggers>
                                     </DataTemplate>
