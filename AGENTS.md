@@ -6,9 +6,10 @@ Loomo（ルーモ, Loom × Room）is a Windows-only C# / WPF desktop app: a **ro
 (Terminal / Editor / Browser / Git / Diff / Viewer / … — the authoritative list is the `PaneKind` enum in
 `WorkspaceStateStore.cs`) are tiled or docked, detached into windows and restored down to caret and scroll; the
 軌跡 rail (§27) records the **human's** navigation. AI work happens in Claude Code inside the terminal (§38); the
-in-app AI pane (local inference agent) was removed on 2026-11-14 and the IDE panes (debugger, tests, Problems list —
+in-app AI pane (local inference agent) was removed on 2026-11-14, the IDE panes (debugger, tests, Problems list —
 `Debug`/`TsIde`) on 2026-12-12 — `PaneKind.Ai`/`Trace`/`Debug`/`TsIde` stay only because the enum is persisted
-numerically. Problems are still aggregated (`ShellViewModel.Problems`) for editor marks, F8 and Claude's `getDiagnostics`. Judge changes by the room chapters (§24 / §26 / §27). A large App layer (`Loomo.App` + the XAML-less `Loomo.App.*` projects) is by design.
+numerically — and the C# IDE (`Loomo.CSharp`: Roslyn, solution explorer, NuGet, StyleCop) the same day: Roslyn is
+not bundled; C# keeps only its highlighters and the external Roslyn Language Server via LSP (§33 head). Problems are still aggregated (`ShellViewModel.Problems`) for editor marks, F8 and Claude's `getDiagnostics`. Judge changes by the room chapters (§24 / §26 / §27). A large App layer (`Loomo.App` + the XAML-less `Loomo.App.*` projects) is by design.
 
 - Solution `sk0ya.Loomo.sln`; namespaces/assemblies are `sk0ya.Loomo.*`, project folders drop the prefix.
 - Design doc: `docs/設計/` (Japanese). Start at `docs/設計/README.md` (index + §→file map); §N references
@@ -33,7 +34,7 @@ dotnet test tests/Loomo.Tests --no-build --filter "Category!=Slow"           # e
   thread). Windows on parallel STA threads can crash the test host (`UCEERR_RENDERTHREADFAILURE`).
   Show it with `ShowOffscreen()`; `TestWindowCloak` hides every window the test host creates (dialogs and popups too)
   — set `LOOMO_TEST_WINDOWS_VISIBLE=1` to watch them.
-- Mark tests that take seconds (real MSBuild/Roslyn/node, waiting out a timeout) `[Trait("Category", "Slow")]`.
+- Mark tests that take seconds (a real process or node, waiting out a timeout) `[Trait("Category", "Slow")]`.
 
 - TFM: each `*.csproj` is the source of truth (App/Tests use `-windows`). The exe is always
   `src/Loomo.App/bin/Debug/sk0ya.Loomo.App.exe` (TFM/RID not appended to the output path, on purpose).
@@ -193,6 +194,3 @@ Room features that need a view are grown as built-in viewers (`BuiltInViewers`: 
 `IViewerApiExtension` APIs (`motion`, `orders`) instead of WPF views. Standing orders run `claude -p` in a hidden worktree
 and never touch the human's working tree until 採る (`cherry-pick --no-commit`, conflict forecast first); never push.
 
-### .NET Framework projects (§28.12)
-
-Legacy (non-SDK) csproj builds go through VS `MSBuild.exe`, decided only in `MsBuildToolchain.For(target)`.

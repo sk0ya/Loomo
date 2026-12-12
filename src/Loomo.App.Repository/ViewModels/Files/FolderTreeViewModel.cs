@@ -152,10 +152,6 @@ public sealed partial class FolderTreeViewModel : ObservableObject
     // 引数は対象のフルパス。
     public event EventHandler<string>? GitHistoryRequested;
 
-    /// <summary>.NET プロジェクトのフォルダーの右クリック（「C# プロジェクト（名前）」等）からの
-    /// ビルド／テスト／実行／デバッグの依頼。ShellWindow がソリューション エクスプローラーと同じ経路で実行する。</summary>
-    public event EventHandler<DotNetProjectActionRequest>? DotNetProjectActionRequested;
-
     // FolderTree の「現在のファイルを選択」ボタン／ショートカット。ShellWindow が購読し、
     // エディタでアクティブなファイルをツリーで展開・選択する（同期）。
     public event EventHandler? RevealCurrentFileRequested;

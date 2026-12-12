@@ -1,6 +1,6 @@
 namespace sk0ya.Loomo.App.Services;
 
-/// <summary>hoverの要求順序を管理し、LSPが空応答の場合だけfallbackへ進む。</summary>
+/// <summary>hoverの要求順序を管理し、LSPへ問い合わせる。</summary>
 internal sealed class EditorHoverRequestController
 {
     private long _requestId;
@@ -10,28 +10,22 @@ internal sealed class EditorHoverRequestController
     public bool IsCurrent(long requestId)
         => Volatile.Read(ref _requestId) == requestId;
 
-    public async Task<string?> RequestTextAsync(
-        Func<Task<string?>>? requestLsp,
-        Func<Task<string?>> requestFallback)
+    public async Task<string?> RequestTextAsync(Func<Task<string?>>? requestLsp)
     {
-        if (requestLsp is not null)
+        if (requestLsp is null) return null;
+        try
         {
-            try
-            {
-                var value = await requestLsp();
-                if (!string.IsNullOrWhiteSpace(value))
-                    return value;
-            }
-            catch (OperationCanceledException)
-            {
-                return null;
-            }
-            catch
-            {
-                // LSPが応えないときはfallbackを試す。
-            }
+            var value = await requestLsp();
+            return string.IsNullOrWhiteSpace(value) ? null : value;
         }
-
-        return await requestFallback();
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
+        catch
+        {
+            // LSPが応えないときは「説明が無い」として扱う。
+            return null;
+        }
     }
 }

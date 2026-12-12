@@ -105,7 +105,6 @@ internal static class FileContextMenuPresenter
             if (node is { IsWorkspaceFolderRoot: true })
                 PopulateRootSwitchMenu(menu, vm, node);
         }
-        PopulateDotNetProjectMenu(menu, vm, node);
 
         PrepareFolderTreeMenu(
             menu,
@@ -257,55 +256,6 @@ internal static class FileContextMenuPresenter
             item.Click += (_, _) => createFromTemplate(id);
             newMenu.Items.Add(item);
         }
-    }
-
-    private const string DotNetProjectTag = "DotNetProject";
-
-    /// <summary>.NET プロジェクト（.csproj／.fsproj）のフォルダーなら、メニューの一番上にプロジェクトごとの
-    /// 「C# プロジェクト（名前）」サブメニューを置く。項目と文言はソリューション エクスプローラーに揃える。
-    /// 開くたびに前回の分を外してから作り直す（同じ行のメニューが別のフォルダー状態で開き直されるため）。</summary>
-    private static void PopulateDotNetProjectMenu(ContextMenu menu, FolderTreeViewModel? vm, FileNodeViewModel? node)
-    {
-        foreach (var stale in menu.Items.OfType<FrameworkElement>()
-                     .Where(item => item.Tag as string == DotNetProjectTag).ToList())
-            menu.Items.Remove(stale);
-
-        if (vm is null || node is null || node.IsShellItem)
-            return;
-        var projects = DotNetProjectFolder.Find(node.FullPath, node.IsDirectory);
-        if (projects.Count == 0)
-            return;
-
-        var index = 0;
-        foreach (var project in projects)
-            menu.Items.Insert(index++, BuildDotNetProjectItem(vm, project));
-        menu.Items.Insert(index, new Separator { Tag = DotNetProjectTag });
-    }
-
-    private static MenuItem BuildDotNetProjectItem(FolderTreeViewModel vm, DotNetProjectEntry project)
-    {
-        var header = DotNetProjectFolder.HeaderFor(project);
-        var root = new MenuItem { Header = header, Tag = DotNetProjectTag, ToolTip = project.FullPath };
-        AutomationProperties.SetName(root, header);
-
-        void Add(string text, Action execute)
-        {
-            var item = new MenuItem { Header = text };
-            AutomationProperties.SetName(item, text);
-            item.Click += (_, _) => execute();
-            root.Items.Add(item);
-        }
-        void AddAction(string text, DotNetProjectAction action)
-            => Add(text, () => vm.RequestDotNetProjectAction(project.FullPath, action, project.IsTestProject));
-
-        AddAction("ビルド", DotNetProjectAction.Build);
-        if (project.IsTestProject)
-            AddAction("テスト", DotNetProjectAction.Test);
-        root.Items.Add(new Separator());
-        AddAction("実行", DotNetProjectAction.Run);
-        root.Items.Add(new Separator());
-        Add("プロジェクトファイルを開く", () => vm.NotifyActivated(project.FullPath));
-        return root;
     }
 
     public static void NormalizeMenuAndSubmenus(ItemsControl menu)

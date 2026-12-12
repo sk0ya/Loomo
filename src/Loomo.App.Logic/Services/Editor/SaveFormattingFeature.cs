@@ -5,19 +5,17 @@ using sk0ya.Loomo.Services.Formatting;
 namespace sk0ya.Loomo.App.Services;
 
 /// <summary>
-/// 保存するときの整形（§36・CLI の整形器を先に、無ければ LSP・C# は手元の片付け）。
+/// 保存するときの整形（§36・CLI の整形器を先に、無ければ LSP）。
 /// </summary>
 internal sealed partial class SaveFormattingFeature
 {
     private readonly LoomoSettings _settings;
-    private readonly sk0ya.Loomo.CSharp.Configuration.CSharpEditorConfigService _csharpEditorConfig;
-    private readonly Func<CSharpEditorRefactoringCoordinator> csharpRefactoring;
+    private readonly EditorConfigService _editorConfig;
 
-    public SaveFormattingFeature(LoomoSettings settings, sk0ya.Loomo.CSharp.Configuration.CSharpEditorConfigService csharpeditorconfig, Func<CSharpEditorRefactoringCoordinator> csharpRefactoring)
+    public SaveFormattingFeature(LoomoSettings settings, EditorConfigService editorConfig)
     {
         _settings = settings;
-        _csharpEditorConfig = csharpeditorconfig;
-        this.csharpRefactoring = csharpRefactoring;
+        _editorConfig = editorConfig;
     }
 
 
@@ -26,12 +24,8 @@ internal sealed partial class SaveFormattingFeature
 
     /// <summary>
     /// 保存前フック（<c>EditorService.BeforeSaveAsync</c>）。保存のときだけ走り、毎キーの経路には何も足さない。
-    /// <list type="bullet">
-    /// <item><c>.cs</c> で C# cleanup が ON なら、それだけを走らせる（整形・行末空白・末尾改行まで cleanup が
-    /// .editorconfig に沿って済ませる。汎用処理を重ねると二重整形になる）。</item>
-    /// <item>それ以外は「全言語の保存時整形」→「.editorconfig の空白規則」の順に本文へ当て、
-    /// <b>まとめて 1 回</b>エディタへ適用する（undo 1 回で両方戻る。キャレットは同じ行・列に残る）。</item>
-    /// </list>
+    /// 「全言語の保存時整形」→「.editorconfig の空白規則」の順に本文へ当て、
+    /// <b>まとめて 1 回</b>エディタへ適用する（undo 1 回で両方戻る。キャレットは同じ行・列に残る）。
     /// <para>ここで投げた例外は <c>EditorService</c> が受けて本文をそのまま保存する。整形の失敗・タイムアウトは
     /// 例外にせず状態行へ出すだけ——保存そのものは必ず通す。</para>
     /// </summary>
@@ -43,18 +37,6 @@ internal sealed partial class SaveFormattingFeature
         var sameDocument = control.FilePath is { Length: > 0 } currentPath &&
             string.Equals(Path.GetFullPath(currentPath), Path.GetFullPath(targetPath),
                 StringComparison.OrdinalIgnoreCase);
-
-        if (FormatOnSavePolicy.IsHandledByCSharpCleanup(targetPath, settings))
-        {
-            // 保存時cleanup。単一の開いている文書だけを整え、WorkspaceEditとして記録する。
-            if (sameDocument)
-                await csharpRefactoring().RunCSharpCleanupAsync(control, onSave: true,
-                    profile: settings.CleanCSharpOnSaveReformatOnly
-                        ? sk0ya.Loomo.CSharp.Refactoring.CSharpCleanupProfile.Reformat
-                        : sk0ya.Loomo.CSharp.Refactoring.CSharpCleanupProfile.Full,
-                    changedLinesOnly: settings.CleanCSharpOnSaveChangedLinesOnly);
-            return;
-        }
 
         var format = FormatOnSavePolicy.ShouldFormat(targetPath, settings);
         var applyConfig = FormatOnSavePolicy.ShouldApplyEditorConfig(targetPath, settings);
@@ -104,8 +86,8 @@ internal sealed partial class SaveFormattingFeature
     {
         try
         {
-            var config = _csharpEditorConfig.Resolve(path);
-            return EditorConfigWhitespaceRules.From(config.Get);
+            var properties = _editorConfig.Resolve(path);
+            return EditorConfigWhitespaceRules.From(key => properties.GetValueOrDefault(key));
         }
         catch (Exception)
         {

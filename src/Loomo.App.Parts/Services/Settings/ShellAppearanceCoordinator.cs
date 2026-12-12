@@ -1,4 +1,4 @@
-﻿using sk0ya.Loomo.CSharp;
+﻿using sk0ya.Loomo.Services.Languages;
 
 namespace sk0ya.Loomo.App.Services;
 

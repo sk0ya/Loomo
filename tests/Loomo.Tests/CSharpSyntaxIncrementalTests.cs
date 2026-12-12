@@ -1,7 +1,7 @@
 using System.Reflection;
 using Editor.Core.Engine;
 using Editor.Core.Syntax;
-using sk0ya.Loomo.CSharp.Editor;
+using sk0ya.Loomo.Services.Languages;
 
 namespace sk0ya.Loomo.Tests;
 
@@ -27,7 +27,7 @@ public sealed class CSharpSyntaxIncrementalTests
     private static SyntaxEngine NewEngine()
     {
         var services = VimEngineServices.CreateIsolated();
-        CSharpEditorIntegration.Configure(services);
+        DotNetSyntaxLanguages.Configure(services.SyntaxLanguages);
         var engine = new SyntaxEngine(services.SyntaxLanguages);
         engine.DetectLanguage("Feature.cs");
         return engine;

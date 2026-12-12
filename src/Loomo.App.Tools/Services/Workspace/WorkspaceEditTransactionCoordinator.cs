@@ -2,7 +2,7 @@ using System.Text;
 using Editor.Controls;
 using Editor.Core.Lsp;
 using sk0ya.Loomo.App.Views;
-using sk0ya.Loomo.CSharp.Refactoring;
+
 
 namespace sk0ya.Loomo.App.Services;
 
@@ -105,7 +105,7 @@ internal sealed class WorkspaceEditTransactionCoordinator
                 }
             }
 
-            var entry = RecordHistory("LSP／Roslyn WorkspaceEdit", fileSnapshots,
+            var entry = RecordHistory("LSP WorkspaceEdit", fileSnapshots,
                 CaptureFileSnapshots(fileSnapshots.Keys),
                 CaptureEditorTextSnapshots(editorSnapshots!),
                 CaptureEditorTextSnapshots(editorSnapshots!, currentDocument, useCurrentText: true));
@@ -222,7 +222,7 @@ internal sealed class WorkspaceEditTransactionCoordinator
         IReadOnlyList<string> folders, IReadOnlyList<EditorTab> editorTabs,
         Func<VimEditorControl, string?, bool> editorPathMatches)
     {
-        var error = CSharpEditSnapshotValidator.Validate(expectedTexts, folders, path =>
+        var error = WorkspaceEditSnapshotValidator.Validate(expectedTexts, folders, path =>
         {
             var editor = editorTabs
                 .Where(tab => tab.IsRealized && editorPathMatches(tab.Control, path))

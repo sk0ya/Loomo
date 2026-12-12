@@ -54,7 +54,7 @@ public sealed partial class ActivityBarItemViewModel : ObservableObject
     [ObservableProperty] private bool _isSelected;
 
     /// <summary>いまの部屋で出せる面か。出せないものはアイコンごと消す
-    /// （C# の無い部屋のソリューションなど）。</summary>
+    /// （Azure DevOps の無い部屋の Work Items など）。</summary>
     [ObservableProperty] private bool _isAvailable = true;
 
     /// <summary>アイコンの右上に添える小さな数（動いているもの面の「あなたの番」の数・§24.54）。null は出さない。</summary>
@@ -76,7 +76,7 @@ public sealed partial class ActivityBarViewModel : ObservableObject
     private readonly List<ActivityBarItemViewModel> _items;
 
     /// <summary>既定で上段に並ぶ項目 Id（上から順）。</summary>
-    public static readonly string[] DefaultPrimaryIds = ["explorer", "git", "solution", "workitems"];
+    public static readonly string[] DefaultPrimaryIds = ["explorer", "git", "workitems"];
 
     /// <summary>既定で中段に並ぶ項目 Id。タブ一覧の下に動いているもの、その下に TODO Tree を並べる。</summary>
     public static readonly string[] DefaultSecondaryIds = ["tabs", "running", "todo"];
@@ -89,10 +89,9 @@ public sealed partial class ActivityBarViewModel : ObservableObject
         [
             new("explorer", SidebarPanel.Explorer, "🗂", "エクスプローラ", "ExplorerPanelButton"),
             new("git", SidebarPanel.Git, "⎇", "Git", "GitPanelButton"),
-            new("solution", SidebarPanel.Solution, "◈", "ソリューション（C#）", "SolutionPanelButton"),
             new("tabs", SidebarPanel.Tabs, "▤", "タブ一覧", "TabsPanelButton"),
             new("todo", SidebarPanel.Todo, "☑", "TODO Tree", "TodoPanelButton"),
-            new("running", SidebarPanel.Running, "▶", "動いているもの（コマンド・Claude Code・デバッグ・言語サーバー）",
+            new("running", SidebarPanel.Running, "▶", "動いているもの（コマンド・Claude Code・言語サーバー）",
                 "RunningPanelButton"),
             new("workitems", SidebarPanel.WorkItems, "📋", "自分の Work Items（Azure DevOps）", "WorkItemsPanelButton"),
         ];
@@ -138,7 +137,7 @@ public sealed partial class ActivityBarViewModel : ObservableObject
     public bool Holds(ActivityBarSlot slot, SidebarPanel panel)
         => ItemsIn(slot).Any(i => i.Panel == panel && i.IsAvailable);
 
-    /// <summary>出せる面かどうかを切り替える（C# の有無でソリューションのアイコンが出入りする）。</summary>
+    /// <summary>出せる面かどうかを切り替える（出せない面はアイコンごと消える）。</summary>
     public void SetAvailable(SidebarPanel panel, bool available)
     {
         if (ItemFor(panel) is { } item)

@@ -5,16 +5,10 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Editor.Core.Lsp;
-using sk0ya.Loomo.CSharp.Projects;
+
 using sk0ya.Loomo.Core.Abstractions;
 
 namespace sk0ya.Loomo.Services.Lsp;
-
-public sealed record LspSourceFixAllResult(
-    LspWorkspaceEdit? Edit,
-    int DocumentsScanned,
-    int ActionsFound,
-    string? Error = null);
 
 /// <summary><c>workspace/willRenameFiles</c> の結果。<paramref name="ServersAsked"/> は実際に問い合わせたサーバー数
 /// （0 なら「この移動を知りたいサーバーが居なかった」）。<paramref name="Error"/> は複数サーバーの編集が競合したとき。</summary>
@@ -22,11 +16,6 @@ public sealed record LspFileRenameEditResult(
     LspWorkspaceEdit? Edit,
     int ServersAsked,
     string? Error = null);
-
-internal static class LspWorkspaceCompatibility
-{
-    public const string SourceFixAllKind = "source.fixAll";
-}
 
 /// <summary>
 /// Loomo が所有する LSP セッション（設計書 §30）。言語サーバーのプロセス・プロトコル・文書同期を
@@ -37,9 +26,7 @@ internal static class LspWorkspaceCompatibility
 /// 「<c>.cs</c> タブを1枚も開いていないとクラス検索が 0 件」といった意味の壊れ方をしていた。</para>
 ///
 /// <para>Roslyn は <c>initialize</c> で渡したルートから独自の Workspace を作り、プロジェクト変更も
-/// 自分で再読み込みする。Loomo の <see cref="ISolutionModelService"/> が持つ選択 TFM／構成は LSP へ
-/// 渡していないため、そのモデル更新を理由に Roslyn を再起動しても選択内容は反映されない。
-/// 解析コンテキストの変更と LSP プロセスの寿命は連動させない。</para>
+/// 自分で再読み込みする。Loomo の側の変化を理由に LSP プロセスを再起動しない。</para>
 ///
 /// <para><b>スレッド:</b> スレッドセーフ。<see cref="DiagnosticsPublished"/>/<see cref="ServerStateChanged"/>
 /// と、配下の <see cref="ILspDocument"/> のイベントは**背景スレッドで発火する**。
@@ -140,96 +127,6 @@ public sealed class LspWorkspaceService : ILspWorkspace, IDisposable
         return LspWorkspaceDiagnosticAggregator.CreateResult(results.SelectMany(r => r.Documents));
     }
 
-    /// <summary>
-    /// プロジェクト／ソリューションのCompile項目を順に問い合わせ、source.fixAllのWorkspaceEditを
-    /// 一つへ統合する。Editor側は文書単位のUIを持つが、C#のFix allはプロジェクト境界を知る必要が
-    /// あるため、ファイル列の列挙とLSPセッションの共有はこのワークスペース所有者へ置く。
-    /// </summary>
-    public async Task<LspSourceFixAllResult> RequestSourceFixAllAsync(
-        IReadOnlyList<string> filePaths,
-        CancellationToken ct = default)
-        => await RequestSourceFixAllAsync(filePaths, null, ct);
-
-    /// <summary>未保存エディタ本文を優先してsource.fixAllを問い合わせる。指定された本文は
-    /// 既存のLSP文書へdidChangeとして反映してから要求するため、サーバーがディスク本文を
-    /// 参照する競合を避ける。</summary>
-    public async Task<LspSourceFixAllResult> RequestSourceFixAllAsync(
-        IReadOnlyList<string> filePaths,
-        IReadOnlyDictionary<string, string>? currentTexts,
-        CancellationToken ct = default)
-    {
-        var changes = new Dictionary<string, List<LspTextEdit>>(StringComparer.OrdinalIgnoreCase);
-        var versions = new Dictionary<string, int?>(StringComparer.OrdinalIgnoreCase);
-        var operations = new List<LspFileOperation>();
-        var operationKeys = new HashSet<string>(StringComparer.Ordinal);
-        var scanned = 0;
-        var actionsFound = 0;
-
-        foreach (var rawPath in filePaths
-            .Where(path => !string.IsNullOrWhiteSpace(path))
-            .Select(Path.GetFullPath)
-            .Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            ct.ThrowIfCancellationRequested();
-            if (!File.Exists(rawPath)) continue;
-
-            var text = TryGetCurrentText(currentTexts, rawPath, out var currentText)
-                ? currentText ?? string.Empty
-                : await File.ReadAllTextAsync(rawPath, ct);
-            using var document = OpenDocument(rawPath, text);
-            if (document is null)
-                continue;
-            if (TryGetCurrentText(currentTexts, rawPath, out currentText))
-                _documents.UpdateOpenDocumentText(rawPath, currentText);
-            if (!await WaitUntilReadyAsync(document, ct))
-                continue;
-
-            scanned++;
-            var range = FullDocumentRange(text);
-            IReadOnlyList<LspCodeAction> actions;
-            try
-            {
-                actions = await document.RequestCodeActionsAsync(
-                    range, [LspWorkspaceCompatibility.SourceFixAllKind], ct);
-            }
-            catch
-            {
-                continue;
-            }
-
-            foreach (var original in actions)
-            {
-                ct.ThrowIfCancellationRequested();
-                var action = original;
-                if (action.Kind is { Length: > 0 } kind &&
-                    !LspCodeActionKinds.Matches(kind, LspWorkspaceCompatibility.SourceFixAllKind) &&
-                    !LspCodeActionKinds.Matches(LspWorkspaceCompatibility.SourceFixAllKind, kind))
-                    continue;
-                if (action.Edit is null && action.NeedsResolve)
-                    action = await document.ResolveCodeActionAsync(action, ct) ?? action;
-                if (action.Edit is not { } edit || edit.Changes.Count == 0)
-                    continue; // command-only source.fixAll needs a server-specific applyEdit path.
-
-                actionsFound++;
-                if (MergeWorkspaceEdit(edit, changes, versions, operations, operationKeys)
-                    is { } mergeError)
-                    return new LspSourceFixAllResult(null, scanned, actionsFound, mergeError);
-            }
-        }
-
-        if (changes.Count == 0 && operations.Count == 0)
-            return new LspSourceFixAllResult(null, scanned, actionsFound);
-
-        var merged = changes.ToDictionary(
-            pair => pair.Key,
-            pair => (IReadOnlyList<LspTextEdit>)pair.Value,
-            StringComparer.OrdinalIgnoreCase);
-        return new LspSourceFixAllResult(
-            new LspWorkspaceEdit(merged, versions.Count == 0 ? null : versions, operations),
-            scanned,
-            actionsFound);
-    }
-
     // ── ファイルの移動・改名（workspace/willRenameFiles・didRenameFiles） ─────────
 
     /// <summary>
@@ -323,54 +220,6 @@ public sealed class LspWorkspaceService : ILspWorkspace, IDisposable
             if (targets.Count > 0) result.Add((pooled, channel, targets));
         }
         return result;
-    }
-
-    private static bool TryGetCurrentText(
-        IReadOnlyDictionary<string, string>? currentTexts,
-        string path,
-        out string text)
-    {
-        if (currentTexts is not null)
-        {
-            if (currentTexts.TryGetValue(path, out text!))
-                return true;
-            // FirstOrDefault は「見つからなかった」ときも既定の KeyValuePair を返す。?. と合わせて
-            // Nullable にしても中身は非 null 扱いなので、`is { }` は常に真になり、開いていない
-            // ファイルまで本文 "" として返してしまっていた（fixAll が空文書を didOpen して常に空振り、
-            // さらに開いている文書へ空の didChange を送ってサーバー側の本文を壊す）。列挙で判定する。
-            foreach (var pair in currentTexts)
-            {
-                if (string.Equals(Path.GetFullPath(pair.Key), path, StringComparison.OrdinalIgnoreCase))
-                {
-                    text = pair.Value;
-                    return true;
-                }
-            }
-        }
-        text = "";
-        return false;
-    }
-
-    private static async Task<bool> WaitUntilReadyAsync(
-        ILspDocument document, CancellationToken ct)
-    {
-        const int maxWaitMs = 45_000;
-        var waited = 0;
-        while (!document.IsReady && document.IsConnected && waited < maxWaitMs)
-        {
-            await Task.Delay(100, ct);
-            waited += 100;
-        }
-        return document.IsReady && document.IsConnected;
-    }
-
-    private static LspRange FullDocumentRange(string text)
-    {
-        var normalized = text.Replace("\r\n", "\n").Replace('\r', '\n');
-        var lastNewline = normalized.LastIndexOf('\n');
-        var line = normalized.Count(c => c == '\n');
-        var character = lastNewline < 0 ? normalized.Length : normalized.Length - lastNewline - 1;
-        return new LspRange(new LspPosition(0, 0), new LspPosition(line, character));
     }
 
     private static string? MergeWorkspaceEdit(

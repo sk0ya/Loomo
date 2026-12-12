@@ -9,8 +9,6 @@ internal static class RefactoringActionCoordinator
     internal static async Task ApplyAsync(
         ILspDocument? document,
         RefactoringItem item,
-        Func<RefactoringItem, IReadOnlyDictionary<string, IReadOnlyList<LspTextEdit>>,
-            (IReadOnlyDictionary<string, IReadOnlyList<LspTextEdit>> Changes, bool Cancelled)> renameExtractedSymbol,
         Func<LspWorkspaceEdit, WorkspaceEditOutcome> applyWorkspaceEdit,
         Action<string> showStatus)
     {
@@ -29,10 +27,7 @@ internal static class RefactoringActionCoordinator
             if (action.Edit is { } edit &&
                 (edit.Changes.Count > 0 || edit.FileOperations is { Count: > 0 }))
             {
-                var (changes, cancelled) = renameExtractedSymbol(item, edit.Changes);
-                if (cancelled) return;
-
-                var outcome = applyWorkspaceEdit(edit with { Changes = changes });
+                var outcome = applyWorkspaceEdit(edit);
                 showStatus(outcome.Describe(item.Title) ?? $"「{item.Title}」を適用しました。");
                 return;
             }

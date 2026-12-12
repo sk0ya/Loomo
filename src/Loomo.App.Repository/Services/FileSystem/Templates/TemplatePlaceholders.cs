@@ -43,7 +43,7 @@ internal static partial class TemplatePlaceholders
     internal static Dictionary<string, string> VisualStudioParameters(NewFileTemplateValues values, string itemName)
     {
         var now = DateTime.Now;
-        var safeName = sk0ya.Loomo.CSharp.Projects.DotNetProjectLocator.ToIdentifier(values.Name);
+        var safeName = DotNetProjectLocator.ToIdentifier(values.Name);
         var itemRoot = System.IO.Path.GetFileNameWithoutExtension(itemName);
         var parameters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {

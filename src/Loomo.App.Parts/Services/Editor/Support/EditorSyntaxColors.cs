@@ -34,7 +34,7 @@ internal static class EditorSyntaxColors
     {
         if (string.IsNullOrEmpty(filePath)) return null;
         var languages = SyntaxLanguageRegistry.CreateDefault();
-        sk0ya.Loomo.CSharp.Editor.CSharpEditorIntegration.ConfigureSyntax(languages);
+        sk0ya.Loomo.Services.Languages.DotNetSyntaxLanguages.Configure(languages);
         var engine = new SyntaxEngine(languages);
         engine.DetectLanguage(filePath);
         return engine.LanguageName is null ? null : engine;

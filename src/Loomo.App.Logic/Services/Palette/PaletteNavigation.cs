@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using Editor.Core.Lsp;
-using sk0ya.Loomo.CSharp.Projects;
 using sk0ya.Loomo.Core.Abstractions;
 using sk0ya.Loomo.Core.Files;
 
@@ -351,18 +350,17 @@ public readonly record struct NavigationLocationInfo(string DisplayPath, string 
         => $"{DisplayPath}:{line + 1}:{column + 1} [{Scope}]";
 }
 
-/// <summary>LSP のファイル位置をワークスペース／C# プロジェクト文脈へ解決する。</summary>
+/// <summary>LSP のファイル位置をワークスペースの文脈へ解決する。</summary>
 public static class NavigationLocationResolver
 {
     public static NavigationLocationInfo Resolve(
-        string filePath, IReadOnlyList<string> workspaceFolders, SolutionModel? solution)
+        string filePath, IReadOnlyList<string> workspaceFolders)
     {
         if (Uri.TryCreate(filePath, UriKind.Absolute, out var uri) && !uri.IsFile)
             return new NavigationLocationInfo(filePath, "外部ソース", true);
 
-        var project = solution?.ProjectForFile(filePath);
         var isExternal = !WorkspacePaths.Contains(workspaceFolders, filePath);
-        var scope = project?.Name ?? (isExternal ? "外部ソース" : "ワークスペース");
+        var scope = isExternal ? "外部ソース" : "ワークスペース";
         return new NavigationLocationInfo(
             WorkspacePaths.ToDisplayPath(workspaceFolders, filePath), scope, isExternal);
     }

@@ -40,13 +40,7 @@ public partial class ShellWindow : Window {
     private readonly sk0ya.Loomo.Services.Terminal.PtyHostClient _ptyHost;
     private readonly ILspServerAdmin _lspServerAdmin;
     private readonly KeybindingService _keybindings;
-    private readonly sk0ya.Loomo.CSharp.Projects.ISolutionModelService? _solutionModel;
-    private readonly sk0ya.Loomo.CSharp.Configuration.StyleCopDiagnosticService _styleCopDiagnostics;
-    private readonly sk0ya.Loomo.CSharp.Configuration.StyleCopCodeFixService _styleCopCodeFix;
-    private readonly sk0ya.Loomo.CSharp.Configuration.CSharpCompilerDiagnosticService _compilerDiagnostics;
-    private readonly sk0ya.Loomo.CSharp.Configuration.CSharpEditorConfigService _csharpEditorConfig;
-    /// <summary>診断の文面に「なぜ」を添える係（§30.19）。規則名だけでは誤検知に見える診断がある。</summary>
-    private readonly sk0ya.Loomo.CSharp.Configuration.CSharpDiagnosticExplanationService _diagnosticExplanations;
+    private readonly sk0ya.Loomo.Services.Formatting.EditorConfigService _editorConfig;
     private readonly ShellViewModel _vm;
     private KeyboardDispatcher? _keyboard;
     /// <summary>部屋のタブの持ち主（<see cref="RoomTabs"/>）。下の名前はそこを読む・書くための近道。</summary>
@@ -92,7 +86,7 @@ public partial class ShellWindow : Window {
     private Popup? _resizeHintPopup;
     private PaneSplitView? _editorViews;
     private PaneSplitView? _terminalViews;
-    public ShellWindow( ShellViewModel vm, TerminalService terminal, EditorService editor, BrowserService browser, IWorkspaceService workspace, TabIconService tabIcons, LoomoSettings settings, TaskbarWorkspaceRecentService taskbarWorkspaceRecent, EditorSupportRegistry editorSupports, EditorSupportResolver editorSupportResolver, CodeEditorSupport codeSupport, IEditorSupportViewFactory editorSupportViewFactory, sk0ya.Loomo.Services.Lsp.LspManagementService lspManagement, sk0ya.Loomo.Services.Lsp.LspWorkspaceService lspWorkspace, ILspServerAdmin lspServerAdmin, Editor.Core.Engine.VimEngineServices editorEngineServices, sk0ya.Loomo.Services.GitService git, KeybindingService keybindings, DiffSessionFactory diffSessions, sk0ya.Loomo.CSharp.Configuration.StyleCopDiagnosticService styleCopDiagnostics, sk0ya.Loomo.CSharp.Configuration.StyleCopCodeFixService styleCopCodeFix, sk0ya.Loomo.CSharp.Configuration.CSharpCompilerDiagnosticService compilerDiagnostics, sk0ya.Loomo.CSharp.Configuration.CSharpEditorConfigService csharpEditorConfig, sk0ya.Loomo.CSharp.Configuration.CSharpDiagnosticExplanationService diagnosticExplanations, IWorkspaceSearchService search, sk0ya.Loomo.Services.Terminal.PtyHostClient ptyHost, EditorGutterBaseTracker gutterBase, sk0ya.Loomo.CSharp.Projects.ISolutionModelService? solutionModel = null, RepositoryActions? repositoryActions = null, GitWorkspaceStatus? gitWorkspaceStatus = null) {
+    public ShellWindow( ShellViewModel vm, TerminalService terminal, EditorService editor, BrowserService browser, IWorkspaceService workspace, TabIconService tabIcons, LoomoSettings settings, TaskbarWorkspaceRecentService taskbarWorkspaceRecent, EditorSupportRegistry editorSupports, EditorSupportResolver editorSupportResolver, CodeEditorSupport codeSupport, IEditorSupportViewFactory editorSupportViewFactory, sk0ya.Loomo.Services.Lsp.LspManagementService lspManagement, sk0ya.Loomo.Services.Lsp.LspWorkspaceService lspWorkspace, ILspServerAdmin lspServerAdmin, Editor.Core.Engine.VimEngineServices editorEngineServices, sk0ya.Loomo.Services.GitService git, KeybindingService keybindings, DiffSessionFactory diffSessions, sk0ya.Loomo.Services.Formatting.EditorConfigService editorConfig, IWorkspaceSearchService search, sk0ya.Loomo.Services.Terminal.PtyHostClient ptyHost, EditorGutterBaseTracker gutterBase, RepositoryActions? repositoryActions = null, GitWorkspaceStatus? gitWorkspaceStatus = null) {
         StartupProfiler.Mark("ShellWindow ctor 開始");
         InitializeComponent();
         StartupProfiler.Mark("InitializeComponent 完了");
@@ -136,12 +130,7 @@ public partial class ShellWindow : Window {
         _editor.FileSaved += RefreshSavedEditorTabs;
         _editor.FileOpenRequested += async path => await OpenFileInNewEditorTabAsync(path);
         _workspace = workspace;
-        _solutionModel = solutionModel;
-        _styleCopDiagnostics = styleCopDiagnostics;
-        _styleCopCodeFix = styleCopCodeFix;
-        _compilerDiagnostics = compilerDiagnostics;
-        _csharpEditorConfig = csharpEditorConfig;
-        _diagnosticExplanations = diagnosticExplanations;
+        _editorConfig = editorConfig;
         _tabIcons = tabIcons;
         _diffSessions = diffSessions;
         _settings = settings;
@@ -287,7 +276,6 @@ public partial class ShellWindow : Window {
             _taskbarWorkspaceRecent.AddRecent(activeWorkspace);
         InitializePullRequestComments();
         InitializeProblemsWiring();
-        CSharpDiagnostics.InitializeCSharpDiagnosticsWiring();
         InitializeRefactoringWiring();
         InitializeWindowPlacement();
         StateChanged += OnWindowStateChanged;
@@ -328,12 +316,6 @@ public partial class ShellWindow : Window {
         };
         vm.FolderTree.FilePreviewRequested += async (_, path) => await OpenFileInPreviewTabAsync(path);
         vm.FolderTree.FileActivated += async (_, path) => await OpenFileInNewEditorTabAsync(path);
-        if (vm.CSharpSolutionExplorer is { } csharpExplorer)
-        {
-            csharpExplorer.FileOpenRequested += async (_, path) => await OpenFileInNewEditorTabAsync(path);
-            csharpExplorer.ActionRequested += SolutionActions.OnCSharpSolutionActionRequested;
-            csharpExplorer.NuGetManagerRequested += (_, projectPath) => OpenNuGetPackageManager(projectPath);
-        }
         vm.FolderTree.OpenInBrowserRequested += async (_, path) => await OpenFileInBrowserAsync(path);
         vm.FolderTree.EntryRenamed += (_, e) => OnFolderTreeEntryRenamed(e);
         vm.FolderTree.EntryDeleted += (_, path) => OnFolderTreeEntryDeleted(path);
@@ -427,7 +409,6 @@ public partial class ShellWindow : Window {
             tab?.Control.ExecuteCommand("Gblame");
         };
         vm.FolderTree.GitHistoryRequested += async (_, fullPath) => await SelectionActions.ShowGitHistoryAsync(fullPath);
-        vm.FolderTree.DotNetProjectActionRequested += async (_, request) => await SolutionActions.OnFolderTreeProjectActionRequested(request);
         // リポジトリの印（§40.7）から頼まれた、画面の切替が要る操作。
         if (repositoryActions is not null) repositoryActions.Requested += OnRepositoryActionRequested;
         vm.FolderTree.CompareRequested += (_, request) => SelectionActions.CompareFilesInDiff(request);

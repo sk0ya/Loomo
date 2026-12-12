@@ -2,6 +2,9 @@
 
 > 状態: 実装済み（Editor 側は sk0ya.Editor.Controls 1.0.100 として公開し、Loomo のピンも更新済み）
 > 関連: §31（体感品質）、§33（C#編集）、§19.9（VS Codeとの機能差の台帳）
+>
+> **2026-12-12：** C# の IDE の撤去（§33 冒頭）で、Live／Postfix Template・NuGet の管理画面・C# のコード整理（§36.5）は外した。
+> 言語共通のキー（定義・参照・名前の変更など）・Roslyn 設定（外の Roslyn Language Server へ返す値）・逆コンパイルタブ・ローカル履歴・Emmet は残る。
 
 ## §36.1 目的と範囲
 

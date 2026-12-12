@@ -12,7 +12,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Loomo.Core\Loomo.Core.csproj" />
-    <ProjectReference Include="..\Loomo.CSharp\Loomo.CSharp.csproj" />
     <InternalsVisibleTo Include="sk0ya.Loomo.Tests" />
   </ItemGroup>
 

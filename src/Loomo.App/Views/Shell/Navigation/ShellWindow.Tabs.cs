@@ -188,10 +188,6 @@ public partial class ShellWindow {
         ExcerptTabs.DisposeExcerptTab(id);
         EditorPositions.RememberEditorPosition(tab);   // 開き直したとき前回の行へ戻れるように
         if (tab.IsRealized) {
-            // 破棄する前に C# 診断（StyleCop／compiler フォールバック）の購読と保持を外す。
-            // 外さないと解析中のタスクが Dispose 済みコントロールへ結果を書き戻し、
-            // 閉じたファイルの問題も「問題」一覧に残り続ける。
-            CSharpDiagnostics.ClearStyleCopPresentation(tab.Control);
             UndoHistory.SaveUndoHistory(tab.Control);   // 開き直したとき u で戻れるように（§24.96）
             ViewportTree.Detach(tab.Control);
             tab.Control.Dispose();

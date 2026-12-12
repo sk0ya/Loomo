@@ -11,9 +11,8 @@ public partial class ShellWindow : ISelectionActionsView {
     /// <summary>ターミナル／エディタの選択テキストに対する右クリックアクション （「AIへ送る」＝AIバーへ即送信、「ブラウザへ送る」＝内蔵ブラウザでBing検索）。 素材を別のペインへ渡す操作はすべて「〜へ送る」で揃える（設計書 §23.3 の共通語彙）。 メニュー項目はライブラリ側の ContextMenuBuilding フックで各コントロールのネイティブメニュー末尾へ 追加する（選択があるときだけ。スタイルはライブラリが自前のメニュー様式に合わせる）。
     /// <para><b>並びは4つの束</b>——①別のペインへ送る ②コードを操作する ③このファイルを扱う ④版と実行——で、
     /// 束ごとに区切り線を<b>1本だけ</b>置く（<see cref="AddMenuGroup"/>）。以前は寄稿する
-    /// <c>Add*</c> がそれぞれ区切り線を足していたため、.cs を右クリックすると区切り線7本・
-    /// トップレベル19項目がネイティブ項目20項目の下に続き、1画面に収まらなかった。
-    /// 3項目以上になる系統（Git・デバッグ・C#）はサブメニューへ畳む。</para></summary>
+    /// <c>Add*</c> がそれぞれ区切り線を足していたため、区切り線7本・トップレベル19項目が
+    /// ネイティブ項目20項目の下に続き、1画面に収まらなかった。3項目以上になる系統（Git など）はサブメニューへ畳む。</para></summary>
     private void OnEditorContextMenuBuilding(object? sender, EditorContextMenuBuildingEventArgs e) {
         var control = sender as VimEditorControl ?? _activeEditorTab?.Control;
         if (e.BlameLine is { } blame && control is not null) {
@@ -26,15 +25,11 @@ public partial class ShellWindow : ISelectionActionsView {
             e.Menu, control, control is not null ? Mouse.GetPosition(control) : new Point());
         // ① 素材を別のペインへ送る（§23.3 の「〜へ送る」）
         SelectionActions.AddMenuGroup(e.Menu, menu => SelectionActions.AddEditorSelectionSendItems(menu, control, e));
-        // 「どこかへ行く」操作はコントロール側の「移動」サブメニューへ入れる。
-        // Loomo の定義 Peek だけ別の場所に出ていると、移動の入口が2つに割れる。
-        AddCSharpPeekMenuItem(e.NavigateMenu, control);
         // ② コードを選ぶ・書き換える
         SelectionActions.AddMenuGroup(e.Menu, menu => {
             SemanticSelection.AddSemanticSelectionMenuItems(menu, control);
             EmmetEditing.AddEmmetMenuItem(menu, control);
             AddRefactorMenuItems(menu, control);
-            AddCSharpMenuItems(menu, control);
         });
         // ③ このファイルそのものを扱う
         SelectionActions.AddMenuGroup(e.Menu, menu => {

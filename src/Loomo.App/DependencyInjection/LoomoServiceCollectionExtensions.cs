@@ -2,8 +2,6 @@
 using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.App.ViewModels;
 using sk0ya.Loomo.App.Views;
-using sk0ya.Loomo.CSharp.Configuration;
-using sk0ya.Loomo.CSharp.Projects;
 using sk0ya.Loomo.Core.Abstractions;
 using sk0ya.Loomo.Services;
 using sk0ya.Loomo.Services.Search;
@@ -35,19 +33,7 @@ internal static class LoomoServiceCollectionExtensions
 
         AddLoomoLsp(services);
         AddLoomoFormatting(services);
-        services.AddSingleton<IProjectEvaluator,
-            sk0ya.Loomo.CSharp.Projects.MsBuildProjectEvaluator>();
-        services.AddSingleton<sk0ya.Loomo.CSharp.Projects.SolutionModelService>();
-        services.AddSingleton<ISolutionModelService>(sp =>
-            sp.GetRequiredService<sk0ya.Loomo.CSharp.Projects.SolutionModelService>());
-        services.AddSingleton<CSharpEditorConfigService>();
-        services.AddSingleton<StyleCopConfigurationService>();
-        services.AddSingleton<StyleCopSeverityService>();
-        services.AddSingleton<CSharpCompilerDiagnosticService>();
-        services.AddSingleton<CSharpDiagnosticExplanationService>();
-        services.AddSingleton<StyleCopDiagnosticService>();
-        services.AddSingleton<StyleCopCodeFixService>();
-        services.AddSingleton<CSharpSolutionExplorerViewModel>();
+        services.AddSingleton<sk0ya.Loomo.Services.Formatting.EditorConfigService>();
 
         return services;
     }
@@ -211,7 +197,6 @@ internal static class LoomoServiceCollectionExtensions
         services.AddSingleton<LspSettingsViewModel>();
         services.AddSingleton<LspPromptViewModel>();
         services.AddSingleton<FormatterSettingsViewModel>();
-        services.AddSingleton<StyleCopSettingsViewModel>();
         services.AddSingleton<MouseGestureSettingsViewModel>();
         services.AddSingleton<KeybindingsViewModel>();
         // キーバインド一覧（全コマンドの行＋グルーピング付き CollectionView の構築で実測 ~51ms）は
@@ -266,7 +251,7 @@ internal static class LoomoServiceCollectionExtensions
             var engineServices = Editor.Core.Engine.VimEngineServices.CreateApplication(
                 formatterStorePath ?? System.IO.Path.Combine(
                     LoomoDataPaths.Roaming, "formatters.json"));
-            sk0ya.Loomo.CSharp.Editor.CSharpEditorIntegration.Configure(engineServices);
+            sk0ya.Loomo.Services.Languages.DotNetSyntaxLanguages.Configure(engineServices.SyntaxLanguages);
             return engineServices;
         });
         services.AddSingleton(sp =>

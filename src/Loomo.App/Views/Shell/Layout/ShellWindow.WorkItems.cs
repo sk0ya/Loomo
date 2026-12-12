@@ -1,5 +1,5 @@
 namespace sk0ya.Loomo.App.Views;
-/// <summary>ShellWindow: サイドバーの Work Items（ActivityBar の 📋、既定は上段のソリューションの下）。
+/// <summary>ShellWindow: サイドバーの Work Items（ActivityBar の 📋、既定は上段の Git の下）。
 /// 面が見えたら古い一覧を取り直し、絞り込み欄へ入る。行を押すとブラウザペインで開く
 /// （外のブラウザへ投げない：部屋の中で読む）。</summary>
 public partial class ShellWindow {

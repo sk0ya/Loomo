@@ -1,4 +1,14 @@
-# §33 Rider相当のC#編集ロードマップ
+# §33 Rider相当のC#編集ロードマップ（撤去済み）
+
+> **2026-12-12 撤去済み。** C# の IDE 一式——Roslyn を同梱した `src/Loomo.CSharp`（意味モデル・ソリューション／プロジェクトの評価・
+> Roslyn のリファクタリング約 50 種とコード生成・Quick Fix と一括修正・コンパイラ診断と StyleCop の診断・設定画面・editorconfig の重大度・
+> 保存時の C# 整理・Live／Postfix Template・補完／ホバー／シグネチャヘルプ／意味の色付け／引数名のヒントの Roslyn 版・JSON から C# 型）、
+> ソリューション エクスプローラー（ビルド・テスト・実行）、フォルダーツリーの「C# プロジェクト」メニュー、NuGet の画面、旧形式（.NET Framework）の
+> ビルド（§28.12）を外した。Roslyn の DLL は Loomo に同梱しない。C# の作業は Claude Code が端末で受け持つ。
+> 残したもの：C#・F#・.sln の色付け（Roslyn を使わない字句器、`Loomo.Services/Languages`）、using 節の折りたたみ、外に入れた
+> Roslyn Language Server を起動する C# の LSP 定義（補完・定義へ移動・診断・名前の変更・Quick Fix は LSP 経由で動き、Claude の getDiagnostics にも渡る）、
+> どの言語でも効く言語サーバーの 9 操作（定義・実装・型定義・宣言へ移動、定義の Peek、参照の検索、名前の変更、整形、Quick Fix。ID は互換のため
+> `editor.csharp.*` のまま）、新規ファイルの雛形（C# のクラス等・名前空間の決め方）。以下は当時の記録。
 
 > 作成日: 2026-08-30  
 > 状態: 実装継続

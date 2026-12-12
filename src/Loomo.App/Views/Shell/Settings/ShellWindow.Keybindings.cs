@@ -1,4 +1,4 @@
-﻿using sk0ya.Loomo.CSharp.Editor;
+﻿using sk0ya.Loomo.App.Input;
 
 namespace sk0ya.Loomo.App.Views;
 /// <summary>ShellWindow: キーボードショートカットの結線。<see cref="CommandCatalog"/> の各コマンド Id を 実体アクションへ結び、<see cref="KeyboardDispatcher"/> を組み立てる。ディスパッチャは <see cref="KeybindingService"/> から実効バインドを得るので、設定画面での再割り当てが即反映される。 新しいショートカットは、カタログに 1 行足してここへアクションを 1 行結ぶだけで有効になる。</summary>
@@ -58,7 +58,6 @@ public partial class ShellWindow {
             ["localHistory.show"] = LocalHistory.ShowHistory, ["localHistory.restore"] = LocalHistory.RestoreFromHistory,
             ["localHistory.label"] = LocalHistory.LabelVersion,
             ["localHistory.recent"] = LocalHistory.ShowRecent, ["localHistory.restoreDeleted"] = LocalHistory.RestoreDeletedFile,
-            ["nuget.manage"] = () => OpenNuGetPackageManager(),
             ["claude.sendLocation"] = () => ClaudeInput.SendLocationOf(_activeEditorTab?.Control),
             ["claude.browserScreen"] = () => { _ = BrowserScreen.HandBrowserScreenToClaudeAsync(); },
             ["claude.agents"] = ClaudeAgents.Open, ["github.pullRequests"] = GitHub.OpenPullRequests, ["github.issues"] = GitHub.OpenIssues, ["azure.pullRequests"] = AzurePullRequests.OpenPullRequests, ["claude.resumeSession"] = ClaudeHooks.OpenSessions, ["claude.installHooks"] = ClaudeHooks.Install, ["claude.uninstallHooks"] = ClaudeHooks.Uninstall, ["claude.reviewNote"] = LoomoMcp.WriteReviewNote, ["claude.status"] = ClaudeStatus.Open, ["definitions.export"] = Definitions.ExportLoomoDefinitions, ["definitions.import"] = Definitions.ImportLoomoDefinitions,
@@ -74,9 +73,9 @@ public partial class ShellWindow {
             ["browser.copyLink"] = BrowserRoom.CopyActiveBrowserLink, ["browser.copyUrl"] = BrowserRoom.CopyActiveBrowserUrl,
             ["browser.back"] = () => BrowserRoom.BrowserNavigateHistory(back: true), ["browser.forward"] = () => BrowserRoom.BrowserNavigateHistory(back: false),
             ["browser.reload"] = () => BrowserRoom.OnBrowserReload(this, new RoutedEventArgs()), ["browser.closeTab"] = BrowserRoom.CloseActiveBrowserTab,
-            ["sidebar.explorer"] = () => _vm.ShowExplorerCommand.Execute(null), ["sidebar.tabs"] = () => _vm.ShowTabsCommand.Execute(null), ["sidebar.git"] = () => _vm.ShowGitCommand.Execute(null), ["sidebar.solution"] = () => _vm.ShowSolutionCommand.Execute(null), ["sidebar.running"] = () => _vm.ShowRunningCommand.Execute(null), ["sidebar.settings"] = () => _vm.ShowSettingsCommand.Execute(null), ["sidebar.appearance"] = () => _vm.ShowAppearanceCommand.Execute(null), ["explorer.revealActiveFile"] = RevealActiveFileInFolderTree, };
-        foreach (var command in CSharpEditorCommandCatalog.All)
-            actions[command.Id] = () => ExecuteCSharpEditorCommand(command.Id);
+            ["sidebar.explorer"] = () => _vm.ShowExplorerCommand.Execute(null), ["sidebar.tabs"] = () => _vm.ShowTabsCommand.Execute(null), ["sidebar.git"] = () => _vm.ShowGitCommand.Execute(null), ["sidebar.running"] = () => _vm.ShowRunningCommand.Execute(null), ["sidebar.settings"] = () => _vm.ShowSettingsCommand.Execute(null), ["sidebar.appearance"] = () => _vm.ShowAppearanceCommand.Execute(null), ["explorer.revealActiveFile"] = RevealActiveFileInFolderTree, };
+        foreach (var command in LspEditorCommandCatalog.All)
+            actions[command.Id] = () => ExecuteLspEditorCommand(command.Id);
         for (var n = 1; n <= 9; n++) {
             var number = n;
             actions[$"tab.goto{number}"] = () => GoToTabNumber(number);
@@ -97,7 +96,6 @@ public partial class ShellWindow {
             IsEditorFocused(),
             _activeBrowserTab is not null,
             FocusedTabPane(),
-            ActiveCSharpEditor() is not null,
             _activeEditorTab is { IsRealized: true } tab && tab.Control.FilePath is { Length: > 0 } ? tab.Control.VimEnabled : null));
 
     /// <summary>フォーカスのある、タブを持つペイン（ターミナル／エディタ／ブラウザ）。無ければ null。</summary>

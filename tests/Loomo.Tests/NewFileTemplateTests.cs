@@ -7,7 +7,6 @@ using System.Windows.Threading;
 using System.Xml.Linq;
 using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.App.ViewModels;
-using sk0ya.Loomo.CSharp.Projects;
 using sk0ya.Loomo.Services;
 
 namespace sk0ya.Loomo.Tests;

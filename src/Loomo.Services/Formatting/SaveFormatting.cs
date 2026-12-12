@@ -14,22 +14,14 @@ using sk0ya.Loomo.Core.Settings;
 namespace sk0ya.Loomo.Services.Formatting;
 
 /// <summary>
-/// 保存時に何を走らせるかの判定（純関数）。<see cref="EditorSettings.CleanCSharpOnSave"/> が ON の
-/// <c>.cs</c> は C# cleanup が整形・行末空白・末尾改行まで .editorconfig に沿って済ませるので、
-/// 汎用の保存時整形と .editorconfig の空白規則は<b>走らせない</b>（同じ本文を二度整えて undo が
-/// 2 段になる・C# の文字列リテラル内の行末空白を守る cleanup の判断を汎用処理が上書きする、を避ける）。
+/// 保存時に何を走らせるかの判定（純関数）。
 /// </summary>
 public static class FormatOnSavePolicy
 {
-    /// <summary>この保存を C# cleanup が引き受けるか。</summary>
-    public static bool IsHandledByCSharpCleanup(string path, EditorSettings settings)
-        => settings.CleanCSharpOnSave &&
-           string.Equals(Path.GetExtension(path), ".cs", StringComparison.OrdinalIgnoreCase);
-
     /// <summary>汎用の保存時整形（<c>:Format</c> と同じ経路）を走らせるか。</summary>
     public static bool ShouldFormat(string path, EditorSettings settings)
     {
-        if (!settings.FormatOnSave || IsHandledByCSharpCleanup(path, settings)) return false;
+        if (!settings.FormatOnSave) return false;
         var ext = FormatterRegistry.NormalizeExt(Path.GetExtension(path));
         if (ext.Length == 0) return false;
         return !settings.FormatOnSaveExcludedExtensions.Any(excluded =>
@@ -38,7 +30,7 @@ public static class FormatOnSavePolicy
 
     /// <summary>.editorconfig の空白規則を保存時に適用するか。</summary>
     public static bool ShouldApplyEditorConfig(string path, EditorSettings settings)
-        => settings.ApplyEditorConfigOnSave && !IsHandledByCSharpCleanup(path, settings);
+        => settings.ApplyEditorConfigOnSave;
 
     /// <summary>設定画面の入力（空白・カンマ・セミコロン区切り。<c>md</c> も <c>.md</c> も可）を
     /// 正規化した拡張子一覧へ直す。重複は落とし、入力順を保つ。</summary>

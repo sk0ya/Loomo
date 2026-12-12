@@ -871,11 +871,11 @@ public class TaskRunnerTests
     public void Problems_build_copy_wins_over_identical_task_copy()
     {
         var vm = new ProblemsViewModel();
-        vm.SetFromBuildOutput(@"C:\work\app\A.cs(1,1): error X1: msg 1");
+        vm.SeedBuildOutput(@"C:\work\app\A.cs(1,1): error X1: msg 1");
         vm.SetTaskProblems("app|build", [P(@"C:\work\app\A.cs", 1)]);
 
         var item = vm.Groups.Single().Items.Single();
-        Assert.Equal(ProblemSource.Build, item.Source);
+        Assert.Equal(ProblemSource.Task, item.Source);
     }
 
     // ===== 入口（カタログ・パレット・キー結線の三点同期） =====

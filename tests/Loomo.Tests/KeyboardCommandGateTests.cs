@@ -5,9 +5,9 @@ namespace sk0ya.Loomo.Tests;
 
 public class KeyboardCommandGateTests
 {
-    private static KeyboardGateState State(bool editorFocused = false, PaneKind? tabPane = null, bool csharp = false,
+    private static KeyboardGateState State(bool editorFocused = false, PaneKind? tabPane = null,
         bool browser = false, bool palette = false, bool? vim = null)
-        => new(palette, editorFocused, browser, tabPane, csharp, vim);
+        => new(palette, editorFocused, browser, tabPane, vim);
 
     [Fact]
     public void 保存はエディタにフォーカスがあるときだけ()
@@ -33,12 +33,14 @@ public class KeyboardCommandGateTests
     }
 
     [Fact]
-    public void CSharpの構造編集はCSharpのエディタにフォーカスがあるときだけ()
+    public void 言語サーバーの操作はエディタにフォーカスがあるときだけ_Vimでは宣言へ移動をCtrlBに譲る()
     {
-        const string id = "editor.csharp.structure.moveUp";
-        Assert.True(KeyboardCommandGate.CanExecute(id, State(editorFocused: true, csharp: true)));
-        Assert.False(KeyboardCommandGate.CanExecute(id, State(csharp: true, tabPane: PaneKind.Terminal)));
-        Assert.False(KeyboardCommandGate.CanExecute(id, State(editorFocused: true)));
+        Assert.True(KeyboardCommandGate.CanExecute(LspEditorCommandCatalog.GoToDefinition, State(editorFocused: true, vim: true)));
+        Assert.False(KeyboardCommandGate.CanExecute(LspEditorCommandCatalog.GoToDefinition, State(tabPane: PaneKind.Terminal, vim: true)));
+        // ファイルを開いていないエディタ（Vim の有効・無効が分からない）では受けない。
+        Assert.False(KeyboardCommandGate.CanExecute(LspEditorCommandCatalog.GoToDefinition, State(editorFocused: true)));
+        Assert.False(KeyboardCommandGate.CanExecute(LspEditorCommandCatalog.GoToDeclaration, State(editorFocused: true, vim: true)));
+        Assert.True(KeyboardCommandGate.CanExecute(LspEditorCommandCatalog.GoToDeclaration, State(editorFocused: true, vim: false)));
     }
 
     [Fact]

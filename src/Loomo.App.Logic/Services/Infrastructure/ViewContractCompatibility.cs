@@ -1,5 +1,4 @@
 using sk0ya.Loomo.App.Services;
-using sk0ya.Loomo.CSharp.Projects;
 
 namespace sk0ya.Loomo.App.Views;
 
@@ -12,9 +11,9 @@ public sealed record NavigationLocationDisplay(string DisplayPath, string Scope,
 public static class NavigationLocationFormatter
 {
     public static NavigationLocationDisplay Resolve(
-        string filePath, IReadOnlyList<string> workspaceFolders, SolutionModel? solution)
+        string filePath, IReadOnlyList<string> workspaceFolders)
     {
-        var location = NavigationLocationResolver.Resolve(filePath, workspaceFolders, solution);
+        var location = NavigationLocationResolver.Resolve(filePath, workspaceFolders);
         return new NavigationLocationDisplay(location.DisplayPath, location.Scope, location.IsExternalSource);
     }
 }

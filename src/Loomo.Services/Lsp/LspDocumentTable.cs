@@ -88,19 +88,6 @@ internal sealed class LspDocumentTable
     /// <summary>その拡張子のサーバーが設定されているか。</summary>
     public bool IsServerAvailableFor(string extension) => _resolveServer(LspExtensions.NormalizeExt(extension)) is not null;
 
-    /// <summary>既に開いている文書の現在本文を、ワークスペース単位の要求へ反映する。
-    /// Fix allやworkspace symbolのようにビューを経由しない処理でも、未保存バッファを
-    /// ディスク上の古い本文で上書きしないための入口。</summary>
-    public bool UpdateOpenDocumentText(string filePath, string text)
-    {
-        var uri = PathToUri(Path.GetFullPath(filePath));
-        LspDocumentEntry? entry;
-        lock (_gate) _docs.TryGetValue(uri, out entry);
-        if (entry is null) return false;
-        entry.UpdateText(text);
-        return true;
-    }
-
     /// <summary>URI から開いている文書を引く（呼び出し階層などが所属サーバーを知るため）。</summary>
     public LspDocumentEntry? Find(string uri)
     {

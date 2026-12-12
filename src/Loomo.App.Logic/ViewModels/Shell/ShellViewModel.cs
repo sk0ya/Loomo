@@ -14,14 +14,13 @@ public enum SidebarPanel
     /// <summary>開いているタブの一覧。エクスプローラ内のセクションから独立した面へ戻し、
     /// 既定では中段バー（2本目の ActivityBar）に住む。</summary>
     Tabs,
-    /// <summary>C# ソリューションツリー。C# プロジェクトのあるワークスペースでだけ現れる
-    /// （ActivityBar のアイコンごと出入りする）。フォルダーツリーとは別の面。</summary>
+    /// <summary>C# ソリューションツリー。C# の IDE と一緒に 2026-12-12 撤去した。軌跡が数値で記録しているので値だけ残す。</summary>
     Solution,
     /// <summary>ワークスペースの TODO タグ一覧。</summary>
     Todo,
-    /// <summary>Azure DevOps の自分の Work Items。既定では上段バーのソリューションの下に住む。</summary>
+    /// <summary>Azure DevOps の自分の Work Items。既定では上段バーの Git の下に住む。</summary>
     WorkItems,
-    /// <summary>部屋の中でいま動いているもの（ターミナルのコマンド・Claude Code・デバッグ・言語サーバー・§24.54）。
+    /// <summary>部屋の中でいま動いているもの（ターミナルのコマンド・Claude Code・言語サーバー・§24.54）。
     /// 既定では中段バーのタブ一覧の下に住む。</summary>
     Running
 }
@@ -35,7 +34,6 @@ public enum SettingsCategory
     Browser,
     Lsp,
     Formatter,
-    StyleCop,
     DefaultApps
 }
 
@@ -71,7 +69,6 @@ public sealed partial class ShellViewModel : ObservableObject
     [ObservableProperty] private string _claudeContextToolTip = "";
     public bool HasClaudeContext => ClaudeContext.Length > 0;
     public FormatterSettingsViewModel Formatter { get; }
-    public StyleCopSettingsViewModel StyleCop { get; }
     /// <summary>Windows の既定のアプリとしての登録（設定オーバーレイの「既定のアプリ」）。</summary>
     public DefaultAppSettingsViewModel DefaultApps { get; } = new();
     /// <summary>設定「ブラウザ」：マウスジェスチャー（§24.105）。</summary>
@@ -83,13 +80,6 @@ public sealed partial class ShellViewModel : ObservableObject
     public GitPanelViewModel GitPanel { get; }
     public GitSessionViewModel GitSession { get; }
     public DiffSessionViewModel DiffSession { get; }
-    /// <summary>評価済みsolution／projectの構造表示。通常のFolderTreeとは別のC#ビューで、
-    /// サイドバーの独立したパネル（<see cref="SidebarPanel.Solution"/>）として住む。</summary>
-    public CSharpSolutionExplorerViewModel? CSharpSolutionExplorer { get; }
-
-    /// <summary>ソリューションパネルを出せるか（＝C#プロジェクトのあるワークスペースか）。
-    /// ActivityBar のアイコンの出入りに使う。C# の無い部屋にC#の道具は置かない。</summary>
-    public bool IsCSharpSolutionAvailable => CSharpSolutionExplorer?.IsVisible == true;
     /// <summary>ブラウザペインのツールバー状態・ブックマーク・履歴・ダウンロード（設計書 §21）。</summary>
     public BrowserViewModel Browser { get; }
     public SearchPanelViewModel SearchPanel { get; }
@@ -201,8 +191,6 @@ public sealed partial class ShellViewModel : ObservableObject
         ProblemsViewModel problems,
         TrailViewModel trail,
         RecentItemsViewModel? recent = null,
-        CSharpSolutionExplorerViewModel? csharpSolutionExplorer = null,
-        StyleCopSettingsViewModel? styleCop = null,
         ActivityBarViewModel? activityBar = null,
         WorkItemsViewModel? workItems = null,
         TodoTreeViewModel? todoTree = null,
@@ -224,7 +212,6 @@ public sealed partial class ShellViewModel : ObservableObject
         // 促しバーの「設定を開く」→ LSP 設定オーバーレイを開く。
         LspPrompt.OpenSettingsRequested += () => OpenSettingsOverlay(SettingsCategory.Lsp);
         Formatter = formatter;
-        StyleCop = styleCop ?? new StyleCopSettingsViewModel();
         _keyboard = keyboard;
         GitPanel = gitPanel;
         GitSession = gitSession;
@@ -239,11 +226,9 @@ public sealed partial class ShellViewModel : ObservableObject
         Notifications.PropertyChanged += (_, e) => {
             if (e.PropertyName == nameof(NotificationCenterViewModel.HasItems)) OnPropertyChanged(nameof(BottomBarVisible));
         };
-        CSharpSolutionExplorer = csharpSolutionExplorer;
         ActivityBar = activityBar ?? new ActivityBarViewModel();
         WorkItems = workItems;
         ClaudeUsage = claudeUsage;
-        ActivityBar.SetAvailable(SidebarPanel.Solution, IsCSharpSolutionAvailable);
         ActivityBar.SetAvailable(SidebarPanel.WorkItems, WorkItems is not null);
         // 段を移しても「見えているか」は変えない。見えていたパネルは移した先でも見えたまま、閉じていた
         // パネルは閉じたまま移る（以前は移した先で必ず開いていたので、見ていないパネルが勝手に出てきた）。
@@ -283,36 +268,6 @@ public sealed partial class ShellViewModel : ObservableObject
         RefreshActivitySelection();
         UpdateGitPanelLive();
         _sectionPersistenceReady = true;
-        if (CSharpSolutionExplorer is { } solutionExplorer)
-            solutionExplorer.PropertyChanged += (_, e) => {
-                if (e.PropertyName != nameof(CSharpSolutionExplorerViewModel.IsVisible)) return;
-                OnPropertyChanged(nameof(IsCSharpSolutionAvailable));
-                ActivityBar.SetAvailable(SidebarPanel.Solution, IsCSharpSolutionAvailable);
-                // ワークスペース切替で C# が消えたら、空のパネルを見せたままにしない。
-                if (IsCSharpSolutionAvailable)
-                {
-                    // 起動時のソリューション検出は遅れて完了するため、選択と開閉の復元をここで補う。
-                    var restorePrimary = saved.PrimarySelection == "solution"
-                        && ActivityBar.Holds(ActivityBarSlot.Primary, SidebarPanel.Solution);
-                    var restoreSecondary = saved.SecondarySelection == "solution"
-                        && ActivityBar.Holds(ActivityBarSlot.Secondary, SidebarPanel.Solution);
-                    // パネル変更で設定も保存されるため、表示状態は変更前に退避する。
-                    var primaryVisible = saved.PrimaryVisible;
-                    var secondaryVisible = saved.SecondaryVisible;
-                    if (restorePrimary)
-                    {
-                        ActivePanel = SidebarPanel.Solution;
-                        IsSidebarVisible = primaryVisible;
-                    }
-                    if (restoreSecondary)
-                    {
-                        SecondaryPanel = SidebarPanel.Solution;
-                        IsSecondarySidebarVisible = secondaryVisible;
-                    }
-                    return;
-                }
-                NormalizeSections();
-            };
     }
 
     /// <summary>ActivityBar のエクスプローラアイコン。</summary>
@@ -414,8 +369,6 @@ public sealed partial class ShellViewModel : ObservableObject
             Lsp.Refresh();
         else if (value == SettingsCategory.Formatter)
             Formatter.Refresh();
-        else if (value == SettingsCategory.StyleCop)
-            StyleCop.Refresh();
         else if (value == SettingsCategory.DefaultApps)
             DefaultApps.Refresh();
     }
@@ -424,24 +377,15 @@ public sealed partial class ShellViewModel : ObservableObject
     [RelayCommand]
     private void CloseSettingsOverlay() => IsSettingsOverlayOpen = false;
 
-    /// <summary>ActivityBar のソリューションアイコン。C#プロジェクトのあるワークスペースでだけ押せる。</summary>
-    [RelayCommand]
-    private void ShowSolution()
-    {
-        if (!IsCSharpSolutionAvailable) return;
-        Activate(SidebarPanel.Solution);
-    }
-
     /// <summary>ActivityBar の「動いているもの」アイコン（§24.54）。</summary>
     [RelayCommand]
     private void ShowRunning() => Activate(SidebarPanel.Running);
 
-    /// <summary>軌跡（§27）から過去のパネルへ戻る。もう出せないパネル——C# の無い部屋の
-    /// ソリューション——は開かない。ActivityBar のアイコンごと消えているので、開いてしまうと
-    /// 中身が畳まれた空の列が残り、閉じる導線が無くなる。</summary>
+    /// <summary>軌跡（§27）から過去のパネルへ戻る。もう出せないパネル——撤去したソリューション——は開かない。
+    /// ActivityBar のアイコンが無いので、開いてしまうと中身の無い列が残り、閉じる導線が無くなる。</summary>
     public bool RestorePanel(SidebarPanel panel)
     {
-        if (panel == SidebarPanel.Solution && !IsCSharpSolutionAvailable) return false;
+        if (panel == SidebarPanel.Solution) return false;
         Reveal(panel);
         return true;
     }

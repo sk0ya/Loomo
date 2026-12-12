@@ -344,14 +344,6 @@ public sealed partial class FolderTreeViewModel
             RevealInFilesPaneRequested?.Invoke(this, node.FullPath);
     }
 
-    /// <summary>.NET プロジェクトのビルド／テスト／実行／デバッグを頼む（ShellWindow が処理）。
-    /// プロジェクトファイルが実在するときだけ発火する。</summary>
-    public void RequestDotNetProjectAction(string projectPath, DotNetProjectAction action, bool isTestProject)
-    {
-        if (_fileCommands.FileExists(projectPath))
-            DotNetProjectActionRequested?.Invoke(this, new DotNetProjectActionRequest(projectPath, action, isTestProject));
-    }
-
     /// <summary>rootKey が属するワークスペースフォルダーの固定ルート（単一フォルダー時は
     /// ワークスペースルート、複数フォルダー時はそのフォルダー自身のパス）。</summary>
     private string? FolderRootFor(string rootKey)

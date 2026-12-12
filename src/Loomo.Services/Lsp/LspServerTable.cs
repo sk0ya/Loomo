@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Editor.Core.Lsp;
-using sk0ya.Loomo.CSharp.LanguageServer;
+using sk0ya.Loomo.Services.Languages;
 using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.Services.Lsp;

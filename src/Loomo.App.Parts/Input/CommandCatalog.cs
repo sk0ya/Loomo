@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using sk0ya.Loomo.Core.Settings;
-using sk0ya.Loomo.CSharp.Editor;
 
 namespace sk0ya.Loomo.App.Input;
 
@@ -57,10 +56,7 @@ public static class CommandCatalog
     private const string CatProblems = "問題";
     private const string CatFormat = "整形・コードスタイル";
     private const string CatRefactor = "リファクタリング";
-    private const string CatGenerate = "コード生成";
-    private const string CatStructure = "構造編集";
     private const string CatHistory = "ローカル履歴";
-    private const string CatPackages = "NuGet";
     private const string CatTerminal = "ターミナル";
     private const string CatClaude = "Claude Code";
     private const string CatTask = "タスク";
@@ -77,7 +73,7 @@ public static class CommandCatalog
         new("エディタ", "📝", new[]
         {
             CatEdit, CatNavigate, CatCodeNavigate, CatProblems,
-            CatFormat, CatRefactor, CatGenerate, CatStructure, CatHistory, CatPackages,
+            CatFormat, CatRefactor, CatHistory,
         }),
         new("ターミナル", "🖥", new[] { CatTerminal, CatClaude, CatTask }),
         new("ブラウザ", "🌐", new[] { CatBrowser }),
@@ -93,13 +89,11 @@ public static class CommandCatalog
     public static CommandArea AreaOf(string category)
         => Areas.FirstOrDefault(area => area.Categories.Contains(category)) ?? OtherArea;
 
-    /// <summary>C# 編集操作の分類を小分類へ写す。</summary>
-    private static string CategoryOf(CSharpEditorCommandGroup group) => group switch
+    /// <summary>言語サーバー操作の分類を小分類へ写す。</summary>
+    private static string CategoryOf(LspEditorCommandGroup group) => group switch
     {
-        CSharpEditorCommandGroup.Navigation => CatCodeNavigate,
-        CSharpEditorCommandGroup.Formatting => CatFormat,
-        CSharpEditorCommandGroup.Generate => CatGenerate,
-        CSharpEditorCommandGroup.Structure => CatStructure,
+        LspEditorCommandGroup.Navigation => CatCodeNavigate,
+        LspEditorCommandGroup.Formatting => CatFormat,
         _ => CatRefactor,
     };
 
@@ -247,9 +241,6 @@ public static class CommandCatalog
         new CommandDescriptor("github.issues", CatHosting, "GitHub: Issue（読む・コメント）", null),
         new CommandDescriptor("azure.pullRequests", CatHosting, "Azure DevOps: プルリクエスト（読む・差分・ワークツリー）", null),
 
-        // ===== NuGet（§36）=====
-        new CommandDescriptor("nuget.manage", CatPackages, "NuGet パッケージを管理…", null),
-
         // ===== エディタ（意味的な選択・§24.9） =====
         // 既定キーは VS Code 準拠。Ctrl+W 系は<b>使わない</b>——Loomo ではペイン操作の vim 風
         // プレフィックスで、部屋そのものの動線（JetBrains の Ctrl+W に引きずられない）。
@@ -273,7 +264,6 @@ public static class CommandCatalog
         new CommandDescriptor("sidebar.explorer", CatSidebar, "エクスプローラを開く", null),
         new CommandDescriptor("sidebar.tabs", CatSidebar, "タブセクションを開閉", null),
         new CommandDescriptor("sidebar.git", CatSidebar, "Git を開く", null),
-        new CommandDescriptor("sidebar.solution", CatSidebar, "ソリューション（C#）を開く", null),
         new CommandDescriptor("sidebar.running", CatSidebar, "動いているものを開く", null),
         new CommandDescriptor("sidebar.settings", CatSidebar, "設定を開く", null),
         new CommandDescriptor("sidebar.appearance", CatSidebar, "外観（テーマ）を開く", null),
@@ -303,7 +293,7 @@ public static class CommandCatalog
     // ピン留めが先頭に並び、9 は最後のタブ（ブラウザと同じ）。
     .Concat(Enumerable.Range(1, 9).Select(n => new CommandDescriptor(
         $"tab.goto{n}", CatTab, n == 9 ? "最後のタブへ" : $"{n} 番目のタブへ", $"Ctrl+{n}")))
-    .Concat(CSharpEditorCommandCatalog.All.Select(command =>
+    .Concat(LspEditorCommandCatalog.All.Select(command =>
         new CommandDescriptor(command.Id, CategoryOf(command.Group), command.Title, command.DefaultBinding)))
     .ToArray();
 

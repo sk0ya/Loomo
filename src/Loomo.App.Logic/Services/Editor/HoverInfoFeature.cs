@@ -1,22 +1,17 @@
 using System.IO;
 using sk0ya.Loomo.App.ViewModels;
-using sk0ya.Loomo.CSharp.Editor;
 
 namespace sk0ya.Loomo.App.Services;
 
 /// <summary>
-/// マウスを乗せた語の説明（LSP の hover・C# は手元の意味モデルで補う）を、エディタの上の小さな窓に出す。
+/// マウスを乗せた語の説明（LSP の hover）を、エディタの上の小さな窓に出す。
 /// </summary>
 internal sealed partial class HoverInfoFeature
 {
-    private readonly sk0ya.Loomo.CSharp.Projects.ISolutionModelService? _solutionModel;
-    private readonly RoomTabs _tabs;
     private readonly IRoomStatus status;
 
-    public HoverInfoFeature(sk0ya.Loomo.CSharp.Projects.ISolutionModelService? solutionmodel, RoomTabs tabs, IRoomStatus status)
+    public HoverInfoFeature(IRoomStatus status)
     {
-        _solutionModel = solutionmodel;
-        _tabs = tabs;
         this.status = status;
     }
 
@@ -31,21 +26,13 @@ internal sealed partial class HoverInfoFeature
     /// <see cref="HoverDisplayText"/> で素のテキストに直し、右クリックした位置に
     /// ポップアップで出す。本文は読み取り専用の <see cref="TextBox"/> なので、
     /// シグネチャをそのままコピーできる。</para>
-    ///
-    /// <para>本文の出どころはネイティブと同じ二段構え——言語サーバーの
-    /// <c>textDocument/hover</c> が空なら、C# は Roslyn の意味モデル
-    /// （<see cref="CSharpHoverService"/>）へ落ちる。</para></summary>
+    /// </summary>
     /// <summary>キャレット行と重ならないよう、右クリック位置から少し下へずらす量。</summary>
     private const double HoverPopupCaretGap = 18;
 
     private readonly EditorHoverRequestController _hoverRequestController = new();
-    private CSharpHoverFallbackController? _csharpHoverFallbackController;
     private Popup? _hoverPopup;
     private TextBox? _hoverPopupText;
-
-    private CSharpHoverFallbackController CSharpHoverFallback
-        => _csharpHoverFallbackController ??= new(
-            () => _solutionModel?.Current, _tabs.OpenCSharpTexts);
 
     public MenuItem BuildHoverInfoMenuItem(VimEditorControl control, Point anchor)
     {
@@ -82,13 +69,7 @@ internal sealed partial class HoverInfoFeature
             Func<Task<string?>>? requestLsp = control.LspDocument is { IsConnected: true } document
                 ? async () => (await document.RequestHoverAsync(line, character))?.Value
                 : null;
-            return await _hoverRequestController.RequestTextAsync(requestLsp, () =>
-            {
-                if (control.FilePath is not { Length: > 0 } path)
-                    return Task.FromResult<string?>(null);
-                return RequestCSharpHoverFallbackAsync(
-                    path, control.Text, line, character, CancellationToken.None);
-            });
+            return await _hoverRequestController.RequestTextAsync(requestLsp);
         }
         catch (OperationCanceledException) { return null; }
         catch (Exception ex)
@@ -100,9 +81,6 @@ internal sealed partial class HoverInfoFeature
 
     /// <summary>LSP が hover を返さないときの C# フォールバック。
     /// <c>BuildEditorControl</c> の <c>HostHoverProvider</c> もここを通る（同じ答えにする）。</summary>
-    public Task<string?> RequestCSharpHoverFallbackAsync(
-        string path, string source, int line, int character, CancellationToken cancellationToken)
-        => CSharpHoverFallback.RequestAsync(path, source, line, character, cancellationToken);
 
     private void ShowHoverPopup(VimEditorControl control, Point anchor, string text)
     {

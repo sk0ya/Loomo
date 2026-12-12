@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Editor.Core.Lsp;
-using sk0ya.Loomo.CSharp.LanguageServer;
+using sk0ya.Loomo.Services.Languages;
 
 namespace sk0ya.Loomo.Services.Lsp;
 
@@ -42,7 +42,7 @@ public sealed record LspServerInfo(
 /// </summary>
 public static class LspServerCatalog
 {
-    //  C#固有のRoslyn定義は Loomo.CSharp.LanguageServer が所有し、ここでは多言語カタログへ写像する。
+    //  C# の Roslyn Language Server の定義は Languages/CSharpLanguageServerCatalog が持ち、ここでは多言語カタログへ写像する。
     internal const string RoslynVersion = CSharpLanguageServerCatalog.RoslynVersion;
     internal const string RoslynExecutable = CSharpLanguageServerCatalog.RoslynExecutable;
     internal static readonly string[] RoslynArgs = CSharpLanguageServerCatalog.RoslynArgs;
@@ -136,7 +136,7 @@ public static class LspServerCatalog
         return name.ToLowerInvariant();
     }
 
-    /// <summary>旧C#サーバー設定の判定はCSharp専用DLLへ委譲する。</summary>
+    /// <summary>旧C#サーバー設定の判定は CSharpLanguageServerCatalog へ委譲する。</summary>
     internal static bool IsSupersededCSharpServer(string extension, LspServerDef server)
         => CSharpLanguageServerCatalog.IsSuperseded(extension, server);
 

@@ -1,28 +1,13 @@
 using Editor.Core.Lsp;
-using sk0ya.Loomo.CSharp.Refactoring;
 using sk0ya.Loomo.Services.Lsp;
 using sk0ya.Loomo.Services.Refactoring;
 
 namespace sk0ya.Loomo.App.Services;
 
-/// <summary>リファクタリングメニューに必要なC#構文情報とLSP候補を並行して取得する。</summary>
+/// <summary>リファクタリングメニューの LSP 候補を取得する。</summary>
 internal static class RefactoringRequestController
 {
     internal static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
-
-    internal static async Task<RefactoringMenuRequest> LoadAsync(
-        string? filePath,
-        string text,
-        int line,
-        int column,
-        LspRange? selection,
-        ILspDocument? document)
-    {
-        var signatureTask = FindChangeableSignatureAsync(filePath, text, line, column);
-        var actionsTask = RequestRefactoringsAsync(document, selection, line, column);
-        await Task.WhenAll(signatureTask, actionsTask);
-        return new RefactoringMenuRequest(await signatureTask, await actionsTask);
-    }
 
     internal static string NoActionsMessage(
         string? filePath,
@@ -56,20 +41,7 @@ internal static class RefactoringRequestController
         return matchingStatus ? ready : null;
     }
 
-    internal static async Task<MethodSignature?> FindChangeableSignatureAsync(
-        string? filePath, string text, int line, int column)
-    {
-        if (!CSharpSignatureRefactoring.AppliesTo(filePath)) return null;
-        try
-        {
-            var target = await Task.Run(() => CSharpSignatureSyntax.Read(
-                filePath!, LspUri.FromPath(Path.GetFullPath(filePath!)), text, line, column));
-            return target.Signature;
-        }
-        catch { return null; }
-    }
-
-    private static async Task<IReadOnlyList<LspCodeAction>> RequestRefactoringsAsync(
+    internal static async Task<IReadOnlyList<LspCodeAction>> RequestRefactoringsAsync(
         ILspDocument? document, LspRange? selection, int line, int column)
     {
         if (document is not { IsConnected: true }) return [];
@@ -79,7 +51,3 @@ internal static class RefactoringRequestController
         catch { return []; }
     }
 }
-
-internal sealed record RefactoringMenuRequest(
-    MethodSignature? Signature,
-    IReadOnlyList<LspCodeAction> Actions);

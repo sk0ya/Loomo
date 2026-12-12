@@ -8,14 +8,14 @@ namespace sk0ya.Loomo.Tests;
 /// （区画への載せ替えは <c>ShellWindow.ActivityBar.cs</c>、開閉は <see cref="ShellViewModelTests"/>）。</summary>
 public sealed class ActivityBarTests
 {
-    private static readonly string[] Known = ["explorer", "git", "solution", "todo", "tabs"];
+    private static readonly string[] Known = ["explorer", "git", "workitems", "todo", "tabs"];
 
     [Fact]
     public void 初回起動は中段のタブ一覧の下に動いているものとTODOを配置する()
     {
         var sut = new ActivityBarViewModel();
 
-        Assert.Equal(["explorer", "git", "solution", "workitems"], sut.PrimaryItems.Select(i => i.Id));
+        Assert.Equal(["explorer", "git", "workitems"], sut.PrimaryItems.Select(i => i.Id));
         Assert.Equal(["tabs", "running", "todo"], sut.SecondaryItems.Select(i => i.Id));
         Assert.Equal(ActivityBarSlot.Secondary, sut.SlotOf(SidebarPanel.Tabs));
         Assert.Equal(ActivityBarSlot.Primary, sut.SlotOf(SidebarPanel.Explorer));
@@ -32,7 +32,7 @@ public sealed class ActivityBarTests
         Assert.Equal(["tabs", "git"], primary.Take(2));
         // 保存に無かった項目は消さずに既定の段（既定が中段なのはタブ一覧・動いているもの・TODO）の末尾へ落とす
         // ——アプリ更新で項目が増えても消えない。
-        Assert.Equal(["tabs", "git", "solution"], primary);
+        Assert.Equal(["tabs", "git", "workitems"], primary);
         Assert.Equal(["explorer", "todo"], secondary);
     }
 
@@ -45,7 +45,7 @@ public sealed class ActivityBarTests
         Assert.Equal("git", secondary[0]);
         Assert.DoesNotContain("tabs", secondary);
         // 保存に無かった残りはそれぞれの既定の段の末尾へ。
-        Assert.Equal(["tabs", "explorer", "solution"], primary);
+        Assert.Equal(["tabs", "explorer", "workitems"], primary);
         Assert.Equal(["git", "todo"], secondary);
     }
 
@@ -57,13 +57,13 @@ public sealed class ActivityBarTests
         var git = sut.ItemFor(SidebarPanel.Git)!;
 
         Assert.True(sut.Move(tabs, ActivityBarSlot.Primary, 0));
-        Assert.Equal(["tabs", "explorer", "git", "solution", "workitems"], sut.PrimaryItems.Select(i => i.Id));
+        Assert.Equal(["tabs", "explorer", "git", "workitems"], sut.PrimaryItems.Select(i => i.Id));
         Assert.Equal(["running", "todo"], sut.SecondaryItems.Select(i => i.Id));
         Assert.Equal(ActivityBarSlot.Primary, tabs.Slot);
 
         // 同じ段の中での並べ替え（下へ動かすと抜けたぶん詰まる）。
         Assert.True(sut.Move(git, ActivityBarSlot.Primary, 4));
-        Assert.Equal(["tabs", "explorer", "solution", "git", "workitems"], sut.PrimaryItems.Select(i => i.Id));
+        Assert.Equal(["tabs", "explorer", "workitems", "git"], sut.PrimaryItems.Select(i => i.Id));
         // 自分の前（3）も自分の直後（4＝末尾）も「いまと同じ場所」なので動かさない。
         Assert.False(sut.Move(git, ActivityBarSlot.Primary, 3));
         Assert.False(sut.Move(git, ActivityBarSlot.Primary, 4));
@@ -79,7 +79,7 @@ public sealed class ActivityBarTests
 
         Assert.True(sut.Move(explorer, ActivityBarSlot.Primary, sut.PrimaryItems.Count));
 
-        Assert.Equal(["git", "solution", "workitems", "explorer"], sut.PrimaryItems.Select(i => i.Id));
+        Assert.Equal(["git", "workitems", "explorer"], sut.PrimaryItems.Select(i => i.Id));
     }
 
     /// <summary>段をまたいだのか並べ替えただけなのかを通知で区別すること
@@ -106,7 +106,7 @@ public sealed class ActivityBarTests
 
         sut.Move(sut.ItemFor(SidebarPanel.Git)!, ActivityBarSlot.Secondary, 0);
 
-        Assert.Equal(["explorer", "solution", "workitems"], settings.ActivityBar.Primary);
+        Assert.Equal(["explorer", "workitems"], settings.ActivityBar.Primary);
         Assert.Equal(["git", "tabs", "running", "todo"], settings.ActivityBar.Secondary);
 
         // 保存した並びで起動し直すとそのまま戻る。
@@ -118,10 +118,10 @@ public sealed class ActivityBarTests
     public void 出せない面はその段の既定候補から外す()
     {
         var sut = new ActivityBarViewModel();
-        sut.Move(sut.ItemFor(SidebarPanel.Solution)!, ActivityBarSlot.Secondary, 0);
-        sut.SetAvailable(SidebarPanel.Solution, false);
+        sut.Move(sut.ItemFor(SidebarPanel.WorkItems)!, ActivityBarSlot.Secondary, 0);
+        sut.SetAvailable(SidebarPanel.WorkItems, false);
 
-        Assert.False(sut.Holds(ActivityBarSlot.Secondary, SidebarPanel.Solution));
+        Assert.False(sut.Holds(ActivityBarSlot.Secondary, SidebarPanel.WorkItems));
         Assert.Equal(SidebarPanel.Tabs, sut.FirstAvailablePanel(ActivityBarSlot.Secondary));
         Assert.Equal(SidebarPanel.Git, sut.FirstAvailablePanel(ActivityBarSlot.Primary, excluding: SidebarPanel.Explorer));
     }

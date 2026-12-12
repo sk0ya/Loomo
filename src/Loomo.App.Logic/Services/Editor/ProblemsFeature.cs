@@ -4,7 +4,7 @@ using sk0ya.Loomo.App.ViewModels;
 namespace sk0ya.Loomo.App.Services;
 
 /// <summary>
-/// 「問題」（§30・§31.17）。LSP の診断・C# の手元の診断・タスクの結果を両方の IDE ペインの問題一覧へ流し、エディタの印とそろえる。
+/// 「問題」（§30・§31.17）。LSP の診断とタスクの結果を問題の集計へ流し、エディタの印とそろえる。
 /// </summary>
 internal sealed partial class ProblemsFeature
 {
@@ -12,21 +12,19 @@ internal sealed partial class ProblemsFeature
     private readonly ShellViewModel _vm;
     private readonly IWorkspaceService _workspace;
     private readonly sk0ya.Loomo.Services.Lsp.LspWorkspaceService _lspWorkspace;
-    private readonly CSharpDiagnosticsFeature CSharpDiagnostics;
     private readonly IRoomEditors editors;
     private readonly IRoomStatus status;
     private readonly IRoomWindow window;
 
     private readonly WorkspaceTasksFeature tasks;
 
-    public ProblemsFeature(WorkspaceTasksFeature tasks, RoomTabs tabs, ShellViewModel vm, IWorkspaceService workspace, sk0ya.Loomo.Services.Lsp.LspWorkspaceService lspworkspace, CSharpDiagnosticsFeature cSharpDiagnostics, IRoomEditors editors, IRoomStatus status, IRoomWindow window)
+    public ProblemsFeature(WorkspaceTasksFeature tasks, RoomTabs tabs, ShellViewModel vm, IWorkspaceService workspace, sk0ya.Loomo.Services.Lsp.LspWorkspaceService lspworkspace, IRoomEditors editors, IRoomStatus status, IRoomWindow window)
     {
         this.tasks = tasks;
         _tabs = tabs;
         _vm = vm;
         _workspace = workspace;
         _lspWorkspace = lspworkspace;
-        CSharpDiagnostics = cSharpDiagnostics;
         this.editors = editors;
         this.status = status;
         this.window = window;
@@ -56,7 +54,7 @@ internal sealed partial class ProblemsFeature
 
     private bool _problemMarksPending;
 
-    /// <summary>いまの問題の数（IDE と TS IDE の Problems を合わせたもの・§24.33）。コミット前の確認（§24.34）も引く。</summary>
+    /// <summary>いまの問題の数（§24.33）。コミット前の確認（§24.34）も引く。</summary>
     private ProblemFileCounts CurrentProblemCounts()
         => ProblemFileCounts.From(_vm.Problems.AllProblems());
 
@@ -80,15 +78,6 @@ internal sealed partial class ProblemsFeature
     private void PublishLspDiagnosticsToProblems(
         string uri, IReadOnlyList<Editor.Core.Lsp.LspDiagnostic> diagnostics)
     {
-        // 開いているC#文書は EditorDiagnosticSession が正本。ここで別途流し込むと、同じ診断が
-        // 束ねられた姿（IDE0005のグループ）と1本ずつに割った姿の両方でProblemsに並ぶ。
-        // 見るのはタブ一覧ではなくセッション一覧——分割・切り離しのエディタもここに載る。
-        if (Editor.Core.Lsp.LspUri.TryToLocalPath(uri) is { } localPath &&
-            string.Equals(Path.GetExtension(localPath), ".cs", StringComparison.OrdinalIgnoreCase) &&
-            CSharpDiagnostics.Sessions.Values.Any(session => session.FilePath is { Length: > 0 } ownedPath &&
-                string.Equals(ownedPath, Path.GetFullPath(localPath), StringComparison.OrdinalIgnoreCase)))
-            return;
-
         _vm.Problems.SetLspDiagnostics(uri, diagnostics);
     }
 
@@ -98,11 +87,6 @@ internal sealed partial class ProblemsFeature
             // タスクの結果（§31.17）は前のワークスペースのファイルを指しているので捨てる。走り続けている watch の
             // 出力も前のワークスペースのものなので、追うのをやめる（コマンドそのものは人間の端末に残す）。
             tasks.ForgetWorkspace();
-            // 開いたままのエディタぶんも一度消して、今のスナップショットから出し直す。
-            // 消すだけだと、ワークスペースを切り替えても開き続けている文書の問題が空欄になる。
-            _vm.Problems.ClearAllEditorDiagnostics();
-            foreach (var control in CSharpDiagnostics.Sessions.Keys.ToArray())
-                CSharpDiagnostics.RefreshStyleCopPresentation(control);
         }));
 
     private async void OnProblemOpenRequested(ProblemItemViewModel item)

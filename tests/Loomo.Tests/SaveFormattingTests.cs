@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 using Editor.Controls.Formatting;
 using Editor.Core.Formatting;
 using Editor.Core.Lsp;
-using sk0ya.Loomo.CSharp.Configuration;
+
 using sk0ya.Loomo.Services.Formatting;
 using Xunit;
 
@@ -61,20 +61,6 @@ public sealed class SaveFormattingTests : IDisposable
     }
 
     [Fact]
-    public void CSharpCleanupがONならcsは汎用処理を重ねない()
-    {
-        var settings = new EditorSettings { FormatOnSave = true, CleanCSharpOnSave = true };
-        Assert.True(FormatOnSavePolicy.IsHandledByCSharpCleanup(PathOf("A.cs"), settings));
-        Assert.False(FormatOnSavePolicy.ShouldFormat(PathOf("A.cs"), settings));
-        Assert.False(FormatOnSavePolicy.ShouldApplyEditorConfig(PathOf("A.cs"), settings));
-        // C# 以外には影響しない。
-        Assert.True(FormatOnSavePolicy.ShouldFormat(PathOf("a.ts"), settings));
-
-        settings.CleanCSharpOnSave = false;
-        Assert.True(FormatOnSavePolicy.ShouldFormat(PathOf("A.cs"), settings));
-    }
-
-    [Fact]
     public void 拡張子の入力を正規化し重複を落とす()
     {
         Assert.Equal([".md", ".yml", ".json"],
@@ -122,12 +108,12 @@ public sealed class SaveFormattingTests : IDisposable
         File.WriteAllText(PathOf(".editorconfig"),
             "root = true\n\n[*]\ninsert_final_newline = true\nend_of_line = crlf\n\n" +
             "[*.ts]\ntrim_trailing_whitespace = true\n\n[*.md]\ninsert_final_newline = unset\n");
-        var service = new CSharpEditorConfigService();
+        var service = new EditorConfigService();
 
-        var ts = EditorConfigWhitespaceRules.From(service.Resolve(PathOf("a.ts")).Get);
+        var ts = EditorConfigWhitespaceRules.From(service.Resolve(PathOf("a.ts")).GetValueOrDefault);
         Assert.Equal(new EditorConfigWhitespaceRules(true, true, "dos"), ts);
 
-        var md = EditorConfigWhitespaceRules.From(service.Resolve(PathOf("README.md")).Get);
+        var md = EditorConfigWhitespaceRules.From(service.Resolve(PathOf("README.md")).GetValueOrDefault);
         Assert.Null(md.TrimTrailingWhitespace);   // 書かれていない＝行末2スペースを守る
         Assert.Null(md.InsertFinalNewline);       // unset は書かれていない扱い
         Assert.Equal("dos", md.FileFormat);

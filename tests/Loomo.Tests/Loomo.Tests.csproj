@@ -15,11 +15,6 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
-    <!-- CSharp DLLのRoslyn Completion providerをテスト出力でもMEFへロードする。 -->
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0"
-                      PrivateAssets="all" />
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Features" Version="4.14.0"
-                      IncludeAssets="runtime" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>
@@ -32,7 +27,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Loomo.Core\Loomo.Core.csproj" />
-    <ProjectReference Include="..\..\src\Loomo.CSharp\Loomo.CSharp.csproj" />
     <ProjectReference Include="..\..\src\Loomo.App\Loomo.App.csproj" />
     <!-- 端末の常駐ホスト（§34）。サーバーをテストのプロセス内で回し、本体側の窓口と突き合わせる。 -->
     <ProjectReference Include="..\..\src\Loomo.Pty.Host\Loomo.Pty.Host.csproj" />

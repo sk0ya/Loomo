@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Windows.Input;
 using sk0ya.Loomo.App.Input;
-using sk0ya.Loomo.CSharp.Editor;
 using Xunit;
 
 namespace sk0ya.Loomo.Tests;
@@ -142,8 +141,8 @@ public class KeybindingModelTests
             Assert.Equal(KeySequence.TryParse("Ctrl+W H"), service.For("pane.focus.left"));
             Assert.Equal(KeySequence.TryParse("Ctrl+Shift+P"), service.For("palette.open"));
             Assert.Equal(KeySequence.TryParse("F11"), service.For("pane.fullscreen"));
-            Assert.Equal(KeySequence.TryParse("Alt+Enter"), service.For(CSharpEditorCommandCatalog.QuickFix));
-            Assert.Equal(KeySequence.TryParse("F12"), service.For(CSharpEditorCommandCatalog.GoToDefinition));
+            Assert.Equal(KeySequence.TryParse("Alt+Enter"), service.For(LspEditorCommandCatalog.QuickFix));
+            Assert.Equal(KeySequence.TryParse("F12"), service.For(LspEditorCommandCatalog.GoToDefinition));
             Assert.False(service.IsCustom("pane.focus.left"));
         }
         finally { File.Delete(path); }

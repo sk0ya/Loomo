@@ -16,13 +16,12 @@ internal sealed partial class ReferencesFeature
     private readonly StackPanel ReferencesPopupList;
     private readonly RoomTabs _tabs;
     private readonly IWorkspaceService _workspace;
-    private readonly sk0ya.Loomo.CSharp.Projects.ISolutionModelService? _solutionModel;
     private readonly IRoomBrowser browser;
     private readonly IRoomEditors editors;
 
     private readonly IRoomWindow window;
 
-    public ReferencesFeature(Grid paneHost, Popup referencesPopup, TextBlock referencesPopupTitle, TextBlock referencesPopupPeek, StackPanel referencesPopupList, RoomTabs tabs, IWorkspaceService workspace, sk0ya.Loomo.CSharp.Projects.ISolutionModelService? solutionmodel, IRoomBrowser browser, IRoomEditors editors, IRoomWindow window)
+    public ReferencesFeature(Grid paneHost, Popup referencesPopup, TextBlock referencesPopupTitle, TextBlock referencesPopupPeek, StackPanel referencesPopupList, RoomTabs tabs, IWorkspaceService workspace, IRoomBrowser browser, IRoomEditors editors, IRoomWindow window)
     {
         this.window = window;
         PaneHost = paneHost;
@@ -32,7 +31,6 @@ internal sealed partial class ReferencesFeature
         ReferencesPopupList = referencesPopupList;
         _tabs = tabs;
         _workspace = workspace;
-        _solutionModel = solutionmodel;
         this.browser = browser;
         this.editors = editors;
     }
@@ -108,7 +106,7 @@ internal sealed partial class ReferencesFeature
         foreach (var item in items) {
             var captured = item;
             var display = NavigationLocationResolver.Resolve(
-                captured.FilePath, _workspace.Folders, _solutionModel?.Current);
+                captured.FilePath, _workspace.Folders);
             var location = display.Format(captured.Line, captured.Col);
             var preview = captured.Preview ?? NavigationSourceReader.ReadLine(captured.FilePath, captured.Line);
             var content = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
@@ -158,7 +156,7 @@ internal sealed partial class ReferencesFeature
     private void ShowReferencePeek(FindReferenceItem item)
     {
         var display = NavigationLocationResolver.Resolve(
-            item.FilePath, _workspace.Folders, _solutionModel?.Current);
+            item.FilePath, _workspace.Folders);
         // 定義Peekでは、同一バッファの未保存行をディスク上の内容より優先する。
         var context = string.IsNullOrWhiteSpace(item.Preview)
             ? NavigationSourceReader.Read(item.FilePath, item.Line)

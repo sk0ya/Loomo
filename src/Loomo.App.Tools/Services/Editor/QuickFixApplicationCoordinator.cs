@@ -1,8 +1,7 @@
-using sk0ya.Loomo.CSharp.Editor;
 
 namespace sk0ya.Loomo.App.Services;
 
-/// <summary>Quick Fix候補を現在の診断スナップショットへ結び、編集またはコマンドを適用する。</summary>
+/// <summary>Quick Fix候補を、候補を返したときの文書の版へ結び、編集またはコマンドを適用する。</summary>
 internal sealed class QuickFixApplicationCoordinator
 {
     private readonly Action<string> _showStatus;
@@ -19,17 +18,13 @@ internal sealed class QuickFixApplicationCoordinator
     public async Task ApplyAsync(
         VimEditorControl control,
         LspCodeAction action,
-        EditorDiagnosticSession? diagnosticSession,
-        int documentVersion,
-        long diagnosticSnapshotId,
         string documentPath,
         string documentText,
         int? languageServerVersion)
     {
         try
         {
-            if (!IsSnapshotCurrent(control, diagnosticSession, documentVersion,
-                    diagnosticSnapshotId, documentPath, documentText, languageServerVersion))
+            if (!IsSnapshotCurrent(control, documentPath, documentText, languageServerVersion))
             {
                 _showStatus("文書が変更されたため、Quick Fixを取り直してください。");
                 return;
@@ -39,8 +34,7 @@ internal sealed class QuickFixApplicationCoordinator
                 control.LspDocument is { IsConnected: true } resolveDocument)
                 action = await resolveDocument.ResolveCodeActionAsync(action) ?? action;
 
-            if (!IsSnapshotCurrent(control, diagnosticSession, documentVersion,
-                    diagnosticSnapshotId, documentPath, documentText, languageServerVersion))
+            if (!IsSnapshotCurrent(control, documentPath, documentText, languageServerVersion))
             {
                 _showStatus("文書が変更されたため、Quick Fixを取り直してください。");
                 return;
@@ -76,9 +70,6 @@ internal sealed class QuickFixApplicationCoordinator
 
     private static bool IsSnapshotCurrent(
         VimEditorControl control,
-        EditorDiagnosticSession? diagnosticSession,
-        int documentVersion,
-        long diagnosticSnapshotId,
         string documentPath,
         string documentText,
         int? languageServerVersion)
@@ -87,9 +78,6 @@ internal sealed class QuickFixApplicationCoordinator
                 StringComparison.OrdinalIgnoreCase))
             return false;
         if (!string.Equals(control.Text, documentText, StringComparison.Ordinal)) return false;
-        if (diagnosticSession is not null &&
-            (diagnosticSession.Version != documentVersion || diagnosticSession.SnapshotId != diagnosticSnapshotId))
-            return false;
         return !languageServerVersion.HasValue || control.LspDocument?.Version == languageServerVersion;
     }
 }

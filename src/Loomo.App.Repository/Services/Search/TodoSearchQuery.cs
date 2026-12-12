@@ -19,7 +19,7 @@ public sealed class TodoSearchQuery(IWorkspaceSearchService search, IWorkspaceSe
     private static SyntaxEngine CreateEngine()
     {
         var registry = SyntaxLanguageRegistry.CreateDefault();
-        sk0ya.Loomo.CSharp.Editor.CSharpEditorIntegration.ConfigureSyntax(registry);
+        sk0ya.Loomo.Services.Languages.DotNetSyntaxLanguages.Configure(registry);
         return new SyntaxEngine(registry);
     }
 

@@ -82,7 +82,7 @@ public sealed class ProblemFileCountsTests
         var raised = 0;
         problems.Changed += () => raised++;
 
-        problems.SetFromBuildOutput(@"C:\w\a.cs(1,1): error CS0001: x");
+        problems.SeedBuildOutput(@"C:\w\a.cs(1,1): error CS0001: x");
 
         Assert.Equal(1, raised);
     }

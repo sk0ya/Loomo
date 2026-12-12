@@ -96,7 +96,7 @@ internal sealed class LspClientPool : IDisposable
                 // workspace/configuration に答える（§36）。Roslyn 以外のサーバーが問う section は
                 // ここに無い名前なので null（＝従来どおりサーバー既定）になる。
                 ConfigurationProvider = (section, _) =>
-                    sk0ya.Loomo.CSharp.LanguageServer.RoslynClientConfiguration.Resolve(section),
+                    sk0ya.Loomo.Services.Languages.RoslynClientConfiguration.Resolve(section),
             });
         _log = log;
         _idleSweep = new Timer(_ => SweepIdle(), null, SweepInterval, SweepInterval);

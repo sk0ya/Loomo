@@ -219,9 +219,7 @@ public class KeybindingsViewModelTests : IDisposable
     {
         Assert.Equal("編集", Row("editor.save").Category);
         Assert.Equal("定義・参照", Row("editor.csharp.goToDefinition").Category);
-        Assert.Equal("リファクタリング", Row("editor.csharp.extractMethod").Category);
-        Assert.Equal("コード生成", Row("editor.csharp.generateConstructor").Category);
-        Assert.Equal("構造編集", Row("editor.csharp.structure.moveUp").Category);
+        Assert.Equal("リファクタリング", Row("editor.csharp.rename").Category);
         Assert.Equal("整形・コードスタイル", Row("editor.csharp.format").Category);
         Assert.Equal("Claude Code", Row("claude.resumeSession").Category);
         Assert.Equal("ターミナル", Row("claude.resumeSession").Area);

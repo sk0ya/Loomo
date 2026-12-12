@@ -381,9 +381,7 @@
                              行全幅をヒットテスト対象にする（無いと背後の TreeView の空白用メニューが出る）。 -->
                         <DockPanel LastChildFill="True" Background="Transparent">
                             <DockPanel.ContextMenu>
-                                <!-- .NET プロジェクト（.csproj／.fsproj）のフォルダーでは、この上に「C# プロジェクト（名前）」の
-                                     サブメニューが開くたびに差し込まれる（FileContextMenuPresenter.PopulateDotNetProjectMenu）。
-                                     並びは「開く → 作る（新規・複製・ZIP）→ クリップボード（パスのコピー含む）→ 名前の変更・削除 →
+                                <!-- 並びは「開く → 作る（新規・複製・ZIP）→ クリップボード（パスのコピー含む）→ 名前の変更・削除 →
                                      元に戻す → 送る/比較・Git・AI → 枝の開閉 → ワークスペース → Explorer のメニュー」。
                                      削除は「パスをコピー」の隣で誤クリックされないよう名前の変更と組にして区切る
                                      （ゴミ箱行き＋元に戻せるので最下段までは下げない）。「次で開く」＝部屋の外（Windows のアプリ）、

@@ -3,20 +3,18 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using Editor.Controls;
 using Editor.Core.Lsp;
-using sk0ya.Loomo.CSharp.Editor;
-using sk0ya.Loomo.CSharp.Refactoring;
+using sk0ya.Loomo.App.Input;
 using sk0ya.Loomo.Services.Lsp;
 using sk0ya.Loomo.Services.Refactoring;
 
 namespace sk0ya.Loomo.App.Services;
 
-/// <summary>リファクタリング候補を遅延取得し、Rename・署名変更・LSP候補のメニューを表示する。</summary>
+/// <summary>リファクタリング候補を遅延取得し、名前の変更と LSP 候補のメニューを表示する。</summary>
 internal sealed class RefactoringMenuPresenter
 {
     private readonly LspManagementService _lspManagement;
     private readonly Func<IReadOnlyList<LspServerRuntimeStatus>> _serverStatuses;
     private readonly Func<string, string> _gestureFor;
-    private readonly Action<string, VimEditorControl> _executeCSharpCommand;
     private readonly Action<VimEditorControl> _rename;
     private readonly Func<VimEditorControl, RefactoringItem, Task> _apply;
     private object? _menuToken;
@@ -25,14 +23,12 @@ internal sealed class RefactoringMenuPresenter
         LspManagementService lspManagement,
         Func<IReadOnlyList<LspServerRuntimeStatus>> serverStatuses,
         Func<string, string> gestureFor,
-        Action<string, VimEditorControl> executeCSharpCommand,
         Action<VimEditorControl> rename,
         Func<VimEditorControl, RefactoringItem, Task> apply)
     {
         _lspManagement = lspManagement;
         _serverStatuses = serverStatuses;
         _gestureFor = gestureFor;
-        _executeCSharpCommand = executeCSharpCommand;
         _rename = rename;
         _apply = apply;
     }
@@ -47,12 +43,11 @@ internal sealed class RefactoringMenuPresenter
 
         if (control?.FilePath is not { Length: > 0 } filePath)
             return null;
-        if (!CSharpSignatureRefactoring.AppliesTo(filePath) &&
-            control.LspDocument is not { IsConnected: true })
+        if (control.LspDocument is not { IsConnected: true })
             return null;
 
         var root = new MenuItem { Header = "リファクタリング" };
-        AutomationProperties.SetAutomationId(root, "CSharpRefactoring");
+        AutomationProperties.SetAutomationId(root, "EditorRefactoring");
         AutomationProperties.SetName(root, root.Header.ToString());
         root.Items.Add(new MenuItem { Header = "候補を取得しています…", IsEnabled = false });
         root.SubmenuOpened += (_, _) => _ = PopulateAsync(root, control);
@@ -64,26 +59,22 @@ internal sealed class RefactoringMenuPresenter
         var token = new object();
         _menuToken = token;
 
-        // Selection/Caret は UI スレッド上で読み取り、以降は要求サービスが解析とLSP要求を並行する。
+        // Selection/Caret は UI スレッド上で読み取ってから LSP へ問い合わせる。
         var filePath = control.FilePath;
         var caret = control.Caret;
-        var text = control.Text;
-        var request = await RefactoringRequestController.LoadAsync(
-            filePath, text, caret.Line, caret.Column,
-            control.SelectionAsLspRange(), control.LspDocument);
+        var actions = await RefactoringRequestController.RequestRefactoringsAsync(
+            control.LspDocument, control.SelectionAsLspRange(), caret.Line, caret.Column);
         if (!ReferenceEquals(_menuToken, token))
             return;
 
         root.Items.Clear();
         root.Items.Add(BuildRenameMenuItem(control));
-        if (request.Signature is { } signature)
-            root.Items.Add(BuildChangeSignatureMenuItem(signature, control));
 
-        var groups = RefactoringMenu.Build(request.Actions);
+        var groups = RefactoringMenu.Build(actions);
         if (RefactorDebugLog.IsEnabled)
             RefactorDebugLog.Write(
-                $"populate: signature={(request.Signature is null ? "-" : request.Signature.Name)} actions={request.Actions.Count} " +
-                $"[{string.Join(" | ", request.Actions.Select(action => $"{action.Kind ?? "-"}:{action.Title}"))}] " +
+                $"populate: actions={actions.Count} " +
+                $"[{string.Join(" | ", actions.Select(action => $"{action.Kind ?? "-"}:{action.Title}"))}] " +
                 $"menuItems={groups.Sum(group => group.Items.Count)}");
 
         foreach (var (_, _, items) in groups)
@@ -96,7 +87,7 @@ internal sealed class RefactoringMenuPresenter
                     Header = MenuHeaderText.Escape(refactoring.Title),
                     ToolTip = refactoring.ServerTitle,
                 };
-                AutomationProperties.SetAutomationId(item, $"CSharpRefactorAction.{root.Items.Count}");
+                AutomationProperties.SetAutomationId(item, $"EditorRefactorAction.{root.Items.Count}");
                 AutomationProperties.SetName(item, item.Header.ToString());
                 item.Click += (_, _) => _ = _apply(control, refactoring);
                 root.Items.Add(item);
@@ -119,30 +110,15 @@ internal sealed class RefactoringMenuPresenter
     {
         var item = new MenuItem
         {
-            Header = CSharpEditorMenu.HeaderFor(CSharpEditorCommandCatalog.Rename),
-            InputGestureText = _gestureFor(CSharpEditorCommandCatalog.Rename) is { Length: > 0 } key
+            Header = "名前を変更…",
+            InputGestureText = _gestureFor(LspEditorCommandCatalog.Rename) is { Length: > 0 } key
                 ? key
                 : "LSP",
-            Tag = CSharpEditorCommandCatalog.Rename,
+            Tag = LspEditorCommandCatalog.Rename,
         };
-        AutomationProperties.SetAutomationId(item, CSharpEditorCommandCatalog.Rename);
+        AutomationProperties.SetAutomationId(item, LspEditorCommandCatalog.Rename);
         AutomationProperties.SetName(item, item.Header.ToString());
         item.Click += (_, _) => _rename(control);
-        return item;
-    }
-
-    private MenuItem BuildChangeSignatureMenuItem(MethodSignature signature, VimEditorControl control)
-    {
-        var item = new MenuItem
-        {
-            Header = CSharpEditorMenu.HeaderFor(CSharpEditorCommandCatalog.ChangeSignature),
-            InputGestureText = _gestureFor(CSharpEditorCommandCatalog.ChangeSignature),
-            ToolTip = signature.Display,
-            Tag = CSharpEditorCommandCatalog.ChangeSignature,
-        };
-        AutomationProperties.SetAutomationId(item, CSharpEditorCommandCatalog.ChangeSignature);
-        AutomationProperties.SetName(item, item.Header.ToString());
-        item.Click += (_, _) => _executeCSharpCommand(CSharpEditorCommandCatalog.ChangeSignature, control);
         return item;
     }
 

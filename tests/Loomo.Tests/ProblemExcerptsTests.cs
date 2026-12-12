@@ -12,7 +12,7 @@ public class ProblemExcerptsTests
     public void Displayed_follows_tree_order_and_converts_to_zero_based_lines()
     {
         var vm = new ProblemsViewModel();
-        vm.SetFromBuildOutput(Build(
+        vm.SeedBuildOutput(Build(
             @"C:\src\B.cs(7,1): warning CS0219: 未使用 [C:\src\P.csproj]",
             @"C:\src\A.cs(3,5): error CS8618: null 非許容 [C:\src\P.csproj]",
             @"C:\src\A.cs(1,1): warning CS0219: 未使用 [C:\src\P.csproj]"));
@@ -32,7 +32,7 @@ public class ProblemExcerptsTests
     public void Displayed_respects_severity_filter()
     {
         var vm = new ProblemsViewModel();
-        vm.SetFromBuildOutput(Build(
+        vm.SeedBuildOutput(Build(
             @"C:\src\A.cs(3,5): error CS8618: null 非許容 [C:\src\P.csproj]",
             @"C:\src\B.cs(1,1): warning CS0219: 未使用 [C:\src\P.csproj]"));
         vm.ShowWarnings = false;
@@ -47,7 +47,7 @@ public class ProblemExcerptsTests
     public void SameCode_collects_every_file_even_when_scope_is_current_file()
     {
         var vm = new ProblemsViewModel();
-        vm.SetFromBuildOutput(Build(
+        vm.SeedBuildOutput(Build(
             @"C:\src\A.cs(3,5): error CS8618: null 非許容 'X' [C:\src\P.csproj]",
             @"C:\src\A.cs(9,5): error CS1002: ; が必要です [C:\src\P.csproj]",
             @"C:\src\B.cs(4,1): error cs8618: null 非許容 'Y' [C:\src\P.csproj]",
@@ -69,11 +69,11 @@ public class ProblemExcerptsTests
     public void SameCode_still_respects_severity_and_source_filters()
     {
         var vm = new ProblemsViewModel();
-        vm.SetFromBuildOutput(Build(
+        vm.SeedBuildOutput(Build(
             @"C:\src\A.cs(3,5): warning CS8618: null 非許容 [C:\src\P.csproj]",
             @"C:\src\B.cs(4,1): warning CS8618: null 非許容 [C:\src\P.csproj]"));
         var target = vm.Groups.First().Items[0];
-        vm.ShowBuild = false;
+        vm.ShowTask = false;
 
         Assert.Empty(vm.PlanSameCodeExcerpts(target).Requests);
     }
@@ -102,7 +102,7 @@ public class ProblemExcerptsTests
     public void File_plan_accepts_group_or_row_and_titles_with_file_name()
     {
         var vm = new ProblemsViewModel();
-        vm.SetFromBuildOutput(Build(
+        vm.SeedBuildOutput(Build(
             @"C:\src\A.cs(3,5): error CS8618: null 非許容 [C:\src\P.csproj]",
             @"C:\src\A.cs(8,5): warning CS0219: 未使用 [C:\src\P.csproj]",
             @"C:\src\B.cs(4,1): error CS1002: ; が必要です [C:\src\P.csproj]"));
@@ -123,7 +123,7 @@ public class ProblemExcerptsTests
         var ws = new FakeWorkspaceService(@"C:\work\app");
         ws.AddFolder(@"C:\work\lib");
         var vm = new ProblemsViewModel(ws);
-        vm.SetFromBuildOutput(Build(
+        vm.SeedBuildOutput(Build(
             @"C:\work\app\A.cs(3,5): warning MSB3026: コピー失敗 [C:\work\app\P.csproj]",
             // 追加フォルダーの中は入る（マルチルート）。
             @"C:\work\lib\L.cs(2,1): warning MSB3026: コピー失敗 [C:\work\lib\L.csproj]",
@@ -144,7 +144,7 @@ public class ProblemExcerptsTests
     public void Commands_raise_excerpt_requested()
     {
         var vm = new ProblemsViewModel();
-        vm.SetFromBuildOutput(@"C:\src\A.cs(3,5): error CS8618: null 非許容 [C:\src\P.csproj]");
+        vm.SeedBuildOutput(@"C:\src\A.cs(3,5): error CS8618: null 非許容 [C:\src\P.csproj]");
         var plans = new List<ProblemExcerptPlan>();
         vm.ExcerptRequested += plans.Add;
         var item = vm.Groups[0].Items[0];

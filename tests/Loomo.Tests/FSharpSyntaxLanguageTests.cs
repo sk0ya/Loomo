@@ -1,7 +1,7 @@
 using System.Linq;
 using Editor.Core.Engine;
 using Editor.Core.Syntax;
-using sk0ya.Loomo.CSharp.Editor;
+using sk0ya.Loomo.Services.Languages;
 using sk0ya.Loomo.Services.Lsp;
 
 namespace sk0ya.Loomo.Tests;
@@ -27,7 +27,7 @@ public sealed class FSharpSyntaxLanguageTests
     public void Loomoの登録でF_Sharpのファイルに色が付く(string fileName)
     {
         var services = VimEngineServices.CreateIsolated();
-        CSharpEditorIntegration.Configure(services);
+        DotNetSyntaxLanguages.Configure(services.SyntaxLanguages);
         var syntax = new SyntaxEngine(services.SyntaxLanguages);
 
         syntax.DetectLanguage(fileName);

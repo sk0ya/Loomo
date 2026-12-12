@@ -155,7 +155,6 @@ public partial class ShellWindow {
             ApplyMetadataSourceReadOnly(control);
             LocalHistory.Store.RecordOpened(control.FilePath);
             _appearance.ApplyUsingFoldingOnOpen(control);
-            CSharpDiagnostics.ScheduleStyleCopAnalysis(control);
             tab.Pending = null;
             // 読み込みの通知（Loaded）も通らないので、外部変更の見張りもここで足す（§24.57）。
             ExternalFileChanges.RememberDiskFingerprint(control);
@@ -194,85 +193,9 @@ public partial class ShellWindow {
             HostProvidesRenameMenuItem = true,
             // ネイティブ項目の見出しを日本語にする（Loomo 側の追加項目と同じ言語で並べる）。
             ContextMenuLabels = Services.EditorMenuLabels.Japanese,
-            // LSPがrenameを返さない／接続できない場合も、C#専用DLLのRoslyn意味モデルへ戻す。
-            HostRenameProvider = (path, source, line, character, newName, ct) =>
-                RequestCSharpRenameFallbackAsync(path, source, line, character, newName, ct),
-            HostPrepareRenameProvider = (path, source, line, character, ct) =>
-                RequestCSharpPrepareRenameFallbackAsync(path, source, line, character, ct),
-            HostDefinitionProvider = (path, source, line, character, ct) =>
-                RequestCSharpDefinitionFallbackAsync(path, source, line, character, ct),
-            HostReferencesProvider = (path, source, line, character, ct) =>
-                RequestCSharpReferencesFallbackAsync(path, source, line, character, ct),
-            HostImplementationProvider = (path, source, line, character, ct) =>
-                RequestCSharpImplementationsFallbackAsync(path, source, line, character, ct),
-            HostTypeDefinitionProvider = (path, source, line, character, ct) =>
-                RequestCSharpTypeDefinitionFallbackAsync(path, source, line, character, ct),
-            HostDeclarationProvider = (path, source, line, character, ct) =>
-                RequestCSharpDeclarationFallbackAsync(path, source, line, character, ct),
-            HostCompletionProvider = (path, source, line, character, ct) =>
-            {
-                var openTexts = FindOpenCSharpEditorTexts();
-                return sk0ya.Loomo.CSharp.Editor.CSharpCompletionService.GetAsync(
-                    _solutionModel?.Current, path, source, line, character, ct, openTexts);
-            },
-            // Live Template／Postfix Template（§36）。LSP の結果に常に足す。構文解析は背景で。
-            HostSupplementalCompletionProvider = (path, source, line, character, ct) =>
-                Task.Run(() => sk0ya.Loomo.CSharp.Editor.CSharpTemplateCompletion.Get(path, source, line, character), ct),
-            // .cs 以外では本文を写させない（補完要求は打鍵ごとに走る・§31.15）。
-            HostSupplementalCompletionAppliesTo = path =>
-                string.Equals(Path.GetExtension(path), ".cs", StringComparison.OrdinalIgnoreCase),
-            HostSemanticTokensProvider = (path, source, ct) =>
-                sk0ya.Loomo.CSharp.Editor.CSharpSemanticTokenService.GetAsync(
-                    _solutionModel?.Current, path, source, ct, FindOpenCSharpEditorTexts()),
-            HostHoverProvider = (path, source, line, character, ct) =>
-                HoverInfo.RequestCSharpHoverFallbackAsync(path, source, line, character, ct),
-            HostDocumentHighlightProvider = (path, source, line, character, ct) =>
-            {
-                if (!string.Equals(Path.GetExtension(path), ".cs", StringComparison.OrdinalIgnoreCase))
-                    return Task.FromResult<IReadOnlyList<Editor.Core.Lsp.DocumentHighlight>>([]);
-                return sk0ya.Loomo.CSharp.Editor.CSharpDocumentHighlightService.FindAsync(
-                    _solutionModel?.Current, path, source,
-                    new Editor.Core.Lsp.LspPosition(line, character),
-                    FindOpenCSharpEditorTexts(), ct);
-            },
-            // LSPが署名情報を返さない場合も、Roslynの意味モデルでC#の
-            // overload／active parameter／XML documentationを表示する（§33.11）。
-            HostSignatureHelpProvider = (path, source, line, character, ct) =>
-            {
-                var openTexts = FindOpenCSharpEditorTexts();
-                return Task.Run(() => sk0ya.Loomo.CSharp.Editor.CSharpSignatureHelpService.Get(
-                    _solutionModel?.Current, path, source, line, character, openTexts), ct);
-            },
-            HostInlayHintProvider = (path, source, startLine, endLine, ct) =>
-            {
-                var openTexts = FindOpenCSharpEditorTexts();
-                return Task.Run(() => sk0ya.Loomo.CSharp.Editor.CSharpParameterNameHintService.Get(
-                    _solutionModel?.Current, path, source, startLine, endLine, openTexts), ct);
-            },
-            // 診断の文面は結論だけのことがある。「なぜ」を知っているのはプロジェクトを
-            // 抱えている側なので、部屋が答える（§30.19）。
-            HostDiagnosticExplanationProvider = (path, source, diagnostic, ct) =>
-            {
-                if (!string.Equals(Path.GetExtension(path), ".cs", StringComparison.OrdinalIgnoreCase))
-                    return Task.FromResult<string?>(null);
-                var solution = _solutionModel?.Current;
-                return Task.Run(() => _diagnosticExplanations.Explain(solution, path, source, diagnostic), ct);
-            }
         }) {
             VimEnabled = _settings.Vim.Enabled, Visibility = Visibility.Collapsed
         };
-        // Editor はホスト提供を先に訊き、0件のときだけ LSP へ問う。C# の quickfix をそのまま
-        // ホスト（StyleCop→Roslyn コンパイル）へ流すと、言語サーバーが答えを持っていても先にホストの
-        // 計算（実測 ~0.3秒）を待ち、そのうえで LSP（~0.4秒）を待つ直列になり、Alt+Enter と電球だけが遅かった。
-        // quickfix だけの要求（Alt+Enter・電球）は、どの言語でも右クリックの Quick Fix と同じ
-        // 「LSP を先に、無ければホスト」の経路（QuickFixRequestController）で答え、LSP は訊き済みだと
-        // Editor へ宣言する（HostCodeActionProviderQueriesLsp）——宣言しないと候補0件のたびに同じ要求が2回飛ぶ。
-        // Code Action 全般と source.fixAll は Editor が LSP を先に訊いてから来るので、従来どおりホストへ直接。
-        control.HostCodeActionProvider = (range, only) =>
-            QuickFixFeature.IsQuickFixOnlyRequest(only)
-                ? QuickFix.RequestQuickFixesAsync(control, range, askLspWithoutSnapshot: true)
-                : CSharpDiagnostics.QuickFixCoordinator.RequestAsync(control, range, only);
-        control.HostCodeActionProviderQueriesLsp = true;
         _appearance.ApplyEditorOptions(control);
         _appearance.ApplyEditorAppearance(control);
         control.SetSharedStatusBar(EditorSharedStatusBar);
@@ -289,14 +212,12 @@ public partial class ShellWindow {
             if (ReferenceEquals(_editorSupport.Source, tab))
                 SupportPane.ScheduleEditorSupportUpdate();
             EditorOutline.OnEditorOutlineBufferChanged(control);
-            CSharpDiagnostics.ScheduleStyleCopAnalysis(control);
         };
         control.CaretMoved += (_, _) => {
             // 同じファイルの中の遠い移動を軌跡へ（§27.3.3）。見ているタブのキャレットだけ数える。
             if (ReferenceEquals(_activeEditorTab?.Control, control))
                 RoomTrail.Caret?.OnCaretMoved();
         };
-        control.LspDiagnosticsChanged += CSharpDiagnostics.OnStyleCopLspDiagnosticsChanged;
         control.SaveRequested += (_, _) => {
             QueueEditorTabUpdate(tab);
             if (ReferenceEquals(_editorSupport.Source, tab))
@@ -421,7 +342,6 @@ public partial class ShellWindow {
         _appearance.ApplyUsingFoldingOnOpen(control);
         _pullRequestComments.OnFileLoaded(control);   // PR のコメントの印も同じ
         CodeActionBulb.SyncEditorCodeActionBulb(control);
-        CSharpDiagnostics.ScheduleStyleCopAnalysis(control);
         // 同じく BufferChanged が出ないので、この文書を別のエディタに映している側へ知らせる。
         _editorDocumentEvents.RaiseLoaded(control);
         EditorOutline.OnEditorOutlineBufferChanged(control);   // 読み直し（同じタブへ別ファイル）でも組み直す

@@ -267,7 +267,6 @@ public partial class ShellWindow : IWorkspaceRoomView {
         _claudeHooksFeature?.Dispose();
         _editWait?.Dispose();
         CancelFileDropOperations();
-        CSharpDiagnostics.DisposeCSharpDiagnosticsWiring();
         _lspWorkspace.DiagnosticsPublished -= Problems.OnLspDiagnosticsPublished;
         // 外さないと、閉じたあとにサーバーが applyEdit を投げてきたとき死んだ Dispatcher を叩く。
         _lspWorkspace.ApplyEditRequested -= OnLspServerApplyEditRequested;

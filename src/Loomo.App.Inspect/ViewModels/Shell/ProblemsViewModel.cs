@@ -12,7 +12,7 @@ using sk0ya.Loomo.Core.Tasks;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
-/// <summary>「問題」一覧の1件の重要度（MSBuild の error/warning に対応）。</summary>
+/// <summary>「問題」の1件の重要度（LSP の重要度に対応）。</summary>
 public enum ProblemSeverity
 {
     Error,
@@ -22,16 +22,15 @@ public enum ProblemSeverity
 }
 
 /// <summary>「問題」の発生源。<see cref="Task"/> は tasks.json のタスク出力に problem matcher を当てたもの（§31.17）。</summary>
-public enum ProblemSource { Build, Compiler, Lsp, StyleCop, Task }
+public enum ProblemSource { Lsp, Task }
 
 public enum ProblemScope { Workspace, CurrentFile }
 
-/// <summary>「問題」一覧の1件。<c>dotnet build</c> / <c>dotnet test</c> 出力の MSBuild 診断行
-/// （<c>path(line,col): error CS1002: …</c>）をパースしたもの。</summary>
+/// <summary>「問題」の1件（言語サーバーの診断か、タスクの出力に problem matcher を当てたもの）。</summary>
 public sealed class ProblemItemViewModel
 {
     public ProblemItemViewModel(string filePath, int line1, int column1, ProblemSeverity severity,
-        string code, string message, ProblemSource source = ProblemSource.Build,
+        string code, string message, ProblemSource source,
         int? endLine1 = null, int? endColumn1 = null, bool hasCode = true)
     {
         HasCode = hasCode;
@@ -47,7 +46,7 @@ public sealed class ProblemItemViewModel
     }
 
     public string FilePath { get; }
-    /// <summary>1始まりの行/列（MSBuild 出力のまま）。</summary>
+    /// <summary>1始まりの行/列。</summary>
     public int Line1 { get; }
     public int Column1 { get; }
     public int EndLine1 { get; }
@@ -62,11 +61,8 @@ public sealed class ProblemItemViewModel
     public ProblemSource Source { get; }
     public string SourceLabel => Source switch
     {
-        ProblemSource.Compiler => "Compiler",
-        ProblemSource.Lsp => "LSP",
-        ProblemSource.StyleCop => "StyleCop",
         ProblemSource.Task => "Task",
-        _ => "Build",
+        _ => "LSP",
     };
 
     public string FileName => Path.GetFileName(FilePath);
@@ -122,27 +118,13 @@ public sealed partial class ProblemFileGroup : ObservableObject
     [ObservableProperty] private bool _isExpanded = true;
 }
 
-/// <summary>部屋の問題の集計。ビルド出力・タスク・LSP・コンパイラ・StyleCop の診断を 1 つに束ね、ファイル別
-/// （<see cref="Groups"/>）にも持つ。一覧の画面は 2026-12-12 に IDE ペインごと外した。読むのはエディタの印・
-/// ツリーの問題数・次の問題へ（F8）・抜粋タブ・Claude Code の getDiagnostics。ビルド出力の流し込みは
-/// 実行箇所が <see cref="SetFromBuildOutput"/> で行う。</summary>
+/// <summary>部屋の問題の集計。タスクと LSP の診断を 1 つに束ね、ファイル別（<see cref="Groups"/>）にも持つ。
+/// 一覧の画面は 2026-12-12 に IDE ペインごと外した。読むのはエディタの印・ツリーの問題数・次の問題へ（F8）・
+/// 抜粋タブ・Claude Code の getDiagnostics。</summary>
 public sealed partial class ProblemsViewModel : ObservableObject
 {
-    /// <summary>MSBuild の診断行：<c>path(line,col): error|warning CODE: message [proj.csproj]</c>。
-    /// 末尾のプロジェクト表記は落とす。サマリ節の再掲は重複除去で吸収する。</summary>
-    private static readonly Regex DiagnosticLine = new(
-        @"^\s*(?<file>.+?)\((?<line>\d+),(?<col>\d+)\)\s*:\s*(?<sev>error|warning)\s+(?<code>[A-Za-z]+\d+)\s*:\s*(?<msg>.*?)(\s*\[[^\[\]]+\])?\s*$",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
-
     private readonly IWorkspaceService? _workspace;
-    private IReadOnlyList<ProblemItemViewModel> _buildItems = [];
     private readonly Dictionary<string, IReadOnlyList<ProblemItemViewModel>> _lspItems =
-        new(System.StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, (long SnapshotId, IReadOnlyList<ProblemItemViewModel> Items)> _editorItems =
-        new(System.StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, IReadOnlyList<ProblemItemViewModel>> _compilerItems =
-        new(System.StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, IReadOnlyList<ProblemItemViewModel>> _styleCopItems =
         new(System.StringComparer.OrdinalIgnoreCase);
     /// <summary>タスクの問題（§31.17）。鍵はタスク（フォルダー＋ラベル）で、同じタスクを走らせ直すと丸ごと差し替わる
     /// ——別のタスクの結果は残す（lint を走らせただけで直前のビルドの問題が消えないように）。</summary>
@@ -168,10 +150,7 @@ public sealed partial class ProblemsViewModel : ObservableObject
     [ObservableProperty] private bool _showWarnings = true;
     [ObservableProperty] private bool _showInformation = true;
     [ObservableProperty] private bool _showHints = true;
-    [ObservableProperty] private bool _showBuild = true;
-    [ObservableProperty] private bool _showCompiler = true;
     [ObservableProperty] private bool _showLsp = true;
-    [ObservableProperty] private bool _showStyleCop = true;
     [ObservableProperty] private bool _showTask = true;
     [ObservableProperty] private ProblemScope _scope;
     [ObservableProperty] private string? _currentFilePath;
@@ -180,10 +159,7 @@ public sealed partial class ProblemsViewModel : ObservableObject
     partial void OnShowWarningsChanged(bool value) => Rebuild();
     partial void OnShowInformationChanged(bool value) => Rebuild();
     partial void OnShowHintsChanged(bool value) => Rebuild();
-    partial void OnShowBuildChanged(bool value) => Rebuild();
-    partial void OnShowCompilerChanged(bool value) => Rebuild();
     partial void OnShowLspChanged(bool value) => Rebuild();
-    partial void OnShowStyleCopChanged(bool value) => Rebuild();
     partial void OnShowTaskChanged(bool value) => Rebuild();
     partial void OnScopeChanged(ProblemScope value) => Rebuild();
     partial void OnCurrentFilePathChanged(string? value)
@@ -277,16 +253,6 @@ public sealed partial class ProblemsViewModel : ObservableObject
     private static string NavigationKey(ProblemItemViewModel item) =>
         $"{item.FilePath}|{item.Line1}|{item.Column1}|{item.EndLine1}|{item.EndColumn1}|{item.Severity}|{item.Code}|{item.Message}";
 
-    /// <summary>ビルド系コマンドの出力全文からエラー/警告を抽出してツリーを丸ごと作り直す
-    /// （診断行が 1 つも無ければ空＝ビルドがきれいという正しい状態）。ファイルの開閉状態はパスで引き継ぐ。
-    /// <paramref name="baseDir"/> は相対パス診断の絶対化基準（MSBuild は絶対パスを出すので null で可、
-    /// tsc は cwd 相対を出すので実行ディレクトリを渡す）。</summary>
-    public void SetFromBuildOutput(string output, string? baseDir = null)
-    {
-        _buildItems = ParseBuildOutput(output, baseDir);
-        Rebuild();
-    }
-
     /// <summary>タスク1回分の問題を、そのタスクの前回分と丸ごと差し替える（0件なら消す＝きれいになった）。
     /// <paramref name="taskKey"/> はタスクの同一性（フォルダー＋ラベル）。</summary>
     public void SetTaskProblems(string taskKey, IReadOnlyList<TaskProblem> problems)
@@ -338,121 +304,10 @@ public sealed partial class ProblemsViewModel : ObservableObject
         Rebuild();
     }
 
-    /// <summary>開いているEditor文書の統合診断スナップショットを、識別子付きで一括反映する。
-    ///
-    /// <para>新旧の判定に<b>版番号を使わない</b>のが要点。版番号はバッファ（＝エディタコントロール）ごとに
-    /// 進むのに、ここはファイルパスで束ねている——同じファイルを分割・切り離しで2枚開くと、後から開いた側の
-    /// 版番号は必ず小さく、その更新が永久に弾かれる。<see cref="EditorDiagnosticSnapshot.SnapshotId"/> は
-    /// プロセス全体で単調増加するので、どのバッファが出した結果でも新しい方が勝つ。</para></summary>
-    internal bool SetEditorDiagnostics(
-        string filePath, long snapshotId, IReadOnlyList<EditorDiagnosticEntry> entries)
-    {
-        var fullPath = Path.GetFullPath(filePath);
-        if (_editorItems.TryGetValue(fullPath, out var previous) && previous.SnapshotId > snapshotId)
-            return false;
-
-        // 開いているC#エディタが版付きスナップショットを所有するため、旧経路のコピーを除いてから
-        // Problemsツリーを一度だけ組み直す。
-        _lspItems.Remove(fullPath);
-        _compilerItems.Remove(fullPath);
-        _styleCopItems.Remove(fullPath);
-
-        var items = entries.Select(entry =>
-        {
-            var diagnostic = entry.Diagnostic;
-            var source = entry.Origin switch
-            {
-                EditorDiagnosticOrigin.Compiler => ProblemSource.Compiler,
-                EditorDiagnosticOrigin.StyleCop => ProblemSource.StyleCop,
-                _ => ProblemSource.Lsp,
-            };
-            return new ProblemItemViewModel(fullPath,
-                diagnostic.Range.Start.Line + 1, diagnostic.Range.Start.Character + 1,
-                ToProblemSeverity(diagnostic.Severity), diagnostic.Code ?? source.ToString(),
-                diagnostic.Message, source,
-                diagnostic.Range.End.Line + 1, diagnostic.Range.End.Character + 1,
-                hasCode: !string.IsNullOrWhiteSpace(diagnostic.Code));
-        }).ToArray();
-
-        _editorItems[fullPath] = (snapshotId, items);
-        Rebuild();
-        return true;
-    }
-
-    internal void ClearEditorDiagnostics(string filePath)
-    {
-        var fullPath = Path.GetFullPath(filePath);
-        var changed = _editorItems.Remove(fullPath);
-        changed |= _lspItems.Remove(fullPath);
-        changed |= _compilerItems.Remove(fullPath);
-        changed |= _styleCopItems.Remove(fullPath);
-        if (changed) Rebuild();
-    }
-
-    internal void ClearAllEditorDiagnostics()
-    {
-        if (_editorItems.Count == 0) return;
-        _editorItems.Clear();
-        Rebuild();
-    }
-
     public void ClearLspDiagnostics()
     {
         if (_lspItems.Count == 0) return;
         _lspItems.Clear();
-        Rebuild();
-    }
-
-    /// <summary>Roslyn Language Serverの代わりにLoomo.CSharpが返したcompiler診断を保持する。</summary>
-    public void SetCompilerDiagnostics(string filePath, IReadOnlyList<LspDiagnostic> diagnostics)
-    {
-        var fullPath = Path.GetFullPath(filePath);
-        var items = diagnostics
-            .Where(d => d.Source?.Equals("Compiler", StringComparison.OrdinalIgnoreCase) == true)
-            .Select(d => new ProblemItemViewModel(fullPath, d.Range.Start.Line + 1, d.Range.Start.Character + 1,
-                ToProblemSeverity(d.Severity), d.Code ?? "Compiler", d.Message, ProblemSource.Compiler,
-                d.Range.End.Line + 1, d.Range.End.Character + 1,
-                hasCode: !string.IsNullOrWhiteSpace(d.Code)))
-            .ToList();
-        if (items.Count == 0) _compilerItems.Remove(fullPath); else _compilerItems[fullPath] = items;
-        Rebuild();
-    }
-
-    public void ClearCompilerDiagnostics(string filePath)
-    {
-        if (_compilerItems.Remove(Path.GetFullPath(filePath))) Rebuild();
-    }
-
-    public void ClearAllCompilerDiagnostics()
-    {
-        if (_compilerItems.Count == 0) return;
-        _compilerItems.Clear();
-        Rebuild();
-    }
-
-    /// <summary>LSPがStyleCopを返さない環境で、Loomo.CSharpの公式Analyzerフォールバックを反映する。</summary>
-    public void SetStyleCopDiagnostics(string filePath, IReadOnlyList<LspDiagnostic> diagnostics)
-    {
-        var fullPath = Path.GetFullPath(filePath);
-        var items = diagnostics
-            .Where(d => d.Code?.StartsWith("SA", StringComparison.OrdinalIgnoreCase) == true)
-            .Select(d => new ProblemItemViewModel(fullPath, d.Range.Start.Line + 1, d.Range.Start.Character + 1,
-                ToProblemSeverity(d.Severity), d.Code!, d.Message, ProblemSource.StyleCop,
-                d.Range.End.Line + 1, d.Range.End.Character + 1))
-            .ToList();
-        if (items.Count == 0) _styleCopItems.Remove(fullPath); else _styleCopItems[fullPath] = items;
-        Rebuild();
-    }
-
-    public void ClearStyleCopDiagnostics(string filePath)
-    {
-        if (_styleCopItems.Remove(Path.GetFullPath(filePath))) Rebuild();
-    }
-
-    public void ClearAllStyleCopDiagnostics()
-    {
-        if (_styleCopItems.Count == 0) return;
-        _styleCopItems.Clear();
         Rebuild();
     }
 
@@ -482,8 +337,8 @@ public sealed partial class ProblemsViewModel : ObservableObject
     /// <summary>全発生源を合わせ、フィルターを通して重複を除いた問題。<paramref name="applyScope"/> が false なら
     /// 範囲（現在のファイル）だけは見ない（同じコードの問題を全ファイルから集めるとき用）。</summary>
     private List<ProblemItemViewModel> CollectVisible(bool applyScope)
-        // 発生源フィルターを重複排除より先に適用する。同じ診断が Build/LSP の双方にあるとき、
-        // Build を隠しただけで代表に選ばれた Build 項目と一緒に LSP 項目まで消してはならない。
+        // 発生源フィルターを重複排除より先に適用する。同じ診断が Task/LSP の双方にあるとき、
+        // 片方を隠しただけで代表に選ばれた項目と一緒にもう片方まで消してはならない。
         => Deduplicate(AllSources().Where(i => IsVisible(i, applyScope)));
 
     /// <summary>表示の絞り込み（重大度・発生源・範囲）を通さない全件。人間の見え方の好みとは関係なく
@@ -491,18 +346,15 @@ public sealed partial class ProblemsViewModel : ObservableObject
     public IReadOnlyList<ProblemItemViewModel> AllProblems() => Deduplicate(AllSources());
 
     private IEnumerable<ProblemItemViewModel> AllSources()
-        => _buildItems.Concat(_taskItems.Values.SelectMany(x => x))
-            .Concat(_editorItems.Values.SelectMany(x => x.Items))
-            .Concat(_compilerItems.Values.SelectMany(x => x))
-            .Concat(_lspItems.Values.SelectMany(x => x))
-            .Concat(_styleCopItems.Values.SelectMany(x => x));
+        => _taskItems.Values.SelectMany(x => x)
+            .Concat(_lspItems.Values.SelectMany(x => x));
 
     private static List<ProblemItemViewModel> Deduplicate(IEnumerable<ProblemItemViewModel> items)
     {
         return items
             // severity／message は除外する。Analyzer の設定やローカライズが一時的に異なっても、
             // 同じ ID・位置の診断を二重表示せず、SourcePriorityの正本を残す。
-            // Build出力は終端rangeを持たず開始位置だけなので、終端位置はキーに含めない。
+            // タスクの出力は終端rangeを持たないことがあるので、終端位置はキーに含めない。
             // ただしコードを持たない診断（Code が発生源名の代用）は ID で区別できないので、
             // 同じ位置の別々の診断が消えないようメッセージまで鍵に含める。
             .GroupBy(i => i.HasCode
@@ -528,10 +380,7 @@ public sealed partial class ProblemsViewModel : ObservableObject
         if (item.Severity == ProblemSeverity.Warning && !ShowWarnings) return false;
         if (item.Severity == ProblemSeverity.Information && !ShowInformation) return false;
         if (item.Severity == ProblemSeverity.Hint && !ShowHints) return false;
-        if (item.Source == ProblemSource.Build && !ShowBuild) return false;
-        if (item.Source == ProblemSource.Compiler && !ShowCompiler) return false;
         if (item.Source == ProblemSource.Lsp && !ShowLsp) return false;
-        if (item.Source == ProblemSource.StyleCop && !ShowStyleCop) return false;
         if (item.Source == ProblemSource.Task && !ShowTask) return false;
         return !applyScope || Scope != ProblemScope.CurrentFile ||
             (!string.IsNullOrWhiteSpace(CurrentFilePath) &&
@@ -539,17 +388,11 @@ public sealed partial class ProblemsViewModel : ObservableObject
                  System.StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>同じ診断が両方にあるときの代表。タスクはコマンドの実行結果なので、エディタ由来の写しより正本に近い。</summary>
     private static int SourcePriority(ProblemItemViewModel item) => item.Source switch
     {
-        // Build is the persisted command result and remains the canonical copy when
-        // its location/message is also reported by an editor source.
-        ProblemSource.Build => 0,
-        // タスクもコマンドの実行結果なので、エディタ由来の写しより正本に近い（Build の次）。
-        ProblemSource.Task => 1,
-        ProblemSource.Lsp => 2,
-        // Compiler is a fallback and must not hide a later LSP copy during a race.
-        ProblemSource.Compiler => 3,
-        _ => 4,
+        ProblemSource.Task => 0,
+        _ => 1,
     };
 
     [ObservableProperty] private int _informationCount;
@@ -572,33 +415,6 @@ public sealed partial class ProblemsViewModel : ObservableObject
         if (local is null) return false;
         filePath = Path.GetFullPath(local);
         return true;
-    }
-
-    /// <summary>MSBuild/tsc 診断行のパース（テスト用に分離）。同一診断の再掲（サマリ節・マルチターゲット）は除く。
-    /// tsc（<c>--pretty false</c>）の <c>src/x.ts(7,5): error TS2322: msg</c> も同じ形なのでそのまま拾える。</summary>
-    internal static List<ProblemItemViewModel> ParseBuildOutput(string output, string? baseDir = null)
-    {
-        var items = new List<ProblemItemViewModel>();
-        var seen = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
-        foreach (var raw in output.Split('\n'))
-        {
-            var m = DiagnosticLine.Match(raw.TrimEnd('\r'));
-            if (!m.Success) continue;
-
-            var file = m.Groups["file"].Value.Trim();
-            if (baseDir is not null && !Path.IsPathRooted(file))
-                file = Path.GetFullPath(Path.Combine(baseDir, file));
-            var line = int.Parse(m.Groups["line"].Value);
-            var col = int.Parse(m.Groups["col"].Value);
-            var sev = m.Groups["sev"].Value.StartsWith("e", System.StringComparison.OrdinalIgnoreCase)
-                ? ProblemSeverity.Error : ProblemSeverity.Warning;
-            var code = m.Groups["code"].Value;
-            var msg = m.Groups["msg"].Value;
-
-            if (!seen.Add($"{file}|{line}|{col}|{sev}|{code}|{msg}")) continue;
-            items.Add(new ProblemItemViewModel(file, line, col, sev, code, msg));
-        }
-        return items;
     }
 
     /// <summary>見出しに添えるワークスペース相対ディレクトリ。ルート直下は空、マルチルート時は

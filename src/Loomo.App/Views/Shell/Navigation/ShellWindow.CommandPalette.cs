@@ -1,4 +1,4 @@
-﻿using sk0ya.Loomo.CSharp.Editor;
+﻿using sk0ya.Loomo.App.Input;
 
 namespace sk0ya.Loomo.App.Views;
 /// <summary>ShellWindow: コマンドパレット（部屋全体の操作統一）。移動・ペイン表示・タブ・サイドバー・ワークスペース切替といった既存操作に名前を付け、 Ctrl+Shift+P（または Ctrl+W p）から検索して実行できるようにする。 一覧は開くたびに現在状態（ステージ中か・WS一覧など）から組み直す。 絞り込みロジックは <see cref="PaletteFilter"/>（純ロジック・テスト済み）。
@@ -156,7 +156,6 @@ public partial class ShellWindow {
         list.Add(new("GitHub", "GitHub: Issue（読む・コメント）", GitHub.OpenIssues, Sc("github.issues"), "github.issues"));
         list.Add(new("Azure DevOps", "Azure DevOps: プルリクエスト（読む・差分・ワークツリー）", AzurePullRequests.OpenPullRequests,
             Sc("azure.pullRequests"), "azure.pullRequests"));
-        list.Add(new("NuGet", "NuGet パッケージを管理…", () => OpenNuGetPackageManager(), Sc("nuget.manage"), "nuget.manage"));
         list.Add(new("Claude Code", "動いている Claude Code の一覧（承認待ち・入力待ちを先に）", ClaudeAgents.Open, Sc("claude.agents"), "claude.agents"));
         list.Add(new("Claude Code", "Claude Code のセッションを再開…", ClaudeHooks.OpenSessions, Sc("claude.resumeSession"), "claude.resumeSession"));
         list.Add(new("Claude Code", "Claude の変更を Diff で見る…（この会話で触った場所を選ぶ）", ClaudeChanges.OpenPalette,
@@ -221,24 +220,13 @@ public partial class ShellWindow {
             list.Add(new("エディタ", "Emmet: 略記を展開", EmmetEditing.ExpandEmmetAbbreviation, Sc("editor.emmet.expand"), "editor.emmet.expand"));
             list.Add(new("エディタ", "Emmet: 選択を略記で囲む…", EmmetEditing.WrapWithEmmetAbbreviation, Sc("editor.emmet.wrap"), "editor.emmet.wrap"));
         }
-        if (ActiveCSharpEditor() is not null)
+        if (_activeEditorTab is { IsRealized: true } lspTab && lspTab.Control.FilePath is { Length: > 0 })
         {
-            foreach (var descriptor in CSharpEditorCommandCatalog.All)
+            // 定義・参照・名前変更などの言語サーバー操作はパレットから引ける（§36）。
+            foreach (var descriptor in LspEditorCommandCatalog.All)
             {
                 var id = descriptor.Id;
-                list.Add(new("C# エディタ", descriptor.Title,
-                    () => ExecuteCSharpEditorCommand(id), Sc(id), id));
-            }
-        }
-        else if (_activeEditorTab is { IsRealized: true } neutralTab && neutralTab.Control.FilePath is { Length: > 0 })
-        {
-            // C# 以外でも、定義・参照・名前変更などの言語サーバー操作はパレットから引ける（§36）。
-            foreach (var descriptor in CSharpEditorCommandCatalog.All)
-            {
-                if (!CSharpEditorCommandDispatchPolicy.IsLanguageNeutral(descriptor.Id))
-                    continue;
-                var id = descriptor.Id;
-                list.Add(new("エディタ", descriptor.Title, () => ExecuteCSharpEditorCommand(id), Sc(id), id));
+                list.Add(new("エディタ", descriptor.Title, () => ExecuteLspEditorCommand(id), Sc(id), id));
             }
         }
         if (HttpRequests.CanSendFromActiveTab)
@@ -254,8 +242,6 @@ public partial class ShellWindow {
         list.Add(new("サイドバー", "タブ一覧を開閉", () => _vm.ShowTabsCommand.Execute(null), Sc("sidebar.tabs"), "sidebar.tabs"));
         list.Add(new("サイドバー", "Git", () => _vm.ShowGitCommand.Execute(null), Sc("sidebar.git"), "sidebar.git"));
         list.Add(new("サイドバー", "動いているもの", () => _vm.ShowRunningCommand.Execute(null), Sc("sidebar.running"), "sidebar.running"));
-        if (_vm.IsCSharpSolutionAvailable)
-            list.Add(new("サイドバー", "ソリューション（C#）", () => _vm.ShowSolutionCommand.Execute(null), Sc("sidebar.solution"), "sidebar.solution"));
         list.Add(new("サイドバー", "設定", () => _vm.ShowSettingsCommand.Execute(null), Sc("sidebar.settings"), "sidebar.settings"));
         list.Add(new("サイドバー", "外観（テーマ）", () => _vm.ShowAppearanceCommand.Execute(null), Sc("sidebar.appearance"), "sidebar.appearance"));
         list.Add(new("サイドバー", "キーボードショートカット", () => _vm.ShowKeyboardSettingsCommand.Execute(null)));

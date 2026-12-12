@@ -37,8 +37,6 @@ internal sealed partial class CodeActionBulbFeature
         if (string.IsNullOrWhiteSpace(filePath)) return false;
         var ext = LspExtensions.NormalizeExt(Path.GetExtension(filePath));
         if (ext.Length == 0) return false;
-        // C# は言語サーバーが未導入でも部屋が直接答える（StyleCop・コンパイラ診断の修正）。
-        if (ext == ".cs") return true;
         return _lspManagement.ResolveServerFor(ext) is not null;
     }
 }

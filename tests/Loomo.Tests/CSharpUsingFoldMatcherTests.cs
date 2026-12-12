@@ -1,4 +1,4 @@
-using sk0ya.Loomo.CSharp;
+using sk0ya.Loomo.Services.Languages;
 using Xunit;
 
 namespace sk0ya.Loomo.Tests;

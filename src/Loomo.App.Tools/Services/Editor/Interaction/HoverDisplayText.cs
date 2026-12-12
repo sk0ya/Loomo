@@ -6,10 +6,7 @@ namespace sk0ya.Loomo.App.Services;
 /// シグネチャを入れ、その下に要約を書く）。Editor 側はそれをステータスバーへ
 /// <b>先頭 1 行だけ</b>流していたため、実測で表示されるのは <c>```csharp</c> というフェンスそのもの
 /// だった——「説明を表示」が何も説明していない状態。ここでフェンスと空行の連続を落として、
-/// シグネチャと要約だけを残す。</para>
-///
-/// <para>Roslyn フォールバック（<c>CSharpHoverService</c>）は素のテキストを返すので、
-/// その場合はほぼ素通しになる。</para></summary>
+/// シグネチャと要約だけを残す。素のテキストで返すサーバーなら、ほぼ素通しになる。</para></summary>
 internal static class HoverDisplayText
 {
     /// <summary>表示用の本文。中身が無ければ null。</summary>

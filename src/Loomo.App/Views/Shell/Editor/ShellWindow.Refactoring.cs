@@ -1,7 +1,5 @@
-﻿using sk0ya.Loomo.Services.Lsp;
-using sk0ya.Loomo.CSharp.Editor;
-using sk0ya.Loomo.CSharp.Projects;
-using sk0ya.Loomo.CSharp.Refactoring;
+﻿using sk0ya.Loomo.App.Input;
+using sk0ya.Loomo.Services.Lsp;
 using sk0ya.Loomo.Services.Refactoring;
 
 namespace sk0ya.Loomo.App.Views;
@@ -12,8 +10,8 @@ namespace sk0ya.Loomo.App.Views;
 /// **選択があれば範囲で、無ければキャレット位置で**問い合わせる——「メソッドの抽出」のように
 /// 範囲そのものが対象のリファクタリングは、1点の要求では候補に出ない。</para>
 ///
-/// <para>メニューは同期的に組み立てる必要がある一方、候補の取得も「シグネチャの変更が使えるか」の
-/// 判定（＝構文解析）も即答できないので、**サブメニューを開いた時点で中身を作る**
+/// <para>メニューは同期的に組み立てる必要がある一方、候補の取得は即答できないので、
+/// **サブメニューを開いた時点で中身を作る**
 /// （<see cref="MenuItem.SubmenuOpened"/>）。開くまで LSP を叩かないので、右クリックしただけで
 /// 言語サーバーへ問い合わせが飛ぶこともない。**使えない項目は出さない**——押しても
 /// 「できません」としか返らない項目を並べない。</para>
@@ -28,13 +26,7 @@ public partial class ShellWindow
     private RefactoringMenuPresenter RefactoringActionsMenu
         => _refactoringMenuPresenter ??= new RefactoringMenuPresenter(
             _lspManagement, () => _lspWorkspace.ServerStatuses, GestureFor,
-            (command, control) => ExecuteCSharpEditorCommand(command, control),
-            control => {
-                if (ActiveCSharpEditor(control) is not null)
-                    ExecuteCSharpEditorCommand(CSharpEditorCommandCatalog.Rename, control);
-                else
-                    control.ExecuteCommand("Rename");
-            }, ApplyRefactoringAsync);
+            control => control.ExecuteCommand("Rename"), ApplyRefactoringAsync);
     private LspApplyEditPresenter? _lspApplyEditPresenter;
     private LspApplyEditPresenter LspApplyEdit
         => _lspApplyEditPresenter ??= new LspApplyEditPresenter(
@@ -77,7 +69,6 @@ public partial class ShellWindow
         => RefactoringActionCoordinator.ApplyAsync(
             control.LspDocument,
             item,
-            (refactoring, changes) => ExtractedSymbolRenamePresenter.Rename(this, refactoring, changes),
             edit => ApplyLspWorkspaceEdit(edit.Changes, edit.DocumentVersions, edit.FileOperations,
                 expectedTexts: edit.ExpectedTexts),
             ShowRefactorStatus);
@@ -91,40 +82,10 @@ public partial class ShellWindow
     private void ShowRefactorStatus(string message)
         => EditorSharedStatusBar?.UpdateStatus(message);
 
-    /// <summary>C# のシグネチャ変更（LSP には無いので自前・§32.5）。
-    /// メニューを開いた時点で読み取った宣言をそのまま使う（読み直すとキャレットが動いている）。</summary>
-    private async Task ChangeSignatureAsync(MethodSignature signature)
-    {
-        var folders = _workspace.Folders;
-        if (folders.Count == 0)
-        {
-            ShowRefactorStatus("ワークスペースが開かれていません。");
-            return;
-        }
-
-        var dialog = new ChangeSignatureDialog(signature) { Owner = this };
-        if (dialog.ShowDialog() != true) return;
-
-        var currentText = FindOpenEditorText(signature.FilePath);
-        await CSharpSignatureChangeCoordinator.ApplyAsync(
-            signature, dialog.Result!, _lspWorkspace, folders, FindOpenEditorText, currentText,
-            _solutionModel?.Current, FindOpenCSharpEditorTexts(), _csharpEditorConfig,
-            (changes, expectedTexts) => ApplyLspWorkspaceEdit(
-                changes, documentVersions: null, fileOperations: null, expectedTexts: expectedTexts),
-            ShowRefactorStatus);
-    }
-
-    /// <summary>開いているタブが持つ最新テキスト（未保存を含む）。開いていなければ null。</summary>
-    private string? FindOpenEditorText(string path) => _tabs.OpenText(path);
-
-    /// <summary>意味モデルを作るときに、開いているC#タブの未保存本文をすべて渡す。
-    /// 対象ファイルだけを上書きすると、別ファイルの未保存method group／呼び出しを
-    /// 古いディスク内容で安全確認してしまう。</summary>
-    private IReadOnlyDictionary<string, string> FindOpenCSharpEditorTexts() => _tabs.OpenCSharpTexts();
     /// <summary>コマンドの実効キー表記（利用者の割当を優先し、無ければカタログの既定、
     /// どちらも無ければ空文字＝キー表記の欄を出さない）。</summary>
     private string GestureFor(string commandId)
         => _keybindings.Describe(commandId) is { Length: > 0 } effective
             ? effective
-            : CSharpEditorMenu.GestureFor(commandId) ?? "";
+            : CommandCatalog.Find(commandId)?.DefaultBinding ?? "";
 }

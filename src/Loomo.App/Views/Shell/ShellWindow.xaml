@@ -888,12 +888,9 @@
                     <!-- 上段区画。子＝上段バーに住むパネルたち（起動時と段の移動時に載せ替える）。 -->
                     <Grid x:Name="PrimarySidebarHost" Grid.Row="0">
                         <!-- エクスプローラ：フォルダーツリーだけの面。最近／頻繁項目は中央の FilesPane 内の
-                             クイックアクセスへ、C# ソリューションツリーは独立パネルへ分けてある。 -->
+                             クイックアクセスへ分けてある。 -->
                         <views:FolderTreeView x:Name="SidebarFolderTree" DataContext="{Binding FolderTree}" />
                         <views:GitPanelView x:Name="SidebarGitPanel" DataContext="{Binding GitPanel}" />
-                        <!-- ソリューション：フォルダーツリー（住所）とは別の、評価済み C# 構造の面。 -->
-                        <views:CSharpSolutionExplorerView x:Name="SidebarSolution"
-                                                          DataContext="{Binding CSharpSolutionExplorer}" />
                         <!-- Azure DevOps：自分に割り当たっている Work Item（ShellWindow.WorkItems.cs）。 -->
                         <views:WorkItemsView x:Name="SidebarWorkItems" DataContext="{Binding WorkItems}"
                                              Visibility="Collapsed" />
