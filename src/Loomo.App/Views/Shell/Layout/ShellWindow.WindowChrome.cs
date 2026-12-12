@@ -40,6 +40,7 @@ public partial class ShellWindow {
         var source = (HwndSource)PresentationSource.FromVisual(this)!;
         source.AddHook(WndProc);
         MaximizedWorkArea.Attach(this);   // 最大化はタスクバーを除いた作業領域へ（全モニターへの最大化は自前の SetWindowPos）
+        LiveResizeFocusPark.Attach(this); // 縁を引きずる間はテキスト欄のキャレット点滅を止める（上辺・左辺のチカチカ）
         ApplyStartupPlacement(source.Handle);
         UpdateSpanButtonVisibility();
     }

@@ -192,6 +192,7 @@ public partial class DetachedPaneWindow : Window, IDetachedPaneWindow
         if (PresentationSource.FromVisual(this) is HwndSource source)
             source.AddHook(WndProc);
         MaximizedWorkArea.Attach(this);   // 最大化でタスクバーの上まで覆わない
+        LiveResizeFocusPark.Attach(this); // 縁を引きずる間はテキスト欄のキャレット点滅を止める（上辺・左辺のチカチカ）
         ApplyFrameColor();
         ApplyStartupPlacement();
     }
