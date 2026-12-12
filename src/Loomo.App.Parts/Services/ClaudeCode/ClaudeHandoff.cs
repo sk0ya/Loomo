@@ -33,10 +33,10 @@ public sealed record ClaudeHandoffTarget(System.Guid TabId, string Name);
 public sealed record ClaudeInstruction(ClaudeHandoffTarget Target, ClaudeHandoffRequest Request);
 
 /// <summary>
-/// 問題・失敗したテスト・Git の変更・Diff の一覧から Claude Code へ渡す口（§24.112）。右クリックの項目は XAML にあり、
+/// Git の変更・Diff の一覧から Claude Code へ渡す口（§24.112）。右クリックの項目は XAML にあり、
 /// ターミナルのタブを知らないので、ここを 1 つの窓口にする：「Claude が居るか」は <see cref="IsAvailable"/>
 /// （ShellWindow が Claude の印の動きに合わせて書く・項目の出し入れに使う）、頼みは <see cref="Requested"/>（ShellWindow が受けて
-/// エディタの場所を渡すのと同じ道へ流す）。テスト一覧の <c>CompareRequested</c> と同じく、部屋に 1 つ。UI スレッド専用。
+/// エディタの場所を渡すのと同じ道へ流す）。部屋に 1 つ。UI スレッド専用。
 /// </summary>
 public sealed class ClaudeHandoff : INotifyPropertyChanged
 {

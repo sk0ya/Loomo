@@ -209,7 +209,7 @@ internal sealed partial class BrowserPaneController
     }
 
     /// <summary>ブラウザペインを可視化・フォーカスして URL を開き、CoreWebView2 の実体化まで待つ
-    /// （<see cref="Services.BrowserService.ShowAndNavigateRequested"/> のフック。フロントデバッグの CDP アタッチ前段）。</summary>
+    /// （PR のコメントからページを開くとき・§42）。</summary>
     public async Task ShowBrowserPaneAndNavigateAsync(string url) {
         EnsurePaneVisibleOrSwapTopLeft(PaneKind.Browser);
         FocusPane(PaneKind.Browser);

@@ -66,24 +66,6 @@ public sealed class ProblemItemViewModel
     };
 
     public string FileName => Path.GetFileName(FilePath);
-    public string LineColumn => $"{Line1}:{Column1}";
-    /// <summary>行のツールチップ（メッセージ全文＋コード＋位置）。</summary>
-    public string ToolTipText => $"{Message}\n{SourceLabel} · {Code} · {FileName}:{Line1}:{Column1}";
-    /// <summary>右クリックの「同じコードの問題を抜粋タブで開く」の見出し。コードを持たない診断は
-    /// 発生源名で同一視すると無関係な診断まで拾うので、同じメッセージのものに絞ると書く。</summary>
-    /// <summary>右クリック「Claude Code へ渡す（Main.cs:42）」の括弧の中（§24.112）。</summary>
-    public string HandoffLabel => Line1 > 0 ? $"{Path.GetFileName(FilePath)}:{Line1}" : Path.GetFileName(FilePath);
-
-    public string SameCodeExcerptHeader => HasCode
-        ? $"{Code} をすべて抜粋タブで開く"
-        : "同じメッセージの問題をすべて抜粋タブで開く";
-    public string SeverityGlyph => Severity switch
-    {
-        ProblemSeverity.Error => "✕",
-        ProblemSeverity.Warning => "▲",
-        ProblemSeverity.Information => "●",
-        _ => "·",
-    };
 }
 
 /// <summary>「問題」ツリーのファイル見出し（SEARCH ペインの結果ツリーと同じファイル別グルーピング）。
@@ -111,9 +93,6 @@ public sealed partial class ProblemFileGroup : ObservableObject
     public int InformationCount { get; }
     public int HintCount { get; }
     public bool HasErrors => ErrorCount > 0;
-    public bool HasWarnings => WarningCount > 0;
-    public bool HasInformation => InformationCount > 0;
-    public bool HasHints => HintCount > 0;
 
     [ObservableProperty] private bool _isExpanded = true;
 }

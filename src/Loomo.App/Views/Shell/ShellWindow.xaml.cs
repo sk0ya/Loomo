@@ -120,8 +120,6 @@ public partial class ShellWindow : Window {
             finally { RoomTrail.EditCommit.EndSavePreparation(control); }
         };
         _browser = browser;
-        // フロントデバッグ（TS IDE）が dev URL をペインへ出すためのフック：可視化＋フォーカス＋実体化して遷移。
-        _browser.ShowAndNavigateRequested = url => BrowserRoom.ShowBrowserPaneAndNavigateAsync(url);
         _editor.NewVirtualDocumentTabRequested += OpenVirtualDocumentTab;
         _editor.FileSaved += _editorDocumentEvents.RaiseSaved;
         _editor.FileSaved += LocalHistory.RecordSaved;

@@ -112,8 +112,8 @@ internal sealed class ClaudeInputSender(PaneActivityTracker paneActivity, IRoomT
         return null;
     }
 
-    /// <summary>問題・失敗したテスト・Git・Diff の一覧からの「Claude Code へ渡す」（§24.112）。場所は <c>@参照</c> を並べて
-    /// 文面を続け、長いもの（テストの失敗）は一時ファイルに書いて渡す。どれも入力するだけで送信しない。
+    /// <summary>Git・Diff の一覧からの「Claude Code へ渡す」（§24.112）。場所は <c>@参照</c> を並べて
+    /// 文面を続け、長いもの（Diff の選択の抜き出しなど）は一時ファイルに書いて渡す。どれも入力するだけで送信しない。
     /// 渡せなかった理由は通知欄へ（項目は Claude が居るときだけ出るので、出るのは押す間に居なくなったときくらい）。</summary>
     public void OnHandoffRequested(ClaudeHandoffRequest request)
     {

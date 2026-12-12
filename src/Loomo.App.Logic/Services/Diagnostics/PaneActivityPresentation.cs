@@ -34,11 +34,6 @@ internal static class PaneActivityPresentation
             _ => PaneActivityBadgeTone.Hidden,
         };
 
-    public static bool IsFailedTaskStatus(string status)
-        => status.Contains("失敗", StringComparison.Ordinal)
-           || status.Contains("エラー", StringComparison.Ordinal)
-           || status.Contains("中断", StringComparison.Ordinal);
-
     public static PaneActivityKind Completion(bool paneWatched, bool succeeded)
         => paneWatched ? PaneActivityKind.None : succeeded ? PaneActivityKind.Succeeded : PaneActivityKind.Failed;
 

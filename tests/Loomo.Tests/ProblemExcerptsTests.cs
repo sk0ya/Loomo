@@ -94,8 +94,6 @@ public class ProblemExcerptsTests
 
         Assert.Equal([@"C:\src\a.md", @"C:\src\b.md"], plan.Requests.Select(r => r.Path).ToArray());
         Assert.Equal("問題: 見出しが重複 (2)", plan.Title);
-        Assert.Equal("同じメッセージの問題をすべて抜粋タブで開く", a1.SameCodeExcerptHeader);
-        Assert.Equal("markdownlint をすべて抜粋タブで開く", coded.SameCodeExcerptHeader);
     }
 
     [Fact]

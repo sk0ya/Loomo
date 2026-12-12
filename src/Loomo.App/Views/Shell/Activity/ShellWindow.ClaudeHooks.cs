@@ -24,6 +24,8 @@ public partial class ShellWindow {
         ClaudeHooks.IdlePrompted += ClaudeInput.OnApprovalSettled;
         Services.ClaudeHandoff.Instance.UseTargetResolver(ClaudeInput.TargetFor);
         Services.ClaudeHandoff.Instance.Instructed += ClaudeInput.OnInstructed;
+        // Git・Diff の一覧の「Claude Code へ渡す」（§24.112）。IDE ペインの撤去（2026-12-12）で結線ごと消え、押しても届かなくなっていた。
+        Services.ClaudeHandoff.Instance.Requested += ClaudeInput.OnHandoffRequested;
         // Claude の入力欄の書きかけを読む（§24.114）：画面は常駐ホストの画面モデルから（覗く §24.108 と同じ口）。
         Services.ClaudeHandoff.Instance.UseScreenReader(tabId => TerminalSessions.PersistentTerminalsEnabled
             ? _ptyHost.TailAsync(tabId, 60)

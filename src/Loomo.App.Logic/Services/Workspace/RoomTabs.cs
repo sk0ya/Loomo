@@ -100,11 +100,6 @@ internal sealed class RoomTabs
     public EditorTab? FindEditorByPath(string path)
         => Editors.FirstOrDefault(tab => tab.PeekFilePath is { Length: > 0 } open && FilePathRelations.AreEqual(open, path));
 
-    /// <summary>開いているタブが持つ最新の本文（未保存を含む）。開いていなければ null。</summary>
-    public string? OpenText(string path)
-        => Editors.FirstOrDefault(tab => tab.IsRealized && ViewportSplitPolicy.EditorPathMatches(tab.Control.FilePath, path))
-            ?.Control.Text;
-
     /// <summary>その種類のペインの N 番目のタブの ID（§24.47・ピン留めを先に数える）。無ければ null。</summary>
     public Guid? Numbered(PaneKind kind, int number) => kind switch
     {
