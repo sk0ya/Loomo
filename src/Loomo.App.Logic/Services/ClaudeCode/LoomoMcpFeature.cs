@@ -26,7 +26,6 @@ namespace sk0ya.Loomo.App.Services;
 internal sealed class LoomoMcpFeature(
     LoomoSettings settings,
     IWorkspaceService workspace,
-    ShellViewModel vm,
     ClaudeNoteQueue notes,
     ViewerStore viewerStore,
     Func<string> motionGuide,
