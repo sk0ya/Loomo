@@ -37,8 +37,7 @@ public partial class ShellWindow {
             ? height : DefaultSecondarySectionHeight;
         _sidebarSectionsBothShown = false;
         Closing += (_, _) => {
-            if (_sidebarSectionsBothShown && SecondarySidebarRow.ActualHeight >= 26)
-                _savedSecondarySectionHeight = SecondarySidebarRow.ActualHeight;
+            RememberSecondarySectionHeight();
             _settings.ActivityBar.SecondaryHeight = _savedSecondarySectionHeight;
             _vm.ActivityBar.Persist();
         };
@@ -50,6 +49,7 @@ public partial class ShellWindow {
             SecondarySidebarRow.Height = new GridLength(DefaultSecondarySectionHeight);
         };
         _vm.ActivityBar.ItemMoved += (_, _) => ApplySidebarLayout();
+        ShellLayout.SizeChanged += (_, _) => LimitSecondarySectionToSidebar();
         SidebarContainer.PreviewMouseLeftButtonDown += OnSidebarHeaderMouseDown;
         SidebarContainer.PreviewMouseMove += OnSidebarHeaderMouseMove;
         SidebarContainer.PreviewMouseLeftButtonUp += (_, _) => _sidebarHeaderDragItem = null;
@@ -83,8 +83,7 @@ public partial class ShellWindow {
         // 配置を変える前に、いまの中段の高さを覚える——スプリッターのドラッグ後の行は px とは限らない
         // （* へ変わることがある）ので Height ではなく ActualHeight を見る。覚えてよいのは
         // 「上下どちらも出ていた」間の値だけ。片方だけのときの中段は行いっぱいなので数えない。
-        if (_sidebarSectionsBothShown && SecondarySidebarRow.ActualHeight >= 26)
-            _savedSecondarySectionHeight = SecondarySidebarRow.ActualHeight;
+        RememberSecondarySectionHeight();
 
         var primaryShown = _vm.IsSidebarVisible
             && _vm.ActivityBar.Holds(ActivityBarSlot.Primary, _vm.ActivePanel);
@@ -103,6 +102,29 @@ public partial class ShellWindow {
         // 境目を掴めるのは、上下どちらにも中身があるときだけ。
         SidebarSectionSplitter.Visibility = primaryShown && secondaryShown
             ? Visibility.Visible : Visibility.Collapsed;
+        LimitSecondarySectionToSidebar();
+    }
+
+    /// <summary>中段の実測値を「人が決めた高さ」として覚える。上下どちらも出ていて、窓の都合で頭打ちに
+    /// なっていないときだけ（<see cref="SidebarSectionLimit.IsChosenHeight"/>）。</summary>
+    private void RememberSecondarySectionHeight() {
+        if (_sidebarSectionsBothShown && SecondarySidebarRow.ActualHeight >= 26
+            && SidebarSectionLimit.IsChosenHeight(SecondarySidebarRow.ActualHeight, SecondarySidebarRow.MaxHeight))
+            _savedSecondarySectionHeight = SecondarySidebarRow.ActualHeight;
+    }
+
+    /// <summary>px で決めた中段（既定では TABS）を、いまのサイドバーに上段の最小と境目を残して収まる高さで
+    /// 頭打ちにする（<see cref="SidebarSectionLimit"/>）。行の <c>MaxHeight</c> で抑えるだけなので覚えた高さは
+    /// 変わらず、窓を広げれば戻る。片方しか出ていないときの中段は * なので上限を掛けない。
+    /// <para>器の高さはメイン領域の行（窓から決まる）で測る。サイドバー自身の <c>ActualHeight</c> は、中身が
+    /// 収まらないと要求した高さのまま配置されて切り取られるので、はみ出している間は窓より大きい値を返す。</para></summary>
+    private void LimitSecondarySectionToSidebar() {
+        var max = _sidebarSectionsBothShown
+            ? SidebarSectionLimit.Max(ShellLayout.RowDefinitions[1].ActualHeight, PrimarySidebarRow.MinHeight,
+                SidebarSectionSplitter.Height, SecondarySidebarRow.MinHeight)
+            : double.PositiveInfinity;
+        if (SecondarySidebarRow.MaxHeight != max)
+            SecondarySidebarRow.MaxHeight = max;
     }
 
     // ===== 項目のドラッグ＆ドロップ（段の移動・並べ替え） =====
