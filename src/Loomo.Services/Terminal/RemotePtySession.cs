@@ -101,9 +101,11 @@ public sealed class RemotePtySession : ITerminalSession
         var seconds = (int)Math.Clamp(keepFor.TotalSeconds, 1, 3600);
         var payload = new byte[4];
         System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(payload, seconds);
-        Send(PtyProtocol.FrameType.Park, payload);
+        // 先に破棄済みにしてから送る。送った後にすると、ホストが Park を読んで接続を閉じたのを読み取り側が先に
+        // 見て、預けただけのシェルを「終わった（-1）」と知らせてしまう（全テストを並べて流すとときどき落ちた）。
         if (Interlocked.Exchange(ref _disposed, 1) != 0)
             return;
+        Send(PtyProtocol.FrameType.Park, payload, evenIfDisposed: true);
         // ホストが Park を読み終える（＝接続を閉じる）まで待つ。待たずに捨てると、Park が届く前に切れて
         // ただの切り離し（期限なし）になりうる。
         if (!ReferenceEquals(Thread.CurrentThread, _reader))
