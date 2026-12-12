@@ -47,7 +47,7 @@ if (Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($exeName)) -ErrorA
 }
 
 Write-Host "置き場へ写しています: $next" -ForegroundColor Cyan
-# サブフォルダー（ptyhost\x64\OpenConsole.exe・mcpbridge・netfxdbg・runtimes…）ごと写す。
+# サブフォルダー（ptyhost\x64\OpenConsole.exe・mcpbridge・runtimes…）ごと写す。
 robocopy $output $next /MIR /NFL /NDL /NJH /NJS /NP /XF *.pdb | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "写せませんでした（robocopy 終了コード $LASTEXITCODE）。" }
 Set-Content -Path (Join-Path $next 'version.txt') -Value $name -Encoding utf8

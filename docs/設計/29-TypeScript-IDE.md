@@ -1,4 +1,6 @@
-# §29 TypeScript IDE（TS IDE ペイン）
+# §29 TypeScript IDE（TS IDE ペイン・撤去済み）
+
+> **2026-12-12 撤去済み**（§28 冒頭）。以下は当時の記録。
 
 > 作成: 2026-07-23。ワークスペースに TypeScript / Node.js プロジェクトがあるときだけ現れる、
 > dotnet 用 IDE ペイン（§28）と対をなす独立ペイン。デバッガは **vscode-js-debug**（DAP）。

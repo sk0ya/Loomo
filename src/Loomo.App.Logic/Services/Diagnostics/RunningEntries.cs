@@ -4,7 +4,7 @@ using sk0ya.Loomo.Core.Files;
 namespace sk0ya.Loomo.App.Services;
 
 /// <summary>動いているもの面（§24.54）の 1 行の種類。</summary>
-public enum RunningEntryKind { Terminal, Claude, Debug, IdeTask, LanguageServer }
+public enum RunningEntryKind { Terminal, Claude, LanguageServer }
 
 /// <summary>行の色合い。<see cref="Attention"/> は人の番（承認待ち・ブレークポイントで停止中）。</summary>
 public enum RunningEntryTone { Normal, Attention, Failed, Quiet }
@@ -28,15 +28,9 @@ internal sealed record RunningTerminalSource(
     Guid TabId, string TabTitle, TerminalTabStatus Status, ClaudeAgentState? Agent,
     IReadOnlyList<Terminal.Tabs.ProgramStatusRecord>? Programs = null);
 
-/// <summary>デバッグ・実行のセッション 1 つの材料（IDE／TS IDE）。</summary>
-internal sealed record RunningDebugSource(string Pane, Guid SessionId, string Name, bool IsBusy, bool IsStopped, string Status);
-
-/// <summary>IDE のビルド・テストなど、セッションではない作業の材料。</summary>
-internal sealed record RunningIdeTaskSource(string Pane, string Status);
-
 /// <summary>
 /// 部屋の中で動いているものを 1 列に並べる（純ロジック・テスト対象・§24.54）。
-/// <para>並びは「人の番（承認待ち・停止中）→ 実行中 → 常駐（言語サーバー）」。袖のバッジ（§24.1）は「どのペインで」、
+/// <para>並びは「人の番（承認待ち）→ 実行中 → 常駐（言語サーバー）」。袖のバッジ（§24.1）は「どのペインで」、
 /// 留守中のまとめ（§24.22）は「終わったこと」——ここは「いま部屋全体で何が走っているか」だけを持つ。</para>
 /// </summary>
 internal static class RunningEntries
@@ -49,8 +43,6 @@ internal static class RunningEntries
 
     public static IReadOnlyList<RunningEntry> Build(
         IEnumerable<RunningTerminalSource> terminals,
-        IEnumerable<RunningDebugSource> debugSessions,
-        IEnumerable<RunningIdeTaskSource> ideTasks,
         IEnumerable<LspServerRuntimeStatus> languageServers)
     {
         var entries = new List<RunningEntry>();
@@ -91,25 +83,6 @@ internal static class RunningEntries
                 TerminalTabSummary.Place(t.Status, null) is { Length: > 0 } place ? $"{t.TabTitle} · {place}" : t.TabTitle,
                 t.Status.RunningSinceUtc, RunningEntryTone.Normal, CanStop: true, RunningGroup,
                 t.Status.RunningCommand));
-        }
-
-        foreach (var d in debugSessions)
-        {
-            if (!d.IsBusy && !d.IsStopped)
-                continue;
-            entries.Add(new RunningEntry(
-                $"debug:{d.SessionId}", RunningEntryKind.Debug,
-                d.Name, d.IsStopped ? $"{d.Pane} · 停止中（ブレークポイント）" : $"{d.Pane} · {d.Status}",
-                null, d.IsStopped ? RunningEntryTone.Attention : RunningEntryTone.Normal,
-                CanStop: true, d.IsStopped ? AttentionGroup : RunningGroup));
-        }
-
-        foreach (var task in ideTasks)
-        {
-            entries.Add(new RunningEntry(
-                $"idetask:{task.Pane}", RunningEntryKind.IdeTask,
-                task.Status.Length > 0 ? task.Status : "ビルド・テスト", task.Pane,
-                null, RunningEntryTone.Normal, CanStop: false, RunningGroup));
         }
 
         foreach (var server in languageServers)

@@ -189,8 +189,6 @@ public partial class ShellWindow : Window {
         DeferPaneContent(BrowserSupportPaneHost, () => new BrowserSupportPaneView());
         _viewerGitStatus = gitWorkspaceStatus;
         InitializeViewers(editorSupportViewFactory);
-        DeferPaneContent(DebugPaneHost, () => new DebugView());
-        DeferPaneContent(TsIdePaneHost, () => new TsDebugView());
         DeferPaneContent(DiffSessionHost, () => {
             var diff = new DiffSessionView();
             // Markdown 差分のレンダリング表示（§24.10）。Diff ペインは XAML から生えて DI が届かないので、
@@ -220,7 +218,6 @@ public partial class ShellWindow : Window {
         HookBranchSwitchers();
         ExternalFileChanges.Start();
         HookWorkspaceSwitcher();
-        HookDebugSwitcher();
         HookPaneMenu();
         PreviewMouseDown += OnShellPreviewMouseNavigate;
         SidebarSplitter.Cursor = Cursors.SizeWE;
@@ -261,7 +258,6 @@ public partial class ShellWindow : Window {
         Running.Start();
         InitializeTerminalSupport();
         InitializeBrowserSupport();
-        DebugMonitor.InitializeDebugMonitor();
         StartClaudeHooks();   // パイプ名を先に決める（ターミナルの環境変数に入る）
         StartClaudeIde();
         LoomoMcp.Start();
@@ -289,11 +285,7 @@ public partial class ShellWindow : Window {
         vm.Recent.NavigationRequested += OnRecentNavigationRequested;
         if (vm.Workspaces.ActiveWorkspace is { } activeWorkspace)
             _taskbarWorkspaceRecent.AddRecent(activeWorkspace);
-        InitializeDebugWiring();
-        InitializeTestGlyphWiring();
         InitializePullRequestComments();
-        PaneActivity.HookIde(PaneKind.Debug, _vm.Debug);
-        PaneActivity.HookIde(PaneKind.TsIde, _vm.TsIde);
         InitializeProblemsWiring();
         CSharpDiagnostics.InitializeCSharpDiagnosticsWiring();
         InitializeRefactoringWiring();
@@ -582,7 +574,6 @@ public partial class ShellWindow : Window {
                 await SwitchWorkspaceAsync(workspace, captureCurrent: false, deferHydration: true);
             else {
                 LoadLayouts(System.Array.Empty<SavedLayout>(), scratch: null, activeIndex: -1, dirty: false);
-                ApplyIdePaneApplicability(System.Array.Empty<string>());
                 RestoreWingSnapshot(null);
                 PrepareDockSnapshot(dock: false, snapshot: null);
                 ApplyDefaultLayout();

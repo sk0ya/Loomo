@@ -6,8 +6,7 @@ using sk0ya.Loomo.Services.Terminal;
 namespace sk0ya.Loomo.App.Services;
 
 /// <summary>
-/// 動いているもの面（§24.54）。部屋の中でいま走っているもの——ターミナルの前面のコマンド、Claude Code、デバッグ・実行のセッション、
-/// IDE のビルド・テスト、言語サーバー——を 1 か所に集め、行を押せばその出所へ行き、■ で止める。材料は袖のバッジ（§24.1）と
+/// 動いているもの面（§24.54）。部屋の中でいま走っているもの——ターミナルの前面のコマンド、Claude Code、言語サーバー——を 1 か所に集め、行を押せばその出所へ行き、■ で止める。材料は袖のバッジ（§24.1）と
 /// TABS の要約（§24.53・<see cref="TerminalStatusBoard"/>）と同じもので、新しく見張るものは無い。引き直しはまとめて 1 回にする
 /// （合図は短い間に何度も来る）。
 /// </summary>
@@ -42,17 +41,6 @@ internal sealed class RunningFeature(
         terminalStatus.Ticked += now => vm.Running.Tick(now);
         // 言語サーバーの状態は裏のスレッドから届く。
         lsp.ServerStateChanged += () => dispatcher.BeginInvoke(RequestRefresh);
-        foreach (var manager in new DebugManagerViewModelBase[] { vm.Debug, vm.TsIde })
-        {
-            manager.Sessions.CollectionChanged += (_, _) => RequestRefresh();
-            manager.SessionStateChanged += RequestRefresh;
-            manager.PropertyChanged += (_, e) =>
-            {
-                if (e.PropertyName is nameof(DebugManagerViewModelBase.IsTaskRunning)
-                    or nameof(DebugManagerViewModelBase.StatusMessage))
-                    RequestRefresh();
-            };
-        }
         RequestRefresh();
     }
 
@@ -115,37 +103,16 @@ internal sealed class RunningFeature(
                 _actions[$"program:{id}:{program.Id}"] = (go, stop);
         }
 
-        var sessions = new List<RunningDebugSource>();
-        var ideTasks = new List<RunningIdeTaskSource>();
-        foreach (var (kind, manager, pane) in new (PaneKind, DebugManagerViewModelBase, string)[]
-                 { (PaneKind.Debug, vm.Debug, "IDE"), (PaneKind.TsIde, vm.TsIde, "TS IDE") })
-        {
-            foreach (var session in manager.Sessions)
-            {
-                sessions.Add(new RunningDebugSource(pane, session.SessionId, session.DisplayName,
-                    session.IsBusy, session.IsStopped, session.StatusMessage));
-                var target = session;
-                _actions[$"debug:{session.SessionId}"] = (
-                    () => { manager.ActiveSession = target; ShowPane(kind); },
-                    () => _ = StopDebugSessionAsync(target));
-            }
-            if (manager.IsTaskRunning)
-            {
-                ideTasks.Add(new RunningIdeTaskSource(pane, manager.StatusMessage));
-                _actions[$"idetask:{pane}"] = (() => ShowPane(kind), null);
-            }
-        }
-
         var servers = lsp.ServerStatuses;
         foreach (var server in servers)
             _actions[$"lsp:{server.Executable}|{server.Root}"] = (OpenLspSettings, null);
 
-        var entries = RunningEntries.Build(terminalSources, sessions, ideTasks, servers);
+        var entries = RunningEntries.Build(terminalSources, servers);
         vm.Running.Apply(entries, DateTime.UtcNow);
         UpdateActivityMark();
     }
 
-    /// <summary>そのペインを見えるようにして焦点を移す（デバッグのモニターの知らせからも）。</summary>
+    /// <summary>そのペインを見えるようにして焦点を移す。</summary>
     public void ShowPane(PaneKind kind)
     {
         panes.EnsureVisible(kind);
@@ -165,14 +132,6 @@ internal sealed class RunningFeature(
     {
         vm.SettingsCategory = SettingsCategory.Lsp;
         vm.IsSettingsOverlayOpen = true;
-    }
-
-    /// <summary>IDE ペインの「停止」と同じ止め方（セッションを取り消してからアダプタへ止めを送る）。</summary>
-    private static async Task StopDebugSessionAsync(DebugSessionViewModel session)
-    {
-        ((IDebugSession)session).CancelSession();
-        try { await session.DebugService.StopAsync(); }
-        catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException or IOException) { }
     }
 
     /// <summary>ActivityBar のアイコンに、人の番の数を添える（面を開いていなくても気づけるように）。</summary>

@@ -37,21 +37,16 @@ internal sealed partial class ProblemsFeature
     private Task OpenPathInEditorAsync(string path, int line, int column, bool alignTop = false) => editors.OpenAtAsync(path, line, column, alignTop);
     private void ShowRefactorStatus(string message) => status.Show(message);
 
-    /// <summary>IDE ペイン「問題」タブとエディタの橋渡し。中身（ビルド出力のパース）は
-    /// <see cref="ViewModels.ProblemsViewModel"/> 側で完結しており（流し込みは各ビルド実行箇所が
-    /// <c>IDebugSession.ReportBuildOutput</c> で行う）、ここは行クリックでのジャンプだけを配線する。</summary>
+    /// <summary>問題の集計（<see cref="ViewModels.ProblemsViewModel"/>）とエディタの橋渡し。中身は集計側で完結しており、
+    /// ここは開く・クイックフィックス・抜粋の依頼と、エディタの印の付け直しを配線する。</summary>
     public void InitializeProblemsWiring()
     {
-        _vm.Debug.Problems.OpenRequested += OnProblemOpenRequested;
-        _vm.TsIde.Problems.OpenRequested += OnProblemOpenRequested;
-        _vm.Debug.Problems.QuickFixRequested += OnProblemQuickFixRequested;
-        _vm.TsIde.Problems.QuickFixRequested += OnProblemQuickFixRequested;
-        _vm.Debug.Problems.ExcerptRequested += OnProblemExcerptRequested;
-        _vm.TsIde.Problems.ExcerptRequested += OnProblemExcerptRequested;
+        _vm.Problems.OpenRequested += OnProblemOpenRequested;
+        _vm.Problems.QuickFixRequested += OnProblemQuickFixRequested;
+        _vm.Problems.ExcerptRequested += OnProblemExcerptRequested;
         _lspWorkspace.DiagnosticsPublished += OnLspDiagnosticsPublished;
         _workspace.FoldersChanged += OnProblemWorkspaceFoldersChanged;
-        _vm.Debug.Problems.Changed += ScheduleProblemMarks;
-        _vm.TsIde.Problems.Changed += ScheduleProblemMarks;
+        _vm.Problems.Changed += ScheduleProblemMarks;
         // コミットの前に、そのファイルのエラーを確かめる（§24.34）。押した時点の数で見る（印の更新を待たない）。
         _vm.GitPanel.ProblemLookup = path => CurrentProblemCounts().For(path);
         // パッチを当てる前の確認（§24.38.1）。
@@ -63,7 +58,7 @@ internal sealed partial class ProblemsFeature
 
     /// <summary>いまの問題の数（IDE と TS IDE の Problems を合わせたもの・§24.33）。コミット前の確認（§24.34）も引く。</summary>
     private ProblemFileCounts CurrentProblemCounts()
-        => ProblemFileCounts.From(_vm.Debug.Problems.AllProblems().Concat(_vm.TsIde.Problems.AllProblems()));
+        => ProblemFileCounts.From(_vm.Problems.AllProblems());
 
     /// <summary>ツリーとタブの問題の印を付け直す（§24.33）。診断はキー入力ごとに届くので、続けて来た分は
     /// 1 回にまとめ、入力と描画より後（Background）で数える。</summary>
@@ -94,21 +89,18 @@ internal sealed partial class ProblemsFeature
                 string.Equals(ownedPath, Path.GetFullPath(localPath), StringComparison.OrdinalIgnoreCase)))
             return;
 
-        _vm.Debug.Problems.SetLspDiagnostics(uri, diagnostics);
-        _vm.TsIde.Problems.SetLspDiagnostics(uri, diagnostics);
+        _vm.Problems.SetLspDiagnostics(uri, diagnostics);
     }
 
     public void OnProblemWorkspaceFoldersChanged(object? sender, EventArgs e)
         => Dispatcher.BeginInvoke(new Action(() => {
-            _vm.Debug.Problems.ClearLspDiagnostics();
-            _vm.TsIde.Problems.ClearLspDiagnostics();
+            _vm.Problems.ClearLspDiagnostics();
             // タスクの結果（§31.17）は前のワークスペースのファイルを指しているので捨てる。走り続けている watch の
             // 出力も前のワークスペースのものなので、追うのをやめる（コマンドそのものは人間の端末に残す）。
             tasks.ForgetWorkspace();
             // 開いたままのエディタぶんも一度消して、今のスナップショットから出し直す。
             // 消すだけだと、ワークスペースを切り替えても開き続けている文書の問題が空欄になる。
-            _vm.Debug.Problems.ClearAllEditorDiagnostics();
-            _vm.TsIde.Problems.ClearAllEditorDiagnostics();
+            _vm.Problems.ClearAllEditorDiagnostics();
             foreach (var control in CSharpDiagnostics.Sessions.Keys.ToArray())
                 CSharpDiagnostics.RefreshStyleCopPresentation(control);
         }));

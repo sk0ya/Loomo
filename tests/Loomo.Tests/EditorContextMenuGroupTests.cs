@@ -77,18 +77,6 @@ public sealed class EditorContextMenuGroupTests
 
     /// <summary>デバッグ項目はデバッガの管轄ソースにだけ出す
     /// （.md でブレークポイント操作を並べても押せるだけで何も起きない）。</summary>
-    [Theory]
-    [InlineData("a.cs", true)]
-    [InlineData("a.ts", true)]
-    [InlineData("a.tsx", true)]
-    [InlineData("a.fs", true)]
-    [InlineData("a.md", false)]
-    [InlineData("a.json", false)]
-    [InlineData("a.txt", false)]
-    [InlineData("", false)]
-    public void デバッグ項目の対象はデバッガの管轄拡張子だけ(string path, bool expected)
-        => Assert.Equal(expected, DebugSourcePolicy.IsDebuggableSource(path));
-
     private static void RunSta(System.Action body)
     {
         System.Exception? error = null;

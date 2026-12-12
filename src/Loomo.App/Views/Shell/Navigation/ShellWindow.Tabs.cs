@@ -158,12 +158,10 @@ public partial class ShellWindow {
         ExternalFileChanges.UpdateExternalChangeBar();   // 外で書き換わった未保存のタブなら、上端のバーを出す（§24.57）
         Viewers.NotifyActiveFileChanged(tab.PeekFilePath);   // 出ているViewerへ（§44.2）
         var filePath = tab.IsRealized ? tab.Control.FilePath : tab.PeekFilePath;
-        _vm.Debug.Problems.CurrentFilePath = filePath;
-        _vm.TsIde.Problems.CurrentFilePath = filePath;
+        _vm.Problems.CurrentFilePath = filePath;
         // 読み込みを伴わないタブ活性化ぶんの再送（読み込みを伴う経路は LoadEditorFile が受け持つ）。
         // 同じ内容なら Editor 側が no-op にするので、重複して送っても害はない。
         if (tab.IsRealized) {
-            TestGlyphs.SyncEditorTestGlyphs(tab.Control);
             CodeActionBulb.SyncEditorCodeActionBulb(tab.Control);
         }
         _editorLspNotices.ShowForFile(filePath);

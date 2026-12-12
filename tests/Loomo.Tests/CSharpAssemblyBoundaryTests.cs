@@ -1,9 +1,6 @@
 using sk0ya.Loomo.CSharp.Projects;
-using sk0ya.Loomo.CSharp.Testing;
-using sk0ya.Loomo.CSharp.Debug;
 using sk0ya.Loomo.CSharp.LanguageServer;
 using sk0ya.Loomo.CSharp.Editor;
-using sk0ya.Loomo.Core.Debug;
 
 namespace sk0ya.Loomo.Tests;
 
@@ -13,8 +10,6 @@ public sealed class CSharpAssemblyBoundaryTests
     public void CSharp_project_models_live_in_the_dedicated_assembly()
     {
         Assert.Equal("sk0ya.Loomo.CSharp", typeof(ProjectModel).Assembly.GetName().Name);
-        Assert.Equal("sk0ya.Loomo.CSharp", typeof(ITestDiscoveryService).Assembly.GetName().Name);
-        Assert.Equal("sk0ya.Loomo.CSharp", typeof(CSharpTrxResultParser).Assembly.GetName().Name);
 
         var coreTypes = typeof(sk0ya.Loomo.Core.Files.WorkspacePaths).Assembly.GetExportedTypes();
         var legacyProjectNamespace = "sk0ya.Loomo." + "Core.Projects";
@@ -23,14 +18,6 @@ public sealed class CSharpAssemblyBoundaryTests
         Assert.DoesNotContain(coreTypes, type =>
             type.Name is "ISolutionModelService" or "IProjectEvaluator" or "ProjectEvaluation"
                 or "ITestDiscoveryService" or "DiscoveredTest");
-    }
-
-    [Fact]
-    public void CSharp_debug_language_rules_live_in_the_dedicated_assembly()
-    {
-        Assert.Equal("sk0ya.Loomo.CSharp", typeof(CSharpAutosExtractor).Assembly.GetName().Name);
-        Assert.Equal("sk0ya.Loomo.Core", typeof(AutosExtractor).Assembly.GetName().Name);
-        Assert.DoesNotContain(typeof(AutosExtractor).GetNestedTypes(), type => type.Name == "AutosLanguage");
     }
 
     [Fact]

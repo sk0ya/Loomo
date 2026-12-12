@@ -48,7 +48,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _linkedEditing;
     [ObservableProperty] private bool _showInlayHints;
     [ObservableProperty] private bool _showCaretLineBlame;
-    [ObservableProperty] private bool _showDebugInlineValues = true;
     /// <summary>裏で git fetch する（§24.92）。</summary>
     [ObservableProperty] private bool _gitAutoFetch = true;
     /// <summary>取り消しの履歴を残す（§24.96）。</summary>
@@ -87,7 +86,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         ApplyEditorConfigOnSave = form.ApplyEditorConfigOnSave;
         AutoClosePairs = form.AutoClosePairs; ShowInlayHints = form.ShowInlayHints;
         ShowCaretLineBlame = form.ShowCaretLineBlame;
-        ShowDebugInlineValues = form.ShowDebugInlineValues;
         GitAutoFetch = form.GitAutoFetch;
         PersistUndoHistory = form.PersistUndoHistory;
         LinkedEditing = form.LinkedEditing;
@@ -118,7 +116,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnLinkedEditingChanged(bool value) => Persist();
     partial void OnShowInlayHintsChanged(bool value) => Persist();
     partial void OnShowCaretLineBlameChanged(bool value) => Persist();
-    partial void OnShowDebugInlineValuesChanged(bool value) => Persist();
     partial void OnGitAutoFetchChanged(bool value) => Persist();
     partial void OnPersistUndoHistoryChanged(bool value) => Persist();
     partial void OnTabWidthChanged(int value) => Persist();
@@ -148,7 +145,6 @@ public sealed partial class SettingsViewModel : ObservableObject
             ApplyEditorConfigOnSave = ApplyEditorConfigOnSave,
             AutoClosePairs = AutoClosePairs, ShowInlayHints = ShowInlayHints,
             ShowCaretLineBlame = ShowCaretLineBlame,
-            ShowDebugInlineValues = ShowDebugInlineValues,
             GitAutoFetch = GitAutoFetch,
             PersistUndoHistory = PersistUndoHistory,
             LinkedEditing = LinkedEditing,

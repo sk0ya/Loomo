@@ -45,10 +45,9 @@ public partial class ShellWindow : ISelectionActionsView {
             SelectionActions.AddMarkdownPathRefactorMenuItem(menu, control);
             SelectionActions.AddCopyLocationLinkMenuItem(menu, control);
         });
-        // ④ 版（Git）と実行（デバッグ）
+        // ④ 版（Git）
         SelectionActions.AddMenuGroup(e.Menu, menu => {
             SelectionActions.AddGitMenuItems(menu, control);
-            SelectionActions.AddDebugMenuItems(menu, control);
         });
     }
     private void OnTerminalContextMenuBuilding(object? sender, TerminalContextMenuBuildingEventArgs e) {
@@ -63,5 +62,4 @@ public partial class ShellWindow : ISelectionActionsView {
         => MarkdownTableGridWindow.Insert(this, ThemeManager.IsLightActive);
     void ISelectionActionsView.OpenPathInViewer(string path) => OpenPathInViewer(path);
     void ISelectionActionsView.OpenLinkInDetachedWindow(LinkOpenTarget target) => OpenLinkTargetInDetachedWindow(target);
-    DebugManagerViewModelBase ISelectionActionsView.DebugManagerFor(string? path) => ManagerForPath(path);
 }

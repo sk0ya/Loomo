@@ -55,7 +55,6 @@ public static class CommandCatalog
     private const string CatNavigate = "移動";
     private const string CatCodeNavigate = "定義・参照";
     private const string CatProblems = "問題";
-    private const string CatTest = "テスト";
     private const string CatFormat = "整形・コードスタイル";
     private const string CatRefactor = "リファクタリング";
     private const string CatGenerate = "コード生成";
@@ -77,7 +76,7 @@ public static class CommandCatalog
         new("パレット・検索", "🔍", new[] { CatPalette, CatSearch }),
         new("エディタ", "📝", new[]
         {
-            CatEdit, CatNavigate, CatCodeNavigate, CatProblems, CatTest,
+            CatEdit, CatNavigate, CatCodeNavigate, CatProblems,
             CatFormat, CatRefactor, CatGenerate, CatStructure, CatHistory, CatPackages,
         }),
         new("ターミナル", "🖥", new[] { CatTerminal, CatClaude, CatTask }),
@@ -259,8 +258,6 @@ public static class CommandCatalog
         new CommandDescriptor("editor.selection.shrink", CatEdit, "選択を1段戻す", "Shift+Alt+Left"),
         // ガターの ▶ はマウス専用なので、キーボードからの実行経路をコマンドとして持たせる（§28.10）。
         // 既定キーは与えない——テストを書く人だけが使う操作で、既定の1打鍵を占有する理由が無い。
-        new CommandDescriptor("editor.test.runAtCaret", CatTest, "カーソル行のテストを実行", null),
-        new CommandDescriptor("editor.test.debugAtCaret", CatTest, "カーソル行のテストをデバッグ", null),
         // .http（§24.30）。REST Client の Ctrl+Alt+R は既定に取らない——.http を書く人だけの操作で、
         // 既定の1打鍵を全員から占有する理由が無い（テストの実行と同じ扱い。割り当てはキーボード設定で）。
         new CommandDescriptor("http.sendAtCaret", CatEdit, "HTTP: カーソル位置のリクエストを送る", null),

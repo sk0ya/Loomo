@@ -66,7 +66,7 @@ public partial class ShellWindow {
             ["editor.inspectEncoding"] = EncodingInspection.InspectActiveFileEncoding,
             ["editor.save"] = SaveActiveEditor,
             ["editor.emmet.expand"] = EmmetEditing.ExpandEmmetAbbreviation, ["editor.emmet.wrap"] = EmmetEditing.WrapWithEmmetAbbreviation,
-            ["editor.selection.expand"] = SemanticSelection.ExpandSemanticSelection, ["editor.selection.shrink"] = SemanticSelection.ShrinkSemanticSelection, ["editor.test.debugAtCaret"] = TestGlyphs.DebugTestAtCaret, ["editor.test.runAtCaret"] = TestGlyphs.RunTestAtCaret, ["http.sendAtCaret"] = HttpRequests.SendAtCaret,
+            ["editor.selection.expand"] = SemanticSelection.ExpandSemanticSelection, ["editor.selection.shrink"] = SemanticSelection.ShrinkSemanticSelection, ["http.sendAtCaret"] = HttpRequests.SendAtCaret,
             ["stage.cycle"] = () => CycleInActiveMode(1), ["mode.toggle"] = ToggleDisplayMode,
             ["tab.switchRecent"] = () => TabSwitcher.Cycle(+1), ["tab.switchRecentBack"] = () => TabSwitcher.Cycle(-1),
             ["tab.moveLeft"] = () => MoveFocusedTab(-1), ["tab.moveRight"] = () => MoveFocusedTab(+1),
@@ -207,14 +207,5 @@ public partial class ShellWindow {
         }
     }
 
-    private ProblemsViewModel CurrentProblems()
-    {
-        var path = _activeEditorTab is { } tab
-            ? (tab.IsRealized ? tab.Control.FilePath : tab.PeekFilePath)
-            : null;
-        var extension = (Path.GetExtension(path) ?? "").ToLowerInvariant();
-        return extension is ".ts" or ".tsx" or ".js" or ".jsx"
-            ? _vm.TsIde.Problems
-            : _vm.Debug.Problems;
-    }
+    private ProblemsViewModel CurrentProblems() => _vm.Problems;
 }

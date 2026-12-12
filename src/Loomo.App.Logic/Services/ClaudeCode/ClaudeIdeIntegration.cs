@@ -181,7 +181,7 @@ internal sealed class ClaudeIdeIntegration : IDisposable
 
         public Task<IReadOnlyList<ClaudeIdeFileDiagnostics>> GetDiagnosticsAsync(string? filePath)
             => OnUi<IReadOnlyList<ClaudeIdeFileDiagnostics>>(() =>
-                owner._vm.Debug.Problems.AllProblems()
+                owner._vm.Problems.AllProblems()
                     .Where(item => filePath is null || FilePathRelations.AreEqual(item.FilePath, filePath))
                     .GroupBy(item => item.FilePath, StringComparer.OrdinalIgnoreCase)
                     .Select(group => new ClaudeIdeFileDiagnostics(group.Key, group

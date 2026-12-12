@@ -13,8 +13,6 @@ public partial class ShellWindow {
         set => _stageMode.ActiveWingTab = value;
     }
     private bool InActiveWingTab(PaneKind kind) => _stageMode.IsInActiveWingTab(kind);
-    private bool _idePaneApplicable { get => _stageMode.IdePaneApplicable; set => _stageMode.IdePaneApplicable = value; }
-    private bool _tsIdePaneApplicable { get => _stageMode.TsIdePaneApplicable; set => _stageMode.TsIdePaneApplicable = value; }
     private const double DefaultWingWidth = 250;
     // アイコンボタン（40px）＋左右の最小余白だけを確保する幅。
     private const double CollapsedWingWidth = 48;
@@ -88,12 +86,6 @@ public partial class ShellWindow {
         }
         UpdateWingTabs();       // レイアウトモードの袖組み直しは ContextIdle 送りなので、印だけ先に合わせる
         RebuildSessionsView();
-    }
-    private void ApplyIdePaneApplicability(IReadOnlyList<string> folders) {
-        _idePaneApplicable = ViewModels.DebugTargetResolver.HasCSharpProject(folders);
-        _tsIdePaneApplicable = ViewModels.TsDebugTargetResolver.HasTypeScriptProject(folders);
-        UpdateDebugButtonVisibility();   // タイトルバーのデバッグメニューも同じ判定で出し入れする
-        RefreshOpenPaneMenu();   // 行の集合が変わるので、開いていれば作り直す
     }
     private void ToggleSessionEnabled(PaneKind kind) {
         if (_stageMode.ToggleEnabledSession(

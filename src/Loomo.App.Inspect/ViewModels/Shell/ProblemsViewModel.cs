@@ -122,11 +122,10 @@ public sealed partial class ProblemFileGroup : ObservableObject
     [ObservableProperty] private bool _isExpanded = true;
 }
 
-/// <summary>IDE（デバッグ）ペインの「問題」タブ。ビルド系コマンド（<c>dotnet build</c> / <c>dotnet test</c>）の
-/// 出力からエラー/警告を抽出し、ファイル別ツリー（<see cref="Groups"/>）で表示する（エディタの LSP 診断は
-/// 波線で見えるので扱わない——ここはワークスペース全体の「本物の」ビルド結果）。デバッグセッションには
-/// 依存しない（全セッション共有のサブ VM）。流し込みは各ビルド実行箇所が
-/// <see cref="IDebugSession.ReportBuildOutput"/> 経由で行う。</summary>
+/// <summary>部屋の問題の集計。ビルド出力・タスク・LSP・コンパイラ・StyleCop の診断を 1 つに束ね、ファイル別
+/// （<see cref="Groups"/>）にも持つ。一覧の画面は 2026-12-12 に IDE ペインごと外した。読むのはエディタの印・
+/// ツリーの問題数・次の問題へ（F8）・抜粋タブ・Claude Code の getDiagnostics。ビルド出力の流し込みは
+/// 実行箇所が <see cref="SetFromBuildOutput"/> で行う。</summary>
 public sealed partial class ProblemsViewModel : ObservableObject
 {
     /// <summary>MSBuild の診断行：<c>path(line,col): error|warning CODE: message [proj.csproj]</c>。

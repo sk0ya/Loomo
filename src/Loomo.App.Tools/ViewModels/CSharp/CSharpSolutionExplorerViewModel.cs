@@ -13,8 +13,6 @@ public enum CSharpSolutionAction
     Build,
     Test,
     Run,
-    Debug,
-    DebugTests,
     FixAllProject,
     FixAllSolution,
     CleanupProject,
@@ -136,8 +134,8 @@ public sealed partial class CSharpSolutionExplorerViewModel : ObservableObject, 
         for (; node is not null; node = node.Parent)
             if (node.Kind is CSharpSolutionNodeKind.Solution or CSharpSolutionNodeKind.Project) break;
         if (node is null || string.IsNullOrWhiteSpace(node.FullPath)) return;
-        if (action is CSharpSolutionAction.Test or CSharpSolutionAction.DebugTests && !node.CanRunTests) return;
-        if (action is CSharpSolutionAction.Run or CSharpSolutionAction.Debug
+        if (action is CSharpSolutionAction.Test && !node.CanRunTests) return;
+        if (action is CSharpSolutionAction.Run
             && node.Kind != CSharpSolutionNodeKind.Project) return;
         if (action == CSharpSolutionAction.FixAllProject &&
             node.Kind != CSharpSolutionNodeKind.Project) return;

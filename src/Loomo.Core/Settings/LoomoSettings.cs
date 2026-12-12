@@ -359,8 +359,6 @@ public sealed class EditorSettings
     /// 同じなら <c>u</c> で閉じる前へ戻れる。履歴は %APPDATA%/Loomo/undo/ に書く（本文の写しを含む）。既定 ON。</summary>
     public bool PersistUndoHistory { get; set; } = true;
 
-    /// <summary>デバッグで止まっている間、関数内の行末に変数の値を薄く表示する（VS Code の Inline Values）。既定 ON。</summary>
-    public bool ShowDebugInlineValues { get; set; } = true;
 
     /// <summary>インデント幅（Vim <c>tabstop</c>/<c>shiftwidth</c>）。既定 2（ライブラリ既定と同じ）。</summary>
     public int TabWidth { get; set; } = 2;

@@ -55,7 +55,7 @@ internal sealed partial class CSharpDiagnosticsFeature
 
     private CSharpDiagnosticPresentationController DiagnosticPresentation
         => _diagnosticPresentation ??= new CSharpDiagnosticPresentationController(
-            _diagnosticSessions, _vm.Debug.Problems, _vm.TsIde.Problems,
+            _diagnosticSessions, _vm.Problems,
             control => DiagnosticAnalysis.Cancel(control));
     private CSharpEditorQuickFixCoordinator? _quickFixCoordinator;
 

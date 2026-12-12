@@ -191,21 +191,6 @@ public sealed class MsBuildToolchainTests : IDisposable
         Assert.Null(MsBuildToolchain.SolutionDirPropertyFor(Write("Any.sln", "")));
     }
 
-    [Theory]
-    [InlineData("<TargetFramework>net48</TargetFramework>", true)]
-    [InlineData("<TargetFrameworks>net472;net48</TargetFrameworks>", true)]
-    [InlineData("<TargetFrameworks>net48;net8.0</TargetFrameworks>", false)]
-    [InlineData("<TargetFramework>netstandard2.0</TargetFramework>", false)]
-    [InlineData("<TargetFramework>net10.0-windows</TargetFramework>", false)]
-    [InlineData("", false)]
-    public void Sdk_projects_targeting_only_net_framework_count_as_framework(string frameworks, bool expected)
-    {
-        var project = Write($"F{Guid.NewGuid():N}.csproj",
-            $"""<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>{frameworks}</PropertyGroup></Project>""");
-
-        Assert.Equal(expected, MsBuildToolchain.ContainsOnlyNetFrameworkProjects(project));
-    }
-
     [Fact]
     public void Msbuild_without_property_query_support_is_not_used()
     {

@@ -190,7 +190,7 @@ public sealed class CSharpSolutionExplorerViewTests
                     AutomationProperties.GetAutomationId(item) == "CSharpSolutionAction.Test");
                 Assert.Contains(actions, item =>
                     AutomationProperties.GetAutomationId(item) == "CSharpSolutionAction.Run");
-                Assert.Contains(actions, item =>
+                Assert.DoesNotContain(actions, item =>
                     AutomationProperties.GetAutomationId(item) == "CSharpSolutionAction.Debug");
 
                 CSharpSolutionActionEventArgs? requested = null;

@@ -24,10 +24,7 @@ internal sealed class DetachedBrowserLifecycleController(
             // 生成中に器から外れた古い実体の失敗は、作り直し側が処理する。
             if (!IsLive(host, view))
                 return;
-            if (WebViewEnvironment.TryRecover())
-                Rebuild(host, item, address);
-            else
-                WebViewEnvironment.ReportUnavailable("ブラウザ");
+            WebViewEnvironment.ReportUnavailable("ブラウザ");
             return;
         }
 
@@ -37,7 +34,6 @@ internal sealed class DetachedBrowserLifecycleController(
             return;
         }
 
-        WebViewEnvironment.NoteCreated();
         if (view.TryCore() is not { } core)
             return;
         BrowserWebViewDefaults.Configure(core);

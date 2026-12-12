@@ -241,28 +241,9 @@ public partial class ShellWindow {
                 list.Add(new("エディタ", descriptor.Title, () => ExecuteCSharpEditorCommand(id), Sc(id), id));
             }
         }
-        // ガターの ▶ はマウス専用なので、キーボードからの実行経路はここが受け持つ（§24）。
-        // 対象が無いときは項目自体を出さない——押せるのに何も起きない項目を作らないため。
-        if (TestGlyphs.ActiveEditorTestAtCaret() is { } caretTest)
-            list.Add(new("エディタ", $"カーソル行のテストを実行: {caretTest.Test.DisplayName}",
-                TestGlyphs.RunTestAtCaret, Sc("editor.test.runAtCaret"), "editor.test.runAtCaret"));
-        if (TestGlyphs.ActiveEditorTestAtCaret() is { } caretDebugTest)
-            list.Add(new("エディタ", $"カーソル行のテストをデバッグ: {caretDebugTest.Test.DisplayName}",
-                TestGlyphs.DebugTestAtCaret, Sc("editor.test.debugAtCaret"), "editor.test.debugAtCaret"));
         if (HttpRequests.CanSendFromActiveTab)
             list.Add(new("エディタ", "HTTP: カーソル位置のリクエストを送る",
                 HttpRequests.SendAtCaret, Sc("http.sendAtCaret"), "http.sendAtCaret"));
-        // 失敗の再実行もテストビューのボタンだけにしない。失敗が残っているランナーの分だけ出す。
-        foreach (var (label, command) in new (string, ICommand)[]
-                 {
-                     (".NET", _vm.Debug.Tests.RerunFailedCommand),
-                     ("TypeScript", _vm.TsIde.Tests.RerunFailedCommand),
-                     ("pytest", _vm.Debug.PyTests.RerunFailedCommand),
-                 })
-        {
-            if (command.CanExecute(null))
-                list.Add(new("テスト", $"失敗したテストを再実行（{label}）", () => command.Execute(null)));
-        }
         // 固まったときの逃げ道。ヘッダーの ↻ と同じ実装（ペインが舞台に無い・袖にいても引ける口として）。
         if (_editorSupport.Source is not null)
             list.Add(new("プレビュー", "EditorSupport の表示を作り直す（固まった・描かれないとき）", SupportPane.RebuildEditorSupport));

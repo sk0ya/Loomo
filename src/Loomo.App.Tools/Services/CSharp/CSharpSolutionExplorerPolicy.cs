@@ -24,10 +24,7 @@ internal static class CSharpSolutionExplorerPolicy
             new(CSharpSolutionAction.Build, "ビルド"),
         };
         if (canRunTests)
-        {
             primary.Add(new(CSharpSolutionAction.Test, "テスト"));
-            primary.Add(new(CSharpSolutionAction.DebugTests, "テストをデバッグ"));
-        }
 
         var fix = kind == CSharpSolutionNodeKind.Project
             ? new CSharpSolutionMenuAction(CSharpSolutionAction.FixAllProject, "Fix All（プロジェクト）")
@@ -40,7 +37,6 @@ internal static class CSharpSolutionExplorerPolicy
             groups.Add(new CSharpSolutionMenuAction[]
             {
                 new(CSharpSolutionAction.Run, "実行"),
-                new(CSharpSolutionAction.Debug, "デバッグ"),
             });
         return groups;
     }

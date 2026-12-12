@@ -31,7 +31,6 @@ public sealed record SettingsFormState
     public bool LinkedEditing { get; init; }
     public bool ShowInlayHints { get; init; }
     public bool ShowCaretLineBlame { get; init; }
-    public bool ShowDebugInlineValues { get; init; }
     public bool GitAutoFetch { get; init; }
     public bool PersistUndoHistory { get; init; }
 
@@ -78,7 +77,6 @@ public sealed class SettingsPersistenceHandler
         LinkedEditing = _settings.Editor.LinkedEditing,
         ShowInlayHints = _settings.Editor.ShowInlayHints,
         ShowCaretLineBlame = _settings.Editor.ShowCaretLineBlame,
-        ShowDebugInlineValues = _settings.Editor.ShowDebugInlineValues,
         GitAutoFetch = _settings.GitAutoFetch,
         PersistUndoHistory = _settings.Editor.PersistUndoHistory,
         InlineSuggest = _settings.Editor.InlineSuggest,
@@ -111,7 +109,6 @@ public sealed class SettingsPersistenceHandler
         _settings.Editor.LinkedEditing = form.LinkedEditing;
         _settings.Editor.ShowInlayHints = form.ShowInlayHints;
         _settings.Editor.ShowCaretLineBlame = form.ShowCaretLineBlame;
-        _settings.Editor.ShowDebugInlineValues = form.ShowDebugInlineValues;
         _settings.GitAutoFetch = form.GitAutoFetch;
         _settings.Editor.PersistUndoHistory = form.PersistUndoHistory;
         _settings.Editor.InlineSuggest = form.InlineSuggest;

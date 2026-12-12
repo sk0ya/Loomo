@@ -227,30 +227,6 @@ internal sealed class LoomoMcpFeature(
         return new LoomoRoomResult(true, sb.ToString().TrimEnd());
     }
 
-    /// <summary>デバッガが止まっている場所と、選ばれたフレームの変数（`debug_state`）。UI スレッドで読む。値は短く切る。</summary>
-    private LoomoRoomResult DescribeDebugState()
-    {
-        const int MaxFrames = 10, MaxVariables = 30, MaxValue = 200;
-        var inspection = vm.Debug.Inspection;
-        if (inspection is null || !inspection.IsStopped)
-            return new LoomoRoomResult(true, "The debugger is not paused at a location (no stopped session).");
-        var sb = new StringBuilder("Paused.");
-        sb.AppendLine();
-        sb.AppendLine("Call stack (top):");
-        foreach (var frame in inspection.CallStack.Take(MaxFrames))
-            sb.AppendLine($"- {frame.Name}  {frame.Location}".TrimEnd());
-        if (inspection.Variables.Count > 0)
-        {
-            sb.AppendLine("Variables of the selected frame:");
-            foreach (var variable in inspection.Variables.Take(MaxVariables))
-            {
-                var value = variable.Value ?? "";
-                sb.AppendLine($"- {variable.Name} = {(value.Length > MaxValue ? value[..MaxValue] + "…" : value)}");
-            }
-        }
-        return new LoomoRoomResult(true, sb.ToString().TrimEnd());
-    }
-
     /// <summary>ブラウザペインの前に出ているページのエラーと警告（`browser_errors`・UI スレッドで読む）。読むのは<b>ローカルのページだけ</b>
     /// （localhost・Loomo のファイル・ワークスペースのフォルダーの中のファイル）。ほかのサイトは、サインインしていることがあるので読まない。</summary>
     private LoomoRoomResult DescribeBrowserErrors()
@@ -460,7 +436,6 @@ internal sealed class LoomoMcpFeature(
         public Task<JsonObject?> HookAsync(LoomoCaller caller, JsonObject hookEvent) => feature.HookAsync(caller, hookEvent);
         public Task<LoomoRoomResult> ShowViewerAsync(string id) => OnUi(() => feature.ShowViewerAsync(id));
         public Task<LoomoRoomResult> WhatHumanSeesAsync() => Dispatcher.InvokeAsync(feature.DescribeHumanView).Task;
-        public Task<LoomoRoomResult> DebugStateAsync() => Dispatcher.InvokeAsync(feature.DescribeDebugState).Task;
         public Task<LoomoRoomResult> BrowserErrorsAsync() => Dispatcher.InvokeAsync(feature.DescribeBrowserErrors).Task;
 
         public Task<LoomoRoomResult> ShowDiffAsync(LoomoCaller? caller, LoomoDiffRequest request)

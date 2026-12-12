@@ -39,11 +39,6 @@ public sealed class ExplorerLayoutTests
         var git = sidebar.IndexOf("<views:GitPanelView", StringComparison.Ordinal);
         Assert.True(tree >= 0 && git > tree);
         Assert.DoesNotContain("CSharpSolutionExplorerView", sidebar[tree..git]);
-
-        // IDE ペイン（実行タブ）にはもう置かない。
-        var debug = Read("src", "Loomo.App", "Views", "Debugging", "DebugView.xaml");
-        Assert.DoesNotContain("CSharpSolutionExplorerView", debug);
-        Assert.DoesNotContain("SolutionSectionRow", debug);
     }
 
     /// <summary>ActivityBar は上段・中段の2本。どちらも同じ項目テンプレートを使い、

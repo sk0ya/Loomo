@@ -118,13 +118,8 @@ public sealed class CSharpSolutionTreeTests
         Assert.Equal(CSharpSolutionAction.Test, requested!.Action);
         Assert.Equal("C:\\work\\Tests.csproj", requested.Node.FullPath);
 
-        vm.RequestAction(projectNode, CSharpSolutionAction.DebugTests);
-        Assert.Equal(CSharpSolutionAction.DebugTests, requested.Action);
-
         vm.RequestAction(projectNode, CSharpSolutionAction.Run);
         Assert.Equal(CSharpSolutionAction.Run, requested.Action);
-        vm.RequestAction(projectNode, CSharpSolutionAction.Debug);
-        Assert.Equal(CSharpSolutionAction.Debug, requested.Action);
 
         vm.RequestAction(projectNode, CSharpSolutionAction.FixAllProject);
         Assert.Equal(CSharpSolutionAction.FixAllProject, requested.Action);

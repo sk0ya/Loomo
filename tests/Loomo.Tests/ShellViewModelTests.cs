@@ -115,18 +115,6 @@ public class ShellViewModelTests
         var searchVm = new SearchPanelViewModel(workspace,
             new SearchPanelQuery(searchService, searchMapper), searchMapper);
 
-        var debugVm = new DebugViewModel(
-            new sk0ya.Loomo.Services.Debug.NetcoredbgDebugSessionFactory(), workspace, new FakeTerminalService(),
-            new sk0ya.Loomo.CSharp.Testing.TestDiscoveryService(),
-            new sk0ya.Loomo.Core.Debug.DebugLaunchProfileStore(
-                Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}-loomo-launch-profiles.json")));
-
-        var tsIdeVm = new TsDebugViewModel(
-            new sk0ya.Loomo.Services.Debug.Js.JsDebugSessionFactory(), workspace, new FakeTerminalService(),
-            new FakeBrowserService(),
-            new sk0ya.Loomo.Core.Debug.DebugLaunchProfileStore(
-                Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}-loomo-ts-launch-profiles.json")));
-
         var filesVm = new FilesPaneViewModel(
             workspace, new FolderTreeCommandHandler(workspace, new FileOperationHistory()), folderTree, new FakeFilePlacesProvider());
 
@@ -138,7 +126,7 @@ public class ShellViewModelTests
             appearanceVm, lspVm, lspPromptVm, formatterVm, new Lazy<KeybindingsViewModel>(() => keyboardVm), gitPanelVm, gitSessionVm, diffSessionVm,
             new BrowserViewModel(new BrowserLibraryStore(
                 Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}-loomo-browser.json"))),
-            searchVm, debugVm, tsIdeVm,
+            searchVm, new ProblemsViewModel(workspace),
             new TrailViewModel(new TrailStore(
                 Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}-loomo-trail.db"))),
             csharpSolutionExplorer: solutionExplorer, activityBar: activityBar);

@@ -34,29 +34,8 @@ internal sealed class PaneActivityTracker
         public DateTimeOffset LastCommandDoneAt;
     }
 
-    private sealed class IdeState
-    {
-        public bool TaskWasRunning;
-        public PaneActivityKind UnseenCompletion;
-    }
-
     private readonly Dictionary<Guid, TerminalState> _terminals = new();
-    private readonly Dictionary<PaneKind, IdeState> _ides = new();
     private long _agentClock;
-
-    public void TrackIdeTask(PaneKind kind, bool isRunning)
-        => _ides[kind] = new IdeState { TaskWasRunning = isRunning };
-
-    public void IdeTaskChanged(
-        PaneKind kind, bool isRunning, bool paneWatched, string status)
-    {
-        if (!_ides.TryGetValue(kind, out var state))
-            return;
-        var next = PaneActivityPresentation.IdeTaskChanged(
-            state.TaskWasRunning, isRunning, paneWatched, status, state.UnseenCompletion);
-        state.TaskWasRunning = next.TaskWasRunning;
-        state.UnseenCompletion = next.UnseenCompletion;
-    }
 
     public bool TerminalCommandChanged(
         Guid tabId, bool commandExecuted, bool commandDone, int? exitCode, bool paneWatched)
@@ -330,10 +309,7 @@ internal sealed class PaneActivityTracker
             }
             return true;
         }
-        if (!_ides.TryGetValue(kind, out var ideState))
-            return false;
-        ideState.UnseenCompletion = PaneActivityKind.None;
-        return true;
+        return false;
     }
 
     public PaneActivityKind AggregateTerminal(out int exitCode) => AggregateTerminal(out exitCode, out _);
@@ -343,10 +319,4 @@ internal sealed class PaneActivityTracker
             _terminals.Values.Select(state =>
                 (state.Running, state.UnseenExitCode, state.Agent, state.AgentUnseenTurn, state.AgentApproval,
                     state.Progress, state.UnseenBell)), out exitCode, out progress);
-
-    public PaneActivityKind AggregateIde(
-        PaneKind kind, bool taskRunning, bool sessionBusy, bool sessionStopped)
-        => PaneActivityPresentation.AggregateIde(
-            taskRunning, sessionBusy, sessionStopped,
-            _ides.TryGetValue(kind, out var state) ? state.UnseenCompletion : PaneActivityKind.None);
 }

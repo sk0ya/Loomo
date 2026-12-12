@@ -24,8 +24,7 @@ internal sealed partial class CodeActionBulbFeature
     /// 左右に踊らないため）。ということは、クイックフィックスの出どころが無いファイル——<c>.md</c>・
     /// <c>.txt</c>・画像——で有効にすると、何も出ない 14px を一生空けておくことになる。<c>.cs</c> は
     /// 言語サーバーが無くても部屋が <c>HostCodeActionProvider</c> で答えるので常に対象、それ以外は
-    /// 対応表に言語サーバーがあるかで決める（テスト列の <see cref="Services.EditorTestGlyphColumns"/> と
-    /// 同じ「ちらつかせない」考え方）。</para>
+    /// 対応表に言語サーバーがあるかで決める（「ちらつかせない」考え方）。</para>
     /// <para><b>評価の契機は 2 つ。</b>ファイルを読み込んだとき（<see cref="LoadEditorFile"/>＝Loomo 側の
     /// 唯一の漏斗）と、タブを活性化したとき（<see cref="OnActiveEditorFileChanged"/>）。同じ値なら
     /// Editor 側が no-op にするので、送りすぎる分には害がない。</para></summary>

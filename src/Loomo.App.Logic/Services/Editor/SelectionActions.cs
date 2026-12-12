@@ -279,23 +279,6 @@ internal sealed partial class SelectionActions
         EnsurePaneVisibleOrSwapTopLeft(PaneKind.Git);
         FocusPane(PaneKind.Git);
     }
-    /// <summary>デバッグ操作は「デバッグ」サブメニュー1つに畳む（停止中は4項目まで増えるため）。
-    /// <b>デバッガの管轄拡張子のファイルにだけ</b>出す——以前は拡張子を問わず出していたので、
-    /// .md や .json を右クリックしても「ブレークポイントの条件を編集…」が並んでいた。</summary>
-    public void AddDebugMenuItems(ContextMenu menu, VimEditorControl? control) {
-        if (control?.FilePath is not { Length: > 0 } path || !DebugSourcePolicy.IsDebuggableSource(path)) return;
-        var manager = view.DebugManagerFor(path);
-        var line0 = control.Caret.Line;
-        menu.Items.Add(SelectionActionMenuBuilder.BuildDebugMenuItem(
-            manager, path, line0, () => EditBreakpointCondition(path, line0)));
-    }
-    private void EditBreakpointCondition(string path, int line0) {
-        var bps = view.DebugManagerFor(path).Breakpoints;
-        var current = bps.FindBreakpoint(path, line0)?.Condition ?? "";
-        var input = Dialogs.Prompt(window.Window, "ブレークポイントの条件", "条件式（真のとき停止。例: i > 5）。空にすると条件を解除します。", current, allowEmpty: true);
-        if (input is null) return;  // キャンセル
-        bps.EnsureBreakpoint(path, line0).Condition = input.Trim();
-    }
     public void AddTerminalSelectionMenuItems(object? sender, TerminalContextMenuBuildingEventArgs e)
         => AddMenuGroup(e.Menu, menu => SelectionActionMenuBuilder.AddSelectionMenuItems(
             menu, e.SelectedText, e.HasSelection,

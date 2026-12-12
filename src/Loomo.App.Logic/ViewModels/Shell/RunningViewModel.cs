@@ -56,8 +56,6 @@ public sealed partial class RunningItemViewModel : ObservableObject
         {
             RunningEntryKind.Terminal => "▶",
             RunningEntryKind.Claude => "✳",
-            RunningEntryKind.Debug => "🐞",
-            RunningEntryKind.IdeTask => "⚙",
             _ => "◇",
         };
     }

@@ -107,63 +107,6 @@ internal static class SelectionActionMenuBuilder
         return item;
     }
 
-    public static MenuItem BuildDebugMenuItem(
-        DebugManagerViewModelBase manager, string path, int line0, Action editBreakpointCondition)
-    {
-        var root = new MenuItem { Header = "デバッグ" };
-        var editCondition = new MenuItem { Header = "ブレークポイントの条件を編集…" };
-        editCondition.Click += (_, _) => editBreakpointCondition();
-        root.Items.Add(editCondition);
-
-        if (!manager.IsStopped)
-            return root;
-
-        var runTo = new MenuItem { Header = "カーソル行まで実行" };
-        runTo.Click += (_, _) => _ = manager switch
-        {
-            TsDebugViewModel ts => ts.Launch.RunToCursorAsync(path, line0),
-            DebugViewModel dotnet => dotnet.Launch.RunToCursorAsync(path, line0),
-            _ => Task.CompletedTask,
-        };
-        root.Items.Add(runTo);
-
-        if (manager is not DebugViewModel debug)
-            return root;
-
-        if (debug.Launch.SupportsSetNextStatement)
-        {
-            var setNext = new MenuItem { Header = "次のステートメントに設定（この行へ）" };
-            setNext.Click += (_, _) => _ = debug.Launch.SetNextStatementAsync(path, line0);
-            root.Items.Add(setNext);
-        }
-        if (debug.Launch.SupportsStepInTargets)
-            root.Items.Add(BuildStepInTargetsMenu(debug.Launch));
-        return root;
-    }
-
-    private static MenuItem BuildStepInTargetsMenu(DebugLaunchViewModel debug)
-    {
-        var parent = new MenuItem { Header = "特定の関数にステップ イン" };
-        parent.Items.Add(new MenuItem { Header = "(読み込み中…)", IsEnabled = false });
-        parent.SubmenuOpened += async (_, _) =>
-        {
-            var targets = await debug.GetStepInTargetsAsync();
-            parent.Items.Clear();
-            if (targets.Count == 0)
-            {
-                parent.Items.Add(new MenuItem { Header = "(候補がありません)", IsEnabled = false });
-                return;
-            }
-            foreach (var target in targets)
-            {
-                var item = new MenuItem { Header = target.Label };
-                item.Click += (_, _) => _ = debug.StepIntoTargetAsync(target);
-                parent.Items.Add(item);
-            }
-        };
-        return parent;
-    }
-
     public static void AddMenuGroup(ContextMenu menu, Action<ContextMenu> build)
     {
         var before = menu.Items.Count;

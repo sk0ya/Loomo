@@ -62,6 +62,18 @@ public static class CSharpBuildService
         => terminal.RunCommandInVisibleTerminalAsync(
             BuildCommand(projectOrSolution, configuration, targetFramework), cancellationToken);
 
+    /// <summary>テストは <c>dotnet test</c> をそのまま表示ターミナルで回す（結果を読むのは人か Claude Code）。</summary>
+    public static string TestCommand(string projectOrSolution, string configuration = "Debug",
+        string? targetFramework = null)
+        => "dotnet test " + PowerShellQuote(projectOrSolution) + " -c " + PowerShellQuote(configuration) +
+           (string.IsNullOrWhiteSpace(targetFramework) ? "" : " -f " + PowerShellQuote(targetFramework)) + " --nologo";
+
+    public static Task<CommandResult> RunTestsAsync(ITerminalService terminal, string projectOrSolution,
+        string configuration = "Debug", CancellationToken cancellationToken = default,
+        string? targetFramework = null)
+        => terminal.RunCommandInVisibleTerminalAsync(
+            TestCommand(projectOrSolution, configuration, targetFramework), cancellationToken);
+
     internal static string PowerShellQuote(string value)
         => "'" + (value ?? "").Replace("'", "''", StringComparison.Ordinal) + "'";
 }

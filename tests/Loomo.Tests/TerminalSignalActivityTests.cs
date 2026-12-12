@@ -60,7 +60,7 @@ public sealed class TerminalSignalActivityTests
         Assert.True(sut.TerminalBellRang(A, paneWatched: false));
         Assert.False(sut.TerminalBellRang(A, paneWatched: false));
         Assert.Equal(PaneActivityKind.Bell, sut.AggregateTerminal(out _));
-        Assert.Equal("🔔 呼び出し", PaneActivityPresentation.BadgeText(PaneActivityKind.Bell, true, false, false, 0, ""));
+        Assert.Equal("🔔 呼び出し", PaneActivityPresentation.BadgeText(PaneActivityKind.Bell, true, 0));
 
         sut.MarkSeen(PaneKind.Terminal);
         Assert.Equal(PaneActivityKind.None, sut.AggregateTerminal(out _));

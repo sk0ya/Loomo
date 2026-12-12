@@ -6,7 +6,6 @@ public enum DotNetProjectAction
     Build,
     Test,
     Run,
-    Debug,
 }
 
 /// <summary>フォルダーツリーからの .NET プロジェクト操作の依頼（ShellWindow が受けてソリューション

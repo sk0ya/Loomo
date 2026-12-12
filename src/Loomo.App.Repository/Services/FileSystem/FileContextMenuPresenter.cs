@@ -303,7 +303,6 @@ internal static class FileContextMenuPresenter
             AddAction("テスト", DotNetProjectAction.Test);
         root.Items.Add(new Separator());
         AddAction("実行", DotNetProjectAction.Run);
-        AddAction("デバッグ", DotNetProjectAction.Debug);
         root.Items.Add(new Separator());
         Add("プロジェクトファイルを開く", () => vm.NotifyActivated(project.FullPath));
         return root;

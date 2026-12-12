@@ -7,7 +7,7 @@ public sealed class StageModeCoordinator
     public static readonly PaneKind[] StageOrder =
     [
         PaneKind.Editor, PaneKind.Terminal, PaneKind.Browser, PaneKind.EditorSupport, PaneKind.Git,
-        PaneKind.Diff, PaneKind.Debug, PaneKind.TsIde, PaneKind.Search, PaneKind.Files,
+        PaneKind.Diff, PaneKind.Search, PaneKind.Files,
         PaneKind.Harness, PaneKind.TerminalSupport, PaneKind.BrowserSupport, PaneKind.Viewer,
     ];
 
@@ -16,11 +16,9 @@ public sealed class StageModeCoordinator
         PaneKind.Editor, PaneKind.Terminal, PaneKind.Browser, PaneKind.EditorSupport, PaneKind.Git, PaneKind.Diff,
     ];
 
-    public bool IdePaneApplicable { get; set; } = true;
-    public bool TsIdePaneApplicable { get; set; } = true;
     public HashSet<PaneKind> EnabledSessions { get; } = new();
 
-    /// <summary>ワークスペース復元時の有効セッションを、現在のペイン構成と適用性へ合わせる。</summary>
+    /// <summary>ワークスペース復元時の有効セッションを、現在のペイン構成へ合わせる。</summary>
     public void LoadEnabledSessions(
         IEnumerable<PaneKind>? enabled,
         IEnumerable<PaneKind> availablePanes,
@@ -35,10 +33,6 @@ public sealed class StageModeCoordinator
         if (EnabledSessions.Count == 0)
             foreach (var kind in defaults)
                 EnabledSessions.Add(kind);
-        if (!IdePaneApplicable)
-            EnabledSessions.Remove(PaneKind.Debug);
-        if (!TsIdePaneApplicable)
-            EnabledSessions.Remove(PaneKind.TsIde);
     }
 
     /// <summary>メイングループのペイン。ここに無い面はすべてサブ。所属は<b>固定</b>で、ユーザー設定でも

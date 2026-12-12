@@ -4,7 +4,6 @@ using sk0ya.Loomo.App.ViewModels;
 using sk0ya.Loomo.App.Views;
 using sk0ya.Loomo.CSharp.Configuration;
 using sk0ya.Loomo.CSharp.Projects;
-using sk0ya.Loomo.CSharp.Testing;
 using sk0ya.Loomo.Core.Abstractions;
 using sk0ya.Loomo.Services;
 using sk0ya.Loomo.Services.Search;
@@ -49,13 +48,6 @@ internal static class LoomoServiceCollectionExtensions
         services.AddSingleton<StyleCopDiagnosticService>();
         services.AddSingleton<StyleCopCodeFixService>();
         services.AddSingleton<CSharpSolutionExplorerViewModel>();
-        services.AddSingleton<sk0ya.Loomo.Services.Debug.IDebugSessionFactory,
-            sk0ya.Loomo.Services.Debug.NetcoredbgDebugSessionFactory>();
-        // TS IDE ペイン用の js-debug 工場。IDebugSessionFactory の既定登録（netcoredbg）は dotnet 用 IDE ペインの
-        // ものなので、こちらは具象型で登録して TsDebugViewModel だけが使う。
-        services.AddSingleton<sk0ya.Loomo.Services.Debug.Js.JsDebugSessionFactory>();
-        services.AddSingleton<ITestDiscoveryService,
-            sk0ya.Loomo.CSharp.Testing.TestDiscoveryService>();
 
         return services;
     }
@@ -233,16 +225,7 @@ internal static class LoomoServiceCollectionExtensions
         services.AddSingleton<SearchPanelViewModel>();
         services.AddSingleton<ITodoSearchService, TodoSearchQuery>();
         services.AddSingleton<TodoTreeViewModel>();
-        services.AddSingleton<sk0ya.Loomo.Core.Debug.DebugLaunchProfileStore>();
-        services.AddSingleton<DebugViewModel>();
-        // TS IDE のプロファイルは dotnet と別ファイル（tsLaunchProfiles.json）に保存する（レコード形は共用）。
-        services.AddSingleton(sp => new TsDebugViewModel(
-            sp.GetRequiredService<sk0ya.Loomo.Services.Debug.Js.JsDebugSessionFactory>(),
-            sp.GetRequiredService<IWorkspaceService>(),
-            sp.GetRequiredService<ITerminalService>(),
-            sp.GetRequiredService<IBrowserService>(),
-            new sk0ya.Loomo.Core.Debug.DebugLaunchProfileStore(System.IO.Path.Combine(
-                LoomoDataPaths.Roaming, "tsLaunchProfiles.json"))));
+        services.AddSingleton(sp => new ProblemsViewModel(sp.GetRequiredService<IWorkspaceService>()));
         services.AddSingleton<TrailStore>();
         services.AddSingleton<TrailViewModel>();
         services.AddSingleton(_ => new ClaudeUsageSource(new ClaudeUsageClient(), ClaudeUsageSource.DefaultStatePath()));

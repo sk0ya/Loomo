@@ -91,8 +91,7 @@ internal sealed class WorkspaceTasksFeature(
     public void ForgetWorkspace()
     {
         _runner?.StopWatching();
-        vm.Debug.Problems.ClearTaskProblems();
-        vm.TsIde.Problems.ClearTaskProblems();
+        vm.Problems.ClearTaskProblems();
     }
 
     private PaletteCommand PaletteItem(WorkspaceTask task, IReadOnlyList<WorkspaceTask> all)
@@ -217,7 +216,6 @@ internal sealed class WorkspaceTasksFeature(
     private void PublishProblems(WorkspaceTask task, IReadOnlyList<TaskProblem> problems)
     {
         var key = $"{task.WorkspaceFolder}|{task.Label}";
-        vm.Debug.Problems.SetTaskProblems(key, problems);
-        vm.TsIde.Problems.SetTaskProblems(key, problems);
+        vm.Problems.SetTaskProblems(key, problems);
     }
 }

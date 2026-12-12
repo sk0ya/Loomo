@@ -155,7 +155,6 @@ public partial class ShellWindow {
             ApplyMetadataSourceReadOnly(control);
             LocalHistory.Store.RecordOpened(control.FilePath);
             _appearance.ApplyUsingFoldingOnOpen(control);
-            TestGlyphs.SyncEditorTestGlyphs(control);
             CSharpDiagnostics.ScheduleStyleCopAnalysis(control);
             tab.Pending = null;
             // 読み込みの通知（Loaded）も通らないので、外部変更の見張りもここで足す（§24.57）。
@@ -325,8 +324,6 @@ public partial class ShellWindow {
         control.PrevTabRequested += (_, _) => CycleEditorTab(-1);
         control.CloseTabRequested += (_, _) => CloseActiveEditorTab();
         VimCommands.Wire(control);   // :q :ls :grep :cn :terminal :only … の受け口（§ShellWindow.VimCommands）
-        WireEditorForDebug(control);
-        TestGlyphs.WireEditorForTestGlyphs(control);
         _pullRequestComments.WireEditor(control);   // PR のレビューのコメント（§42）
         Locations.WireEditorForLocationHistory(control);
         ClaudeIde.WireEditor(control);
@@ -422,9 +419,7 @@ public partial class ShellWindow {
         UndoHistory.RestoreUndoHistory(control);
         LocalHistory.Store.RecordOpened(control.FilePath);
         _appearance.ApplyUsingFoldingOnOpen(control);
-        TestGlyphs.SyncEditorTestGlyphs(control);   // LoadFile はグリフを捨てるが BufferChanged を出さない
         _pullRequestComments.OnFileLoaded(control);   // PR のコメントの印も同じ
-        _debugEditorController?.OnEditorFileLoaded(control);   // 行末の値も同じ（停止と同時に開いたタブへ出す）
         CodeActionBulb.SyncEditorCodeActionBulb(control);
         CSharpDiagnostics.ScheduleStyleCopAnalysis(control);
         // 同じく BufferChanged が出ないので、この文書を別のエディタに映している側へ知らせる。
@@ -460,7 +455,6 @@ public partial class ShellWindow {
             : "カーソル行の最終更新を隠しました。");
     }
     private void ApplyEditorSettingsToOpenEditorTabs() {
-        ApplyDebugInlineValuesSetting();
         foreach (var tab in _editorTabs) {
             if (!tab.IsRealized) continue;
             _appearance.ApplyEditorOptions(tab.Control);

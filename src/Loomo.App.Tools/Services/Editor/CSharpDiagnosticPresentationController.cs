@@ -6,23 +6,20 @@ using sk0ya.Loomo.App.ViewModels;
 
 namespace sk0ya.Loomo.App.Services;
 
-/// <summary>診断スナップショットをエディタ表示と両デバッグProblems一覧へ同期する。</summary>
+/// <summary>診断スナップショットをエディタ表示と問題の集計へ同期する。</summary>
 internal sealed class CSharpDiagnosticPresentationController
 {
     private readonly IDictionary<VimEditorControl, EditorDiagnosticSession> _sessions;
-    private readonly ProblemsViewModel _dotnetProblems;
-    private readonly ProblemsViewModel _typescriptProblems;
+    private readonly ProblemsViewModel _problems;
     private readonly Action<VimEditorControl> _cancelAnalysis;
 
     public CSharpDiagnosticPresentationController(
         IDictionary<VimEditorControl, EditorDiagnosticSession> sessions,
-        ProblemsViewModel dotnetProblems,
-        ProblemsViewModel typescriptProblems,
+        ProblemsViewModel problems,
         Action<VimEditorControl> cancelAnalysis)
     {
         _sessions = sessions;
-        _dotnetProblems = dotnetProblems;
-        _typescriptProblems = typescriptProblems;
+        _problems = problems;
         _cancelAnalysis = cancelAnalysis;
     }
 
@@ -54,11 +51,10 @@ internal sealed class CSharpDiagnosticPresentationController
             snapshot.Entries, CSharpEditorResultMapper.UnnecessaryUsingRanges(snapshot));
         var diagnostics = entries.Select(entry => entry.Diagnostic).ToArray();
 
-        // エディタの波線と両Problems一覧は同じ版の診断を表示する。
+        // エディタの波線と問題の集計は同じ版の診断を表示する。
         control.ReplaceLspDiagnosticPresentation(diagnostics);
         control.ReplaceDiagnostics([]);
-        _dotnetProblems.SetEditorDiagnostics(path, snapshot.SnapshotId, entries);
-        _typescriptProblems.SetEditorDiagnostics(path, snapshot.SnapshotId, entries);
+        _problems.SetEditorDiagnostics(path, snapshot.SnapshotId, entries);
     }
 
     public void Clear(VimEditorControl control)
@@ -80,8 +76,7 @@ internal sealed class CSharpDiagnosticPresentationController
         }
         if (ownedPath.Length == 0) return;
 
-        _dotnetProblems.ClearEditorDiagnostics(ownedPath);
-        _typescriptProblems.ClearEditorDiagnostics(ownedPath);
+        _problems.ClearEditorDiagnostics(ownedPath);
 
         // 同じファイルを別のエディタで表示中なら、その診断をProblemsへ戻す。
         var sibling = _sessions.FirstOrDefault(pair =>
@@ -96,15 +91,13 @@ internal sealed class CSharpDiagnosticPresentationController
         if (retainedLspDiagnostics.Count == 0)
             return;
         var uri = LspUri.FromPath(ownedPath);
-        _dotnetProblems.SetLspDiagnostics(uri, retainedLspDiagnostics);
-        _typescriptProblems.SetLspDiagnostics(uri, retainedLspDiagnostics);
+        _problems.SetLspDiagnostics(uri, retainedLspDiagnostics);
     }
 
     public void ClearAll()
     {
         foreach (var session in _sessions.Values) session.Clear();
         _sessions.Clear();
-        _dotnetProblems.ClearAllEditorDiagnostics();
-        _typescriptProblems.ClearAllEditorDiagnostics();
+        _problems.ClearAllEditorDiagnostics();
     }
 }

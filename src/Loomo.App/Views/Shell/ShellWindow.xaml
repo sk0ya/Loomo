@@ -160,7 +160,6 @@
         <StreamGeometry x:Key="PaneIcon.Browser">M8,2.5 A5.5,5.5 0 1 0 8,13.5 A5.5,5.5 0 1 0 8,2.5 M2.5,8 H13.5 M8,2.5 C5.8,5.3 5.8,10.7 8,13.5 M8,2.5 C10.2,5.3 10.2,10.7 8,13.5</StreamGeometry>
         <StreamGeometry x:Key="PaneIcon.Git">M4.5,3.8 m-1.7,0 a1.7,1.7 0 1 0 3.4,0 a1.7,1.7 0 1 0 -3.4,0 M4.5,12.2 m-1.7,0 a1.7,1.7 0 1 0 3.4,0 a1.7,1.7 0 1 0 -3.4,0 M11.5,5.2 m-1.7,0 a1.7,1.7 0 1 0 3.4,0 a1.7,1.7 0 1 0 -3.4,0 M4.5,5.5 V10.5 M11.5,6.9 C11.5,9.2 4.5,8.3 4.5,10.5</StreamGeometry>
         <StreamGeometry x:Key="PaneIcon.Diff">M5,2.5 V7.5 M2.5,5 H7.5 M8.5,11.5 H13.5</StreamGeometry>
-        <StreamGeometry x:Key="PaneIcon.Debug">M8,4.5 C6,4.5 5.2,6.3 5.2,8.5 C5.2,10.9 6.4,12.8 8,12.8 C9.6,12.8 10.8,10.9 10.8,8.5 C10.8,6.3 10,4.5 8,4.5 Z M8,4.7 V12.6 M5.3,7 L2.8,5.6 M5.1,9.2 H2.6 M5.3,11.2 L2.8,12.6 M10.7,7 L13.2,5.6 M10.9,9.2 H13.4 M10.7,11.2 L13.2,12.6 M6.7,4.8 L6,3.3 M9.3,4.8 L10,3.3</StreamGeometry>
         <StreamGeometry x:Key="PaneIcon.Search">M6.8,2.5 A4.3,4.3 0 1 0 6.8,11.1 A4.3,4.3 0 1 0 6.8,2.5 M9.9,9.9 L13.5,13.5</StreamGeometry>
         <!-- ファイル一覧：フォルダー＋行（＝中身を並べて見る面） -->
         <StreamGeometry x:Key="PaneIcon.Files">M2,4 H6 L7.5,5.8 H14 V12.5 H2 Z M4.5,8.2 H11.5 M4.5,10.4 H11.5</StreamGeometry>
@@ -171,7 +170,6 @@
         <!-- Viewer：土から生えた芽（頼むと生える道具・§44.2） -->
         <StreamGeometry x:Key="PaneIcon.Viewer">M2,13.5 H14 M8,13.5 V7 M8,9 C5.5,9 4,7.5 4,5 C6.5,5 8,6.5 8,9 M8,7 C8,4.5 9.5,3 12,3 C12,5.5 10.5,7 8,7</StreamGeometry>
         <StreamGeometry x:Key="PaneIcon.Harness">M2.5,4 H13.5 M2.5,8 H13.5 M2.5,12 H13.5 M6,2.3 V5.7 M10.5,6.3 V9.7 M5,10.3 V13.7</StreamGeometry>
-        <StreamGeometry x:Key="PaneIcon.TsIde">M8,1.5 L13.5,4.75 V11.25 L8,14.5 L2.5,11.25 V4.75 Z M8,5.6 C6.9,5.6 6.3,6.6 6.3,8 C6.3,9.5 7,10.6 8,10.6 C9,10.6 9.7,9.5 9.7,8 C9.7,6.6 9.1,5.6 8,5.6 Z M8,5.7 V10.5</StreamGeometry>
         <!-- トレース：時系列の点（＝AI操作の足跡を並べて読む面）。ドックの帯にも並ぶので、
              アイコンの無いペインが1つでもあると無地のボタンになる。 -->
         <StreamGeometry x:Key="WingIcon.Expanded">M10.5,2.5 L5,8 L10.5,13.5</StreamGeometry>
@@ -698,38 +696,6 @@
                         <views:BranchSwitcherView x:Name="BranchSwitcher" DataContext="{Binding GitSession}" />
                     </Popup>
 
-                    <!-- デバッグ：現在の起動構成をクリックでポップアップ→構成の切替と開始（ブランチ切替と同じ作り）。
-                         C# プロジェクトのある部屋にだけ出す（IDE ペインの適用性と同じ判定＝§28.6。
-                         Visibility は ApplyIdePaneApplicability がプログラムから切り替える）。 -->
-                    <!-- 見た目はブランチ切替と同じだが、Style は素の BranchMenuItem を使う。
-                         TitleBarBranchButton は「BranchLabel が空なら隠す」トリガ付きで、デバッグの
-                         出し入れとは無関係な条件が混ざるため。 -->
-                    <Button x:Name="DebugButton" Height="24" Margin="10,0,0,0" Padding="8,0"
-                            Style="{StaticResource BranchMenuItem}" Visibility="Collapsed"
-                            ToolTip="デバッグ（起動構成の切替・開始）" Click="OnTitleBarDebugClick"
-                            WindowChrome.IsHitTestVisibleInChrome="True"
-                            AutomationProperties.AutomationId="TitleBarDebugButton"
-                            AutomationProperties.Name="デバッグ">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="🐞" FontSize="{DynamicResource Fs11}" VerticalAlignment="Center"
-                                       Margin="0,0,5,0" />
-                            <!-- 出すのは構成名ではなく解決後の対象（Rider の実行構成ウィジェットと同じ）。
-                                 「既定」のような構成名だけでは、押したときに何が動くか分からない。 -->
-                            <TextBlock Text="{Binding Debug.Profiles.SelectedTargetLabel, FallbackValue=デバッグ}"
-                                       FontSize="{DynamicResource Fs12}" VerticalAlignment="Center"
-                                       MaxWidth="200" TextTrimming="CharacterEllipsis" />
-                            <!-- 実行中の印。状態の文字はポップアップの中に出すので、ここは目の端で気づく点だけ。 -->
-                            <Ellipse Width="6" Height="6" Margin="6,1,0,0" VerticalAlignment="Center"
-                                     Fill="{DynamicResource Accent}"
-                                     Visibility="{Binding Debug.IsBusy, Converter={StaticResource BoolToVis}}" />
-                            <TextBlock Text="▾" FontSize="{DynamicResource Fs8}" Foreground="{DynamicResource FgDim}"
-                                       VerticalAlignment="Center" Margin="5,1,0,0" />
-                        </StackPanel>
-                    </Button>
-                    <Popup x:Name="DebugPopup" PlacementTarget="{Binding ElementName=DebugButton}"
-                           Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
-                        <views:DebugSwitcherView x:Name="DebugSwitcher" DataContext="{Binding Debug}" />
-                    </Popup>
 
                 </StackPanel>
 
@@ -2359,169 +2325,6 @@
                     <ContentControl x:Name="DiffSessionHost" DataContext="{Binding DiffSession}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Focusable="False" />
                 </DockPanel>
 
-                <!-- デバッグ : ペイン化（DAP / netcoredbg。出力・ブレークポイント・変数・コールスタック） -->
-                <DockPanel x:Name="DebugPane" Visibility="Collapsed" Background="{DynamicResource Panel}">
-                    <DockPanel Style="{StaticResource PaneHeaderBar}" LastChildFill="False"
-                               Tag="Debug" Cursor="SizeAll"
-                               PreviewMouseLeftButtonDown="OnPaneTitleMouseDown" PreviewMouseMove="OnPaneTitleMouseMove">
-                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="IDE" />
-                        <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
-                                Content="—" FontSize="{DynamicResource Fs13}" ToolTip="このペインを隠す"
-                                Tag="Debug" Click="OnHidePane" />
-                        <!-- デバッグ構成（プロファイル）切替：どの起動プロジェクト/引数・環境変数の組で開始するか。
-                             編集（プロジェクト選択・追加/名前変更/削除）は「構成」タブ側。 -->
-                        <ComboBox DockPanel.Dock="Left" Margin="10,0,0,0" Width="150" VerticalAlignment="Center"
-                                  ItemsSource="{Binding Debug.Profiles.Profiles}"
-                                  SelectedItem="{Binding Debug.Profiles.SelectedProfile, Mode=TwoWay}"
-                                  DisplayMemberPath="Name" ToolTip="デバッグ構成" />
-                        <!-- セッション切替：複数のデバッグセッションを同時実行しているときだけ表示する（1 個の間は
-                             従来どおり見た目が変わらない）。選択中セッションのコールスタック/変数/出力をデバッグ
-                             ペインへ表示する（Rider の実行ツールウィンドウのタブ切替と同じ発想）。 -->
-                        <ComboBox DockPanel.Dock="Left" Margin="6,0,0,0" Width="170" VerticalAlignment="Center"
-                                  Visibility="{Binding Debug.HasMultipleSessions, Converter={StaticResource BoolToVis}}"
-                                  ItemsSource="{Binding Debug.Sessions}"
-                                  SelectedItem="{Binding Debug.ActiveSession, Mode=TwoWay}"
-                                  DisplayMemberPath="DisplayName" ToolTip="表示中のデバッグセッション" />
-
-                        <!-- デバッグツールバー（タブより上はヘッダーのみ）。状態で出し分け：
-                             開始/ビルド/テストは常時（複数セッション対応——アクティブなセッションが実行中でも、
-                             新しいセッションを始められないと「2つ目を開始」できないため常に出す）、
-                             停止中＝続行/ステップ、デバッグ中＝中断/再起動/停止（どちらもアクティブなセッションに対して行う）。
-                             起動構成・例外・アタッチは「構成」タブへ。 -->
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                            <!-- 常時：開始・ビルド・テスト（新しいセッションを始める入口なので、他のセッションが
-                                 実行中でも隠さない） -->
-                            <StackPanel Orientation="Horizontal">
-                                <Button Style="{StaticResource FlatButton}" Height="22" Padding="12,0" Margin="0,1,6,1"
-                                        FontSize="{DynamicResource Fs11}" Content="▶ 開始" ToolTip="デバッグを開始"
-                                        Command="{Binding Debug.Launch.StartCommand}" />
-                                <Button Style="{StaticResource SecondaryButton}" Height="22" Padding="10,0" Margin="0,1,6,1"
-                                        FontSize="{DynamicResource Fs11}" Content="🔨 ビルド" ToolTip="dotnet build を実行（.sln 優先）"
-                                        Command="{Binding Debug.Launch.BuildTargetCommand}" />
-                                <Button Style="{StaticResource SecondaryButton}" Height="22" Padding="10,0" Margin="0,1,6,1"
-                                        FontSize="{DynamicResource Fs11}" Content="🧪 テスト" ToolTip="dotnet test を実行（.sln 優先）"
-                                        Command="{Binding Debug.Tests.TestCommand}" />
-                                <CheckBox Content="先にビルド" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="{DynamicResource Fs11}"
-                                          Foreground="{DynamicResource Fg}" IsChecked="{Binding Debug.Launch.BuildFirst, Mode=TwoWay}"
-                                          ToolTip="開始前に dotnet build を実行する" />
-                            </StackPanel>
-                            <!-- 停止中のみ：続行・ステップ（アイコンで省スペース、ツールチップで説明） -->
-                            <StackPanel Orientation="Horizontal"
-                                        Visibility="{Binding Debug.IsStopped, Converter={StaticResource BoolToVis}}">
-                                <Button Style="{StaticResource SecondaryButton}" Height="22" Padding="8,0" Margin="0,1,4,1"
-                                        FontSize="{DynamicResource Fs12}" Content="▶" ToolTip="続行 (F5)"
-                                        Command="{Binding Debug.Launch.ContinueCommand}" />
-                                <Button Style="{StaticResource SecondaryButton}" Height="22" Padding="8,0" Margin="0,1,4,1"
-                                        FontSize="{DynamicResource Fs12}" Content="⤼" ToolTip="ステップオーバー"
-                                        Command="{Binding Debug.Launch.StepOverCommand}" />
-                                <Button Style="{StaticResource SecondaryButton}" Height="22" Padding="8,0" Margin="0,1,4,1"
-                                        FontSize="{DynamicResource Fs12}" Content="⤷" ToolTip="ステップイン"
-                                        Command="{Binding Debug.Launch.StepIntoCommand}" />
-                                <Button Style="{StaticResource SecondaryButton}" Height="22" Padding="8,0" Margin="0,1,8,1"
-                                        FontSize="{DynamicResource Fs12}" Content="⤴" ToolTip="ステップアウト"
-                                        Command="{Binding Debug.Launch.StepOutCommand}" />
-                            </StackPanel>
-                            <!-- デバッグ中のみ：中断・再起動・停止 -->
-                            <StackPanel Orientation="Horizontal"
-                                        Visibility="{Binding Debug.IsBusy, Converter={StaticResource BoolToVis}}">
-                                <Button Style="{StaticResource SecondaryButton}" Height="22" Padding="8,0" Margin="0,1,4,1"
-                                        FontSize="{DynamicResource Fs12}" Content="⏸" ToolTip="すべて中断（一時停止）"
-                                        Command="{Binding Debug.Launch.PauseCommand}" />
-                                <Button Style="{StaticResource SecondaryButton}" Height="22" Padding="8,0" Margin="0,1,8,1"
-                                        FontSize="{DynamicResource Fs12}" Content="⟳" ToolTip="同じ対象で再起動"
-                                        Command="{Binding Debug.Launch.RestartCommand}" />
-                                <Button Style="{StaticResource SecondaryButton}" Height="22" Padding="10,0" Margin="0,1,6,1"
-                                        FontSize="{DynamicResource Fs11}" Content="■ 停止" ToolTip="デバッグを停止"
-                                        Command="{Binding Debug.Launch.StopCommand}" />
-                            </StackPanel>
-                        </StackPanel>
-                        <!-- 状態（ビルド/デバッグの進行・結果）。ラベルの右、ツールバーの左を埋める。 -->
-                        <TextBlock DockPanel.Dock="Left" Text="{Binding Debug.StatusMessage}" VerticalAlignment="Center"
-                                   Margin="10,0,0,0" FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource FgDim}"
-                                   TextTrimming="CharacterEllipsis"
-                                   AutomationProperties.AutomationId="CSharpExecutionStatus"
-                                   AutomationProperties.Name="{Binding Debug.StatusMessage}" />
-                    </DockPanel>
-                    <Border Style="{StaticResource PaneHeaderRule}" />
-                    <ContentControl x:Name="DebugPaneHost" DataContext="{Binding Debug}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Focusable="False" />
-                </DockPanel>
-
-                <!-- TS IDE : ペイン化（DAP / vscode-js-debug。TypeScript / Node.js のデバッグ・型チェック） -->
-                <DockPanel x:Name="TsIdePane" Visibility="Collapsed" Background="{DynamicResource Panel}">
-                    <DockPanel Style="{StaticResource PaneHeaderBar}" LastChildFill="False"
-                               Tag="TsIde" Cursor="SizeAll"
-                               PreviewMouseLeftButtonDown="OnPaneTitleMouseDown" PreviewMouseMove="OnPaneTitleMouseMove">
-                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="TS IDE" />
-                        <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
-                                Content="—" FontSize="{DynamicResource Fs13}" ToolTip="このペインを隠す"
-                                Tag="TsIde" Click="OnHidePane" />
-                        <!-- デバッグ構成（プロファイル）切替。編集（パッケージ選択・追加/名前変更/削除）は「構成」タブ側。 -->
-                        <ComboBox DockPanel.Dock="Left" Margin="10,0,0,0" Width="150" VerticalAlignment="Center"
-                                  ItemsSource="{Binding TsIde.Profiles.Profiles}"
-                                  SelectedItem="{Binding TsIde.Profiles.SelectedProfile, Mode=TwoWay}"
-                                  DisplayMemberPath="Name" ToolTip="デバッグ構成" />
-                        <!-- セッション切替：複数のデバッグセッションを同時実行しているときだけ表示する。 -->
-                        <ComboBox DockPanel.Dock="Left" Margin="6,0,0,0" Width="170" VerticalAlignment="Center"
-                                  Visibility="{Binding TsIde.HasMultipleSessions, Converter={StaticResource BoolToVis}}"
-                                  ItemsSource="{Binding TsIde.Sessions}"
-                                  SelectedItem="{Binding TsIde.ActiveSession, Mode=TwoWay}"
-                                  DisplayMemberPath="DisplayName" ToolTip="表示中のデバッグセッション" />
-
-                        <!-- TS デバッグツールバー（IDE ペインと同じ出し分け。テストは Phase 2、ビルドの代わりに型チェック）。 -->
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                            <!-- 常時：開始・型チェック -->
-                            <StackPanel Orientation="Horizontal">
-                                <Button Style="{StaticResource FlatButton}" Height="22" Padding="12,0" Margin="0,1,6,1"
-                                        FontSize="{DynamicResource Fs11}" Content="▶ 開始" ToolTip="デバッグを開始"
-                                        Command="{Binding TsIde.Launch.StartCommand}" />
-                                <Button Style="{StaticResource SecondaryButton}" Height="22" Padding="10,0" Margin="0,1,6,1"
-                                        FontSize="{DynamicResource Fs11}" Content="✔ 型チェック" ToolTip="npx tsc --noEmit を実行"
-                                        Command="{Binding TsIde.Launch.TypeCheckCommand}" />
-                                <Button Style="{StaticResource SecondaryButton}" Height="22" Padding="10,0" Margin="0,1,6,1"
-                                        FontSize="{DynamicResource Fs11}" Content="🧪 テスト" ToolTip="vitest / jest を実行"
-                                        Command="{Binding TsIde.Tests.TestCommand}" />
-                                <CheckBox Content="先にチェック" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="{DynamicResource Fs11}"
-                                          Foreground="{DynamicResource Fg}" IsChecked="{Binding TsIde.Launch.BuildFirst, Mode=TwoWay}"
-                                          ToolTip="開始前に tsc 型チェックを実行する（エラーがあれば起動中止）" />
-                            </StackPanel>
-                            <!-- 停止中のみ：続行・ステップ -->
-                            <StackPanel Orientation="Horizontal"
-                                        Visibility="{Binding TsIde.IsStopped, Converter={StaticResource BoolToVis}}">
-                                <Button Style="{StaticResource SecondaryButton}" Height="22" Padding="8,0" Margin="0,1,4,1"
-                                        FontSize="{DynamicResource Fs12}" Content="▶" ToolTip="続行 (F5)"
-                                        Command="{Binding TsIde.Launch.ContinueCommand}" />
-                                <Button Style="{StaticResource SecondaryButton}" Height="22" Padding="8,0" Margin="0,1,4,1"
-                                        FontSize="{DynamicResource Fs12}" Content="⤼" ToolTip="ステップオーバー"
-                                        Command="{Binding TsIde.Launch.StepOverCommand}" />
-                                <Button Style="{StaticResource SecondaryButton}" Height="22" Padding="8,0" Margin="0,1,4,1"
-                                        FontSize="{DynamicResource Fs12}" Content="⤷" ToolTip="ステップイン"
-                                        Command="{Binding TsIde.Launch.StepIntoCommand}" />
-                                <Button Style="{StaticResource SecondaryButton}" Height="22" Padding="8,0" Margin="0,1,8,1"
-                                        FontSize="{DynamicResource Fs12}" Content="⤴" ToolTip="ステップアウト"
-                                        Command="{Binding TsIde.Launch.StepOutCommand}" />
-                            </StackPanel>
-                            <!-- デバッグ中のみ：中断・再起動・停止 -->
-                            <StackPanel Orientation="Horizontal"
-                                        Visibility="{Binding TsIde.IsBusy, Converter={StaticResource BoolToVis}}">
-                                <Button Style="{StaticResource SecondaryButton}" Height="22" Padding="8,0" Margin="0,1,4,1"
-                                        FontSize="{DynamicResource Fs12}" Content="⏸" ToolTip="すべて中断（一時停止）"
-                                        Command="{Binding TsIde.Launch.PauseCommand}" />
-                                <Button Style="{StaticResource SecondaryButton}" Height="22" Padding="8,0" Margin="0,1,8,1"
-                                        FontSize="{DynamicResource Fs12}" Content="⟳" ToolTip="同じ対象で再起動"
-                                        Command="{Binding TsIde.Launch.RestartCommand}" />
-                                <Button Style="{StaticResource SecondaryButton}" Height="22" Padding="10,0" Margin="0,1,6,1"
-                                        FontSize="{DynamicResource Fs11}" Content="■ 停止" ToolTip="デバッグを停止"
-                                        Command="{Binding TsIde.Launch.StopCommand}" />
-                            </StackPanel>
-                        </StackPanel>
-                        <!-- 状態（型チェック/デバッグの進行・結果）。ラベルの右、ツールバーの左を埋める。 -->
-                        <TextBlock DockPanel.Dock="Left" Text="{Binding TsIde.StatusMessage}" VerticalAlignment="Center"
-                                   Margin="10,0,0,0" FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource FgDim}"
-                                   TextTrimming="CharacterEllipsis" />
-                    </DockPanel>
-                    <Border Style="{StaticResource PaneHeaderRule}" />
-                    <ContentControl x:Name="TsIdePaneHost" DataContext="{Binding TsIde}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Focusable="False" />
-                </DockPanel>
 
                 </Grid>   <!-- /PaneHost -->
 

@@ -27,7 +27,7 @@ public sealed class DockLayoutCoordinator
     public static readonly PaneKind[] DockOrder =
     [
         PaneKind.Editor, PaneKind.Terminal, PaneKind.Browser, PaneKind.EditorSupport, PaneKind.Git,
-        PaneKind.Debug, PaneKind.TsIde, PaneKind.Search, PaneKind.Files, PaneKind.Harness,
+        PaneKind.Search, PaneKind.Files, PaneKind.Harness,
         PaneKind.TerminalSupport, PaneKind.BrowserSupport, PaneKind.Viewer,
     ];
 
@@ -52,8 +52,6 @@ public sealed class DockLayoutCoordinator
             [PaneKind.Browser] = DockRegion.Center,
             [PaneKind.EditorSupport] = DockRegion.Right,
             [PaneKind.Git] = DockRegion.Bottom,
-            [PaneKind.Debug] = DockRegion.Bottom,
-            [PaneKind.TsIde] = DockRegion.Bottom,
             [PaneKind.Search] = DockRegion.Bottom,
             [PaneKind.Files] = DockRegion.Bottom,
             // ハーネスは3列（構成要素・候補・根拠）を並べて腰を据えて調べる面なので、下の高さでは足りない（§37.7）。

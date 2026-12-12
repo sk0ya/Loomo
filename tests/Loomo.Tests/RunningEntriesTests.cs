@@ -22,7 +22,7 @@ public class RunningEntriesTests
     public void Idle_terminals_and_stopped_servers_are_skipped()
     {
         var entries = RunningEntries.Build(
-            [Idle(Guid.NewGuid())], [], [],
+            [Idle(Guid.NewGuid())],
             [new LspServerRuntimeStatus("marksman.exe", @"C:\w", LspServerRuntimeState.Stopped, null, 0)]);
 
         Assert.Empty(entries);
@@ -35,39 +35,25 @@ public class RunningEntriesTests
         var entries = RunningEntries.Build(
             [Running(Guid.NewGuid(), "npm run dev"),
              new RunningTerminalSource(claudeTab, "claude", TerminalTabStatus.Empty, ClaudeAgentState.NeedsApproval)],
-            [new RunningDebugSource("IDE", Guid.NewGuid(), "App", IsBusy: true, IsStopped: false, Status: "実行中")],
-            [],
             [new LspServerRuntimeStatus(@"C:\tools\csharp-ls.exe", @"C:\work\app", LspServerRuntimeState.Ready, null, 0)]);
 
         Assert.Equal(
-            [RunningEntryKind.Claude, RunningEntryKind.Terminal, RunningEntryKind.Debug,
-             RunningEntryKind.LanguageServer],
+            [RunningEntryKind.Claude, RunningEntryKind.Terminal, RunningEntryKind.LanguageServer],
             entries.Select(e => e.Kind));
         Assert.Equal(RunningEntries.AttentionGroup, entries[0].Group);
         Assert.Equal(RunningEntryTone.Attention, entries[0].Tone);
         Assert.False(entries[0].CanStop);          // 承認待ちの Claude に Ctrl+C は送らない
         Assert.Equal("npm run dev", entries[1].Title);
         Assert.True(entries[1].CanStop);
-        Assert.Equal("csharp-ls", entries[3].Title);
-        Assert.Equal("app · 準備完了", entries[3].Detail);
-        Assert.Equal(RunningEntries.ResidentGroup, entries[3].Group);
-    }
-
-    [Fact]
-    public void Stopped_debug_session_is_your_turn()
-    {
-        var entries = RunningEntries.Build([], [new RunningDebugSource("TS IDE", Guid.NewGuid(), "web", false, true, "")],
-            [], []);
-
-        var entry = Assert.Single(entries);
-        Assert.Equal(RunningEntries.AttentionGroup, entry.Group);
-        Assert.Contains("停止中", entry.Detail);
+        Assert.Equal("csharp-ls", entries[2].Title);
+        Assert.Equal("app · 準備完了", entries[2].Detail);
+        Assert.Equal(RunningEntries.ResidentGroup, entries[2].Group);
     }
 
     [Fact]
     public void Failed_server_is_marked_failed_with_error_in_tooltip()
     {
-        var entries = RunningEntries.Build([], [], [],
+        var entries = RunningEntries.Build([],
             [new LspServerRuntimeStatus("pyright.exe", @"C:\w", LspServerRuntimeState.Failed, "not found", 0)]);
 
         var entry = Assert.Single(entries);
@@ -82,12 +68,12 @@ public class RunningEntriesTests
         var a = Guid.NewGuid();
         var b = Guid.NewGuid();
 
-        vm.Apply(RunningEntries.Build([Running(a, "make"), Running(b, "test")], [], [], []), Now);
+        vm.Apply(RunningEntries.Build([Running(a, "make"), Running(b, "test")], []), Now);
         var rowA = vm.Items.Single(i => i.Key == $"terminal:{a}");
         Assert.Equal(2, vm.RunningCount);
         Assert.Equal("2分00秒", rowA.Elapsed);
 
-        vm.Apply(RunningEntries.Build([Running(a, "make all")], [], [], []), Now.AddSeconds(5));
+        vm.Apply(RunningEntries.Build([Running(a, "make all")], []), Now.AddSeconds(5));
         Assert.Same(rowA, Assert.Single(vm.Items));
         Assert.Equal("make all", rowA.Title);
         Assert.Equal("2分05秒", rowA.Elapsed);
@@ -104,10 +90,10 @@ public class RunningEntriesTests
         var tab = Guid.NewGuid();
         vm.Apply(RunningEntries.Build(
             [new RunningTerminalSource(tab, "claude", TerminalTabStatus.Empty, ClaudeAgentState.Working)],
-            [], [], []), Now);
+            []), Now);
         vm.Apply(RunningEntries.Build(
             [new RunningTerminalSource(tab, "claude", TerminalTabStatus.Empty, ClaudeAgentState.NeedsApproval)],
-            [], [], []), Now);
+            []), Now);
 
         var group = Assert.IsAssignableFrom<System.Windows.Data.CollectionViewGroup>(Assert.Single(vm.View.Groups!));
         Assert.Equal(RunningEntries.AttentionGroup, group.Name);
@@ -120,7 +106,7 @@ public class RunningEntriesTests
         // 承認待ちの Claude の行は止められない（Ctrl+C を送らない）。
         vm.Apply(RunningEntries.Build(
             [new RunningTerminalSource(Guid.NewGuid(), "claude", TerminalTabStatus.Empty, ClaudeAgentState.NeedsApproval)],
-            [], [], []), Now);
+            []), Now);
         var stopped = false;
         vm.StopRequested += (_, _) => stopped = true;
 

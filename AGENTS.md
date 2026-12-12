@@ -3,11 +3,12 @@
 ## What this is
 
 Loomo（ルーモ, Loom × Room）is a Windows-only C# / WPF desktop app: a **room the human works in**. Panes
-(Terminal / Editor / Browser / Git / Diff / Debug / … — the authoritative list is the `PaneKind` enum in
+(Terminal / Editor / Browser / Git / Diff / Viewer / … — the authoritative list is the `PaneKind` enum in
 `WorkspaceStateStore.cs`) are tiled or docked, detached into windows and restored down to caret and scroll; the
 軌跡 rail (§27) records the **human's** navigation. AI work happens in Claude Code inside the terminal (§38); the
-in-app AI pane (local inference agent) was removed on 2026-11-14 — `PaneKind.Ai`/`Trace` stay only because the enum
-is persisted numerically. Judge changes by the room chapters (§24 / §26 / §27). A large App layer (`Loomo.App` + the XAML-less `Loomo.App.*` projects) is by design.
+in-app AI pane (local inference agent) was removed on 2026-11-14 and the IDE panes (debugger, tests, Problems list —
+`Debug`/`TsIde`) on 2026-12-12 — `PaneKind.Ai`/`Trace`/`Debug`/`TsIde` stay only because the enum is persisted
+numerically. Problems are still aggregated (`ShellViewModel.Problems`) for editor marks, F8 and Claude's `getDiagnostics`. Judge changes by the room chapters (§24 / §26 / §27). A large App layer (`Loomo.App` + the XAML-less `Loomo.App.*` projects) is by design.
 
 - Solution `sk0ya.Loomo.sln`; namespaces/assemblies are `sk0ya.Loomo.*`, project folders drop the prefix.
 - Design doc: `docs/設計/` (Japanese). Start at `docs/設計/README.md` (index + §→file map); §N references
@@ -70,7 +71,7 @@ real one), so code kept out of `Loomo.App` compiles once. Everything else — se
 a dialog's result/row types — is in the XAML-less projects, none of which can see `Loomo.App`, layered bottom-up
 (the map and shared settings are `eng/AppLayer.props`): **`Loomo.App.Parts`** (the room's ground: the ports
 `Services/Room/IRoom*`, tab models and workspace save state, toasts/dialogs/icons, settings and themes, Markdown,
-WebView plumbing) → domains **`Inspect`** (diff, debugging, tests, Problems) → **`Repository`** (Git, file list,
+WebView plumbing) → domains **`Inspect`** (diff, Problems) → **`Repository`** (Git, file list,
 search) and **`Tools`** (editor + EditorSupport + C#, browser, terminal) → **`Loomo.App.Logic`** (the room core: Shell,
 workspace, layout, trail, detach, viewers, Claude Code link, every `*Feature`, settings screens). Don't add projects
 lightly: each one costs ~0.1 s on every no-op build (ten projects made no-op builds 0.8 s slower than five with no gain
@@ -114,7 +115,7 @@ A workspace is a **set of folders** (`IWorkspaceService.Folders`), the most repe
 against a root**; use `PrimaryFolder` only when the primary specifically is meant (terminal cwd, snapshot
 identity, default git target). Pass the workspace to resolvers (`FileLinkResolver.TryResolve(workspace, …)`,
 `LinkOpenTargetResolver.Resolve`, `EditorSupportContext.For`) instead of choosing a base folder at the call site.
-Other `RootPath`s (`WorkspaceSnapshot`, `GitService`, `DebugLaunchProfileStore`) are different concepts.
+Other `RootPath`s (`WorkspaceSnapshot`, `GitService`) are different concepts.
 
 Git, one level down (§40): don't use the ambient `GitService.RootPath` (= repo selected in the strip) to find a
 path's repository. Use `GitService.Repositories.RepositoryFor(path)` and run against `git.ForPath(path)` /
@@ -167,7 +168,7 @@ so it must stay a no-op outside Loomo.
 
 `LoomoMcpServer` (§43.6 D) is a separate standard MCP server (the IDE protocol only exposes two tools to the model):
 tools that **place things in front of the human** (`show_file` / `show_url` / `show_changes` / `show_diff` / `show_viewer`) plus the
-read-only `viewer_guide` / `motion_guide` / `what_human_sees` / `debug_state` / `browser_errors` (what the human is looking at; §45.5),
+read-only `viewer_guide` / `motion_guide` / `what_human_sees` / `browser_errors` (what the human is looking at; §45.5),
 plus `open_terminal` (a **new** terminal tab, not brought to the front, with at most one single-line command typed
 once its first prompt appears), and nothing else — no typing into an existing terminal tab, no closing tabs, no layout changes, no
 focus stealing, no file-writing tools. Loomo never writes the
@@ -195,4 +196,3 @@ and never touch the human's working tree until 採る (`cherry-pick --no-commit`
 ### .NET Framework projects (§28.12)
 
 Legacy (non-SDK) csproj builds go through VS `MSBuild.exe`, decided only in `MsBuildToolchain.For(target)`.
-.NET Framework debugging uses the bundled ICorDebug DAP adapter `src/Loomo.NetFxDebug` (built x64 and `Build32/`).

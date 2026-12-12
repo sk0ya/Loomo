@@ -310,7 +310,7 @@ public sealed class FolderTreeContextMenuTests : IDisposable
             Assert.Equal(3, menu.Items.Count);
             var headers = group.Items.OfType<MenuItem>().Select(i => (string)i.Header).ToArray();
             // テストプロジェクトでないので「テスト」は出さない。
-            Assert.Equal(new[] { "ビルド", "実行", "デバッグ", "プロジェクトファイルを開く" }, headers);
+            Assert.Equal(new[] { "ビルド", "実行", "プロジェクトファイルを開く" }, headers);
 
             group.Items.OfType<MenuItem>().First(i => (string)i.Header == "ビルド")
                 .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));

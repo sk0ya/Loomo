@@ -77,38 +77,6 @@ public static class MsBuildToolchain
         return IsLegacyProject(projectOrSolution);
     }
 
-    /// <summary>ビルド対象のプロジェクトが<b>すべて</b> .NET Framework 向けか（空なら false）。旧形式に加え、
-    /// SDK 形式でも TFM が net4x／net3x だけのものを含む。.NET Framework だけのワークスペースに
-    /// netcoredbg の導入を促さないための判定（それらは同梱の NetFx アダプタでデバッグする）。</summary>
-    public static bool ContainsOnlyNetFrameworkProjects(string projectOrSolution)
-    {
-        var extension = Path.GetExtension(projectOrSolution);
-        IReadOnlyList<string> projects = extension.Equals(".sln", StringComparison.OrdinalIgnoreCase) ||
-                                         extension.Equals(".slnx", StringComparison.OrdinalIgnoreCase)
-            ? SolutionProjects(projectOrSolution)
-            : [projectOrSolution];
-        return projects.Count > 0 && projects.All(p => IsLegacyProject(p) || TargetsOnlyNetFramework(p));
-    }
-
-    /// <summary>SDK 形式の <c>TargetFramework(s)</c> がすべて .NET Framework（net48 等）か。書かれていなければ false。</summary>
-    internal static bool TargetsOnlyNetFramework(string projectPath)
-    {
-        try
-        {
-            var document = new XmlDocument();
-            document.Load(projectPath);
-            var frameworks = document.GetElementsByTagName("TargetFramework").Cast<XmlElement>()
-                .Concat(document.GetElementsByTagName("TargetFrameworks").Cast<XmlElement>())
-                .SelectMany(e => e.InnerText.Split(';'))
-                .Select(t => t.Trim())
-                .Where(t => t.Length > 0)
-                .ToList();
-            return frameworks.Count > 0 && frameworks.All(t =>
-                Regex.IsMatch(t, "^net[1-4][0-9]*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or XmlException) { return false; }
-    }
-
     /// <summary>対象に合う MSBuild を返す。旧形式を含み、かつ MSBuild.exe が見つかったときだけ
     /// Visual Studio 側を返し、それ以外は <see cref="MsBuildInvocation.DotnetSdk"/>。</summary>
     public static MsBuildInvocation For(string projectOrSolution)

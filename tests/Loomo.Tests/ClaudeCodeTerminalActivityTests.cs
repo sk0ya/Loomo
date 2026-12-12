@@ -121,7 +121,7 @@ public sealed class ClaudeCodeTerminalActivityTests
         sut.TerminalTitleChanged(Tab, "✳ Fix tests", false);
         Assert.Equal(PaneActivityKind.AgentWaiting, sut.AggregateTerminal(out _));
         Assert.Equal("✳ Claude 入力待ち", PaneActivityPresentation.BadgeText(
-            PaneActivityKind.AgentWaiting, isTerminal: true, isIde: false, ideTaskRunning: false, 0, ""));
+            PaneActivityKind.AgentWaiting, isTerminal: true, 0));
     }
 
     // ===== 動いている Claude の一覧（§38.8） =====

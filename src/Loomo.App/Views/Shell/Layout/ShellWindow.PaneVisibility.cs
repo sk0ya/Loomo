@@ -159,9 +159,7 @@ public partial class ShellWindow : ITileRoomView {
             row.Eye.ToolTip = state.ToolTips.VisibilityAction;
         }
     }
-    private bool IsPaneApplicable(PaneKind kind)
-        => (kind != PaneKind.Debug || _idePaneApplicable)
-            && (kind != PaneKind.TsIde || _tsIdePaneApplicable);
+    private bool IsPaneApplicable(PaneKind kind) => _paneElements.ContainsKey(kind);
     private void OnSelectMainPane(object sender, RoutedEventArgs e) {
         if (sender is not Button { CommandParameter: string tag } || !Enum.TryParse<PaneKind>(tag, out var kind))
             return;

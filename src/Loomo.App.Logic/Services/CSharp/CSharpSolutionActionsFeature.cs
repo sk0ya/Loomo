@@ -1,9 +1,7 @@
 using System.IO;
 using sk0ya.Loomo.App.ViewModels;
-using sk0ya.Loomo.CSharp.Debug;
 using sk0ya.Loomo.CSharp.Projects;
 using sk0ya.Loomo.CSharp.Refactoring;
-using sk0ya.Loomo.CSharp.Testing;
 
 namespace sk0ya.Loomo.App.Services;
 
@@ -40,7 +38,7 @@ internal sealed partial class CSharpSolutionActionsFeature
     {
         if (e.Node.FullPath is not { Length: > 0 } target)
             return;
-        if (_terminal.IsExecuting || _vm.Debug.IsTaskRunning)
+        if (_terminal.IsExecuting)
         {
             ShowRefactorStatus("別のBuild／Testが実行中です。");
             return;
@@ -82,21 +80,14 @@ internal sealed partial class CSharpSolutionActionsFeature
             return;
         }
 
-        if (e.Action == CSharpSolutionAction.DebugTests)
-        {
-            await _vm.Debug.Tests.DebugProjectTestsAsync(
-                target, e.Node.Kind == CSharpSolutionNodeKind.Solution);
-            return;
-        }
-
-        await RunTargetAsync(target, e.Action, e.Node.Kind == CSharpSolutionNodeKind.Project, e.Node.CanRunTests);
+        await RunTargetAsync(target, e.Action, e.Node.Kind == CSharpSolutionNodeKind.Project);
     }
 
     /// <summary>フォルダーツリーの「C# プロジェクト（名前）」「F# プロジェクト（名前）」から。
     /// ソリューション エクスプローラーのプロジェクト行と同じ経路で実行する。</summary>
     public async Task OnFolderTreeProjectActionRequested(DotNetProjectActionRequest request)
     {
-        if (_terminal.IsExecuting || _vm.Debug.IsTaskRunning)
+        if (_terminal.IsExecuting)
         {
             ShowRefactorStatus("別のBuild／Testが実行中です。");
             return;
@@ -111,12 +102,11 @@ internal sealed partial class CSharpSolutionActionsFeature
         {
             DotNetProjectAction.Test => CSharpSolutionAction.Test,
             DotNetProjectAction.Run => CSharpSolutionAction.Run,
-            DotNetProjectAction.Debug => CSharpSolutionAction.Debug,
             _ => CSharpSolutionAction.Build,
         };
         try
         {
-            await RunTargetAsync(target, action, isProject: true, request.IsTestProject);
+            await RunTargetAsync(target, action, isProject: true);
         }
         catch (Exception ex) when (ex is IOException or ArgumentException or InvalidOperationException or UnauthorizedAccessException)
         {
@@ -125,35 +115,9 @@ internal sealed partial class CSharpSolutionActionsFeature
         }
     }
 
-    /// <summary>ビルド／テスト／実行／デバッグの共通部。<paramref name="target"/> は実在する .sln／プロジェクトファイル。</summary>
-    private async Task RunTargetAsync(string target, CSharpSolutionAction action, bool isProject, bool isTestProject)
+    /// <summary>ビルド／テスト／実行の共通部。<paramref name="target"/> は実在する .sln／プロジェクトファイル。</summary>
+    private async Task RunTargetAsync(string target, CSharpSolutionAction action, bool isProject)
     {
-        if (action == CSharpSolutionAction.Run)
-        {
-            // Solution ExplorerのRunもDebugペインと同じ起動プロジェクト文脈を使う。
-            // 既に選択中のプロジェクトなら、ユーザーが選んだlaunchSettingsプロファイルを保持できる。
-            // 一覧の先頭の「自動検出」は FullPath が空（GetFullPath に渡すと例外で落ちる）。対象が一覧に無い
-            // とき（フォルダーツリーから頼んだソリューション外のプロジェクト等）は最後まで見るので必ず除く。
-            var selected = _vm.Debug.Profiles.AvailableProjects.FirstOrDefault(project =>
-                !string.IsNullOrEmpty(project.FullPath)
-                && string.Equals(Path.GetFullPath(project.FullPath), target,
-                    StringComparison.OrdinalIgnoreCase));
-            if (selected is not null)
-                _vm.Debug.Profiles.SelectedProject = selected;
-        }
-
-        if (action == CSharpSolutionAction.Debug)
-        {
-            var project = new DebugProjectDiscovery.ProjectEntry(
-                Path.GetFileNameWithoutExtension(target), target, Path.GetFileName(target),
-                isTestProject);
-            if (_vm.Debug.Launch.RunProjectCommand.CanExecute(project))
-                await _vm.Debug.Launch.RunProjectCommand.ExecuteAsync(project);
-            else
-                ShowRefactorStatus("デバッグを開始できません。");
-            return;
-        }
-
         var tfm = isProject
             ? CSharpSolutionExplorerPolicy.SelectedTargetFrameworkFor(_solutionModel?.Current, target)
             : null;
@@ -161,54 +125,29 @@ internal sealed partial class CSharpSolutionActionsFeature
     }
 
     /// <summary>C# 対象（.sln／.csproj）のビルド／テスト／実行そのもの。出力は可視ターミナルへ流し、
-    /// 同じ全文を Problems のビルド診断へ渡す。Solution Explorer とタイトルバーのデバッグメニュー
-    /// （<see cref="DebugSwitcherView"/> の ▶）が<b>同じ</b>ここを通る——実行の仕方が2通りに分かれると、
-    /// launchSettings／IIS Express／TFM の扱いが片方だけ直る。</summary>
+    /// 同じ全文を Problems のビルド診断へ渡す。</summary>
     public async Task ExecuteCSharpTargetAsync(string target, CSharpSolutionAction action, string? tfm)
     {
         var configuration = _solutionModel?.Current.ConfigurationForTarget(target) ?? "Debug";
-        var launchProfile = action == CSharpSolutionAction.Run
-            ? _vm.Debug.Profiles.SelectedRunLaunchProfileFor(target)
-            : null;
         var actionName = action switch
         {
             CSharpSolutionAction.Test => "テスト",
             CSharpSolutionAction.Run => "実行",
             _ => "ビルド",
         };
-        // IDE ペインのヘッダーと Solution Explorer の見出しは同じ文言を出す。片方だけ
-        // 更新し忘れると「テスト中…」のまま止まって見えるので、必ず両方をここから書く。
         void SetStatus(string message)
         {
-            _vm.Debug.StatusMessage = message;
-            if (_vm.CSharpSolutionExplorer is { } target)
-                target.ExecutionStatusText = message;
+            if (_vm.CSharpSolutionExplorer is { } explorer)
+                explorer.ExecutionStatusText = message;
         }
 
-        _vm.Debug.RequestOutput();
-        _vm.Debug.IsTaskRunning = true;
         SetStatus(action == CSharpSolutionAction.Test
             ? "テスト中…" : action == CSharpSolutionAction.Run ? "実行中…" : "ビルド中…");
-        CSharpTestExecutionResult? testExecution = null;
         try
         {
-            var execution = await CSharpTargetExecutionCoordinator.ExecuteAsync(
-                _terminal, target, action, configuration, tfm, launchProfile);
-            testExecution = execution.TestExecution;
-            if (execution.Error is { } executionError)
-            {
-                SetStatus($"{actionName}失敗");
-                ShowRefactorStatus(executionError);
-                return;
-            }
-            var result = execution.Command;
-            if (result is null)
-                throw new InvalidOperationException("実行結果がありません。");
-            if (testExecution is not null)
-                _vm.Debug.Tests.ApplyExternalExecutionResult(testExecution);
-
-            _vm.Debug.WriteConsole(result.Output);
-            _vm.Debug.ReportBuildOutput(result.Output, Path.GetDirectoryName(target));
+            var result = await CSharpTargetExecutionCoordinator.ExecuteAsync(
+                _terminal, target, action, configuration, tfm);
+            _vm.Problems.SetFromBuildOutput(result.Output, Path.GetDirectoryName(target));
             SetStatus(result.Success
                 ? $"{actionName}成功"
                 : $"{actionName}失敗（{result.ExitCode}）");
@@ -220,12 +159,6 @@ internal sealed partial class CSharpSolutionActionsFeature
         {
             SetStatus($"{actionName}失敗");
             ShowRefactorStatus($"{actionName}を実行できませんでした: {ex.Message}");
-        }
-        finally
-        {
-            if (testExecution is not null)
-                CSharpTestExecutionService.CleanupResults(testExecution);
-            _vm.Debug.IsTaskRunning = false;
         }
     }
 }

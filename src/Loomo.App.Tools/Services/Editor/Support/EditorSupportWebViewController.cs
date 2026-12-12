@@ -180,9 +180,7 @@ public sealed class EditorSupportWebViewController : IDisposable
     /// <summary>
     /// WebView2 を用意する。<b>生成に失敗したコントロールは捨てて作り直す</b>——失敗した WebView2 を握ったまま
     /// 再試行しても二度と立ち上がらないので、ページを組み直せる状態にならない。
-    /// <para>失敗の現実的な原因は「別の Loomo が同じプロファイルを違うブラウザ引数で握っている」
-    /// （<c>ERROR_INVALID_STATE 0x8007139F</c>、§21.5.3）なので、まずポートを引き当て直して作り直す。
-    /// それでも駄目なら <see cref="ScheduleRetry"/> で数回やり直し、使い切ったら<b>黙らずに</b>知らせる——
+    /// <para>駄目なら <see cref="ScheduleRetry"/> で数回やり直し、使い切ったら<b>黙らずに</b>知らせる——
     /// 握り潰していたせいで、症状が「ヘッダーだけ更新されて中身が永久に描かれない」になっていた。</para>
     /// </summary>
     public async Task<WebView2CompositionControl?> EnsureAsync()
@@ -190,11 +188,6 @@ public sealed class EditorSupportWebViewController : IDisposable
         if (await TryCreateViewAsync())
             return View;
         CodeSupportDiag.Log("editor support webview: 生成に失敗");
-        if (WebViewEnvironment.TryRecover() && await TryCreateViewAsync())
-        {
-            CodeSupportDiag.Log("editor support webview: ポートを引き当て直して復帰");
-            return View;
-        }
         ScheduleRetry();
         return null;
     }
@@ -211,7 +204,6 @@ public sealed class EditorSupportWebViewController : IDisposable
         _initTask ??= InitializeCoreAsync(View);
         if (await _initTask)
         {
-            WebViewEnvironment.NoteCreated();
             StopRetry();
             return true;
         }

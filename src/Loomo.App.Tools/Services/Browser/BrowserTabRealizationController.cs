@@ -25,14 +25,10 @@ internal sealed class BrowserTabRealizationController(
         catch
         {
             tab.RealizationStarted = false;
-            if (WebViewEnvironment.TryRecover())
-                await rebuildView(tab);
-            else
-                WebViewEnvironment.ReportUnavailable("ブラウザ");
+            WebViewEnvironment.ReportUnavailable("ブラウザ");
             return null;
         }
 
-        WebViewEnvironment.NoteCreated();
         return tab.View.TryCore();
     }
 

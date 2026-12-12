@@ -90,12 +90,11 @@ public partial class ShellWindow {
             Worktrees.RefreshAgentMarks();
             RequestTerminalSupportRefresh();   // Claude の状態・前面のコマンドの変化はターミナルサポートにも効く（§39）
         }
-        Running.RequestRefresh();   // Claude の状態・IDE の作業・AI の応答の変化は、動いているもの面にも効く（§24.54）
+        Running.RequestRefresh();   // Claude の状態の変化は、動いているもの面にも効く（§24.54）
         var exitCode = 0;
         TerminalProgress progress = default;
         var activity = kind switch {
             PaneKind.Terminal => _paneActivity.AggregateTerminal(out exitCode, out progress),
-            PaneKind.Debug or PaneKind.TsIde => AggregateIdeActivity(kind),
             _ => PaneActivityKind.None,
         };
         UpdateDockBarBadge(kind, activity);   // 袖なしのドックでは帯のアイコンが周辺視野（§24.1）
@@ -126,26 +125,14 @@ public partial class ShellWindow {
                 chip.Visibility = Visibility.Collapsed;
                 break;
         }
-        var manager = kind is PaneKind.Debug or PaneKind.TsIde ? GetIdeManager(kind) : null;
-        label.Text = PaneActivityPresentation.BadgeText(activity,
-            kind == PaneKind.Terminal, manager is not null, manager?.IsTaskRunning == true,
-            exitCode, manager?.StatusMessage ?? "", progress);
-    }
-    private DebugManagerViewModelBase GetIdeManager(PaneKind kind)
-        => kind == PaneKind.Debug ? _vm.Debug : _vm.TsIde;
-    private PaneActivityKind AggregateIdeActivity(PaneKind kind) {
-        var manager = GetIdeManager(kind);
-        return _paneActivity.AggregateIde(
-            kind,
-            manager.IsTaskRunning, manager.Sessions.Any(session => session.IsBusy),
-            manager.Sessions.Any(session => session.IsStopped));
+        label.Text = PaneActivityPresentation.BadgeText(activity, kind == PaneKind.Terminal, exitCode, progress);
     }
     private static readonly Brush PaneActivitySucceededBrush =
         new SolidColorBrush(Color.FromRgb(0x2E, 0x9E, 0x5B));
     private static readonly Brush PaneActivityFailedBrush =
         new SolidColorBrush(Color.FromRgb(0xD9, 0x53, 0x4D));
     private void AttachActivityBadge(Grid cardRoot, PaneKind kind) {
-        if (kind is not (PaneKind.Terminal or PaneKind.Debug or PaneKind.TsIde))
+        if (kind is not PaneKind.Terminal)
             return;
         var label = new TextBlock {
             FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, };

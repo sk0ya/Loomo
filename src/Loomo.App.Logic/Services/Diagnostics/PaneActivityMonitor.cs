@@ -34,27 +34,6 @@ internal sealed class PaneActivityMonitor(
 
     private bool IsTerminalWatched => isPaneWatched(PaneKind.Terminal);
 
-    /// <summary>IDE の処理（ビルド・テスト・デバッグ）を見張る。</summary>
-    public void HookIde(PaneKind kind, DebugManagerViewModelBase manager)
-    {
-        tracker.TrackIdeTask(kind, manager.IsTaskRunning);
-        manager.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName is nameof(DebugManagerViewModelBase.IsTaskRunning)
-                or nameof(DebugManagerViewModelBase.IsBusy)
-                or nameof(DebugManagerViewModelBase.IsStopped)
-                or nameof(DebugManagerViewModelBase.StatusMessage))
-                OnIdeChanged(kind, manager);
-        };
-        manager.SessionStateChanged += () => OnIdeChanged(kind, manager);
-    }
-
-    private void OnIdeChanged(PaneKind kind, DebugManagerViewModelBase manager)
-    {
-        tracker.IdeTaskChanged(kind, manager.IsTaskRunning, isPaneWatched(kind), manager.StatusMessage);
-        BadgeChanged?.Invoke(kind);
-    }
-
     /// <summary>可視ターミナルへ cd やインストールを打ち込む経路（TerminalService）に、前面が埋まっているかを教える。
     /// Claude Code が居るタブへ cd を打てば、それが Claude への頼みごととして送信される。</summary>
     public void WireForegroundBusy(TerminalService terminal)

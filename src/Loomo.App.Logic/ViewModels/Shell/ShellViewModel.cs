@@ -93,9 +93,8 @@ public sealed partial class ShellViewModel : ObservableObject
     /// <summary>ブラウザペインのツールバー状態・ブックマーク・履歴・ダウンロード（設計書 §21）。</summary>
     public BrowserViewModel Browser { get; }
     public SearchPanelViewModel SearchPanel { get; }
-    public DebugViewModel Debug { get; }
-    /// <summary>TS IDE（TypeScript / Node.js デバッグ）ペインのファサード。</summary>
-    public TsDebugViewModel TsIde { get; }
+    /// <summary>問題（ビルド・LSP・コンパイラ・タスクの診断）の集計。エディタの波線・ツリーの数・次の問題へ・Claude Code の getDiagnostics が読む。</summary>
+    public ProblemsViewModel Problems { get; }
     /// <summary>ウィンドウ最下部の軌跡（操作ログ）バー。クリックで通過した地点へ戻る。</summary>
     public TrailViewModel Trail { get; }
     /// <summary>右下に積み上げて表示する非モーダルなトースト通知（<see cref="Services.ToastService"/>）。</summary>
@@ -199,8 +198,7 @@ public sealed partial class ShellViewModel : ObservableObject
         DiffSessionViewModel diffSession,
         BrowserViewModel browser,
         SearchPanelViewModel searchPanel,
-        DebugViewModel debug,
-        TsDebugViewModel tsIde,
+        ProblemsViewModel problems,
         TrailViewModel trail,
         RecentItemsViewModel? recent = null,
         CSharpSolutionExplorerViewModel? csharpSolutionExplorer = null,
@@ -233,8 +231,7 @@ public sealed partial class ShellViewModel : ObservableObject
         DiffSession = diffSession;
         Browser = browser;
         SearchPanel = searchPanel;
-        Debug = debug;
-        TsIde = tsIde;
+        Problems = problems;
         Trail = trail;
         Trail.PropertyChanged += (_, e) => {
             if (e.PropertyName == nameof(TrailViewModel.BarVisible)) OnPropertyChanged(nameof(BottomBarVisible));

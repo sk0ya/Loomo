@@ -21,8 +21,6 @@ public class DockLayoutCoordinatorTests
     [InlineData(PaneKind.Browser, DockRegion.Center)]
     [InlineData(PaneKind.EditorSupport, DockRegion.Right)]
     [InlineData(PaneKind.Git, DockRegion.Bottom)]
-    [InlineData(PaneKind.Debug, DockRegion.Bottom)]
-    [InlineData(PaneKind.TsIde, DockRegion.Bottom)]
     [InlineData(PaneKind.Search, DockRegion.Bottom)]
     [InlineData(PaneKind.Files, DockRegion.Bottom)]
     public void Default_regions(PaneKind kind, DockRegion expected)
@@ -563,23 +561,23 @@ public class DockLayoutCoordinatorTests
         Assert.Equal(DockLayoutCoordinator.DefaultRightWidth, dock.RightWidth);
     }
 
-    /// <summary>その部屋に無いペイン（C# の無い部屋の IDE 等）を開いたままにしない。
+    /// <summary>その部屋に無いペインを開いたままにしない。
     /// 中央がそれだった場合は、代わりに立てられる面へ差し替える。</summary>
     [Fact]
     public void Inapplicable_open_panes_are_dropped()
     {
         var dock = Active();
-        dock.Toggle(PaneKind.Debug);
-        Assert.Equal(PaneKind.Debug, dock.BottomPane);
+        dock.Toggle(PaneKind.Search);
+        Assert.Equal(PaneKind.Search, dock.BottomPane);
 
-        dock.DropInapplicable(kind => kind != PaneKind.Debug);
+        dock.DropInapplicable(kind => kind != PaneKind.Search);
         Assert.Null(dock.BottomPane);
 
-        dock.Place(PaneKind.Debug, DockRegion.Center);
-        Assert.Equal(PaneKind.Debug, dock.CenterPane);
-        dock.DropInapplicable(kind => kind != PaneKind.Debug);
+        dock.Place(PaneKind.Search, DockRegion.Center);
+        Assert.Equal(PaneKind.Search, dock.CenterPane);
+        dock.DropInapplicable(kind => kind != PaneKind.Search);
         Assert.NotNull(dock.CenterPane);
-        Assert.NotEqual(PaneKind.Debug, dock.CenterPane);
+        Assert.NotEqual(PaneKind.Search, dock.CenterPane);
     }
 
     [Fact]

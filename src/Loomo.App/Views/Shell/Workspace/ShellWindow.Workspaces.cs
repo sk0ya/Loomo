@@ -143,11 +143,9 @@ public partial class ShellWindow : IWorkspaceRoomView {
         StartupProfiler.Mark("  復元:FolderTree.LoadRoot");
     }
     void IWorkspaceRoomView.RestorePanels(WorkspaceSnapshot workspace) {
-        RestoreDebugState(workspace.DebugState);
         _vm.Tabs.Shelf.Load(workspace.ShelvedTabs);
         _vm.SearchPanel.RestoreTabs(workspace.SearchTabs);
         LoadLayouts(workspace.Layouts, workspace.ScratchLayout, workspace.ActiveLayoutIndex, workspace.LayoutDirty);
-        ApplyIdePaneApplicability(WorkspaceSessionCoordinator.WorkspaceFolders(workspace));
         LoadEnabledSessions(workspace.EnabledSessions);
         _activeWingTab = workspace.ActiveWingTab;
         var restoredMode = WorkspaceSessionCoordinator.ResolveDisplayMode(workspace);
@@ -243,7 +241,6 @@ public partial class ShellWindow : IWorkspaceRoomView {
         snapshot.GitCompareByRepository = _vm.GitPanel.CompareBase.CaptureAll();
         snapshot.GitRepository = _git.RootPath;
         snapshot.CommitDrafts = _vm.GitPanel.CaptureCommitDrafts();
-        snapshot.DebugState = CaptureDebugState();
         snapshot.ShelvedTabs = _vm.Tabs.Shelf.ToSnapshots();
         snapshot.SearchTabs = _vm.SearchPanel.CaptureTabs();
         WorkspaceSessionCoordinator.CaptureDisplayState(

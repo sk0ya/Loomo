@@ -49,9 +49,6 @@ public interface ILoomoRoomHost
     /// 読むだけ・中身は選択の範囲だけ（ファイル全体は読まない）（§45.5 P2）。</summary>
     Task<LoomoRoomResult> WhatHumanSeesAsync() => Task.FromResult(new LoomoRoomResult(false, "Not available in this build."));
 
-    /// <summary>デバッガが止まっている場所と、その場所の変数（§45.5 P2）。読むだけ。止まっていなければそう答える。</summary>
-    Task<LoomoRoomResult> DebugStateAsync() => Task.FromResult(new LoomoRoomResult(false, "Not available in this build."));
-
     /// <summary>ブラウザのペインのページのエラー・警告（ローカルのページだけ・§45.5 P2）。読むだけ。</summary>
     Task<LoomoRoomResult> BrowserErrorsAsync() => Task.FromResult(new LoomoRoomResult(false, "Not available in this build."));
 
@@ -538,10 +535,6 @@ public sealed class LoomoMcpTools(ILoomoRoomHost host)
             {
                 ["id"] = new JsonObject { ["type"] = "string", ["description"] = "The viewer id (its folder name)." },
             }, "id"),
-        Tool("debug_state",
-            "Read the debugger in Loomo: whether it is paused, where (the call stack, top frames) and the variables of the selected frame "
-            + "(values cut short). Read-only. Call it when a debug session is paused and you need to know the state.",
-            new JsonObject()),
         Tool("browser_errors",
             "Read the errors and warnings the page in Loomo's browser pane has logged since Loomo started watching it "
             + "(uncaught exceptions, console.error, console.warn), with the URL and line. Only for local pages (localhost, Loomo's files, "
@@ -594,8 +587,6 @@ public sealed class LoomoMcpTools(ILoomoRoomHost host)
                     return new LoomoRoomResult(true, host.MotionGuide());
                 case "what_human_sees":
                     return await host.WhatHumanSeesAsync().ConfigureAwait(false);
-                case "debug_state":
-                    return await host.DebugStateAsync().ConfigureAwait(false);
                 case "browser_errors":
                     return await host.BrowserErrorsAsync().ConfigureAwait(false);
                 case "show_viewer":

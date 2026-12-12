@@ -81,7 +81,7 @@
                             Background="{DynamicResource BgAlt}" Visibility="Collapsed"
                             ToolTip="このタブを切り替えずに、画面の末尾を見て 1 行送る" AutomationProperties.Name="覗く"
                             Click="OnPeekClick" />
-                    <!-- 止める：ターミナルは Ctrl+C を送る、デバッグはセッションを止める。 -->
+                    <!-- 止める：ターミナルは Ctrl+C を送る。 -->
                     <Button x:Name="StopButton" Content="■" Style="{StaticResource PaneHeaderGhostButton}"
                             ToolTip="止める（ターミナルは Ctrl+C を送る）" AutomationProperties.Name="止める"
                             Visibility="{Binding CanStop, Converter={StaticResource RunningVisibility}}"

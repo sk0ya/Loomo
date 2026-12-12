@@ -44,7 +44,6 @@ internal sealed class BrowserExtensionPopupController
             try
             {
                 await view.EnsureCoreWebView2Async();
-                WebViewEnvironment.NoteCreated();
             }
             catch
             {

@@ -39,31 +39,8 @@ internal static class PaneActivityPresentation
            || status.Contains("エラー", StringComparison.Ordinal)
            || status.Contains("中断", StringComparison.Ordinal);
 
-    public static (bool TaskWasRunning, PaneActivityKind UnseenCompletion) IdeTaskChanged(
-        bool wasRunning, bool isRunning, bool paneWatched, string status, PaneActivityKind previousCompletion)
-    {
-        var completion = previousCompletion;
-        if (wasRunning && !isRunning)
-            completion = paneWatched
-                ? PaneActivityKind.None
-                : IsFailedTaskStatus(status) ? PaneActivityKind.Failed : PaneActivityKind.Succeeded;
-        if (isRunning)
-            completion = PaneActivityKind.None;
-        return (isRunning, completion);
-    }
-
     public static PaneActivityKind Completion(bool paneWatched, bool succeeded)
         => paneWatched ? PaneActivityKind.None : succeeded ? PaneActivityKind.Succeeded : PaneActivityKind.Failed;
-
-    public static PaneActivityKind AggregateIde(
-        bool taskRunning, bool sessionBusy, bool sessionStopped, PaneActivityKind unseenCompletion)
-    {
-        if (taskRunning)
-            return PaneActivityKind.Running;
-        if (sessionBusy)
-            return sessionStopped ? PaneActivityKind.Stopped : PaneActivityKind.Running;
-        return unseenCompletion;
-    }
 
     /// <summary>タブを1つのバッジへ集約する。承認を待っている Claude Code ＞ 人間の番を待っている Claude Code ＞
     /// 見ていない間に鳴ったベル ＞ 作業中の Claude Code ＞ 進捗を出しているコマンド ＞
@@ -154,21 +131,12 @@ internal static class PaneActivityPresentation
             _ => $"● {progress.Percent}%",
         };
 
-    public static string IdeTaskLabel(string status)
-    {
-        var label = status.Trim().TrimEnd('…', '.');
-        return string.IsNullOrWhiteSpace(label) ? "実行中" : label;
-    }
-
     public static string BadgeText(
-        PaneActivityKind activity, bool isTerminal, bool isIde, bool ideTaskRunning,
-        int exitCode, string ideStatus, TerminalProgress progress = default)
+        PaneActivityKind activity, bool isTerminal, int exitCode, TerminalProgress progress = default)
         => activity switch
         {
             PaneActivityKind.Progress or PaneActivityKind.ProgressError => ProgressText(progress),
             PaneActivityKind.Bell => "🔔 呼び出し",
-            PaneActivityKind.Running when isIde && ideTaskRunning => $"● {IdeTaskLabel(ideStatus)}",
-            PaneActivityKind.Running when isIde => "● デバッグ中",
             PaneActivityKind.Running => "● 実行中",
             PaneActivityKind.Stopped => "● 停止中",
             PaneActivityKind.Approval => "● 承認待ち",
