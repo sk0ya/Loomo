@@ -304,6 +304,20 @@ public class EditorSupportRenderFlowTests
     }
 
     [Fact]
+    public async Task 対応するサポートが無いファイルではWebViewを起こさず案内を出す()
+    {
+        // 一文の案内のために WebView2 一式（ブラウザ・GPU・描画プロセス、private 約120MB）を起こしていた。
+        var host = new FakeHost();
+        var (flow, _) = Flow(host);
+
+        var frames = await Render(flow, Request(file: @"C:\work\app\notes.unknownext", lsp: null));
+
+        Assert.DoesNotContain("EnsureWebView", host.Calls);
+        var notice = Assert.IsType<EditorSupportFrameContent.NoticeContent>(Assert.Single(frames).Content);
+        Assert.Contains("対応するサポートはありません", notice.Notice.Message);
+    }
+
+    [Fact]
     public async Task WebViewを用意できないときは何も出さない()
     {
         // 載せる先が無いのにフレームを出すと、ヘッダーとタイトルだけ新しいファイルへ変わって

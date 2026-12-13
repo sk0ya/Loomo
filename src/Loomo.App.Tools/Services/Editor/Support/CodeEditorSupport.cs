@@ -406,6 +406,7 @@ internal static class LspNoticeModel
     /// <param name="ShowDocs">「導入手順」ボタンを出すか（コマンド無し・URL ありのとき）。</param>
     /// <param name="ShowSettings">「LSP 設定を開く」ボタンを出すか（prompt 非 null／失敗のとき）。</param>
     /// <param name="IsFailure">起動・初期化に失敗した旨の案内か（待機文言と区別する）。</param>
+    /// <param name="Heading">案内の見出し（null なら出さない）。</param>
     internal sealed record Notice(
         string Message,
         string? ServerName,
@@ -415,7 +416,8 @@ internal static class LspNoticeModel
         bool ShowInstall,
         bool ShowDocs,
         bool ShowSettings,
-        bool IsFailure = false);
+        bool IsFailure = false,
+        string? Heading = "コード構造");
 
     /// <summary>
     /// 実行時状態の一覧から、<paramref name="executable"/> の**失敗**を拾う。ワークスペースルートごとに

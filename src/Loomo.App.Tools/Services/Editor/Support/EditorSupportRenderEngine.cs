@@ -93,6 +93,14 @@ internal sealed class EditorSupportRenderEngine
         // WebView2 を使う提供者のときだけ、<b>組み立てより先に</b>用意する。以前は pending を積んでから
         // Ensure を await していたので、その await で追い越されると「差し替えた pending が誰にも
         // 描かれない」状態が残った。ビジュアル提供者（CSV グリッド・画像・Hex）では WebView2 を作らない。
+        // 対応する提供者が無いときも作らない——一文の案内のために WebView2 一式（ブラウザ・GPU・描画の
+        // 各プロセスで private 約120MB）を起こしていた。案内はコード表示と同じ WPF の案内面で出す。
+        if (provider is null)
+        {
+            _host.ClearFullPageRequest();
+            Emit(apply, CodeFrame(UnsupportedTitle, new EditorSupportFrameContent.NoticeContent(UnsupportedNotice)), ct);
+            return;
+        }
         string? readyPageKey = null;
         if (provider is not IEditorSupportVisualProvider)
         {
@@ -274,6 +282,14 @@ internal sealed class EditorSupportRenderEngine
 
     private static (int Line, int Col) Caret(EditorSupportRenderRequest request)
         => (request.CaretLine, request.CaretColumn);
+
+    internal const string UnsupportedTitle = "Editor Support";
+
+    /// <summary>対応する提供者が無いファイル（無題のタブを含む）の案内。</summary>
+    internal static readonly LspNoticeModel.Notice UnsupportedNotice = new(
+        "このファイルに対応するサポートはありません。",
+        ServerName: null, InstallCommand: null, DocsUrl: null, Extension: null,
+        ShowInstall: false, ShowDocs: false, ShowSettings: false, Heading: null);
 
     private static EditorSupportFrame CodeFrame(string title, EditorSupportFrameContent content)
         => new(title, ShowSlide: false, ShowOutline: false,

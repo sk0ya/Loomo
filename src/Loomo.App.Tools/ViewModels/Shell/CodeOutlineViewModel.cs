@@ -41,6 +41,11 @@ public sealed partial class CodeOutlineViewModel : ObservableObject
     public ObservableCollection<CodeCallSection> Sections { get; } = new();
 
     // ---- 案内（未接続／未導入） ----
+    /// <summary>案内の見出し。無い案内（対応するサポートが無いファイル）では出さない。</summary>
+    [ObservableProperty] private string? _noticeHeading;
+    /// <summary><see cref="NoticeHeading"/> が非空か。</summary>
+    public bool HasNoticeHeading => !string.IsNullOrEmpty(NoticeHeading);
+    partial void OnNoticeHeadingChanged(string? value) => OnPropertyChanged(nameof(HasNoticeHeading));
     [ObservableProperty] private string _noticeMessage = "";
     [ObservableProperty] private string? _serverLine;
     /// <summary><see cref="ServerLine"/> が非空か。</summary>
@@ -100,6 +105,7 @@ public sealed partial class CodeOutlineViewModel : ObservableObject
     internal void ShowNotice(LspNoticeModel.Notice notice)
     {
         IsNotice = true;
+        NoticeHeading = notice.Heading;
         NoticeMessage = notice.Message;
         ServerLine = notice.ServerName is null ? null : $"対応サーバー: {notice.ServerName}";
         CommandText = notice.InstallCommand;

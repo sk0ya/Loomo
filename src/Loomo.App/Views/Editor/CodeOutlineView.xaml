@@ -279,7 +279,8 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="10,8"
                       Visibility="{Binding IsNotice, Converter={StaticResource BoolVis}}">
             <StackPanel MaxWidth="560" HorizontalAlignment="Left">
-                <TextBlock Text="コード構造" FontWeight="SemiBold" FontSize="{DynamicResource Fs14}" Margin="0,0,0,8" />
+                <TextBlock Text="{Binding NoticeHeading}" FontWeight="SemiBold" FontSize="{DynamicResource Fs14}" Margin="0,0,0,8"
+                           Visibility="{Binding HasNoticeHeading, Converter={StaticResource BoolVis}}" />
                 <TextBlock Text="{Binding NoticeMessage}" TextWrapping="Wrap" Margin="0,0,0,8" />
                 <TextBlock Text="{Binding ServerLine}" Foreground="{DynamicResource FgDim}" Margin="0,0,0,8"
                            TextWrapping="Wrap"
