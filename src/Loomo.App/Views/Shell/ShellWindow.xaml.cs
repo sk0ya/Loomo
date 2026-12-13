@@ -554,10 +554,13 @@ public partial class ShellWindow : Window {
             else {
                 LoadLayouts(System.Array.Empty<SavedLayout>(), scratch: null, activeIndex: -1, dirty: false);
                 RestoreWingSnapshot(null);
-                PrepareDockSnapshot(dock: false, snapshot: null);
+                // 部屋がまだ無い起動も、新しい部屋と同じドックで始める（WorkspaceSessionCoordinator.DefaultDisplayMode）。
+                // ここだけ分割だと、フォルダーを開いた途端に並べ方が切り替わり、帯も出ていなかった。
+                PrepareDockSnapshot(dock: WorkspaceSessionCoordinator.DefaultDisplayMode == DisplayMode.Dock, snapshot: null);
                 ApplyDefaultLayout();
                 BrowserRoom.BrowserAddressSuggestions.SetText("");
                 BrowserRoom.CreateBrowserTab(BrowserPaneController.StartPageUrl, requestedTitle: BrowserPaneController.StartPageTitle);
+                CompleteDockSnapshotRestore();
             }
         } catch (Exception ex) {
             BrowserRoom.BrowserAddressSuggestions.SetText($"WebView2 initialization failed: {ex.Message}");

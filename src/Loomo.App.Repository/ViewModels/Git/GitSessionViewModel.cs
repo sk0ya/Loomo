@@ -51,7 +51,10 @@ public sealed partial class GitSessionViewModel : ObservableObject
     /// <summary>リポジトリでないときの文面。所有者が違うために git が拒否しているなら、init ではなく信頼を勧める（§24.91）。</summary>
     [ObservableProperty] private string _notRepositoryMessage = NotRepositoryText(null);
 
-    internal static string NotRepositoryText(string? untrustedPath) => untrustedPath is { Length: > 0 }
+    /// <param name="hasFolder">フォルダーが開かれているか。開かれていないのに「初期化できます」と勧めない（初回起動のドックの下に出る）。</param>
+    internal static string NotRepositoryText(string? untrustedPath, bool hasFolder = true) => !hasFolder
+        ? "フォルダーが開かれていません。フォルダーを開くと、その Git の履歴と変更がここに出ます。"
+        : untrustedPath is { Length: > 0 }
         ? $"このワークスペースのリポジトリ（{untrustedPath}）は今のユーザーの持ち物ではないため、git が扱いを拒否しています。サイドバーの Git パネルから信頼できます。"
         : "このワークスペースは git リポジトリではありません。サイドバーの Git パネルから初期化できます。";
     [ObservableProperty] private string _branchLabel = "";
@@ -389,7 +392,7 @@ public sealed partial class GitSessionViewModel : ObservableObject
         var overview = await _query.LoadOverviewAsync();
         _status = overview.Status;
         IsRepository = _status.IsRepository;
-        NotRepositoryMessage = NotRepositoryText(_status.UntrustedPath);
+        NotRepositoryMessage = NotRepositoryText(_status.UntrustedPath, hasFolder: !string.IsNullOrEmpty(workspaceRoot));
 
         if (!_status.IsRepository)
         {

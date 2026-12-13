@@ -52,5 +52,7 @@ public sealed class GitSafeDirectoryTests
         Assert.Contains("信頼できます", GitSessionViewModel.NotRepositoryText("D:/shared/repo"));
         Assert.Contains("D:/shared/repo", GitSessionViewModel.NotRepositoryText("D:/shared/repo"));
         Assert.Contains("初期化できます", GitSessionViewModel.NotRepositoryText(null));
+        // フォルダーが無いとき（初回起動のドック）は初期化を勧めない。
+        Assert.DoesNotContain("初期化", GitSessionViewModel.NotRepositoryText(null, hasFolder: false));
     }
 }
