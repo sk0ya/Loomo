@@ -132,6 +132,14 @@ public sealed class SettingsStore
         /// <summary>Claude にターミナルの出力を読ませるか（§45.5）。null=旧設定（未指定）→ 既定（切）を維持。</summary>
         public bool? ClaudeReadsTerminalOutput { get; set; }
 
+        // 以下は設定画面で切り替えても保存されていなかった項目（2026-12-13 に足した）。null＝旧設定（未指定）→ 既定を維持。
+        public bool? PersistentTerminalSessions { get; set; }
+        public bool? NotifyLongTerminalCommands { get; set; }
+        public bool? ClaudeCodeIdeIntegration { get; set; }
+        public bool? ClaudeContinueOnBrokenMotion { get; set; }
+        public bool? GitAutoFetch { get; set; }
+        public int? GitAutoFetchIntervalMinutes { get; set; }
+
         public PersistedVim? Vim { get; set; }
         public PersistedEditor? Editor { get; set; }
         public PersistedAppearance? Appearance { get; set; }
@@ -162,6 +170,12 @@ public sealed class SettingsStore
             GitLayout = PersistedGitPaneLayout.From(s.GitLayout),
             BrowserBookmarkBarVisible = s.BrowserBookmarkBarVisible,
             ClaudeReadsTerminalOutput = s.ClaudeReadsTerminalOutput,
+            PersistentTerminalSessions = s.PersistentTerminalSessions,
+            NotifyLongTerminalCommands = s.NotifyLongTerminalCommands,
+            ClaudeCodeIdeIntegration = s.ClaudeCodeIdeIntegration,
+            ClaudeContinueOnBrokenMotion = s.ClaudeContinueOnBrokenMotion,
+            GitAutoFetch = s.GitAutoFetch,
+            GitAutoFetchIntervalMinutes = s.GitAutoFetchIntervalMinutes,
             Vim = PersistedVim.From(s.Vim),
             Editor = PersistedEditor.From(s.Editor),
             Appearance = PersistedAppearance.From(s.Appearance),
@@ -193,6 +207,12 @@ public sealed class SettingsStore
             GitLayout?.ApplyTo(s.GitLayout);                                                      // 同上
             if (BrowserBookmarkBarVisible is { } bookmarkBar) s.BrowserBookmarkBarVisible = bookmarkBar; // 同上
             if (ClaudeReadsTerminalOutput is { } readsTerminal) s.ClaudeReadsTerminalOutput = readsTerminal; // 同上（既定は切）
+            if (PersistentTerminalSessions is { } persistentTerminalSessionsValue) s.PersistentTerminalSessions = persistentTerminalSessionsValue;
+            if (NotifyLongTerminalCommands is { } notifyLongTerminalCommandsValue) s.NotifyLongTerminalCommands = notifyLongTerminalCommandsValue;
+            if (ClaudeCodeIdeIntegration is { } claudeCodeIdeIntegrationValue) s.ClaudeCodeIdeIntegration = claudeCodeIdeIntegrationValue;
+            if (ClaudeContinueOnBrokenMotion is { } claudeContinueOnBrokenMotionValue) s.ClaudeContinueOnBrokenMotion = claudeContinueOnBrokenMotionValue;
+            if (GitAutoFetch is { } gitAutoFetchValue) s.GitAutoFetch = gitAutoFetchValue;
+            if (GitAutoFetchIntervalMinutes is { } gitAutoFetchIntervalMinutesValue) s.GitAutoFetchIntervalMinutes = gitAutoFetchIntervalMinutesValue;
             Vim?.ApplyTo(s.Vim);
             Editor?.ApplyTo(s.Editor); // 旧設定（null）は in-memory 既定を維持
             Appearance?.ApplyTo(s.Appearance); // 旧設定（null）は in-memory 既定を維持
@@ -312,12 +332,20 @@ public sealed class SettingsStore
         public bool GroupBrowserByDomain { get; set; }
         public bool ShowTerminal { get; set; } = true;
 
+        // 以下は設定画面で切り替えても保存されていなかった項目（2026-12-13 に足した）。null＝旧設定（未指定）→ 既定を維持。
+        public bool? ShowViewer { get; set; }
+        public bool? AutoShelve { get; set; }
+        public int? AutoShelveLimit { get; set; }
+
         public static PersistedTabsPanel From(TabsPanelSettings t) => new()
         {
             ShowEditor = t.ShowEditor,
             ShowBrowser = t.ShowBrowser,
             GroupBrowserByDomain = t.GroupBrowserByDomain,
             ShowTerminal = t.ShowTerminal,
+            ShowViewer = t.ShowViewer,
+            AutoShelve = t.AutoShelve,
+            AutoShelveLimit = t.AutoShelveLimit,
         };
 
         // 既存インスタンスを書き換える（DI シングルトンの参照を保つため置き換えない）。
@@ -327,6 +355,9 @@ public sealed class SettingsStore
             t.ShowBrowser = ShowBrowser;
             t.GroupBrowserByDomain = GroupBrowserByDomain;
             t.ShowTerminal = ShowTerminal;
+            if (ShowViewer is { } showViewerValue) t.ShowViewer = showViewerValue;
+            if (AutoShelve is { } autoShelveValue) t.AutoShelve = autoShelveValue;
+            if (AutoShelveLimit is { } autoShelveLimitValue) t.AutoShelveLimit = autoShelveLimitValue;
         }
     }
 
@@ -541,6 +572,13 @@ public sealed class SettingsStore
         /// <summary>袖の列数（1／2）。0＝旧設定（未指定）→ 既定（1列）を維持。</summary>
         public int WingColumns { get; set; }
 
+        // 以下は設定画面で切り替えても保存されていなかった項目（2026-12-13 に足した）。null＝旧設定（未指定）→ 既定を維持。
+        public bool? MarkdownSlideMode { get; set; }
+        public bool? MarkdownOutlineVisible { get; set; }
+        public bool? EditorOutlineVisible { get; set; }
+        public bool? TerminalFontLigatures { get; set; }
+        public bool? TerminalLineTimeOnHover { get; set; }
+
         public static PersistedAppearance From(AppearanceSettings a) => new()
         {
             EditorTheme = a.EditorTheme,
@@ -550,6 +588,11 @@ public sealed class SettingsStore
             TerminalTheme = a.TerminalTheme,
             TerminalFontFamily = a.TerminalFontFamily,
             TerminalFontSize = a.TerminalFontSize,
+            MarkdownSlideMode = a.MarkdownSlideMode,
+            MarkdownOutlineVisible = a.MarkdownOutlineVisible,
+            EditorOutlineVisible = a.EditorOutlineVisible,
+            TerminalFontLigatures = a.TerminalFontLigatures,
+            TerminalLineTimeOnHover = a.TerminalLineTimeOnHover,
             UiFontSize = a.UiFontSize,
             WingColumns = a.WingColumns,
         };
@@ -563,6 +606,11 @@ public sealed class SettingsStore
             if (!string.IsNullOrWhiteSpace(TerminalTheme)) a.TerminalTheme = TerminalTheme;
             a.TerminalFontFamily = string.IsNullOrWhiteSpace(TerminalFontFamily) ? null : TerminalFontFamily;
             if (TerminalFontSize > 0) a.TerminalFontSize = TerminalFontSize;
+            if (MarkdownSlideMode is { } markdownSlideModeValue) a.MarkdownSlideMode = markdownSlideModeValue;
+            if (MarkdownOutlineVisible is { } markdownOutlineVisibleValue) a.MarkdownOutlineVisible = markdownOutlineVisibleValue;
+            if (EditorOutlineVisible is { } editorOutlineVisibleValue) a.EditorOutlineVisible = editorOutlineVisibleValue;
+            if (TerminalFontLigatures is { } terminalFontLigaturesValue) a.TerminalFontLigatures = terminalFontLigaturesValue;
+            if (TerminalLineTimeOnHover is { } terminalLineTimeOnHoverValue) a.TerminalLineTimeOnHover = terminalLineTimeOnHoverValue;
             if (UiFontSize > 0) a.UiFontSize = UiFontSize;
             if (WingColumns > 0) a.WingColumns = WingColumns;   // 0＝旧設定（未指定）は既定（1列）のまま
         }
@@ -607,6 +655,13 @@ public sealed class SettingsStore
         public int TabWidth { get; set; } = 2;
         public bool UseSpacesForTab { get; set; } = true;
 
+        // 以下は設定画面で切り替えても保存されていなかった項目（2026-12-13 に足した）。null＝旧設定（未指定）→ 既定を維持。
+        public bool? ShowCaretLineBlame { get; set; }
+        public bool? PersistUndoHistory { get; set; }
+        public string? ImagePasteDirectory { get; set; }
+        public string? ImagePasteFileName { get; set; }
+        public string? ImagePasteAltText { get; set; }
+
         public static PersistedEditor From(EditorSettings e) => new()
         {
             HighlightWhitespace = e.HighlightWhitespace,
@@ -624,6 +679,11 @@ public sealed class SettingsStore
             LinkedEditing = e.LinkedEditing,
             ShowInlayHints = e.ShowInlayHints,
             InlineSuggest = e.InlineSuggest,
+            ShowCaretLineBlame = e.ShowCaretLineBlame,
+            PersistUndoHistory = e.PersistUndoHistory,
+            ImagePasteDirectory = e.ImagePasteDirectory,
+            ImagePasteFileName = e.ImagePasteFileName,
+            ImagePasteAltText = e.ImagePasteAltText,
             TabWidth = e.TabWidth,
             UseSpacesForTab = e.UseSpacesForTab,
         };
@@ -645,6 +705,11 @@ public sealed class SettingsStore
             e.LinkedEditing = LinkedEditing;
             e.ShowInlayHints = ShowInlayHints;
             e.InlineSuggest = InlineSuggest;
+            if (ShowCaretLineBlame is { } showCaretLineBlameValue) e.ShowCaretLineBlame = showCaretLineBlameValue;
+            if (PersistUndoHistory is { } persistUndoHistoryValue) e.PersistUndoHistory = persistUndoHistoryValue;
+            if (ImagePasteDirectory is { } imagePasteDirectoryValue) e.ImagePasteDirectory = imagePasteDirectoryValue;
+            if (ImagePasteFileName is { } imagePasteFileNameValue) e.ImagePasteFileName = imagePasteFileNameValue;
+            if (ImagePasteAltText is { } imagePasteAltTextValue) e.ImagePasteAltText = imagePasteAltTextValue;
             e.TabWidth = TabWidth > 0 ? TabWidth : 2;
             e.UseSpacesForTab = UseSpacesForTab;
         }
