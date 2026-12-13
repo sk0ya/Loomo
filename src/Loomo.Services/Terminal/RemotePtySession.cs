@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.IO;
 using System.IO.Pipes;
 using System.Text;
@@ -19,18 +20,30 @@ namespace sk0ya.Loomo.Services.Terminal;
 public sealed class RemotePtySession : ITerminalSession
 {
     private readonly NamedPipeClientStream _pipe;
-    private readonly object _writeGate = new();
     private int _started;
     private int _disposed;
     private int _exitRaised;
     private readonly ManualResetEventSlim _readerDone = new(initialState: true);
     private Thread? _reader;
 
+    /// <summary>
+    /// 送るフレームの行列。打鍵は UI スレッドから来るが、パイプへの書き込みは専用スレッドだけがする。
+    /// パイプは非同期ハンドルでホスト側に受けバッファーが無いので、同期の Write はホストが読み取るまで返らない
+    /// （スレッドプール経由の完了待ちを含む）。UI スレッドで書いていたころは1打鍵ごとにこの往復を待ち、
+    /// キーを連打すると待ちが打鍵の間隔に食い込んで UI が詰まった（実測で1打鍵平均約23ms）。
+    /// 書き手が1本なので、入力・リサイズ・Kill の順番はそのまま保たれる。
+    /// </summary>
+    private readonly BlockingCollection<(PtyProtocol.FrameType Type, byte[] Payload)> _outbox = new();
+    private readonly ManualResetEventSlim _writerDone = new(initialState: false);
+    private readonly Thread _writer;
+
     internal RemotePtySession(NamedPipeClientStream pipe, bool created, int shellProcessId = 0)
     {
         _pipe = pipe;
         Created = created;
         ShellProcessId = shellProcessId;
+        _writer = new Thread(WriteLoop) { IsBackground = true, Name = "RemotePtySessionWriter" };
+        _writer.Start();
     }
 
     /// <summary>新しく作ったシェルなら true、生きていたシェルに繋ぎ直したなら false。</summary>
@@ -85,11 +98,20 @@ public sealed class RemotePtySession : ITerminalSession
         if (Interlocked.Exchange(ref _disposed, 1) != 0)
             return;
         Send(PtyProtocol.FrameType.Kill, [], evenIfDisposed: true);
+        DrainOutbox();
         // ホストが Kill を読み終える（＝接続を閉じる）まで待つ。待たないと、すぐ後に同じタブ ID で
         // 作り直しに来た Open が、まだ殺される前のシェルを掴んでしまう（再起動ボタン）。
         if (!ReferenceEquals(Thread.CurrentThread, _reader))
             _readerDone.Wait(TimeSpan.FromSeconds(2));
         try { _pipe.Dispose(); } catch { }
+    }
+
+    /// <summary>積んだフレーム（最後の Kill / Park まで）を書き切らせる。閉じる前に呼ぶ。</summary>
+    private void DrainOutbox()
+    {
+        _outbox.CompleteAdding();
+        if (!ReferenceEquals(Thread.CurrentThread, _writer))
+            _writerDone.Wait(TimeSpan.FromSeconds(2));
     }
 
     /// <summary>
@@ -106,6 +128,7 @@ public sealed class RemotePtySession : ITerminalSession
         if (Interlocked.Exchange(ref _disposed, 1) != 0)
             return;
         Send(PtyProtocol.FrameType.Park, payload, evenIfDisposed: true);
+        DrainOutbox();
         // ホストが Park を読み終える（＝接続を閉じる）まで待つ。待たずに捨てると、Park が届く前に切れて
         // ただの切り離し（期限なし）になりうる。
         if (!ReferenceEquals(Thread.CurrentThread, _reader))
@@ -117,6 +140,7 @@ public sealed class RemotePtySession : ITerminalSession
     internal void Abandon()
     {
         Interlocked.Exchange(ref _disposed, 1);
+        _outbox.CompleteAdding();
         try { _pipe.Dispose(); } catch { }
     }
 
@@ -130,16 +154,39 @@ public sealed class RemotePtySession : ITerminalSession
     {
         if (!evenIfDisposed && Volatile.Read(ref _disposed) != 0)
             return;
-        lock (_writeGate)
+        try
         {
-            try
+            _outbox.Add((type, payload));
+        }
+        catch (InvalidOperationException)
+        {
+            // もう閉じた（Kill / Park を送り終えた・接続が切れた）。
+        }
+    }
+
+    private void WriteLoop()
+    {
+        try
+        {
+            bool broken = false;
+            foreach (var (type, payload) in _outbox.GetConsumingEnumerable())
             {
-                PtyProtocol.WriteFrame(_pipe, type, payload);
+                if (broken)
+                    continue;
+                try
+                {
+                    PtyProtocol.WriteFrame(_pipe, type, payload);
+                }
+                catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException)
+                {
+                    // ホストが落ちた。読み取り側が終了として伝える。残りは読み捨てる。
+                    broken = true;
+                }
             }
-            catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException)
-            {
-                // ホストが落ちた。読み取り側が終了として伝える。
-            }
+        }
+        finally
+        {
+            _writerDone.Set();
         }
     }
 
@@ -168,6 +215,8 @@ public sealed class RemotePtySession : ITerminalSession
         {
             // 終了を知らせる前に：受け手が UI スレッドへ同期で回すと、Dispose で待っている UI スレッドと詰む。
             _readerDone.Set();
+            // 接続が切れた後に積むものは届かない。書き手のスレッドも終わらせる。
+            _outbox.CompleteAdding();
         }
 
         RaiseExited(exitCode);

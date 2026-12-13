@@ -25,6 +25,9 @@ public static class PtyProtocol
     /// <summary>1フレームの上限。スナップショット（スクロールバック全体）が一番大きい。</summary>
     public const int MaxFrameBytes = 256 * 1024 * 1024;
 
+    /// <summary>ここまでの本体はヘッダーとまとめて1回で書く（<see cref="WriteFrame"/>）。</summary>
+    private const int SingleWriteMaxPayload = 64 * 1024;
+
     public static readonly JsonSerializerOptions Json = new()
     {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
@@ -149,14 +152,40 @@ public static class PtyProtocol
     /// <summary>ホストが生きている間握っている名前付きミューテックス。在否を待たずに確かめるのに使う。</summary>
     public static string HostMutexName(string pipeName) => $@"Local\{pipeName}-host";
 
+    /// <summary>
+    /// 1フレームを<b>1回の Write</b> で書く。パイプは両端とも非同期ハンドルでホスト側の受けバッファーが無いので、
+    /// 同期の Write は相手が読み取るまで返らない。ヘッダーと本体を分けて書くと、その往復が1フレームに2回かかっていた。
+    /// 大きい本体（スナップショット）は往復1回ぶんが誤差なので、写し直さずに分けて書く。
+    /// </summary>
     public static void WriteFrame(Stream stream, FrameType type, ReadOnlySpan<byte> payload)
     {
-        Span<byte> header = stackalloc byte[5];
-        header[0] = (byte)type;
-        BinaryPrimitives.WriteInt32LittleEndian(header[1..], payload.Length);
-        stream.Write(header);
-        stream.Write(payload);
-        stream.Flush();
+        if (payload.Length > SingleWriteMaxPayload)
+        {
+            Span<byte> header = stackalloc byte[5];
+            header[0] = (byte)type;
+            BinaryPrimitives.WriteInt32LittleEndian(header[1..], payload.Length);
+            stream.Write(header);
+            stream.Write(payload);
+            stream.Flush();
+            return;
+        }
+
+        int length = 5 + payload.Length;
+        byte[]? rented = length > 512 ? System.Buffers.ArrayPool<byte>.Shared.Rent(length) : null;
+        Span<byte> frame = rented is null ? stackalloc byte[length] : rented.AsSpan(0, length);
+        try
+        {
+            frame[0] = (byte)type;
+            BinaryPrimitives.WriteInt32LittleEndian(frame[1..5], payload.Length);
+            payload.CopyTo(frame[5..]);
+            stream.Write(frame);
+            stream.Flush();
+        }
+        finally
+        {
+            if (rented is not null)
+                System.Buffers.ArrayPool<byte>.Shared.Return(rented);
+        }
     }
 
     public static void WriteJson<T>(Stream stream, FrameType type, T value) =>
