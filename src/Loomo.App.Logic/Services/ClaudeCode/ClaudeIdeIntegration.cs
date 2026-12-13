@@ -67,7 +67,9 @@ internal sealed class ClaudeIdeIntegration : IDisposable
         try
         {
             _server = new ClaudeIdeServer(new Host(this), () => _folders);
+            _server.ConnectionsChanged += OnConnectionsChanged;
             _server.Start();
+            _vm.Tabs.PropertyChanged += OnTabsPropertyChanged;
         }
         catch (Exception ex)
         {
@@ -87,6 +89,9 @@ internal sealed class ClaudeIdeIntegration : IDisposable
     public void Dispose()
     {
         _workspace.FoldersChanged -= OnFoldersChanged;
+        _vm.Tabs.PropertyChanged -= OnTabsPropertyChanged;
+        if (_server is not null)
+            _server.ConnectionsChanged -= OnConnectionsChanged;
         _selectionTimer?.Stop();
         _server?.Dispose();
         _server = null;
@@ -103,7 +108,7 @@ internal sealed class ClaudeIdeIntegration : IDisposable
 
     /// <summary>選択はキー入力ごとに動くので、落ち着いてから（200ms）1回だけ送る。誰も繋いでいなければ何もしない
     /// ——エディタの打鍵の経路に余計な仕事を足さない（§31.15）。</summary>
-    private void ScheduleSelection(VimEditorControl control)
+    private void ScheduleSelection(VimEditorControl? control)
     {
         if (_server is not { ConnectionCount: > 0 })
             return;
@@ -123,13 +128,35 @@ internal sealed class ClaudeIdeIntegration : IDisposable
 
     private void PublishSelection()
     {
-        if (_server is not { } server || _selectionSource is not { } control
-            || !ReferenceEquals(_editors.ActiveTab is { IsRealized: true } tab ? tab.Control : null, control)
+        var active = _editors.ActiveTab is { IsRealized: true } tab ? tab.Control : null;
+        if (_server is not { } server || (_selectionSource ?? active) is not { } control
+            || !ReferenceEquals(active, control)
             || SelectionOf(control) is not { } selection
             || selection == _lastSelection)
             return;
         _lastSelection = selection;
         server.PublishSelection(selection);
+    }
+
+    /// <summary>前面のエディタのタブが替わったら、キャレットが動かなくてもいまの場所を送る
+    /// （送るのが選択とキャレットの動きだけだと、タブを替えただけでは Claude の文脈が前のファイルのままになる）。</summary>
+    private void OnTabsPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(TabsViewModel.ActiveEditorTab))
+            ScheduleSelection(null);
+    }
+
+    /// <summary>claude が繋いできたら、いまの場所を一度送る。誰も繋いでいない間は選択を覚えないので、
+    /// これが無いと繋いだ直後の Claude は人が何を開いているかを知らない。呼ばれるのはサーバーのスレッド。</summary>
+    private void OnConnectionsChanged(object? sender, EventArgs e)
+    {
+        if (_server is not { ConnectionCount: > 0 })
+            return;
+        _ = _dispatcher.InvokeAsync(() =>
+        {
+            _lastSelection = null;
+            ScheduleSelection(null);
+        });
     }
 
     private static ClaudeIdeSelection? SelectionOf(VimEditorControl control)
