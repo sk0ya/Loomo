@@ -33,9 +33,11 @@ public sealed class GitCompareByRepositoryTests : IDisposable
         vm.Restore(new GitCompareSnapshot { Kind = (int)GitCompareBaseKind.Revision, Revision = "abc123" });
 
         git.SetActiveRoot(b);
+        UiDispatchSync.Flush(); // 預け替えは UiDispatch.Post 越し（別のテストの STA ホストが回っていると後回しになる）
         Assert.Equal(GitCompareBaseKind.WorkingTree, vm.Selection.Kind); // 初めて見るリポジトリは作業ツリー基準
 
         git.SetActiveRoot(a);
+        UiDispatchSync.Flush();
         Assert.Equal(GitCompareBaseKind.Revision, vm.Selection.Kind);
         Assert.Equal("abc123", vm.Revision);
 
