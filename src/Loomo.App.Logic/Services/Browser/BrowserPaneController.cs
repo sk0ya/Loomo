@@ -33,6 +33,13 @@ internal sealed partial class BrowserPaneController
     /// <summary>新しいタブ・ホームの既定のページ。</summary>
     public const string DefaultBrowserUrl = "https://www.google.com/";
 
+    /// <summary>部屋に初めてブラウザのタブを置くときのページ（まだ何も選んでいない）。空白にしてアドレス欄の案内を見せる——
+    /// 既定のページ（<see cref="DefaultBrowserUrl"/>）だと、初回は検索サイトの勧誘が大きく出て何の画面か分からない。</summary>
+    public const string StartPageUrl = "about:blank";
+
+    /// <summary>新しく置いたブラウザのタブの見出し（<see cref="StartPageUrl"/> のあいだ）。</summary>
+    public const string StartPageTitle = "新しいタブ";
+
     private readonly IBrowserPaneView view;
     private readonly BrowserService _browser;
     private readonly TabIconService _tabIcons;

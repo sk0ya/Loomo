@@ -98,10 +98,12 @@ public partial class ShellWindow {
             return;
         }
         browserWorkspace.IsInitialized = true;
-        var restore = WorkspaceSessionCoordinator.ResolveBrowserTabRestorePlan(workspace, DefaultBrowserUrl);
+        // 保存されたタブが無い部屋（初めて開く部屋）は空白のページから（BrowserPaneController.StartPageUrl）。
+        var restore = WorkspaceSessionCoordinator.ResolveBrowserTabRestorePlan(workspace, BrowserPaneController.StartPageUrl);
         foreach (var snapshot in restore.Snapshots) {
-            var tab = BrowserRoom.CreateBrowserTab(snapshot.Url ?? DefaultBrowserUrl,
-                snapshot.Id == Guid.Empty ? null : snapshot.Id, snapshot.Title);
+            var url = snapshot.Url ?? BrowserPaneController.StartPageUrl;
+            var title = snapshot.Title ?? (url == BrowserPaneController.StartPageUrl ? BrowserPaneController.StartPageTitle : null);
+            var tab = BrowserRoom.CreateBrowserTab(url, snapshot.Id == Guid.Empty ? null : snapshot.Id, title);
             tab.LastSeenUtc = snapshot.LastSeenUtc ?? default;
             tab.IsPinned = snapshot.IsPinned;
             _vm.Tabs.SetTabPinned(tab.Id, tab.IsPinned);

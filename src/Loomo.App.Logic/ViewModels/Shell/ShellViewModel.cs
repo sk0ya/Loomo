@@ -48,6 +48,8 @@ public sealed partial class ShellViewModel : ObservableObject
     public HarnessPaneViewModel Harness { get; }
     public WorkspaceListViewModel Workspaces { get; }
     public TabsViewModel Tabs { get; }
+    /// <summary>初めて起動したときにエディタ欄へ重ねる開始画面（部屋がまだ無いあいだだけ）。</summary>
+    public StartScreenViewModel StartScreen { get; }
     public TodoTreeViewModel? TodoTree { get; }
     public RecentItemsViewModel Recent { get; }
     public SettingsViewModel Settings { get; }
@@ -203,6 +205,7 @@ public sealed partial class ShellViewModel : ObservableObject
         Harness = harness;
         Workspaces = workspaces;
         Tabs = tabs;
+        StartScreen = new StartScreenViewModel(workspaces, tabs);
         TodoTree = todoTree;
         Recent = recent ?? new RecentItemsViewModel(new RecentUsageService());
         Settings = settings;

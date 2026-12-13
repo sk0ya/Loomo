@@ -630,10 +630,19 @@
 
             <Border Visibility="{Binding HasVisibleNodes, Converter={StaticResource InverseBoolToVis}}"
                     Padding="14,18">
-                <TextBlock Text="{Binding EmptyMessage}"
-                           Foreground="{DynamicResource FgDim}"
-                           FontSize="{DynamicResource Fs12}"
-                           TextWrapping="Wrap" />
+                <StackPanel>
+                    <TextBlock Text="{Binding EmptyMessage}"
+                               Foreground="{DynamicResource FgDim}"
+                               FontSize="{DynamicResource Fs12}"
+                               TextWrapping="Wrap" />
+                    <!-- 初めて起動した人の入口（開始画面のボタンと同じ行き先）。部屋が一つも無いうちだけ出る。 -->
+                    <Button Content="フォルダーを開く…"
+                            Style="{StaticResource SecondaryButton}"
+                            HorizontalAlignment="Left" Margin="0,10,0,0"
+                            Command="{Binding RequestOpenFolderCommand}"
+                            ToolTip="作業するフォルダーを選んで、ワークスペースとして開きます"
+                            Visibility="{Binding NeedsFolder, Converter={StaticResource BoolToVis}}" />
+                </StackPanel>
             </Border>
         </Grid>
     </DockPanel>

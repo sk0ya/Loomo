@@ -80,7 +80,19 @@ public sealed partial class FolderTreeViewModel : ObservableObject
     private bool _hasVisibleNodes;
 
     [ObservableProperty]
-    private string _emptyMessage = "";
+    private string _emptyMessage = NoFolderMessage;
+
+    /// <summary>フォルダーがまだ一つも開かれていない（空の表示に「フォルダーを開く…」を出す）。</summary>
+    [ObservableProperty]
+    private bool _needsFolder = true;
+
+    private const string NoFolderMessage = "フォルダーが開かれていません。";
+
+    /// <summary>空の表示の「フォルダーを開く…」が押された。開き方（ダイアログ・ワークスペースにする）は受け手が決める。</summary>
+    public event EventHandler? OpenFolderRequested;
+
+    [RelayCommand]
+    private void RequestOpenFolder() => OpenFolderRequested?.Invoke(this, EventArgs.Empty);
 
     public ObservableCollection<FileNodeViewModel> Nodes { get; } = new();
 
@@ -335,7 +347,8 @@ public sealed partial class FolderTreeViewModel : ObservableObject
         {
             Nodes.Clear();
             HasVisibleNodes = false;
-            EmptyMessage = "フォルダを開いてください";
+            NeedsFolder = true;
+            EmptyMessage = NoFolderMessage;
             return;
         }
 
@@ -350,6 +363,7 @@ public sealed partial class FolderTreeViewModel : ObservableObject
             ApplyPendingViewState(Nodes, _currentRoot, _workspaceRoot);
 
         HasVisibleNodes = Nodes.Count > 0;
+        NeedsFolder = false;
         EmptyMessage = CreateEmptyMessage();
     }
 
@@ -663,7 +677,7 @@ public sealed partial class FolderTreeViewModel : ObservableObject
     private string CreateEmptyMessage()
     {
         if (_currentRoot is null)
-            return "フォルダを開いてください";
+            return NoFolderMessage;
 
         if (FolderTreeShellNamespaces.IsShellPath(_currentRoot)
             && !_query.DirectoryExists(_currentRoot))
@@ -811,7 +825,8 @@ public sealed partial class FolderTreeViewModel : ObservableObject
                 state.HeaderNode = node;
 
         HasVisibleNodes = Nodes.Count > 0;
-        EmptyMessage = Nodes.Count == 0 ? "フォルダを開いてください" : "";
+        NeedsFolder = Nodes.Count == 0;
+        EmptyMessage = Nodes.Count == 0 ? NoFolderMessage : "";
 
         RefreshGitStateAsync();
     }

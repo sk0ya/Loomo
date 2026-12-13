@@ -1210,7 +1210,60 @@
                             </ListBox>
                         </Grid>
                     </Border>
-                    <Grid x:Name="EditorContentHost" />
+                    <Grid>
+                        <Grid x:Name="EditorContentHost" />
+                        <!-- 開始画面：部屋がまだ一つも無く、エディタが空の無題タブだけのあいだ重ねる（StartScreenViewModel）。
+                             EditorContentHost の子は PaneSplitView が組み直すので、その外の兄弟に置く。 -->
+                        <Border x:Name="StartScreenOverlay" Background="{DynamicResource Bg}"
+                                Visibility="{Binding StartScreen.IsVisible, Converter={StaticResource BoolToVis}}"
+                                IsVisibleChanged="OnStartScreenVisibleChanged">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" MaxWidth="460">
+                                    <TextBlock Text="作業するフォルダーを開いてください" FontSize="{DynamicResource Fs20}"
+                                               Foreground="{DynamicResource Fg}" TextWrapping="Wrap" />
+                                    <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" FontSize="{DynamicResource Fs13}"
+                                               Foreground="{DynamicResource FgDim}"
+                                               Text="開いたフォルダーはワークスペースになり、タブや配置が次に開いたときも元どおりになります。" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                                        <Button x:Name="StartScreenOpenFolderButton" Content="フォルダーを開く…"
+                                                Style="{StaticResource FlatButton}"
+                                                Command="{Binding StartScreen.OpenFolderCommand}"
+                                                ToolTip="作業するフォルダーを選んで、ワークスペースとして開きます" />
+                                        <Button Content="空のファイルに書く" Margin="8,0,0,0"
+                                                Style="{StaticResource SecondaryButton}"
+                                                Command="{Binding StartScreen.WriteCommand}"
+                                                ToolTip="この画面をしまって、無題のファイルに書き始めます" />
+                                    </StackPanel>
+                                    <Grid Margin="0,24,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Ctrl+Shift+P" Margin="0,0,16,6"
+                                                   FontSize="{DynamicResource Fs13}" Foreground="{DynamicResource Fg}" />
+                                        <TextBlock Grid.Row="0" Grid.Column="1" Margin="0,0,0,6" TextWrapping="Wrap"
+                                                   FontSize="{DynamicResource Fs13}" Foreground="{DynamicResource FgDim}"
+                                                   Text="コマンドパレット。すべての操作をここから探せます" />
+                                        <TextBlock Grid.Row="1" Grid.Column="0" Text="左下の ⌨" Margin="0,0,16,6"
+                                                   FontSize="{DynamicResource Fs13}" Foreground="{DynamicResource Fg}" />
+                                        <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,0,0,6" TextWrapping="Wrap"
+                                                   FontSize="{DynamicResource Fs13}" Foreground="{DynamicResource FgDim}"
+                                                   Text="キーボードショートカットの一覧" />
+                                        <TextBlock Grid.Row="2" Grid.Column="0" Text="claude" Margin="0,0,16,0"
+                                                   FontSize="{DynamicResource Fs13}" Foreground="{DynamicResource Fg}" />
+                                        <TextBlock Grid.Row="2" Grid.Column="1" TextWrapping="Wrap"
+                                                   FontSize="{DynamicResource Fs13}" Foreground="{DynamicResource FgDim}"
+                                                   Text="フォルダーを開いたあと、ターミナルで打つと Claude Code が Loomo とつながります" />
+                                    </Grid>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Border>
+                    </Grid>
                 </DockPanel>
 
                 <!-- EditorSupport : アクティブなエディタのファイルに対応するサポート（Markdown プレビュー等）を自動表示 -->
@@ -1409,6 +1462,20 @@
                                      KeyDown="OnBrowserAddressKeyDown"
                                      TextChanged="OnBrowserAddressTextChanged"
                                      LostKeyboardFocus="OnBrowserAddressLostFocus" />
+                            <!-- 空の欄の案内（空白のページのとき・打ち始めたら消える）。押下は下の欄へ通す。 -->
+                            <TextBlock Text="URL か検索語を入力" IsHitTestVisible="False" VerticalAlignment="Center"
+                                       Margin="6,0,0,0" Foreground="{DynamicResource FgDim}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Text, ElementName=BrowserAddressBox}" Value="">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
                             <Popup x:Name="BrowserSuggestPopup" PlacementTarget="{Binding ElementName=BrowserAddressBox}"
                                    Placement="Bottom" StaysOpen="True" AllowsTransparency="True"
                                    Width="{Binding ActualWidth, ElementName=BrowserAddressBox}"

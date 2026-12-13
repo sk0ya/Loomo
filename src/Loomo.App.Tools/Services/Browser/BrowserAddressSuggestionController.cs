@@ -32,7 +32,8 @@ internal sealed class BrowserAddressSuggestionController
     internal void SetText(string text)
     {
         _suppressSuggestions = true;
-        try { _addressBox.Text = text; }
+        // 空白のページ（about:blank）はアドレス欄を空にして、欄の案内（「URL か検索語を入力」）を見せる。
+        try { _addressBox.Text = string.Equals(text, "about:blank", StringComparison.OrdinalIgnoreCase) ? "" : text; }
         finally { _suppressSuggestions = false; }
         CloseSuggestions();
     }

@@ -556,8 +556,8 @@ public partial class ShellWindow : Window {
                 RestoreWingSnapshot(null);
                 PrepareDockSnapshot(dock: false, snapshot: null);
                 ApplyDefaultLayout();
-                BrowserRoom.BrowserAddressSuggestions.SetText(DefaultBrowserUrl);
-                BrowserRoom.CreateBrowserTab(DefaultBrowserUrl);
+                BrowserRoom.BrowserAddressSuggestions.SetText("");
+                BrowserRoom.CreateBrowserTab(BrowserPaneController.StartPageUrl, requestedTitle: BrowserPaneController.StartPageTitle);
             }
         } catch (Exception ex) {
             BrowserRoom.BrowserAddressSuggestions.SetText($"WebView2 initialization failed: {ex.Message}");
