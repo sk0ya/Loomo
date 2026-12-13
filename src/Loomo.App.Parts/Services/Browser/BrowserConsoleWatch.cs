@@ -30,6 +30,8 @@ internal static class BrowserConsoleWatch
             if (BrowserConsoleLog.ParseConsole(e.ParameterObjectAsJson, DateTimeOffset.Now) is { } entry)
                 log.Add(entry);
         };
+        // 新しいページ（同じ文書の中の遷移は来ない）で、人に見せる件数を数え直す。
+        core.NavigationStarting += (_, _) => log.MarkPageStart(DateTimeOffset.Now);
         // 購読の後で有効にする（有効にすると、それ以降のイベントが届く）。失敗しても表示は止めない。
         _ = Enable(core);
     }

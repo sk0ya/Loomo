@@ -1,4 +1,5 @@
 using sk0ya.Loomo.App.Views;
+using sk0ya.Loomo.App.Services.Browser;
 using System.IO;
 using sk0ya.Loomo.App.ViewModels;
 
@@ -375,6 +376,7 @@ internal sealed partial class BrowserPaneController
             BrowserSupport.AddPageCodeMenuItems(tab, core, e);       // 記事のコードブロック → 調べ始めた場所・ターミナル・エディタ（§41.8）
         };
         BrowserFind.Hook(core);
+        BrowserConsoleWatch.LogFor(core).Changed += () => UpdatePageErrors(tab);
     }
     public void ScheduleBrowserRealize(BrowserTab? tab) {
         if (tab is null || tab.RealizationStarted || !IsPaneMaterialized(PaneKind.Browser))
@@ -586,6 +588,31 @@ internal sealed partial class BrowserPaneController
             return;
         BrowserDisplayMapper.ApplyToolbar(
             _vm.Browser, tab.View.TryCore(), tab.IsLoading, tab.View.ZoomFactor);
+        UpdatePageErrors(tab);
+    }
+
+    // ── ページのエラーの印（Zen 1.26 の Developer Mode） ─────────────────────
+    /// <summary>いま見ているローカルのページが出した例外とエラーの数を、見出しの印に出す。開発サーバーのページが裏で壊れていることが、
+    /// Claude に聞かなくても周辺視野で分かるように。ほかのサイトでは数えない（サインインしたページの中身を拾わない）。</summary>
+    private void UpdatePageErrors(BrowserTab tab) {
+        if (!ReferenceEquals(tab, _activeBrowserTab))
+            return;
+        var core = tab.View.TryCore();
+        var errors = core is not null && BrowserSupport.IsLocalPage(core.Source)
+            ? BrowserConsoleWatch.LogFor(core).PageErrors()
+            : [];
+        _vm.Browser.PageErrorCount = errors.Count;
+        _vm.Browser.PageErrorToolTip = errors.Count == 0 ? "" : string.Join("\n", errors.Take(3).Select(e =>
+            $"[{e.Kind}] {e.Text}" + (e.Line > 0 ? $"  ({e.Url}:{e.Line})" : e.Url.Length > 0 ? $"  ({e.Url})" : "")))
+            + "\n\n押すと DevTools を開きます";
+    }
+
+    /// <summary>エラーの印を押した：いま見ているページの DevTools を開く。</summary>
+    public void OnBrowserPageErrorsClick(object sender, RoutedEventArgs e) {
+        if (ActiveBrowserView?.TryCore() is { } core)
+            core.OpenDevToolsWindow();
+        else
+            ToastService.Info("DevTools を開けませんでした（ページがまだ読み込まれていません）");
     }
 
     public void OnBrowserHome(object sender, RoutedEventArgs e) => NavigateBrowser(DefaultBrowserUrl);

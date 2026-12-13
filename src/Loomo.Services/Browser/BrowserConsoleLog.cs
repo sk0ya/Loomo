@@ -20,6 +20,10 @@ public sealed class BrowserConsoleLog
 
     private readonly object _gate = new();
     private readonly List<BrowserConsoleEntry> _entries = new();
+    private DateTimeOffset _pageStart = DateTimeOffset.MinValue;
+
+    /// <summary>記録が増えた・ページが替わった（ブラウザのエラーの印を出し直す合図）。</summary>
+    public event Action? Changed;
 
     public void Add(BrowserConsoleEntry entry)
     {
@@ -29,6 +33,23 @@ public sealed class BrowserConsoleLog
             if (_entries.Count > Capacity)
                 _entries.RemoveRange(0, _entries.Count - Capacity);
         }
+        Changed?.Invoke();
+    }
+
+    /// <summary>新しいページを読み始めた。人に見せる件数（<see cref="PageErrors"/>）はここから数え直す。
+    /// 記録そのものは消さない（Claude の <c>browser_errors</c> は見始めてからの全部を読む）。</summary>
+    public void MarkPageStart(DateTimeOffset at)
+    {
+        lock (_gate)
+            _pageStart = at;
+        Changed?.Invoke();
+    }
+
+    /// <summary>いまのページで出た例外とエラー（警告は数えない）。新しいものから。</summary>
+    public IReadOnlyList<BrowserConsoleEntry> PageErrors()
+    {
+        lock (_gate)
+            return _entries.Where(e => e.At >= _pageStart && e.Kind != "警告").Reverse().ToList();
     }
 
     /// <summary>新しいものから。読む道具に返す分。</summary>

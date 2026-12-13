@@ -8,6 +8,7 @@ public partial class ShellWindow : IBrowserPaneView {
     private void OnBrowserForward(object sender, RoutedEventArgs e) => BrowserRoom.OnBrowserForward(sender, e);
     private void OnBrowserReload(object sender, RoutedEventArgs e) => BrowserRoom.OnBrowserReload(sender, e);
     private void OnBrowserNewTab(object sender, RoutedEventArgs e) => BrowserRoom.OnBrowserNewTab(sender, e);
+    private void OnBrowserPageErrorsClick(object sender, RoutedEventArgs e) => BrowserRoom.OnBrowserPageErrorsClick(sender, e);
     private void OnBrowserDownloadsToggle(object sender, MouseButtonEventArgs e) => BrowserRoom.OnBrowserDownloadsToggle(sender, e);
     private void OnBrowserLibraryToggle(object sender, MouseButtonEventArgs e) => BrowserRoom.OnBrowserLibraryToggle(sender, e);
     private void OnBrowserHistoryToggle(object sender, MouseButtonEventArgs e) => BrowserRoom.OnBrowserHistoryToggle(sender, e);

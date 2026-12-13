@@ -353,6 +353,19 @@ public sealed partial class BrowserViewModel : ObservableObject
     [ObservableProperty] private bool _isBookmarked;
     [ObservableProperty] private int _zoomPercent = 100;
 
+    /// <summary>いま見ているローカルのページ（localhost・ワークスペースのファイル）が出した例外とエラーの数。
+    /// ほかのサイトでは数えない（0）。0 の間は見出しの印を出さない。</summary>
+    [ObservableProperty] private int _pageErrorCount;
+    /// <summary>印に乗せたときの直近のエラー（3 件まで）。</summary>
+    [ObservableProperty] private string _pageErrorToolTip = "";
+    public bool HasPageErrors => PageErrorCount > 0;
+    public string PageErrorLabel => $"⚠ エラー {PageErrorCount}";
+    partial void OnPageErrorCountChanged(int value)
+    {
+        OnPropertyChanged(nameof(HasPageErrors));
+        OnPropertyChanged(nameof(PageErrorLabel));
+    }
+
     /// <summary>等倍のときはズーム表示を出さない（予約幅を作らない）。</summary>
     public bool ShowZoom => ZoomPercent != 100;
     partial void OnZoomPercentChanged(int value) => OnPropertyChanged(nameof(ShowZoom));

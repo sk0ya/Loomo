@@ -2,6 +2,7 @@ using Microsoft.Web.WebView2.Core;
 using System.Text.Json;
 using System.Windows.Threading;
 using sk0ya.Loomo.Services.GitHub;
+using sk0ya.Loomo.Services.Browser;
 using System.IO;
 using sk0ya.Loomo.App.ViewModels;
 
@@ -35,6 +36,9 @@ internal sealed partial class BrowserSupportFeature
     private readonly IRoomPanes panes;
     private readonly IRoomBrowser browser;
     private readonly IRoomWorkspace room;
+
+    /// <summary>ローカルのページ（localhost・Loomo のファイル・ワークスペースのファイル）か。エラーの印を出すのはこれだけ（§45.5 と同じ線）。</summary>
+    public bool IsLocalPage(string? url) => BrowserConsoleLog.IsLocalPage(url, _workspace.Folders);
 
     public BrowserSupportFeature(BrowserSupportViewModel model, FrameworkElement pane, ShellViewModel vm, IWorkspaceService workspace,
         sk0ya.Loomo.Services.GitService git, TerminalService terminal, PaneActivityTracker paneActivity, ClaudeInputSender claudeInput,

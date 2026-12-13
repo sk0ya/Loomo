@@ -64,4 +64,20 @@ public sealed class BrowserConsoleLogTests
     [InlineData("", false)]
     public void 読んでよいのはローカルのページだけ(string url, bool expected)
         => Assert.Equal(expected, BrowserConsoleLog.IsLocalPage(url, ["C:\\Projects\\app"]));
+    [Fact]
+    public void 人に見せる件数は新しいページから数え直し警告は数えない()
+    {
+        var log = new BrowserConsoleLog();
+        var changes = 0;
+        log.Changed += () => changes++;
+        log.Add(new BrowserConsoleEntry("エラー", "http://localhost:3000/a.js", 1, "前のページ", At));
+        log.MarkPageStart(At.AddSeconds(1));
+        log.Add(new BrowserConsoleEntry("警告", "http://localhost:3000/b.js", 2, "警告は数えない", At.AddSeconds(2)));
+        log.Add(new BrowserConsoleEntry("例外", "http://localhost:3000/b.js", 3, "古い方", At.AddSeconds(3)));
+        log.Add(new BrowserConsoleEntry("エラー", "http://localhost:3000/b.js", 4, "新しい方", At.AddSeconds(4)));
+
+        Assert.Equal(["新しい方", "古い方"], log.PageErrors().Select(e => e.Text));
+        Assert.Equal(4, log.Recent(10).Count);   // Claude が読む記録は消さない
+        Assert.Equal(5, changes);
+    }
 }

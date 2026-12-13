@@ -1388,6 +1388,12 @@
                         <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="24" Height="24"
                                 Content="▾" FontSize="{DynamicResource Fs11}" ToolTip="タブ一覧"
                                 Tag="Browser" Click="OnTabOverflowClick" />
+                        <!-- ローカルのページ（localhost・ワークスペースのファイル）が出した例外とエラーの数。0 の間は出さない。押すと DevTools。 -->
+                        <Button DockPanel.Dock="Right" Style="{StaticResource PaneHeaderGhostButton}"
+                                Content="{Binding Browser.PageErrorLabel}" Foreground="{DynamicResource Error}"
+                                ToolTip="{Binding Browser.PageErrorToolTip}" AutomationProperties.Name="このページのエラー"
+                                Visibility="{Binding Browser.HasPageErrors, Converter={StaticResource BoolToVis}}"
+                                Click="OnBrowserPageErrorsClick" />
                         <!-- 見ているページのタイトル。帯を外した代わりに、何を映しているかをここで言う。
                              見出しは「見ているタブ」そのものとして扱う：ホバーで × ／中クリックで閉じる／右クリックで閉じる操作 -->
                         <Grid Background="Transparent" Tag="{Binding Tabs.ActiveBrowserTab}"
