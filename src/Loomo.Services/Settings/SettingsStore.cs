@@ -129,6 +129,9 @@ public sealed class SettingsStore
         /// <summary>ブラウザのブックマークバーの表示ON/OFF。null=旧設定（未指定）→ 既定（表示）を維持。</summary>
         public bool? BrowserBookmarkBarVisible { get; set; }
 
+        /// <summary>Claude にターミナルの出力を読ませるか（§45.5）。null=旧設定（未指定）→ 既定（切）を維持。</summary>
+        public bool? ClaudeReadsTerminalOutput { get; set; }
+
         public PersistedVim? Vim { get; set; }
         public PersistedEditor? Editor { get; set; }
         public PersistedAppearance? Appearance { get; set; }
@@ -158,6 +161,7 @@ public sealed class SettingsStore
             GitLogColumns = PersistedGitLogColumns.From(s.GitLogColumns),
             GitLayout = PersistedGitPaneLayout.From(s.GitLayout),
             BrowserBookmarkBarVisible = s.BrowserBookmarkBarVisible,
+            ClaudeReadsTerminalOutput = s.ClaudeReadsTerminalOutput,
             Vim = PersistedVim.From(s.Vim),
             Editor = PersistedEditor.From(s.Editor),
             Appearance = PersistedAppearance.From(s.Appearance),
@@ -188,6 +192,7 @@ public sealed class SettingsStore
             GitLogColumns?.ApplyTo(s.GitLogColumns);                                              // 同上
             GitLayout?.ApplyTo(s.GitLayout);                                                      // 同上
             if (BrowserBookmarkBarVisible is { } bookmarkBar) s.BrowserBookmarkBarVisible = bookmarkBar; // 同上
+            if (ClaudeReadsTerminalOutput is { } readsTerminal) s.ClaudeReadsTerminalOutput = readsTerminal; // 同上（既定は切）
             Vim?.ApplyTo(s.Vim);
             Editor?.ApplyTo(s.Editor); // 旧設定（null）は in-memory 既定を維持
             Appearance?.ApplyTo(s.Appearance); // 旧設定（null）は in-memory 既定を維持

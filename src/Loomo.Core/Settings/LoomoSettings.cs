@@ -57,6 +57,10 @@ public sealed class LoomoSettings
     /// Claude のターンを続けさせる（1 つの頼みごとで最大 2 回）。既定は切（止まる判断を Claude に渡すのは人間が決める）。</summary>
     public bool ClaudeContinueOnBrokenMotion { get; set; } = false;
 
+    /// <summary>人がターミナルで回したコマンドと出力を、Claude が MCP の <c>terminal_output</c> で読めるようにする（§45.5 P2）。
+    /// 既定は切（出力には秘密が流れやすい。伏せはするが、読ませるかは人間が決める）。</summary>
+    public bool ClaudeReadsTerminalOutput { get; set; } = false;
+
     /// <summary>Git ペインの下段「コミット詳細」（選択コミットの <c>git show --stat</c>）を表示するか。
     /// 既定は表示。Git ペインのタイトル領域のトグルからここへ書き戻され、次回起動でも保たれる。</summary>
     public bool GitCommitDetailVisible { get; set; } = true;

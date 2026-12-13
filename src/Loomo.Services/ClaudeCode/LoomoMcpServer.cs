@@ -49,6 +49,13 @@ public interface ILoomoRoomHost
     /// 読むだけ・中身は選択の範囲だけ（ファイル全体は読まない）（§45.5 P2）。</summary>
     Task<LoomoRoomResult> WhatHumanSeesAsync() => Task.FromResult(new LoomoRoomResult(false, "Not available in this build."));
 
+    /// <summary><c>terminal_output</c> を出すか（設定「ターミナルの出力を Claude に読ませる」・既定は切）。切の間は道具の一覧に出さない。</summary>
+    bool TerminalOutputEnabled => false;
+
+    /// <summary>人がいまの部屋のターミナルで回した直近のコマンドと出力（呼んだ Claude 自身のタブの分は除く・§45.5 P2）。読むだけ。</summary>
+    Task<LoomoRoomResult> TerminalOutputAsync(LoomoCaller? caller)
+        => Task.FromResult(new LoomoRoomResult(false, "Not available in this build."));
+
     /// <summary>ブラウザのペインのページのエラー・警告（ローカルのページだけ・§45.5 P2）。読むだけ。</summary>
     Task<LoomoRoomResult> BrowserErrorsAsync() => Task.FromResult(new LoomoRoomResult(false, "Not available in this build."));
 
@@ -232,7 +239,7 @@ public sealed class LoomoMcpServer : IDisposable
             case "ping":
                 return (200, Result(id, new JsonObject()));
             case "tools/list":
-                return (200, Result(id, new JsonObject { ["tools"] = LoomoMcpTools.List() }));
+                return (200, Result(id, new JsonObject { ["tools"] = LoomoMcpTools.List(_host.TerminalOutputEnabled) }));
             case "tools/call":
                 var outcome = await _tools.CallAsync(
                     parameters?["name"]?.GetValue<string>() ?? "", parameters?["arguments"] as JsonObject, caller).ConfigureAwait(false);
@@ -489,7 +496,20 @@ public sealed class LoomoMcpTools(ILoomoRoomHost host)
         + "Use them sparingly, when pointing at a specific place is clearer than describing it: at most one or two per reply. "
         + "When the user asks for a small tool, view or dashboard inside the room, grow a \"viewer\": call viewer_guide, write the files it describes, then call show_viewer.";
 
-    public static JsonArray List() =>
+    /// <summary>道具の一覧。<paramref name="includeTerminalOutput"/> が偽なら <c>terminal_output</c> を出さない（呼ばれて断るのではなく、見えない）。</summary>
+    public static JsonArray List(bool includeTerminalOutput = false)
+    {
+        var tools = BaseList();
+        if (includeTerminalOutput)
+            tools.Add(Tool("terminal_output",
+                "Read the commands the user recently ran in Loomo's visible terminals in this workspace, with their output and exit code "
+                + "(newest first; your own terminal tab is left out; secrets are masked; long output keeps its end). Read-only. "
+                + "Call it when the user refers to something they ran (\"the build failed\", \"fix the error from the tests\") instead of asking them to paste it.",
+                new JsonObject()));
+        return tools;
+    }
+
+    private static JsonArray BaseList() =>
     [
         Tool("show_file",
             "Open a file from the user's workspace in Loomo's editor pane, optionally at a line, so the user can look at it. "
@@ -589,6 +609,10 @@ public sealed class LoomoMcpTools(ILoomoRoomHost host)
                     return await host.WhatHumanSeesAsync().ConfigureAwait(false);
                 case "browser_errors":
                     return await host.BrowserErrorsAsync().ConfigureAwait(false);
+                case "terminal_output":
+                    return host.TerminalOutputEnabled
+                        ? await host.TerminalOutputAsync(caller).ConfigureAwait(false)
+                        : new LoomoRoomResult(false, "Reading the terminals is turned off in Loomo's settings.");
                 case "show_viewer":
                     if (Text(arguments, "id") is not { Length: > 0 } viewer)
                         return new LoomoRoomResult(false, "id is required.");

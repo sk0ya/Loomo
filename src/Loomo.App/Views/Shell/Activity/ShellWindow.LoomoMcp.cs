@@ -19,7 +19,8 @@ public partial class ShellWindow {
                 .Select(agent => _paneActivity.AgentSessionOf(agent.TabId)?.SessionId)
                 .FirstOrDefault(id => id is { Length: > 0 }),
             ClaudeHooks, ClaudeStop, ClaudeChanges, Provenance,
-            this, this, this, this, this, this);
+            this, this, this, this, this, this,
+            () => TerminalOutputs.Active, id => TerminalStatus.Title(id));
         feature.ReviewMarksChanged += control => _pullRequestComments.RefreshExtraMarkers(control);
         return feature;
     }

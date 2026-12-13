@@ -39,7 +39,9 @@ internal sealed class LoomoMcpFeature(
     IRoomPanes panes,
     IRoomBrowser browser,
     IRoomTerminals terminals,
-    IRoomViewers viewers)
+    IRoomViewers viewers,
+    Func<TerminalCommandOutputs?> terminalOutputs,
+    Func<Guid, string?> terminalTitle)
 {
     /// <summary>シェルの最初のプロンプトを待つ長さ（Claude の道具の答えもその間待たせる）。</summary>
     private static readonly TimeSpan TerminalPromptTimeout = TimeSpan.FromSeconds(20);
@@ -48,6 +50,9 @@ internal sealed class LoomoMcpFeature(
 
     /// <summary>指摘を書いた・渡した（エディタの行の印を引き直す）。</summary>
     public event Action<VimEditorControl>? ReviewMarksChanged;
+
+    /// <summary>設定で <c>terminal_output</c> を許しているか（サーバーのスレッドから読む）。</summary>
+    private bool ReadsTerminalOutput => settings.ClaudeReadsTerminalOutput;
 
     /// <summary>MCP サーバーが動いているか。</summary>
     public bool IsRunning => _server is not null;
@@ -228,6 +233,17 @@ internal sealed class LoomoMcpFeature(
 
     /// <summary>ブラウザペインの前に出ているページのエラーと警告（`browser_errors`・UI スレッドで読む）。読むのは<b>ローカルのページだけ</b>
     /// （localhost・Loomo のファイル・ワークスペースのフォルダーの中のファイル）。ほかのサイトは、サインインしていることがあるので読まない。</summary>
+    /// <summary>人が回したコマンドと出力（`terminal_output`・UI スレッドで読む）。読んだことは通知欄に出す——何を見られたかが人に分かるように（§45.5）。</summary>
+    private LoomoRoomResult DescribeTerminalOutput(LoomoCaller? caller)
+    {
+        var outputs = terminalOutputs()?.Latest ?? [];
+        var text = TerminalOutputForClaude.Describe(outputs, caller?.Tab, terminalTitle);
+        var count = outputs.Count(o => caller?.Tab is not { } own || o.TabId != own);
+        if (count > 0)
+            ToastService.Info($"Claude がターミナルの出力を読みました（直近 {Math.Min(count, TerminalOutputForClaude.MaxCommands)} 件）");
+        return new LoomoRoomResult(true, text);
+    }
+
     private LoomoRoomResult DescribeBrowserErrors()
     {
         var core = browser.ActivePage;
@@ -436,6 +452,9 @@ internal sealed class LoomoMcpFeature(
         public Task<LoomoRoomResult> ShowViewerAsync(string id) => OnUi(() => feature.ShowViewerAsync(id));
         public Task<LoomoRoomResult> WhatHumanSeesAsync() => Dispatcher.InvokeAsync(feature.DescribeHumanView).Task;
         public Task<LoomoRoomResult> BrowserErrorsAsync() => Dispatcher.InvokeAsync(feature.DescribeBrowserErrors).Task;
+        public bool TerminalOutputEnabled => feature.ReadsTerminalOutput;
+        public Task<LoomoRoomResult> TerminalOutputAsync(LoomoCaller? caller)
+            => Dispatcher.InvokeAsync(() => feature.DescribeTerminalOutput(caller)).Task;
 
         public Task<LoomoRoomResult> ShowDiffAsync(LoomoCaller? caller, LoomoDiffRequest request)
             => OnUi(() => feature.ShowDiffFromClaudeAsync(caller, request));

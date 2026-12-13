@@ -19,5 +19,13 @@
         </CheckBox>
         <TextBlock Style="{StaticResource FieldHint}"
                    Text="ターンの終わりに動きを録るので、少し待ってから Claude が止まります。" />
+
+        <CheckBox Margin="0,12,0,0"
+                  IsChecked="{Binding ClaudeReadsTerminalOutput}"
+                  ToolTip="Loomo のターミナルで回したコマンドと出力（直近 5 件・Claude 自身のタブの分は除く）を、Claude が読めるようにします。秘密は伏せます。読まれたら通知欄に出ます。">
+            <TextBlock Text="ターミナルの出力を Claude に読ませる（既定は切）" TextWrapping="Wrap" />
+        </CheckBox>
+        <TextBlock Style="{StaticResource FieldHint}"
+                   Text="「さっきのビルドのエラーを直して」と、貼らずに頼めます。次に起動した claude から効きます。" />
     </StackPanel>
 </UserControl>

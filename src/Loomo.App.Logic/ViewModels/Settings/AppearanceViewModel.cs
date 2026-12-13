@@ -98,6 +98,7 @@ public sealed partial class AppearanceViewModel : ObservableObject
     [ObservableProperty] private bool _notifyLongTerminalCommands;
     [ObservableProperty] private bool _claudeCodeIdeIntegration;
     [ObservableProperty] private bool _claudeContinueOnBrokenMotion;
+    [ObservableProperty] private bool _claudeReadsTerminalOutput;
 
     /// <summary>アクセント上書きを反映中の再入を防ぐフラグ（コンボ選択 ⇄ AccentColor の往復ループ回避）。</summary>
     private bool _syncingAccent;
@@ -347,6 +348,7 @@ public sealed partial class AppearanceViewModel : ObservableObject
         _notifyLongTerminalCommands = _settings.NotifyLongTerminalCommands;
         _claudeCodeIdeIntegration = _settings.ClaudeCodeIdeIntegration;
         _claudeContinueOnBrokenMotion = _settings.ClaudeContinueOnBrokenMotion;
+        _claudeReadsTerminalOutput = _settings.ClaudeReadsTerminalOutput;
     }
 
     /// <summary>Key が保存値と一致する選択肢を返す。無ければ <paramref name="fallbackIndex"/> 番目（既定）。</summary>
@@ -529,6 +531,15 @@ public sealed partial class AppearanceViewModel : ObservableObject
         Persist(value
             ? "動きが悪くなったら Claude に直させます（ターンの終わりに動きを録ります）"
             : "動きが悪くなっても Claude を止めません");
+    }
+
+    partial void OnClaudeReadsTerminalOutputChanged(bool value)
+    {
+        if (_settings.ClaudeReadsTerminalOutput == value) return;
+        _settings.ClaudeReadsTerminalOutput = value;
+        Persist(value
+            ? "ターミナルの出力を Claude が読めるようにしました（次に起動した claude から）"
+            : "ターミナルの出力を Claude に読ませないようにしました");
     }
 
     partial void OnClaudeCodeIdeIntegrationChanged(bool value)
