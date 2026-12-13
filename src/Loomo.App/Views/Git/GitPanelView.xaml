@@ -631,6 +631,23 @@
                         </TextBlock.Style>
                     </TextBlock>
                 </Grid>
+                <!-- 誰としてコミットするか（git config user.name / user.email が解決する値）。乗せると設定元。 -->
+                <TextBlock Margin="2,3,0,0" FontSize="{DynamicResource Fs11}" TextTrimming="CharacterEllipsis"
+                           Text="{Binding CommitIdentityText}" ToolTip="{Binding CommitIdentityToolTip}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                            <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding CommitIdentityMissing}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource Error}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding CommitIdentityText}" Value="">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
                 <StackPanel Orientation="Horizontal" Margin="0,6,0,6">
                     <CheckBox Content="amend" VerticalAlignment="Center"
                               Foreground="{DynamicResource FgDim}"

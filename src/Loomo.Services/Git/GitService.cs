@@ -295,6 +295,15 @@ public sealed class GitService
         return result.Success && hash.Length >= 40 ? hash : null;
     }
 
+    /// <summary>このリポジトリでコミットに使われる名前とメールと、その出どころ（<see cref="GitCommitIdentity"/>）。
+    /// どちらも未設定なら git は終了コード 1 で何も出さないので、それも「未設定」として返す。</summary>
+    public async Task<GitCommitIdentity> GetCommitIdentityAsync()
+    {
+        var result = await _runner.RunAsync(
+            "config", "--show-scope", "--show-origin", "--get-regexp", @"^user\.(name|email)$").ConfigureAwait(false);
+        return GitCommitIdentity.Parse(result.Output);
+    }
+
     /// <summary>いまのブランチの名前（切り離した HEAD・空のリポジトリなら null）。</summary>
     public async Task<string?> GetHeadBranchAsync()
     {

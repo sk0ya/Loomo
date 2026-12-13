@@ -289,6 +289,13 @@ public sealed partial class GitPanelViewModel : ObservableObject
         : "フェッチ（リモートの最新を取得）";
     [ObservableProperty] private bool _hasUpstream;
     [ObservableProperty] private string _commitMessage = "";
+
+    /// <summary>このリポジトリで誰としてコミットするか（コミット欄の下の 1 行）。読めていなければ空で、行ごと出さない。</summary>
+    [ObservableProperty] private string _commitIdentityText = "";
+    /// <summary>名前とメールのそれぞれがどこの設定から来たか（このリポジトリ／includeIf のファイル／グローバル）。</summary>
+    [ObservableProperty] private string _commitIdentityToolTip = "";
+    /// <summary>名前かメールが未設定（このままではコミットが失敗する）。</summary>
+    [ObservableProperty] private bool _commitIdentityMissing;
     /// <summary>書きかけのメッセージの帳面（対象フォルダーごと・ワークスペースに保存・§24.32）。</summary>
     private readonly CommitDraftBook _commitDrafts = new();
     /// <summary>いまメッセージ欄が誰の下書きを映しているか（Git の対象フォルダー）。</summary>
@@ -663,6 +670,22 @@ public sealed partial class GitPanelViewModel : ObservableObject
     [RelayCommand]
     private async Task RefreshAsync() => await RefreshSafeAsync();
 
+    /// <summary>コミット欄の下の「コミットする名前」を出す。仕事用と個人用のリポジトリを並べたとき、違うメールでコミットするのを
+    /// コミットの前に気づけるように（GitHub Desktop 4.0 のリポジトリごとの名前とメール）。</summary>
+    private void ApplyCommitIdentity(GitCommitIdentity identity)
+    {
+        CommitIdentityMissing = !identity.IsComplete;
+        if (identity.IsComplete)
+        {
+            CommitIdentityText = $"コミットする名前：{identity.Name} <{identity.Email}>";
+            CommitIdentityToolTip = $"名前の設定元：{identity.NameOrigin}\nメールの設定元：{identity.EmailOrigin}";
+            return;
+        }
+        var missing = string.IsNullOrWhiteSpace(identity.Email) ? "user.email" : "user.name";
+        CommitIdentityText = $"{missing} が未設定です（このままではコミットできません）";
+        CommitIdentityToolTip = "git config --global user.name / user.email、またはこのリポジトリの git config で設定します。";
+    }
+
     private async Task RefreshSafeAsync()
     {
         try
@@ -701,6 +724,7 @@ public sealed partial class GitPanelViewModel : ObservableObject
         }
 
         BranchLabel = status.Branch;
+        ApplyCommitIdentity(await _git.GetCommitIdentityAsync());
         Ahead = status.Ahead;
         Behind = status.Behind;
         HasUpstream = !string.IsNullOrWhiteSpace(status.Upstream);
