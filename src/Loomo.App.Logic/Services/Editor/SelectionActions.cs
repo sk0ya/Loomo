@@ -292,8 +292,24 @@ internal sealed partial class SelectionActions
                 _terminalTabs.FirstOrDefault(t => ReferenceEquals(t.View, sender)) is { } tab
                     ? new BrowserSearchOrigin.Terminal(text, tab.Id) : null),
             leadingItems: ClaudeInput.BuildTerminalMenuItem(e.SelectedText, e.HasSelection, _terminalSupport.ReportNotice) is { } claude ? [claude] : null,
-            trailingItems: BuildViewerSendMenuItem(e.SelectedText, e.HasSelection,
-                (sender as TerminalTabView)?.WorkingDirectory is { Length: > 0 } cwd ? Path.Combine(cwd, "_") : null) is { } viewer ? [viewer] : null));
+            trailingItems: [
+                .. BuildNewEditorTabMenuItem(e.SelectedText, e.HasSelection) is { } newTab ? [newTab] : Array.Empty<MenuItem>(),
+                .. BuildViewerSendMenuItem(e.SelectedText, e.HasSelection,
+                    (sender as TerminalTabView)?.WorkingDirectory is { Length: > 0 } cwd ? Path.Combine(cwd, "_") : null) is { } viewer ? [viewer] : Array.Empty<MenuItem>(),
+            ]));
+
+    /// <summary>ターミナルの選択を、そのまま無題のタブで開く（Zed 1.33 の「Open Selection in Editor」）。
+    /// 「エディタ（a.cs:12）」は選択の中のパスへ飛ぶ口なので、選択そのものを読む・直す・保存する口はこちら。言語は本文から決まる（§24.28）。</summary>
+    private MenuItem? BuildNewEditorTabMenuItem(string selectedText, bool hasSelection) {
+        if (!hasSelection || string.IsNullOrWhiteSpace(selectedText))
+            return null;
+        var item = new MenuItem { Header = "エディタ（新しいタブ）", ToolTip = "選択した文字を無題のタブで開く" };
+        item.Click += (_, _) => {
+            editors.OpenUntitled(selectedText);
+            FocusPane(PaneKind.Editor);
+        };
+        return item;
+    }
     private async Task SendLocationToEditorAsync(SourceLocation location) {
         await OpenPathInEditorAsync(location.Path, location.Line, location.Column);
         FocusPane(PaneKind.Editor);
