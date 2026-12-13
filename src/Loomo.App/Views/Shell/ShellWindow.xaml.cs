@@ -557,6 +557,9 @@ public partial class ShellWindow : Window {
                 // 部屋がまだ無い起動も、新しい部屋と同じドックで始める（WorkspaceSessionCoordinator.DefaultDisplayMode）。
                 // ここだけ分割だと、フォルダーを開いた途端に並べ方が切り替わり、帯も出ていなかった。
                 PrepareDockSnapshot(dock: WorkspaceSessionCoordinator.DefaultDisplayMode == DisplayMode.Dock, snapshot: null);
+                // 部屋が一つも無い＝本当にフォルダーが無い。ツリーと Git 欄にそう出す（復元中の一瞬と区別するため明示する）。
+                _vm.FolderTree.ShowNoFolder();
+                _vm.GitSession.ShowNoFolder();
                 ApplyDefaultLayout();
                 BrowserRoom.BrowserAddressSuggestions.SetText("");
                 BrowserRoom.CreateBrowserTab(BrowserPaneController.StartPageUrl, requestedTitle: BrowserPaneController.StartPageTitle);

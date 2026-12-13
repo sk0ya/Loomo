@@ -319,6 +319,10 @@ public sealed partial class GitSessionViewModel : ObservableObject
             StatusMessage = status.Message;
         };
         _git.RepositoryChanged += OnRepositoryChanged;
+        // 対象のリポジトリが替わった（起動時にワークスペースのフォルダーが入った・リポジトリの切替）ときも読み直す。
+        // GitService は読み込みのキャッシュを捨てるだけなので、ここで読み直さないと、フォルダーが入る前に読んだ
+        // 「リポジトリではありません」が、ファイル監視の通知が来るまで（起動直後で 1〜3 秒）出たままになっていた。
+        _git.ActiveRootChanged += OnRepositoryChanged;
     }
 
     /// <summary>差分を見せてほしい（何を見せるかだけを渡す。Diff ペインへ出すか、ペインが隠れていれば
@@ -377,11 +381,25 @@ public sealed partial class GitSessionViewModel : ObservableObject
         app.Dispatcher.BeginInvoke(new Action(() => _ = RefreshAsync()));
     }
 
+    /// <summary>部屋が一つも無い（＝本当にフォルダーが無い）。立っていないのに対象が空なのは部屋の復元中。</summary>
+    private bool _noFolder;
+
+    /// <summary>部屋が一つも無いことを Git 欄に出す（「フォルダーが開かれていません」）。フォルダーが入れば普通に読む。</summary>
+    public void ShowNoFolder()
+    {
+        _noFolder = true;
+        if (_loaded) _ = RefreshAsync();
+    }
+
     private async Task RefreshAsync()
     {
         _loaded = true;
 
         var workspaceRoot = _git.RootPath;
+        // 対象が空なのに部屋が無いと知らされていない＝起動直後の部屋の復元中。ここで「リポジトリではない」「フォルダーが
+        // 開かれていません」と決めると、フォルダーが入るまでの一瞬、嘘が出る。何も決めずに待つ（入れば ActiveRootChanged で読み直す）。
+        if (string.IsNullOrEmpty(workspaceRoot) && !_noFolder)
+            return;
         if (_lastWorkspaceRoot is not null &&
             !string.Equals(_lastWorkspaceRoot, workspaceRoot, StringComparison.OrdinalIgnoreCase))
         {

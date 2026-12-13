@@ -80,11 +80,13 @@ public sealed partial class FolderTreeViewModel : ObservableObject
     private bool _hasVisibleNodes;
 
     [ObservableProperty]
-    private string _emptyMessage = NoFolderMessage;
+    private string _emptyMessage = "";
 
-    /// <summary>フォルダーがまだ一つも開かれていない（空の表示に「フォルダーを開く…」を出す）。</summary>
+    /// <summary>フォルダーがまだ一つも開かれていない（空の表示に「フォルダーを開く…」を出す）。
+    /// 既定は false——起動直後は部屋の復元中でフォルダーがまだ入っていないだけのことがあり、そこで「開かれていません」と
+    /// 出すと嘘になる。部屋が一つも無い起動だけ <see cref="ShowNoFolder"/> で立てる。</summary>
     [ObservableProperty]
-    private bool _needsFolder = true;
+    private bool _needsFolder;
 
     private const string NoFolderMessage = "フォルダーが開かれていません。";
 
@@ -93,6 +95,16 @@ public sealed partial class FolderTreeViewModel : ObservableObject
 
     [RelayCommand]
     private void RequestOpenFolder() => OpenFolderRequested?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>部屋が一つも無い（＝本当にフォルダーが無い）ことを空の表示に出す。フォルダーを読み込めば消える。</summary>
+    public void ShowNoFolder()
+    {
+        if (_currentRoot is not null || _multiRootStates.Count > 0)
+            return;
+        HasVisibleNodes = false;
+        NeedsFolder = true;
+        EmptyMessage = NoFolderMessage;
+    }
 
     public ObservableCollection<FileNodeViewModel> Nodes { get; } = new();
 
@@ -825,7 +837,7 @@ public sealed partial class FolderTreeViewModel : ObservableObject
                 state.HeaderNode = node;
 
         HasVisibleNodes = Nodes.Count > 0;
-        NeedsFolder = Nodes.Count == 0;
+        NeedsFolder = false;
         EmptyMessage = Nodes.Count == 0 ? NoFolderMessage : "";
 
         RefreshGitStateAsync();
