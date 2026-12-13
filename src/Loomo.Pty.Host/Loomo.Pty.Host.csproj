@@ -35,6 +35,15 @@
     <InternalsVisibleTo Include="sk0ya.Loomo.Tests" />
   </ItemGroup>
 
+  <!-- 常駐ホストは窓も UI スレッドも無い。本体と同じく断片化した空きを詰め直させ、背景 GC の専用スレッドも持たない
+       （履歴の画面モデルを1本 1 万行ずつ抱えて何日も動くので、空きを残すとそのまま常駐の大きさになる）。 -->
+  <PropertyGroup>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+  </PropertyGroup>
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="7" />
+  </ItemGroup>
+
   <Import Project="..\..\eng\LocalTerminal.props" />
 
 </Project>

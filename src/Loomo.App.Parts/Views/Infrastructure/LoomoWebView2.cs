@@ -13,9 +13,11 @@ public sealed class LoomoWebView2 : WebView2CompositionControl
 {
     public LoomoWebView2()
     {
-        // 生成プロパティを渡さない呼び元のための既定（渡す呼び元は後から上書きする）。指定が無いと WebView2 は
-        // exe の隣にプロファイルを作り、アプリのフォルダーにキャッシュが溜まる（→ WebViewProfile.PlainUserDataFolder）。
-        CreationProperties = new CoreWebView2CreationProperties { UserDataFolder = Services.WebViewProfile.PlainUserDataFolder };
+        // 生成プロパティを渡さない呼び元（Diff の描画・Viewer・切り離しの複製など）も、ブラウザペインと同じ共有
+        // プロファイル・同じ引数で作る。プロファイルが分かれていると、両方を使った時点で WebView2 のブラウザ・GPU
+        // プロセスの組が2つ立ち、private で約130MB余計にかかっていた（以前は引数なしの別フォルダー WebView2-plain）。
+        // 同じフォルダーに入る全員が同一引数である必要があるので、条件は WebViewEnvironment の1か所から取る。
+        CreationProperties = Services.WebViewEnvironment.CreateProperties();
         // ローカルファイルをパスだけで開く口（https://file.loomo/C:/…）は、どの WebView2 にも同じに付ける。
         // 初期化完了は EnsureCoreWebView2Async の待ちが明ける前・Source への最初の遷移より前に届く。
         CoreWebView2InitializationCompleted += (_, e) =>
@@ -23,8 +25,27 @@ public sealed class LoomoWebView2 : WebView2CompositionControl
             if (e.IsSuccess && this.TryCore() is { } core) {
                 Services.LocalFileServer.Attach(core);
                 Services.Browser.BrowserConsoleWatch.Attach(core);   // ページのエラーを読む道具のため（§45.5）
+                ApplyMemoryTarget();
             }
         };
+        IsVisibleChanged += (_, _) => ApplyMemoryTarget();
+    }
+
+    /// <summary>見えていない間（裏のブラウザタブ・畳んだペイン・別ワークスペースのタブ）は、WebView2 に
+    /// メモリを控えめにするよう伝える。ページは止めない（スクリプトもタイマーも動いたまま）——描画プロセスが
+    /// キャッシュなどを手放すだけで、見えれば元へ戻す。止める（TrySuspendAsync）と裏で動くページ（チャット・
+    /// 通知）が黙るので使わない。</summary>
+    private void ApplyMemoryTarget()
+    {
+        if (this.TryCore() is not { } core)
+            return;
+        try {
+            core.MemoryUsageTargetLevel = IsVisible
+                ? CoreWebView2MemoryUsageTargetLevel.Normal
+                : CoreWebView2MemoryUsageTargetLevel.Low;
+        } catch {
+            // 閉じかけ・ブラウザプロセスが落ちた直後は触れない。次に見えたときにまた揃う。
+        }
     }
 
     protected override Size ArrangeOverride(Size finalSize)

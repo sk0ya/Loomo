@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <ProjectReference Include="..\Loomo.Core\Loomo.Core.csproj" />
@@ -163,6 +163,13 @@
        相手側 PC に GPU が無い／RDP が GPU を使わない設定なら、WPF は自分でソフトウェア描画へ戻る。 -->
   <ItemGroup>
     <RuntimeHostConfigurationOption Include="Switch.System.Windows.Media.EnableHardwareAccelerationInRdp" Value="true" />
+  </ItemGroup>
+
+  <!-- GC に断片化した空きを詰め直させる（0〜9、大きいほど積極的に詰める。大きな配列のヒープ＝LOH も対象になる）。端末の履歴や差分の
+       大きな配列を作っては捨てるので、詰めないと空きがヒープの 4 割（30MB）残っていた。1 万行流す実測で
+       private 167→146MB。止まる時間は gen2 の圧縮ぶんだけで、普段の操作では体感できない。 -->
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="7" />
   </ItemGroup>
 
 </Project>
