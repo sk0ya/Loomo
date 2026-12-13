@@ -3,7 +3,7 @@
 **エディタ・ターミナル・ブラウザ・Git を 1 つのウィンドウに並べて使う、Windows 専用の作業場。**
 AI に頼む作業は、Loomo のターミナルで動かす [Claude Code](https://claude.com/claude-code) が受け持つ。Loomo はその横で、人が読む・確かめる・直すための場所になる。
 
-![エクスプローラ／エディタ／ブラウザ／ターミナルを並べた画面](docs/images/tile-layout.png)
+![エクスプローラ・エディタ・ブラウザ・ターミナルを並べ、右端にほかの画面の縮小表示が並ぶ「分割」の画面](docs/images/split-layout.png)
 
 ## できること
 
