@@ -124,6 +124,18 @@ public sealed class GitHistoryService
         return space == 40 ? first[..40].ToString() : null;
     }
 
+    /// <summary>
+    /// <paramref name="revision"/> の時点の <paramref name="relativePath"/> の <paramref name="line"/> 行目（1 始まり）を入れたコミットと、
+    /// そのコミットでの行番号・ファイル名（名前を変えていれば当時の名前）。差分の消えた行から、その行を入れたコミットへさかのぼるのに使う
+    /// （lazygit 0.68 の「Show origin of line」）。引けなければ null。
+    /// </summary>
+    public async Task<GitLineOrigin?> GetLineOriginDetailAsync(string revision, string relativePath, int line)
+    {
+        var result = await _runner.RunAsync(
+            "--no-optional-locks", "blame", "-L", $"{line},{line}", "--porcelain", revision, "--", relativePath).ConfigureAwait(false);
+        return result.Success ? GitLineOrigin.ParsePorcelain(result.Output) : null;
+    }
+
     /// <summary><paramref name="fromHash"/> から <paramref name="toHash"/> までに入るコミット数
     /// （<c>rev-list --count from..to</c>。起点が空のツリーなら to までの全部）。数えられなければ null。</summary>
     public async Task<int?> CountRangeCommitsAsync(string fromHash, string toHash)

@@ -73,6 +73,7 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
     private void SetCommitRange((string? From, string To)? range)
     {
         _commitRange = range;
+        ForgetLineOriginTrace();
         _pendingRange = null;
         _rangeFailure = null;
         _liveRange = null;

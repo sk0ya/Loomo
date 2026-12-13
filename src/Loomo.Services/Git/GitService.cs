@@ -623,6 +623,9 @@ public sealed class GitService
     public Task<string?> GetLineOriginAsync(string? revision, string relativePath, int line) =>
         _history.GetLineOriginAsync(revision, relativePath, line);
 
+    public Task<GitLineOrigin?> GetLineOriginDetailAsync(string revision, string relativePath, int line) =>
+        _history.GetLineOriginDetailAsync(revision, relativePath, line);
+
     /// <summary>コミット範囲に入るコミット数（数えられなければ null）。</summary>
     public Task<int?> CountRangeCommitsAsync(string fromHash, string toHash) =>
         _history.CountRangeCommitsAsync(fromHash, toHash);

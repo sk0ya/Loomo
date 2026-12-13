@@ -380,6 +380,13 @@ public partial class DiffSessionView : UserControl, IDisposable
         AddSideLineActions(vm, editor, e.Menu);
         e.Menu.Items.Add(NewMenuItem("この行をエディタで開く", "右クリックした行に対応するファイルの行をエディタで開く",
             () => vm.RequestOpenRowInEditor(row)));
+        // 前の版（左）の行から、その行を入れたコミットへさかのぼる。戻る口はさかのぼってきたときだけ。
+        if (left && vm.CanTraceLeftLineOrigin(row))
+            e.Menu.Items.Add(NewMenuItem("この行を入れたコミットへ", "この行を入れたコミットの差分を開き、同じ行へ移る",
+                () => _ = vm.TraceLeftLineOriginAsync(row)));
+        if (vm.CanReturnFromLineOrigin)
+            e.Menu.Items.Add(NewMenuItem("さかのぼる前のコミットへ戻る", "「この行を入れたコミットへ」で来る前の差分へ戻る",
+                () => _ = vm.ReturnFromLineOriginAsync()));
         // 選んでいなければ比べる本文が無い。
         if (e.HasSelection && !string.IsNullOrEmpty(selected))
             e.Menu.Items.Add(NewMenuItem("選択範囲をクリップボードと比較", "選択したテキストとクリップボードの内容を比較する",
