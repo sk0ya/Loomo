@@ -176,6 +176,7 @@ public partial class ShellWindow : Window {
         DeferPaneContent(BrowserSupportPaneHost, () => new BrowserSupportPaneView());
         _viewerGitStatus = gitWorkspaceStatus;
         InitializeViewers(editorSupportViewFactory);
+        InitializeGrabble();
         DeferPaneContent(DiffSessionHost, () => {
             var diff = new DiffSessionView();
             // Markdown 差分のレンダリング表示（§24.10）。Diff ペインは XAML から生えて DI が届かないので、

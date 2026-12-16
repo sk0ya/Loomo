@@ -29,6 +29,7 @@ internal static class PaneVisibilityPresentation
         PaneKind.TerminalSupport => "ターミナルサポート",
         PaneKind.BrowserSupport => "ブラウザサポート",
         PaneKind.Viewer => "Viewer",
+        PaneKind.Grabble => "Grabble",
         _ => kind.ToString(),
     };
 

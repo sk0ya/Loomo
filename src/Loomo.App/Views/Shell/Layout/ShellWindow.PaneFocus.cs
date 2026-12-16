@@ -244,6 +244,9 @@ public partial class ShellWindow {
             case PaneKind.Viewer:
                 PaneContent<ViewerPaneView>(ViewerPaneHost).FocusActive();
                 break;
+            case PaneKind.Grabble:
+                PaneContent<GrabblePaneView>(GrabblePaneHost).FocusPage();
+                break;
         }
         RoomTrail.RecordTrailPane(kind);
     }

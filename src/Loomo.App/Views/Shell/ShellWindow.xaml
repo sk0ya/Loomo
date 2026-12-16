@@ -168,6 +168,8 @@
         <!-- ブラウザサポート：地球（ページ）の脇に道具の行 -->
         <StreamGeometry x:Key="PaneIcon.BrowserSupport">M6,2.5 A5,5 0 1 0 6,12.5 A5,5 0 1 0 6,2.5 M1,7.5 H11 M6,2.5 C4,5 4,10 6,12.5 M6,2.5 C8,5 8,10 6,12.5 M12.5,4 H15 M12.5,7.5 H15 M12.5,11 H15</StreamGeometry>
         <!-- Viewer：土から生えた芽（頼むと生える道具・§44.2） -->
+        <!-- Grabble：掴む手（思いつきを掴んで話題へ運ぶ） -->
+        <StreamGeometry x:Key="PaneIcon.Grabble">M5,14 V7.5 M5,8 V3.5 C5,2.3 7,2.3 7,3.5 V7.5 M7,7 V2.5 C7,1.3 9,1.3 9,2.5 V7.5 M9,7.5 V3.5 C9,2.3 11,2.3 11,3.5 V8 M11,8 V6 C11,4.8 13,4.8 13,6 V10 C13,12.5 11.5,14 9,14 H5 C4,14 2.5,12 2.5,10.5</StreamGeometry>
         <StreamGeometry x:Key="PaneIcon.Viewer">M2,13.5 H14 M8,13.5 V7 M8,9 C5.5,9 4,7.5 4,5 C6.5,5 8,6.5 8,9 M8,7 C8,4.5 9.5,3 12,3 C12,5.5 10.5,7 8,7</StreamGeometry>
         <StreamGeometry x:Key="PaneIcon.Harness">M2.5,4 H13.5 M2.5,8 H13.5 M2.5,12 H13.5 M6,2.3 V5.7 M10.5,6.3 V9.7 M5,10.3 V13.7</StreamGeometry>
         <!-- トレース：時系列の点（＝AI操作の足跡を並べて読む面）。ドックの帯にも並ぶので、
@@ -2351,6 +2353,29 @@
                     </DockPanel>
                     <Border Style="{StaticResource PaneHeaderRule}" />
                     <ContentControl x:Name="ViewerPaneHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Focusable="False" />
+                </DockPanel>
+
+                <!-- Grabble : 思いついたことを1行ずつ入力すると、Claude が話題ごとに整理する道具（Grabble の Web ページ）。
+                     中身（WebView2・読み込めないときのカード）は GrabblePaneView がコードで組み、ページの頼みには GrabbleFeature が答える。 -->
+                <DockPanel x:Name="GrabblePane" Visibility="Collapsed" Background="{DynamicResource Panel}">
+                    <DockPanel Style="{StaticResource PaneHeaderBar}" LastChildFill="False"
+                               Tag="Grabble" Cursor="SizeAll"
+                               PreviewMouseLeftButtonDown="OnPaneTitleMouseDown" PreviewMouseMove="OnPaneTitleMouseMove">
+                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="GRABBLE" />
+                        <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
+                                Content="—" FontSize="{DynamicResource Fs13}" ToolTip="このペインを隠す"
+                                Tag="Grabble" Click="OnHidePane" />
+                        <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
+                                ToolTip="Grabble を読み込み直す（メモは保存済みなので消えない）"
+                                AutomationProperties.Name="Grabble を読み込み直す" Click="OnReloadGrabble">
+                            <Path Width="13" Height="13" Stretch="Uniform" StrokeThickness="1.5"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  Data="M11.5,5.2 A4.8,4.8 0 1 0 10.2,10.4 M11.5,5.2 V1.5 H7.8" />
+                        </Button>
+                    </DockPanel>
+                    <Border Style="{StaticResource PaneHeaderRule}" />
+                    <ContentControl x:Name="GrabblePaneHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Focusable="False" />
                 </DockPanel>
 
                 <!-- Diff : セッションペイン（Git作業ツリー差分＋アドホック比較） -->

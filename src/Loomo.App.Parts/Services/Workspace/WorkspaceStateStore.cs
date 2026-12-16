@@ -724,7 +724,10 @@ public enum PaneKind
     BrowserSupport,
     /// <summary>Viewerのペイン。頼むと Claude が書く小さな HTML の道具（Viewer）をタブで出す（§44.2）。
     /// Viewerの実体は <c>%APPDATA%/Loomo/viewers/</c> にあり、開いているViewerは部屋ではなく PC ごとに覚える。</summary>
-    Viewer
+    Viewer,
+    /// <summary>Grabble のペイン。思いついたことを1行ずつ入力すると、Claude が話題ごとに整理する道具（Grabble の Web ページ）を
+    /// 載せる。メモはワークスペースごとに <c>%APPDATA%/Loomo/grabble/</c> へ置く。</summary>
+    Grabble
 }
 
 /// <summary>

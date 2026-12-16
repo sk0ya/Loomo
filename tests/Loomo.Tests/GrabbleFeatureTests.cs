@@ -1,0 +1,126 @@
+using System.IO;
+using System.Text.Json;
+using sk0ya.Loomo.App.Services;
+using sk0ya.Loomo.Services.Grabble;
+
+namespace sk0ya.Loomo.Tests;
+
+/// <summary>Grabble のペイン：ページの頼み（ブリッジの op）への答え方と、claude -p の出力の読み方（純粋・一時フォルダー）。</summary>
+public sealed class GrabbleFeatureTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "loomo-grabble-test-" + Guid.NewGuid().ToString("N"));
+    private readonly List<(string Prompt, string? Tier)> _asked = [];
+    private readonly GrabbleFeature _feature;
+    private static readonly Guid Ws = Guid.Parse("0123456789abcdef0123456789abcdef");
+    private static string Page(Guid ws) => GrabbleFeature.PageUri(ws, light: false);
+
+    public GrabbleFeatureTests()
+    {
+        _feature = new GrabbleFeature(new GrabbleStateStore(_dir), (prompt, tier) =>
+        {
+            _asked.Add((prompt, tier));
+            return Task.FromResult(new GrabbleClaudeResult("{\"islands\":[]}", "claude-haiku", new GrabbleClaudeUsage(2, 30, 700, 0), null));
+        });
+    }
+
+    public void Dispose()
+    {
+        _feature.Dispose();
+        try { Directory.Delete(_dir, recursive: true); } catch { }
+    }
+
+    private static JsonElement Result(string reply, int id)
+    {
+        var root = JsonDocument.Parse(reply).RootElement;
+        Assert.Equal(id, root.GetProperty("id").GetInt32());
+        return root.GetProperty("result").Clone();
+    }
+
+    [Fact]
+    public async Task Hello_NamesTheOpsLoomoAnswers()
+    {
+        var r = Result(await _feature.HandleAsync("""{"id":1,"op":"hello","app":"grabble","version":1}""", Page(Ws)), 1);
+        Assert.Equal("loomo", r.GetProperty("app").GetString());
+        Assert.Equal(["claude", "stateLoad", "stateSave"], r.GetProperty("ops").EnumerateArray().Select(o => o.GetString()));
+    }
+
+    [Fact]
+    public async Task PagesOtherThanGrabble_GetNoAnswer()
+    {
+        var r = Result(await _feature.HandleAsync("""{"id":7,"op":"hello"}""", "https://example.com/?ws=" + Ws.ToString("N")), 7);
+        Assert.Equal(JsonValueKind.Null, r.ValueKind);
+        Assert.Equal(JsonValueKind.Null, Result(await _feature.HandleAsync("""{"id":8,"op":"hello"}""", null), 8).ValueKind);
+    }
+
+    [Fact]
+    public async Task Claude_PassesPromptAndTier_AndReturnsTextAndUsageInCamelCase()
+    {
+        var r = Result(await _feature.HandleAsync("""{"id":3,"op":"claude","prompt":"整理して","tier":"smart"}""", Page(Ws)), 3);
+        Assert.Equal(("整理して", "smart"), _asked.Single());
+        Assert.Equal("{\"islands\":[]}", r.GetProperty("text").GetString());
+        Assert.Equal(30, r.GetProperty("usage").GetProperty("output").GetInt32());
+        Assert.Equal(700, r.GetProperty("usage").GetProperty("cacheRead").GetInt32());
+    }
+
+    [Fact]
+    public async Task Claude_EmptyPrompt_IsAnErrorWithoutCallingClaude()
+    {
+        var r = Result(await _feature.HandleAsync("""{"id":4,"op":"claude","prompt":" "}""", Page(Ws)), 4);
+        Assert.False(string.IsNullOrEmpty(r.GetProperty("error").GetString()));
+        Assert.Empty(_asked);
+    }
+
+    [Fact]
+    public async Task State_IsKeptPerWorkspace_TakenFromThePageUrl()
+    {
+        var other = Guid.NewGuid();
+        Assert.True(Result(await _feature.HandleAsync("""{"id":5,"op":"stateSave","content":"{\"a\":1}"}""", Page(Ws)), 5).GetBoolean());
+        Assert.True(Result(await _feature.HandleAsync("""{"id":6,"op":"stateSave","content":"{\"b\":2}"}""", Page(other)), 6).GetBoolean());
+        Assert.Equal("{\"a\":1}", Result(await _feature.HandleAsync("""{"id":9,"op":"stateLoad"}""", Page(Ws)), 9).GetString());
+        Assert.Equal("{\"b\":2}", Result(await _feature.HandleAsync("""{"id":10,"op":"stateLoad"}""", Page(other)), 10).GetString());
+        Assert.Equal(JsonValueKind.Null,
+            Result(await _feature.HandleAsync("""{"id":11,"op":"stateLoad"}""", Page(Guid.NewGuid())), 11).ValueKind);
+    }
+
+    [Fact]
+    public async Task State_WithoutWorkspaceInUrl_IsNotSaved()
+    {
+        var r = Result(await _feature.HandleAsync("""{"id":12,"op":"stateSave","content":"x"}""", GrabbleFeature.BaseUrl), 12);
+        Assert.Equal(JsonValueKind.Null, r.ValueKind);
+        Assert.False(Directory.Exists(_dir) && Directory.EnumerateFiles(_dir).Any());
+    }
+
+    [Fact]
+    public void WorkspaceOf_ReadsTheWsQuery()
+    {
+        Assert.Equal(Ws, GrabbleFeature.WorkspaceOf(Page(Ws)));
+        Assert.Null(GrabbleFeature.WorkspaceOf(GrabbleFeature.BaseUrl));
+        Assert.Null(GrabbleFeature.WorkspaceOf("not a url"));
+    }
+
+    [Fact]
+    public void ClaudeOutput_IsReadFromPrintJson()
+    {
+        var ok = GrabbleClaude.Parse(
+            """{"result":"返事","is_error":false,"usage":{"input_tokens":2,"output_tokens":20,"cache_read_input_tokens":5,"cache_creation_input_tokens":732},"modelUsage":{"claude-haiku-5-5":{}}}""",
+            "", 0, "haiku");
+        Assert.Equal("返事", ok.Text);
+        Assert.Equal("claude-haiku-5-5", ok.Model);
+        Assert.Equal(new GrabbleClaudeUsage(2, 20, 5, 732), ok.Usage);
+        Assert.Null(ok.Error);
+
+        var failed = GrabbleClaude.Parse("""{"result":"Not logged in","is_error":true}""", "", 1, "haiku");
+        Assert.Equal("Not logged in", failed.Error);
+
+        var garbage = GrabbleClaude.Parse("", "command not found", 1, "haiku");
+        Assert.Contains("command not found", garbage.Error);
+    }
+
+    [Fact]
+    public void Tier_MapsToModel()
+    {
+        Assert.Equal("haiku", GrabbleClaude.ModelFor("fast"));
+        Assert.Equal("haiku", GrabbleClaude.ModelFor(null));
+        Assert.Equal("sonnet", GrabbleClaude.ModelFor("smart"));
+    }
+}

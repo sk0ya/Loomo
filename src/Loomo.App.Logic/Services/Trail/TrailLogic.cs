@@ -207,7 +207,7 @@ public static class TrailLogic
         PaneKind.Browser => "ブラウザ", PaneKind.EditorSupport => "プレビュー",
         PaneKind.Ai => "AI", PaneKind.Git => "Git", PaneKind.Diff => "Diff",
         PaneKind.Trace => "トレース", PaneKind.Debug => "IDE", PaneKind.Search => "検索",
-        PaneKind.TsIde => "TS IDE", PaneKind.Files => "ファイル一覧", PaneKind.Harness => "ハーネス", PaneKind.TerminalSupport => "ターミナルサポート", PaneKind.BrowserSupport => "ブラウザサポート", PaneKind.Viewer => "Viewer", _ => kind.ToString()
+        PaneKind.TsIde => "TS IDE", PaneKind.Files => "ファイル一覧", PaneKind.Harness => "ハーネス", PaneKind.TerminalSupport => "ターミナルサポート", PaneKind.BrowserSupport => "ブラウザサポート", PaneKind.Viewer => "Viewer", PaneKind.Grabble => "Grabble", _ => kind.ToString()
     };
 
     public static string PanelDisplayName(SidebarPanel panel) => panel switch

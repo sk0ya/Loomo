@@ -8,7 +8,7 @@ public sealed class StageModeCoordinator
     [
         PaneKind.Editor, PaneKind.Terminal, PaneKind.Browser, PaneKind.EditorSupport, PaneKind.Git,
         PaneKind.Diff, PaneKind.Search, PaneKind.Files,
-        PaneKind.Harness, PaneKind.TerminalSupport, PaneKind.BrowserSupport, PaneKind.Viewer,
+        PaneKind.Harness, PaneKind.TerminalSupport, PaneKind.BrowserSupport, PaneKind.Viewer, PaneKind.Grabble,
     ];
 
     public static readonly PaneKind[] DefaultEnabledSessions =
