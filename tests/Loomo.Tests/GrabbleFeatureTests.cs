@@ -116,6 +116,55 @@ public sealed class GrabbleFeatureTests : IDisposable
         Assert.Contains("command not found", garbage.Error);
     }
 
+    private const string NotesJson = """
+        {"sample":false,"seq":7,"force":"auto",
+         "lines":[{"id":"L1","text":"明日の会議の資料を作る"},{"id":"L2","text":"議題を3つに絞る"},{"id":"L3","text":"? 誰に発表してもらうか"},
+                  {"id":"L4","text":"ジムに行く"},{"id":"L5","text":"卵"},{"id":"L6","text":"まだ整理前の行"}],
+         "rules":[{"id":"R7","text":"仕事と私用は分けて"}],
+         "struct":{"loose":["L5"],"islands":[
+           {"id":"i1","title":"明日の会議","shape":"tree","edges":[],"nodes":[
+             {"id":"n1","label":"資料","parent":null,"lines":["L1"],"q":false},
+             {"id":"n2","label":"議題","parent":"n1","lines":["L2"],"q":false},
+             {"id":"n3","label":"発表者","parent":"n1","lines":["L3"],"q":true}]},
+           {"id":"i2","title":"運動","shape":"flow","edges":[{"from":"n4","to":"n5","label":"そのあと"}],"nodes":[
+             {"id":"n4","label":"ジム","parent":null,"lines":["L4"],"q":false},
+             {"id":"n5","label":"休む","parent":null,"lines":[],"q":false}]}]},
+         "usage":{"calls":1,"input":10,"output":5}}
+        """;
+
+    [Fact]
+    public void Notes_ShowTopicsInTheUsersOwnWords_WithQuestionsLooseWaitingAndInstructions()
+    {
+        var text = GrabbleNotes.Describe(NotesJson);
+        Assert.Contains("## 明日の会議 (tree)\n- 明日の会議の資料を作る\n  - 議題を3つに絞る\n  - ? 誰に発表してもらうか", text.ReplaceLineEndings("\n"));
+        Assert.Contains("## 運動 (flow)", text);
+        Assert.Contains("ジムに行く → 休む (そのあと)", text);   // 見出しだけの項目は見出しの言葉
+        Assert.Contains("## Uncategorized (not tied to a topic yet)\n- 卵", text.ReplaceLineEndings("\n"));
+        Assert.Contains("## Open questions\n- 誰に発表してもらうか", text.ReplaceLineEndings("\n"));
+        Assert.Contains("## Typed but not organized yet\n- まだ整理前の行", text.ReplaceLineEndings("\n"));
+        Assert.Contains("## The user's instructions to the organizer\n- 仕事と私用は分けて", text.ReplaceLineEndings("\n"));
+        Assert.DoesNotContain("発表者", text);   // Claude の要約ラベルではなく人の文を出す
+    }
+
+    [Fact]
+    public void Notes_EmptySampleOrBroken_SayWhatIsThere()
+    {
+        Assert.Equal(GrabbleNotes.Empty, GrabbleNotes.Describe(null));
+        Assert.Equal(GrabbleNotes.Empty, GrabbleNotes.Describe("""{"lines":[]}"""));
+        Assert.Contains("sample", GrabbleNotes.Describe("""{"sample":true,"lines":[{"id":"L1","text":"x"}]}"""));
+        Assert.Contains("not valid JSON", GrabbleNotes.Describe("{"));
+        Assert.Contains("## Typed (not organized yet)\n- x",
+            GrabbleNotes.Describe("""{"lines":[{"id":"L1","text":"x"}],"struct":null}""").ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
+    public async Task Notes_AreReadFromTheWorkspacesSavedState()
+    {
+        await _feature.HandleAsync(JsonSerializer.Serialize(new { id = 1, op = "stateSave", content = NotesJson }), Page(Ws));
+        Assert.Contains("明日の会議の資料を作る", GrabbleNotes.Describe(await _feature.LoadNotesAsync(Ws)));
+        Assert.Equal(GrabbleNotes.Empty, GrabbleNotes.Describe(await _feature.LoadNotesAsync(Guid.NewGuid())));
+    }
+
     [Fact]
     public void Tier_MapsToModel()
     {

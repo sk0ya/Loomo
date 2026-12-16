@@ -41,7 +41,9 @@ internal sealed class LoomoMcpFeature(
     IRoomTerminals terminals,
     IRoomViewers viewers,
     Func<TerminalCommandOutputs?> terminalOutputs,
-    Func<Guid, string?> terminalTitle)
+    Func<Guid, string?> terminalTitle,
+    GrabbleFeature grabble,
+    Func<Guid?> activeWorkspace)
 {
     /// <summary>シェルの最初のプロンプトを待つ長さ（Claude の道具の答えもその間待たせる）。</summary>
     private static readonly TimeSpan TerminalPromptTimeout = TimeSpan.FromSeconds(20);
@@ -241,6 +243,18 @@ internal sealed class LoomoMcpFeature(
         var count = outputs.Count(o => caller?.Tab is not { } own || o.TabId != own);
         if (count > 0)
             ToastService.Info($"Claude がターミナルの出力を読みました（直近 {Math.Min(count, TerminalOutputForClaude.MaxCommands)} 件）");
+        return new LoomoRoomResult(true, text);
+    }
+
+    /// <summary>この部屋の Grabble のメモ（`grabble_notes`・読むだけ）。読んだことは通知欄に出す——人のメモを何に使われたかが分かるように
+    /// （`terminal_output` と同じ）。前に出ている部屋は UI スレッドで読み、ファイルは裏で読む。</summary>
+    private async Task<LoomoRoomResult> DescribeGrabbleNotesAsync()
+    {
+        if (activeWorkspace() is not { } id)
+            return new LoomoRoomResult(true, "No workspace is open in Loomo, so there are no Grabble notes to read.");
+        var text = GrabbleNotes.Describe(await grabble.LoadNotesAsync(id));
+        if (text != GrabbleNotes.Empty)
+            ToastService.Info("Claude が Grabble のメモを読みました");
         return new LoomoRoomResult(true, text);
     }
 
@@ -452,6 +466,7 @@ internal sealed class LoomoMcpFeature(
         public Task<LoomoRoomResult> ShowViewerAsync(string id) => OnUi(() => feature.ShowViewerAsync(id));
         public Task<LoomoRoomResult> WhatHumanSeesAsync() => Dispatcher.InvokeAsync(feature.DescribeHumanView).Task;
         public Task<LoomoRoomResult> BrowserErrorsAsync() => Dispatcher.InvokeAsync(feature.DescribeBrowserErrors).Task;
+        public Task<LoomoRoomResult> GrabbleNotesAsync() => OnUi(feature.DescribeGrabbleNotesAsync);
         public bool TerminalOutputEnabled => feature.ReadsTerminalOutput;
         public Task<LoomoRoomResult> TerminalOutputAsync(LoomoCaller? caller)
             => Dispatcher.InvokeAsync(() => feature.DescribeTerminalOutput(caller)).Task;

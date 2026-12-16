@@ -20,7 +20,8 @@ public partial class ShellWindow {
                 .FirstOrDefault(id => id is { Length: > 0 }),
             ClaudeHooks, ClaudeStop, ClaudeChanges, Provenance,
             this, this, this, this, this, this,
-            () => TerminalOutputs.Active, id => TerminalStatus.Title(id));
+            () => TerminalOutputs.Active, id => TerminalStatus.Title(id),
+            Grabble, () => _vm.Workspaces.ActiveWorkspace?.Id);
         feature.ReviewMarksChanged += control => _pullRequestComments.RefreshExtraMarkers(control);
         return feature;
     }

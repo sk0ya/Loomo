@@ -59,6 +59,9 @@ public interface ILoomoRoomHost
     /// <summary>ブラウザのペインのページのエラー・警告（ローカルのページだけ・§45.5 P2）。読むだけ。</summary>
     Task<LoomoRoomResult> BrowserErrorsAsync() => Task.FromResult(new LoomoRoomResult(false, "Not available in this build."));
 
+    /// <summary>この部屋の Grabble のメモ（人が考えずに打った行と、その話題分け・問い・整理への指示）を読む（`grabble_notes`・読むだけ）。</summary>
+    Task<LoomoRoomResult> GrabbleNotesAsync() => Task.FromResult(new LoomoRoomResult(false, "Not available in this build."));
+
     /// <summary>ターミナルに<b>新しい</b>タブを足し、<paramref name="command"/> があれば最初のプロンプトのあとに 1 行だけ実行する
     /// （§43.6 D の 2 段目）。既存のタブには打たない・前に出さない・フォーカスを奪わない。<paramref name="directory"/> は
     /// ワークスペースの中のフォルダー（null ならプライマリ）。引数の形は <see cref="LoomoMcpTools"/> が確かめてから渡す。</summary>
@@ -565,6 +568,12 @@ public sealed class LoomoMcpTools(ILoomoRoomHost host)
             + "the selected text (only the selection), whether it has unsaved changes, and the other open files. Read-only. "
             + "Call it when the user says \"this\", \"here\" or \"what I'm looking at\" and you need to see it.",
             new JsonObject()),
+        Tool("grabble_notes",
+            "Read the user's Grabble notes in this workspace: thoughts they typed one line at a time without stopping to think, "
+            + "sorted by Grabble into topics (tree or flow), with what is still uncategorized, their open questions and their instructions to the organizer. "
+            + "Items are the user's own words. Read-only. Call it when the user refers to their notes, ideas or Grabble "
+            + "(\"turn my Grabble topics into tasks\", \"answer the open questions in my notes\").",
+            new JsonObject()),
         Tool("motion_guide",
             "Read how Loomo records the workspace's \"motion\" (command output, test outcomes, pictures) after each of your turns, "
             + "where the probes file is and which probes exist. Call it when the user asks to watch a build, tests or a screen as a probe. Read-only.",
@@ -609,6 +618,8 @@ public sealed class LoomoMcpTools(ILoomoRoomHost host)
                     return await host.WhatHumanSeesAsync().ConfigureAwait(false);
                 case "browser_errors":
                     return await host.BrowserErrorsAsync().ConfigureAwait(false);
+                case "grabble_notes":
+                    return await host.GrabbleNotesAsync().ConfigureAwait(false);
                 case "terminal_output":
                     return host.TerminalOutputEnabled
                         ? await host.TerminalOutputAsync(caller).ConfigureAwait(false)

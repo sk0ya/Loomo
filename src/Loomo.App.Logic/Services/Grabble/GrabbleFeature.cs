@@ -119,6 +119,9 @@ internal sealed class GrabbleFeature : IDisposable
     private static string? Text(JsonElement root, string name)
         => root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
+    /// <summary>その部屋のメモ（ページの状態の JSON）を読む。Claude の <c>grabble_notes</c>（読むだけ）が使う。</summary>
+    public Task<string?> LoadNotesAsync(Guid workspace) => _store.LoadAsync(workspace);
+
     /// <summary>積んである保存を書き終えるまで待つ（終了時）。</summary>
     public void Flush() => _store.Flush();
 
