@@ -141,6 +141,11 @@
                         <MenuItem Header="新しいタブ"
                                   Command="{Binding PlacementTarget.Tag.NewTabCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                   CommandParameter="{Binding Kind}" />
+                        <!-- エディタの行だけ：この行のファイルの隣に、名前（拡張子）を決めて作る。 -->
+                        <MenuItem Header="新しいファイル…（名前を決めて作る）"
+                                  Visibility="{Binding IsEditor, Converter={StaticResource BoolToVis}}"
+                                  Command="{Binding PlacementTarget.Tag.NewEditorFileCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                  CommandParameter="{Binding}" />
                         <!-- ターミナルだけ：この行と同じフォルダーの新しいタブで起動する。動いているタブへは打ち込まない。 -->
                         <MenuItem Header="新しいタブで Claude Code を起動"
                                   Visibility="{Binding CanRename, Converter={StaticResource BoolToVis}}"
@@ -592,6 +597,14 @@
                         <MenuItem Header="新しいエディタタブ"
                                   Command="{Binding NewTabCommand}"
                                   CommandParameter="{x:Static vm:TabEntryKind.Editor}">
+                            <MenuItem.Icon>
+                                <Image Source="{Binding Kinds[0].Icon}" Width="16" Height="16" />
+                            </MenuItem.Icon>
+                        </MenuItem>
+                        <!-- 名前（拡張子）を決めて、ディスクに作ってから開く。作る場所は前に出ているエディタのファイルの隣。 -->
+                        <MenuItem Header="新しいファイル…（名前を決めて作る）"
+                                  Command="{Binding NewEditorFileCommand}"
+                                  AutomationProperties.AutomationId="TabsNewEditorFileItem">
                             <MenuItem.Icon>
                                 <Image Source="{Binding Kinds[0].Icon}" Width="16" Height="16" />
                             </MenuItem.Icon>

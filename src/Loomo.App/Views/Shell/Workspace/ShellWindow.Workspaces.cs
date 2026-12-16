@@ -48,6 +48,29 @@ public partial class ShellWindow : IWorkspaceRoomView {
                 break;
         }
     }
+    // TABS の「新しいファイル…」：名前（拡張子）を決めてディスクに作り、エディタで開く。窓はツリーの「新規ファイル…」と同じ
+    // （テンプレートも選べる・名前に拡張子を書けばその名前の空のファイル）。作る場所は NewEditorFileTarget。
+    private async void OnSidebarEditorFileNewRequested(object? sender, TabEntryViewModel? near) {
+        var nearPath = near?.FilePath ?? _activeEditorTab?.PeekFilePath;
+        if (NewEditorFileTarget.DirectoryFor(_workspace.Folders, _workspace.PrimaryFolder, nearPath) is not { } directory) {
+            ToastService.Info("ファイルを作る場所がありません。先にフォルダーを開いてください");
+            return;
+        }
+        var tree = _vm.FolderTree;
+        var location = tree.NewFileLocationFor(directory);
+        var creation = NewFileDialog.Prompt(this, new NewFileDialogRequest(
+            location,
+            tree.DisplayPathFor(directory),
+            (template, name, cancellationToken) => tree.CreateFromTemplateAsync(template, name, location, cancellationToken)));
+        if (creation is null)
+            return;
+        if (creation.Note is { } note)
+            ToastService.Info(note);
+        if (creation.Created.FirstOrDefault(File.Exists) is not { } main)
+            return;
+        EnsurePaneVisibleOrSwapTopLeft(PaneKind.Editor);
+        await OpenFileInNewEditorTabAsync(main);
+    }
     private async void OnSidebarTabCloseRequested(object? sender, TabEntryViewModel tab) {
         await CloseSidebarTabsAsync(tab, WorkspaceTabCloseScope.Selected);
     }

@@ -145,6 +145,9 @@ public sealed partial class TabEntryViewModel : ObservableObject
     /// <summary>棚へ下げられる種別か（§24.29）。ターミナルは帯から外すとシェルが死ぬので下げない。</summary>
     public bool CanShelve => Kind is TabEntryKind.Editor or TabEntryKind.Browser;
 
+    /// <summary>エディタの行か（右クリックの「新しいファイル…」の表示可否）。</summary>
+    public bool IsEditor => Kind == TabEntryKind.Editor;
+
     /// <summary>ピン留め（§24.29）。上限の枚数に数えず、自動では棚へ下げない。棚を持つ種別だけ。</summary>
     [ObservableProperty] private bool _isPinned;
 
@@ -383,6 +386,9 @@ public sealed partial class TabsViewModel : ObservableObject
     public event EventHandler<TabEntryViewModel>? TabColorChanged;
     /// <summary>「新しいタブ」：指定の種別で空のタブを1つ開く（見出しの＋・行の右クリック）。</summary>
     public event EventHandler<TabEntryKind>? TabNewRequested;
+    /// <summary>「新しいファイル…」：名前（拡張子）を決めてディスクにファイルを作り、エディタで開く。引数は右クリックした行
+    /// （見出しの＋からは null）——作る場所はその行のファイルの隣（<see cref="NewEditorFileTarget"/>）。</summary>
+    public event EventHandler<TabEntryViewModel?>? EditorFileNewRequested;
     /// <summary>行の右クリック「棚へ下げる」（§24.29）。</summary>
     public event EventHandler<TabEntryViewModel>? TabShelveRequested;
 
@@ -1234,6 +1240,10 @@ public sealed partial class TabsViewModel : ObservableObject
     [RelayCommand]
     private void NewTab(TabEntryKind kind)
         => TabNewRequested?.Invoke(this, kind);
+
+    [RelayCommand]
+    private void NewEditorFile(TabEntryViewModel? near)
+        => EditorFileNewRequested?.Invoke(this, near);
 
     [RelayCommand]
     private void CopyPath(TabEntryViewModel? tab)

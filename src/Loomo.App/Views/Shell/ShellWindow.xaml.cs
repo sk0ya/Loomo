@@ -263,6 +263,7 @@ public partial class ShellWindow : Window {
         vm.Tabs.TabCloseBeforeRequested += OnSidebarTabCloseBeforeRequested;
         vm.Tabs.TabDetachRequested += OnSidebarTabDetachRequested;
         vm.Tabs.TabNewRequested += OnSidebarTabNewRequested;
+        vm.Tabs.EditorFileNewRequested += OnSidebarEditorFileNewRequested;
         vm.Tabs.TabRenameRequested += OnSidebarTabRenameRequested;
         vm.Tabs.TabNoteRequested += (_, entry) => EditTerminalTabNote(entry.Id);
         vm.Tabs.ClaudeInNewTabRequested += (_, entry) => _ = WorkStart.StartClaudeBesideTerminalTabAsync(entry.Id);
