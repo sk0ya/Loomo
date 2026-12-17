@@ -91,6 +91,17 @@ public static class ClaudeWorkScopeResolver
         var reflogs = new Dictionary<string, IReadOnlyList<ReflogEntry>>(StringComparer.OrdinalIgnoreCase);
         foreach (var commit in work.Commits)
         {
+            if (commit.SearchPaths is { } searchPaths)
+            {
+                // 結果に出ただけのハッシュ：それを持つリポジトリが見つかったときだけコミットとして数える。
+                if (await FindRepositoryWithAsync(git, commit.Hash, (commit.Directory ?? work.Cwd) is { } ran ? searchPaths.Prepend(ran) : searchPaths)
+                        .ConfigureAwait(false) is { } holder)
+                {
+                    Add(holder.Root, holder.IsWorktree, false);
+                    commitRoots.Add((commit with { SearchPaths = null }, holder.Root));
+                }
+                continue;
+            }
             string? root = null;
             if ((commit.Directory ?? work.Cwd) is { } directory)
             {
@@ -166,6 +177,25 @@ public static class ClaudeWorkScopeResolver
             scopes.Add(scope);
         }
         return new ClaudeWorkPlaces(scopes, outside);
+    }
+
+    /// <summary>
+    /// <paramref name="hash"/> のコミットを持つリポジトリ：<paramref name="places"/>（コマンドを動かした場所、名前の出たパス）のリポジトリを
+    /// 順に見て、最初に持っていたもの。同じリポジトリは 1 回だけ見る。どこにも無ければ null（文字を出しただけのコマンド）。
+    /// </summary>
+    private static async Task<(string Root, bool IsWorktree)?> FindRepositoryWithAsync(GitService git, string hash, IEnumerable<string> places)
+    {
+        if (hash.Length == 0 || !hash.All(Uri.IsHexDigit))
+            return null;
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var place in places)
+        {
+            if (FindWorkingRoot(place) is not { } at || !seen.Add(at.Root))
+                continue;
+            if (await git.For(at.Root).ResolveCommitAsync(hash).ConfigureAwait(false) is not null)
+                return at;
+        }
+        return null;
     }
 
     /// <summary>フォルダーの居場所：属するリポジトリ（<see cref="Root"/>）、無くなった場所（<see cref="Gone"/>）、どちらも無ければ git の外。</summary>

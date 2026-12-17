@@ -11,7 +11,8 @@ namespace sk0ya.Loomo.Services.ClaudeCode;
 /// <summary>
 /// Claude Code のセッションの記録から読んだ「この会話でしたこと」（§15.4）：作ったコミット（古い順・短いハッシュのまま・作った場所）、
 /// 書いたファイル（古い順）、最後の頼みごとのターンでファイルを変えたか、最後に居たフォルダー。
-/// <para>コミットは Bash・PowerShell の結果に git が書く <c>[main abc1234] 件名</c> から拾う——記録に残っているので、
+/// <para>コミットは Bash・PowerShell の結果に git が書く <c>[main abc1234] 件名</c> から拾う（コミットするスクリプトのように
+/// コマンドに git が見えなくても、結果にその行があれば候補にして、場所のリポジトリにそのハッシュがあるかで確かめる）——記録に残っているので、
 /// セッションを再開しても同じ答えになる（再開した時点の HEAD を起点にすると、それより前の分が抜ける）。<c>-q</c> で静かに
 /// コミットすると結果にその行が無いので、動かした間（記録の時刻）を覚えておき、その間の reflog から拾う。</para>
 /// <para>作業フォルダーとは別のリポジトリ（ハーネスのリポジトリで動かし、成果物は別のリポジトリ・ワークツリーへ）にも書くので、
@@ -39,6 +40,12 @@ public sealed record ClaudeCommitMade(string Hash, string? Directory)
     /// <summary>ハッシュが結果に出なかった（<c>git commit -q</c> など）ときの、コマンドを出してから結果が返るまでの間。
     /// <see cref="Hash"/> は空で、作ったコミットはその間のリポジトリの reflog から拾う（<see cref="ClaudeWorkScopeResolver"/>）。</summary>
     public (DateTimeOffset From, DateTimeOffset To)? Window { get; init; }
+
+    /// <summary>git の見えないコマンド（コミットするスクリプトなど）の結果に出たハッシュのとき、探しに行く場所：コマンドに名前の出たパス
+    /// （<c>-Repo</c> の値など）。null ならコマンドが git のコミットそのもの。結果の文字だけでは本物か分からない（<c>echo</c> かもしれない）ので、
+    /// <see cref="Directory"/> のリポジトリ、無ければここに挙げたパスのリポジトリにそのハッシュがあるときだけコミットとして数える
+    /// （<see cref="ClaudeWorkScopeResolver"/>）。</summary>
+    public IReadOnlyList<string>? SearchPaths { get; init; }
 }
 
 /// <summary><see cref="ClaudeSessionWork"/> を記録（jsonl）から読む。頼みごとの見分けは
@@ -201,7 +208,19 @@ public static class ClaudeSessionWorkReader
                             if (tool.Command is { } shell && tool.At is { } ranFrom && Timestamp(root) is { } ranTo)
                                 runs.Add(new ClaudeShellRun(tool.Directory, ranFrom, ranTo, CommandPaths(shell, tool.Directory)));
                             if (!tool.IsGit)
+                            {
+                                // git の見えないコマンド（コミットするスクリプト）も、結果にコミットの行があれば候補にする。本物かは場所で確かめる。
+                                if (tool.Command is { } script)
+                                {
+                                    foreach (Match match in CommitLine.Matches(ResultText(item)))
+                                    {
+                                        var hash = match.Groups["hash"].Value;
+                                        if (!commits.Any(c => c.Hash == hash))
+                                            commits.Add(new ClaudeCommitMade(hash, tool.Directory) { SearchPaths = CommandPaths(script, tool.Directory) });
+                                    }
+                                }
                                 continue;
+                            }
                             var found = false;
                             foreach (Match match in CommitLine.Matches(ResultText(item)))
                             {

@@ -45,8 +45,10 @@ public sealed class ClaudeSessionWorkTests : IDisposable
 
         var work = ClaudeSessionWorkReader.Parse(lines);
 
-        Assert.Equal(["1a2b3c4", "9f8e7d6"], work.Commits.Select(c => c.Hash));
-        Assert.All(work.Commits, c => Assert.Equal(@"C:\repo", c.Directory));
+        Assert.Equal(["1a2b3c4", "9f8e7d6"], work.Commits.Where(c => c.SearchPaths is null).Select(c => c.Hash));
+        Assert.All(work.Commits.Where(c => c.SearchPaths is null), c => Assert.Equal(@"C:\repo", c.Directory));
+        // git でないコマンドの結果の行は候補（本物かは場所で確かめる）。
+        Assert.Equal("abcdef1", Assert.Single(work.Commits, c => c.SearchPaths is not null).Hash);
         Assert.Equal([@"C:\repo\a.cs"], work.WrittenFiles);
         Assert.False(work.LastTurnChanged);   // 最後の頼みごとは読んだだけ（git でない echo は数えない）
         Assert.Equal(@"C:\repo\.claude\worktrees\wt", work.Cwd);   // 会話の途中で移った先
@@ -120,6 +122,33 @@ public sealed class ClaudeSessionWorkTests : IDisposable
         var earlier = await ClaudeWorkScopeResolver.ResolveAsync(git,
             new ClaudeSessionWork([new("", repo) { Window = (from.AddHours(-2), from.AddHours(-1)) }], true, repo));
         Assert.Equal(Git(repo, "rev-parse", "HEAD").Trim(), earlier!.StartCommit);
+    }
+
+    [Fact]
+    public async Task git_の見えないスクリプトのコミットも結果の行から拾い_名前の出たパスのリポジトリで探す()
+    {
+        // ハーネスのリポジトリでスクリプトを動かし、コミットは -Repo に渡した別のリポジトリへ。
+        var harness = Repo("harness");
+        var product = Repo("product");
+        var start = Git(product, "rev-parse", "HEAD").Trim();
+        Commit(product, "lib.cs", "スクリプトのコミット");
+        var hash = Git(product, "rev-parse", "--short", "HEAD").Trim();
+        var work = ClaudeSessionWorkReader.Parse([
+            Prompt("コミットして", harness),
+            ToolUse("s1", "PowerShell", new { command = $"./tools/Commit-Work.ps1 -Repo {product} -Message x" }),
+            ToolResult("s1", $"[main {hash}] スクリプトのコミット\n 1 file changed"),
+            ToolUse("s2", "Bash", new { command = $"echo '[main 0123456] 文字だけ' {product}" }),
+            ToolResult("s2", "[main 0123456] 文字だけ"),
+        ]);
+
+        var places = await ClaudeWorkScopeResolver.ResolveAllAsync(new GitService(new FakeWorkspaceService(harness)), work);
+
+        // cwd（harness）にそのハッシュは無いので、名前の出た product で見つける。どこにも無いハッシュ（echo）は数えない。
+        var scope = Assert.Single(places.Repositories);
+        Assert.Equal(product, scope.RepositoryRoot);
+        Assert.Equal(start, scope.StartCommit);
+        Assert.Equal([Git(product, "rev-parse", "HEAD").Trim()], scope.SessionCommits);
+        Assert.Contains(Path.Combine(product, "lib.cs"), scope.SessionFiles);
     }
 
     [Fact]
