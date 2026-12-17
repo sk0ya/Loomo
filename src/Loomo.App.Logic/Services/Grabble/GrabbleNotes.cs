@@ -55,6 +55,8 @@ internal static class GrabbleNotes
                     n.TryGetProperty("q", out var q) && q.ValueKind == JsonValueKind.True)).ToList();
                 foreach (var n in nodes)
                     placed.UnionWith(n.Lines);
+                // 題と同じ言葉の行は、項目でなく題そのものとして持っている（Grabble の settleTitles）
+                placed.UnionWith(Array(island, "lines").Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!));
                 var shape = Str(island, "shape") == "flow" ? "flow" : "tree";
                 sb.AppendLine().AppendLine($"## {Fallback(Str(island, "title"), "(untitled topic)")} ({shape})");
                 var byParent = nodes.ToLookup(n => n.Parent ?? "");

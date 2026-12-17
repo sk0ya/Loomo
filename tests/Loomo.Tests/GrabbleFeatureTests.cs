@@ -183,6 +183,18 @@ public sealed class GrabbleFeatureTests : IDisposable
     }
 
     [Fact]
+    public void Notes_LineHeldByATopicTitle_IsNotReportedAsUnorganized()
+    {
+        var notes = GrabbleNotes.Describe("""
+            {"lines":[{"id":"L1","text":"サッカー"},{"id":"L2","text":"スポーツ"}],
+             "struct":{"loose":[],"islands":[{"id":"i1","title":"スポーツ","shape":"tree","lines":["L2"],"edges":[],
+               "nodes":[{"id":"n1","label":"サッカー","parent":null,"lines":["L1"],"q":false}]}]}}
+            """);
+        Assert.Contains("## スポーツ (tree)", notes);
+        Assert.DoesNotContain("not organized yet", notes);
+    }
+
+    [Fact]
     public async Task Notes_AreReadFromTheWorkspacesSavedState()
     {
         await _feature.HandleAsync(JsonSerializer.Serialize(new { id = 1, op = "stateSave", content = NotesJson }), Page(Ws));
