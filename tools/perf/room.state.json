@@ -1,0 +1,55 @@
+{
+  "activeWorkspaceId": null,
+  "workspaces": [
+    {
+      "id": "10000000-0000-4000-8000-000000000001",
+      "rootPath": "{{ROOT}}",
+      "name": "room",
+      "lastUsedUtc": "2026-01-01T00:00:00Z",
+      "editor": { "filePath": "{{ROOT}}\\src\\part-01\\notes-01.txt", "text": null, "isModified": false },
+      "editorTabs": [
+        {
+          "id": "10000000-0000-4000-8000-000000000002",
+          "filePath": "{{ROOT}}\\src\\part-01\\notes-01.txt",
+          "text": null,
+          "title": "notes-01.txt",
+          "isModified": false,
+          "isActive": true,
+          "caretLine": 0,
+          "caretColumn": 0,
+          "scrollRatio": 0
+        }
+      ],
+      "editorTabsInitialized": true,
+      "browserTabs": [
+        {
+          "id": "10000000-0000-4000-8000-000000000003",
+          "url": "https://file.loomo/{{ROOT_URL}}/page.html",
+          "title": "page",
+          "isActive": true,
+          "isPinned": false
+        }
+      ],
+      "terminalTabs": [
+        { "id": "10000000-0000-4000-8000-000000000004", "customName": null, "workingDirectory": "{{ROOT}}" }
+      ],
+      "activeTerminalTabId": "10000000-0000-4000-8000-000000000004",
+      "paneLayout": {
+        "weight": 1, "kind": null, "hidden": false, "orientation": "Rows",
+        "children": [
+          {
+            "weight": 2, "kind": null, "hidden": false, "orientation": "Columns",
+            "children": [
+              { "weight": 1, "kind": 1, "hidden": false, "orientation": null, "children": [] },
+              { "weight": 1, "kind": 2, "hidden": false, "orientation": null, "children": [] }
+            ]
+          },
+          { "weight": 1, "kind": 0, "hidden": false, "orientation": null, "children": [] }
+        ]
+      },
+      "activePane": 1,
+      "mode": 1,
+      "enabledSessions": [1, 0, 2]
+    }
+  ]
+}
