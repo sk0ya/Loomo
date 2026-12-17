@@ -1,42 +1,37 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Shell;
+using System.Windows.Threading;
 using sk0ya.Loomo.App.ViewModels;
 
 namespace sk0ya.Loomo.App.Services;
 
-/// <summary>ワークスペースを Windows タスクバーの「最近使った項目」に登録する。</summary>
+/// <summary>ワークスペースを Windows タスクバーの「最近使った項目」に登録する。画面には何も出ない仕事なのに、シェルとの
+/// やり取りで起動時に 50ms ほど UI スレッドを使うので、手が空いてから（初フレームと復元の後に）行う。</summary>
 public sealed class TaskbarWorkspaceRecentService
 {
-    private readonly JumpList? _jumpList;
+    private JumpList? _jumpList;
 
-    public TaskbarWorkspaceRecentService()
-    {
-        try
-        {
-            if (Application.Current is null)
-                return;
+    public void AddRecent(WorkspaceSnapshot workspace) =>
+        Application.Current?.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => Register(workspace));
 
-            var jumpList = new JumpList { ShowRecentCategory = true };
-            JumpList.SetJumpList(Application.Current, jumpList);
-            _jumpList = jumpList;
-        }
-        catch
-        {
-            // タスクバー連携が使えない環境でも、ワークスペース本体は起動できるようにする。
-        }
-    }
-
-    public void AddRecent(WorkspaceSnapshot workspace)
+    private void Register(WorkspaceSnapshot workspace)
     {
         var folder = workspace.RootPath;
         var applicationPath = Environment.ProcessPath;
-        if (_jumpList is null || string.IsNullOrWhiteSpace(folder)
+        if (Application.Current is not { } application || string.IsNullOrWhiteSpace(folder)
             || !Directory.Exists(folder) || string.IsNullOrWhiteSpace(applicationPath))
             return;
 
         try
         {
+            if (_jumpList is null)
+            {
+                var jumpList = new JumpList { ShowRecentCategory = true };
+                JumpList.SetJumpList(application, jumpList);
+                _jumpList = jumpList;
+            }
+
             folder = Path.GetFullPath(folder);
             var title = string.IsNullOrWhiteSpace(workspace.CustomName)
                 ? WorkspaceListViewModel.DisplayName(folder)
