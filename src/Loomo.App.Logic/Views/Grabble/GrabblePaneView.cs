@@ -96,7 +96,10 @@ internal sealed class GrabblePaneView : UserControl
         if (uri == _loadedUri)
             return;
         _loadedUri = uri;
-        core.Navigate(uri);
+        // 置き場所（GitHub Pages）は「10 分はキャッシュを使ってよい」と返すので、ただの Navigate では公開し直した直後に
+        // 再読み込みしても Loomo を開き直しても前の版が出る。入口の HTML だけ必ず取りに行く（部品は名前に版が入っている）
+        core.NavigateWithWebResourceRequest(
+            core.Environment.CreateWebResourceRequest(uri, "GET", null, "Cache-Control: no-cache"));
     }
 
     private void OnNavigationCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs e)
