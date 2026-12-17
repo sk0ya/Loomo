@@ -40,12 +40,16 @@ public static class GrabbleClaude
     /// <c>claude</c> に渡す引数。fast は <c>--effort low</c>：Haiku は道具なしでも考え（thinking）、出力トークンの半分以上が
     /// 見えない考えだった。low で出力はおよそ 2 割減り、整理の結果は変わらなかった（Grabble の docs/ブリッジ.md）。
     /// </summary>
-    public static IReadOnlyList<string> ArgumentsFor(string? tier)
+    /// <param name="system">ページの指示文。あれば整理係の一文の後ろに足して system prompt にする。毎回ほぼ同じなので
+    /// 2回目からキャッシュから読まれる（1割の値段）。本文に混ぜると、末尾の行が毎回違うせいで全体が毎回キャッシュへ
+    /// 書かれる（1.25 倍）だけで一度も読まれなかった（2026-12-17 実測）。</param>
+    public static IReadOnlyList<string> ArgumentsFor(string? tier, string? system = null)
     {
         var args = new List<string>
         {
             "-p", "--output-format", "json", "--model", ModelFor(tier), "--tools=", "--strict-mcp-config",
-            "--no-session-persistence", "--setting-sources", "project", "--system-prompt", SystemPrompt,
+            "--no-session-persistence", "--setting-sources", "project", "--system-prompt",
+            string.IsNullOrWhiteSpace(system) ? SystemPrompt : SystemPrompt + "\n\n" + system,
         };
         if (tier != "smart")
             args.AddRange(["--effort", "low"]);
@@ -57,11 +61,18 @@ public static class GrabbleClaude
 
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(3);
 
-    public static async Task<GrabbleClaudeResult> RunAsync(string prompt, string? tier, CancellationToken cancel = default)
+    public static async Task<GrabbleClaudeResult> RunAsync(string prompt, string? tier, string? system = null, CancellationToken cancel = default)
     {
         var model = ModelFor(tier);
         var workDir = Path.Combine(LoomoDataPaths.Local, "grabble", "claude");
-        var info = new ProcessStartInfo(OrderService.ResolveClaude())
+        var exe = OrderService.ResolveClaude();
+        // npm の claude.cmd は cmd.exe を通るので、改行入りの引数がそこで切れる。そのときは指示文を本文へ戻す
+        if (!string.IsNullOrWhiteSpace(system) && exe.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase))
+        {
+            prompt = system + "\n\n" + prompt;
+            system = null;
+        }
+        var info = new ProcessStartInfo(exe)
         {
             WorkingDirectory = workDir,
             RedirectStandardInput = true,
@@ -73,7 +84,7 @@ public static class GrabbleClaude
             StandardErrorEncoding = Encoding.UTF8,
             StandardInputEncoding = new UTF8Encoding(false),
         };
-        foreach (var arg in ArgumentsFor(tier))
+        foreach (var arg in ArgumentsFor(tier, system))
             info.ArgumentList.Add(arg);
         foreach (var name in new[] { "LOOMO_TERMINAL_TAB", "CLAUDE_CODE_SSE_PORT", "ENABLE_IDE_INTEGRATION" })
             info.Environment.Remove(name);

@@ -12,7 +12,9 @@ namespace sk0ya.Loomo.App.Services;
 /// （ブリッジの op）に答える。約束は Grabble の docs/ブリッジ.md。形は Pochi のブリッジ（<see cref="PochiBridgeFeature"/>）と同じで、
 /// ページが <c>{id, op, …}</c> を送り、ここが <c>{id, result}</c> を返す。
 /// <list type="bullet">
-/// <item><c>claude</c>：裏で <c>claude -p</c> を呼ぶ（<see cref="GrabbleClaude"/>）。API キーは要らない。</item>
+/// <item><c>claude</c>：裏で <c>claude -p</c> を呼ぶ（<see cref="GrabbleClaude"/>）。API キーは要らない。
+///   <c>system</c>（毎回ほぼ同じ指示文）があれば system prompt に分けて渡す——そこだけがキャッシュから読まれる。
+///   受け取れることは <c>hello</c> の ops の <c>claudeSystem</c> で名乗る（名乗らないホストには、ページは1通にまとめて送る）。</item>
 /// <item><c>stateLoad</c>／<c>stateSave</c>：メモはワークスペースごとに持つ（部屋を切り替えるとメモも切り替わる）。</item>
 /// </list>
 /// どのワークスペースのメモかは、ページの URL（<c>ws=</c>）で決める。ペインがその時点の部屋を覚えていると、
@@ -24,17 +26,19 @@ internal sealed class GrabbleFeature : IDisposable
     public const string AppUrl = "https://sk0ya.github.io/Grabble/";
 
     /// <summary>ここが答える op。<c>hello</c> の応答としてそのまま返す。</summary>
-    public static readonly string[] Ops = ["claude", "stateLoad", "stateSave"];
+    public static readonly string[] Ops = ["claude", "claudeSystem", "stateLoad", "stateSave"];
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     private readonly GrabbleStateStore _store;
-    private readonly Func<string, string?, Task<GrabbleClaudeResult>> _claude;
+    private readonly Func<string, string?, string?, Task<GrabbleClaudeResult>> _claude;
 
     public GrabbleFeature()
-        : this(new GrabbleStateStore(Path.Combine(LoomoDataPaths.Roaming, "grabble")), (prompt, tier) => GrabbleClaude.RunAsync(prompt, tier)) { }
+        : this(new GrabbleStateStore(Path.Combine(LoomoDataPaths.Roaming, "grabble")),
+            (prompt, tier, system) => GrabbleClaude.RunAsync(prompt, tier, system)) { }
 
-    public GrabbleFeature(GrabbleStateStore store, Func<string, string?, Task<GrabbleClaudeResult>> claude)
+    /// <param name="claude">(prompt, tier, system) → 答え。</param>
+    public GrabbleFeature(GrabbleStateStore store, Func<string, string?, string?, Task<GrabbleClaudeResult>> claude)
     {
         _store = store;
         _claude = claude;
@@ -102,7 +106,7 @@ internal sealed class GrabbleFeature : IDisposable
                 var prompt = Text(root, "prompt");
                 if (string.IsNullOrWhiteSpace(prompt))
                     return GrabbleClaudeResult.Fail("頼みごとが空です");
-                return await _claude(prompt, Text(root, "tier"));
+                return await _claude(prompt, Text(root, "tier"), Text(root, "system"));
             }
             case "stateLoad":
                 return workspace is { } load ? await _store.LoadAsync(load) : null;

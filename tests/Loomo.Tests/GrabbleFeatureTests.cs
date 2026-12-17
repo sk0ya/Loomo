@@ -9,16 +9,16 @@ namespace sk0ya.Loomo.Tests;
 public sealed class GrabbleFeatureTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "loomo-grabble-test-" + Guid.NewGuid().ToString("N"));
-    private readonly List<(string Prompt, string? Tier)> _asked = [];
+    private readonly List<(string Prompt, string? Tier, string? System)> _asked = [];
     private readonly GrabbleFeature _feature;
     private static readonly Guid Ws = Guid.Parse("0123456789abcdef0123456789abcdef");
     private static string Page(Guid ws) => GrabbleFeature.PageUri(ws, light: false);
 
     public GrabbleFeatureTests()
     {
-        _feature = new GrabbleFeature(new GrabbleStateStore(_dir), (prompt, tier) =>
+        _feature = new GrabbleFeature(new GrabbleStateStore(_dir), (prompt, tier, system) =>
         {
-            _asked.Add((prompt, tier));
+            _asked.Add((prompt, tier, system));
             return Task.FromResult(new GrabbleClaudeResult("{\"islands\":[]}", "claude-haiku", new GrabbleClaudeUsage(2, 30, 700, 0), null));
         });
     }
@@ -41,7 +41,7 @@ public sealed class GrabbleFeatureTests : IDisposable
     {
         var r = Result(await _feature.HandleAsync("""{"id":1,"op":"hello","app":"grabble","version":1}""", Page(Ws)), 1);
         Assert.Equal("loomo", r.GetProperty("app").GetString());
-        Assert.Equal(["claude", "stateLoad", "stateSave"], r.GetProperty("ops").EnumerateArray().Select(o => o.GetString()));
+        Assert.Equal(["claude", "claudeSystem", "stateLoad", "stateSave"], r.GetProperty("ops").EnumerateArray().Select(o => o.GetString()));
     }
 
     [Fact]
@@ -56,10 +56,22 @@ public sealed class GrabbleFeatureTests : IDisposable
     public async Task Claude_PassesPromptAndTier_AndReturnsTextAndUsageInCamelCase()
     {
         var r = Result(await _feature.HandleAsync("""{"id":3,"op":"claude","prompt":"整理して","tier":"smart"}""", Page(Ws)), 3);
-        Assert.Equal(("整理して", "smart"), _asked.Single());
+        Assert.Equal(("整理して", "smart", (string?)null), _asked.Single());
         Assert.Equal("{\"islands\":[]}", r.GetProperty("text").GetString());
         Assert.Equal(30, r.GetProperty("usage").GetProperty("output").GetInt32());
         Assert.Equal(700, r.GetProperty("usage").GetProperty("cacheRead").GetInt32());
+    }
+
+    [Fact]
+    public async Task Claude_PassesSystemSeparately()
+    {
+        await _feature.HandleAsync("""{"id":5,"op":"claude","system":"指示文","prompt":"行","tier":"fast"}""", Page(Ws));
+        Assert.Equal(("行", "fast", "指示文"), _asked.Single());
+
+        var args = GrabbleClaude.ArgumentsFor("fast", "指示文");
+        var system = args[args.ToList().IndexOf("--system-prompt") + 1];
+        Assert.StartsWith("あなたは思考整理アプリ Grabble", system);
+        Assert.EndsWith("\n\n指示文", system);
     }
 
     [Fact]
