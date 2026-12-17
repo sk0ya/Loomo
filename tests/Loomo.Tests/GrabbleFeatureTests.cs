@@ -195,6 +195,11 @@ public sealed class GrabbleFeatureTests : IDisposable
     }
 
     [Fact]
+    public void Notes_PastedMultiLineMemo_StaysOnOneRow()
+        => Assert.Contains("- var a = 1; ⏎ Run(a);",
+            GrabbleNotes.Describe("""{"lines":[{"id":"L1","text":"var a = 1;\nRun(a);"}],"struct":{"loose":["L1"],"islands":[]}}"""));
+
+    [Fact]
     public async Task Notes_AreReadFromTheWorkspacesSavedState()
     {
         await _feature.HandleAsync(JsonSerializer.Serialize(new { id = 1, op = "stateSave", content = NotesJson }), Page(Ws));

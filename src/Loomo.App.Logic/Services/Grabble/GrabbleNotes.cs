@@ -30,7 +30,8 @@ internal static class GrabbleNotes
     private static string Describe(JsonElement root)
     {
         var lines = Array(root, "lines")
-            .Select(l => (Id: Str(l, "id"), Text: Str(l, "text")))
+            // 1つのメモとして貼り付けたもの（コードなど）は改行を含む。箇条書きの段を崩さないよう ⏎ で1行にして返す
+            .Select(l => (Id: Str(l, "id"), Text: Str(l, "text").ReplaceLineEndings(" ⏎ ")))
             .Where(l => l.Id.Length > 0)
             .ToList();
         if (lines.Count == 0)
