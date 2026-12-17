@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -35,6 +36,22 @@ public static class GrabbleClaude
     /// <summary>速さの段 → モデル。打つたびの整理は速さ優先、見直しと振り返りは賢さ優先。</summary>
     public static string ModelFor(string? tier) => tier == "smart" ? "sonnet" : "haiku";
 
+    /// <summary>
+    /// <c>claude</c> に渡す引数。fast は <c>--effort low</c>：Haiku は道具なしでも考え（thinking）、出力トークンの半分以上が
+    /// 見えない考えだった。low で出力はおよそ 2 割減り、整理の結果は変わらなかった（Grabble の docs/ブリッジ.md）。
+    /// </summary>
+    public static IReadOnlyList<string> ArgumentsFor(string? tier)
+    {
+        var args = new List<string>
+        {
+            "-p", "--output-format", "json", "--model", ModelFor(tier), "--tools=", "--strict-mcp-config",
+            "--no-session-persistence", "--setting-sources", "project", "--system-prompt", SystemPrompt,
+        };
+        if (tier != "smart")
+            args.AddRange(["--effort", "low"]);
+        return args;
+    }
+
     private const string SystemPrompt =
         "あなたは思考整理アプリ Grabble の中で動く整理係です。道具は使わず、頼まれた形式の文字だけを返します。";
 
@@ -56,11 +73,7 @@ public static class GrabbleClaude
             StandardErrorEncoding = Encoding.UTF8,
             StandardInputEncoding = new UTF8Encoding(false),
         };
-        foreach (var arg in new[]
-                 {
-                     "-p", "--output-format", "json", "--model", model, "--tools=", "--strict-mcp-config",
-                     "--no-session-persistence", "--setting-sources", "project", "--system-prompt", SystemPrompt,
-                 })
+        foreach (var arg in ArgumentsFor(tier))
             info.ArgumentList.Add(arg);
         foreach (var name in new[] { "LOOMO_TERMINAL_TAB", "CLAUDE_CODE_SSE_PORT", "ENABLE_IDE_INTEGRATION" })
             info.Environment.Remove(name);

@@ -99,6 +99,19 @@ public sealed class GrabbleFeatureTests : IDisposable
     }
 
     [Fact]
+    public void ClaudeArguments_FastThinksLess_SmartKeepsDefault()
+    {
+        var fast = GrabbleClaude.ArgumentsFor("fast");
+        Assert.Contains("haiku", fast);
+        Assert.Equal("low", fast[fast.ToList().IndexOf("--effort") + 1]);
+        Assert.Contains("--tools=", fast);
+
+        var smart = GrabbleClaude.ArgumentsFor("smart");
+        Assert.Contains("sonnet", smart);
+        Assert.DoesNotContain("--effort", smart);
+    }
+
+    [Fact]
     public void ClaudeOutput_IsReadFromPrintJson()
     {
         var ok = GrabbleClaude.Parse(
