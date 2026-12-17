@@ -172,4 +172,17 @@
     <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="7" />
   </ItemGroup>
 
+  <!-- Release の出力は ReadyToRun（事前コンパイル済み）の dll にする。起動のたびに JIT が IL をコンパイルする時間を削るため。
+       SDK の publish と同じターゲットで作り、bin/Release の IL の dll を置き換える——安定版は publish でなく bin/Release を
+       写して作る（tools/dev/Publish-LoomoStable.ps1）ので、ビルドの出力がそのまま速い版になる。Debug は従来どおり。 -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <PublishReadyToRun>true</PublishReadyToRun>
+  </PropertyGroup>
+
+  <Target Name="ReplaceOutputWithReadyToRun" AfterTargets="Build" Condition="'$(PublishReadyToRun)' == 'true'"
+          DependsOnTargets="ComputeResolvedFilesToPublishList;_PrepareForReadyToRunCompilation;_CreateR2RImages">
+    <Copy SourceFiles="@(_ReadyToRunCompileList->'%(OutputR2RImage)')"
+          DestinationFiles="@(_ReadyToRunCompileList->'$(OutDir)%(RelativePath)')" SkipUnchangedFiles="true" />
+  </Target>
+
 </Project>
