@@ -11,15 +11,16 @@ namespace sk0ya.Loomo.App.Services;
 internal sealed partial class BrowserPaneController
 {
     private readonly DockPanel BrowserPane;
-    private readonly TextBox BrowserAddressBox;
-    private readonly ListBox BrowserSuggestList;
-    private readonly Popup BrowserDownloadsPopup;
-    private readonly Popup BrowserLibraryPopup;
-    private readonly Popup BrowserHistoryPopup;
-    private readonly Popup BrowserExtensionsPopup;
-    private readonly Popup BrowserPasswordsPopup;
-    private readonly Popup BrowserExtensionPopup;
-    private readonly Border BrowserExtensionPopupHost;
+    /// <summary>上の帯を作らせる（ペインが見える前に触る必要が出たときだけ。作ると <see cref="AttachChrome"/> が呼ばれる）。</summary>
+    private readonly Func<IBrowserPaneChrome> _realizeChrome;
+    /// <summary>上の帯（見えたときに作る）。まだ無ければ null。</summary>
+    private IBrowserPaneChrome? _chrome;
+    private IBrowserPaneChrome Chrome => _chrome ?? _realizeChrome();
+    private Popup BrowserDownloadsPopup => Chrome.DownloadsPopup;
+    private Popup BrowserLibraryPopup => Chrome.LibraryPopup;
+    private Popup BrowserHistoryPopup => Chrome.HistoryPopup;
+    private Popup BrowserExtensionsPopup => Chrome.ExtensionsPopup;
+    private Popup BrowserPasswordsPopup => Chrome.PasswordsPopup;
     private readonly TextBox BrowserFindBox;
     private readonly Grid BrowserContentHost;
     private readonly RoomTabs _tabs;
@@ -53,7 +54,7 @@ internal sealed partial class BrowserPaneController
     /// <param name="keyboard">キーの振り分け（ブラウザで押したキーを部屋のコマンドへ渡す）。</param>
     public BrowserPaneController(IBrowserPaneView view, BrowserService browserService, TabIconService tabIcons, EditorService editorService,
         Func<KeyboardDispatcher?> keyboard, BrowserSupportFeature browserSupport, BrowserScreenFeature browserScreen, BrowserImportFeature browserImport,
-        DockPanel browserPane, TextBox browserAddressBox, ListBox browserSuggestList, Popup browserDownloadsPopup, Popup browserLibraryPopup, Popup browserHistoryPopup, Popup browserExtensionsPopup, Popup browserPasswordsPopup, Popup browserExtensionPopup, Border browserExtensionPopupHost, TextBox browserFindBox, Grid browserContentHost, RoomTabs tabs, ShellViewModel vm, LoomoSettings settings, IRoomBrowser browser, IRoomEditors editors, IRoomPanes panes, IRoomWorkspace room, IRoomWindow window)
+        DockPanel browserPane, Func<IBrowserPaneChrome> realizeChrome, TextBox browserFindBox, Grid browserContentHost, RoomTabs tabs, ShellViewModel vm, LoomoSettings settings, IRoomBrowser browser, IRoomEditors editors, IRoomPanes panes, IRoomWorkspace room, IRoomWindow window)
     {
         this.view = view;
         _browser = browserService;
@@ -64,15 +65,7 @@ internal sealed partial class BrowserPaneController
         BrowserScreen = browserScreen;
         BrowserImport = browserImport;
         BrowserPane = browserPane;
-        BrowserAddressBox = browserAddressBox;
-        BrowserSuggestList = browserSuggestList;
-        BrowserDownloadsPopup = browserDownloadsPopup;
-        BrowserLibraryPopup = browserLibraryPopup;
-        BrowserHistoryPopup = browserHistoryPopup;
-        BrowserExtensionsPopup = browserExtensionsPopup;
-        BrowserPasswordsPopup = browserPasswordsPopup;
-        BrowserExtensionPopup = browserExtensionPopup;
-        BrowserExtensionPopupHost = browserExtensionPopupHost;
+        _realizeChrome = realizeChrome;
         BrowserFindBox = browserFindBox;
         BrowserContentHost = browserContentHost;
         _tabs = tabs;
@@ -144,7 +137,7 @@ internal sealed partial class BrowserPaneController
         BrowserNavigationCompletionController.Apply(
             tab,
             ReferenceEquals(_activeBrowserTab, tab),
-            BrowserAddressBox.IsKeyboardFocusWithin,
+            BrowserAddressSuggestions.IsEditing,
             e.IsSuccess,
             url,
             title,
@@ -194,7 +187,7 @@ internal sealed partial class BrowserPaneController
         _vm.Browser.IsLoading = true;
         // 遷移先を先に出す（読み込み待ちの間、どこへ向かっているか見えるように）。
         // 入力中は横取りしない——打っている最中に別の遷移が完了しても文字が消えないようにする。
-        if (!BrowserAddressBox.IsKeyboardFocusWithin)
+        if (!BrowserAddressSuggestions.IsEditing)
             BrowserAddressSuggestions.SetText(e.Uri);
     }
     public async void NavigateBrowser(string text) => await NavigateBrowserAsync(text);
@@ -339,7 +332,7 @@ internal sealed partial class BrowserPaneController
         core.SourceChanged += (_, _) => {
             // 同一ページ内の遷移（History API）はナビゲーション完了が来ないので、ここで追う。
             if (ReferenceEquals(_activeBrowserTab, tab)) {
-                if (!BrowserAddressBox.IsKeyboardFocusWithin)
+                if (!BrowserAddressSuggestions.IsEditing)
                     BrowserAddressSuggestions.SetText(BrowserDisplayMapper.CurrentUrl(
                         tab.View.TryUrl(), tab.PendingUrl) ?? string.Empty);
                 // ★の対象（CurrentUrl）も一緒に進める。アドレス欄だけ追うと、題を打ち替えない SPA では
@@ -483,8 +476,6 @@ internal sealed partial class BrowserPaneController
     public BrowserAddressSuggestionController BrowserAddressSuggestions
         => _browserAddressSuggestions ??= new BrowserAddressSuggestionController(
             _vm.Browser,
-            BrowserAddressBox,
-            BrowserSuggestList,
             () => BrowserDisplayMapper.CurrentUrl(
                 _activeBrowserTab?.View.TryUrl(), _activeBrowserTab?.PendingUrl),
             NavigateBrowser);
@@ -495,14 +486,20 @@ internal sealed partial class BrowserPaneController
         vm.OpenFileInEditorRequested += (_, path) => _ = OpenFileInNewEditorTabAsync(path);
         vm.FindChanged += (_, _) => _ = BrowserFind.ApplyAsync();
         vm.FindStepRequested += (_, step) => BrowserFind.Step(step);
+        InitializeBrowserExtras();
+    }
+
+    /// <summary>上の帯ができた（ペインが初めて見えた）。帯の部品に結ぶものはここで結ぶ。</summary>
+    public void AttachChrome(IBrowserPaneChrome chrome) {
+        _chrome = chrome;
         // ツールバーのドロップダウンは押し直しで閉じたい。閉じた時刻を覚えておかないと
         // 「押し下げで閉じる→Click で開き直す」でトグルにならない（OnBrowser*Toggle）。
-        TrackPopupClose(BrowserDownloadsPopup);
-        TrackPopupClose(BrowserLibraryPopup);
-        TrackPopupClose(BrowserHistoryPopup);
-        TrackPopupClose(BrowserExtensionsPopup);
-        TrackPopupClose(BrowserPasswordsPopup);
-        InitializeBrowserExtras();
+        TrackPopupClose(chrome.DownloadsPopup);
+        TrackPopupClose(chrome.LibraryPopup);
+        TrackPopupClose(chrome.HistoryPopup);
+        TrackPopupClose(chrome.ExtensionsPopup);
+        TrackPopupClose(chrome.PasswordsPopup);
+        BrowserAddressSuggestions.Attach(chrome.AddressBox, chrome.SuggestList);
     }
 
     // ── ツールバーのドロップダウン（ダウンロード・ブックマーク・履歴・拡張機能・パスワード） ──
@@ -560,8 +557,9 @@ internal sealed partial class BrowserPaneController
     /// <summary>アドレス欄へフォーカスして全選択する（Ctrl+L・新しいタブ）。</summary>
     private void FocusBrowserAddress() {
         EnsurePaneVisibleOrSwapTopLeft(PaneKind.Browser);
-        BrowserAddressBox.Focus();
-        BrowserAddressBox.SelectAll();
+        var addressBox = Chrome.AddressBox;
+        addressBox.Focus();
+        addressBox.SelectAll();
     }
     public void OnBrowserAddressTextChanged(object sender, TextChangedEventArgs e)
         => BrowserAddressSuggestions.OnTextChanged();
@@ -822,8 +820,8 @@ internal sealed partial class BrowserPaneController
 
     private BrowserExtensionPopupController ExtensionPopupController => _extensionPopupController ??=
         new BrowserExtensionPopupController(
-            BrowserExtensionPopup,
-            BrowserExtensionPopupHost,
+            Chrome.ExtensionPopup,
+            Chrome.ExtensionPopupHost,
             CreateWebViewCreationProperties,
             OpenExtensionPageInBrowserTab,
             message => _vm.Browser.ExtensionStatus = message);
@@ -933,7 +931,8 @@ internal sealed partial class BrowserPaneController
     /// <summary>拡張機能のページから頼まれた行き先を、部屋のブラウザタブで開く。
     /// ポップアップは畳む——開いたページの上に小窓が残ると、どちらを見ているのか分からなくなる。</summary>
     private void OpenExtensionPageInBrowserTab(string url) {
-        BrowserExtensionPopup.IsOpen = false;
+        if (_chrome is { } chrome)
+            chrome.ExtensionPopup.IsOpen = false;
         _vm.Browser.IsExtensionsOpen = false;
         _ = OpenBrowserLibraryUrlAsync(url, newTab: true);
     }

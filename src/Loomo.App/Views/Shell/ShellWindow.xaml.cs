@@ -174,6 +174,12 @@ public partial class ShellWindow : Window {
             return support;
         });
         DeferPaneContent(BrowserSupportPaneHost, () => new BrowserSupportPaneView());
+        // ブラウザのペインは上の帯だけ（タブの WebView2 を載せる BrowserContentHost は復元で使うので XAML に残す）。
+        DeferPaneContent(BrowserChromeHost, () => {
+            var chrome = new BrowserPaneChromeView(this);
+            BrowserRoom.AttachChrome(chrome);
+            return chrome;
+        });
         _viewerGitStatus = gitWorkspaceStatus;
         InitializeViewers(editorSupportViewFactory);
         InitializeGrabble();
