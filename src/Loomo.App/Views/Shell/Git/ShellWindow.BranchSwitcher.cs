@@ -6,8 +6,19 @@ public partial class ShellWindow {
             _vm.GitSession.EnsureLoaded();
             BranchSwitcher.PrepareForOpen();
         });
-    private void HookBranchSwitchers() {
-        BranchSwitcher.CloseRequested += (_, _) => BranchPopup.IsOpen = false;
-        TrackPopupClose(BranchPopup);
+    private void HookBranchSwitchers() => TrackPopupClose(BranchPopup);
+
+    private BranchSwitcherView? _branchSwitcher;
+    /// <summary>ポップアップの中身。閉じたポップアップの中身も起動で組み立てられてしまう（~30ms）ので、初めて開くときに作る。</summary>
+    private BranchSwitcherView BranchSwitcher {
+        get {
+            if (_branchSwitcher is null) {
+                _branchSwitcher = new BranchSwitcherView();
+                _branchSwitcher.SetBinding(DataContextProperty, new System.Windows.Data.Binding(nameof(ShellViewModel.GitSession)));
+                _branchSwitcher.CloseRequested += (_, _) => BranchPopup.IsOpen = false;
+                BranchPopup.Child = _branchSwitcher;
+            }
+            return _branchSwitcher;
+        }
     }
 }

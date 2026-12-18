@@ -272,7 +272,7 @@ public partial class ShellWindow : IWorkspaceRoomView {
             CaptureDockSnapshot(), _focusedRegion?.Pane);
         WorkspaceSessionCoordinator.CaptureLayouts(
             snapshot, _savedLayouts.Layouts, _savedLayouts.Scratch, _savedLayouts.ActiveIndex, _savedLayouts.IsDirty,
-            _editorViews?.Capture());
+            _deferredEditorActivation is { } deferredEditor ? deferredEditor.ViewLayout : _editorViews?.Capture());
         WorkspaceSessionCoordinator.CapturePaneLayout(
             snapshot, _isSpanMaximized, _spanSavedRoot, _root,
             CaptureLayoutSizes, ToSnapshot);

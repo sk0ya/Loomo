@@ -126,6 +126,7 @@ public partial class ShellWindow {
         var tab = _editorTabs.FirstOrDefault(t => t.Id == id);
         if (tab is null)
             return;
+        FlushDeferredEditorActivation();
         _editorViews?.Activate(id, focusView);
         profile?.Lap("editor.views");
         _tabs.MarkActive(tab);   // 見た時刻・選んでいるタブ・Ctrl+Tab の並び・棚（§24.29・§24.65）
@@ -142,6 +143,7 @@ public partial class ShellWindow {
         profile?.Lap("editor.bookkeeping");
     }
     private void SetActiveEditorTab(EditorTab tab) {
+        FlushDeferredEditorActivation();
         _tabs.MarkActive(tab);
         _editor.Attach(tab.Control);
         _vm.Tabs.ActivateEditorTab(tab.Id);

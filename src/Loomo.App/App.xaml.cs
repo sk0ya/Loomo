@@ -85,6 +85,7 @@ public partial class App : Application
         // 文書の本文検索の一時キャッシュ：ほかに Loomo がいなければ、前回落ちて消し損ねたぶんを捨てる。
         // プロセス列挙を伴うので起動の臨界パスには載せない。
         _ = Task.Run(sk0ya.Loomo.Services.Search.DocumentTextCache.CleanupIfLastInstance);
+        _ = Task.Run(TrailStore.PrewarmDriver);   // 軌跡の最初の読み込み（UI スレッド）より先に SQLite を読み込んでおく
 
         // 取り込み待ちのログイン情報を流し込む（設計書 §21.5.4）。ここでしかできない——
         // Login Data は稼働中の WebView2 が掴んでいて書けず、WebView2 がまだ1つも作られていないのは

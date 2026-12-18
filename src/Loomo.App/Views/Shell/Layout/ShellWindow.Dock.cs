@@ -189,6 +189,7 @@ public partial class ShellWindow : IDockRoomView {
         // UpdatePaneToggleStates が中で RebuildDockBar を呼ぶので、帯はここで二度組まない。
         UpdatePaneToggleStates();
         BrowserRoom.ScheduleBrowserRealize(_activeBrowserTab);
+        ResumeDeferredEditorActivation();
     }
     /// <summary>右帯は「上＝中央（タイル）／真ん中＝右の領域／下＝下の領域」の3区画。
     /// アイコンの居る位置がそのまま「画面のどこに出るか」を表すので、中央の面もここに並べる

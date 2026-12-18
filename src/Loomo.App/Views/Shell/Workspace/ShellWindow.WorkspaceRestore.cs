@@ -1,6 +1,8 @@
 ﻿namespace sk0ya.Loomo.App.Views;
 /// <summary>ShellWindow: ワークスペース復元時のタブ実体の付け替え（端末／エディタ／ブラウザの Restore・Attach・Detach・GetOrCreate）。切替の入口とスナップショット保存は ShellWindow.Workspaces.cs。</summary>
 public partial class ShellWindow {
+    /// <summary>起動の部屋でエディタのペインが見えていなかったとき、作らずに置いた「選んでいるタブ」とその分割（<see cref="DeferEditorActivation"/>）。</summary>
+    private (Guid TabId, ViewportNodeSnapshot? ViewLayout)? _deferredEditorActivation;
     /// <param name="hostSessions">常駐ホストに残っているシェルの ID（<see cref="TerminalSessions.QueryRestorableTerminalSessionsAsync"/>）。</param>
     private void RestoreTerminalTabs(
         WorkspaceSnapshot workspace, IReadOnlyCollection<Guid>? hostSessions, WorkspaceSwitchProfiler? profile = null) {
@@ -56,9 +58,40 @@ public partial class ShellWindow {
             _vm.Tabs.AddEditorTab(tab.Id, tab.PeekTitleSource, tab.PeekIsModified, false);
             _vm.Tabs.SetTabPinned(tab.Id, tab.IsPinned);
         }
-        ActivateEditorTab(activeId, focusView: false);
-        _editorViews?.Restore(workspace.EditorViewLayout, _editorTabs.Select(t => t.Id));
+        // 置いておくのはドックのときだけ：レイアウトでは袖のミニチュアにエディタが映るので、見えていなくても作る。
+        if (!_dockActive || IsPaneMaterialized(PaneKind.Editor)) {
+            ActivateEditorTab(activeId, focusView: false);
+            _editorViews?.Restore(workspace.EditorViewLayout, _editorTabs.Select(t => t.Id));
+        } else
+            DeferEditorActivation(activeId, workspace.EditorViewLayout);
         ExternalFileChanges.SyncWatches();   // 前のワークスペースのタブの見張りを外す（§24.57）
+    }
+    /// <summary>エディタのペインが見えていない部屋では、選んでいたタブを「選んでいる」ことにだけして、
+    /// エディタ（VimEditorControl の生成とファイルの読み込み）は作らずに置く。ペインが出たとき
+    /// （<see cref="ResumeDeferredEditorActivation"/>）か、別のタブへ移るとき（<see cref="FlushDeferredEditorActivation"/>）に作る。
+    /// 起動で見えないエディタを作る ~450ms を省くため（§31.3.1）。</summary>
+    private void DeferEditorActivation(Guid activeId, ViewportNodeSnapshot? viewLayout) {
+        if (_editorTabs.FirstOrDefault(t => t.Id == activeId) is not { } tab)
+            return;
+        _deferredEditorActivation = (activeId, viewLayout);
+        _activeEditorTab = tab;
+        _vm.Tabs.ActivateEditorTab(activeId);
+    }
+    /// <summary>作らずに置いたエディタを、ペインが出たら作る。ペインを組み直した直後（配置の組み立ての最後）に呼ばれる。
+    /// その場で作る——後へ回すと、キーでエディタへ移った直後のフォーカスが空のペインへ落ちる。</summary>
+    private void ResumeDeferredEditorActivation() {
+        if (_deferredEditorActivation is not { } deferred || !IsPaneMaterialized(PaneKind.Editor))
+            return;
+        FlushDeferredEditorActivation();
+        ActivateEditorTab(deferred.TabId, focusView: false);
+    }
+    /// <summary>作らずに置いたエディタの分割を組む（組むと、見えるタブのエディタが作られる）。
+    /// 置いたままほかのタブへ移ると、保存していた分割を失うので、移る前に必ずここを通す。</summary>
+    private void FlushDeferredEditorActivation() {
+        if (_deferredEditorActivation is not { } deferred)
+            return;
+        _deferredEditorActivation = null;
+        _editorViews?.Restore(deferred.ViewLayout, _editorTabs.Select(t => t.Id));
     }
     private void DetachTerminalTabs() {
         CurrentTerminalWorkspace.ActiveTabId = _activeTerminalTab?.Id;
@@ -75,6 +108,7 @@ public partial class ShellWindow {
             _vm.Tabs.AddTerminalTab(tab.Id, tab.View.HeaderTitle, false, tab.CustomName, tab.ColorKey, tab.Note);
     }
     private void DetachEditorTabs() {
+        _deferredEditorActivation = null;   // 出ていく部屋の分割は、出る前の保存（SaveNow）が持っている
         SupportPane.ResetEditorSupportForWorkspaceSwitch();
         CurrentEditorWorkspace.ActiveTabId = _activeEditorTab?.Id;
         _editorViews?.Reset();

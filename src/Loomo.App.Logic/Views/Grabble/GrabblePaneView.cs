@@ -13,6 +13,9 @@ internal sealed class GrabblePaneView : UserControl
     private readonly GrabbleFeature _feature;
     private readonly LoomoWebView2 _web = new();
     private readonly Border _card = new() { Visibility = Visibility.Collapsed };
+    private readonly Grid _body = new();
+    private bool _webAttached;
+    private bool _attachScheduled;
     private Guid? _workspace;
     private bool _started;
     private string? _loadedUri;
@@ -24,10 +27,10 @@ internal sealed class GrabblePaneView : UserControl
         SetResourceReference(BackgroundProperty, "Panel");
         AutomationProperties.SetAutomationId(this, "GrabblePane");
         _card.SetResourceReference(Border.BackgroundProperty, "Panel");
-        var body = new Grid();
-        body.Children.Add(_web);
-        body.Children.Add(_card);
-        Content = body;
+        // WebView2 は木に載せた時点（Loaded）で D3D の用意に ~120ms 使う。起動の部屋で見えていると初フレームを
+        // 遅らせるので、載せるのは見えてから描画が一度済んだあと（EnsureWebAttached）。ページはどのみちネットから読む。
+        _body.Children.Add(_card);
+        Content = _body;
         IsVisibleChanged += (_, e) =>
         {
             if (e.NewValue is true)
@@ -59,8 +62,31 @@ internal sealed class GrabblePaneView : UserControl
             _web.Focus();
     }
 
+    /// <summary>WebView2 を木へ載せる。描画（Render）より後に回る Background で載せ、載せ終えたら読み込みへ進む。</summary>
+    private bool EnsureWebAttached()
+    {
+        if (_webAttached)
+            return true;
+        if (_attachScheduled)
+            return false;
+        _attachScheduled = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+        {
+            _attachScheduled = false;
+            if (_webAttached)
+                return;
+            _webAttached = true;
+            _body.Children.Insert(0, _web);
+            if (IsVisible)
+                _ = StartOrRefreshAsync();
+        }));
+        return false;
+    }
+
     private async Task StartOrRefreshAsync()
     {
+        if (!EnsureWebAttached())
+            return;   // 載せ終えたら、そこからもう一度呼ばれる
         if (!_started)
         {
             _started = true;

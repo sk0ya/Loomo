@@ -7,7 +7,6 @@
     xmlns:editor="clr-namespace:Editor.Controls;assembly=Editor.Controls"
     xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
     Title="Loomo" Height="800" Width="1280"
-    Icon="/Assets/Loomo.ico"
     Background="{DynamicResource Bg}" WindowStartupLocation="CenterScreen"
     WindowStyle="None" ResizeMode="CanResize">
 
@@ -695,7 +694,7 @@
                     </Button>
                     <Popup x:Name="BranchPopup" PlacementTarget="{Binding ElementName=BranchButton}"
                            Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
-                        <views:BranchSwitcherView x:Name="BranchSwitcher" DataContext="{Binding GitSession}" />
+                        <!-- 中身（BranchSwitcherView）は初めて開くときに作る（ShellWindow.BranchSwitcher.cs）。起動で ~30ms 使っていた。 -->
                     </Popup>
 
 

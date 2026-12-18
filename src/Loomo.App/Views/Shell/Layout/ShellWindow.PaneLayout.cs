@@ -67,6 +67,7 @@ public partial class ShellWindow {
             zoomElement.Visibility = Visibility.Visible;
             PaneHost.Children.Add(zoomElement);
             BrowserRoom.ScheduleBrowserRealize(_activeBrowserTab);
+            ResumeDeferredEditorActivation();
             ScheduleLayoutWings();
             return;
         }
@@ -78,6 +79,7 @@ public partial class ShellWindow {
         }
         PaneHost.Children.Add(visual);
         BrowserRoom.ScheduleBrowserRealize(_activeBrowserTab);
+        ResumeDeferredEditorActivation();
         ScheduleLayoutWings();
     }
     private FrameworkElement? BuildNode(PaneNode node, Brush border) {

@@ -85,6 +85,12 @@ public sealed class TrailStore : IDisposable
         _dbPath = dbPath;
     }
 
+    /// <summary>SQLite の下回りを先に読み込んでおく（裏のスレッドから呼ぶ）。<see cref="SqliteConnection"/> の静的初期化は
+    /// ネイティブの e_sqlite3 を読み、Windows SDK の ApplicationData まで探しに行くので ~35ms かかる。最初の接続は起動の
+    /// 部屋の軌跡を読むとき（UI スレッド・初フレームより前）なので、その前に済ませておく（§31.3.1）。</summary>
+    public static void PrewarmDriver()
+        => System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(SqliteConnection).TypeHandle);
+
     private SqliteConnection Connection
     {
         get
