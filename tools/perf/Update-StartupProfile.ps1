@@ -63,6 +63,7 @@ $start.UseShellExecute = $false
 $start.WorkingDirectory = $room
 foreach ($key in @($start.Environment.Keys | Where-Object { $_ -like 'LOOMO_*' })) { [void]$start.Environment.Remove($key) }
 $start.Environment['LOOMO_DATA_DIR'] = $data
+$start.Environment['LOOMO_STARTUP_PROFILE'] = '1'   # startup.log を書かせる（部屋が出きったかを見る）
 $tracer = [Diagnostics.Process]::Start($start)
 try {
     if (-not $tracer.WaitForExit(($TraceSeconds + 60) * 1000)) { throw 'dotnet-trace が終わりませんでした。' }
