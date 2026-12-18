@@ -35,8 +35,10 @@ public sealed class AzureDevOpsSignIn
 
     private readonly string _cacheDirectory;
     private readonly SemaphoreSlim _gate = new(1, 1);
-    /// <summary>入口（authority）ごとのアプリ。トークンの置き場は共有する。</summary>
-    private readonly Dictionary<string, IPublicClientApplication> _apps = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>入口（authority）ごとのアプリ。トークンの置き場は共有する。
+    /// <para>初めて使うときに作る：この型は起動時に作られる（Work Items の画面）ので、ここで MSAL の型を new すると
+    /// Microsoft.Identity.Client.dll が起動のたびに読み込まれていた（2026-12-18）。</para></summary>
+    private Dictionary<string, IPublicClientApplication>? _apps;
     private MsalCacheHelper? _cacheHelper;
     private bool _cacheHelperTried;
 
@@ -123,7 +125,7 @@ public sealed class AzureDevOpsSignIn
         try
         {
             // 置き場は共有なので、どの入口のアプリから外しても全部消える。まだ一つも作っていなければ common で開く。
-            var app = _apps.Values.FirstOrDefault() ?? await ApplicationAsync(AzureDevOpsOrgTenant.AuthorityFor(null));
+            var app = _apps?.Values.FirstOrDefault() ?? await ApplicationAsync(AzureDevOpsOrgTenant.AuthorityFor(null));
             foreach (var account in await app.GetAccountsAsync())
             {
                 try { await app.RemoveAsync(account); }
@@ -160,6 +162,7 @@ public sealed class AzureDevOpsSignIn
 
     private async Task<IPublicClientApplication> ApplicationAsync(string authority)
     {
+        _apps ??= new(StringComparer.OrdinalIgnoreCase);
         if (_apps.TryGetValue(authority, out var existing)) return existing;
         var app = PublicClientApplicationBuilder.Create(ClientId)
             .WithAuthority(authority)

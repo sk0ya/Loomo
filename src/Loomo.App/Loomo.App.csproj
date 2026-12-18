@@ -188,7 +188,7 @@
     <ReadyToRunStartupAssembly Include="Editor.Core.dll;Editor.Controls.dll;Terminal.Core.dll;Terminal.Controls.dll" />
     <ReadyToRunStartupAssembly Include="Microsoft.Web.WebView2.Core.dll;Microsoft.Web.WebView2.Wpf.dll" />
     <ReadyToRunStartupAssembly Include="Microsoft.Data.Sqlite.dll;SQLitePCLRaw.core.dll;SQLitePCLRaw.batteries_v2.dll;SQLitePCLRaw.provider.e_sqlite3.dll" />
-    <ReadyToRunStartupAssembly Include="CommunityToolkit.Mvvm.dll;Microsoft.Identity.Client.dll" />
+    <ReadyToRunStartupAssembly Include="CommunityToolkit.Mvvm.dll" />
     <ReadyToRunStartupAssembly Include="Microsoft.Extensions.DependencyInjection.dll;Microsoft.Extensions.DependencyInjection.Abstractions.dll" />
     <ReadyToRunStartupAssembly Include="Microsoft.Extensions.Logging.dll;Microsoft.Extensions.Logging.Abstractions.dll;Microsoft.Extensions.Options.dll" />
   </ItemGroup>
