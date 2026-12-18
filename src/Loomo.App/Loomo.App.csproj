@@ -193,6 +193,17 @@
     <ReadyToRunStartupAssembly Include="Microsoft.Extensions.Logging.dll;Microsoft.Extensions.Logging.Abstractions.dll;Microsoft.Extensions.Options.dll" />
   </ItemGroup>
 
+  <!-- さらに、dll の中でも起動で JIT されたメソッドだけを事前コンパイルする（部分 ReadyToRun）。プロファイルは計測用の部屋で
+       IL のまま起こした記録から dotnet-pgo で作ったもの（作り直しは tools/perf/Update-StartupProfile.ps1）。
+       プロファイルに無いメソッドは従来どおり JIT する。コードが変わってプロファイルが古くなっても、遅くなるだけで動きは変わらない。 -->
+  <PropertyGroup Condition="'$(PublishReadyToRun)' == 'true' and Exists('$(MSBuildThisFileDirectory)..\..\tools\perf\profile\startup.mibc')">
+    <PublishReadyToRunCrossgen2ExtraArgs>--partial</PublishReadyToRunCrossgen2ExtraArgs>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(PublishReadyToRun)' == 'true'">
+    <PublishReadyToRunPgoFiles Include="$(MSBuildThisFileDirectory)..\..\tools\perf\profile\startup.mibc"
+                               Condition="Exists('$(MSBuildThisFileDirectory)..\..\tools\perf\profile\startup.mibc')" />
+  </ItemGroup>
+
   <Target Name="LimitReadyToRunToStartupAssemblies" BeforeTargets="_PrepareForReadyToRunCompilation"
           DependsOnTargets="ComputeResolvedFilesToPublishList" Condition="'$(PublishReadyToRun)' == 'true'">
     <ItemGroup>
