@@ -179,6 +179,29 @@
     <PublishReadyToRun>true</PublishReadyToRun>
   </PropertyGroup>
 
+  <!-- 事前コンパイルするのは、起動で読み込まれる dll だけ。dll は事前コンパイルで 1.5 倍前後に太り、全部を変換すると出力が
+       75→115MB になったが、増えた 40MB の半分以上は起動で一度も読まれない dll（Excel・Word・PDF・Parquet など、そのファイルを
+       開いたときだけ使う）だった（2026-12-18）。それらは IL のまま置き、開いたときに従来どおり JIT する。
+       一覧は tools/perf の計測用の部屋で起こし、落ち着いたあとに読み込まれていたモジュール。自前の sk0ya.Loomo.* は名前で全部入れる。
+       ここに無い dll が起動で読まれるようになっても、遅くなるのはその dll の JIT の分だけで、動きは変わらない。 -->
+  <ItemGroup Condition="'$(PublishReadyToRun)' == 'true'">
+    <ReadyToRunStartupAssembly Include="Editor.Core.dll;Editor.Controls.dll;Terminal.Core.dll;Terminal.Controls.dll" />
+    <ReadyToRunStartupAssembly Include="Microsoft.Web.WebView2.Core.dll;Microsoft.Web.WebView2.Wpf.dll" />
+    <ReadyToRunStartupAssembly Include="Microsoft.Data.Sqlite.dll;SQLitePCLRaw.core.dll;SQLitePCLRaw.batteries_v2.dll;SQLitePCLRaw.provider.e_sqlite3.dll" />
+    <ReadyToRunStartupAssembly Include="CommunityToolkit.Mvvm.dll;Microsoft.Identity.Client.dll" />
+    <ReadyToRunStartupAssembly Include="Microsoft.Extensions.DependencyInjection.dll;Microsoft.Extensions.DependencyInjection.Abstractions.dll" />
+    <ReadyToRunStartupAssembly Include="Microsoft.Extensions.Logging.dll;Microsoft.Extensions.Logging.Abstractions.dll;Microsoft.Extensions.Options.dll" />
+  </ItemGroup>
+
+  <Target Name="LimitReadyToRunToStartupAssemblies" BeforeTargets="_PrepareForReadyToRunCompilation"
+          DependsOnTargets="ComputeResolvedFilesToPublishList" Condition="'$(PublishReadyToRun)' == 'true'">
+    <ItemGroup>
+      <_LoomoManagedDll Include="@(ResolvedFileToPublish->'%(Filename)%(Extension)')" Condition="'%(Extension)' == '.dll'" />
+      <_LoomoManagedDll Remove="@(ReadyToRunStartupAssembly)" />
+      <PublishReadyToRunExclude Include="@(_LoomoManagedDll)" Condition="!$([System.String]::Copy('%(Identity)').StartsWith('sk0ya.Loomo.'))" />
+    </ItemGroup>
+  </Target>
+
   <Target Name="ReplaceOutputWithReadyToRun" AfterTargets="Build" Condition="'$(PublishReadyToRun)' == 'true'"
           DependsOnTargets="ComputeResolvedFilesToPublishList;_PrepareForReadyToRunCompilation;_CreateR2RImages">
     <Copy SourceFiles="@(_ReadyToRunCompileList->'%(OutputR2RImage)')"
