@@ -46,12 +46,18 @@ param(
     # 測らずに、前に書いた <Label>.json を -Baseline と比べ直す。
     [switch]$CompareOnly,
     # 慣らしの回の窓を撮って、部屋がそろっているか目で確かめる。
-    [string]$ShotPath
+    [string]$ShotPath,
+    # 固定の部屋でなく、普段の部屋（%APPDATA%\Loomo の写し）で測る。写しは初回に取って使い回す（前後で同じ部屋を比べるため）。
+    # WebView2 のプロファイル（Cookie など）は写さない。常駐ホスト・MCP の窓口・自動 fetch は固定の部屋と同じく切る。
+    [switch]$RealRoom,
+    # 普段の部屋の写しを取り直す。
+    [switch]$NewSnapshot
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'PerfRoom.ps1')
+if ($RealRoom) { $data = Join-Path $work 'real-data' }
 
 # 項目は「小さいほど良い」ものだけにする。
 $metrics = [ordered]@{
@@ -64,7 +70,7 @@ $metrics = [ordered]@{
 $referenceOnly = @('appCpuMs')
 
 function Invoke-Run([string]$shot) {
-    Reset-Data
+    if ($RealRoom) { Reset-RealData } else { Reset-Data }
     $start = [Diagnostics.ProcessStartInfo]::new($exe)
     $start.UseShellExecute = $false
     $start.WorkingDirectory = $room
@@ -86,13 +92,13 @@ function Invoke-Run([string]$shot) {
         if (Test-Path (Join-Path $data 'crash.log')) { throw "例外が出ています: $(Join-Path $data 'crash.log')" }
         $webView = @(Get-Process -Id @(Get-Tree $process.Id) -ErrorAction SilentlyContinue | Where-Object ProcessName -eq 'msedgewebview2')
         # WebView2 が居ない回は「軽くなった」のではなく、部屋がそろっていない。
-        if ($webView.Count -eq 0) { throw 'ブラウザの WebView2 が起きていません。部屋が復元されていない疑いがあります。' }
+        if ($webView.Count -eq 0 -and -not $RealRoom) { throw 'ブラウザの WebView2 が起きていません。部屋が復元されていない疑いがあります。' }
         $run = [ordered]@{
             firstFrameMs = Read-Mark 'ContentRendered'
             restoredMs   = Read-Mark 'OnLoaded 完了'
             appCpuMs     = [math]::Round($process.TotalProcessorTime.TotalMilliseconds)
             appMB        = [math]::Round($process.PrivateMemorySize64 / 1MB, 1)
-            webViewMB    = [math]::Round(($webView | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB, 1)
+            webViewMB    = [math]::Round([double]($webView | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB, 1)
         }
         if ($shot) {
             Import-Module (Join-Path $repo 'tools\ui\LoomoUi.psm1') -Force
@@ -138,7 +144,11 @@ if (-not $CompareOnly) {
     if (-not (Test-Path $exe)) { throw "$exe がありません。-NoBuild を外してください。" }
 
     New-Item -ItemType Directory -Force $work | Out-Null
-    New-Room
+    if ($RealRoom) {
+        if ($NewSnapshot -or -not (Test-Path $snapshot)) { Write-Host '普段の部屋を写しています…'; Save-RealSnapshot }
+        Write-Host "普段の部屋の写し: $((Get-Item $snapshot).LastWriteTime)"
+    }
+    else { New-Room }
     Write-Host '慣らし（数えない）…'
     Invoke-Run $ShotPath | Out-Null
     $results = foreach ($i in 1..$Runs) {
@@ -153,6 +163,7 @@ if (-not $CompareOnly) {
         label = $Label; measuredAt = (Get-Date).ToString('o')
         commit = (git -C $repo rev-parse --short HEAD); dirty = [bool](git -C $repo status --porcelain -- src Directory.Build.props eng)
         machine = $env:PROCESSOR_IDENTIFIER; settleSeconds = $SettleSeconds
+        room = if ($RealRoom) { "real:$((Get-Item $snapshot).LastWriteTime.ToString('o'))" } else { 'fixed' }
         summary = $summary; runs = @($results)
     }
     New-Item -ItemType Directory -Force $outDir | Out-Null
@@ -182,6 +193,8 @@ $table = foreach ($key in $metrics.Keys) {
 }
 $table | Format-Table -AutoSize | Out-Host
 Write-Host "結果: $outFile"
+$roomOf = { param($r) if ($r.PSObject.Properties['room']) { $r.room } else { 'fixed' } }
+if ($before -and (& $roomOf $before) -ne (& $roomOf $after)) { Write-Warning "部屋が前と違います（前 $(& $roomOf $before)・今 $(& $roomOf $after)）。比べられません。" }
 if ($before -and $before.settleSeconds -ne $after.settleSeconds) { Write-Warning '待ち時間（SettleSeconds）が前と違うので、CPU 時間とメモリは比べられません。' }
 if ($worse) { exit 2 }
 if ($unclear) { exit 3 }

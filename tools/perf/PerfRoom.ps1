@@ -7,6 +7,7 @@ $work = Join-Path ([IO.Path]::GetTempPath()) 'Loomo-perf'
 $data = Join-Path $work 'data'
 $room = Join-Path $work 'room'
 $workspaceId = '10000000-0000-4000-8000-000000000001'
+$snapshot = Join-Path $work 'real-snapshot'
 
 function New-Room {
     # 中身は毎回同じ。リポジトリの中身で値が動かないよう、Loomo 自身は開かない。
@@ -59,4 +60,26 @@ function Read-Mark([string]$name) {
     if (-not (Test-Path $log)) { return $null }
     $hit = Select-String -Path $log -Pattern "^\s*(\d+) ms .*$([regex]::Escape($name))" | Select-Object -First 1
     if ($hit) { [int]$hit.Matches[0].Groups[1].Value }
+}
+
+# 普段の部屋（%APPDATA%\Loomo）の写し。WebView2 のプロファイル（Cookie など）は写さない。
+# 写しで起こすときも、起動中の Loomo すべてで共有するもの（常駐ホスト・MCP の窓口）と自動 fetch は切る。
+function Save-RealSnapshot {
+    $source = Join-Path $env:APPDATA 'Loomo'
+    if (Test-Path $snapshot) { Remove-Item $snapshot -Recurse -Force }
+    robocopy $source $snapshot /E /NFL /NDL /NJH /NJS /NP /R:1 /W:1 /XD (Join-Path $source 'WebView2') /XF crash.log startup.log '*.bak*' | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw "普段の部屋を写せませんでした（robocopy $LASTEXITCODE）。" }
+    $global:LASTEXITCODE = 0
+}
+
+function Reset-RealData {
+    New-Item -ItemType Directory -Force $data | Out-Null
+    Get-ChildItem $data -Force | Where-Object Name -ne 'WebView2' | Remove-Item -Recurse -Force
+    Copy-Item (Join-Path $snapshot '*') $data -Recurse -Force
+    $settingsPath = Join-Path $data 'settings.json'
+    $settings = if (Test-Path $settingsPath) { Get-Content $settingsPath -Raw | ConvertFrom-Json -AsHashtable } else { @{} }
+    $settings['persistentTerminalSessions'] = $false
+    $settings['claudeCodeIdeIntegration'] = $false
+    $settings['gitAutoFetch'] = $false
+    $settings | ConvertTo-Json -Depth 64 | Set-Content $settingsPath -Encoding utf8NoBOM
 }

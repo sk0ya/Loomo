@@ -17,19 +17,27 @@
   dotnet-trace はグローバル ツール（dotnet tool install -g dotnet-trace）。
   終わったら Measure-Loomo.ps1 で前の結果と比べ、悪化していないことを確かめてからコミットする。
 
+  ふだんは -RealRoom で取る：固定の部屋で取ったプロファイルは、普段の部屋の起動で通るメソッドを取りこぼし、
+  全メソッドを変換した版より初フレームが 57ms 遅かった。普段の部屋で取り直すと 14ms（差なし）まで縮んだ（2026-12-19）。
+  プロファイルに入るのはメソッドの名前と呼ばれ方だけで、部屋の中身（ファイル名・URL）は入らない。
+
 .EXAMPLE
-  pwsh tools/perf/Update-StartupProfile.ps1
+  pwsh tools/perf/Update-StartupProfile.ps1 -RealRoom
 #>
 [CmdletBinding()]
 param(
     # 記録を取る秒数（起動から部屋が落ち着くまでを含める）。
     [ValidateRange(10, 120)][int]$TraceSeconds = 25,
-    [string]$PgoVersion = '10.0.0-rtm.25531.102'
+    [string]$PgoVersion = '10.0.0-rtm.25531.102',
+    # 固定の部屋でなく普段の部屋（Measure-Loomo.ps1 -RealRoom と同じ写し）で記録する。普段の起動で通るメソッドを拾える。
+    [switch]$RealRoom,
+    [switch]$NewSnapshot
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'PerfRoom.ps1')
+if ($RealRoom) { $data = Join-Path $work 'real-data' }
 
 $profilePath = Join-Path $PSScriptRoot 'profile\startup.mibc'
 $tools = Join-Path $work 'tools'
@@ -51,8 +59,11 @@ dotnet build $project -c Release -nologo -v:quiet -p:PublishReadyToRun=false
 if ($LASTEXITCODE -ne 0) { throw "ビルドに失敗しました（終了コード $LASTEXITCODE）。" }
 
 New-Item -ItemType Directory -Force $work | Out-Null
-New-Room
-Reset-Data
+if ($RealRoom) {
+    if ($NewSnapshot -or -not (Test-Path $snapshot)) { Save-RealSnapshot }
+    Reset-RealData
+}
+else { New-Room; Reset-Data }
 if (Test-Path $trace) { Remove-Item $trace -Force }
 Write-Host "計測用の部屋で起こして $TraceSeconds 秒記録します（窓が前に出ます）…" -ForegroundColor Cyan
 $start = [Diagnostics.ProcessStartInfo]::new('dotnet-trace')
