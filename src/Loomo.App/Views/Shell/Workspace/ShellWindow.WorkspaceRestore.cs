@@ -163,6 +163,7 @@ public partial class ShellWindow {
                 false,
                 BrowserPaneController.BrowserUrlOf(tab));
             _vm.Tabs.SetTabPinned(tab.Id, tab.IsPinned);
+            _vm.Tabs.SetBrowserTabSleeping(tab.Id, tab.IsSleeping);
             await BrowserRoom.RefreshBrowserTabIconAsync(tab);
         }
     }

@@ -166,7 +166,17 @@ public sealed partial class TabEntryViewModel : ObservableObject
     public string? BrowserDomain { get; private set; }
 
     /// <summary>Viewer のタブの説明（パスと見せ方）。Viewer 以外は null。</summary>
-    [ObservableProperty] private string? _viewerToolTip;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RowToolTip))]
+    private string? _viewerToolTip;
+
+    /// <summary>見ていないので休ませたブラウザのタブ（ページを閉じてメモリを空けた）。名前を薄く出す。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RowToolTip))]
+    private bool _isSleeping;
+
+    /// <summary>行に出す説明：Viewer の説明か、休んでいるタブの説明。どちらでもなければ出さない。</summary>
+    public string? RowToolTip => ViewerToolTip ?? (IsSleeping ? BrowserTabSleepPolicy.SleepingToolTip : null);
 
     public string GroupLabel => Kind switch
     {
@@ -1224,6 +1234,13 @@ public sealed partial class TabsViewModel : ObservableObject
     }
 
     /// <summary>行のピン留め表示を合わせる（復元・切替で行を作り直したとき）。</summary>
+    /// <summary>ブラウザのタブを休ませた／起こした（<see cref="BrowserTabSleepPolicy"/>）。</summary>
+    public void SetBrowserTabSleeping(Guid id, bool sleeping)
+    {
+        if (BrowserTabs.FirstOrDefault(t => t.Id == id) is { } tab)
+            tab.IsSleeping = sleeping;
+    }
+
     public void SetTabPinned(Guid id, bool pinned)
     {
         if (EditorTabs.Concat(BrowserTabs).FirstOrDefault(t => t.Id == id) is { } tab)

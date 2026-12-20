@@ -374,7 +374,17 @@
 
                             <!-- ===== ブラウザ：マウスジェスチャー（§24.105） ===== -->
                             <StackPanel Visibility="{Binding SettingsCategory, Converter={StaticResource EnumToVis}, ConverterParameter=Browser}">
-                                <TextBlock Style="{StaticResource SectionTitle}" Text="マウスジェスチャー" Margin="0,0,0,4" />
+                                <!-- 見ていないタブを休ませる：ページを閉じてメモリを空ける -->
+                                <TextBlock Style="{StaticResource SectionTitle}" Text="見ていないタブを休ませる" Margin="0,0,0,4" />
+                                <TextBlock Style="{StaticResource FieldHint}" TextWrapping="Wrap"
+                                           Text="裏に回ってから選んだ時間がたったタブのページを閉じて、メモリを空けます（1 枚あたり約 50〜70MB）。タブは TABS に名前を薄くして残り、開くと読み直します。スクロール位置・入力途中の内容・戻る／進むの履歴は消えます。ピン留め・音を鳴らしている・読み込み中のタブと、ダウンロードの途中は休ませません。" />
+                                <ComboBox ItemsSource="{Binding MouseGestures.TabSleepChoices}" SelectedItem="{Binding MouseGestures.TabSleep}"
+                                          DisplayMemberPath="Name" HorizontalAlignment="Left" MinWidth="140" Margin="0,8,0,0"
+                                          AutomationProperties.Name="見ていないタブを休ませるまでの時間" />
+                                <TextBlock Text="{Binding MouseGestures.TabSleepStatus}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                           Foreground="{DynamicResource FgDim}" FontSize="{DynamicResource Fs11}" />
+
+                                <TextBlock Style="{StaticResource SectionTitle}" Text="マウスジェスチャー" Margin="0,20,0,4" />
                                 <TextBlock Style="{StaticResource FieldHint}" TextWrapping="Wrap"
                                            Text="ブラウザペインで右ボタンを押したまま描くと、向きに結んだコマンドを実行します。描かずに右クリックすれば、いつものメニューが出ます。" />
                                 <CheckBox IsChecked="{Binding MouseGestures.Enabled}" Margin="0,12,0,0">

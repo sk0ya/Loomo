@@ -249,6 +249,8 @@ internal sealed partial class BrowserPaneController
         if (await BrowserTabRealization.EnsureCoreAsync(tab) is not { } core)
             return;   // 生成直後にブラウザプロセスが落ちた（ProcessFailed 経由で作り直す）
         ConfigureBrowserCore(tab, core);
+        MarkBrowserTabShown(tab);   // 休んでいたなら印を下ろす。開いた直後に休ませない
+        StartSleepWatch();
         // 拡張機能のページ（設定画面）用の仕込みは<b>最初の遷移より先に</b>済ませる——ドキュメント生成時の
         // 仕込みなので、待たずに navigate すると開いたその画面だけ効かない（§21.5.2）。
         try {
@@ -407,7 +409,10 @@ internal sealed partial class BrowserPaneController
             return;
         foreach (var browserTab in _browserTabs)
             browserTab.View.Visibility = browserTab.Id == id ? Visibility.Visible : Visibility.Collapsed;
+        if (_activeBrowserTab is { } leaving && !ReferenceEquals(leaving, tab))
+            leaving.LastShownUtc = DateTime.UtcNow;   // ここから裏に回る
         _tabs.MarkActive(tab);   // 見た時刻・選んでいるタブ・Ctrl+Tab の並び・棚（§24.29・§24.65）
+        MarkBrowserTabShown(tab);
         _browser.SetActiveView(tab.View);
         _vm.Tabs.ActivateBrowserTab(id);
         var url = BrowserDisplayMapper.CurrentUrl(tab.View.TryUrl(), tab.PendingUrl);

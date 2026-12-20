@@ -128,6 +128,7 @@ public sealed class SettingsStore
 
         /// <summary>ブラウザのブックマークバーの表示ON/OFF。null=旧設定（未指定）→ 既定（表示）を維持。</summary>
         public bool? BrowserBookmarkBarVisible { get; set; }
+        public int? BrowserTabSleepMinutes { get; set; }
 
         /// <summary>Claude にターミナルの出力を読ませるか（§45.5）。null=旧設定（未指定）→ 既定（切）を維持。</summary>
         public bool? ClaudeReadsTerminalOutput { get; set; }
@@ -169,6 +170,7 @@ public sealed class SettingsStore
             GitLogColumns = PersistedGitLogColumns.From(s.GitLogColumns),
             GitLayout = PersistedGitPaneLayout.From(s.GitLayout),
             BrowserBookmarkBarVisible = s.BrowserBookmarkBarVisible,
+            BrowserTabSleepMinutes = s.BrowserTabSleepMinutes,
             ClaudeReadsTerminalOutput = s.ClaudeReadsTerminalOutput,
             PersistentTerminalSessions = s.PersistentTerminalSessions,
             NotifyLongTerminalCommands = s.NotifyLongTerminalCommands,
@@ -206,6 +208,7 @@ public sealed class SettingsStore
             GitLogColumns?.ApplyTo(s.GitLogColumns);                                              // 同上
             GitLayout?.ApplyTo(s.GitLayout);                                                      // 同上
             if (BrowserBookmarkBarVisible is { } bookmarkBar) s.BrowserBookmarkBarVisible = bookmarkBar; // 同上
+            if (BrowserTabSleepMinutes is { } sleep) s.BrowserTabSleepMinutes = Math.Max(0, sleep); // 無ければ既定（30 分）
             if (ClaudeReadsTerminalOutput is { } readsTerminal) s.ClaudeReadsTerminalOutput = readsTerminal; // 同上（既定は切）
             if (PersistentTerminalSessions is { } persistentTerminalSessionsValue) s.PersistentTerminalSessions = persistentTerminalSessionsValue;
             if (NotifyLongTerminalCommands is { } notifyLongTerminalCommandsValue) s.NotifyLongTerminalCommands = notifyLongTerminalCommandsValue;

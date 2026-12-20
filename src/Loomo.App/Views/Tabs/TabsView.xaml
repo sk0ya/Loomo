@@ -272,7 +272,7 @@
                     <!-- 行全体クリックでアクティブ化（×ボタン領域は右パディングで確保） -->
                     <Button Style="{StaticResource SidebarTabButton}"
                             Padding="7,0,24,0" HorizontalContentAlignment="Stretch"
-                            ToolTip="{Binding ViewerToolTip}"
+                            ToolTip="{Binding RowToolTip}"
                             Foreground="{DynamicResource Fg}"
                             Command="{Binding DataContext.ActivateTabCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                             CommandParameter="{Binding}">
@@ -360,6 +360,11 @@
                     <Setter TargetName="CloseButton" Property="Opacity" Value="1" />
                     <Setter TargetName="CloseButton" Property="Foreground" Value="{DynamicResource Fg}" />
                 </Trigger>
+                <!-- 休ませたブラウザのタブ（ページを閉じてメモリを空けた）は名前を薄く。開けば読み直して戻る。
+                     見ているタブの色（下の IsActive）が勝つよう、先に置く。 -->
+                <DataTrigger Binding="{Binding IsSleeping}" Value="True">
+                    <Setter TargetName="EntryTitle" Property="Foreground" Value="{DynamicResource FgDim}" />
+                </DataTrigger>
                 <DataTrigger Binding="{Binding IsActive}" Value="True">
                     <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource Bg}" />
                     <Setter TargetName="ActiveBar" Property="Background" Value="{DynamicResource Accent}" />

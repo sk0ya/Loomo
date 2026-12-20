@@ -39,6 +39,10 @@ public sealed class LoomoSettings
     /// バーの右クリック・ブックマーク一覧の切替ボタン・Ctrl+Shift+B からここへ書き戻され、次回起動でも保たれる。</summary>
     public bool BrowserBookmarkBarVisible { get; set; } = true;
 
+    /// <summary>ブラウザペインの見ていないタブを、裏に回ってから何分で休ませるか（ページを閉じてメモリを空け、
+    /// 次に開いたときに読み直す）。0 は休ませない。既定は 30 分。設定の「ブラウザ」から書き戻される。</summary>
+    public int BrowserTabSleepMinutes { get; set; } = 30;
+
     /// <summary>ターミナルのシェルを常駐ホストに持たせ、Loomo を閉じても・落ちても生かしておくか（tmux 相当、§34）。
     /// 既定は ON。次に開いたときは同じ画面（スクロールバック・実行中のコマンド・vim など）へ繋ぎ直す。
     /// OFF にすると従来どおり Loomo の中で ConPTY を持ち、閉じればシェルも終わる（切替は新しいタブから効く）。</summary>

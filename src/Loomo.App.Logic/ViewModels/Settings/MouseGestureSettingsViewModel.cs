@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using sk0ya.Loomo.App.Input;
@@ -8,7 +8,7 @@ using sk0ya.Loomo.Services.Settings;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
-/// <summary>設定「ブラウザ」：マウスジェスチャー（§24.105）の ON/OFF と、向き → コマンドの表、
+/// <summary>設定「ブラウザ」：見ていないタブを休ませるまでの長さ、マウスジェスチャー（§24.105）の ON/OFF と、向き → コマンドの表、
 /// それに設定から足すスクリプトのコマンド（§24.106）。
 /// 変えたらその場で <c>settings.json</c> へ書く（ジェスチャーもスクリプトも毎回設定を引くので、次の 1 回から効く）。</summary>
 public sealed partial class MouseGestureSettingsViewModel : ObservableObject
@@ -56,6 +56,32 @@ public sealed partial class MouseGestureSettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private string _status = "";
+
+    /// <summary>見ていないタブを休ませるまでの長さの選択肢（<see cref="BrowserTabSleepPolicy"/>）。</summary>
+    public IReadOnlyList<BrowserTabSleepChoice> TabSleepChoices => BrowserTabSleepPolicy.Choices;
+
+    [ObservableProperty]
+    private BrowserTabSleepChoice? _tabSleep;
+
+    partial void OnTabSleepChanged(BrowserTabSleepChoice? value)
+    {
+        if (_loading || value is null || _settings.BrowserTabSleepMinutes == value.Minutes) return;
+        _settings.BrowserTabSleepMinutes = value.Minutes;
+        var message = value.Minutes <= 0 ? "保存しました：見ていないタブを休ませません" : $"保存しました：裏に回ってから {value.Name}たったタブを休ませます";
+        try
+        {
+            _store?.Save(_settings);
+            TabSleepStatus = message;
+        }
+        catch (Exception ex)
+        {
+            TabSleepStatus = $"保存に失敗しました: {ex.Message}";
+        }
+    }
+
+    /// <summary>休ませる長さを変えた結果（欄のすぐ下に出す）。</summary>
+    [ObservableProperty]
+    private string _tabSleepStatus = "";
 
     partial void OnEnabledChanged(bool value)
     {
@@ -194,6 +220,8 @@ public sealed partial class MouseGestureSettingsViewModel : ObservableObject
         try
         {
             Enabled = _settings.MouseGestures.Enabled;
+            // 選択肢に無い値（手で書き換えた settings.json）は、いちばん近い長さを出す
+            TabSleep = TabSleepChoices.MinBy(choice => Math.Abs(choice.Minutes - _settings.BrowserTabSleepMinutes));
         }
         finally { _loading = false; }
         Reload();

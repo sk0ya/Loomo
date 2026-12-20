@@ -140,6 +140,13 @@ internal sealed record BrowserTab(Guid Id, WebView2CompositionControl InitialVie
         /// <summary>CoreWebView2 の生成を開始済みか（多重生成・多重ナビゲートの防止）。</summary>
         public bool RealizationStarted { get; set; }
 
+        /// <summary>最後に「いま見ているタブ」だった時刻。前に出したとき・実体化したとき・見回りのたびに進める。
+        /// 裏に回ってからの長さは今との差で測る（<see cref="LastSeenUtc"/> は前に出した瞬間しか持たないので使えない）。</summary>
+        public DateTime LastShownUtc { get; set; }
+
+        /// <summary>見ていないので休ませた（ページを閉じてメモリを空けた）タブか。次に実体化したら下ろす。</summary>
+        public bool IsSleeping { get; set; }
+
         /// <summary>描画プロセスが落ちて読み直した回数（読み込みが通ったら 0 に戻す）。
         /// 確実に描画を殺すページで読み直しの堂々巡りに入らないための歯止め。</summary>
         public int RendererReloads { get; set; }

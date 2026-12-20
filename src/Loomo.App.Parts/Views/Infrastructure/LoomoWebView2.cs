@@ -34,7 +34,8 @@ public sealed class LoomoWebView2 : WebView2CompositionControl
     /// <summary>見えていない間（裏のブラウザタブ・畳んだペイン・別ワークスペースのタブ）は、WebView2 に
     /// メモリを控えめにするよう伝える。ページは止めない（スクリプトもタイマーも動いたまま）——描画プロセスが
     /// キャッシュなどを手放すだけで、見えれば元へ戻す。止める（TrySuspendAsync）と裏で動くページ（チャット・
-    /// 通知）が黙るので使わない。</summary>
+    /// 通知）が黙るうえ、実測でメモリも減らなかったので使わない。ブラウザのタブは、裏に回って長くたったら
+    /// ページごと閉じる（<c>BrowserTabSleepPolicy</c>、§21.5.5）。</summary>
     private void ApplyMemoryTarget()
     {
         if (this.TryCore() is not { } core)
