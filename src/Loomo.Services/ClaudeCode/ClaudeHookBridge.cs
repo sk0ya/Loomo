@@ -139,8 +139,12 @@ public static class ClaudeHookInstaller
 
     /// <summary>Loomo が聞くフック。Notification＝承認待ちの区別、SessionStart＝どのタブがどのセッションか
     /// （再開・コンテキスト量の表示に使う）、UserPromptSubmit＝次の頼みごとに Loomo の知らせ（動きの変化・指摘）を添える（§45.6）・
-    /// そのターンのあいだ会話の記録を見張り始める（ファイルを書いた時点の札・§15.4。書く道具ごとのフックは足さない）。</summary>
-    public static readonly string[] Events = ["Notification", "SessionStart", "UserPromptSubmit", "Stop"];
+    /// そのターンのあいだ会話の記録を見張り始める（ファイルを書いた時点の札・§15.4。書く道具ごとのフックは足さない）。
+    /// PreToolUse＝ファイルを読む・書く道具（<see cref="ClaudeUnsavedNote.Matcher"/>）の前に、人がまだ保存していないファイルなら知らせる（§45.5）。</summary>
+    public static readonly string[] Events = ["Notification", "SessionStart", "UserPromptSubmit", "Stop", "PreToolUse"];
+
+    /// <summary>イベントごとの matcher（道具の名前で絞るものだけ）。</summary>
+    private static string MatcherFor(string eventName) => eventName == "PreToolUse" ? ClaudeUnsavedNote.Matcher : "";
 
     /// <summary>フックの待ち時間（秒）。Stop は動きを録り終えるまで待つので長い（§45.6）。他は短いまま。</summary>
     public const int StopTimeoutSeconds = 100;
@@ -212,7 +216,7 @@ public static class ClaudeHookInstaller
             hooks[eventName] = entries = new JsonArray();
         entries.Add(new JsonObject
         {
-            ["matcher"] = "",
+            ["matcher"] = MatcherFor(eventName),
             ["hooks"] = new JsonArray(new JsonObject
             {
                 ["type"] = "command",
@@ -306,6 +310,18 @@ public static class ClaudeHookInstaller
     {
         var settingsPath = SettingsPath(claudeConfigDirectory);
         return File.Exists(settingsPath) && IsInstalled(Load(settingsPath), hookPath ?? DefaultHookPath());
+    }
+
+    /// <summary>Loomo のフックが一部のイベントにだけ入っているか（前の版の Loomo で入れたあと、聞くイベントが増えた）。
+    /// 入れ直すと足りない分だけ足される。</summary>
+    public static bool IsPartiallyInstalled(string? claudeConfigDirectory = null, string? hookPath = null)
+    {
+        var settingsPath = SettingsPath(claudeConfigDirectory);
+        if (!File.Exists(settingsPath))
+            return false;
+        var settings = Load(settingsPath);
+        var path = hookPath ?? DefaultHookPath();
+        return Events.Any(name => HasHook(settings, name, path)) && !IsInstalled(settings, path);
     }
 
     /// <summary>前の版（PowerShell のスクリプト）のフックが設定に残っているか。入れ直しを勧めるのに使う。</summary>

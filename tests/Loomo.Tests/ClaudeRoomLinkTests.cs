@@ -168,9 +168,13 @@ public sealed class ClaudeRoomLinkTests : IDisposable
         var settings = JsonNode.Parse(File.ReadAllText(Path.Combine(config, "settings.json")))!.AsObject();
         var commands = ClaudeHookInstaller.Events
             .SelectMany(name => settings["hooks"]![name]!.AsArray())
-            .SelectMany(entry => entry!["hooks"]!.AsArray()).Select(hook => (string)hook!["command"]!).ToList();
+            .SelectMany(entry => entry!["hooks"]!.AsArray()).Select(hook => (string)hook!["command"]!)
+            .Where(command => command != "x")   // 人のフック（PreToolUse に入れていた）は数えない
+            .ToList();
         Assert.All(commands, command => Assert.Equal($"\"{exe}\" hook", command));
         Assert.Equal(ClaudeHookInstaller.Events.Length, commands.Count);
+        // PreToolUse の Loomo の項目は、ファイルを読む・書く道具だけに絞る
+        Assert.Contains(settings["hooks"]!["PreToolUse"]!.AsArray(), entry => (string?)entry!["matcher"] == ClaudeUnsavedNote.Matcher);
         Assert.False(ClaudeHookInstaller.IsLegacyInstalled(config));
         Assert.True(ClaudeHookInstaller.IsInstalled(config, exe));
         Assert.NotNull(settings["hooks"]!["PreToolUse"]);   // 人のフックは残る
@@ -178,6 +182,25 @@ public sealed class ClaudeRoomLinkTests : IDisposable
 
         Assert.True(ClaudeHookInstaller.Uninstall(config, exe));
         Assert.False(ClaudeHookInstaller.IsInstalled(config, exe));
+    }
+
+    [Fact]
+    public void 前の版で入れたフックにイベントが足りなければ_一部だけと分かり_入れ直すと足りない分が入る()
+    {
+        var config = Path.Combine(_directory, "claude-partial");
+        Directory.CreateDirectory(config);
+        var exe = Path.Combine(_directory, "mcp-bridge", "sk0ya.Loomo.McpBridge.exe");
+        Assert.True(ClaudeHookInstaller.Install(config, exe));
+        var settings = JsonNode.Parse(File.ReadAllText(Path.Combine(config, "settings.json")))!.AsObject();
+        settings["hooks"]!.AsObject().Remove("PreToolUse");   // PreToolUse を聞く前の版で入れた形
+        File.WriteAllText(Path.Combine(config, "settings.json"), settings.ToJsonString());
+
+        Assert.False(ClaudeHookInstaller.IsInstalled(config, exe));
+        Assert.True(ClaudeHookInstaller.IsPartiallyInstalled(config, exe));
+
+        Assert.True(ClaudeHookInstaller.Install(config, exe));
+        Assert.True(ClaudeHookInstaller.IsInstalled(config, exe));
+        Assert.False(ClaudeHookInstaller.IsPartiallyInstalled(config, exe));
     }
 
     [Fact]

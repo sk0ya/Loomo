@@ -26,14 +26,15 @@ internal sealed class ClaudeStatusFeature(
         // ~/.claude.json は UI スレッドで読まない（大きい・同期フォルダーに在る場合に止まる）。背景で読んでから開く。
         var registered = await Task.Run(ClaudeCodeRegistered);
         var hookState = ClaudeHookInstaller.IsLegacyInstalled() ? "古い版（入れ直すと新しくなります）"
-            : ClaudeHookInstaller.IsInstalled() ? "入っている" : "入っていない";
+            : ClaudeHookInstaller.IsInstalled() ? "入っている"
+            : ClaudeHookInstaller.IsPartiallyInstalled() ? "一部だけ（入れ直すと足りない分が入ります）" : "入っていない";
         var running = mcpRunning();
         var window = running ? "動いています" : "止まっています";
         var pending = notes.Sessions().Sum(session => notes.Count(session));
 
         palette.ShowList([
             Item(Category, $"フック：{hookState}", hooks.Install,
-                "承認待ち・セッション・次の頼みごとへの知らせに使います。選ぶと設定し直します。"),
+                "承認待ち・セッション・次の頼みごとへの知らせ・保存していないファイルの知らせに使います。選ぶと設定し直します。"),
             Item(Category, $"Loomo の窓口（道具）：{window}", copyRegistration,
                 running
                     ? "選ぶと、Claude Code に登録するコマンドをコピーします（PowerShell に貼って 1 回実行）。"

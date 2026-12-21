@@ -436,9 +436,36 @@ internal sealed class LoomoMcpFeature(
             return Task.FromResult(NoteForPrompt(hookEvent));
         if (name == "Stop")
             return stop.DecideAsync(caller, hookEvent);
+        if (name == "PreToolUse")
+            return UnsavedNoteAsync(hookEvent);
         if (caller.Tab is { } tab && !caller.Nested)
             dispatcher.BeginInvoke(() => hooks.Receive(tab, hookEvent));
         return Task.FromResult<JsonObject?>(null);
+    }
+
+    /// <summary>
+    /// ファイルを読む・書く道具の前（PreToolUse）：そのファイルを人が開いていて、まだ保存していなければ Claude に知らせる（§45.5）。
+    /// 保存はしない（人の書きかけを勝手に確定させない）。本文の写しは UI で取り、ディスクを読むのと差分は裏で。
+    /// 開いていない・保存済みなら何も返さない（道具はふつうに進む）。
+    /// </summary>
+    private async Task<JsonObject?> UnsavedNoteAsync(JsonObject hookEvent)
+    {
+        if (ClaudeUnsavedNote.TargetPath(hookEvent) is not { Length: > 0 } path)
+            return null;
+        var toolName = (string?)hookEvent["tool_name"] ?? "";
+        var full = Path.IsPathRooted(path) ? path
+            : (string?)hookEvent["cwd"] is { Length: > 0 } cwd ? Path.GetFullPath(Path.Combine(cwd, path)) : path;
+        var buffer = await window.Window.Dispatcher.InvokeAsync(() =>
+            editors.FindTab(full) is { IsRealized: true } tab && tab.Control.IsModified ? tab.Control.Text : null);
+        if (buffer is null)
+            return null;
+        return await Task.Run(() =>
+        {
+            string? disk = null;
+            try { disk = File.Exists(full) ? File.ReadAllText(full) : null; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            return ClaudeUnsavedNote.Output(ClaudeUnsavedNote.Format(full, toolName, disk, buffer));
+        }).ConfigureAwait(false);
     }
 
     private System.Windows.Threading.Dispatcher UiDispatcher => window.Window.Dispatcher;
