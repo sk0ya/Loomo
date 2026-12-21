@@ -32,6 +32,9 @@ internal sealed class GitHubFeature(
         vm.GitSession.PullRequestSource = folder => GitHubCli.IsInstalled
             ? Cli.ListPullRequestsAsync(folder)
             : Task.FromResult<IReadOnlyList<GitHubPullRequest>>(Array.Empty<GitHubPullRequest>());
+        vm.GitSession.MergedPullRequestSource = folder => GitHubCli.IsInstalled
+            ? Cli.ListMergedPullRequestsAsync(folder)
+            : Task.FromResult<IReadOnlyList<GitHubMergedPullRequest>>(Array.Empty<GitHubMergedPullRequest>());
         vm.GitSession.CommitBuildSource = LoadCommitBuildsAsync;
         vm.GitSession.History.BuildOpenRequested += url => _ = browser.OpenUrlAsync(url);
         vm.GitPanel.ConflictForecastOpenRequested += OpenConflictForecast;

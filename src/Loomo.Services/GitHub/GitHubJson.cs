@@ -16,6 +16,9 @@ public static class GitHubJson
     public const string PullRequestListFields =
         "number,title,author,headRefName,baseRefName,isDraft,updatedAt,url,reviewDecision,statusCheckRollup,isCrossRepository,mergeable";
 
+    /// <summary><c>gh pr list --state merged</c> に渡す欄（ブランチの片付け・§24.69）。</summary>
+    public const string MergedPullRequestListFields = "number,headRefName,headRefOid,baseRefName,mergedAt,isCrossRepository";
+
     /// <summary><c>gh pr view</c> に渡す欄。</summary>
     public const string PullRequestViewFields = PullRequestListFields +
         ",body,state,additions,deletions,headRefOid,files,comments,reviews";
@@ -56,6 +59,20 @@ public static class GitHubJson
         return doc.RootElement.ValueKind == JsonValueKind.Array
             ? doc.RootElement.EnumerateArray().Select(PullRequest).ToList()
             : [];
+    }
+
+    /// <summary>マージ済みの PR の一覧。フォークからの PR は手元のブランチと名前が偶然重なるだけなので外す。</summary>
+    public static IReadOnlyList<GitHubMergedPullRequest> ParseMergedPullRequests(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        if (doc.RootElement.ValueKind != JsonValueKind.Array)
+            return [];
+        return doc.RootElement.EnumerateArray()
+            .Where(e => !Bool(e, "isCrossRepository"))
+            .Select(e => new GitHubMergedPullRequest(
+                Int(e, "number"), Str(e, "headRefName"), Str(e, "headRefOid"), Str(e, "baseRefName"), Date(e, "mergedAt")))
+            .Where(pr => pr.Number > 0 && pr.HeadRef.Length > 0)
+            .ToList();
     }
 
     public static GitHubPullRequestDetail ParsePullRequestDetail(string json)

@@ -93,6 +93,24 @@ public sealed class GitCommitGraphRealRepoTests : IAsyncLifetime
         Assert.Equal(2, graph[^1].Edges.Count(edge => edge.Kind == GitGraphEdgeKind.In));
     }
 
+    [Fact]
+    public async Task 裏で取っただけのprefetchの参照は一覧に出さない()
+    {
+        await CommitAsync("base.txt", "base", "土台");
+        // git maintenance の prefetch が残す形：refs/prefetch/remotes/<遠隔>/<枝> だけが指すコミット。
+        await MustRunAsync("checkout", "-b", "upstream-work");
+        await CommitAsync("remote.txt", "remote", "遠隔で足された作業");
+        var head = (await MustRunAsync("rev-parse", "HEAD")).Output.Trim();
+        await MustRunAsync("update-ref", "refs/prefetch/remotes/origin/main", head);
+        await MustRunAsync("checkout", "main");
+        await MustRunAsync("branch", "-D", "upstream-work");
+
+        var rows = await _git.GetLogAsync(new GitLogQuery { Limit = 50 });
+
+        Assert.DoesNotContain(rows, row => row.Subject == "遠隔で足された作業");
+        Assert.Contains(rows, row => row.Subject == "土台");
+    }
+
     private async Task CommitAsync(string path, string content, string message)
     {
         await File.WriteAllTextAsync(Path.Combine(_root, path), content);

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using sk0ya.Loomo.App.ViewModels;
 using sk0ya.Loomo.Services;
+using sk0ya.Loomo.Services.GitHub;
 using Xunit;
 
 namespace sk0ya.Loomo.Tests;
@@ -91,5 +92,54 @@ public sealed class BranchCleanupTests
         model.ForceUnmerged = true;
         Assert.Equal(new[] { "gone", "done" }, model.ToRemove.Select(r => r.Name));
         Assert.True(model.CanRemove);
+    }
+
+    private static readonly GitHubMergedPullRequest[] Merged =
+    [
+        new(12, "feature/x", "aaa111", "main", new DateTimeOffset(Now.AddDays(-3))),
+        new(7, "feature/x", "old000", "main", new DateTimeOffset(Now.AddDays(-30))),   // 同じ名前で前にも出していた
+        new(20, "feature/y", "bbb222", "main", new DateTimeOffset(Now.AddDays(-1))),
+    ];
+
+    [Fact]
+    public void Merged_pull_request_is_matched_by_branch_and_landed_by_tip()
+    {
+        var landed = GitBranchCleanup.MatchMergedPullRequest("feature/x", "AAA111", Merged);
+        Assert.Equal(new MergedPullRequestMatch(12, "main", Landed: true), landed);   // いちばん新しくマージされたもの・大小は無視
+
+        var moved = GitBranchCleanup.MatchMergedPullRequest("feature/y", "ccc333", Merged);
+        Assert.Equal(new MergedPullRequestMatch(20, "main", Landed: false), moved);   // マージの後にコミットが足された
+
+        Assert.False(GitBranchCleanup.MatchMergedPullRequest("feature/y", null, Merged)!.Landed);   // 先頭が分からなければ言わない
+        Assert.Null(GitBranchCleanup.MatchMergedPullRequest("feature/z", "aaa111", Merged));
+    }
+
+    [Fact]
+    public void Merged_pull_request_reason_says_which_pull_request()
+    {
+        var reasons = GitBranchCleanup.Reasons(Branch("feature/x"), isMerged: false, Now, pullRequestMerged: true);
+        Assert.Equal(GitBranchCleanupReason.PullRequestMerged, reasons);
+        Assert.Equal("PR #12 はマージ済み",
+            GitBranchCleanup.ReasonText(reasons, null, null, new MergedPullRequestMatch(12, "main", true)));
+        Assert.Equal("PR #20 はマージ済み（その後にコミットあり）",
+            GitBranchCleanup.ReasonText(reasons, null, null, new MergedPullRequestMatch(20, "main", false)));
+        Assert.Contains("その後にこのブランチへコミットが足されている",
+            GitBranchCleanup.ReasonDetail(reasons, null, null, new MergedPullRequestMatch(20, "main", false)));
+    }
+
+    [Fact]
+    public void Branch_landed_by_pull_request_is_removed_without_force_but_one_with_later_commits_is_not()
+    {
+        var landed = new BranchCleanupRowViewModel(Branch("feature/x"), null, false, Now);
+        landed.ApplyMergedPullRequest(new MergedPullRequestMatch(12, "main", Landed: true));
+        var moved = new BranchCleanupRowViewModel(Branch("feature/y"), null, false, Now);
+        moved.ApplyMergedPullRequest(new MergedPullRequestMatch(20, "main", Landed: false));
+        var model = new BranchCleanupViewModel([landed, moved]);
+        model.PreselectCandidates();
+
+        Assert.True(landed.IsChecked);
+        Assert.True(landed.IsLanded);
+        Assert.True(landed.NeedsForce);   // git は -d を断るので -D で消す
+        Assert.Equal(new[] { "feature/x" }, model.ToRemove.Select(r => r.Name));
     }
 }

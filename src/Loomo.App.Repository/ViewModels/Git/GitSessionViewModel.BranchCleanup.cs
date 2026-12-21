@@ -29,15 +29,39 @@ public sealed partial class GitSessionViewModel
         IReadOnlyList<string> branches, CancellationToken cancellationToken)
         => _git.InspectBranchMergesAsync(branches, cancellationToken);
 
+    /// <summary>マージ済みの PR（ブランチの片付けで「PR がマージ済み」を見分ける）。GitHub のリポジトリでなければ・gh が無ければ空。
+    /// 合成ルート（GitHub の連携）が渡す。</summary>
+    public Func<string, Task<IReadOnlyList<Loomo.Services.GitHub.GitHubMergedPullRequest>>>? MergedPullRequestSource { get; set; }
+
+    /// <summary>このリポジトリのマージ済みの PR。引けなければ（未ログイン・ネットワーク）空——片付けの添え物なので止めない。</summary>
+    public async Task<IReadOnlyList<Loomo.Services.GitHub.GitHubMergedPullRequest>> GetMergedPullRequestsAsync()
+    {
+        if (MergedPullRequestSource is null || !IsGitHubRepository || _git.RootPath is not { Length: > 0 } root)
+            return [];
+        try
+        {
+            return await MergedPullRequestSource(root);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            System.Diagnostics.Debug.WriteLine($"[Git] マージ済みの PR の取得に失敗: {ex.Message}");
+            return [];
+        }
+    }
+
+    /// <summary>ローカルブランチの名前 → 先頭のコミット。</summary>
+    public Task<IReadOnlyDictionary<string, string>> GetLocalBranchTipsAsync() => _git.GetLocalBranchTipsAsync();
+
     /// <summary>選んだブランチを 1 本ずつ消す。<paramref name="force"/> でなければ <c>-d</c>（取り込まれていないものは git が断る）、
-    /// なら <c>-D</c>。消し終えたら一覧を読み直す。</summary>
-    public async Task<GitBranchCleanupOutcome> DeleteBranchesAsync(IReadOnlyList<GitBranchInfo> branches, bool force)
+    /// なら <c>-D</c>。<paramref name="landed"/>（PR で作業が全部取り込まれたもの）は <c>-D</c> で消す。消し終えたら一覧を読み直す。</summary>
+    public async Task<GitBranchCleanupOutcome> DeleteBranchesAsync(IReadOnlyList<GitBranchInfo> branches, bool force,
+        IReadOnlySet<string>? landed = null)
     {
         var deleted = 0;
         var failed = new List<string>();
         foreach (var branch in branches)
         {
-            var result = await Commands.DeleteBranchAsync(branch, force);
+            var result = await Commands.DeleteBranchAsync(branch, force || landed?.Contains(branch.Name) == true);
             if (result is { Success: true })
                 deleted++;
             else

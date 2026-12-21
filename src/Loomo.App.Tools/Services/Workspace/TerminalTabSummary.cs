@@ -32,6 +32,40 @@ public static class TerminalTabSummary
     /// <summary>行に出すコマンドの長さの上限（それより長いものは … で切る。全文はツールチップ）。</summary>
     public const int MaxCommandChars = 48;
 
+    /// <summary>遠隔の参照を書く git のサブコマンド（裏の取得と同時に走ると、どちらかが参照のロックで落ちる）。</summary>
+    private static readonly HashSet<string> RemoteGitVerbs = new(StringComparer.OrdinalIgnoreCase) { "fetch", "pull", "push", "remote" };
+
+    /// <summary>
+    /// コマンド行が、遠隔の参照を書く git か（<c>git pull</c>・<c>git -C repo fetch origin</c>・<c>git.exe push</c>）。
+    /// 裏の取得（§24.92）は、これがどれかのターミナルの前面で走っている間は譲る。
+    /// </summary>
+    public static bool IsRemoteGit(string? command)
+    {
+        if (string.IsNullOrWhiteSpace(command))
+            return false;
+        var tokens = command.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        var i = 0;
+        if (tokens[i] == "&" && tokens.Length > 1)   // PowerShell の呼び出し演算子（& git pull）
+            i++;
+        var program = Path.GetFileName(tokens[i].Trim('"', '\''));
+        if (!program.Equals("git", StringComparison.OrdinalIgnoreCase) && !program.Equals("git.exe", StringComparison.OrdinalIgnoreCase))
+            return false;
+        // 最初の「- で始まらない語」がサブコマンド。-C と -c は値を 1 つ取る。
+        for (i++; i < tokens.Length; i++)
+        {
+            var token = tokens[i];
+            if (token is "-C" or "-c")
+            {
+                i++;
+                continue;
+            }
+            if (token.StartsWith('-'))
+                continue;
+            return RemoteGitVerbs.Contains(token);
+        }
+        return false;
+    }
+
     public static string Line(TerminalTabStatus status, IReadOnlyList<string>? folders, DateTime nowUtc)
     {
         var parts = new List<string>(3);

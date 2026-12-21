@@ -557,6 +557,22 @@ public sealed class GitService
         return (defaultBranch, await _worktrees.GetMergedBranchesAsync(branches, defaultBranch, cancellationToken).ConfigureAwait(false));
     }
 
+    /// <summary>ローカルブランチの名前 → 先頭のコミット（完全なハッシュ）。読めなければ空。</summary>
+    public async Task<IReadOnlyDictionary<string, string>> GetLocalBranchTipsAsync()
+    {
+        var result = await _runner.RunAsync("for-each-ref", "--format=%(objectname) %(refname)", "refs/heads").ConfigureAwait(false);
+        var tips = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (!result.Success)
+            return tips;
+        foreach (var line in result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var space = line.IndexOf(' ');
+            if (space > 0 && line[(space + 1)..].StartsWith("refs/heads/", StringComparison.Ordinal))
+                tips[line[(space + 1 + "refs/heads/".Length)..]] = line[..space];
+        }
+        return tips;
+    }
+
     public Task<GitCommandResult> LockWorktreeAsync(string path, string? reason) => _worktrees.LockAsync(path, reason);
 
     public Task<GitCommandResult> UnlockWorktreeAsync(string path) => _worktrees.UnlockAsync(path);

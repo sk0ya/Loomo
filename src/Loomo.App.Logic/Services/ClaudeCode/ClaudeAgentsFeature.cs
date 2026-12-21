@@ -55,6 +55,7 @@ internal sealed class ClaudeAgentsFeature(
                     $"タブ: {tabName}",
                     tab.View.WorkingDirectory is { Length: > 0 } cwd ? $"場所: {cwd}" : null,
                     summary?.LastPrompt is { Length: > 0 } prompt ? $"最後の頼みごと: {prompt}" : null,
+                    paneActivity.AgentReplyOf(agent.TabId) is { } reply ? $"最後の返事: {reply.Line}" : null,
                     summary?.ContextTokens is { } context ? $"コンテキスト: {context:N0} トークン（最後の応答の時点）" : null,
                     agent.SessionId is { } id ? $"ID: {id}" : null,
                 }.Where(line => line is not null)),

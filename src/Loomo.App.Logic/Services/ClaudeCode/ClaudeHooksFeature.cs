@@ -39,6 +39,10 @@ internal sealed class ClaudeHooksFeature(
     /// <summary>そのタブの Claude がしばらく入力を待っている（Notification の <c>idle_prompt</c>）。承認待ちではない。</summary>
     public event Action<Guid>? IdlePrompted;
 
+    /// <summary>そのタブの Claude の最後の返事の書き出しが変わった（ターンの終わりに読んだ・次の頼みごとで消えた）。
+    /// 動いているもの面（§24.54）が引き直す合図。</summary>
+    public event Action<Guid>? ReplyChanged;
+
     public void Start()
     {
         try
@@ -69,9 +73,13 @@ internal sealed class ClaudeHooksFeature(
                 SessionStarted?.Invoke(tabId);
                 break;
             case "UserPromptSubmit":
+                _replyGeneration[tabId] = _replyGeneration.GetValueOrDefault(tabId) + 1;   // 読みかけの前の返事は捨てる
+                if (paneActivity.SetAgentReply(tabId, null))
+                    ReplyChanged?.Invoke(tabId);   // 前のターンの返事は、新しい頼みごとの間は出さない
                 PromptSubmitted?.Invoke(tabId, hookEvent);
                 break;
             case "Stop":
+                ReadReply(tabId, hookEvent);
                 Stopped?.Invoke(tabId, hookEvent);
                 break;
             case "Notification" when ClaudeHookBridge.IsPermissionRequest(hookEvent):
@@ -84,6 +92,26 @@ internal sealed class ClaudeHooksFeature(
                 break;
         }
     }
+
+    /// <summary>ターンの最後の返事の書き出しを裏で読み、覚える（Claude Code 2.1.353 の通知と同じ「返事の書き出し」）。
+    /// Stop の入力に本文（<c>last_assistant_message</c>）が載っていればそれを、無ければ記録の末尾を読む。</summary>
+    private void ReadReply(Guid tabId, JsonObject hookEvent)
+    {
+        var generation = _replyGeneration[tabId] = _replyGeneration.GetValueOrDefault(tabId) + 1;
+        var message = (string?)hookEvent["last_assistant_message"];
+        var transcript = (string?)hookEvent["transcript_path"];
+        _ = Task.Run(() => ClaudeLastReply.Read(message, transcript)).ContinueWith(task =>
+        {
+            if (!task.IsCompletedSuccessfully || terminals.Tabs.All(tab => tab.Id != tabId)
+                || _replyGeneration.GetValueOrDefault(tabId) != generation)
+                return;
+            if (paneActivity.SetAgentReply(tabId, task.Result))
+                ReplyChanged?.Invoke(tabId);
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>タブ → 返事の読み取りの世代（読み終わる前に次の頼みごと・次のターンが来たら、古い読みを捨てる）。</summary>
+    private readonly Dictionary<Guid, int> _replyGeneration = new();
 
     // ── ターミナル見出しのコンテキスト量（statusline 相当） ───────────────
 

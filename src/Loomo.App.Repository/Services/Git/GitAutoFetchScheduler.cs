@@ -75,6 +75,13 @@ public sealed class GitAutoFetchScheduler : IDisposable
     private string? _panelRepository;
     private bool _running;
 
+    /// <summary>
+    /// ターミナルの前面で、遠隔の参照を書く git（fetch・pull・push など）が走っているか。走っている間は譲る——
+    /// 同時に取得すると、どちらかが <c>cannot lock ref</c> で落ちる。落ちるのが人のターミナルの方だと、部屋が人の作業を
+    /// 邪魔したことになる。合成ルートが渡す（ターミナルの様子は App.Logic が持っている）。
+    /// </summary>
+    public Func<bool>? TerminalGitRunning { get; set; }
+
     public GitAutoFetchScheduler(GitService git, LoomoSettings settings, GitPanelViewModel panel)
     {
         _git = git;
@@ -136,7 +143,7 @@ public sealed class GitAutoFetchScheduler : IDisposable
             SyncStates(repositories, panelRepository?.Root);
             UpdateSummary();
             // 人が Git を操作している最中は譲る。「開いた直後」の取得は、空いた次の刻みへ持ち越す。
-            if (_panel.IsBusy || !_settings.GitAutoFetch)
+            if (_panel.IsBusy || !_settings.GitAutoFetch || TerminalGitRunning?.Invoke() == true)
                 return;
 
             var interval = GitAutoFetchPolicy.Interval(_settings.GitAutoFetchIntervalMinutes);
@@ -165,7 +172,12 @@ public sealed class GitAutoFetchScheduler : IDisposable
                 // 取得している間に一覧から外れた（部屋を切り替えた）なら、結果は数えない。
                 if (!_states.TryGetValue(repository.Root, out var still) || !ReferenceEquals(still, state))
                     return;
-                state.Failures = result.Success ? 0 : state.Failures + 1;
+                // 参照の取り合いで負けたのは、ほかのプロセスが同じ時に取得していただけ。失敗に数えず
+                // （間隔を延ばさず）、次の刻みでもう一度見る。
+                if (result.IsLockContention)
+                    state.LastAttemptUtc = null;
+                else
+                    state.Failures = result.Success ? 0 : state.Failures + 1;
                 UpdateSummary();
                 return; // 1 回の刻みで 1 つだけ
             }

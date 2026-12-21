@@ -137,4 +137,24 @@ public class GitHubCliTests
             """)[0];
         Assert.Equal("下書き ✓ 承認", GitHubMarkdown.Badge(pr));
     }
+
+    [Fact]
+    public void Merged_pull_requests_skip_forks_and_rows_without_a_branch()
+    {
+        var merged = GitHubJson.ParseMergedPullRequests("""
+            [
+              {"number":12,"headRefName":"feature/x","headRefOid":"aaa111","baseRefName":"main","mergedAt":"2026-12-20T03:00:00Z","isCrossRepository":false},
+              {"number":13,"headRefName":"main","headRefOid":"bbb222","baseRefName":"main","mergedAt":"2026-12-20T04:00:00Z","isCrossRepository":true},
+              {"number":14,"headRefName":"","headRefOid":"ccc333","baseRefName":"main","isCrossRepository":false}
+            ]
+            """);
+
+        var pr = Assert.Single(merged);
+        Assert.Equal(12, pr.Number);
+        Assert.Equal("feature/x", pr.HeadRef);
+        Assert.Equal("aaa111", pr.HeadOid);
+        Assert.Equal("main", pr.BaseRef);
+        Assert.NotNull(pr.MergedAt);
+    }
 }
+

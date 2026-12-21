@@ -93,7 +93,8 @@ internal sealed class RunningFeature(
             var programs = paneActivity.ProgramsOf(id);
             if (agent is null && !status.IsRunning && programs.Count == 0)
                 continue;
-            terminalSources.Add(new RunningTerminalSource(id, terminalStatus.Title(id) ?? "Terminal", status, agent, programs));
+            terminalSources.Add(new RunningTerminalSource(id, terminalStatus.Title(id) ?? "Terminal", status, agent, programs,
+                paneActivity.AgentReplyOf(id)));
             var view = tab.View;
             Action go = () => GoToTerminalTab(id);
             Action stop = () => view.SendTerminalInput("\u0003");

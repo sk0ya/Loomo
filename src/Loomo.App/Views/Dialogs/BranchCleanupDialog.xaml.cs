@@ -32,7 +32,8 @@ public partial class BranchCleanupDialog : Window
         var dialog = new BranchCleanupDialog(model) { Owner = owner };
         dialog.Loaded += async (_, _) => await dialog.InspectAsync(git);
         return dialog.ShowDialog() == true
-            ? new BranchCleanupResult(model.ToRemove.Select(r => r.Branch).ToList(), model.ForceUnmerged)
+            ? new BranchCleanupResult(model.ToRemove.Select(r => r.Branch).ToList(), model.ForceUnmerged,
+                model.ToRemove.Where(r => r.IsLanded).Select(r => r.Name).ToHashSet(StringComparer.Ordinal))
             : null;
     }
 
@@ -41,9 +42,19 @@ public partial class BranchCleanupDialog : Window
         try
         {
             var names = _model.Rows.Where(r => r.CanClean).Select(r => r.Name).ToList();
+            // マージ済みの PR（gh）は git の調べと並べて引く。スカッシュ・リベースマージで取り込まれたブランチを拾う。
+            var pullRequests = git.GetMergedPullRequestsAsync();
             var (defaultBranch, merged) = await git.InspectBranchMergesAsync(names, _cts.Token);
             foreach (var row in _model.Rows)
                 row.ApplyMerged(merged.Contains(row.Name), defaultBranch);
+            var mergedPullRequests = await pullRequests;
+            if (mergedPullRequests.Count > 0 && !_cts.IsCancellationRequested)
+            {
+                var tips = await git.GetLocalBranchTipsAsync();
+                foreach (var row in _model.Rows.Where(r => r.CanClean))
+                    row.ApplyMergedPullRequest(GitBranchCleanup.MatchMergedPullRequest(
+                        row.Name, tips.GetValueOrDefault(row.Name), mergedPullRequests));
+            }
             if (defaultBranch is null)
                 _model.Summary = "既定ブランチが決まらないので、取り込み済みかは調べていません。";
         }
@@ -63,7 +74,7 @@ public partial class BranchCleanupDialog : Window
     {
         var remove = _model.ToRemove;
         if (remove.Count == 0) return;
-        var unmerged = remove.Count(r => !r.IsMerged);
+        var unmerged = remove.Count(r => !r.IsMerged && !r.IsLanded);
         var message = unmerged > 0
             ? $"{remove.Count} 本のブランチを削除します。うち {unmerged} 本は既定ブランチへ取り込まれていないので -D で消します（コミットが失われることがあります）。\n続けますか？"
             : $"{remove.Count} 本のブランチを削除します（リモートのブランチは残ります）。\n続けますか？";

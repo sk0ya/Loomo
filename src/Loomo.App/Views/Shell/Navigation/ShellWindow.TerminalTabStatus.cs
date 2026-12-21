@@ -6,4 +6,7 @@ public partial class ShellWindow {
 
     /// <summary>タブはワークスペースの読み込みの途中から作られるので、最初に触れたときに作る。</summary>
     private TerminalStatusBoard TerminalStatus => _terminalStatusBoard ??= new TerminalStatusBoard(_vm.Tabs, _workspace, this);
+
+    /// <summary>どれかのターミナルで git の取得・プル・プッシュが走っているか（裏の取得が譲る合図・§24.92）。</summary>
+    public bool IsRemoteGitRunningInTerminal() => _terminalStatusBoard?.IsRemoteGitRunning() == true;
 }

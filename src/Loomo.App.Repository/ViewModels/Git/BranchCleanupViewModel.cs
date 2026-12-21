@@ -32,6 +32,16 @@ public sealed partial class BranchCleanupRowViewModel : ObservableObject
     /// <summary>既定ブランチへ取り込み済みか（調べ終わるまで false）。</summary>
     public bool IsMerged { get; private set; }
 
+    /// <summary>マージ済みの PR が当たったか（GitHub のリポジトリで、調べ終わってから）。</summary>
+    public MergedPullRequestMatch? MergedPullRequest { get; private set; }
+
+    /// <summary>PR で作業が全部取り込まれている（ブランチの先頭が PR の最後のコミット）。git の <c>--merged</c> に載らなくても
+    /// 消してよいが、git は <c>-d</c> を断るので <c>-D</c> で消す。</summary>
+    public bool IsLanded => !IsMerged && MergedPullRequest is { Landed: true };
+
+    /// <summary>消すのに <c>-D</c> が要るか（取り込み済みでない）。</summary>
+    public bool NeedsForce => !IsMerged;
+
     public GitBranchCleanupReason Reasons { get; private set; }
 
     [ObservableProperty] private bool _isChecked;
@@ -48,12 +58,18 @@ public sealed partial class BranchCleanupRowViewModel : ObservableObject
         Recompute();
     }
 
+    internal void ApplyMergedPullRequest(MergedPullRequestMatch? match)
+    {
+        MergedPullRequest = match;
+        Recompute();
+    }
+
     private void Recompute()
     {
-        Reasons = CanClean ? GitBranchCleanup.Reasons(Branch, IsMerged, _nowUtc) : GitBranchCleanupReason.None;
+        Reasons = CanClean ? GitBranchCleanup.Reasons(Branch, IsMerged, _nowUtc, MergedPullRequest is not null) : GitBranchCleanupReason.None;
         IsCandidate = Reasons != GitBranchCleanupReason.None;
-        ReasonText = BlockedReason ?? GitBranchCleanup.ReasonText(Reasons, _mergedInto, Branch.Upstream);
-        ReasonDetail = BlockedReason ?? GitBranchCleanup.ReasonDetail(Reasons, _mergedInto, Branch.Upstream);
+        ReasonText = BlockedReason ?? GitBranchCleanup.ReasonText(Reasons, _mergedInto, Branch.Upstream, MergedPullRequest);
+        ReasonDetail = BlockedReason ?? GitBranchCleanup.ReasonDetail(Reasons, _mergedInto, Branch.Upstream, MergedPullRequest);
     }
 }
 
@@ -97,9 +113,9 @@ public sealed partial class BranchCleanupViewModel : ObservableObject
 
     public IEnumerable<BranchCleanupRowViewModel> Selected => Rows.Where(r => r.IsChecked && r.CanClean);
 
-    /// <summary>実際に消すもの（取り込まれていないものは <see cref="ForceUnmerged"/> のときだけ）。</summary>
+    /// <summary>実際に消すもの（取り込まれていないものは <see cref="ForceUnmerged"/> のときだけ。PR で取り込まれたものは消す）。</summary>
     public IReadOnlyList<BranchCleanupRowViewModel> ToRemove
-        => Selected.Where(r => ForceUnmerged || r.IsMerged).ToList();
+        => Selected.Where(r => ForceUnmerged || r.IsMerged || r.IsLanded).ToList();
 
     /// <summary>調べ終わった候補に印を付ける（最初に一度だけ）。</summary>
     public void PreselectCandidates()

@@ -121,7 +121,19 @@ public sealed class GitBranchService
     }
 
     public Task<GitCommandResult> FetchAsync() =>
-        _mutations.ExecuteAsync("fetch", "--all", "--prune");
+        RetryOnLockContentionAsync(() => _mutations.ExecuteAsync("fetch", "--all", "--prune"));
+
+    /// <summary>人が押した取得・プルが、ほかのプロセスとの参照の取り合いで負けたら、少し待って 1 回だけやり直す
+    /// （GitButler 0.23.6 と同じ扱い）。取り合いは中身の問題ではないので、人に失敗を見せる前に通す。</summary>
+    internal static async Task<GitCommandResult> RetryOnLockContentionAsync(
+        Func<Task<GitCommandResult>> run, TimeSpan? wait = null)
+    {
+        var result = await run().ConfigureAwait(false);
+        if (!result.IsLockContention)
+            return result;
+        await Task.Delay(wait ?? TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+        return await run().ConfigureAwait(false);
+    }
 
     /// <summary>
     /// 裏での取得（§24.92）。人の操作と違い、資格情報の窓（Git Credential Manager）も SSH の合言葉の問いも出さない——
@@ -158,12 +170,13 @@ public sealed class GitBranchService
     public Task<GitCommandResult> PullAsync() => PullAsync(GitPullMode.Merge);
 
     /// <summary>取り込み方を指定してプルする。</summary>
-    public Task<GitCommandResult> PullAsync(GitPullMode mode) => mode switch
+    public Task<GitCommandResult> PullAsync(GitPullMode mode) => RetryOnLockContentionAsync(() => mode switch
     {
+        // 参照の取り合いで負けるのは取得の段で、取り込みの前に止まる——やり直しても二重に取り込まない。
         GitPullMode.Rebase => _mutations.ExecuteAsync("pull", "--rebase"),
         GitPullMode.FastForwardOnly => _mutations.ExecuteAsync("pull", "--ff-only"),
         _ => _mutations.ExecuteAsync("pull"),
-    };
+    });
 
     /// <summary>
     /// 指定したローカルブランチを上流へ同期する。現在ブランチは通常の pull を使い、

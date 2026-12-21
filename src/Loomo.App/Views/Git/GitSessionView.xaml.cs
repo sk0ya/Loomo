@@ -278,7 +278,7 @@ public partial class GitSessionView : UserControl
         var defaultLocal = GitBranchCleanup.LocalName(await vm.GetDefaultBranchAsync());
         if (BranchCleanupDialog.Prompt(Window.GetWindow(this), vm, defaultLocal) is not { } result)
             return;
-        var outcome = await vm.DeleteBranchesAsync(result.Branches, result.Force);
+        var outcome = await vm.DeleteBranchesAsync(result.Branches, result.Force, result.Landed);
         if (outcome.Failed.Count > 0)
             LoomoMessageBox.Show(Window.GetWindow(this),
                 $"{outcome.Deleted} 本を削除しました。消せなかったもの：{Environment.NewLine}{Environment.NewLine}"

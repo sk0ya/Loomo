@@ -33,6 +33,11 @@ public sealed class GitHubCli
         => GitHubJson.ParsePullRequests(Ok(await RunAsync(folder,
             "pr", "list", "--state", "open", "--limit", "50", "--json", GitHubJson.PullRequestListFields)));
 
+    /// <summary>最近マージされた PR（ブランチの片付けで「PR がマージ済み」を見分ける・§24.69）。</summary>
+    public async Task<IReadOnlyList<GitHubMergedPullRequest>> ListMergedPullRequestsAsync(string folder, int limit = 100)
+        => GitHubJson.ParseMergedPullRequests(Ok(await RunAsync(folder,
+            "pr", "list", "--state", "merged", "--limit", Num(limit), "--json", GitHubJson.MergedPullRequestListFields)));
+
     /// <summary>最近の GitHub Actions の実行（新しい順・コミット一覧の CI の印・§24.93）。</summary>
     public async Task<IReadOnlyList<CommitBuild>> ListRecentRunsAsync(string folder, int limit = 100)
         => GitHubJson.ParseRuns(Ok(await RunAsync(folder,

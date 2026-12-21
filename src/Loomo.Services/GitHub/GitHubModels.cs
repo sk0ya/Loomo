@@ -17,6 +17,10 @@ public sealed record GitHubPullRequest(
     public bool HasConflicts => Mergeable == "CONFLICTING";
 }
 
+/// <summary>マージ済みの PR（ブランチの片付け・§24.69）。<see cref="HeadOid"/> はマージされたときのブランチの先頭——
+/// 手元のブランチの先頭がこれと同じなら、ブランチの作業は全部 PR で取り込まれている（スカッシュ・リベースマージでも）。</summary>
+public sealed record GitHubMergedPullRequest(int Number, string HeadRef, string HeadOid, string BaseRef, DateTimeOffset? MergedAt);
+
 /// <summary>PR・Issue の会話の1件（コメント／レビュー）。<see cref="State"/> はレビューのときだけ
 /// （<c>APPROVED</c> / <c>CHANGES_REQUESTED</c> / <c>COMMENTED</c> …）。</summary>
 public sealed record GitHubComment(string Author, string Body, DateTimeOffset? CreatedAt, string? State = null);

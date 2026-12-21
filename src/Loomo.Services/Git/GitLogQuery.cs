@@ -69,6 +69,9 @@ public sealed record GitLogQuery
     /// パスは必ず末尾の <c>--</c> の後ろへ置き、<c>--literal-pathspecs</c> でグロブ解釈を止める
     /// （<c>a[1].txt</c> の履歴に <c>a1.txt</c> が混ざらないように。<see cref="GitCompareArgs"/> と同じ扱い）。
     /// </summary>
+    /// <summary>コミット一覧から外す参照（git maintenance の prefetch）。</summary>
+    public const string ExcludePrefetchRefs = "--exclude=refs/prefetch/*";
+
     public string[] ToArguments()
     {
         var args = new List<string>
@@ -84,10 +87,20 @@ public sealed record GitLogQuery
             // 短縮名だと「リモートの main」と「origin/main という名前のローカルブランチ」を
             // 見分けられず、色分けが推測になる（GitRefLabels）。
             "--decorate=full",
-            !string.IsNullOrWhiteSpace(BranchRef) ? BranchRef
-                : IsLineRange ? "HEAD" : "--all",
-            $"-n{Limit}",
         };
+        if (!string.IsNullOrWhiteSpace(BranchRef))
+            args.Add(BranchRef);
+        else if (IsLineRange)
+            args.Add("HEAD");
+        else
+        {
+            // git maintenance の prefetch（refs/prefetch/remotes/origin/main …）は、裏で取っただけの遠隔のコミット。
+            // origin/main がまだ動いていないのに、見慣れない札の付いたコミットがグラフの上に並ぶので外す
+            // （GitLens 19.8 の hidden refs と同じ扱い）。--exclude は直後の --all にだけ効くので、この順で渡す。
+            args.Add(ExcludePrefetchRefs);
+            args.Add("--all");
+        }
+        args.Add($"-n{Limit}");
         if (Skip > 0)
             args.Add($"--skip={Skip}");
         args.Add("--date=format:%Y-%m-%d %H:%M");

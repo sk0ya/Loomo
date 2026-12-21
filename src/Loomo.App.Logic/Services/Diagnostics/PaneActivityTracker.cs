@@ -231,7 +231,29 @@ internal sealed class PaneActivityTracker
         return null;
     }
 
-    public bool ForgetTerminal(Guid tabId) => _terminals.Remove(tabId);
+    public bool ForgetTerminal(Guid tabId)
+    {
+        _agentReplies.Remove(tabId);
+        return _terminals.Remove(tabId);
+    }
+
+    /// <summary>タブ → そのタブの Claude の最後の返事の書き出し（ターンの終わりに読む・次の頼みごとで消す）。</summary>
+    private readonly Dictionary<Guid, Loomo.Services.ClaudeCode.ClaudeReplyPreview> _agentReplies = new();
+
+    /// <summary>Claude の最後の返事の書き出しを覚える（null で消す）。変わったら true。</summary>
+    public bool SetAgentReply(Guid tabId, Loomo.Services.ClaudeCode.ClaudeReplyPreview? reply)
+    {
+        if (reply is null)
+            return _agentReplies.Remove(tabId);
+        if (_agentReplies.TryGetValue(tabId, out var old) && old == reply)
+            return false;
+        _agentReplies[tabId] = reply;
+        return true;
+    }
+
+    /// <summary>そのタブの Claude の最後の返事の書き出し。読んでいなければ null。</summary>
+    public Loomo.Services.ClaudeCode.ClaudeReplyPreview? AgentReplyOf(Guid tabId)
+        => _agentReplies.TryGetValue(tabId, out var reply) ? reply : null;
 
     /// <summary>コマンドが進捗を知らせてきた（OSC 9;4・§24.35）。表示が変わるなら true
     /// （同じ種類で % だけ動いたときも true——バッジの数字を書き換える）。</summary>

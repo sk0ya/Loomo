@@ -114,4 +114,24 @@ public class RunningEntriesTests
 
         Assert.False(stopped);
     }
+
+    [Fact]
+    public void Claude_whose_turn_ended_shows_the_start_of_its_last_reply()
+    {
+        var reply = new sk0ya.Loomo.Services.ClaudeCode.ClaudeReplyPreview("直しました。テストは全部通っています。", "直しました。テストは全部通っています。\n次はどうしますか？");
+        var ended = Guid.NewGuid();
+        var working = Guid.NewGuid();
+        var entries = RunningEntries.Build(
+            [new RunningTerminalSource(ended, "claude", TerminalTabStatus.Empty, ClaudeAgentState.TurnEnded, Reply: reply),
+             new RunningTerminalSource(working, "claude", TerminalTabStatus.Empty, ClaudeAgentState.Working, Reply: reply)],
+            []);
+
+        var turnEnded = entries.Single(e => e.Key == $"claude:{ended}");
+        Assert.EndsWith(" · 直しました。テストは全部通っています。", turnEnded.Detail);
+        Assert.StartsWith("最後の返事:", turnEnded.ToolTip);
+        Assert.Contains("次はどうしますか？", turnEnded.ToolTip);
+        // 作業中は前の返事を出さない（新しいターンの途中）
+        Assert.DoesNotContain("直しました", entries.Single(e => e.Key == $"claude:{working}").Detail);
+    }
 }
+

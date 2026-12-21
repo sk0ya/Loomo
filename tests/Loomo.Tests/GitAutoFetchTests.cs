@@ -10,6 +10,65 @@ public sealed class GitAutoFetchTests : IAsyncLifetime
     private static readonly DateTime Now = new(2026, 10, 26, 12, 0, 0, DateTimeKind.Utc);
     private static readonly TimeSpan Ten = TimeSpan.FromMinutes(10);
 
+    [Theory]
+    [InlineData("git pull", true)]
+    [InlineData("git fetch --all --prune", true)]
+    [InlineData("git -C ..\\other fetch origin", true)]
+    [InlineData("git -c credential.helper= push", true)]
+    [InlineData("& git.exe pull --rebase", true)]
+    [InlineData("\"C:\\Program Files\\Git\\cmd\\git.exe\" fetch", false)]   // 引用符の中の空白で割れる：拾えなくても譲らないだけ
+    [InlineData("git status", false)]
+    [InlineData("git log --all", false)]
+    [InlineData("gitk --all", false)]
+    [InlineData("dotnet test", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void 遠隔の参照を書くgitのコマンドを見分ける(string? command, bool expected)
+        => Assert.Equal(expected, TerminalTabSummary.IsRemoteGit(command));
+
+    [Theory]
+    [InlineData("error: cannot lock ref 'refs/remotes/origin/main': is at 1234 but expected 5678", true)]
+    [InlineData("fatal: Unable to create 'C:/repo/.git/index.lock': File exists.", true)]
+    [InlineData("error: some local refs could not be updated; try running", true)]
+    [InlineData("fatal: Authentication failed for 'https://example.invalid/'", false)]
+    [InlineData("", false)]
+    public void 参照の取り合いで負けた失敗を見分ける(string error, bool expected)
+        => Assert.Equal(expected, new GitCommandResult(1, "", error).IsLockContention);
+
+    [Fact]
+    public void 成功は取り合いに数えない()
+        => Assert.False(new GitCommandResult(0, "", "cannot lock ref").IsLockContention);
+
+    [Fact]
+    public async Task 取り合いで負けたら1回だけやり直す()
+    {
+        var calls = 0;
+        var result = await GitBranchService.RetryOnLockContentionAsync(() =>
+        {
+            calls++;
+            return Task.FromResult(calls == 1
+                ? new GitCommandResult(1, "", "error: cannot lock ref 'refs/remotes/origin/main'")
+                : new GitCommandResult(0, "", ""));
+        }, TimeSpan.Zero);
+
+        Assert.True(result.Success);
+        Assert.Equal(2, calls);
+    }
+
+    [Fact]
+    public async Task 取り合い以外の失敗はやり直さない()
+    {
+        var calls = 0;
+        var result = await GitBranchService.RetryOnLockContentionAsync(() =>
+        {
+            calls++;
+            return Task.FromResult(new GitCommandResult(128, "", "fatal: Authentication failed"));
+        }, TimeSpan.Zero);
+
+        Assert.False(result.Success);
+        Assert.Equal(1, calls);
+    }
+
     [Fact]
     public void 一度も取得していなければ取りに行く()
         => Assert.True(GitAutoFetchPolicy.ShouldFetch(Now, null, null, 0, Ten, justOpened: false));

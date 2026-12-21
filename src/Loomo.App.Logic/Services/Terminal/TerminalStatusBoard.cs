@@ -68,6 +68,11 @@ internal sealed class TerminalStatusBoard(TabsViewModel tabs, IWorkspaceService 
     public TerminalTabStatus StatusOf(Guid id)
         => _status.TryGetValue(id, out var status) ? status : TerminalTabStatus.Empty;
 
+    /// <summary>どれかのターミナルの前面で、遠隔の参照を書く git（fetch・pull・push）が走っているか。
+    /// 裏の取得（§24.92）が譲る合図。UI スレッドから呼ぶ。</summary>
+    public bool IsRemoteGitRunning()
+        => _status.Values.Any(status => status.IsRunning && TerminalTabSummary.IsRemoteGit(status.RunningCommand));
+
     private void Update(Guid id, TerminalTabStatus status)
     {
         if (_status.TryGetValue(id, out var old) && old == status)

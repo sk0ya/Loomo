@@ -151,7 +151,12 @@ public partial class App : Application
         // ここからは UI スレッドの未処理例外を落とさずに続ける（部屋が出来上がっている）。
         shell.ContentRendered += (_, _) => _roomReady = true;
         // 裏での取得（§24.92）は初フレームの後から。起動の重い時間に git を足さない。
-        shell.ContentRendered += (_, _) => _services.GetRequiredService<GitAutoFetchScheduler>().Start();
+        shell.ContentRendered += (_, _) =>
+        {
+            var autoFetch = _services.GetRequiredService<GitAutoFetchScheduler>();
+            autoFetch.TerminalGitRunning = shell.IsRemoteGitRunningInTerminal;   // ターミナルの git とぶつけない
+            autoFetch.Start();
+        };
         shell.Show();
         StartupProfiler.Mark("Show() 呼び出し完了");
         // MCP サーバーなど窓の無いプロセスが出したサインインのアカウント選択が Loomo の奥に隠れるのを、前面にいる間だけ引き上げる（§34.12.1）

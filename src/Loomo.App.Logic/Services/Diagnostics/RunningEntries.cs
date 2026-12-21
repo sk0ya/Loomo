@@ -23,10 +23,12 @@ public sealed record RunningEntry(
     string? ToolTip = null);
 
 /// <summary>ターミナルタブ 1 つの材料。<paramref name="Agent"/> は Claude Code が居るタブだけ。
-/// <paramref name="Programs"/> は Claude 以外のプログラムが OSC 7501 で申告している、いま動いているもの（§24.61）。</summary>
+/// <paramref name="Programs"/> は Claude 以外のプログラムが OSC 7501 で申告している、いま動いているもの（§24.61）。
+/// <paramref name="Reply"/> は Claude の最後の返事の書き出し（ターンが終わってから次の頼みごとまで）。</summary>
 internal sealed record RunningTerminalSource(
     Guid TabId, string TabTitle, TerminalTabStatus Status, ClaudeAgentState? Agent,
-    IReadOnlyList<Terminal.Tabs.ProgramStatusRecord>? Programs = null);
+    IReadOnlyList<Terminal.Tabs.ProgramStatusRecord>? Programs = null,
+    Loomo.Services.ClaudeCode.ClaudeReplyPreview? Reply = null);
 
 /// <summary>
 /// 部屋の中で動いているものを 1 列に並べる（純ロジック・テスト対象・§24.54）。
@@ -65,14 +67,18 @@ internal static class RunningEntries
             if (t.Agent is { } agent)
             {
                 var attention = agent is ClaudeAgentState.NeedsApproval or ClaudeAgentState.TurnEnded;
+                // 人の番（ターンの終わり・入力待ち）なら、最後の返事の書き出しを添える：終わったのか・聞いているのかが、開かずに分かる。
+                var reply = agent is ClaudeAgentState.TurnEnded or ClaudeAgentState.Waiting ? t.Reply : null;
+                var detail = TerminalTabSummary.Detail(t.Status, DateTime.UtcNow);
                 entries.Add(new RunningEntry(
                     $"claude:{t.TabId}", RunningEntryKind.Claude,
-                    $"Claude Code — {t.TabTitle}", ClaudeAgentTab.Label(agent),
+                    $"Claude Code — {t.TabTitle}",
+                    reply is null ? ClaudeAgentTab.Label(agent) : $"{ClaudeAgentTab.Label(agent)} · {reply.Line}",
                     t.Status.RunningSinceUtc,
                     attention ? RunningEntryTone.Attention : RunningEntryTone.Normal,
                     CanStop: agent == ClaudeAgentState.Working,
                     attention ? AttentionGroup : RunningGroup,
-                    TerminalTabSummary.Detail(t.Status, DateTime.UtcNow)));
+                    reply is null ? detail : $"最後の返事:{Environment.NewLine}{reply.Excerpt}{Environment.NewLine}{Environment.NewLine}{detail}"));
                 continue;
             }
             if (!t.Status.IsRunning)
