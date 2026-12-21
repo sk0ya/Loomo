@@ -56,6 +56,7 @@ public static class CommandCatalog
     private const string CatProblems = "問題";
     private const string CatFormat = "整形・コードスタイル";
     private const string CatRefactor = "リファクタリング";
+    private const string CatEditorView = "エディタの表示・入力の補助";
     private const string CatHistory = "ローカル履歴";
     private const string CatTerminal = "ターミナル";
     private const string CatClaude = "Claude Code";
@@ -73,7 +74,7 @@ public static class CommandCatalog
         new("エディタ", "📝", new[]
         {
             CatEdit, CatNavigate, CatCodeNavigate, CatProblems,
-            CatFormat, CatRefactor, CatHistory,
+            CatFormat, CatRefactor, CatEditorView, CatHistory,
         }),
         new("ターミナル", "🖥", new[] { CatTerminal, CatClaude, CatTask }),
         new("ブラウザ", "🌐", new[] { CatBrowser }),
@@ -95,6 +96,14 @@ public static class CommandCatalog
         LspEditorCommandGroup.Navigation => CatCodeNavigate,
         LspEditorCommandGroup.Formatting => CatFormat,
         _ => CatRefactor,
+    };
+
+    /// <summary>エディタの操作の分類を小分類へ写す。</summary>
+    private static string CategoryOf(EditorCommandGroup group) => group switch
+    {
+        EditorCommandGroup.Edit => CatEdit,
+        EditorCommandGroup.Format => CatFormat,
+        _ => CatEditorView,
     };
 
     public static IReadOnlyList<CommandDescriptor> All { get; } = new CommandDescriptor[]
@@ -297,6 +306,8 @@ public static class CommandCatalog
         $"tab.goto{n}", CatTab, n == 9 ? "最後のタブへ" : $"{n} 番目のタブへ", $"Ctrl+{n}")))
     .Concat(LspEditorCommandCatalog.All.Select(command =>
         new CommandDescriptor(command.Id, CategoryOf(command.Group), command.Title, command.DefaultBinding)))
+    .Concat(EditorCommandCatalog.All.Select(command =>
+        new CommandDescriptor(command.Id, CategoryOf(command.Group), command.Title, null)))
     .ToArray();
 
     private static readonly Dictionary<string, CommandDescriptor> ById =

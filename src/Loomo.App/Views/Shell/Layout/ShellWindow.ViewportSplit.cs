@@ -367,9 +367,9 @@ public partial class ShellWindow {
     }
     /// <summary>カーソル行の blame（§24.42）をその場で切り替えて保存する（パレット・キーから）。</summary>
     private void ToggleCaretLineBlame() {
-        _settings.Editor.ShowCaretLineBlame = !_settings.Editor.ShowCaretLineBlame;
-        _vm.Appearance.SaveOutsideOverlay();
-        ApplyEditorSettingsToOpenEditorTabs();
+        // 設定画面と同じ項目を裏返す（保存と全エディタへの反映は Saved から）。設定を直に書き換えると、設定画面の
+        // 値が古いまま残り、次にほかの項目を変えたときに切り替えが元へ戻されていた。
+        _vm.Settings.ShowCaretLineBlame = !_vm.Settings.ShowCaretLineBlame;
         ShowRefactorStatus(_settings.Editor.ShowCaretLineBlame
             ? "カーソル行の最終更新を行末に表示します（未保存の編集がある間とコミットしていない行には出ません）。"
             : "カーソル行の最終更新を隠しました。");

@@ -83,8 +83,8 @@ internal sealed partial class EncodingInspectionFeature
                 conversion => () => ApplyConversion(tab, conversion)));
     }
 
-    /// <summary>フッターから：保存するときの改行・文字コードの選択肢を、エディタのいまの値を基準に出す。</summary>
-    private void OpenEditorFileFormatPalette(bool lineEndings)
+    /// <summary>フッター・コマンドパレットから：保存するときの改行・文字コードの選択肢を、エディタのいまの値を基準に出す。</summary>
+    public void OpenEditorFileFormatPalette(bool lineEndings)
     {
         if (ActiveFileEditorTab() is not { } tab)
             return;

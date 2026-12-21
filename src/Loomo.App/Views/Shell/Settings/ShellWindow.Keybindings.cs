@@ -90,6 +90,8 @@ public partial class ShellWindow {
             ["sidebar.explorer"] = () => _vm.ShowExplorerCommand.Execute(null), ["sidebar.tabs"] = () => _vm.ShowTabsCommand.Execute(null), ["sidebar.git"] = () => _vm.ShowGitCommand.Execute(null), ["sidebar.running"] = () => _vm.ShowRunningCommand.Execute(null), ["sidebar.settings"] = () => _vm.ShowSettingsCommand.Execute(null), ["sidebar.appearance"] = () => _vm.ShowAppearanceCommand.Execute(null), ["explorer.revealActiveFile"] = RevealActiveFileInFolderTree, };
         foreach (var command in LspEditorCommandCatalog.All)
             actions[command.Id] = () => ExecuteLspEditorCommand(command.Id);
+        foreach (var command in EditorCommandCatalog.All)
+            actions[command.Id] = () => EditorCommands.Execute(command.Id);
         for (var n = 1; n <= 9; n++) {
             var number = n;
             actions[$"tab.goto{number}"] = () => GoToTabNumber(number);

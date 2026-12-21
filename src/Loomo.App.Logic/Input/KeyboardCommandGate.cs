@@ -29,6 +29,9 @@ internal static class KeyboardCommandGate
         // 既定の Tab／Shift+Tab はふつうのフォーカス移動として通る（パレットの中では OnPaneNavKey が TryExecuteScoped で拾う）。
         "palette.nextScope" or "palette.previousScope" => s.IsPaletteOpen,
         "editor.save" => s.IsEditorFocused,
+        // エディタの操作（並べ替え・インデント…）は、本文に触るものはエディタにフォーカスがあるときだけ。表示の切り替えはどこからでも。
+        _ when EditorCommandCatalog.Find(id) is { } editorCommand
+            => editorCommand.Needs == EditorCommandNeeds.None || s.IsEditorFocused,
         // Alt+K（エディタの場所を Claude へ）はエディタにフォーカスがあるときだけ。Loomo がエディタより先に取る。
         // エディタの外（ターミナルなど）では false を返し、キーは素通しになる。
         "claude.sendLocation" => s.IsEditorFocused,
