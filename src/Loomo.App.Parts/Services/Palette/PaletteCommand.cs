@@ -9,6 +9,12 @@ public sealed record PaletteCommand(string Category, string Title, Action Execut
     /// <summary>検索対象のテキスト（カテゴリも含めて引っかける）。</summary>
     public string SearchText => $"{Category} {Title}";
 
+    /// <summary>英語でも引けるようにする語（例: 「ドキュメントを整形」に format）。題名が日本語だけだと、
+    /// VS Code などの手癖で「format」「rename」と打っても1件も当たらなかった。既定は <see cref="Id"/> を
+    /// 語に割ったもの（<c>editor.csharp.format</c> → <c>editor format</c>）。絞り込みでは部分一致だけに使い、
+    /// 飛び石一致には使わない（英語の長い語へ飛び石で当たると、どの行にも引っかかって一覧が濁る）。</summary>
+    public string Keywords { get; init; } = PaletteKeywords.FromId(Id);
+
     /// <summary>一覧で <see cref="Title"/> 内の一致箇所を強調するための語（現在の素のクエリ）。
     /// 表示直前に ShellWindow がまとめて設定する。null／空なら強調なし。</summary>
     public string? TitleMatch { get; set; }
@@ -46,3 +52,31 @@ public sealed record PaletteCommand(string Category, string Title, Action Execut
 /// <paramref name="Line"/>／<paramref name="Column"/> は1始まり。0＝行を指定しない
 /// （ファイル名で選んだだけ＝先頭から見せる・開いたタブのキャレットは動かさない）。</summary>
 public sealed record PaletteTarget(string FullPath, int Line = 0, int Column = 0, string? Highlight = null);
+
+/// <summary>コマンドの ID を、パレットで引ける英語の語へ割る。</summary>
+public static class PaletteKeywords
+{
+    /// <summary><c>pane.layout.rotateClockwise</c> → <c>pane layout rotate clockwise</c>。
+    /// <c>csharp</c> は ID の名残（C# の IDE から生まれた言語共通の操作）なので語にしない。</summary>
+    public static string FromId(string? id)
+    {
+        if (string.IsNullOrEmpty(id))
+            return "";
+        var words = new List<string>();
+        foreach (var part in id.Split('.', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (part == "csharp")
+                continue;
+            var start = 0;
+            for (var i = 1; i <= part.Length; i++)
+            {
+                if (i == part.Length || (char.IsUpper(part[i]) && !char.IsUpper(part[i - 1])) || (char.IsDigit(part[i]) && !char.IsDigit(part[i - 1])))
+                {
+                    words.Add(part[start..i].ToLowerInvariant());
+                    start = i;
+                }
+            }
+        }
+        return string.Join(' ', words);
+    }
+}

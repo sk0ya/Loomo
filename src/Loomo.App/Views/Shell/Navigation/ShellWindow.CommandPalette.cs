@@ -250,9 +250,20 @@ public partial class ShellWindow {
             var target = workspace;
             list.Add(new("ワークスペース", $"切替: {target.Name}", () => _ = _vm.Workspaces.ActivateWorkspaceAsync(target)));
         }
+        // キーでしか引けなかった操作（ズーム・分割・配置の回転・次の問題・ブラウザの戻る…）をカタログから足す。
+        list.AddRange(PaletteCatalogCommands.Missing(CommandCatalog.All, list,
+            id => CommandActions.GetValueOrDefault(id), IsCatalogCommandAvailable, Sc).ToList());
         // 最近のコマンド（§24.20）はここに混ぜない。「$」の探し方（PaletteMode.Terminal）で別に引く。
         return list;
     }
+
+    /// <summary>カタログから足す操作を、いま出してよいか。対象が無くて押しても何も起きない行は出さない。</summary>
+    private bool IsCatalogCommandAvailable(string id) => id switch {
+        _ when id.StartsWith("browser.", StringComparison.Ordinal) => _activeBrowserTab is not null,
+        "tab.moveLeft" or "tab.moveRight" => FocusedTabPane() is not null,
+        "claude.sendLocation" => _activeEditorTab is { IsRealized: true } tab && tab.Control.FilePath is { Length: > 0 },
+        _ => true,
+    };
 
     private void AddSearchScopeCommand(List<PaletteCommand> list, string label, SearchScope scope)
     {

@@ -3,7 +3,20 @@
 namespace sk0ya.Loomo.App.Views;
 /// <summary>ShellWindow: キーボードショートカットの結線。<see cref="CommandCatalog"/> の各コマンド Id を 実体アクションへ結び、<see cref="KeyboardDispatcher"/> を組み立てる。ディスパッチャは <see cref="KeybindingService"/> から実効バインドを得るので、設定画面での再割り当てが即反映される。 新しいショートカットは、カタログに 1 行足してここへアクションを 1 行結ぶだけで有効になる。</summary>
 public partial class ShellWindow {
-    private KeyboardDispatcher BuildKeyboardDispatcher() {
+    private KeyboardDispatcher BuildKeyboardDispatcher()
+        => new(
+            _keybindings,
+            new CommandActionTable(CommandActions, BrowserRoom.BrowserScriptCommandAction, () => _settings.BrowserScripts.Select(c => c.Id)),
+            onEnterMode: mode => { if (mode == CommandCatalog.ResizeMode) SetResizeMode(true); },
+            onExitMode: mode => { if (mode == CommandCatalog.ResizeMode) SetResizeMode(false); },
+            canExecute: CanExecuteKeyboardCommand,
+            onPendingChanged: KeyChordHints.OnKeyChordPendingChanged);
+
+    private Dictionary<string, Action>? _commandActions;
+    /// <summary>カタログの ID → 実体。キーとコマンドパレット（<see cref="PaletteCatalogCommands"/>）が同じ表を引く。</summary>
+    private Dictionary<string, Action> CommandActions => _commandActions ??= BuildCommandActions();
+
+    private Dictionary<string, Action> BuildCommandActions() {
         var actions = new Dictionary<string, Action>(StringComparer.Ordinal) {
             ["palette.open"] = Palette.OpenOrCycle, ["palette.openFromPrefix"] = Palette.OpenOrCycle,
             ["palette.goToFile"] = () => OpenCommandPalette(PaletteMode.File),
@@ -81,13 +94,7 @@ public partial class ShellWindow {
             var number = n;
             actions[$"tab.goto{number}"] = () => GoToTabNumber(number);
         }
-        return new KeyboardDispatcher(
-            _keybindings,
-            new CommandActionTable(actions, BrowserRoom.BrowserScriptCommandAction, () => _settings.BrowserScripts.Select(c => c.Id)),
-            onEnterMode: mode => { if (mode == CommandCatalog.ResizeMode) SetResizeMode(true); },
-            onExitMode: mode => { if (mode == CommandCatalog.ResizeMode) SetResizeMode(false); },
-            canExecute: CanExecuteKeyboardCommand,
-            onPendingChanged: KeyChordHints.OnKeyChordPendingChanged);
+        return actions;
     }
 
     /// <summary>キーからコマンドを実行してよいか（<see cref="KeyboardCommandGate"/>）。押した瞬間の部屋の様子を渡す。</summary>
