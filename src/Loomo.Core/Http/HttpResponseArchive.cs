@@ -16,6 +16,10 @@ public static class HttpResponseArchive
 {
     public const int MaxBodyChars = 256 * 1024;
     public const int MaxEntries = 100;
+    /// <summary>リクエストごとに残す前の応答の数（「前の応答と比べる」・§24.30.3）。</summary>
+    public const int MaxHistory = 3;
+    /// <summary>前の応答の本文はこれで切る（比べるための写し。ファイルが膨らまないように最後の応答より短く）。</summary>
+    public const int MaxHistoryBodyChars = 64 * 1024;
     public const string Masked = "（保存時に伏せました）";
 
     private static readonly HashSet<string> SecretRequestHeaders = new(StringComparer.OrdinalIgnoreCase)
@@ -30,14 +34,39 @@ public static class HttpResponseArchive
     };
 
     /// <summary>1 つの .http ぶん（鍵 → 最後の応答）を書く。新しい順に <see cref="MaxEntries"/> 件まで。</summary>
-    public static string Serialize(string file, IEnumerable<KeyValuePair<string, HttpExchangeResult>> results)
+    public static string Serialize(string file, IEnumerable<KeyValuePair<string, HttpExchangeResult>> results,
+        Func<string, IReadOnlyList<HttpExchangeResult>>? history = null)
     {
         var entries = results
             .OrderByDescending(p => p.Value.StartedAt)
             .Take(MaxEntries)
-            .Select(p => ToEntry(p.Key, p.Value))
+            .Select(p => ToEntry(p.Key, p.Value, MaxBodyChars) with
+            {
+                History = history?.Invoke(p.Key) is { Count: > 0 } older
+                    ? older.Take(MaxHistory).Select(r => ToEntry(p.Key, r, MaxHistoryBodyChars)).ToList()
+                    : null,
+            })
             .ToList();
         return JsonSerializer.Serialize(new ArchiveFile(1, file, entries), Options);
+    }
+
+    /// <summary>最後の応答と、その前の応答（新しい順）。前の応答を持たない古い形のファイルも読める（前は空）。</summary>
+    public static IReadOnlyList<(string Key, HttpExchangeResult Last, IReadOnlyList<HttpExchangeResult> Older)> DeserializeWithHistory(string json)
+    {
+        try
+        {
+            var archive = JsonSerializer.Deserialize<ArchiveFile>(json, Options);
+            if (archive is not { Version: 1, Entries: { } entries })
+                return [];
+            return entries.Where(e => e.Key is not null)
+                .Select(e => (e.Key, FromEntry(e),
+                    (IReadOnlyList<HttpExchangeResult>)(e.History?.Take(MaxHistory).Select(FromEntry).ToList() ?? [])))
+                .ToList();
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
     }
 
     /// <summary>読めないもの（壊れた・版が違う）は空として扱う。保存は best-effort で、読めなくても送れなくはしない。</summary>
@@ -56,13 +85,13 @@ public static class HttpResponseArchive
         }
     }
 
-    private static Entry ToEntry(string key, HttpExchangeResult r)
+    private static Entry ToEntry(string key, HttpExchangeResult r, int maxBodyChars)
     {
         var body = r.IsBinary ? "" : r.BodyText;
-        var truncated = r.IsTruncated || body.Length > MaxBodyChars;
-        if (body.Length > MaxBodyChars)
-            body = body[..MaxBodyChars];
-        var display = r.IsBinary ? r.DisplayBody : (r.DisplayBody.Length > MaxBodyChars ? r.DisplayBody[..MaxBodyChars] : r.DisplayBody);
+        var truncated = r.IsTruncated || body.Length > maxBodyChars;
+        if (body.Length > maxBodyChars)
+            body = body[..maxBodyChars];
+        var display = r.IsBinary ? r.DisplayBody : (r.DisplayBody.Length > maxBodyChars ? r.DisplayBody[..maxBodyChars] : r.DisplayBody);
         return new Entry(
             key,
             r.Request.Method, r.Request.Url, Mask(r.Request.Headers, SecretRequestHeaders), r.Request.Body,
@@ -92,5 +121,9 @@ public static class HttpResponseArchive
         List<string>? Unresolved, string? RequestError,
         DateTimeOffset StartedAt, double ElapsedMs, int? StatusCode, string? ReasonPhrase, string? HttpVersion,
         List<string[]>? Headers, string? ContentType, long BodyBytes, string? Body, string? DisplayBody,
-        bool IsBinary, bool IsTruncated, string? Error);
+        bool IsBinary, bool IsTruncated, string? Error)
+    {
+        /// <summary>前の応答（新しい順・<see cref="MaxHistory"/> 件まで）。前の版のファイルには無い。</summary>
+        public List<Entry>? History { get; init; }
+    }
 }

@@ -139,6 +139,10 @@
                     <ToggleButton Style="{DynamicResource SegmentToggle}" Content="ヘッダー"
                                   IsChecked="{Binding ShowHeaders, Mode=TwoWay}" Margin="0,0,4,0"
                                   ToolTip="本文とヘッダーを切り替える" />
+                    <Button Style="{DynamicResource PaneHeaderGhostButton}" Content="前と比べる"
+                            Command="{Binding CompareWithPreviousCommand}" Margin="0,0,2,0"
+                            Visibility="{Binding HasPrevious, Converter={StaticResource BoolVis}}"
+                            ToolTip="このリクエストの前の応答と、最後の応答を Diff ペインで並べる（左＝前・右＝最後）" />
                     <Button Style="{DynamicResource PaneHeaderGhostButton}" Content="エディタで開く"
                             Command="{Binding OpenInEditorCommand}" Margin="0,0,2,0"
                             ToolTip="本文を新しいエディタタブで開く（全文・整形済み）" />

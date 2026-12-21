@@ -10,7 +10,8 @@ namespace sk0ya.Loomo.App.Services;
 /// </summary>
 /// <param name="support">.http の EditorSupport（登録されていなければ null。そのときは何もしない）。</param>
 internal sealed class HttpRequestsFeature(
-    HttpEditorSupport? support, IRoomEditors editors, IRoomBrowser browser, IRoomPanes panes, IRoomEditorSupport editorSupport)
+    HttpEditorSupport? support, IRoomEditors editors, IRoomBrowser browser, IRoomPanes panes, IRoomEditorSupport editorSupport,
+    IRoomDiff diff)
 {
     public void Start()
     {
@@ -19,6 +20,8 @@ internal sealed class HttpRequestsFeature(
         support.OpenInEditorRequested += (_, material) => editors.OpenUntitled(material.Text);
         support.OpenUrlRequested += (_, url) => _ = browser.OpenInNewTabAsync(url);
         support.AppendRequestRequested += (_, request) => AppendRequest(request);
+        // 前の応答と比べる（§24.30.3）：コマンドの出力を前回と比べる（§24.21）のと同じ、Diff ペインのアドホック比較。
+        support.CompareRequested += (_, comparison) => diff.Show(new DiffOpenTarget.Comparison(comparison.Value));
     }
 
     /// <summary>応答の中の URL を、その .http の選んだリクエストの後ろへ <c>GET</c> として書き足し、そこへ移る（§24.30.1）。

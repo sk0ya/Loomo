@@ -125,6 +125,7 @@ public sealed partial class HttpRequestPanelViewModel : ObservableObject
         OnPropertyChanged(nameof(ResultText));
         OnPropertyChanged(nameof(ResultWarning));
         OnPropertyChanged(nameof(ResultRequestLine));
+        OnPropertyChanged(nameof(HasPrevious));
     }
 
     public bool HasSelection => Selected is not null;
@@ -227,6 +228,32 @@ public sealed partial class HttpRequestPanelViewModel : ObservableObject
         if (FilePath is { } path && Selected is { } row)
             _owner.RequestAppend(new HttpAppendRequest(path, row.Key, row.Block, url));
     }
+
+    /// <summary>選んだリクエストに、最後の応答の 1 つ前の応答があるか（「前の応答と比べる」を出すか・§24.30.3）。</summary>
+    public bool HasPrevious => FilePath is { } path && Selected is { } row && _owner.PreviousResult(path, row.Key) is not null;
+
+    /// <summary>最後の応答を、その前の応答と Diff ペインで並べる（左＝前、右＝最後）。本文は整形して、先頭に状態の行を置く。</summary>
+    [RelayCommand]
+    private void CompareWithPrevious()
+    {
+        if (FilePath is not { } path || Selected is not { } row || Result is not { } latest
+            || _owner.PreviousResult(path, row.Key) is not { } previous)
+            return;
+        _owner.RequestCompare(new HttpResponseComparison(Comparison(previous, latest)));
+    }
+
+    /// <summary>比べる左右（純粋）。題は「前 14:03 200 OK」「最後 14:10 500 Internal Server Error」。</summary>
+    public static DiffComparison Comparison(HttpExchangeResult previous, HttpExchangeResult latest)
+        => new(SideTitle("前", previous), CompareText(previous), SideTitle("最後", latest), CompareText(latest))
+        {
+            Label = $"{latest.Request.Method} {latest.Request.Url}",
+        };
+
+    private static string SideTitle(string label, HttpExchangeResult result)
+        => $"{label} {result.StartedAt.ToLocalTime():M/d HH:mm:ss} {result.StatusLine}";
+
+    private static string CompareText(HttpExchangeResult result)
+        => $"{result.StatusLine}\n\n{Formatted(result)}";
 
     [RelayCommand]
     private void CopyBody()

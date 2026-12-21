@@ -112,4 +112,72 @@ public sealed class HttpResponseArchiveTests : IDisposable
 
         Assert.Same(sent, support.LastResult(file, "@login"));
     }
+
+    // ── 前の応答と比べる（§24.30.3） ──
+
+    [Fact]
+    public void Older_responses_round_trip_newest_first_capped_and_with_shorter_bodies()
+    {
+        var at = new DateTimeOffset(2026, 12, 22, 10, 0, 0, TimeSpan.FromHours(9));
+        var older = Enumerable.Range(1, 5)
+            .Select(i => Result(i == 1 ? new string('b', HttpResponseArchive.MaxHistoryBodyChars + 5) : $"older {i}", at.AddMinutes(-i)))
+            .ToList();
+        var json = HttpResponseArchive.Serialize("f", [KeyValuePair.Create("@login", Result("latest", at))], _ => older);
+
+        var (key, last, back) = Assert.Single(HttpResponseArchive.DeserializeWithHistory(json));
+        Assert.Equal("@login", key);
+        Assert.Equal("latest", last.BodyText);
+        Assert.Equal(HttpResponseArchive.MaxHistory, back.Count);
+        Assert.Equal(HttpResponseArchive.MaxHistoryBodyChars, back[0].BodyText.Length);
+        Assert.True(back[0].IsTruncated);
+        Assert.Equal("older 2", back[1].BodyText);
+        Assert.DoesNotContain("Bearer secret", json);   // 前の応答の写しも伏せる
+    }
+
+    [Fact]
+    public void Files_written_before_history_existed_still_load_with_no_older_responses()
+    {
+        var json = HttpResponseArchive.Serialize("f", [KeyValuePair.Create("k", Result("x", DateTimeOffset.Now))]);
+        var (_, last, older) = Assert.Single(HttpResponseArchive.DeserializeWithHistory(json));
+        Assert.Equal("x", last.BodyText);
+        Assert.Empty(older);
+    }
+
+    [Fact]
+    public async Task Sending_again_keeps_the_previous_response_across_sessions()
+    {
+        var file = Path.Combine(_folder, "api.http");
+        var document = HttpRequestFile.Parse("# @name login\nGET {{host}}/login\n");
+        using (var first = new HttpEditorSupport(_folder, NoView))
+        {
+            var one = await first.SendAsync(file, document, document.Requests[0]);
+            Assert.Null(first.PreviousResult(file, "@login"));
+            await first.SendAsync(file, document, document.Requests[0]);
+            Assert.Same(one, first.PreviousResult(file, "@login"));
+            first.FlushArchive();
+        }
+
+        using var second = new HttpEditorSupport(_folder, NoView);
+        await second.EnsureLoadedAsync(file);
+        Assert.NotNull(second.PreviousResult(file, "@login"));
+    }
+
+    [Fact]
+    public void The_comparison_puts_the_previous_response_left_with_its_status_and_time()
+    {
+        var at = new DateTimeOffset(2026, 12, 22, 10, 0, 0, TimeSpan.Zero);
+        var previous = Result("{\"a\":1}", at);
+        var latest = Result("{\"a\":2}", at.AddMinutes(7)) with { StatusCode = 500, ReasonPhrase = "Internal Server Error" };
+
+        var comparison = sk0ya.Loomo.App.ViewModels.HttpRequestPanelViewModel.Comparison(previous, latest);
+
+        Assert.StartsWith("前 ", comparison.LeftTitle);
+        Assert.Contains("200", comparison.LeftTitle);
+        Assert.StartsWith("最後 ", comparison.RightTitle);
+        Assert.Contains("500", comparison.RightTitle);
+        Assert.Contains("\"a\": 1", comparison.LeftText);   // 整形した本文
+        Assert.Contains("\"a\": 2", comparison.RightText);
+        Assert.Equal("POST https://api.test/login", comparison.Label);
+    }
 }
+

@@ -29,6 +29,8 @@ public sealed class HttpEditorSupport : IEditorSupportVisualProvider, IDisposabl
 
     private readonly HttpRequestRunner _runner = new();
     private readonly Dictionary<(string File, string Key), HttpExchangeResult> _results = new();
+    /// <summary>前の応答（新しい順・<see cref="HttpResponseArchive.MaxHistory"/> 件まで）。「前の応答と比べる」（§24.30.3）。</summary>
+    private readonly Dictionary<(string File, string Key), List<HttpExchangeResult>> _history = new();
     private readonly Dictionary<(string File, string Key), CancellationTokenSource> _running = new();
     private readonly string? _archiveFolder;
     private readonly DeferredWriteQueue? _writer;
@@ -84,6 +86,29 @@ public sealed class HttpEditorSupport : IEditorSupportVisualProvider, IDisposabl
 
     public bool IsRunning(string filePath, string key) => _running.ContainsKey((Normalize(filePath), key));
 
+    /// <summary>最後の応答の 1 つ前の応答（無ければ null）。</summary>
+    public HttpExchangeResult? PreviousResult(string filePath, string key)
+        => _history.TryGetValue((Normalize(filePath), key), out var older) && older.Count > 0 ? older[0] : null;
+
+    /// <summary>最後の応答を前の応答と比べたい（Diff ペインへ・§24.30.3）。</summary>
+    public event EventHandler<HttpResponseComparison>? CompareRequested;
+
+    internal void RequestCompare(HttpResponseComparison comparison) => CompareRequested?.Invoke(this, comparison);
+
+    /// <summary>新しい応答を最後の応答にし、それまでの最後の応答を前の応答の頭へ回す。</summary>
+    private void Record(string file, string key, HttpExchangeResult result)
+    {
+        if (_results.TryGetValue((file, key), out var previous))
+        {
+            if (!_history.TryGetValue((file, key), out var older))
+                _history[(file, key)] = older = new List<HttpExchangeResult>();
+            older.Insert(0, previous);
+            if (older.Count > HttpResponseArchive.MaxHistory)
+                older.RemoveRange(HttpResponseArchive.MaxHistory, older.Count - HttpResponseArchive.MaxHistory);
+        }
+        _results[(file, key)] = result;
+    }
+
     /// <summary>送る。同じリクエストが走っていれば取り消して送り直す。</summary>
     public async Task<HttpExchangeResult?> SendAsync(string filePath, HttpRequestDocument document, HttpRequestBlock block)
     {
@@ -111,7 +136,7 @@ public sealed class HttpEditorSupport : IEditorSupportVisualProvider, IDisposabl
             // 取り消されて別の送信に置き換わったなら、古い結果で新しい方を上書きしない
             if (_running.TryGetValue((file, key), out var current) && ReferenceEquals(current, cts))
             {
-                _results[(file, key)] = result;
+                Record(file, key, result);
                 Archive(file);
             }
             return result;
@@ -172,13 +197,16 @@ public sealed class HttpEditorSupport : IEditorSupportVisualProvider, IDisposabl
         var path = ArchivePath(file);
         var restored = await Task.Run(() =>
         {
-            try { return File.Exists(path) ? HttpResponseArchive.Deserialize(File.ReadAllText(path)) : []; }
+            try { return File.Exists(path) ? HttpResponseArchive.DeserializeWithHistory(File.ReadAllText(path)) : []; }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return []; }
         });
-        foreach (var (key, result) in restored)
+        foreach (var (key, result, older) in restored)
         {
-            if (_results.TryAdd((file, key), result))
-                Raise(file, key);
+            if (!_results.TryAdd((file, key), result))
+                continue;   // いまの起動で既に送った：その前の応答はいまの起動のものが正しい
+            if (older.Count > 0)
+                _history[(file, key)] = older.ToList();
+            Raise(file, key);
         }
     }
 
@@ -188,7 +216,8 @@ public sealed class HttpEditorSupport : IEditorSupportVisualProvider, IDisposabl
         if (_writer is null || _archiveFolder is null)
             return;
         var json = HttpResponseArchive.Serialize(file,
-            _results.Where(p => p.Key.File == file).Select(p => KeyValuePair.Create(p.Key.Key, p.Value)));
+            _results.Where(p => p.Key.File == file).Select(p => KeyValuePair.Create(p.Key.Key, p.Value)),
+            key => _history.TryGetValue((file, key), out var older) ? older.ToList() : []);
         _writer.Enqueue(new FileWritePlan().EnsureDirectory(_archiveFolder).WriteAllText(ArchivePath(file), json));
     }
 
@@ -240,6 +269,9 @@ public sealed class HttpEditorSupport : IEditorSupportVisualProvider, IDisposabl
         _writer?.Dispose();
     }
 }
+
+/// <summary>.http の応答を前の応答と比べる依頼（Diff ペインへ・§24.30.3）。</summary>
+public sealed record HttpResponseComparison(DiffComparison Value);
 
 /// <summary>どのファイルのどのリクエストの状態が変わったか（<see cref="HttpEditorSupport.Normalize"/> 済みのパス）。</summary>
 public sealed record HttpRequestStateChanged(string File, string Key);
