@@ -557,6 +557,39 @@ public sealed class GitService
         return (defaultBranch, await _worktrees.GetMergedBranchesAsync(branches, defaultBranch, cancellationToken).ConfigureAwait(false));
     }
 
+    /// <summary>
+    /// 未コミットの変更（<paramref name="paths"/>。ステージ済みも作業ツリーも）が直している HEAD の行を、どのコミットが書いたか（§24.123）。
+    /// コミット（完全なハッシュ）→ 行数。読めなければ空。
+    /// </summary>
+    public async Task<IReadOnlyDictionary<string, int>> GetLineOriginsAsync(
+        IReadOnlyList<string> paths, System.Threading.CancellationToken cancellationToken = default)
+    {
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        if (paths.Count == 0)
+            return counts;
+        var args = new List<string>
+        {
+            "--no-optional-locks", GitCompareArgs.LiteralPathspecs, "-c", "core.quotePath=false",
+            "diff", "HEAD", "-U0", "--no-color", "--no-ext-diff", "--no-renames", "--",
+        };
+        args.AddRange(paths);
+        var diff = await _runner.RunAsync(cancellationToken, args.ToArray()).ConfigureAwait(false);
+        if (!diff.Success)
+            return counts;
+        foreach (var file in GitLineOrigins.Limit(GitLineOrigins.ParseZeroContextDiff(diff.Output)).GroupBy(r => r.Path))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var blameArgs = new List<string> { "--no-optional-locks", GitCompareArgs.LiteralPathspecs, "blame", "--porcelain" };
+            foreach (var range in file)
+                blameArgs.Add($"-L{range.Start},+{range.Count}");
+            blameArgs.AddRange(new[] { "HEAD", "--", file.Key });
+            var blame = await _runner.RunAsync(cancellationToken, blameArgs.ToArray()).ConfigureAwait(false);
+            if (blame.Success)
+                GitLineOrigins.CountBlame(blame.Output, counts);
+        }
+        return counts;
+    }
+
     /// <summary>ローカルブランチの名前 → 先頭のコミット（完全なハッシュ）。読めなければ空。</summary>
     public async Task<IReadOnlyDictionary<string, string>> GetLocalBranchTipsAsync()
     {

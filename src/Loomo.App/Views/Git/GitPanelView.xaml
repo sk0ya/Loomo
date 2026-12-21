@@ -672,8 +672,28 @@
                               DisplayMemberPath="DisplayText"
                               IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
                               MaxDropDownHeight="360"
-                              ToolTip="ステージ済み変更を追加するコミットを選択します。" />
+                              ToolTip="ステージ済み変更を追加するコミットを選択します。◆ は、いまの変更が直している行を書いたコミットです。" />
                 </Grid>
+                <!-- いまの変更が直している行を書いたコミット（§24.123）。HEAD 以外のときだけ出る。 -->
+                <DockPanel Margin="0,0,0,6" LastChildFill="True">
+                    <DockPanel.Style>
+                        <Style TargetType="DockPanel">
+                            <Setter Property="Visibility" Value="{Binding Amend, Converter={StaticResource BoolToVis}}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding AmendOriginHint}" Value="">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </DockPanel.Style>
+                    <Button DockPanel.Dock="Right" Content="それにする" Style="{StaticResource SecondaryButton}"
+                            Margin="8,0,0,0" VerticalAlignment="Top"
+                            ToolTip="このコミットを amend の対象にします（過去のコミットなら、fixup で取り込みます）。"
+                            Command="{Binding ChooseAmendOriginCommand}" />
+                    <TextBlock Text="{Binding AmendOriginHint}" TextWrapping="Wrap"
+                               FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource FgDim}"
+                               VerticalAlignment="Center" />
+                </DockPanel>
                 <Button Content="✓ コミット" Style="{StaticResource FlatButton}"
                         HorizontalAlignment="Stretch"
                         ToolTip="チェックしたファイルだけをコミットします。"

@@ -192,10 +192,14 @@ public enum GitPanelSection
     Stash,
 }
 
-/// <summary>サイドバーの amend 対象として選べるコミット。</summary>
-public sealed record GitAmendCommitOption(string Hash, string ShortHash, string Subject, string Date)
+/// <summary>サイドバーの amend 対象として選べるコミット。<see cref="TouchedLines"/> は、いまの変更が直している行のうち
+/// このコミットが書いた行の数（§24.123。0 なら印を付けない）。</summary>
+public sealed record GitAmendCommitOption(string Hash, string ShortHash, string Subject, string Date, int TouchedLines = 0)
 {
-    public string DisplayText => $"{ShortHash}  {Subject}  ({Date})";
+    // 印は頭に置く：欄の幅（サイドバー）では末尾が切れて見えない。意味は欄のツールチップと下の一言で言う。
+    public string DisplayText => TouchedLines > 0
+        ? $"◆ {ShortHash}  {Subject}  ({Date})"
+        : $"{ShortHash}  {Subject}  ({Date})";
 }
 
 /// <summary>
@@ -304,6 +308,12 @@ public sealed partial class GitPanelViewModel : ObservableObject
     /// 下ろしたときにこれを戻す（以前は空にしていた＝書きかけが消えた）。</summary>
     private string _messageBeforeAmend = "";
     [ObservableProperty] private bool _amend;
+
+    /// <summary>amend の対象の下に出す一言：いまの変更が直している行を書いたコミット（§24.123）。無ければ空。</summary>
+    [ObservableProperty] private string _amendOriginHint = "";
+
+    /// <summary><see cref="AmendOriginHint"/> のコミット（「それにする」で選ぶもの）。</summary>
+    [ObservableProperty] private GitAmendCommitOption? _amendOrigin;
     private Task? _amendCommitsLoadTask;
     private bool _amendCommitsLoaded;
     private int _amendCommitsGeneration;
@@ -468,6 +478,8 @@ public sealed partial class GitPanelViewModel : ObservableObject
             _amendCommitsGeneration++;
             SelectedAmendCommit = null;
             AmendCommits.Clear();
+            AmendOrigin = null;
+            AmendOriginHint = "";
             CommitMessage = _messageBeforeAmend;
             _messageBeforeAmend = "";
             return;
@@ -475,6 +487,32 @@ public sealed partial class GitPanelViewModel : ObservableObject
         _messageBeforeAmend = CommitMessage;
         _amendCommitsLoaded = false;
         RequestAmendCommitsLoad();
+    }
+
+    /// <summary>直している行をいちばん多く書いたコミットを「それにする」の先にする。一覧（HEAD から 300 件の第一の親）に無いものは数えない。
+    /// HEAD なら出さない——既定で選ばれているので、言うことが無い。</summary>
+    private void UpdateAmendOrigin(IReadOnlyList<GitAmendCommitOption> options)
+    {
+        var top = options.Where(o => o.TouchedLines > 0).OrderByDescending(o => o.TouchedLines).FirstOrDefault();
+        var others = options.Count(o => o.TouchedLines > 0) - 1;
+        if (top is null || ReferenceEquals(top, options.FirstOrDefault()) && others == 0)
+        {
+            AmendOrigin = null;
+            AmendOriginHint = "";
+            return;
+        }
+        AmendOrigin = top;
+        AmendOriginHint = $"この変更が直している行は {top.ShortHash}「{top.Subject}」が書いた（{top.TouchedLines} 行）"
+            + (others > 0 ? $"・ほか {others} 件のコミットにも触れています" : "");
+    }
+
+    /// <summary>「それにする」：直している行を書いたコミットを amend の対象にする（§24.123）。</summary>
+    [RelayCommand]
+    private void ChooseAmendOrigin()
+    {
+        if (AmendOrigin is { } origin
+            && AmendCommits.FirstOrDefault(c => string.Equals(c.Hash, origin.Hash, StringComparison.OrdinalIgnoreCase)) is { } option)
+            SelectedAmendCommit = option;
     }
 
     partial void OnSelectedAmendCommitChanged(GitAmendCommitOption? value)
@@ -534,12 +572,27 @@ public sealed partial class GitPanelViewModel : ObservableObject
         }
         if (!Amend || generation != _amendCommitsGeneration) return;
 
+        // いまの変更が直している行を、どのコミットが書いたか（§24.123）。読めなければ印を付けないだけ。
+        IReadOnlyDictionary<string, int> origins;
+        try
+        {
+            var touched = Changes.Where(i => i.IsChecked).Concat(Staged)
+                .Select(i => i.Entry.Path).Distinct(StringComparer.Ordinal).ToList();
+            origins = await _git.GetLineOriginsAsync(touched);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or IOException)
+        {
+            origins = new Dictionary<string, int>();
+        }
+        if (!Amend || generation != _amendCommitsGeneration) return;
+
         var options = rows.Where(row => row.IsCommit && row.Hash is not null)
             .Select(row => new GitAmendCommitOption(
                 row.Hash!, row.ShortHash ?? row.Hash![..Math.Min(8, row.Hash!.Length)],
                 string.IsNullOrWhiteSpace(row.Subject) ? "（メッセージなし）" : row.Subject,
-                row.Date ?? ""))
+                row.Date ?? "", origins.GetValueOrDefault(row.Hash!)))
             .ToList();
+        UpdateAmendOrigin(options);
         _amendCommitsLoaded = true;
         // 履歴が動いていない更新（作業ツリーを触っただけ）で一覧を作り直すと、開いている
         // ドロップダウンや選択が毎回リセットされる。中身が同じなら何もしない。
