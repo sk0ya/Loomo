@@ -138,6 +138,52 @@ public sealed class ClaudeCodeHooksTests
     }
 
     [Fact]
+    public void パイプを作れなかったときの待ちは5秒から倍々で最長1分()
+    {
+        Assert.Equal(TimeSpan.FromSeconds(5), ClaudeHookBridge.RetryDelay(1));
+        Assert.Equal(TimeSpan.FromSeconds(10), ClaudeHookBridge.RetryDelay(2));
+        Assert.Equal(TimeSpan.FromSeconds(40), ClaudeHookBridge.RetryDelay(4));
+        Assert.Equal(TimeSpan.FromSeconds(60), ClaudeHookBridge.RetryDelay(5));
+        Assert.Equal(TimeSpan.FromSeconds(60), ClaudeHookBridge.RetryDelay(1000));
+        Assert.Equal(LoomoEditBridge.RetryDelay(3), ClaudeHookBridge.RetryDelay(3));
+    }
+
+    /// <summary>同じ名前のパイプを、こちらが増やせない権限で別のプロセス（管理者の Loomo 等）が持っていると
+    /// 作成が UnauthorizedAccessException になる。以前はそこで待ち受けのループが終わり、相手が居なくなっても
+    /// フックが届かないままだった。</summary>
+    [Fact]
+    [Trait("Category", "Slow")]
+    public async Task フックの受け口は_パイプを作れなくても相手が去れば受け取れる()
+    {
+        var pipe = $"loomo-hook-test-{Guid.NewGuid():N}";
+        var security = new System.IO.Pipes.PipeSecurity();
+        security.AddAccessRule(new System.IO.Pipes.PipeAccessRule(
+            System.Security.Principal.WindowsIdentity.GetCurrent().User!,
+            System.IO.Pipes.PipeAccessRights.Read, System.Security.AccessControl.AccessControlType.Allow));
+        var blocker = System.IO.Pipes.NamedPipeServerStreamAcl.Create(pipe, System.IO.Pipes.PipeDirection.In,
+            System.IO.Pipes.NamedPipeServerStream.MaxAllowedServerInstances, System.IO.Pipes.PipeTransmissionMode.Byte,
+            System.IO.Pipes.PipeOptions.Asynchronous, 0, 0, security);
+        Assert.Throws<UnauthorizedAccessException>(() => new System.IO.Pipes.NamedPipeServerStream(pipe,
+            System.IO.Pipes.PipeDirection.In, System.IO.Pipes.NamedPipeServerStream.MaxAllowedServerInstances,
+            System.IO.Pipes.PipeTransmissionMode.Byte, System.IO.Pipes.PipeOptions.Asynchronous).Dispose());
+
+        var received = new TaskCompletionSource<Guid>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var bridge = new ClaudeHookBridge(pipe);
+        bridge.HookReceived += (tab, _) => received.TrySetResult(tab);
+        bridge.Start();
+        await Task.Delay(500);   // 1 回目の作成が拒否されるのを待つ
+        blocker.Dispose();
+
+        var tab = Guid.NewGuid();
+        await using var client = new System.IO.Pipes.NamedPipeClientStream(".", pipe, System.IO.Pipes.PipeDirection.Out,
+            System.IO.Pipes.PipeOptions.Asynchronous);
+        await client.ConnectAsync(15000);
+        var writer = new StreamWriter(client) { AutoFlush = true };
+        await writer.WriteLineAsync($$$"""{"tab":"{{{tab}}}","event":{"hook_event_name":"Stop"}}""");
+        Assert.Equal(tab, await received.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+    }
+
+    [Fact]
     public async Task EDITORの受け口はタブを閉じるまで返らない()
     {
         var pipe = $"loomo-edit-test-{Guid.NewGuid():N}";

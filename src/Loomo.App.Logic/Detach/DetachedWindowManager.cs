@@ -112,7 +112,8 @@ internal sealed class DetachedWindowManager
     {
         if (activate)
         {
-            window.Window.Activate();
+            try { window.Window.Activate(); }
+            catch (InvalidOperationException) { /* 閉じかけの窓。前へ出すのは諦める。 */ }
             return;
         }
         if (!window.Window.IsActive)
@@ -145,9 +146,11 @@ internal sealed class DetachedWindowManager
         NotifyChanged();
     }
 
-    /// <summary>直近に前へ出た窓（一度も Activated が来ていなければ最後に作った窓）。</summary>
+    /// <summary>直近に前へ出た窓（一度も Activated が来ていなければ最後に作った窓）。まだ出ていない（Show 前・
+    /// 閉じた後の）窓は選ばない——前へ出せない（2026-12-07 に BringForward が例外を出した）。</summary>
     private IDetachedPaneWindow? RecentWindow()
-        => _activationOrder.FirstOrDefault(w => _windows.Contains(w)) ?? _windows.LastOrDefault();
+        => _activationOrder.FirstOrDefault(w => _windows.Contains(w) && w.Window.IsVisible)
+           ?? _windows.LastOrDefault(w => w.Window.IsVisible);
 
     private void NoteActivated(IDetachedPaneWindow window)
     {

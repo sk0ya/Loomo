@@ -39,6 +39,7 @@ public sealed class ClaudeHookBridge : IDisposable
 
     private async Task ListenLoopAsync(CancellationToken cancellationToken)
     {
+        var failures = 0;
         while (!cancellationToken.IsCancellationRequested)
         {
             NamedPipeServerStream server;
@@ -48,11 +49,16 @@ public sealed class ClaudeHookBridge : IDisposable
                 server = new NamedPipeServerStream(PipeName, PipeDirection.In,
                     NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
             }
-            catch (IOException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken).ConfigureAwait(false);
+                // UnauthorizedAccessException：同じ名前のパイプを、権限の違うプロセス（管理者として起動した Loomo や
+                // その残り）が持っている。捕まえないとループごと終わり、フックの口がこの起動のあいだ死んだうえ、
+                // 回収されない Task の例外として残る。相手が終わるまで間を空けて作り直す。
+                try { await Task.Delay(RetryDelay(++failures), cancellationToken).ConfigureAwait(false); }
+                catch (OperationCanceledException) { return; }
                 continue;
             }
+            failures = 0;
             try
             {
                 await server.WaitForConnectionAsync(cancellationToken).ConfigureAwait(false);
@@ -114,6 +120,10 @@ public sealed class ClaudeHookBridge : IDisposable
             return type == "permission_prompt";
         return ((string?)hookEvent["message"])?.Contains("permission", StringComparison.OrdinalIgnoreCase) == true;
     }
+
+    /// <summary>作れなかったときの待ち：5 秒から倍々、最長 1 分。</summary>
+    internal static TimeSpan RetryDelay(int failures)
+        => TimeSpan.FromSeconds(Math.Min(60, 5 << Math.Min(Math.Max(failures - 1, 0), 4)));
 
     public void Dispose() => _stop.Cancel();
 }
