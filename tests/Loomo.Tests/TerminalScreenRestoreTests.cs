@@ -145,6 +145,38 @@ public sealed class TerminalScreenRestoreTests : IDisposable
     }
 
     [Fact]
+    public async Task Shells_left_with_no_Loomo_running_are_put_away_like_a_normal_exit()
+    {
+        // 版の入れ替えで新しい版が起きなかった・落ちた Loomo を開き直さなかった：誰にも見えないシェル（中の Claude Code ごと）を
+        // いつまでも抱えない。待ったあとは正常終了と同じく画面を残して片付ける。
+        var pipe = "loomo-restore-test-" + Guid.NewGuid().ToString("N");
+        var loomoAlive = true;
+        var putAway = new ManualResetEventSlim();
+        var server = new PtyHostServer(pipe, idleExit: null, lastClientLeft: putAway.Set, restoreDirectory: Dir,
+            abandonedExit: TimeSpan.FromMilliseconds(400), loomoAlive: () => Volatile.Read(ref loomoAlive));
+        new Thread(server.Run) { IsBackground = true, Name = "PtyHostServerUnderTest" }.Start();
+        using var mutex = new Mutex(initiallyOwned: false, PtyProtocol.HostMutexName(pipe));
+        var client = new PtyHostClient(pipe, Path.Combine(_root, "bundled"), Path.Combine(_root, "installed"));
+        var id = Guid.NewGuid();
+        var session = client.OpenSession(id, Guid.NewGuid(), Request());
+        var output = new StringBuilder();
+        session.OutputReceived += (_, text) => { lock (output) output.Append(text); };
+        session.Start();
+        await WaitAsync(() => { lock (output) return output.ToString().Contains(">>"); }, "プロンプト");
+
+        session.Abandon();   // Loomo が「終わる」と言わずに消えた
+        await Task.Delay(1200);
+        // まだどこかに Loomo がいる（開き直して繋ぎに来るかもしれない）うちは片付けない。
+        Assert.Contains(await client.ListAsync(), s => s.SessionId == id);
+        Assert.False(putAway.IsSet);
+
+        Volatile.Write(ref loomoAlive, false);
+        await WaitAsync(() => putAway.IsSet, "片付け");
+        Assert.DoesNotContain(await client.ListAsync(), s => s.SessionId == id);
+        Assert.Contains(id, TerminalScreenRestore.SavedIds(Dir));   // 次の起動で同じタブに画面が戻る
+    }
+
+    [Fact]
     public async Task A_tab_closed_by_hand_is_not_kept_for_the_next_start()
     {
         var pipe = "loomo-restore-test-" + Guid.NewGuid().ToString("N");

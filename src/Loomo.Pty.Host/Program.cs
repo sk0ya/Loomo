@@ -12,11 +12,15 @@ using var single = new Mutex(initiallyOwned: true, PtyProtocol.HostMutexName(pip
 if (!owned)
     return 0;
 
-HostLog.Write($"起動 pid={Environment.ProcessId} pipe={pipeName} dir={AppContext.BaseDirectory}");
+// ジョブの中か（Loomo のジョブから抜けられずに起動した）を残す。中にいても各タブのシェルは自前のジョブを入れ子で持つが、
+// タブを閉じてもシェルの子が残ったとき、まずここを見る。
+HostLog.Write($"起動 pid={Environment.ProcessId} pipe={pipeName} job={(HostJob.IsInJob() is { } inJob ? (inJob ? "中" : "外") : "不明")} dir={AppContext.BaseDirectory}");
 try
 {
     new PtyHostServer(pipeName, idleExit: TimeSpan.FromMinutes(1), lastClientLeft: () => Environment.Exit(0),
-        archiveDirectory: TerminalArchive.DefaultDirectory, restoreDirectory: TerminalScreenRestore.DefaultDirectory).Run();
+        archiveDirectory: TerminalArchive.DefaultDirectory, restoreDirectory: TerminalScreenRestore.DefaultDirectory,
+        // 版の入れ替えの隙間（数秒）や、落ちた Loomo を開き直すまでの間は待つ。それを過ぎても誰もいなければ片付ける。
+        abandonedExit: TimeSpan.FromMinutes(10)).Run();
     return 0;
 }
 catch (Exception ex)

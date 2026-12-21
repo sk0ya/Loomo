@@ -14,9 +14,15 @@ namespace sk0ya.Loomo.Pty.Host;
 /// <param name="archiveDirectory">終わったセッションの画面を書き残す書庫（§24.72）。null なら残さない（テストの既定）。</param>
 /// <param name="restoreDirectory">最後の Loomo の正常終了で殺すセッションの画面を、次の起動で同じタブへ戻すために残す置き場（§34.13）。
 /// null なら残さない・戻さない（テストの既定）。</param>
+/// <param name="abandonedExit">セッションが残っているのに Loomo が1つも動いていない状態がこれだけ続いたら、最後の Loomo の
+/// 正常終了と同じ片付け（画面を残して全部殺し、<paramref name="lastClientLeft"/>）をする。null なら見張らない（テストの既定）。</param>
+/// <param name="loomoAlive">Loomo が動いているか。null なら、話したことのある Loomo か、同じ名前の本体のプロセスが生きているかで見る。</param>
 internal sealed class PtyHostServer(string pipeName, TimeSpan? idleExit, Action? lastClientLeft = null, string? archiveDirectory = null,
-    string? restoreDirectory = null)
+    string? restoreDirectory = null, TimeSpan? abandonedExit = null, Func<bool>? loomoAlive = null)
 {
+    /// <summary>本体の実行ファイル名（拡張子なし）。開発版も普段使いの版も同じ名前。</summary>
+    private const string LoomoProcessName = "sk0ya.Loomo.App";
+
     private readonly object _gate = new();
     private readonly Dictionary<Guid, HostSession> _sessions = new();
     /// <summary>要求をくれた Loomo のプロセス。正常終了の <c>Leave</c> で外し、落ちたものは生死で数えない。</summary>
@@ -29,6 +35,8 @@ internal sealed class PtyHostServer(string pipeName, TimeSpan? idleExit, Action?
         if (idleExit is { } limit)
             new Thread(() => IdleWatch(limit)) { IsBackground = true, Name = "PtyHostIdleWatch" }.Start();
         new Thread(ParkWatch) { IsBackground = true, Name = "PtyHostParkWatch" }.Start();
+        if (abandonedExit is { } abandoned)
+            new Thread(() => AbandonWatch(abandoned)) { IsBackground = true, Name = "PtyHostAbandonWatch" }.Start();
         while (true)
         {
             // Asynchronous（overlapped）は必須。同期ハンドルだと Windows は同じハンドルの I/O を直列にするので、
@@ -207,7 +215,8 @@ internal sealed class PtyHostServer(string pipeName, TimeSpan? idleExit, Action?
             _sessions[request.SessionId] = session;
         }
 
-        HostLog.Write($"セッション開始 {request.SessionId:N} ws={request.WorkspaceId:N} cwd={request.WorkingDirectory}");
+        // job=自前：タブを閉じるとシェルの子（Claude Code など）まで終わる。外側：シェルだけが終わり、子は残りうる。
+        HostLog.Write($"セッション開始 {request.SessionId:N} ws={request.WorkspaceId:N} job={(session.OwnsProcessTree ? "自前" : "外側")} cwd={request.WorkingDirectory}");
         return (session, true);
     }
 
@@ -372,6 +381,57 @@ internal sealed class PtyHostServer(string pipeName, TimeSpan? idleExit, Action?
                 HostLog.Write($"預かった期限が切れたので終了 {session.Id:N}");
                 session.Kill();
             }
+        }
+    }
+
+    /// <summary>
+    /// Loomo が1つもいないのにシェルを抱え続けない。版の入れ替えで古い Loomo は「終わる」と言わずに閉じ（シェルを新しい版へ
+    /// 渡すため）、落ちた Loomo も言わない。新しい版が起きない・開き直さないと、誰にも見えないシェル（中の Claude Code ごと）が
+    /// いつまでも残っていた。しばらく待っても戻らなければ、正常終了と同じく画面を残して片付ける——次に起動すれば
+    /// 同じタブに画面が戻り、Claude Code は再開のコマンドで続けられる（§34.13）。
+    /// </summary>
+    private void AbandonWatch(TimeSpan limit)
+    {
+        var poll = TimeSpan.FromTicks(Math.Clamp(limit.Ticks / 4, TimeSpan.FromMilliseconds(50).Ticks, TimeSpan.FromSeconds(30).Ticks));
+        DateTime? aloneSinceUtc = null;
+        while (true)
+        {
+            Thread.Sleep(poll);
+            bool waiting;
+            lock (_gate)
+                waiting = _sessions.Count > 0 && _connections == 0;
+            if (!waiting || (loomoAlive ?? AnyLoomoAlive)())
+            {
+                aloneSinceUtc = null;
+                continue;
+            }
+
+            aloneSinceUtc ??= DateTime.UtcNow;
+            if (DateTime.UtcNow - aloneSinceUtc < limit)
+                continue;
+            HostLog.Write($"Loomo がいないまま {limit.TotalMinutes:0.#} 分たったので、画面を残してシェルを片付けて終了");
+            KillAll();
+            aloneSinceUtc = null;
+            lastClientLeft?.Invoke();
+        }
+    }
+
+    private bool AnyLoomoAlive()
+    {
+        lock (_gate)
+        {
+            if (_clients.Values.Any(p => !p.HasExited))
+                return true;
+        }
+        var running = System.Diagnostics.Process.GetProcessesByName(LoomoProcessName);
+        try
+        {
+            return running.Length > 0;
+        }
+        finally
+        {
+            foreach (var p in running)
+                p.Dispose();
         }
     }
 
