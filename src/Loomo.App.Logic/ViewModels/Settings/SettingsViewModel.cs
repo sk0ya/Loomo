@@ -47,6 +47,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _showCaretLineBlame;
     /// <summary>裏で git fetch する（§24.92）。</summary>
     [ObservableProperty] private bool _gitAutoFetch = true;
+    [ObservableProperty] private bool _selfUpdateFromSource = true;
     /// <summary>取り消しの履歴を残す（§24.96）。</summary>
     [ObservableProperty] private bool _persistUndoHistory = true;
     [ObservableProperty] private int _tabWidth;
@@ -81,6 +82,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         AutoClosePairs = form.AutoClosePairs; ShowInlayHints = form.ShowInlayHints;
         ShowCaretLineBlame = form.ShowCaretLineBlame;
         GitAutoFetch = form.GitAutoFetch;
+        SelfUpdateFromSource = form.SelfUpdateFromSource;
         PersistUndoHistory = form.PersistUndoHistory;
         LinkedEditing = form.LinkedEditing;
         TabWidth = form.TabWidth; UseSpacesForTab = form.UseSpacesForTab;
@@ -108,6 +110,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnShowInlayHintsChanged(bool value) => Persist();
     partial void OnShowCaretLineBlameChanged(bool value) => Persist();
     partial void OnGitAutoFetchChanged(bool value) => Persist();
+    partial void OnSelfUpdateFromSourceChanged(bool value) => Persist();
     partial void OnPersistUndoHistoryChanged(bool value) => Persist();
     partial void OnTabWidthChanged(int value) => Persist();
     partial void OnUseSpacesForTabChanged(bool value) => Persist();
@@ -134,6 +137,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             AutoClosePairs = AutoClosePairs, ShowInlayHints = ShowInlayHints,
             ShowCaretLineBlame = ShowCaretLineBlame,
             GitAutoFetch = GitAutoFetch,
+            SelfUpdateFromSource = SelfUpdateFromSource,
             PersistUndoHistory = PersistUndoHistory,
             LinkedEditing = LinkedEditing,
             TabWidth = TabWidth, UseSpacesForTab = UseSpacesForTab,

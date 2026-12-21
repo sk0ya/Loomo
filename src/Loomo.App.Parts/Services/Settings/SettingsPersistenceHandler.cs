@@ -29,6 +29,7 @@ public sealed record SettingsFormState
     public bool ShowInlayHints { get; init; }
     public bool ShowCaretLineBlame { get; init; }
     public bool GitAutoFetch { get; init; }
+    public bool SelfUpdateFromSource { get; init; }
     public bool PersistUndoHistory { get; init; }
 
     /// <summary>入力の先読み（エディタ内蔵の予測）を使うか。</summary>
@@ -72,6 +73,7 @@ public sealed class SettingsPersistenceHandler
         ShowInlayHints = _settings.Editor.ShowInlayHints,
         ShowCaretLineBlame = _settings.Editor.ShowCaretLineBlame,
         GitAutoFetch = _settings.GitAutoFetch,
+        SelfUpdateFromSource = _settings.SelfUpdateFromSource,
         PersistUndoHistory = _settings.Editor.PersistUndoHistory,
         InlineSuggest = _settings.Editor.InlineSuggest,
         TabWidth = _settings.Editor.TabWidth,
@@ -101,6 +103,7 @@ public sealed class SettingsPersistenceHandler
         _settings.Editor.ShowInlayHints = form.ShowInlayHints;
         _settings.Editor.ShowCaretLineBlame = form.ShowCaretLineBlame;
         _settings.GitAutoFetch = form.GitAutoFetch;
+        _settings.SelfUpdateFromSource = form.SelfUpdateFromSource;
         _settings.Editor.PersistUndoHistory = form.PersistUndoHistory;
         _settings.Editor.InlineSuggest = form.InlineSuggest;
         _settings.Editor.TabWidth = form.TabWidth > 0 ? form.TabWidth : 2;

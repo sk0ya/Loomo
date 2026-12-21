@@ -9,6 +9,7 @@ namespace sk0ya.Loomo.App.Services;
 /// （<c>stable\next\</c>）に置いておき、乗り換えで前の版が閉じたあと、置き場から起きたこのプロセスが中身を
 /// 固定のフォルダーへ写し、そこから本当の Loomo を起こして自分は終わる（tools/dev/Publish-LoomoStable.ps1）。
 /// 置き場の目印は、写し先を書いた <see cref="MarkerFileName"/>。目印が無いふつうの起動では何もしない。
+/// ソースの更新での作り直し（§46）も同じ口を使う：<c>bin\Debug</c> の版は、作り直し用の置き場から起きて <c>bin\Debug</c> へ写す。
 /// </summary>
 internal static class StableInstall
 {
@@ -37,6 +38,9 @@ internal static class StableInstall
 
         if (!Mirror(source, target))
             return false;
+        // 入れた版の目印は下ろす。残すと、次にふつうに起動したとき置き場の版をまた起こしに行く（§46 の起動時の入れ替え）。
+        try { File.Delete(marker); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
 
         try
         {
@@ -57,6 +61,10 @@ internal static class StableInstall
             }
             start.ArgumentList.Add(StartupArguments.HandoffFromOption);
             start.ArgumentList.Add(Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            // データの置き場所の指定は起動時にこのプロセスの環境から消してある（LoomoDataPaths.Capture）。渡し直さないと
+            // 開発版（bin\Debug・§46）の入れ替えが普段使いのデータで立ち上がる。
+            if (LoomoDataPaths.IsOverridden)
+                start.Environment[LoomoDataPaths.DataDirectoryVariable] = LoomoDataPaths.Roaming;
             using var _ = Process.Start(start);
             return true;
         }

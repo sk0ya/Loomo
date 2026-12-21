@@ -87,6 +87,10 @@ public sealed class LoomoSettings
     /// 止めないため。資格情報の窓は出さない（出せなければ黙って次の機会まで待つ）。既定は ON。</summary>
     public bool GitAutoFetch { get; set; } = true;
 
+    /// <summary>普段使いの安定版のとき、版の元のリポジトリが <c>git pull</c>・<c>git merge</c> されたら裏で作り直し、
+    /// 5 分操作が無いときに新しい版へ入れ替えるか（§46）。開発版（<c>bin\Debug</c>）では効かない。既定は ON。</summary>
+    public bool SelfUpdateFromSource { get; set; } = true;
+
     /// <summary>裏での取得の間隔（分）。1 未満は 1 として扱う。設定画面には出さず settings.json で変える。</summary>
     public int GitAutoFetchIntervalMinutes { get; set; } = 10;
 

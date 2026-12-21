@@ -17,6 +17,8 @@ public partial class App : Application
     private bool _handoff;
     /// <summary>乗り換えで閉じたあとに起こす新しい版の実行ファイル。</summary>
     private string? _handoffTo;
+    /// <summary>ソースの更新での作り直し（§46）。安定版か bin\Debug で動いているときだけ。</summary>
+    private SelfUpdateFeature? _selfUpdate;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -30,6 +32,13 @@ public partial class App : Application
 
         // 普段使いの安定版の置き場（stable\next）から起きた：前の版が閉じたので固定のフォルダーへ写し、そこから起こし直す。
         if (StableInstall.TryInstallAndRelaunch(e.Args))
+        {
+            Shutdown();
+            return;
+        }
+
+        // 前回ソースの更新から作った新しい版が入れ替えを待っている（§46）：そちらを起こして終わる。
+        if (SelfUpdateLayout.TryStartPendingVersion(e.Args))
         {
             Shutdown();
             return;
@@ -120,7 +129,7 @@ public partial class App : Application
         // 中で動いている Claude Code もそのまま続く（§34.6）。
         var shellClosed = false;
         shell.Closed += (_, _) => shellClosed = true;
-        _relay.HandoffRequested += executable => Dispatcher.BeginInvoke(() =>
+        void Handoff(string executable)
         {
             if (shellClosed)
                 return;
@@ -129,7 +138,15 @@ public partial class App : Application
             shell.Close();   // Closed は Close の中で同期に飛ぶ
             if (!shellClosed)
                 (_handoff, _handoffTo) = (false, null);   // 閉じられなかった。次のふつうの終了ではシェルを片づける
-        });
+        }
+        _relay.HandoffRequested += executable => Dispatcher.BeginInvoke(() => Handoff(executable));
+        // ソースが pull されたら作り直して、手が空いたときに同じ乗り換えで入れ替える（§46）。安定版か bin\Debug で動いているときだけ。
+        shell.ContentRendered += (_, _) =>
+        {
+            _selfUpdate = SelfUpdateFeature.TryCreate(
+                _services.GetRequiredService<LoomoSettings>(), shell.StableSwitchBlocker, Handoff);
+            _selfUpdate?.Start();
+        };
         shell.ContentRendered += (_, _) => StartupProfiler.Mark("ContentRendered（初フレーム）");
         // ここからは UI スレッドの未処理例外を落とさずに続ける（部屋が出来上がっている）。
         shell.ContentRendered += (_, _) => _roomReady = true;
@@ -288,6 +305,7 @@ public partial class App : Application
         // 履歴と一緒にここで捨てる。落ちて通らなかったぶんは次回起動の Sweep が拾う。
         try { _services?.GetService<FileOperationHistory>()?.Clear(); } catch { }
         sk0ya.Loomo.App.Services.SignInDialogRaiser.Stop();
+        _selfUpdate?.Dispose();
         // 端末の常駐ホスト（§34.6）：最後の Loomo が正常に終わるならシェルを残さない。落ちたときはここを通らないので、
         // シェルは生き残って次の起動で戻る。
         // 新しい版への乗り換えのときは伝えない（シェルを次の版へ渡す）。

@@ -139,6 +139,7 @@ public sealed class SettingsStore
         public bool? ClaudeCodeIdeIntegration { get; set; }
         public bool? ClaudeContinueOnBrokenMotion { get; set; }
         public bool? GitAutoFetch { get; set; }
+        public bool? SelfUpdateFromSource { get; set; }
         public int? GitAutoFetchIntervalMinutes { get; set; }
 
         public PersistedVim? Vim { get; set; }
@@ -177,6 +178,7 @@ public sealed class SettingsStore
             ClaudeCodeIdeIntegration = s.ClaudeCodeIdeIntegration,
             ClaudeContinueOnBrokenMotion = s.ClaudeContinueOnBrokenMotion,
             GitAutoFetch = s.GitAutoFetch,
+            SelfUpdateFromSource = s.SelfUpdateFromSource,
             GitAutoFetchIntervalMinutes = s.GitAutoFetchIntervalMinutes,
             Vim = PersistedVim.From(s.Vim),
             Editor = PersistedEditor.From(s.Editor),
@@ -215,6 +217,7 @@ public sealed class SettingsStore
             if (ClaudeCodeIdeIntegration is { } claudeCodeIdeIntegrationValue) s.ClaudeCodeIdeIntegration = claudeCodeIdeIntegrationValue;
             if (ClaudeContinueOnBrokenMotion is { } claudeContinueOnBrokenMotionValue) s.ClaudeContinueOnBrokenMotion = claudeContinueOnBrokenMotionValue;
             if (GitAutoFetch is { } gitAutoFetchValue) s.GitAutoFetch = gitAutoFetchValue;
+            if (SelfUpdateFromSource is { } selfUpdateFromSourceValue) s.SelfUpdateFromSource = selfUpdateFromSourceValue;
             if (GitAutoFetchIntervalMinutes is { } gitAutoFetchIntervalMinutesValue) s.GitAutoFetchIntervalMinutes = gitAutoFetchIntervalMinutesValue;
             Vim?.ApplyTo(s.Vim);
             Editor?.ApplyTo(s.Editor); // 旧設定（null）は in-memory 既定を維持

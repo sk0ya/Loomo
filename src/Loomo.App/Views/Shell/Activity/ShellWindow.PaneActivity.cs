@@ -22,6 +22,18 @@ public partial class ShellWindow {
             return _paneActivityMonitor = monitor;
         }
     }
+    /// <summary>普段使いの安定版を新しい版へ入れ替えてはいけない理由（§46。無ければ null）。乗り換えはシェルを残すが、
+    /// 作業中の Claude Code は IDE の接続が切れ、切り離した窓のターミナルはふつうに閉じたときと同じく終わり、
+    /// 開いているダイアログは答えを待ったまま閉じられる。</summary>
+    internal string? StableSwitchBlocker() {
+        if (_paneActivity.AgentTabs().Any(t => t.State is ClaudeAgentState.Working or ClaudeAgentState.NeedsApproval))
+            return "Claude Code が作業中";
+        if (_detached?.AllItems.Any(i => i.Kind is global::sk0ya.Loomo.App.Detach.DetachKind.TerminalSpinoff or global::sk0ya.Loomo.App.Detach.DetachKind.TerminalMove) == true)
+            return "切り離した窓にターミナルがある";
+        if (Application.Current.Windows.OfType<Window>().Any(w => w != this && w.IsVisible && w is not DetachedPaneWindow))
+            return "ほかの窓が開いている";
+        return null;
+    }
     private void GoToTerminalTab(Guid tabId) {
         if (_terminalTabs.All(t => t.Id != tabId))
             return;   // 知らせを見るまでの間に閉じられた

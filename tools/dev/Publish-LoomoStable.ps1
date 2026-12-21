@@ -51,6 +51,16 @@ Write-Host "置き場へ写しています: $next" -ForegroundColor Cyan
 robocopy $output $next /MIR /NFL /NDL /NJH /NJS /NP /XF *.pdb | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "写せませんでした（robocopy 終了コード $LASTEXITCODE）。" }
 Set-Content -Path (Join-Path $next 'version.txt') -Value $name -Encoding utf8
+# 版の元（§46）：動いている安定版が、このリポジトリが pull されたら作り直すため。自動の作り直しはワークツリー
+# （stable\src）からこのスクリプトを走らせるので、そのワークツリーではなく元のリポジトリ（共通の .git の親）を書く。
+$commonGit = (git -C $repo rev-parse --path-format=absolute --git-common-dir 2>$null)
+$fullCommit = (git -C $repo rev-parse HEAD 2>$null)
+if ($commonGit -and $fullCommit) {
+    $source = [ordered]@{ repository = (Split-Path ([IO.Path]::GetFullPath($commonGit)) -Parent); commit = $fullCommit }
+    $source | ConvertTo-Json | Set-Content -Path (Join-Path $next 'build-source.json') -Encoding utf8
+} else {
+    Remove-Item (Join-Path $next 'build-source.json') -ErrorAction SilentlyContinue
+}
 Set-Content -Path (Join-Path $next 'install-to.txt') -Value $app -Encoding utf8
 
 if (-not $NoShortcut) {

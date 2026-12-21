@@ -1,5 +1,4 @@
 using System.IO;
-using System.Runtime.InteropServices;
 using System.Windows.Threading;
 using sk0ya.Loomo.App.ViewModels;
 using GitService = sk0ya.Loomo.Services.GitService;
@@ -75,7 +74,7 @@ internal sealed class AwaySummaryFeature(
         }
         _presenceTimer.Tick += (_, _) =>
         {
-            if (_appActive && TryGetLastInputUtc() is { } lastInput)
+            if (_appActive && LastUserInput.TryGetUtc() is { } lastInput)
                 _presence.OnIdleCheck(DateTime.UtcNow, lastInput);
         };
         _presenceTimer.Start();
@@ -314,26 +313,5 @@ internal sealed class AwaySummaryFeature(
         }
         panes.Show(PaneKind.Terminal);
         panes.Focus(PaneKind.Terminal);
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct LastInputInfo
-    {
-        public uint cbSize;
-        public uint dwTime;
-    }
-
-    [DllImport("user32.dll")]
-    private static extern bool GetLastInputInfo(ref LastInputInfo info);
-
-    /// <summary>システム全体の最後の入力時刻。<c>dwTime</c> は起動からのミリ秒（49.7日で一周する
-    /// 32bit）なので、同じく32bitに切った現在の TickCount との差で経過を求める。</summary>
-    private static DateTime? TryGetLastInputUtc()
-    {
-        var info = new LastInputInfo { cbSize = (uint)Marshal.SizeOf<LastInputInfo>() };
-        if (!GetLastInputInfo(ref info))
-            return null;
-        uint elapsedMs = unchecked((uint)Environment.TickCount - info.dwTime);
-        return DateTime.UtcNow - TimeSpan.FromMilliseconds(elapsedMs);
     }
 }
