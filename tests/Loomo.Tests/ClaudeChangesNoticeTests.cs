@@ -7,16 +7,34 @@ namespace sk0ya.Loomo.Tests;
 public sealed class ClaudeChangesNoticeTests
 {
     [Fact]
-    public void 見せられない場所が1つだけなら_差分を見るは出さず行で出す()
+    public void 見つからない場所は_札に出さない()
+    {
+        var vm = new ClaudeChangesNoticeViewModel();
+        var tab = Guid.NewGuid();
+        vm.ShowFor(tab);
+        var gone = new ClaudeWorkScope(@"C:\nowhere\wt", "", "wt", true, 0) { Missing = true };
+
+        vm.Post(tab, new ClaudeWorkPlaces([gone], []), new Dictionary<string, ClaudeFileCounts>());
+        Assert.False(vm.IsVisible);   // 見せるものが無い
+
+        // ほかに見せられる場所があっても、見つからない場所は行にしない（1 行の札になる）。
+        var repo = new ClaudeWorkScope(@"C:\repo", "abc", "repo", false, 0) { Branch = "main" };
+        vm.Post(tab, new ClaudeWorkPlaces([repo, gone], []), new Dictionary<string, ClaudeFileCounts> { [@"C:\repo"] = new(1, 1) });
+        Assert.True(vm.IsSingle);
+        Assert.Equal("Claude が 1 ファイルを変更しました（repo・main）", vm.Message);
+    }
+
+    [Fact]
+    public void まだコミットが無いリポジトリは_押せない行で出す()
     {
         var vm = new ClaudeChangesNoticeViewModel();
         var tab = Guid.NewGuid();
         vm.ShowFor(tab);
         var shown = 0;
         vm.ShowRequested += (_, _) => shown++;
-        var gone = new ClaudeWorkScope(@"C:\nowhere\wt", "", "wt", true, 0) { Missing = true };
+        var unborn = new ClaudeWorkScope(@"C:\fresh", "", "fresh", false, 0) { Missing = true, Unborn = true };
 
-        vm.Post(tab, new ClaudeWorkPlaces([gone], []), new Dictionary<string, ClaudeFileCounts>());
+        vm.Post(tab, new ClaudeWorkPlaces([unborn], []), new Dictionary<string, ClaudeFileCounts>());
 
         Assert.True(vm.IsVisible);
         Assert.False(vm.IsSingle);
@@ -24,6 +42,15 @@ public sealed class ClaudeChangesNoticeTests
         vm.ShowChangesCommand.Execute(null);
         Assert.Equal(0, shown);
         Assert.True(vm.IsVisible);   // 押せないものを押した扱いで札を消さない
+    }
+
+    [Fact]
+    public void ワークツリーの呼び名にはブランチを添える()
+    {
+        var worktree = new ClaudeWorkScope(@"C:\wt\fix", "abc", "fix", true, 0) { Branch = "feature/fix" };
+        Assert.Equal("ワークツリー fix・feature/fix", ClaudeChangesNoticeViewModel.PlaceName(worktree));
+        Assert.Equal("ワークツリー fix", ClaudeChangesNoticeViewModel.PlaceName(worktree with { Branch = null }));   // HEAD を切り離している
+        Assert.Equal("repo・main", ClaudeChangesNoticeViewModel.PlaceName(new ClaudeWorkScope(@"C:\repo", "abc", "repo", false, 0) { Branch = "main" }));
     }
 
     [Fact]

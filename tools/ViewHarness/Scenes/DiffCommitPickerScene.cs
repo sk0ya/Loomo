@@ -63,7 +63,7 @@ public sealed class DiffCommitPickerScene : IScene
         {
             here,
             here with { PlaceName = "product-b・feature/api" },
-            here with { PlaceName = "diff-commit-picker（ワークツリー）" },
+            here with { PlaceName = "ワークツリー diff-commit-picker・feature/diff" },
         };
         (_here, _places) = (here, places);
         OnUi(() => _ = _vm.ShowAsync(here with { Places = places }));

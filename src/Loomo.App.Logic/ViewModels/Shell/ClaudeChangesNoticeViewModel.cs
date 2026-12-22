@@ -25,7 +25,7 @@ public sealed partial class ClaudeChangesPlace : ObservableObject
     /// <summary>リポジトリなら範囲。git の外のまとまりなら null（<see cref="OutsideGitFiles"/> を見る）。</summary>
     public ClaudeWorkScope? Scope { get; init; }
     public IReadOnlyList<string> OutsideGitFiles { get; init; } = [];
-    /// <summary>見せられる（フォルダーが在る）か。消したワークツリーなどは押せない行にする。</summary>
+    /// <summary>見せられるか。まだコミットが無いリポジトリは押せない行にする（見つからない場所は行にしない）。</summary>
     public bool CanShow { get; init; } = true;
     public string ToolTip { get; init; } = "";
 
@@ -98,7 +98,7 @@ public sealed partial class ClaudeChangesNoticeViewModel : ObservableObject
         Refresh();
     }
 
-    /// <summary>行を組む：変わったもの・コミットがあるリポジトリと、消えた場所（押せない行）、git の外のまとまり。</summary>
+    /// <summary>行を組む：変わったもの・コミットがあるリポジトリと、git の外のまとまり。見つからない場所は出さない。</summary>
     internal static List<ClaudeChangesPlace> BuildPlaces(ClaudeWorkPlaces places, IReadOnlyDictionary<string, ClaudeFileCounts> fileCounts)
     {
         var rows = new List<ClaudeChangesPlace>();
@@ -114,14 +114,7 @@ public sealed partial class ClaudeChangesNoticeViewModel : ObservableObject
                 continue;
             }
             if (scope.Missing)
-            {
-                rows.Add(new ClaudeChangesPlace
-                {
-                    Name = PlaceName(scope), Detail = "見つかりません", Scope = scope, CanShow = false,
-                    ToolTip = $"{scope.RepositoryRoot} が無いか、git として読めません（消したワークツリーなど）。そこで作ったコミットはここからは見えません",
-                });
-                continue;
-            }
+                continue;   // 無い・git として読めない場所（消したワークツリー・誤って拾ったフォルダー）は並べない——押せない行は見る人の手を止めるだけ
             var counts = fileCounts.GetValueOrDefault(scope.RepositoryRoot);
             if (counts.Total == 0 && scope.CommitCount == 0)
                 continue;   // 書いて元に戻した・何も残っていない
@@ -150,10 +143,13 @@ public sealed partial class ClaudeChangesNoticeViewModel : ObservableObject
         return rows;
     }
 
-    /// <summary>場所の呼び名：ワークツリーなら「名前（ワークツリー）」、リポジトリなら「名前・ブランチ」。</summary>
+    /// <summary>場所の呼び名：「名前・ブランチ」。ワークツリーなら頭に「ワークツリー 」を置く（名前だけではどのブランチの変更か分からない。
+    /// 札の 1 行は呼び名を括弧に入れるので、括弧を重ねない）。ブランチが無い（HEAD を切り離している）ときは名前だけ。</summary>
     public static string PlaceName(ClaudeWorkScope scope)
-        => scope.IsWorktree ? $"{scope.Label}（ワークツリー）"
-            : scope.Branch is { } branch ? $"{scope.Label}・{branch}" : scope.Label;
+    {
+        var name = scope.Branch is { Length: > 0 } branch ? $"{scope.Label}・{branch}" : scope.Label;
+        return scope.IsWorktree ? $"ワークツリー {name}" : name;
+    }
 
     /// <summary>1 行の札（「差分」1 つ）にするか：見せられるリポジトリが 1 つだけ。見せられない 1 か所・git 管理外は行の形で出す。</summary>
     private static bool IsSinglePlace(IReadOnlyList<ClaudeChangesPlace> rows)

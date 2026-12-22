@@ -9,7 +9,7 @@ namespace ViewHarness.Scenes;
 /// <summary>
 /// ターミナルの右上に出る「Claude が変更しました」の札（§15.4）。実物の <see cref="ClaudeChangesNoticeView"/> と
 /// <see cref="ClaudeChangesNoticeViewModel"/> を、ターミナルの大きさの枠の右上に置いて撮る：コミットあり・まだコミットなし・
-/// 見せられない場所が 1 つだけ・長いワークツリー名（折り返し）・コミット前のリポジトリ・閉じた（2026-11-28）。
+/// ワークツリー 1 つ（ブランチ付き）・長いワークツリー名（折り返し）・コミット前のリポジトリ・閉じた（2026-11-28）。
 /// </summary>
 public sealed class ClaudeChangesNoticeScene : IScene
 {
@@ -55,9 +55,11 @@ public sealed class ClaudeChangesNoticeScene : IScene
         // この会話のファイルはもう残っていない（書いて戻した・Bash だけ）が、ほかの変更はある。
         new SceneStep("only-other", () => _vm.Post(_tab,
             new ClaudeWorkPlaces([Scope(@"C:\Projects\Loomo", "Loomo", false, 0, "feature/diff-commit-picker")], []), Counts((@"C:\Projects\Loomo", 0, 6)))),
-        // 見せられない場所が 1 つだけ（消したワークツリーでコミットしていた）：「差分」は出さず、押せない行で。
-        new SceneStep("single-missing", () => _vm.Post(_tab,
-            new ClaudeWorkPlaces([Scope(@"C:\Work\gone-wt", "gone-wt", true, 0, missing: true)], []), Counts())),
+        // ワークツリー 1 つ：名前にブランチを添える（どのブランチの変更か分かるように）。見つからない場所（gone-wt）は出さない。
+        new SceneStep("single-worktree", () => _vm.Post(_tab,
+            new ClaudeWorkPlaces([Scope(@"C:\Work\loomo-wt\fix-diff", "fix-diff", true, 1, "feature/fix-diff-notice"),
+                                  Scope(@"C:\Work\gone-wt", "gone-wt", true, 0, missing: true)], []),
+            Counts((@"C:\Work\loomo-wt\fix-diff", 4, 4)))),
         new SceneStep("places", () => _vm.Post(_tab, new ClaudeWorkPlaces(
             [
                 Scope(@"C:\Work\harness", "harness", false, 0),
