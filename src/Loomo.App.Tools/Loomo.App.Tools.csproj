@@ -26,7 +26,7 @@
          Tomlyn:     .toml を Toml.Parse(...).ToModel() で TomlTable にしてから JSON へ。BSD-2-Clause。
                      2.x はモデル API（ToModel）を廃し STJ 風ソースジェネレータ方式へ全面刷新したため、
                      このオブジェクトグラフ→JSON 変換には 0.17.0 系（最後の ToModel を持つ安定版）を使う。 -->
-    <PackageReference Include="YamlDotNet" Version="16.3.0" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
     <PackageReference Include="Tomlyn" Version="0.17.0" />
     <!-- Parquet（.parquet）の読み取り専用プレビュー（先頭行を HTML テーブルへ、Services/Editor/Support/DatabaseEditorSupport.cs）。
          Parquet.Net: フルマネージドの Apache Parquet 実装（列指向）。net8/net10 ターゲットで net9 でも復元可。MIT。 -->
