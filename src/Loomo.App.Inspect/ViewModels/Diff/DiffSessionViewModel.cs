@@ -267,7 +267,11 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
         };
         // リポジトリが変わった（Claude や人が書いた・git を動かした）ときの読み直しは人が頼んだものではないので、
         // 「比較の準備中…」の帯は出さず、組み上がるまで今の一覧を出したままにする。
-        _onRepositoryChanged = (_, _) => DispatchRefresh(quiet: true);
+        _onRepositoryChanged = (_, _) =>
+        {
+            if (_loaded)
+                UiDispatch.Post(() => _ = RefreshAfterRepositoryChangeAsync());
+        };
         _git.RepositoryChanged += _onRepositoryChanged;
         _onCompareProgress = (_, message) => UiDispatch.Post(() => _busyStep = message);
         _git.CompareProgress += _onCompareProgress;
@@ -422,8 +426,13 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
             _liveOthers[root] = _git.For(root).TrackLiveChanges();
     }
 
-    /// <summary>リポジトリが変わったときの読み直し（帯を出さない・作業中まで見る範囲は固め直す）。テストから直に呼ぶ入口。</summary>
-    internal Task RefreshAfterRepositoryChangeAsync() => RefreshAsync(quiet: true);
+    /// <summary>リポジトリが変わったときの読み直し（帯を出さない・作業中まで見る範囲は固め直す・作り変えられたコミットへ
+    /// 範囲を付け直す）。テストから直に呼ぶ入口。</summary>
+    internal async Task RefreshAfterRepositoryChangeAsync()
+    {
+        if (await FollowRewrittenScopeAsync()) return;   // 付け直したら本文もそちらで出し直している
+        await RefreshAsync(quiet: true);
+    }
 
     private void DispatchRefresh(bool quiet = false)
     {

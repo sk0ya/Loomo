@@ -304,6 +304,74 @@ public sealed class DiffCommitPickerTests : IDisposable
         Assert.Equal(6, vm.Files.Count);
     });
 
+    [Fact]
+    public void コミットを作り変えると_帯の点も本文も新しいコミットへ付け直す() => RunSta(() =>
+    {
+        var vm = CreateViewModel();
+        var oldD = Git("rev-parse", "HEAD").Trim();
+        var show = vm.ShowAsync(new DiffOpenTarget.CommitScope(_repo, _start, null, "Claude の変更") { SessionCommits = [oldD] });
+        PumpUntil(() => show.IsCompleted && vm.ScopeCommitCount == 3);
+
+        // d を選んで見ている間に amend（件名は同じ・中身を変える）→ 点は新しい d に替わり、選択も付いていく。
+        vm.CommitRows.Single(r => r.Subject == "d を足す").IsSelected = true;
+        PumpUntil(() => vm.Files.Count == 1 && vm.Files[0].DisplayPath == "d.txt");
+        Amend("d.txt", "d を作り直した", "d を足す");
+        var newD = Git("rev-parse", "HEAD").Trim();
+        var refresh = vm.RefreshAfterRepositoryChangeAsync();
+        PumpUntil(() => refresh.IsCompleted && vm.CommitRows.Any(r => r.Hash == newD));
+        Assert.DoesNotContain(vm.CommitRows, r => r.Hash == oldD);
+        Assert.Equal(3, vm.ScopeCommitCount);
+        var amended = Assert.Single(vm.CommitRows, r => r.Hash == newD);
+        Assert.True(amended.IsSelected);
+        Assert.True(amended.IsSessionCommit);   // Claude が作った印も引き継ぐ
+        PumpUntil(() => vm.GitTargetLabel.StartsWith(newD[..7], StringComparison.Ordinal) && vm.Files.Count == 1);
+
+        // 続けて足したコミットも帯に並ぶ（先を今の HEAD へ）。
+        Commit("h.txt", "h を足す");
+        refresh = vm.RefreshAfterRepositoryChangeAsync();
+        PumpUntil(() => refresh.IsCompleted && vm.ScopeCommitCount == 4);
+        Assert.Contains(vm.CommitRows, r => r.Subject == "h を足す" && !r.IsOutsideScope);
+    });
+
+    [Fact]
+    public void 起点のコミットを作り変えると_分岐点から並べ直して作り変えたコミットも範囲に入れる() => RunSta(() =>
+    {
+        var head = Git("rev-parse", "HEAD").Trim();
+        var vm = CreateViewModel();
+        var show = vm.ShowAsync(new DiffOpenTarget.CommitScope(_repo, head, null, "Claude の変更"));
+        PumpUntil(() => show.IsCompleted && vm.Files.Count == 1);   // 作業中の e.txt だけ
+
+        Amend("d.txt", "d を作り直した", "d を作り直す");
+        var refresh = vm.RefreshAfterRepositoryChangeAsync();
+        PumpUntil(() => refresh.IsCompleted && vm.ScopeCommitCount == 1);
+        Assert.Equal("d を作り直す", Assert.Single(vm.CommitRows, r => r.IsCommitKind).Subject);
+        Assert.Contains("作り変えられた", vm.CommitPickerCaption);
+        PumpUntil(() => Names(vm).SequenceEqual(["d.txt", "e.txt"]));
+    });
+
+    [Fact]
+    public void 開いていたコミットを作り変えると_同じ件名の新しいコミットを見せる() => RunSta(() =>
+    {
+        var vm = CreateViewModel();
+        var oldD = Git("rev-parse", "HEAD").Trim();
+        var show = vm.ShowAsync(new DiffOpenTarget.CommitRange(null, oldD, "d"));
+        PumpUntil(() => show.IsCompleted && vm.ScopeCommitCount == 1);
+
+        Amend("d2.txt", "足した", "d を足す");
+        var newD = Git("rev-parse", "HEAD").Trim();
+        var refresh = vm.RefreshAfterRepositoryChangeAsync();
+        PumpUntil(() => refresh.IsCompleted && vm.CommitRows.Any(r => r.Hash == newD));
+        PumpUntil(() => Names(vm).SequenceEqual(["d.txt", "d2.txt"]));
+        Assert.DoesNotContain(vm.CommitRows, r => r.Hash == oldD);
+    });
+
+    private void Amend(string file, string content, string message)
+    {
+        File.WriteAllText(Path.Combine(_repo, file), content);
+        Git("add", file);
+        Git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--amend", "-m", message);
+    }
+
     private DiffSessionViewModel CreateViewModel()
     {
         var workspace = new FakeWorkspaceService(_repo);

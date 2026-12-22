@@ -50,7 +50,10 @@ public class DiffStagingFlowTests : IDisposable
 
         // 前の変更（旧2行目→新2行目）だけステージ
         var stage = vm.StageLinesAsync(new HashSet<int> { 2 }, new HashSet<int> { 2 }, stage: true);
-        PumpUntil(() => stage.IsCompleted && vm.SideRows.Any(r => r.RightStaged));
+        // 行の印と一覧の印は読み直しが届いてから揃う（リポジトリの変化の知らせは何度か来る）ので、両方揃うまで待つ。
+        PumpUntil(() => stage.IsCompleted
+                        && vm.SideRows.Any(r => r.RightText == "two" && r.LeftStaged && r.RightStaged)
+                        && vm.Files.Count == 1 && vm.Files[0].Stage == DiffStageState.Partial);
 
         Assert.Equal(changedRows, vm.SideRows.Count(IsChange));   // 差分から行が消えない
         var front = vm.SideRows.Single(r => r.RightText == "two");
