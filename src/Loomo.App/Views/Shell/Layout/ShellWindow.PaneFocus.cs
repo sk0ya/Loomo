@@ -271,4 +271,23 @@ public partial class ShellWindow {
         if (target is { } pane)
             FocusPane(pane);
     }
+
+    // ===== 焦点の印（アクセントを使う唯一の場所, 2026-12-23） =====
+
+    private readonly PaneFocusMark _paneFocusMark = new();
+
+    /// <summary>焦点の印を、いまの <see cref="_focusedRegion"/> の板へ載せる。サイドバーは上段・中段の
+    /// どちらにキーボードの焦点があるかで決める。ペインを付け替えた直後（レイアウトの組み直し）は
+    /// <paramref name="force"/> で載せ直す。</summary>
+    private void UpdatePaneFocusMark(bool force = false) {
+        FrameworkElement? target = null;
+        if (_focusedRegionValue is { IsSidebar: true }) {
+            target = SecondarySidebarHost.IsKeyboardFocusWithin ? SecondarySidebarHost
+                : PrimarySidebarHost.Visibility == Visibility.Visible ? PrimarySidebarHost : null;
+        } else if (_focusedRegionValue?.Pane is { } kind && _paneElements.TryGetValue(kind, out var pane)
+                   && pane.Visibility == Visibility.Visible) {
+            target = pane;
+        }
+        _paneFocusMark.MoveTo(target, force);
+    }
 }

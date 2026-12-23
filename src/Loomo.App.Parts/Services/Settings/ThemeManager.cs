@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Media;
@@ -167,22 +167,36 @@ public sealed class ThemeManager
         ApplyPaneHeader(res, color);
     }
 
-    /// <summary>ペインヘッダー（と切り離し窓のタイトルバー）の帯をアクセントの色味で塗る。
+    /// <summary>ペインヘッダー（と切り離し窓のタイトルバー）の帯を<b>テーマ自身の色</b>で塗る。
     /// パレットの PaneHeaderBg は灰色の一段持ち上げだけで、本体・ほかの chrome と同じ灰色の仲間に
-    /// 見えて「どこが見出しか」が読めなかった。アクセントは利用者が変えられるので、パレットに
-    /// 手書きせず実行時に Panel × Accent から作る（テーマ・アクセントどちらを替えても追従する）。
+    /// 見えて「どこが見出しか」が読めなかった。一方で利用者が選んだアクセント（臙脂など）を混ぜると、
+    /// 帯が画面のあちこちで同じ色を叫び、焦点のあるペインの印も埋もれた。そこで帯にはパレットに書かれた
+    /// テーマの Accent（Vesper なら琥珀、Tokyo Night なら青）を混ぜ、設定のアクセント上書きは使わない。
     /// パレット側の値は Application 無しで辞書だけ読む場面（テスト・デザイナ）の既定として残す。</summary>
-    private static void ApplyPaneHeader(ResourceDictionary res, Color accent)
+    private static void ApplyPaneHeader(ResourceDictionary res, Color fallbackAccent)
     {
         res.Remove(PaneHeaderBgKey);   // 前回の上書きを外してからパレットの Panel を引く
         if (res[PanelKey] is SolidColorBrush panel)
             res[PaneHeaderBgKey] = new SolidColorBrush(PaneHeaderTint(
-                panel.Color, accent, (res[FgDimKey] as SolidColorBrush)?.Color));
+                panel.Color, PaletteAccent(res) ?? fallbackAccent, (res[FgDimKey] as SolidColorBrush)?.Color));
     }
 
-    /// <summary>帯の目標コントラスト（Panel との比）。灰色の持ち上げ（1.18 前後）より一段強くし、
-    /// 色味と合わせて見出しだと一目で分かる量。上げすぎると帯が中身より目立つ。</summary>
-    public const double PaneHeaderContrast = 1.35;
+    /// <summary>いま当たっているパレット（同梱の Palette.*.xaml か、自分のテーマで組んだ辞書）に書かれた
+    /// Accent。Application.Resources 直下のアクセント上書きは見ない。</summary>
+    private static Color? PaletteAccent(ResourceDictionary res)
+    {
+        var palette = res.MergedDictionaries.FirstOrDefault(d =>
+            ReferenceEquals(d, _builtPalette)
+            || d.Source is { } s && s.OriginalString.Contains("Palette.", StringComparison.OrdinalIgnoreCase));
+        return palette?[AccentKey] is SolidColorBrush b ? b.Color : null;
+    }
+
+    /// <summary>帯の目標コントラスト（Panel との比）。暗色テーマ。灰色の持ち上げ（1.18 前後）よりはっきり強くし、
+    /// テーマの色味と合わせて見出しだと一目で分かる量（見比べで「強め」を選んだ値, 2026-12-23）。</summary>
+    public const double PaneHeaderContrast = 1.45;
+
+    /// <summary>明色テーマの帯の目標コントラスト。明色は同じ比でも暗色より重く見えるので一段控える。</summary>
+    public const double PaneHeaderContrastLight = 1.30;
 
     /// <summary>帯の上の FgDim（見出しの文字）に残すコントラストの下限。</summary>
     public const double PaneHeaderMinTextContrast = 2.8;
@@ -197,15 +211,23 @@ public sealed class ThemeManager
     public static Color PaneHeaderTint(Color panel, Color accent, Color? dimText = null)
     {
         var dark = Luminance(panel) < 0.18;
-        var target = PaneHeaderContrast;
+        var target = dark ? PaneHeaderContrast : PaneHeaderContrastLight;
         if (dimText is { } dim)
             target = Math.Max(1.15, Math.Min(target, Contrast(panel, dim) / PaneHeaderMinTextContrast));
         bool Ok(Color c) => (Luminance(c) > Luminance(panel)) == dark && Contrast(panel, c) >= target;
+        // 帯の上の FgDim が本体の上で読めていた量をほぼ保つ下限。比の割り算（上の target の頭打ち）は近似なので、
+        // 濃くしていく途中で実際に測り、割る手前で止める（Nord で 2.79 まで沈んだ）。
+        var textFloor = dimText is { } d0
+            ? Math.Max(Math.Min(Contrast(panel, d0) * 0.7, 3.0), Math.Min(PaneHeaderMinTextContrast, Contrast(panel, d0) * 0.85))
+            : 0;
+        bool TextOk(Color c) => dimText is not { } d1 || Contrast(c, d1) >= textFloor;
 
         Color tint = panel;
         for (var t = 0.005; t <= 0.60001; t += 0.005)
         {
-            tint = Mix(panel, accent, t);
+            var next = Mix(panel, accent, t);
+            if (!TextOk(next) && t > 0.005) return tint;
+            tint = next;
             if (Ok(tint)) return tint;
         }
 
@@ -213,7 +235,11 @@ public sealed class ThemeManager
         var edge = dark ? Colors.White : Colors.Black;
         tint = Mix(panel, accent, 0.30);
         for (var i = 0; i < 200 && !Ok(tint); i++)
-            tint = Mix(tint, edge, 0.01);
+        {
+            var next = Mix(tint, edge, 0.01);
+            if (!TextOk(next) && TextOk(tint)) break;   // 文字が沈む手前で止める（ここも上と同じ下限）
+            tint = next;
+        }
         return tint;
     }
 

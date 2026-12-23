@@ -80,7 +80,12 @@ public partial class ShellWindow : Window {
     private bool _dragCenter;
     private bool _dragSpan;
     private bool _dragToWing;   // 袖の上で離す＝舞台から降ろして袖へしまう
-    private PaneFocusTarget? _focusedRegion;
+    private PaneFocusTarget? _focusedRegionValue;
+    /// <summary>いま焦点のある領域。変わるたびに、焦点の印（<see cref="PaneFocusMark"/>）を載せ替える。</summary>
+    private PaneFocusTarget? _focusedRegion {
+        get => _focusedRegionValue;
+        set { _focusedRegionValue = value; UpdatePaneFocusMark(); }
+    }
     private bool _resizeMode;
     private bool _suppressResizeExit;
     private Popup? _resizeHintPopup;
@@ -215,8 +220,6 @@ public partial class ShellWindow : Window {
         HookPaneMenu();
         PreviewMouseDown += OnShellPreviewMouseNavigate;
         SidebarSplitter.Cursor = Cursors.SizeWE;
-        SidebarSplitter.MouseEnter += (_, _) => SidebarSplitter.Background = (Brush)FindResource("Accent");
-        SidebarSplitter.MouseLeave += (_, _) => SidebarSplitter.Background = (Brush)FindResource("Border");
         SidebarSplitter.MouseDoubleClick += (_, _) => SidebarColumn.Width = new GridLength(220);
         SidebarSplitter.DragStarted += (_, _) => _paneSplitterDragging = true;
         SidebarSplitter.DragCompleted += (_, _) => {

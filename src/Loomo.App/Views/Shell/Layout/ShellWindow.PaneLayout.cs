@@ -34,6 +34,8 @@ public partial class ShellWindow {
         PaneLayoutDebugLog.Time("RebuildPaneLayout", RebuildPaneLayoutCore);
         SupportPane.UpdateEditorSupportFileWatch();   // ペインの見え方が変わった＝自動リロード監視の張り替え時（§24.8）
         SupportPane.SyncEditorSupportRenderability(); // 同じ理由で、描けずに持ち越した要求を拾い直す時でもある
+        // ペインを付け替えたので、焦点の印も載せ直す（付け替え直後は Loaded 前のことがあるので後回し）。
+        Dispatcher.BeginInvoke(() => UpdatePaneFocusMark(force: true), System.Windows.Threading.DispatcherPriority.Loaded);
     }
     private void RebuildPaneLayoutCore() {
         PaneLayoutDebugLog.Log("RebuildPaneLayout()", withCaller: true);
@@ -133,12 +135,12 @@ public partial class ShellWindow {
             Grid.SetRow(element, index);
     }
     private GridSplitter NewSplitter(bool cols, Brush border, PaneSplit split) {
-        var accent = (Brush)FindResource("Accent");
+        // 見え方は Controls.xaml の RoomColumnSplitter / RoomRowSplitter：普段は透明で、板（ペイン）どうしの
+        // すき間＝地の色がそのまま区切りに見える。乗せた・掴んだときだけ中央に線が出る。
         var splitter = new GridSplitter {
-            Width = cols ? SplitterThickness : double.NaN, Height = cols ? double.NaN : SplitterThickness, ResizeDirection = cols ? GridResizeDirection.Columns : GridResizeDirection.Rows, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch, Background = border, Cursor = cols ? Cursors.SizeWE : Cursors.SizeNS, ToolTip = "ドラッグでリサイズ／ダブルクリックで均等化"
+            Style = (Style)FindResource(cols ? "RoomColumnSplitter" : "RoomRowSplitter"),
+            Width = cols ? SplitterThickness : double.NaN, Height = cols ? double.NaN : SplitterThickness, ToolTip = "ドラッグでリサイズ／ダブルクリックで均等化"
         };
-        splitter.MouseEnter += (_, _) => splitter.Background = accent;
-        splitter.MouseLeave += (_, _) => splitter.Background = border;
         splitter.DragStarted += (_, _) => {
             RoomTrail.BeginTrailLayoutChange();
             _paneSplitterDragging = true;

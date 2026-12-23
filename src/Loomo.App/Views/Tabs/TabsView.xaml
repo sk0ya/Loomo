@@ -128,7 +128,7 @@
         </Style>
 
         <DataTemplate x:Key="TabEntryTemplate">
-            <Border x:Name="TabBorder" MinHeight="28" Margin="0" CornerRadius="4"
+            <Border x:Name="TabBorder" MinHeight="30" Margin="0" CornerRadius="4"
                     Background="Transparent" MouseDown="OnTabMiddleClick">
                 <!-- 右クリック：ContextMenu は視覚ツリーから切り離されるため、Tag へ
                      TabsViewModel（UserControl の DataContext）を積んで PlacementTarget.Tag 経由で参照する -->
@@ -366,11 +366,12 @@
                     <Setter TargetName="EntryTitle" Property="Foreground" Value="{DynamicResource FgDim}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsActive}" Value="True">
-                    <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource Bg}" />
-                    <Setter TargetName="ActiveBar" Property="Background" Value="{DynamicResource Accent}" />
-                    <!-- 名前もアクセント色にする。行頭のバーは 3px しかなく、一覧が伸びるほど
-                         「いま見ているタブ」を探す目が端まで往復する——文字そのもので言い切る。 -->
-                    <Setter TargetName="EntryTitle" Property="Foreground" Value="{DynamicResource Accent}" />
+                    <!-- 行全体を選択の色で塗って言い切る（行頭のバーは 3px しかなく、一覧が伸びるほど
+                         「いま見ているタブ」を探す目が端まで往復する）。アクセントは焦点のあるペインだけに使うので、
+                         名前もバーもアクセントにしない（赤系のアクセントだと、エラーの行に見えた）。 -->
+                    <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource SelectionBg}" />
+                    <Setter TargetName="ActiveBar" Property="Background" Value="{DynamicResource Fg}" />
+                    <Setter TargetName="EntryTitle" Property="Foreground" Value="{DynamicResource Fg}" />
                     <Setter TargetName="CloseButton" Property="Visibility" Value="Visible" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsTerminalLastFailed}" Value="True">

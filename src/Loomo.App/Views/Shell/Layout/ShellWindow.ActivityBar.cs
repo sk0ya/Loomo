@@ -42,8 +42,6 @@ public partial class ShellWindow {
             _vm.ActivityBar.Persist();
         };
         SidebarSectionSplitter.Cursor = Cursors.SizeNS;
-        SidebarSectionSplitter.MouseEnter += (_, _) => SidebarSectionSplitter.Background = (Brush)FindResource("Accent");
-        SidebarSectionSplitter.MouseLeave += (_, _) => SidebarSectionSplitter.Background = (Brush)FindResource("Border");
         SidebarSectionSplitter.MouseDoubleClick += (_, _) => {
             _savedSecondarySectionHeight = DefaultSecondarySectionHeight;
             SecondarySidebarRow.Height = new GridLength(DefaultSecondarySectionHeight);

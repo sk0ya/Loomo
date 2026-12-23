@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Threading;
 using System.Windows;
@@ -174,10 +174,11 @@ public class PaletteResourceTests
                 {
                     var header = ThemeManager.PaneHeaderTint(panel, accent, Color("FgDim"));
                     var contrast = ThemeManager.Contrast(panel, header);
-                    // 下限は既定 1.30。本体の上でも FgDim が弱いテーマだけ、見出しの文字を守るために緩む
-                    // （それでも灰色の持ち上げ 1.12 より下には落とさない）。
+                    // 下限は既定 1.30（暗色の目標は 1.45、明色は 1.30）。本体の上でも FgDim が弱いテーマだけ、見出しの
+                    // 文字を守るために緩む（それでも灰色の持ち上げ 1.12 より下には落とさない）。緩む量は PaneHeaderTint が
+                    // 濃くしていく途中で実測して止めるので、この割り算の見積もりとは少しずれる——その分の幅を持たせる。
                     var floor = Math.Max(1.12, Math.Min(1.30,
-                        ThemeManager.Contrast(panel, Color("FgDim")) / ThemeManager.PaneHeaderMinTextContrast - 0.01));
+                        ThemeManager.Contrast(panel, Color("FgDim")) / ThemeManager.PaneHeaderMinTextContrast - 0.03));
                     Assert.True(contrast >= floor && contrast <= 1.70,
                         $"{theme}/{accent}: Panel {panel} × 帯 {header} のコントラストが {contrast:0.000}（{floor:0.00}〜1.70 の外）");
 

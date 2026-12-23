@@ -110,8 +110,9 @@
                                     </Trigger>
                                     <DataTrigger Binding="{Binding IsActive}" Value="True">
                                         <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource Panel}" />
-                                        <!-- 名前もアクセント色に（本体のタブ帯・TABS と同じ言い切り方）。 -->
-                                        <Setter TargetName="TabTitle" Property="Foreground" Value="{DynamicResource Accent}" />
+                                        <!-- 名前は本文の色の太字で言い切る（TABS と同じく、アクセントは焦点のあるペインだけに使う）。 -->
+                                        <Setter TargetName="TabTitle" Property="Foreground" Value="{DynamicResource Fg}" />
+                                        <Setter TargetName="TabTitle" Property="FontWeight" Value="SemiBold" />
                                     </DataTrigger>
                                 </DataTemplate.Triggers>
                             </DataTemplate>
@@ -149,7 +150,7 @@
                                     <DataTemplate.Triggers>
                                         <DataTrigger Binding="{Binding IsActive}" Value="True">
                                             <Setter TargetName="OverflowTitle" Property="FontWeight" Value="SemiBold" />
-                                            <Setter TargetName="OverflowTitle" Property="Foreground" Value="{DynamicResource Accent}" />
+                                            <Setter TargetName="OverflowTitle" Property="Foreground" Value="{DynamicResource Fg}" />
                                         </DataTrigger>
                                     </DataTemplate.Triggers>
                                 </DataTemplate>

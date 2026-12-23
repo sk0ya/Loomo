@@ -201,8 +201,8 @@
 
     <!-- ===== ActivityBar icon button =====
          IconButton に「いまこの面を見ている」印を足したもの。Tag に真偽値を束ねると、
-         左端のアクセントバー＋アクセントの薄い面＋通常より明るい字で強調する。
-         アクセント色は暗いパレットもあるので字そのものには使わず、バーと面で示す。 -->
+         左端のバー＋薄い面＋通常より明るい字で強調する。バーと面は本文の色（Fg）で、アクセントは使わない
+         （アクセントは焦点のあるペインの印だけに使う, 2026-12-23。ここまでアクセントだと画面の端が赤く散った）。 -->
     <Style x:Key="ActivityIconButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
         <Setter Property="Template">
             <Setter.Value>
@@ -210,9 +210,9 @@
                     <Grid>
                         <Border x:Name="b" Background="{TemplateBinding Background}" />
                         <!-- アクセントの面。Opacity で敷くのでどのパレットでも背景に馴染む。 -->
-                        <Border x:Name="tint" Background="{DynamicResource Accent}" Opacity="0" />
+                        <Border x:Name="tint" Background="{DynamicResource Fg}" Opacity="0" />
                         <Border x:Name="bar" Width="3" HorizontalAlignment="Left"
-                                Background="{DynamicResource Accent}" Visibility="Collapsed" />
+                                Background="{DynamicResource Fg}" Visibility="Collapsed" />
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center">
                             <ContentPresenter.Resources>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource ContentText}" />
@@ -226,7 +226,7 @@
                         </Trigger>
                         <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
                             <Setter TargetName="bar" Property="Visibility" Value="Visible" />
-                            <Setter TargetName="tint" Property="Opacity" Value="0.18" />
+                            <Setter TargetName="tint" Property="Opacity" Value="0.08" />
                             <Setter Property="Foreground" Value="{DynamicResource Fg}" />
                         </DataTrigger>
                         <Trigger Property="IsEnabled" Value="False">
@@ -247,9 +247,9 @@
                 <ControlTemplate TargetType="Button">
                     <Grid>
                         <Border x:Name="b" Background="{TemplateBinding Background}" />
-                        <Border x:Name="tint" Background="{DynamicResource Accent}" Opacity="0" />
+                        <Border x:Name="tint" Background="{DynamicResource Fg}" Opacity="0" />
                         <Border x:Name="bar" Width="3" HorizontalAlignment="Right"
-                                Background="{DynamicResource Accent}" Visibility="Collapsed" />
+                                Background="{DynamicResource Fg}" Visibility="Collapsed" />
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center">
                             <ContentPresenter.Resources>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource ContentText}" />
@@ -263,7 +263,7 @@
                         </Trigger>
                         <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
                             <Setter TargetName="bar" Property="Visibility" Value="Visible" />
-                            <Setter TargetName="tint" Property="Opacity" Value="0.18" />
+                            <Setter TargetName="tint" Property="Opacity" Value="0.08" />
                             <Setter Property="Foreground" Value="{DynamicResource Fg}" />
                         </DataTrigger>
                         <Trigger Property="IsEnabled" Value="False">
@@ -877,7 +877,10 @@
 
     <!-- ===== Header label ===== -->
     <Style x:Key="PanelHeader" TargetType="TextBlock">
-        <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
+        <!-- 帯（PaneHeaderBg）がテーマの色で一段持ち上がっているので、FgDim だと帯の上で沈む。
+             本文の色を少しだけ落として「見出しだが中身より主張しない」明るさにする。 -->
+        <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+        <Setter Property="Opacity" Value="0.82" />
         <Setter Property="FontSize" Value="{DynamicResource Fs11}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Padding" Value="10,3" />
@@ -900,7 +903,9 @@
          帯の下に来る）。帯の色差だけでは境目が甘いテーマがあるため、線で必ず 1 本引く。 -->
     <Style x:Key="PaneHeaderRule" TargetType="Border">
         <Setter Property="DockPanel.Dock" Value="Top" />
-        <Setter Property="Height" Value="1" />
+        <!-- 帯をテーマの色で十分に持ち上げた（PaneHeaderTint）ので、帯の色差だけで境目が読める。
+             線を足すと区切りが二重になってうるさいので、置き場所だけ残して高さ 0 にする。 -->
+        <Setter Property="Height" Value="0" />
         <Setter Property="Background" Value="{DynamicResource Border}" />
     </Style>
 
@@ -912,10 +917,10 @@
         <!-- 高さは帯が決める（中のボタン任せにするとパネルごとにズレる＝実際にズレていた）。ペインの見出しと同じ
              PaneHeaderH なので文字サイズにも追随する。中に置くボタンはこの高さに収まる大きさ（20px 程度）にする。 -->
         <Setter Property="Height" Value="{DynamicResource PaneHeaderH}" />
-        <Setter Property="Padding" Value="10,0,4,0" />
+        <Setter Property="Padding" Value="12,0,4,0" />
         <Setter Property="Background" Value="{DynamicResource PaneHeaderBg}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
-        <Setter Property="BorderThickness" Value="0,0,0,1" />
+        <Setter Property="BorderThickness" Value="0" />
     </Style>
 
     <!-- SidebarHeaderBand に置く見出し文字。左の余白は帯の Padding が持つので 0、縦は帯の中央。 -->
@@ -967,8 +972,64 @@
         </Style.Triggers>
     </Style>
 
-    <!-- ペイン境界のリサイズつまみ。6px の操作領域は透明のまま確保し、通常時はテーマの
-         Border で 1px、ホバー／ドラッグ時だけ Accent の 2px 線として見せる。 -->
+    <!-- 部屋のペイン（タイル・サイドバー）どうしの GridSplitter。PaneResizeThumb と同じ見え方：
+         普段は透明（すき間＝地の色が区切り）、乗せた・掴んだときだけ中央に Accent の 2px 線。
+         コードで組むタイルの区切り（ShellWindow.PaneLayout.cs）もこれを当てる。 -->
+    <Style x:Key="RoomColumnSplitter" TargetType="GridSplitter">
+        <Setter Property="Width" Value="6" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+        <Setter Property="ResizeDirection" Value="Columns" />
+        <Setter Property="Cursor" Value="SizeWE" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="GridSplitter">
+                    <Grid Background="Transparent">
+                        <Border x:Name="line" Width="2" HorizontalAlignment="Center" Background="Transparent" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="line" Property="Background" Value="{DynamicResource Accent}" />
+                        </Trigger>
+                        <Trigger Property="IsDragging" Value="True">
+                            <Setter TargetName="line" Property="Background" Value="{DynamicResource Accent}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="RoomRowSplitter" TargetType="GridSplitter">
+        <Setter Property="Height" Value="6" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+        <Setter Property="ResizeDirection" Value="Rows" />
+        <Setter Property="Cursor" Value="SizeNS" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="GridSplitter">
+                    <Grid Background="Transparent">
+                        <Border x:Name="line" Height="2" VerticalAlignment="Center" Background="Transparent" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="line" Property="Background" Value="{DynamicResource Accent}" />
+                        </Trigger>
+                        <Trigger Property="IsDragging" Value="True">
+                            <Setter TargetName="line" Property="Background" Value="{DynamicResource Accent}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ペイン境界のリサイズつまみ。6px の操作領域は透明のまま確保する。ペインは地（ActivityBarBg）の上に
+         置いた板で、板と板のすき間がそのまま区切りに見えるので、通常時は線を引かない。
+         ホバー／ドラッグ時だけ Accent の 2px 線として「ここを掴める」と見せる。 -->
     <Style x:Key="PaneResizeThumb" TargetType="Thumb">
         <Setter Property="Cursor" Value="SizeWE" />
         <Setter Property="Background" Value="Transparent" />
@@ -977,7 +1038,7 @@
                 <ControlTemplate TargetType="Thumb">
                     <Grid Background="Transparent">
                         <Border x:Name="Grip" Width="1" HorizontalAlignment="Center"
-                                Background="{DynamicResource Border}" />
+                                Background="Transparent" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -1003,7 +1064,7 @@
                 <ControlTemplate TargetType="Thumb">
                     <Grid Background="Transparent">
                         <Border x:Name="Grip" Height="1" VerticalAlignment="Center"
-                                Background="{DynamicResource Border}" />
+                                Background="Transparent" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
