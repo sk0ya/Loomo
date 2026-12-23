@@ -973,10 +973,10 @@
     </Style>
 
     <!-- 部屋のペイン（タイル・サイドバー）どうしの GridSplitter。PaneResizeThumb と同じ見え方：
-         普段は透明（すき間＝地の色が区切り）、乗せた・掴んだときだけ中央に Accent の 2px 線。
+         普段は透明（すき間 8px＝地の色が区切り）、乗せた・掴んだときだけ中央に Accent の 2px 線。
          コードで組むタイルの区切り（ShellWindow.PaneLayout.cs）もこれを当てる。 -->
     <Style x:Key="RoomColumnSplitter" TargetType="GridSplitter">
-        <Setter Property="Width" Value="6" />
+        <Setter Property="Width" Value="8" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="VerticalAlignment" Value="Stretch" />
         <Setter Property="ResizeDirection" Value="Columns" />
@@ -1002,7 +1002,7 @@
     </Style>
 
     <Style x:Key="RoomRowSplitter" TargetType="GridSplitter">
-        <Setter Property="Height" Value="6" />
+        <Setter Property="Height" Value="8" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="VerticalAlignment" Value="Stretch" />
         <Setter Property="ResizeDirection" Value="Rows" />

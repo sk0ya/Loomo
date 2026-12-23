@@ -1,4 +1,4 @@
-namespace sk0ya.Loomo.App.Views;
+﻿namespace sk0ya.Loomo.App.Views;
 /// <summary>ShellWindow: ドックモード（袖なし＝IDE 風ツールウィンドウ）。中央は<b>タイル配置のまま</b>で、
 /// 下／右の領域へ割り当てたペインだけがタイルから抜け、右端の帯のアイコンで開閉する（アイコンがタブを兼ねる）。
 /// <b>表示の差し替えだけ</b>で切替わり、レイアウトツリー（<c>_root</c>）には触れない——
@@ -8,7 +8,7 @@ public partial class ShellWindow : IDockRoomView {
     private bool _dockActive => _dockMode.Active;
     /// <summary>右帯の幅。ActivityBar と同じ 48px（対になる帯なので幅を揃える）。</summary>
     private const double DockBarWidth = 48;
-    private const double DockSplitterThickness = 6;
+    private const double DockSplitterThickness = 8;
     /// <summary>中央の枠の下限（XAML の既定値と揃える）。中央を畳むときだけ 0 に落として、
     /// 空いた場所を残った面へ渡す。</summary>
     private const double CenterMinWidth = 160;

@@ -350,7 +350,8 @@
     <!-- 最大化は code-behind で制御：通常は WM_GETMINMAXINFO でワーク領域に制限し、
          横並びのマルチモニタへは疑似最大化（SetWindowPos）で跨ぐ。タスクバーは覆わない -->
     <Border x:Name="RootBorder">
-        <Grid x:Name="ShellLayout">
+        <!-- 地の色。MainArea の外周の余白にここが見える（窓の Bg が透けると板の縁に暗い筋が出る）。 -->
+        <Grid x:Name="ShellLayout" Background="{DynamicResource ActivityBarBg}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="ActivityBarColumn" Width="48" />  <!-- ActivityBar -->
                 <ColumnDefinition Width="*" />
@@ -629,11 +630,13 @@
 
             <!-- ===== メイン領域 ===== -->
             <!-- 地（ActivityBarBg＝タイトルバー・アクティビティバー・軌跡と同じ色）。ペインとサイドバーの区画は
-                 この上に置いた板（Panel）で、板どうしのすき間（スプリッターの 6px）がそのまま区切りに見える。 -->
-            <Grid x:Name="MainArea" Grid.Row="1" Grid.Column="1" Background="{DynamicResource ActivityBarBg}">
+                 この上に置いた板（Panel）で、板どうしのすき間（スプリッターの 8px）がそのまま区切りに見える。
+                 外周にも余白を取り、板がタイトルバー・アクティビティバー・軌跡に貼り付かないようにする
+                 （右はドックのアイコン列＝地と同じ色なので要らない）。 -->
+            <Grid x:Name="MainArea" Grid.Row="1" Grid.Column="1" Margin="4,6,0,6" Background="{DynamicResource ActivityBarBg}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition x:Name="SidebarColumn" Width="220" MinWidth="120" />   <!-- Sidebar -->
-                    <ColumnDefinition x:Name="SidebarSplitterColumn" Width="6" />    <!-- splitter -->
+                    <ColumnDefinition x:Name="SidebarSplitterColumn" Width="8" />    <!-- splitter -->
                     <!-- 動的ペインホスト／ステージ。MinWidth はサイドバー幅ドラッグや袖（固定 250px）の
                          出現でここが 0 幅まで潰れないための下限（0 幅のタイルは操作不能だし、中の
                          WebView2 が 0 サイズ配置で落ちる原因にもなる。→ WebViewArrangePolicy）。 -->

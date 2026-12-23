@@ -1,4 +1,4 @@
-namespace sk0ya.Loomo.App.Views;
+﻿namespace sk0ya.Loomo.App.Views;
 /// <summary>ShellWindow: レイアウトモードの袖のカード／ミニチュア描画。袖カードの描画元のアレンジと、ライブ縮小カード（VisualBrush）の生成。袖の状態は ShellWindow.Stage.cs。</summary>
 public partial class ShellWindow {
     private const double CardAspect = 3.0 / 2.0;
@@ -114,7 +114,7 @@ public partial class ShellWindow {
         var hasWings = WingCandidates().Count > 0;   // 選択中のタブが空でも、もう一方に有れば袖は出す
         PaneLayoutDebugLog.Log($"ScheduleLayoutWings hasWings={hasWings} prevWingColumnWidth={WingColumn.Width}", withCaller: true);
         WingColumn.Width = hasWings ? new GridLength(EffectiveWingWidth) : GridLength.Auto;
-        WingSplitterColumn.Width = hasWings ? new GridLength(6) : new GridLength(0);
+        WingSplitterColumn.Width = hasWings ? new GridLength(8) : new GridLength(0);
         WingHost.Visibility = hasWings ? Visibility.Visible : Visibility.Collapsed;
         WingSplitter.Visibility = hasWings ? Visibility.Visible : Visibility.Collapsed;
         if (!hasWings) {
@@ -170,7 +170,7 @@ public partial class ShellWindow {
         var hasWings = WingCandidates().Count > 0;
         WingHost.Visibility = hasWings ? Visibility.Visible : Visibility.Collapsed;
         WingSplitter.Visibility = WingHost.Visibility;
-        WingSplitterColumn.Width = WingHost.Visibility == Visibility.Visible ? new GridLength(6) : new GridLength(0);
+        WingSplitterColumn.Width = WingHost.Visibility == Visibility.Visible ? new GridLength(8) : new GridLength(0);
         if (hasWings)
             WingColumn.Width = new GridLength(EffectiveWingWidth);
         UpdateWingToolbar();

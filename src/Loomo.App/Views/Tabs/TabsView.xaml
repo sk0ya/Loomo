@@ -366,12 +366,13 @@
                     <Setter TargetName="EntryTitle" Property="Foreground" Value="{DynamicResource FgDim}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsActive}" Value="True">
-                    <!-- 行全体を選択の色で塗って言い切る（行頭のバーは 3px しかなく、一覧が伸びるほど
-                         「いま見ているタブ」を探す目が端まで往復する）。アクセントは焦点のあるペインだけに使うので、
-                         名前もバーもアクセントにしない（赤系のアクセントだと、エラーの行に見えた）。 -->
-                    <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource SelectionBg}" />
-                    <Setter TargetName="ActiveBar" Property="Background" Value="{DynamicResource Fg}" />
-                    <Setter TargetName="EntryTitle" Property="Foreground" Value="{DynamicResource Fg}" />
+                    <!-- 名前と行頭のバーはアクセント色にする（行頭のバーは 3px しかなく、一覧が伸びるほど
+                         「いま見ているタブ」を探す目が端まで往復する——文字そのもので言い切る）。
+                         画面のアクセントは焦点のペインの印と主の操作に絞ったが、TABS の見ているタブは例外として残す
+                         （利用者の指定, 2026-12-23）。地を SelectionBg にすると暗いアクセント（臙脂）の文字が沈むので Bg。 -->
+                    <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource Bg}" />
+                    <Setter TargetName="ActiveBar" Property="Background" Value="{DynamicResource Accent}" />
+                    <Setter TargetName="EntryTitle" Property="Foreground" Value="{DynamicResource Accent}" />
                     <Setter TargetName="CloseButton" Property="Visibility" Value="Visible" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsTerminalLastFailed}" Value="True">
