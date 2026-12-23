@@ -1,4 +1,4 @@
-using System.Windows.Controls;
+﻿using System.Windows.Controls;
 using System.Windows.Documents;
 
 namespace sk0ya.Loomo.App.Services;
@@ -40,6 +40,9 @@ internal sealed class CommandPaletteController(
     /// <summary>項目を選ばずに閉じられた（Escape・外側クリック・一覧の差し替え）ときに1回だけ呼ぶ。
     /// パレットを「選んでもらう問い」として使う側（タスクの pickString 入力）が、取り消しを知るため。</summary>
     private Action? _dismissed;
+
+    /// <summary>選んでいる行が動くたびに呼ぶ（「選んでもらう一覧」で、選ぶ前に試させる側＝カラーテーマの試着）。閉じたら外す。</summary>
+    private Action<PaletteCommand>? _highlighted;
 
     private CommandPaletteSearchPresenter? _searchPresenter;
     private CommandPaletteSearchPresenter SearchPresentation
@@ -113,6 +116,18 @@ internal sealed class CommandPaletteController(
         _dismissed = onDismissed;
     }
 
+    /// <summary>選んでもらう一覧を出し、選んでいる行が動くたびに <paramref name="onHighlighted"/> を呼ぶ（試着）。
+    /// 開いた直後は <paramref name="selectedIndex"/> の行を選んでおく（いまの値の行）。選ばずに閉じたら <paramref name="onDismissed"/>。</summary>
+    public void ShowChoice(IReadOnlyList<PaletteCommand> items, Action onDismissed, Action<PaletteCommand> onHighlighted, int selectedIndex)
+    {
+        _highlighted = null;   // 開くときの最初の選択では試着しない（いまの値そのものなので）
+        Open(PaletteMode.Command, items);
+        _dismissed = onDismissed;
+        if (selectedIndex >= 0 && selectedIndex < list.Items.Count)
+            Select(selectedIndex);
+        _highlighted = onHighlighted;
+    }
+
     /// <summary>探し方の案内をそのままクリックできるようにし、選択中のモードをアクセント色で示す。</summary>
     private void SetHint(PaletteMode activeMode)
     {
@@ -176,6 +191,7 @@ internal sealed class CommandPaletteController(
         if (!IsOpen)
             return;
         overlay.Visibility = Visibility.Collapsed;
+        _highlighted = null;
         TakeDismissed()?.Invoke();
         search.Cancel();
         view.SetNavigation(false);
@@ -202,6 +218,7 @@ internal sealed class CommandPaletteController(
             view.ClearPreview();
             return;
         }
+        _highlighted?.Invoke(command);
         if (command.Target is { } target)
             _ = LoadPreviewAsync(target);
         else

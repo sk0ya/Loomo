@@ -182,6 +182,35 @@ public sealed class ShellAppearanceCoordinator
         "everforestlight" => MakeTerminalTheme("#5C6A72", "#FDF6E3", EverforestLightAnsiPalette, "#5C6A72", "#FFE6E9C4"),
         "ayulight" => MakeTerminalTheme("#5C6166", "#F8F9FA", AyuLightAnsiPalette, "#FFAA33", "#FFD6E4F2"),
         "kanagawalotus" => MakeTerminalTheme("#545464", "#F2ECBC", KanagawaLotusAnsiPalette, "#43436C", "#FFC9CBD1"),
+        "tokyonightstorm" => MakeTerminalTheme("#C0CAF5", "#24283B", TokyoNightStormAnsiPalette, "#7AA2F7", "#DD2E3C64"),
+        "tokyonightmoon" => MakeTerminalTheme("#C8D3F5", "#222436", TokyoNightMoonAnsiPalette, "#82AAFF", "#DD2D3F76"),
+        "rosepinemoon" => MakeTerminalTheme("#E0DEF4", "#232136", RosePineMoonAnsiPalette, "#C4A7E7", "#DD393552"),
+        "ayumirage" => MakeTerminalTheme("#CCCAC2", "#1F2430", AyuMirageAnsiPalette, "#FFCC66", "#DD33415E"),
+        "githubdarkdimmed" => MakeTerminalTheme("#ADBAC7", "#22272E", GitHubDarkDimmedAnsiPalette, "#539BF5", "#DD2B4266"),
+        "gruvboxmaterial" => MakeTerminalTheme("#D4BE98", "#282828", GruvboxMaterialAnsiPalette, "#7DAEA3", "#DD45403D"),
+        "nightfox" => MakeTerminalTheme("#CDCECF", "#192330", NightfoxAnsiPalette, "#719CD6", "#DD2B3B51"),
+        "carbonfox" => MakeTerminalTheme("#F2F4F8", "#161616", CarbonfoxAnsiPalette, "#78A9FF", "#DD2A2A2A"),
+        "duskfox" => MakeTerminalTheme("#E0DEF4", "#232136", DuskfoxAnsiPalette, "#569FBA", "#DD433C59"),
+        "terafox" => MakeTerminalTheme("#E6EAEA", "#152528", TerafoxAnsiPalette, "#5A93AA", "#DD293E40"),
+        "icebergdark" => MakeTerminalTheme("#C6C8D1", "#161821", IcebergDarkAnsiPalette, "#84A0C6", "#DD272C42"),
+        "flexokidark" => MakeTerminalTheme("#CECDC3", "#100F0F", FlexokiDarkAnsiPalette, "#4385BE", "#DD282726"),
+        "zenburn" => MakeTerminalTheme("#DCDCCC", "#3F3F3F", ZenburnAnsiPalette, "#8CD0D3", "#DD5F5F5F"),
+        "melange" => MakeTerminalTheme("#ECE1D7", "#292522", MelangeAnsiPalette, "#E49B5D", "#DD4D453E"),
+        "modusvivendi" => MakeTerminalTheme("#FFFFFF", "#000000", ModusVivendiAnsiPalette, "#2FAFFF", "#DD5A5A5A"),
+        "synthwave84" => MakeTerminalTheme("#F0EFF1", "#262335", Synthwave84AnsiPalette, "#FF7EDB", "#DD463465"),
+        "cobalt2" => MakeTerminalTheme("#FFFFFF", "#193549", Cobalt2AnsiPalette, "#FFC600", "#DD185294"),
+        "horizon" => MakeTerminalTheme("#D5D8DA", "#1C1E26", HorizonAnsiPalette, "#E95678", "#DD3D4052"),
+        "materialocean" => MakeTerminalTheme("#A6ACCD", "#0F111A", MaterialOceanAnsiPalette, "#84FFFF", "#DD2A2F45"),
+        "andromeda" => MakeTerminalTheme("#D5CED9", "#23262E", AndromedaAnsiPalette, "#00E8C6", "#DD3D4352"),
+        "sonokai" => MakeTerminalTheme("#E2E2E3", "#2C2E34", SonokaiAnsiPalette, "#76CCE0", "#DD3B3E48"),
+        "tomorrownight" => MakeTerminalTheme("#C5C8C6", "#1D1F21", TomorrowNightAnsiPalette, "#81A2BE", "#DD373B41"),
+        "dayfox" => MakeTerminalTheme("#3D2B5A", "#F6F2EE", DayfoxAnsiPalette, "#3D2B5A", "#FFE7D2BE"),
+        "iceberglight" => MakeTerminalTheme("#33374C", "#E8E9EC", IcebergLightAnsiPalette, "#33374C", "#FFC9CDD7"),
+        "flexokilight" => MakeTerminalTheme("#100F0F", "#FFFCF0", FlexokiLightAnsiPalette, "#100F0F", "#FFE6E4D9"),
+        "modusoperandi" => MakeTerminalTheme("#000000", "#FFFFFF", ModusOperandiAnsiPalette, "#000000", "#FFBDBDBD"),
+        "tomorrow" => MakeTerminalTheme("#4D4D4C", "#FFFFFF", TomorrowAnsiPalette, "#4D4D4C", "#FFD6D6D6"),
+        "nightowllight" => MakeTerminalTheme("#403F53", "#FBFBFB", NightOwlLightAnsiPalette, "#403F53", "#FFE0E0E0"),
+        "papercolorlight" => MakeTerminalTheme("#444444", "#EEEEEE", PaperColorLightAnsiPalette, "#444444", "#FFD0D0D0"),
         _ => MakeTerminalTheme("#D4D4D4", "#1E1E1E", DarkAnsiPalette, "#5FAFFF", "#DD2E5C8A"),
     };
 
@@ -256,6 +285,151 @@ public sealed class ShellAppearanceCoordinator
     [
         "#1F1F28", "#C84053", "#6F894E", "#77713F", "#4D699B", "#B35B79", "#597B75", "#545464",
         "#8A8980", "#D7474B", "#6E915F", "#836F4A", "#6693BF", "#624C83", "#5E857A", "#43436C"
+    ];
+    private static readonly string[] TokyoNightStormAnsiPalette =
+    [
+        "#3B4261", "#F7768E", "#9ECE6A", "#E0AF68", "#7AA2F7", "#BB9AF7", "#7DCFFF", "#A9B2D9",
+        "#565F89", "#F88B9F", "#ADD580", "#E5BB7F", "#8EB0F8", "#C5A9F8", "#90D6FF", "#C0CAF5"
+    ];
+    private static readonly string[] TokyoNightMoonAnsiPalette =
+    [
+        "#3B4261", "#FF757F", "#C3E88D", "#FFC777", "#82AAFF", "#C099FF", "#86E1FC", "#AFB9D8",
+        "#636DA6", "#FF8A92", "#CCEB9E", "#FFCF8B", "#95B7FF", "#C9A8FF", "#98E6FC", "#C8D3F5"
+    ];
+    private static readonly string[] RosePineMoonAnsiPalette =
+    [
+        "#44415A", "#EB6F92", "#3E8FB0", "#F6C177", "#3E8FB0", "#C4A7E7", "#9CCFD8", "#C4C2D8",
+        "#6E6A86", "#EE85A2", "#5BA0BC", "#F7CA8B", "#5BA0BC", "#CDB4EB", "#ABD6DE", "#E0DEF4"
+    ];
+    private static readonly string[] AyuMirageAnsiPalette =
+    [
+        "#343F4C", "#F28779", "#D5FF80", "#FFD173", "#73D0FF", "#DFBFFF", "#95E6CB", "#B2B1AC",
+        "#707A8C", "#F4998D", "#DBFF93", "#FFD888", "#88D7FF", "#E4C9FF", "#A5EAD3", "#CCCAC2"
+    ];
+    private static readonly string[] GitHubDarkDimmedAnsiPalette =
+    [
+        "#444C56", "#F47067", "#57AB5A", "#C69026", "#539BF5", "#B083F0", "#39C5CF", "#98A4B0",
+        "#768390", "#F6857E", "#70B873", "#CFA147", "#6DAAF6", "#BC96F2", "#57CED6", "#ADBAC7"
+    ];
+    private static readonly string[] GruvboxMaterialAnsiPalette =
+    [
+        "#504945", "#EA6962", "#A9B665", "#D8A657", "#7DAEA3", "#D3869B", "#89B482", "#BAA887",
+        "#928374", "#ED807A", "#B6C17C", "#DEB370", "#90BAB1", "#DA98AA", "#9BBF95", "#D4BE98"
+    ];
+    private static readonly string[] NightfoxAnsiPalette =
+    [
+        "#39506D", "#C94F6D", "#81B29A", "#DBC074", "#719CD6", "#9D79D6", "#63CDCF", "#B2B4B7",
+        "#738091", "#D16983", "#94BEA9", "#E0C989", "#86ABDC", "#AC8DDC", "#7AD4D6", "#CDCECF"
+    ];
+    private static readonly string[] CarbonfoxAnsiPalette =
+    [
+        "#3D3D3D", "#EE5396", "#25BE6A", "#08BDBA", "#78A9FF", "#BE95FF", "#33B1FF", "#D1D3D6",
+        "#6E6F70", "#F16DA6", "#46C880", "#2DC7C4", "#8CB6FF", "#C8A5FF", "#52BDFF", "#F2F4F8"
+    ];
+    private static readonly string[] DuskfoxAnsiPalette =
+    [
+        "#4B4673", "#EB6F92", "#A3BE8C", "#F6C177", "#569FBA", "#C4A7E7", "#9CCFD8", "#C4C2D8",
+        "#817C9C", "#EE85A2", "#B1C89D", "#F7CA8B", "#6FADC4", "#CDB4EB", "#ABD6DE", "#E0DEF4"
+    ];
+    private static readonly string[] TerafoxAnsiPalette =
+    [
+        "#254147", "#E85C51", "#7AA4A1", "#FDA47F", "#5A93AA", "#AD5C7C", "#A1CDD8", "#C7CCCD",
+        "#6D7F8B", "#EB746B", "#8EB2AF", "#FDB292", "#73A3B7", "#B97490", "#AFD4DE", "#E6EAEA"
+    ];
+    private static readonly string[] IcebergDarkAnsiPalette =
+    [
+        "#2E3244", "#E27878", "#B4BE82", "#E2A478", "#84A0C6", "#A093C7", "#89B8C2", "#ACAEB7",
+        "#6B7089", "#E68C8C", "#BFC895", "#E6B28C", "#96AECF", "#AEA3CF", "#9BC3CB", "#C6C8D1"
+    ];
+    private static readonly string[] FlexokiDarkAnsiPalette =
+    [
+        "#343331", "#D14D41", "#879A39", "#D0A215", "#4385BE", "#8B7EC8", "#3AA99F", "#B2B0A8",
+        "#878580", "#D8685E", "#99A957", "#D7B038", "#5F97C8", "#9C91D0", "#58B6AD", "#CECDC3"
+    ];
+    private static readonly string[] ZenburnAnsiPalette =
+    [
+        "#4F4F4F", "#CC9393", "#7F9F7F", "#F0DFAF", "#8CD0D3", "#DC8CC3", "#93E0E3", "#C4C4B7",
+        "#7F9F7F", "#D4A3A3", "#92AD92", "#F2E4BB", "#9DD7DA", "#E19DCC", "#A3E5E7", "#DCDCCC"
+    ];
+    private static readonly string[] MelangeAnsiPalette =
+    [
+        "#403A36", "#D47766", "#85B695", "#EBC06D", "#A3A9CE", "#CF9BC2", "#89B3B6", "#CFC5BC",
+        "#867462", "#DA8B7D", "#97C1A5", "#EEC983", "#B1B6D5", "#D6AACB", "#9BBEC1", "#ECE1D7"
+    ];
+    private static readonly string[] ModusVivendiAnsiPalette =
+    [
+        "#535353", "#FF5F59", "#44BC44", "#D0BC00", "#2FAFFF", "#B6A0FF", "#00D3D0", "#D9D9D9",
+        "#989898", "#FF7772", "#60C660", "#D7C626", "#4EBBFF", "#C1AEFF", "#26DAD7", "#FFFFFF"
+    ];
+    private static readonly string[] Synthwave84AnsiPalette =
+    [
+        "#34294F", "#FE4450", "#72F1B8", "#FEDE5D", "#03EDF9", "#FF7EDB", "#36F9F6", "#D2D0D5",
+        "#848BBD", "#FE606A", "#87F3C3", "#FEE375", "#29F0FA", "#FF91E0", "#54FAF7", "#F0EFF1"
+    ];
+    private static readonly string[] Cobalt2AnsiPalette =
+    [
+        "#234E6D", "#FF628C", "#3AD900", "#FFC600", "#0088FF", "#FB94FF", "#80FCFF", "#DCE1E4",
+        "#0088FF", "#FF7A9D", "#58DF26", "#FFCF26", "#269AFF", "#FCA4FF", "#93FCFF", "#FFFFFF"
+    ];
+    private static readonly string[] HorizonAnsiPalette =
+    [
+        "#2E303E", "#E95678", "#29D398", "#FAC29A", "#26BBD9", "#EE64AE", "#59E3E3", "#B9BCBF",
+        "#6C6F93", "#EC6F8C", "#49DAA7", "#FBCBA9", "#47C5DF", "#F17BBA", "#72E7E7", "#D5D8DA"
+    ];
+    private static readonly string[] MaterialOceanAnsiPalette =
+    [
+        "#1F2233", "#F07178", "#C3E88D", "#FFCB6B", "#82AAFF", "#C792EA", "#89DDFF", "#8F95B2",
+        "#717CB4", "#F2868C", "#CCEB9E", "#FFD381", "#95B7FF", "#CFA2ED", "#9BE2FF", "#A6ACCD"
+    ];
+    private static readonly string[] AndromedaAnsiPalette =
+    [
+        "#373941", "#EE5D43", "#96E072", "#FFE66D", "#7CB7FF", "#C74DED", "#00E8C6", "#BAB5BF",
+        "#8A8C93", "#F1755F", "#A6E587", "#FFEA83", "#90C2FF", "#CF68F0", "#26EBCF", "#D5CED9"
+    ];
+    private static readonly string[] SonokaiAnsiPalette =
+    [
+        "#414550", "#FC5D7C", "#9ED072", "#E7C664", "#76CCE0", "#B39DF3", "#76CCE0", "#C7C7C9",
+        "#7F8490", "#FC7590", "#ADD787", "#EBCF7B", "#8BD4E5", "#BEACF5", "#8BD4E5", "#E2E2E3"
+    ];
+    private static readonly string[] TomorrowNightAnsiPalette =
+    [
+        "#373B41", "#CC6666", "#B5BD68", "#F0C674", "#81A2BE", "#B294BB", "#8ABEB7", "#ACAFAD",
+        "#969896", "#D47D7D", "#C0C77F", "#F2CF89", "#94B0C8", "#BEA4C5", "#9CC8C2", "#C5C8C6"
+    ];
+    private static readonly string[] DayfoxAnsiPalette =
+    [
+        "#3D2B5A", "#A5222F", "#396847", "#AC5402", "#2848A9", "#6E33CE", "#287980", "#C8C0C9",
+        "#837A72", "#911E29", "#325C3E", "#974A02", "#233F95", "#612DB5", "#236A71", "#E0DADC"
+    ];
+    private static readonly string[] IcebergLightAnsiPalette =
+    [
+        "#33374C", "#CC517A", "#668E3D", "#C57339", "#2D539E", "#7759B4", "#3F83A6", "#BBBCC4",
+        "#8389A3", "#B4476B", "#5A7D36", "#AD6532", "#28498B", "#694E9E", "#377392", "#D2D4D9"
+    ];
+    private static readonly string[] FlexokiLightAnsiPalette =
+    [
+        "#100F0F", "#AF3029", "#66800B", "#AD8301", "#205EA6", "#5E409D", "#24837B", "#C3C1B8",
+        "#6F6E69", "#9A2A24", "#5A710A", "#987301", "#1C5392", "#53388A", "#20736C", "#E2E0D5"
+    ];
+    private static readonly string[] ModusOperandiAnsiPalette =
+    [
+        "#000000", "#A60000", "#006800", "#6F5500", "#0031A9", "#721045", "#005E8B", "#BFBFBF",
+        "#595959", "#920000", "#005C00", "#624B00", "#002B95", "#640E3D", "#00537A", "#E0E0E0"
+    ];
+    private static readonly string[] TomorrowAnsiPalette =
+    [
+        "#4D4D4C", "#C82829", "#718C00", "#B08000", "#4271AE", "#8959A8", "#3E999F", "#D2D2D2",
+        "#8E908C", "#B02324", "#637B00", "#9B7100", "#3A6399", "#794E94", "#37878C", "#EAEAEA"
+    ];
+    private static readonly string[] NightOwlLightAnsiPalette =
+    [
+        "#403F53", "#DE3D3B", "#08916A", "#B08800", "#4876D6", "#994CC3", "#0C969B", "#CCCCD1",
+        "#989FB1", "#C33634", "#07805D", "#9B7800", "#3F68BC", "#8743AC", "#0B8488", "#E5E4E7"
+    ];
+    private static readonly string[] PaperColorLightAnsiPalette =
+    [
+        "#444444", "#AF0000", "#008700", "#AF8700", "#0087AF", "#8700AF", "#005F87", "#C4C4C4",
+        "#878787", "#9A0000", "#007700", "#9A7700", "#00779A", "#77009A", "#005477", "#DADADA"
     ];
     private static readonly string[] DarkAnsiPalette =
     [

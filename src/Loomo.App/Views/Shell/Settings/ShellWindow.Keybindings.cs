@@ -87,7 +87,7 @@ public partial class ShellWindow {
             ["browser.copyLink"] = BrowserRoom.CopyActiveBrowserLink, ["browser.copyUrl"] = BrowserRoom.CopyActiveBrowserUrl,
             ["browser.back"] = () => BrowserRoom.BrowserNavigateHistory(back: true), ["browser.forward"] = () => BrowserRoom.BrowserNavigateHistory(back: false),
             ["browser.reload"] = () => BrowserRoom.OnBrowserReload(this, new RoutedEventArgs()), ["browser.closeTab"] = BrowserRoom.CloseActiveBrowserTab,
-            ["sidebar.explorer"] = () => _vm.ShowExplorerCommand.Execute(null), ["sidebar.tabs"] = () => _vm.ShowTabsCommand.Execute(null), ["sidebar.git"] = () => _vm.ShowGitCommand.Execute(null), ["sidebar.running"] = () => _vm.ShowRunningCommand.Execute(null), ["sidebar.settings"] = () => _vm.ShowSettingsCommand.Execute(null), ["sidebar.appearance"] = () => _vm.ShowAppearanceCommand.Execute(null), ["explorer.revealActiveFile"] = RevealActiveFileInFolderTree, };
+            ["sidebar.explorer"] = () => _vm.ShowExplorerCommand.Execute(null), ["sidebar.tabs"] = () => _vm.ShowTabsCommand.Execute(null), ["sidebar.git"] = () => _vm.ShowGitCommand.Execute(null), ["sidebar.running"] = () => _vm.ShowRunningCommand.Execute(null), ["sidebar.settings"] = () => _vm.ShowSettingsCommand.Execute(null), ["sidebar.appearance"] = () => _vm.ShowAppearanceCommand.Execute(null), ["appearance.pickTheme"] = () => ThemePicker.Open(), ["explorer.revealActiveFile"] = RevealActiveFileInFolderTree, };
         foreach (var command in LspEditorCommandCatalog.All)
             actions[command.Id] = () => ExecuteLspEditorCommand(command.Id);
         foreach (var command in EditorCommandCatalog.All)

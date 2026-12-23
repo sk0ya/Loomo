@@ -1,0 +1,35 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- ===== Color palette (Horizon) =====
+         キーは Palette.Dark.xaml と一対一で対応させること。 -->
+    <SolidColorBrush x:Key="Bg" Color="#FF1C1E26" />
+    <SolidColorBrush x:Key="BgAlt" Color="#FF232530" />
+    <SolidColorBrush x:Key="Panel" Color="#FF1C1E26" />
+    <SolidColorBrush x:Key="ActivityBarBg" Color="#FF282A31" />
+    <SolidColorBrush x:Key="PaneHeaderBg" Color="#FF2A2C33" />
+    <SolidColorBrush x:Key="Border" Color="#FF2E303E" />
+    <SolidColorBrush x:Key="Accent" Color="#FFE95678" />
+    <SolidColorBrush x:Key="AccentHover" Color="#FFED7490" />
+    <SolidColorBrush x:Key="AccentFg" Color="#FF3F121D" />
+    <SolidColorBrush x:Key="Fg" Color="#FFD5D8DA" />
+    <SolidColorBrush x:Key="FgDim" Color="#FF9A9CA0" />
+    <!-- 検索ヒット文字の強調背景 -->
+    <SolidColorBrush x:Key="SearchHighlight" Color="#80FAC29A" />
+    <!-- リストの選択行背景（複数選択はこの帯がつながる） -->
+    <SolidColorBrush x:Key="SelectionBg" Color="#FF3D4052" />
+    <!-- 状態色（テスト成功/失敗など）。テーマごとに調整する。 -->
+    <SolidColorBrush x:Key="Success" Color="#FF29D398" />
+    <SolidColorBrush x:Key="Error" Color="#FFE95678" />
+    <!-- コード構造アウトライン（EditorSupport）の種別バッジ色。 -->
+    <SolidColorBrush x:Key="SymNamespace" Color="#FF6C6F93" />
+    <SolidColorBrush x:Key="SymType" Color="#FFFAC29A" />
+    <SolidColorBrush x:Key="SymInterface" Color="#FF59E3E3" />
+    <SolidColorBrush x:Key="SymEnum" Color="#FFFAB795" />
+    <SolidColorBrush x:Key="SymMethod" Color="#FF26BBD9" />
+    <SolidColorBrush x:Key="SymProperty" Color="#FF59E3E3" />
+    <SolidColorBrush x:Key="SymField" Color="#FFEE64AE" />
+    <SolidColorBrush x:Key="SymConstant" Color="#FFFAB795" />
+
+</ResourceDictionary>

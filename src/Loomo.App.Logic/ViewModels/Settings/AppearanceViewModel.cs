@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -141,6 +141,29 @@ public sealed partial class AppearanceViewModel : ObservableObject
             new PresetSwatch(nameof(AppTheme.Oxocarbon),         "Oxocarbon",          "#161616", "#78A9FF", "#F2F4F8"),
             new PresetSwatch(nameof(AppTheme.Poimandres),        "Poimandres",         "#1B1E28", "#5DE4C7", "#E4F0FB"),
             new PresetSwatch(nameof(AppTheme.Vesper),            "Vesper",             "#101010", "#FFC799", "#FFFFFF"),
+            // 2026-12-23 追加
+            new PresetSwatch(nameof(AppTheme.TokyoNightStorm), "Tokyo Night Storm", "#24283B", "#7AA2F7", "#C0CAF5"),
+            new PresetSwatch(nameof(AppTheme.TokyoNightMoon), "Tokyo Night Moon", "#222436", "#82AAFF", "#C8D3F5"),
+            new PresetSwatch(nameof(AppTheme.RosePineMoon), "Rosé Pine Moon", "#232136", "#C4A7E7", "#E0DEF4"),
+            new PresetSwatch(nameof(AppTheme.AyuMirage), "Ayu Mirage", "#1F2430", "#FFCC66", "#CCCAC2"),
+            new PresetSwatch(nameof(AppTheme.GitHubDarkDimmed), "GitHub Dark Dimmed", "#22272E", "#539BF5", "#ADBAC7"),
+            new PresetSwatch(nameof(AppTheme.GruvboxMaterial), "Gruvbox Material", "#282828", "#7DAEA3", "#D4BE98"),
+            new PresetSwatch(nameof(AppTheme.Nightfox), "Nightfox", "#192330", "#719CD6", "#CDCECF"),
+            new PresetSwatch(nameof(AppTheme.Carbonfox), "Carbonfox", "#161616", "#78A9FF", "#F2F4F8"),
+            new PresetSwatch(nameof(AppTheme.Duskfox), "Duskfox", "#232136", "#569FBA", "#E0DEF4"),
+            new PresetSwatch(nameof(AppTheme.Terafox), "Terafox", "#152528", "#5A93AA", "#E6EAEA"),
+            new PresetSwatch(nameof(AppTheme.IcebergDark), "Iceberg Dark", "#161821", "#84A0C6", "#C6C8D1"),
+            new PresetSwatch(nameof(AppTheme.FlexokiDark), "Flexoki Dark", "#100F0F", "#4385BE", "#CECDC3"),
+            new PresetSwatch(nameof(AppTheme.Zenburn), "Zenburn", "#3F3F3F", "#8CD0D3", "#DCDCCC"),
+            new PresetSwatch(nameof(AppTheme.Melange), "Melange", "#292522", "#E49B5D", "#ECE1D7"),
+            new PresetSwatch(nameof(AppTheme.ModusVivendi), "Modus Vivendi", "#000000", "#2FAFFF", "#FFFFFF"),
+            new PresetSwatch(nameof(AppTheme.Synthwave84), "Synthwave '84", "#262335", "#FF7EDB", "#F0EFF1"),
+            new PresetSwatch(nameof(AppTheme.Cobalt2), "Cobalt2", "#193549", "#FFC600", "#FFFFFF"),
+            new PresetSwatch(nameof(AppTheme.Horizon), "Horizon", "#1C1E26", "#E95678", "#D5D8DA"),
+            new PresetSwatch(nameof(AppTheme.MaterialOcean), "Material Ocean", "#0F111A", "#84FFFF", "#A6ACCD"),
+            new PresetSwatch(nameof(AppTheme.Andromeda), "Andromeda", "#23262E", "#00E8C6", "#D5CED9"),
+            new PresetSwatch(nameof(AppTheme.Sonokai), "Sonokai", "#2C2E34", "#76CCE0", "#E2E2E3"),
+            new PresetSwatch(nameof(AppTheme.TomorrowNight), "Tomorrow Night", "#1D1F21", "#81A2BE", "#C5C8C6"),
             new PresetSwatch(nameof(AppTheme.HighContrast),    "高コントラスト",     "#000000", "#1AEBFF", "#FFFFFF"),
             // 明色系
             new PresetSwatch(nameof(AppTheme.Light),           "ライト",             "#FFFFFF", "#005FB8", "#1F1F1F"),
@@ -154,6 +177,13 @@ public sealed partial class AppearanceViewModel : ObservableObject
             new PresetSwatch(nameof(AppTheme.EverforestLight),   "Everforest Light",   "#FDF6E3", "#8DA101", "#5C6A72"),
             new PresetSwatch(nameof(AppTheme.AyuLight),          "Ayu Light",          "#F8F9FA", "#FFAA33", "#5C6166"),
             new PresetSwatch(nameof(AppTheme.KanagawaLotus),     "Kanagawa Lotus",     "#F2ECBC", "#4D699B", "#545464"),
+            new PresetSwatch(nameof(AppTheme.Dayfox), "Dayfox", "#F6F2EE", "#2848A9", "#3D2B5A"),
+            new PresetSwatch(nameof(AppTheme.IcebergLight), "Iceberg Light", "#E8E9EC", "#2D539E", "#33374C"),
+            new PresetSwatch(nameof(AppTheme.FlexokiLight), "Flexoki Light", "#FFFCF0", "#205EA6", "#100F0F"),
+            new PresetSwatch(nameof(AppTheme.ModusOperandi), "Modus Operandi", "#FFFFFF", "#0031A9", "#000000"),
+            new PresetSwatch(nameof(AppTheme.Tomorrow), "Tomorrow", "#FFFFFF", "#4271AE", "#4D4D4C"),
+            new PresetSwatch(nameof(AppTheme.NightOwlLight), "Night Owl Light", "#FBFBFB", "#4876D6", "#403F53"),
+            new PresetSwatch(nameof(AppTheme.PaperColorLight), "PaperColor Light", "#EEEEEE", "#0087AF", "#444444"),
         };
 
         // 色相順に並べる（青→紫→赤→橙→黄→緑→水色→無彩色）。同じ色相は明るい方を後ろに置く。
@@ -228,6 +258,28 @@ public sealed partial class AppearanceViewModel : ObservableObject
             new PresetSwatch("Oxocarbon",         "Oxocarbon",        "#161616", "#78A9FF", "#F2F4F8"),
             new PresetSwatch("Poimandres",        "Poimandres",       "#1B1E28", "#5DE4C7", "#A6ACCD"),
             new PresetSwatch("Vesper",            "Vesper",           "#101010", "#FFC799", "#FFFFFF"),
+            new PresetSwatch("TokyoNightStorm", "Tokyo Night Storm", "#24283B", "#7AA2F7", "#C0CAF5"),
+            new PresetSwatch("TokyoNightMoon", "Tokyo Night Moon", "#222436", "#82AAFF", "#C8D3F5"),
+            new PresetSwatch("RosePineMoon", "Rosé Pine Moon", "#232136", "#C4A7E7", "#E0DEF4"),
+            new PresetSwatch("AyuMirage", "Ayu Mirage", "#1F2430", "#FFCC66", "#CCCAC2"),
+            new PresetSwatch("GitHubDarkDimmed", "GitHub Dark Dimmed", "#22272E", "#539BF5", "#ADBAC7"),
+            new PresetSwatch("GruvboxMaterial", "Gruvbox Material", "#282828", "#7DAEA3", "#D4BE98"),
+            new PresetSwatch("Nightfox", "Nightfox", "#192330", "#719CD6", "#CDCECF"),
+            new PresetSwatch("Carbonfox", "Carbonfox", "#161616", "#78A9FF", "#F2F4F8"),
+            new PresetSwatch("Duskfox", "Duskfox", "#232136", "#569FBA", "#E0DEF4"),
+            new PresetSwatch("Terafox", "Terafox", "#152528", "#5A93AA", "#E6EAEA"),
+            new PresetSwatch("IcebergDark", "Iceberg Dark", "#161821", "#84A0C6", "#C6C8D1"),
+            new PresetSwatch("FlexokiDark", "Flexoki Dark", "#100F0F", "#4385BE", "#CECDC3"),
+            new PresetSwatch("Zenburn", "Zenburn", "#3F3F3F", "#8CD0D3", "#DCDCCC"),
+            new PresetSwatch("Melange", "Melange", "#292522", "#E49B5D", "#ECE1D7"),
+            new PresetSwatch("ModusVivendi", "Modus Vivendi", "#000000", "#2FAFFF", "#FFFFFF"),
+            new PresetSwatch("Synthwave84", "Synthwave '84", "#262335", "#FF7EDB", "#F0EFF1"),
+            new PresetSwatch("Cobalt2", "Cobalt2", "#193549", "#FFC600", "#FFFFFF"),
+            new PresetSwatch("Horizon", "Horizon", "#1C1E26", "#E95678", "#D5D8DA"),
+            new PresetSwatch("MaterialOcean", "Material Ocean", "#0F111A", "#84FFFF", "#A6ACCD"),
+            new PresetSwatch("Andromeda", "Andromeda", "#23262E", "#00E8C6", "#D5CED9"),
+            new PresetSwatch("Sonokai", "Sonokai", "#2C2E34", "#76CCE0", "#E2E2E3"),
+            new PresetSwatch("TomorrowNight", "Tomorrow Night", "#1D1F21", "#81A2BE", "#C5C8C6"),
             new PresetSwatch("HighContrast",    "高コントラスト",   "#000000", "#1AEBFF", "#FFFFFF"),
             new PresetSwatch("Light",           "ライト",           "#FFFFFF", "#005FB8", "#1F1F1F"),
             new PresetSwatch("SolarizedLight",  "Solarized Light",  "#FDF6E3", "#1E76B8", "#586E75"),
@@ -240,6 +292,13 @@ public sealed partial class AppearanceViewModel : ObservableObject
             new PresetSwatch("EverforestLight",   "Everforest Light", "#FDF6E3", "#8DA101", "#5C6A72"),
             new PresetSwatch("AyuLight",          "Ayu Light",        "#F8F9FA", "#FFAA33", "#5C6166"),
             new PresetSwatch("KanagawaLotus",     "Kanagawa Lotus",   "#F2ECBC", "#4D699B", "#545464"),
+            new PresetSwatch("Dayfox", "Dayfox", "#F6F2EE", "#2848A9", "#3D2B5A"),
+            new PresetSwatch("IcebergLight", "Iceberg Light", "#E8E9EC", "#2D539E", "#33374C"),
+            new PresetSwatch("FlexokiLight", "Flexoki Light", "#FFFCF0", "#205EA6", "#100F0F"),
+            new PresetSwatch("ModusOperandi", "Modus Operandi", "#FFFFFF", "#0031A9", "#000000"),
+            new PresetSwatch("Tomorrow", "Tomorrow", "#FFFFFF", "#4271AE", "#4D4D4C"),
+            new PresetSwatch("NightOwlLight", "Night Owl Light", "#FBFBFB", "#4876D6", "#403F53"),
+            new PresetSwatch("PaperColorLight", "PaperColor Light", "#EEEEEE", "#0087AF", "#444444"),
         };
 
         PreviewThemes = new[]
@@ -268,6 +327,28 @@ public sealed partial class AppearanceViewModel : ObservableObject
             new PresetSwatch("Oxocarbon",         "Oxocarbon",        "#161616", "#78A9FF", "#F2F4F8"),
             new PresetSwatch("Poimandres",        "Poimandres",       "#1B1E28", "#ADD7FF", "#E4F0FB"),
             new PresetSwatch("Vesper",            "Vesper",           "#101010", "#FFC799", "#FFFFFF"),
+            new PresetSwatch("TokyoNightStorm", "Tokyo Night Storm", "#24283B", "#7AA2F7", "#C0CAF5"),
+            new PresetSwatch("TokyoNightMoon", "Tokyo Night Moon", "#222436", "#82AAFF", "#C8D3F5"),
+            new PresetSwatch("RosePineMoon", "Rosé Pine Moon", "#232136", "#3E8FB0", "#E0DEF4"),
+            new PresetSwatch("AyuMirage", "Ayu Mirage", "#1F2430", "#73D0FF", "#CCCAC2"),
+            new PresetSwatch("GitHubDarkDimmed", "GitHub Dark Dimmed", "#22272E", "#539BF5", "#ADBAC7"),
+            new PresetSwatch("GruvboxMaterial", "Gruvbox Material", "#282828", "#7DAEA3", "#D4BE98"),
+            new PresetSwatch("Nightfox", "Nightfox", "#192330", "#719CD6", "#CDCECF"),
+            new PresetSwatch("Carbonfox", "Carbonfox", "#161616", "#78A9FF", "#F2F4F8"),
+            new PresetSwatch("Duskfox", "Duskfox", "#232136", "#569FBA", "#E0DEF4"),
+            new PresetSwatch("Terafox", "Terafox", "#152528", "#5A93AA", "#E6EAEA"),
+            new PresetSwatch("IcebergDark", "Iceberg Dark", "#161821", "#84A0C6", "#C6C8D1"),
+            new PresetSwatch("FlexokiDark", "Flexoki Dark", "#100F0F", "#4385BE", "#CECDC3"),
+            new PresetSwatch("Zenburn", "Zenburn", "#3F3F3F", "#8CD0D3", "#DCDCCC"),
+            new PresetSwatch("Melange", "Melange", "#292522", "#A3A9CE", "#ECE1D7"),
+            new PresetSwatch("ModusVivendi", "Modus Vivendi", "#000000", "#2FAFFF", "#FFFFFF"),
+            new PresetSwatch("Synthwave84", "Synthwave '84", "#262335", "#03EDF9", "#F0EFF1"),
+            new PresetSwatch("Cobalt2", "Cobalt2", "#193549", "#0088FF", "#FFFFFF"),
+            new PresetSwatch("Horizon", "Horizon", "#1C1E26", "#26BBD9", "#D5D8DA"),
+            new PresetSwatch("MaterialOcean", "Material Ocean", "#0F111A", "#82AAFF", "#A6ACCD"),
+            new PresetSwatch("Andromeda", "Andromeda", "#23262E", "#7CB7FF", "#D5CED9"),
+            new PresetSwatch("Sonokai", "Sonokai", "#2C2E34", "#76CCE0", "#E2E2E3"),
+            new PresetSwatch("TomorrowNight", "Tomorrow Night", "#1D1F21", "#81A2BE", "#C5C8C6"),
             new PresetSwatch("SolarizedLight",  "Solarized Light",  "#FDF6E3", "#268BD2", "#586E75"),
             new PresetSwatch("CatppuccinLatte", "Catppuccin Latte", "#EFF1F5", "#1E66F5", "#4C4F69"),
             new PresetSwatch("RosePineDawn",    "Rosé Pine Dawn",   "#FAF4ED", "#907AA9", "#575279"),
@@ -277,6 +358,13 @@ public sealed partial class AppearanceViewModel : ObservableObject
             new PresetSwatch("EverforestLight",   "Everforest Light", "#FDF6E3", "#3A94C5", "#5C6A72"),
             new PresetSwatch("AyuLight",          "Ayu Light",        "#F8F9FA", "#399EE6", "#5C6166"),
             new PresetSwatch("KanagawaLotus",     "Kanagawa Lotus",   "#F2ECBC", "#4D699B", "#545464"),
+            new PresetSwatch("Dayfox", "Dayfox", "#F6F2EE", "#2848A9", "#3D2B5A"),
+            new PresetSwatch("IcebergLight", "Iceberg Light", "#E8E9EC", "#2D539E", "#33374C"),
+            new PresetSwatch("FlexokiLight", "Flexoki Light", "#FFFCF0", "#205EA6", "#100F0F"),
+            new PresetSwatch("ModusOperandi", "Modus Operandi", "#FFFFFF", "#0031A9", "#000000"),
+            new PresetSwatch("Tomorrow", "Tomorrow", "#FFFFFF", "#4271AE", "#4D4D4C"),
+            new PresetSwatch("NightOwlLight", "Night Owl Light", "#FBFBFB", "#4876D6", "#403F53"),
+            new PresetSwatch("PaperColorLight", "PaperColor Light", "#EEEEEE", "#0087AF", "#444444"),
         };
 
         TerminalThemes = new[]
@@ -303,6 +391,28 @@ public sealed partial class AppearanceViewModel : ObservableObject
             new PresetSwatch("Oxocarbon",         "Oxocarbon",        "#161616", "#33B1FF", "#F2F4F8"),
             new PresetSwatch("Poimandres",        "Poimandres",       "#1B1E28", "#89DDFF", "#A6ACCD"),
             new PresetSwatch("Vesper",            "Vesper",           "#101010", "#FFC799", "#FFFFFF"),
+            new PresetSwatch("TokyoNightStorm", "Tokyo Night Storm", "#24283B", "#7AA2F7", "#C0CAF5"),
+            new PresetSwatch("TokyoNightMoon", "Tokyo Night Moon", "#222436", "#82AAFF", "#C8D3F5"),
+            new PresetSwatch("RosePineMoon", "Rosé Pine Moon", "#232136", "#3E8FB0", "#E0DEF4"),
+            new PresetSwatch("AyuMirage", "Ayu Mirage", "#1F2430", "#73D0FF", "#CCCAC2"),
+            new PresetSwatch("GitHubDarkDimmed", "GitHub Dark Dimmed", "#22272E", "#539BF5", "#ADBAC7"),
+            new PresetSwatch("GruvboxMaterial", "Gruvbox Material", "#282828", "#7DAEA3", "#D4BE98"),
+            new PresetSwatch("Nightfox", "Nightfox", "#192330", "#719CD6", "#CDCECF"),
+            new PresetSwatch("Carbonfox", "Carbonfox", "#161616", "#78A9FF", "#F2F4F8"),
+            new PresetSwatch("Duskfox", "Duskfox", "#232136", "#569FBA", "#E0DEF4"),
+            new PresetSwatch("Terafox", "Terafox", "#152528", "#5A93AA", "#E6EAEA"),
+            new PresetSwatch("IcebergDark", "Iceberg Dark", "#161821", "#84A0C6", "#C6C8D1"),
+            new PresetSwatch("FlexokiDark", "Flexoki Dark", "#100F0F", "#4385BE", "#CECDC3"),
+            new PresetSwatch("Zenburn", "Zenburn", "#3F3F3F", "#8CD0D3", "#DCDCCC"),
+            new PresetSwatch("Melange", "Melange", "#292522", "#A3A9CE", "#ECE1D7"),
+            new PresetSwatch("ModusVivendi", "Modus Vivendi", "#000000", "#2FAFFF", "#FFFFFF"),
+            new PresetSwatch("Synthwave84", "Synthwave '84", "#262335", "#03EDF9", "#F0EFF1"),
+            new PresetSwatch("Cobalt2", "Cobalt2", "#193549", "#0088FF", "#FFFFFF"),
+            new PresetSwatch("Horizon", "Horizon", "#1C1E26", "#26BBD9", "#D5D8DA"),
+            new PresetSwatch("MaterialOcean", "Material Ocean", "#0F111A", "#82AAFF", "#A6ACCD"),
+            new PresetSwatch("Andromeda", "Andromeda", "#23262E", "#7CB7FF", "#D5CED9"),
+            new PresetSwatch("Sonokai", "Sonokai", "#2C2E34", "#76CCE0", "#E2E2E3"),
+            new PresetSwatch("TomorrowNight", "Tomorrow Night", "#1D1F21", "#81A2BE", "#C5C8C6"),
             new PresetSwatch("Light",           "Light",            "#FFFFFF", "#0037DA", "#1F1F1F"),
             new PresetSwatch("SolarizedLight",  "Solarized Light",  "#FDF6E3", "#268BD2", "#586E75"),
             new PresetSwatch("CatppuccinLatte", "Catppuccin Latte", "#EFF1F5", "#1E66F5", "#4C4F69"),
@@ -314,6 +424,13 @@ public sealed partial class AppearanceViewModel : ObservableObject
             new PresetSwatch("EverforestLight",   "Everforest Light", "#FDF6E3", "#3A94C5", "#5C6A72"),
             new PresetSwatch("AyuLight",          "Ayu Light",        "#F8F9FA", "#399EE6", "#5C6166"),
             new PresetSwatch("KanagawaLotus",     "Kanagawa Lotus",   "#F2ECBC", "#4D699B", "#545464"),
+            new PresetSwatch("Dayfox", "Dayfox", "#F6F2EE", "#2848A9", "#3D2B5A"),
+            new PresetSwatch("IcebergLight", "Iceberg Light", "#E8E9EC", "#2D539E", "#33374C"),
+            new PresetSwatch("FlexokiLight", "Flexoki Light", "#FFFCF0", "#205EA6", "#100F0F"),
+            new PresetSwatch("ModusOperandi", "Modus Operandi", "#FFFFFF", "#0031A9", "#000000"),
+            new PresetSwatch("Tomorrow", "Tomorrow", "#FFFFFF", "#4271AE", "#4D4D4C"),
+            new PresetSwatch("NightOwlLight", "Night Owl Light", "#FBFBFB", "#4876D6", "#403F53"),
+            new PresetSwatch("PaperColorLight", "PaperColor Light", "#EEEEEE", "#0087AF", "#444444"),
         };
 
         // 同梱の選択肢を控え、自分のテーマ（themes/*.json）を後ろに足す。保存し直すと並べ直す。
@@ -356,26 +473,12 @@ public sealed partial class AppearanceViewModel : ObservableObject
         choices.FirstOrDefault(c => string.Equals(c.Key, key, StringComparison.OrdinalIgnoreCase))
         ?? choices[fallbackIndex];
 
-    /// <summary>アプリ全体テーマ：選択を即時適用＆永続化（アクセント上書きは維持される）。</summary>
+    /// <summary>アプリ全体テーマ（設定の一覧で選んだ）：同じ名前のエディタ・ターミナル・プレビューのテーマも一緒に当てる。
+    /// 保存は少し待ってから（矢印で送り続ける間は書かない）。仕組みは AppearanceViewModel.ThemeSet.cs。</summary>
     partial void OnSelectedThemeChanged(PresetSwatch value)
     {
-        if (value is null) return;
-        if (UserThemes.TryGet(CustomThemeKind.App, value.Key) is { } user)
-        {
-            if (string.Equals(_settings.UserTheme, user.Id, StringComparison.OrdinalIgnoreCase)) return;
-            _settings.UserTheme = user.Id;
-            _themeManager.ApplyUserTheme(user);
-            Persist($"テーマを「{user.Name}」にしました");
-            AppearanceChanged?.Invoke();
-            return;
-        }
-        if (!Enum.TryParse<AppTheme>(value.Key, out var theme)
-            || (_settings.UserTheme is null && _settings.Theme == theme)) return;
-        _settings.UserTheme = null;
-        _settings.Theme = theme;
-        _themeManager.ApplyTheme(theme);
-        Persist("テーマを変更しました");
-        AppearanceChanged?.Invoke();
+        if (_applyingSet || value is null) return;
+        SelectSetFromList(value);
     }
 
     /// <summary>アクセント：選択を <see cref="AccentColor"/> 経由で適用する（空=テーマ既定）。</summary>
@@ -387,6 +490,7 @@ public sealed partial class AppearanceViewModel : ObservableObject
 
     partial void OnSelectedEditorThemeChanged(PresetSwatch value)
     {
+        if (_applyingSet) return;   // テーマひとそろいで当てている最中（ThemeSet.cs が保存・反映する）
         if (value is null || string.Equals(_settings.Appearance.EditorTheme, value.Key, StringComparison.Ordinal)) return;
         _settings.Appearance.EditorTheme = value.Key;
         PersistAppearance("エディタのテーマを変更しました");
@@ -394,6 +498,7 @@ public sealed partial class AppearanceViewModel : ObservableObject
 
     partial void OnSelectedPreviewThemeChanged(PresetSwatch value)
     {
+        if (_applyingSet) return;   // テーマひとそろいで当てている最中（ThemeSet.cs が保存・反映する）
         if (value is null || string.Equals(_settings.Appearance.MarkdownPreviewTheme, value.Key, StringComparison.Ordinal)) return;
         _settings.Appearance.MarkdownPreviewTheme = value.Key;
         PersistAppearance("プレビューのテーマを変更しました");
@@ -401,6 +506,7 @@ public sealed partial class AppearanceViewModel : ObservableObject
 
     partial void OnSelectedTerminalThemeChanged(PresetSwatch value)
     {
+        if (_applyingSet) return;   // テーマひとそろいで当てている最中（ThemeSet.cs が保存・反映する）
         if (value is null || string.Equals(_settings.Appearance.TerminalTheme, value.Key, StringComparison.Ordinal)) return;
         _settings.Appearance.TerminalTheme = value.Key;
         PersistAppearance("ターミナルのテーマを変更しました");

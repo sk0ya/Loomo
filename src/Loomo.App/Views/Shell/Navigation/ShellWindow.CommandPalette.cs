@@ -9,6 +9,9 @@ namespace sk0ya.Loomo.App.Views;
 /// 設計書 §24.2。</summary>
 public partial class ShellWindow {
     private CommandPaletteController? _palette;
+    private ThemePickerFeature? _themePicker;
+    /// <summary>パレットの「カラーテーマを選ぶ」（行を動かすと試着、Enter で決める、Esc で戻す）。</summary>
+    private ThemePickerFeature ThemePicker => _themePicker ??= new ThemePickerFeature(Palette, _vm.Appearance);
     /// <summary>パレットの振る舞い（<see cref="CommandPaletteController"/>）。ここは XAML の出来事を渡すのと、部屋の操作の一覧を組むだけ。</summary>
     private CommandPaletteController Palette => _palette ??= new CommandPaletteController(
         CommandPaletteOverlay, PaletteInput, PaletteHint, PaletteStatus, PaletteList, _paletteView, _paletteSearch,
@@ -244,6 +247,7 @@ public partial class ShellWindow {
         list.Add(new("サイドバー", "動いているもの", () => _vm.ShowRunningCommand.Execute(null), Sc("sidebar.running"), "sidebar.running"));
         list.Add(new("サイドバー", "設定", () => _vm.ShowSettingsCommand.Execute(null), Sc("sidebar.settings"), "sidebar.settings"));
         list.Add(new("サイドバー", "外観（テーマ）", () => _vm.ShowAppearanceCommand.Execute(null), Sc("sidebar.appearance"), "sidebar.appearance"));
+        list.Add(new("外観", "カラーテーマを選ぶ", () => ThemePicker.Open(), Sc("appearance.pickTheme"), "appearance.pickTheme") { Keywords = "theme color テーマ 配色" });
         list.Add(new("サイドバー", "キーボードショートカット", () => _vm.ShowKeyboardSettingsCommand.Execute(null)));
         list.Add(new("サイドバー", "エクスプローラで現在のファイルを選択（同期）", RevealActiveFileInFolderTree, Sc("explorer.revealActiveFile"), "explorer.revealActiveFile"));
         foreach (var workspace in _vm.Workspaces.Workspaces.Where(w => !w.IsActive)) {

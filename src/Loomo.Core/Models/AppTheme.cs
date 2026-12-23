@@ -26,6 +26,28 @@ public enum AppTheme
     Oxocarbon,
     Poimandres,
     Vesper,
+    TokyoNightStorm,
+    TokyoNightMoon,
+    RosePineMoon,
+    AyuMirage,
+    GitHubDarkDimmed,
+    GruvboxMaterial,
+    Nightfox,
+    Carbonfox,
+    Duskfox,
+    Terafox,
+    IcebergDark,
+    FlexokiDark,
+    Zenburn,
+    Melange,
+    ModusVivendi,
+    Synthwave84,
+    Cobalt2,
+    Horizon,
+    MaterialOcean,
+    Andromeda,
+    Sonokai,
+    TomorrowNight,
     HighContrast,
     // 明色系（IsLight() に必ず追加すること）
     Light,
@@ -38,7 +60,14 @@ public enum AppTheme
     TokyoNightDay,
     EverforestLight,
     AyuLight,
-    KanagawaLotus
+    KanagawaLotus,
+    Dayfox,
+    IcebergLight,
+    FlexokiLight,
+    ModusOperandi,
+    Tomorrow,
+    NightOwlLight,
+    PaperColorLight
 }
 
 /// <summary><see cref="AppTheme"/> の補助。</summary>
@@ -50,5 +79,12 @@ public static class AppThemeExtensions
         theme is AppTheme.Light or AppTheme.SolarizedLight or AppTheme.CatppuccinLatte
             or AppTheme.RosePineDawn or AppTheme.GruvboxLight or AppTheme.OneLight
             or AppTheme.GitHubLight or AppTheme.TokyoNightDay or AppTheme.EverforestLight
-            or AppTheme.AyuLight or AppTheme.KanagawaLotus;
+            or AppTheme.AyuLight or AppTheme.KanagawaLotus
+            or AppTheme.Dayfox
+            or AppTheme.IcebergLight
+            or AppTheme.FlexokiLight
+            or AppTheme.ModusOperandi
+            or AppTheme.Tomorrow
+            or AppTheme.NightOwlLight
+            or AppTheme.PaperColorLight;
 }

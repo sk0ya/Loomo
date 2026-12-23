@@ -44,6 +44,35 @@ internal static class EditorThemePresets
         "everforestlight" => EverforestLight,
         "ayulight" => AyuLight,
         "kanagawalotus" => KanagawaLotus,
+        "tokyonightstorm" => TokyoNightStorm,
+        "tokyonightmoon" => TokyoNightMoon,
+        "rosepinemoon" => RosePineMoon,
+        "ayumirage" => AyuMirage,
+        "githubdarkdimmed" => GitHubDarkDimmed,
+        "gruvboxmaterial" => GruvboxMaterial,
+        "nightfox" => Nightfox,
+        "carbonfox" => Carbonfox,
+        "duskfox" => Duskfox,
+        "terafox" => Terafox,
+        "icebergdark" => IcebergDark,
+        "flexokidark" => FlexokiDark,
+        "zenburn" => Zenburn,
+        "melange" => Melange,
+        "modusvivendi" => ModusVivendi,
+        "synthwave84" => Synthwave84,
+        "cobalt2" => Cobalt2,
+        "horizon" => Horizon,
+        "materialocean" => MaterialOcean,
+        "andromeda" => Andromeda,
+        "sonokai" => Sonokai,
+        "tomorrownight" => TomorrowNight,
+        "dayfox" => Dayfox,
+        "iceberglight" => IcebergLight,
+        "flexokilight" => FlexokiLight,
+        "modusoperandi" => ModusOperandi,
+        "tomorrow" => Tomorrow,
+        "nightowllight" => NightOwlLight,
+        "papercolorlight" => PaperColorLight,
         _ => null,
     };
 
@@ -210,6 +239,151 @@ internal static class EditorThemePresets
         Bg: "#F2ECBC", Fg: "#545464", Dim: "#8A8980", Accent: "#4D699B",
         Keyword: "#624C83", Str: "#6F894E", Number: "#B35B79", Type: "#597B75", Attribute: "#4E8CA2",
         Red: "#C84053", Yellow: "#77713F", Green: "#6F894E"));
+
+    private static readonly EditorTheme TokyoNightStorm = Build(new Palette(
+        Bg: "#24283B", Fg: "#C0CAF5", Dim: "#565F89", Accent: "#7AA2F7",
+        Keyword: "#BB9AF7", Str: "#9ECE6A", Number: "#FF9E64", Type: "#E0AF68", Attribute: "#7DCFFF",
+        Red: "#F7768E", Yellow: "#E0AF68", Green: "#9ECE6A", Function: "#7AA2F7"));
+
+    private static readonly EditorTheme TokyoNightMoon = Build(new Palette(
+        Bg: "#222436", Fg: "#C8D3F5", Dim: "#636DA6", Accent: "#82AAFF",
+        Keyword: "#C099FF", Str: "#C3E88D", Number: "#FF966C", Type: "#FFC777", Attribute: "#86E1FC",
+        Red: "#FF757F", Yellow: "#FFC777", Green: "#C3E88D", Function: "#82AAFF"));
+
+    private static readonly EditorTheme RosePineMoon = Build(new Palette(
+        Bg: "#232136", Fg: "#E0DEF4", Dim: "#6E6A86", Accent: "#C4A7E7",
+        Keyword: "#C4A7E7", Str: "#3E8FB0", Number: "#EA9A97", Type: "#F6C177", Attribute: "#9CCFD8",
+        Red: "#EB6F92", Yellow: "#F6C177", Green: "#3E8FB0", Function: "#3E8FB0"));
+
+    private static readonly EditorTheme AyuMirage = Build(new Palette(
+        Bg: "#1F2430", Fg: "#CCCAC2", Dim: "#707A8C", Accent: "#FFCC66",
+        Keyword: "#DFBFFF", Str: "#D5FF80", Number: "#FFA659", Type: "#FFD173", Attribute: "#95E6CB",
+        Red: "#F28779", Yellow: "#FFD173", Green: "#D5FF80", Function: "#73D0FF"));
+
+    private static readonly EditorTheme GitHubDarkDimmed = Build(new Palette(
+        Bg: "#22272E", Fg: "#ADBAC7", Dim: "#768390", Accent: "#539BF5",
+        Keyword: "#B083F0", Str: "#57AB5A", Number: "#F69D50", Type: "#C69026", Attribute: "#39C5CF",
+        Red: "#F47067", Yellow: "#C69026", Green: "#57AB5A", Function: "#539BF5"));
+
+    private static readonly EditorTheme GruvboxMaterial = Build(new Palette(
+        Bg: "#282828", Fg: "#D4BE98", Dim: "#928374", Accent: "#7DAEA3",
+        Keyword: "#D3869B", Str: "#A9B665", Number: "#E78A4E", Type: "#D8A657", Attribute: "#89B482",
+        Red: "#EA6962", Yellow: "#D8A657", Green: "#A9B665", Function: "#7DAEA3"));
+
+    private static readonly EditorTheme Nightfox = Build(new Palette(
+        Bg: "#192330", Fg: "#CDCECF", Dim: "#738091", Accent: "#719CD6",
+        Keyword: "#9D79D6", Str: "#81B29A", Number: "#F4A261", Type: "#DBC074", Attribute: "#63CDCF",
+        Red: "#C94F6D", Yellow: "#DBC074", Green: "#81B29A", Function: "#719CD6"));
+
+    private static readonly EditorTheme Carbonfox = Build(new Palette(
+        Bg: "#161616", Fg: "#F2F4F8", Dim: "#6E6F70", Accent: "#78A9FF",
+        Keyword: "#BE95FF", Str: "#25BE6A", Number: "#FF7EB6", Type: "#08BDBA", Attribute: "#33B1FF",
+        Red: "#EE5396", Yellow: "#08BDBA", Green: "#25BE6A", Function: "#78A9FF"));
+
+    private static readonly EditorTheme Duskfox = Build(new Palette(
+        Bg: "#232136", Fg: "#E0DEF4", Dim: "#817C9C", Accent: "#569FBA",
+        Keyword: "#C4A7E7", Str: "#A3BE8C", Number: "#EA9A97", Type: "#F6C177", Attribute: "#9CCFD8",
+        Red: "#EB6F92", Yellow: "#F6C177", Green: "#A3BE8C", Function: "#569FBA"));
+
+    private static readonly EditorTheme Terafox = Build(new Palette(
+        Bg: "#152528", Fg: "#E6EAEA", Dim: "#6D7F8B", Accent: "#5A93AA",
+        Keyword: "#AD5C7C", Str: "#7AA4A1", Number: "#FF8349", Type: "#FDA47F", Attribute: "#A1CDD8",
+        Red: "#E85C51", Yellow: "#FDA47F", Green: "#7AA4A1", Function: "#5A93AA"));
+
+    private static readonly EditorTheme IcebergDark = Build(new Palette(
+        Bg: "#161821", Fg: "#C6C8D1", Dim: "#6B7089", Accent: "#84A0C6",
+        Keyword: "#A093C7", Str: "#B4BE82", Number: "#E2A478", Type: "#E2A478", Attribute: "#89B8C2",
+        Red: "#E27878", Yellow: "#E2A478", Green: "#B4BE82", Function: "#84A0C6"));
+
+    private static readonly EditorTheme FlexokiDark = Build(new Palette(
+        Bg: "#100F0F", Fg: "#CECDC3", Dim: "#878580", Accent: "#4385BE",
+        Keyword: "#8B7EC8", Str: "#879A39", Number: "#DA702C", Type: "#D0A215", Attribute: "#3AA99F",
+        Red: "#D14D41", Yellow: "#D0A215", Green: "#879A39", Function: "#4385BE"));
+
+    private static readonly EditorTheme Zenburn = Build(new Palette(
+        Bg: "#3F3F3F", Fg: "#DCDCCC", Dim: "#7F9F7F", Accent: "#8CD0D3",
+        Keyword: "#DC8CC3", Str: "#7F9F7F", Number: "#DFAF8F", Type: "#F0DFAF", Attribute: "#93E0E3",
+        Red: "#CC9393", Yellow: "#F0DFAF", Green: "#7F9F7F", Function: "#8CD0D3"));
+
+    private static readonly EditorTheme Melange = Build(new Palette(
+        Bg: "#292522", Fg: "#ECE1D7", Dim: "#867462", Accent: "#E49B5D",
+        Keyword: "#CF9BC2", Str: "#85B695", Number: "#E49B5D", Type: "#EBC06D", Attribute: "#89B3B6",
+        Red: "#D47766", Yellow: "#EBC06D", Green: "#85B695", Function: "#A3A9CE"));
+
+    private static readonly EditorTheme ModusVivendi = Build(new Palette(
+        Bg: "#000000", Fg: "#FFFFFF", Dim: "#989898", Accent: "#2FAFFF",
+        Keyword: "#B6A0FF", Str: "#44BC44", Number: "#FF9F80", Type: "#D0BC00", Attribute: "#00D3D0",
+        Red: "#FF5F59", Yellow: "#D0BC00", Green: "#44BC44", Function: "#2FAFFF"));
+
+    private static readonly EditorTheme Synthwave84 = Build(new Palette(
+        Bg: "#262335", Fg: "#F0EFF1", Dim: "#848BBD", Accent: "#FF7EDB",
+        Keyword: "#FF7EDB", Str: "#72F1B8", Number: "#F97E72", Type: "#FEDE5D", Attribute: "#36F9F6",
+        Red: "#FE4450", Yellow: "#FEDE5D", Green: "#72F1B8", Function: "#03EDF9"));
+
+    private static readonly EditorTheme Cobalt2 = Build(new Palette(
+        Bg: "#193549", Fg: "#FFFFFF", Dim: "#0088FF", Accent: "#FFC600",
+        Keyword: "#FB94FF", Str: "#3AD900", Number: "#FF9D00", Type: "#FFC600", Attribute: "#80FCFF",
+        Red: "#FF628C", Yellow: "#FFC600", Green: "#3AD900", Function: "#0088FF"));
+
+    private static readonly EditorTheme Horizon = Build(new Palette(
+        Bg: "#1C1E26", Fg: "#D5D8DA", Dim: "#6C6F93", Accent: "#E95678",
+        Keyword: "#EE64AE", Str: "#29D398", Number: "#FAB795", Type: "#FAC29A", Attribute: "#59E3E3",
+        Red: "#E95678", Yellow: "#FAC29A", Green: "#29D398", Function: "#26BBD9"));
+
+    private static readonly EditorTheme MaterialOcean = Build(new Palette(
+        Bg: "#0F111A", Fg: "#A6ACCD", Dim: "#717CB4", Accent: "#84FFFF",
+        Keyword: "#C792EA", Str: "#C3E88D", Number: "#F78C6C", Type: "#FFCB6B", Attribute: "#89DDFF",
+        Red: "#F07178", Yellow: "#FFCB6B", Green: "#C3E88D", Function: "#82AAFF"));
+
+    private static readonly EditorTheme Andromeda = Build(new Palette(
+        Bg: "#23262E", Fg: "#D5CED9", Dim: "#8A8C93", Accent: "#00E8C6",
+        Keyword: "#C74DED", Str: "#96E072", Number: "#F39C12", Type: "#FFE66D", Attribute: "#00E8C6",
+        Red: "#EE5D43", Yellow: "#FFE66D", Green: "#96E072", Function: "#7CB7FF"));
+
+    private static readonly EditorTheme Sonokai = Build(new Palette(
+        Bg: "#2C2E34", Fg: "#E2E2E3", Dim: "#7F8490", Accent: "#76CCE0",
+        Keyword: "#B39DF3", Str: "#9ED072", Number: "#F39660", Type: "#E7C664", Attribute: "#76CCE0",
+        Red: "#FC5D7C", Yellow: "#E7C664", Green: "#9ED072", Function: "#76CCE0"));
+
+    private static readonly EditorTheme TomorrowNight = Build(new Palette(
+        Bg: "#1D1F21", Fg: "#C5C8C6", Dim: "#969896", Accent: "#81A2BE",
+        Keyword: "#B294BB", Str: "#B5BD68", Number: "#DE935F", Type: "#F0C674", Attribute: "#8ABEB7",
+        Red: "#CC6666", Yellow: "#F0C674", Green: "#B5BD68", Function: "#81A2BE"));
+
+    private static readonly EditorTheme Dayfox = Build(new Palette(
+        Bg: "#F6F2EE", Fg: "#3D2B5A", Dim: "#837A72", Accent: "#2848A9",
+        Keyword: "#6E33CE", Str: "#396847", Number: "#955F61", Type: "#AC5402", Attribute: "#287980",
+        Red: "#A5222F", Yellow: "#AC5402", Green: "#396847", Function: "#2848A9"));
+
+    private static readonly EditorTheme IcebergLight = Build(new Palette(
+        Bg: "#E8E9EC", Fg: "#33374C", Dim: "#8389A3", Accent: "#2D539E",
+        Keyword: "#7759B4", Str: "#668E3D", Number: "#C57339", Type: "#C57339", Attribute: "#3F83A6",
+        Red: "#CC517A", Yellow: "#C57339", Green: "#668E3D", Function: "#2D539E"));
+
+    private static readonly EditorTheme FlexokiLight = Build(new Palette(
+        Bg: "#FFFCF0", Fg: "#100F0F", Dim: "#6F6E69", Accent: "#205EA6",
+        Keyword: "#5E409D", Str: "#66800B", Number: "#BC5215", Type: "#AD8301", Attribute: "#24837B",
+        Red: "#AF3029", Yellow: "#AD8301", Green: "#66800B", Function: "#205EA6"));
+
+    private static readonly EditorTheme ModusOperandi = Build(new Palette(
+        Bg: "#FFFFFF", Fg: "#000000", Dim: "#595959", Accent: "#0031A9",
+        Keyword: "#721045", Str: "#006800", Number: "#973300", Type: "#6F5500", Attribute: "#005E8B",
+        Red: "#A60000", Yellow: "#6F5500", Green: "#006800", Function: "#0031A9"));
+
+    private static readonly EditorTheme Tomorrow = Build(new Palette(
+        Bg: "#FFFFFF", Fg: "#4D4D4C", Dim: "#8E908C", Accent: "#4271AE",
+        Keyword: "#8959A8", Str: "#718C00", Number: "#F5871F", Type: "#B08000", Attribute: "#3E999F",
+        Red: "#C82829", Yellow: "#B08000", Green: "#718C00", Function: "#4271AE"));
+
+    private static readonly EditorTheme NightOwlLight = Build(new Palette(
+        Bg: "#FBFBFB", Fg: "#403F53", Dim: "#989FB1", Accent: "#4876D6",
+        Keyword: "#994CC3", Str: "#08916A", Number: "#C96765", Type: "#B08800", Attribute: "#0C969B",
+        Red: "#DE3D3B", Yellow: "#B08800", Green: "#08916A", Function: "#4876D6"));
+
+    private static readonly EditorTheme PaperColorLight = Build(new Palette(
+        Bg: "#EEEEEE", Fg: "#444444", Dim: "#878787", Accent: "#0087AF",
+        Keyword: "#8700AF", Str: "#008700", Number: "#D75F00", Type: "#AF8700", Attribute: "#005F87",
+        Red: "#AF0000", Yellow: "#AF8700", Green: "#008700", Function: "#0087AF"));
 
     /// <summary>基準色から <see cref="EditorTheme"/> を組み立てる。地の色は背景←→文字色の混色で派生させ、
     /// ステータスバーの文字色はアクセントの明度から黒／白を選ぶ（明色アクセントでも文字が沈まないように）。</summary>

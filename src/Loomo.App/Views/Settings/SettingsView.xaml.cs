@@ -1,4 +1,4 @@
-using System.Windows.Controls;
+﻿using System.Windows.Controls;
 using sk0ya.Loomo.App.ViewModels;
 
 namespace sk0ya.Loomo.App.Views;
@@ -11,6 +11,13 @@ public partial class SettingsView : UserControl
     public SettingsView() => InitializeComponent();
 
     /// <summary>「自分で作る…」：押した欄（Tag＝種類）の自分のテーマの編集画面を開く（モードレス・1 枚だけ）。</summary>
+    /// <summary>カラーテーマのタイル：開いたとき、いまのテーマのタイルが見えるところまで送る（並びの下の方だと見えなかった）。</summary>
+    private void OnThemeTilesLoaded(object sender, System.Windows.RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.ListBox { SelectedItem: { } item } list)
+            list.ScrollIntoView(item);
+    }
+
     private void OnOpenUserThemeEditor(object sender, System.Windows.RoutedEventArgs e)
     {
         if (DataContext is ShellViewModel vm)

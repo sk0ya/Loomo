@@ -18,6 +18,43 @@
             </StackPanel>
         </DataTemplate>
 
+        <!-- カラーテーマのタイル（2026-12-23）。コンボボックスを開いて選ぶ手間をなくし、並んだ見本をクリック／矢印キーで
+             その場で切り替える。タイルはそのテーマの地の色に、そのテーマの文字色で名前を書き、下辺にアクセントの帯。 -->
+        <Style x:Key="ThemeTileItem" TargetType="ListBoxItem">
+            <Setter Property="Margin" Value="0,0,6,6" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="ToolTip" Value="{Binding Name}" />
+            <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Frame" CornerRadius="6" BorderThickness="2" BorderBrush="Transparent" Padding="1">
+                            <Border CornerRadius="4" ClipToBounds="True" Background="{Binding Bg}"
+                                    BorderBrush="{DynamicResource Border}" BorderThickness="1">
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Bottom" Height="4" Background="{Binding Accent}" />
+                                    <TextBlock Text="{Binding Name}" Foreground="{Binding Fg}" Margin="9,8,9,7"
+                                               FontSize="{DynamicResource Fs12}" TextTrimming="CharacterEllipsis" />
+                                </DockPanel>
+                            </Border>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource FgDim}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource FgDim}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- アクセントの行（単色チップ／「既定」は下地が見える）。 -->
         <DataTemplate x:Key="AccentItemTemplate">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -500,18 +537,30 @@
                                           ToolTip="サイドバー・設定・ツリー・タブ・AIバーなどアプリUIの文字サイズをまとめて指定します。見出しや補足の大小関係は比率を保ちます。エディタ／ターミナルの文字サイズは各項目で別に設定します。" />
 
                                 <Separator Margin="0,16,0,8" />
-                                <!-- テーマは部屋全体の色。ここで 1 つ選ぶと UI・エディタ・ターミナル・プレビューがまとめて変わる。
-                                     自分のテーマは ★ 付きで一覧の末尾に並び、作る入口は選択欄のすぐ隣に置く。 -->
-                                <TextBlock Style="{StaticResource FieldLabel}" Text="カラーテーマ（アプリ全体）" Margin="0,0,0,4" />
-                                <DockPanel>
+                                <!-- テーマは部屋全体の色。ここで 1 つ選ぶと UI・エディタ・ターミナル・プレビューがまとめて変わる
+                                     （同じ名前のテーマがある欄だけ。AppearanceViewModel.ThemeSet.cs）。コンボボックスではなく見本のタイルを
+                                     並べ、クリック／矢印キーでその場で切り替える。自分のテーマは ★ 付きで末尾に並ぶ。 -->
+                                <DockPanel Margin="0,0,0,4">
                                     <Button DockPanel.Dock="Right" Content="自分で作る…" Click="OnOpenUserThemeEditor" Tag="App"
                                             Style="{StaticResource SecondaryButton}" Margin="6,0,0,0"
                                             ToolTip="アプリの画面（サイドバー・パネル・設定など）の自分のテーマを作る・直す画面を開きます。作ったテーマは ★ 付きでこの一覧に並びます。" />
-                                    <ComboBox ItemsSource="{Binding Appearance.Themes}" SelectedItem="{Binding Appearance.SelectedTheme}"
-                                              ItemTemplate="{StaticResource PresetItemTemplate}" />
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="カラーテーマ" VerticalAlignment="Bottom" Margin="0" />
                                 </DockPanel>
-                                <TextBlock Style="{StaticResource FieldHint}" Margin="0,4,0,0"
-                                           Text="アプリの画面の配色です。エディタ・ターミナル・Markdown プレビューは下でそれぞれ選べます（どれも「自分で作る」で作れます）。" />
+                                <TextBlock Style="{StaticResource FieldHint}" Margin="0,0,0,6"
+                                           Text="クリックか矢印キーで、その場で切り替わります。エディタ・ターミナル・Markdown プレビューも同じ名前のテーマに変わります（下でそれぞれ選び直せます）。パレットの「カラーテーマを選ぶ」でも試せます。" />
+                                <ListBox ItemsSource="{Binding Appearance.Themes}" SelectedItem="{Binding Appearance.SelectedTheme}"
+                                         ItemContainerStyle="{StaticResource ThemeTileItem}"
+                                         Background="Transparent" BorderThickness="0" MaxHeight="330"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         AutomationProperties.Name="カラーテーマ"
+                                         Loaded="OnThemeTilesLoaded"
+                                         KeyboardNavigation.DirectionalNavigation="Contained">
+                                    <ListBox.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Columns="3" />
+                                        </ItemsPanelTemplate>
+                                    </ListBox.ItemsPanel>
+                                </ListBox>
                                 <TextBlock Text="{Binding Appearance.UserThemeErrors}" Foreground="{DynamicResource Error}"
                                            TextWrapping="Wrap" FontSize="{DynamicResource Fs11}">
                                     <TextBlock.Style>
