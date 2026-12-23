@@ -537,7 +537,7 @@
                                   ToolTip="コミットの点を出す・畳む（1 つだけ・一部だけのコミットの変更に絞れる）"
                                   IsChecked="{Binding IsCommitPickerOpen}" />
                 </StackPanel>
-                <!-- いま見ているもの：コミット範囲の札（押すと Git の一覧で選ぶ・× で作業ツリーへ）と、全体ならその中身・ファイルの数。
+                <!-- いま見ているもの：コミット範囲の札（押すと Git の一覧で選ぶ・× で作業ツリーへ）。
                      札はコミットの点と同じ段に置く（ペインのヘッダーだと、どのコミットの話か離れて見えた）。読めない・空のときはその一言。 -->
                 <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,6,0">
                     <!-- Git セッションから連携されたコミット範囲の札：本体を押すと Git 一覧でそのコミットを選び、
@@ -561,9 +561,6 @@
                             ToolTip="作業ツリーへ戻る前に見ていたコミットの差分へ戻る"
                             Command="{Binding ReturnToGitTargetCommand}"
                             Visibility="{Binding CanReturnToGitTarget, Converter={StaticResource BoolToVis}}" />
-                    <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                               FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource Fg}"
-                               Text="{Binding CommitStripSummary}" />
                     <TextBlock Margin="8,0,0,0" Text="{Binding CommitPickerMessage}" TextTrimming="CharacterEllipsis"
                                VerticalAlignment="Center" FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource FgDim}"
                                Visibility="{Binding CommitPickerMessage, Converter={StaticResource NonEmptyToVis}}" />

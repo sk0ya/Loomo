@@ -1200,7 +1200,6 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
         ReplaceFileTree(tree);
         TrackOtherRepositories();
         EnsureCommitRowsLoaded();
-        OnPropertyChanged(nameof(CommitStripSummary));
         DiffFileItem? reselect = null;
         foreach (var item in items)
         {

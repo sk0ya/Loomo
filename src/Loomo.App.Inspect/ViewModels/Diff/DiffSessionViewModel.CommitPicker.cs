@@ -178,13 +178,6 @@ public sealed partial class DiffSessionViewModel
         _ = LoadCommitRowsAsync();
     }
 
-    /// <summary>帯の右の一言：いま見ている範囲（全体のときだけ）。選んだコミットは隣の札が名乗るので繰り返さない。
-    /// ファイルの数は出さない（ファイル一覧の見出しにある・2026-12-23 人の指示）。</summary>
-    public string CommitStripSummary
-        => !IsWholeScopeShown || CommitRows.Count == 0 ? ""
-            : ScopeCommitCount is > 0 and var n ? $"全体（{n} コミット{(CommitRows.Any(r => r.IsWorking) ? "＋作業中" : "")}）"
-            : GitTargetLabel.Length == 0 ? "作業中の変更" : "";
-
     private readonly Dictionary<string, IReadOnlySet<string>> _commitFilesCache = new(StringComparer.OrdinalIgnoreCase);
     private DiffCommitRow? _hoveredCommit;
 
@@ -248,7 +241,6 @@ public sealed partial class DiffSessionViewModel
         _commitFilesCache.Clear();
         _hoveredCommit = null;
         OnPropertyChanged(nameof(ShownCommit));
-        OnPropertyChanged(nameof(CommitStripSummary));
     }
 
     /// <summary>札・<c>show_diff</c> から：範囲を決めて全体を出す。起点が解決できなければ理由を出したまま止める。</summary>
@@ -454,7 +446,6 @@ public sealed partial class DiffSessionViewModel
         _earlierLoaded += EarlierPage;
         HasMoreEarlier = commits.Count > EarlierPage;   // 1 件多く引いて、まだ前があるかを知る
         CommitPickerMessage = "";   // 「この範囲にコミットはありません」は前を足したら役目を終える
-        OnPropertyChanged(nameof(CommitStripSummary));
     }
 
     /// <summary>範囲より先（HEAD 側）のコミットを、範囲に近いほうから足す。点の右端に並ぶ。</summary>
@@ -523,7 +514,6 @@ public sealed partial class DiffSessionViewModel
             try { IsCommitPickerOpen = true; }
             finally { _autoShowingStrip = false; }
         }
-        OnPropertyChanged(nameof(CommitStripSummary));
     }
 
     /// <summary>いまの表示から範囲を決める（一覧を開いたときに、札・<c>show_diff</c> 以外の開き方で）。</summary>
@@ -711,7 +701,6 @@ public sealed partial class DiffSessionViewModel
         }
         OnPropertyChanged(nameof(CanOpenCommitInGit));
         UpdateCanDiscard();
-        OnPropertyChanged(nameof(CommitStripSummary));   // 読み込みを待たずに、選んだ範囲を帯の右へ
         if (!IsGitMode)
             IsGitMode = true;
         else
