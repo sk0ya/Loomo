@@ -196,12 +196,21 @@ public sealed partial class DiffSessionViewModel
     private DiffCommitRow? _hoveredCommit;
 
     /// <summary>
+    /// 点の段の右に件名を出すコミット：カーソルを載せている点、無ければ 1 つだけ選んでいる点。どちらも無ければ null（何も出さない）。
+    /// 点は文字を持たないので、どの点が何のコミットかをツールチップを待たずに読めるようにする。
+    /// </summary>
+    public DiffCommitRow? ShownCommit
+        => _hoveredCommit is { } hovered && CommitRows.Contains(hovered) ? hovered
+            : CommitRows.Count(r => r.IsSelected) == 1 ? CommitRows.First(r => r.IsSelected) : null;
+
+    /// <summary>
     /// 帯の点にカーソルが載った：そのコミットが触ったファイルの行に色を付ける（絞り込みはしない）。null で消す。
     /// 作業中の行なら作業ツリーの項目。触ったファイルは 1 コミットにつき 1 回だけ引いて覚える。
     /// </summary>
     internal async Task PreviewCommitFilesAsync(DiffCommitRow? row)
     {
         _hoveredCommit = row;
+        OnPropertyChanged(nameof(ShownCommit));
         IReadOnlySet<string>? touched = null;
         if (row is { IsWorking: true })
             touched = Files.Where(f => f.Entry is not null).Select(f => f.FullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -241,6 +250,7 @@ public sealed partial class DiffSessionViewModel
         _scopeDeriveTried = false;
         _commitFilesCache.Clear();
         _hoveredCommit = null;
+        OnPropertyChanged(nameof(ShownCommit));
         OnPropertyChanged(nameof(CommitStripSummary));
     }
 
@@ -586,6 +596,7 @@ public sealed partial class DiffSessionViewModel
         foreach (var old in CommitRows) old.PropertyChanged -= OnCommitRowChanged;
         CommitRows.Clear();
         foreach (var row in rows) AddCommitRow(row);
+        OnPropertyChanged(nameof(ShownCommit));
         // 点が並ぶより先に最初の変更へ飛んでいることがある（開いた直後の自動ジャンプ）。並んだら輪を付け直す。
         RefreshChangeOrigin();
     }
@@ -605,7 +616,9 @@ public sealed partial class DiffSessionViewModel
 
     private void OnCommitRowChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName != nameof(DiffCommitRow.IsSelected) || _syncingCommitSelection) return;
+        if (e.PropertyName != nameof(DiffCommitRow.IsSelected)) return;
+        OnPropertyChanged(nameof(ShownCommit));
+        if (_syncingCommitSelection) return;
         if (_commitPickTimer is null)
         {
             _commitPickTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };

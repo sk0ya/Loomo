@@ -304,6 +304,10 @@ public partial class DiffSessionView : UserControl, IDisposable
 
     private void OnCommitStripMouseLeave(object sender, MouseEventArgs e) => _ = Vm?.PreviewCommitFilesAsync(null);
 
+    /// <summary>点の側は段の幅の 6 割まで：残りを件名の欄にする（点が多ければ点の中で横にスクロールする）。</summary>
+    private void OnCommitDotsRowSizeChanged(object sender, SizeChangedEventArgs e)
+        => CommitDots.MaxWidth = Math.Max(0, e.NewSize.Width * 0.6);
+
     private void OnChangeFilterKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.Escape || Vm is not { } vm || vm.ChangeFilter.Length == 0) return;

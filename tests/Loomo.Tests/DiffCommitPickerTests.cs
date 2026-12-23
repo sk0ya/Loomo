@@ -366,6 +366,32 @@ public sealed class DiffCommitPickerTests : IDisposable
     });
 
     [Fact]
+    public void 点の段の右には_載せた点か1つだけ選んだ点の件名が出る() => RunSta(() =>
+    {
+        var vm = CreateViewModel();
+        var show = vm.ShowAsync(new DiffOpenTarget.CommitScope(_repo, _start, null, "Claude の変更"));
+        PumpUntil(() => show.IsCompleted && vm.ScopeCommitCount == 3);
+        Assert.Null(vm.ShownCommit);
+
+        var c = vm.CommitRows.Single(r => r.Subject == "c を足す");
+        var b = vm.CommitRows.Single(r => r.Subject == "b を足す");
+        _ = vm.PreviewCommitFilesAsync(b);
+        Assert.Same(b, vm.ShownCommit);
+        _ = vm.PreviewCommitFilesAsync(null);
+        Assert.Null(vm.ShownCommit);
+
+        c.IsSelected = true;
+        Assert.Same(c, vm.ShownCommit);
+        _ = vm.PreviewCommitFilesAsync(b);   // 載せている間は載せた点が勝つ
+        Assert.Same(b, vm.ShownCommit);
+        _ = vm.PreviewCommitFilesAsync(null);
+        Assert.Same(c, vm.ShownCommit);
+
+        b.IsSelected = true;                 // 範囲で選んだら件名は出さない（札が範囲を名乗る）
+        Assert.Null(vm.ShownCommit);
+    });
+
+    [Fact]
     public void マージコミットの点は_マージと分かる() => RunSta(() =>
     {
         Git("checkout", "-q", "-b", "topic");
