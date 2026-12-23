@@ -151,29 +151,6 @@ public class PaletteResourceTests
         });
     }
 
-    /// <summary>板（Panel）どうしのすき間の色（<see cref="ThemeManager.PaneGapTint"/>）が、どのテーマでも板から
-    /// 見分けられること。地（ActivityBarBg）のままでは半分以上のテーマで 1.12〜1.17 しかなく、区切りに見えなかった。</summary>
-    [Fact]
-    public void すき間の色はどのテーマでも板から見分けられる()
-    {
-        RunSta(() =>
-        {
-            foreach (var theme in Enum.GetValues<AppTheme>())
-            {
-                var dict = Load(theme);
-                Color Color(string key) => ((SolidColorBrush)dict[key]).Color;
-                var panel = Color("Panel");
-                var ground = Color("ActivityBarBg");
-                var gap = ThemeManager.PaneGapTint(panel, ground);
-                var target = theme.IsLight() ? ThemeManager.PaneGapContrastLight : ThemeManager.PaneGapContrast;
-                var contrast = ThemeManager.Contrast(panel, gap);
-                Assert.True(contrast >= target - 0.01, $"{theme}: Panel {panel} × すき間 {gap} のコントラストが {contrast:0.000}（目標 {target}）");
-                // 地が十分に違うテーマでは地のまま（テーマの作りを崩さない）。
-                if (ThemeManager.Contrast(panel, ground) >= target) Assert.Equal(ground, gap);
-            }
-        });
-    }
-
     /// <summary>実行時にアクセントの色味で作るペインヘッダーの帯（<see cref="ThemeManager.PaneHeaderTint"/>）が、
     /// どのテーマ × どのアクセントでも「見出しだと分かる」強さで本体から持ち上がり、しかも見出しの文字
     /// （Fg / FgDim）が読めること。灰色の持ち上げだけ（1.18 前後）ではヘッダーと中身の区別がつかなかった。</summary>

@@ -17,6 +17,10 @@ public partial class ShellWindow {
         _paneElements[PaneKind.BrowserSupport] = BrowserSupportPane;
         _paneElements[PaneKind.Viewer] = ViewerPane;
         _paneElements[PaneKind.Grabble] = GrabblePane;
+        // 板の見え方（角丸・縁）。サイドバーの区画も同じ板。
+        foreach (var board in _paneElements.Values) RoomBoard.Attach(board);
+        RoomBoard.Attach(PrimarySidebarHost);
+        RoomBoard.Attach(SecondarySidebarHost);
         _editorViews = new PaneSplitView( EditorContentHost, id => _editorTabs.FirstOrDefault(t => t.Id == id)?.Control, () => _editorTabs.Where(t => t.IsRealized).Select(t => (FrameworkElement)t.Control), () => (Brush)FindResource("Border"), () => (Brush)FindResource("Accent"), el => el.Focus(), () => SaveActiveWorkspaceSnapshot());
         EditorOutline.InitializeEditorOutline();
         _terminalViews = new PaneSplitView( TerminalContentHost, id => _terminalTabs.FirstOrDefault(t => t.Id == id)?.View, () => _terminalTabs.Select(t => (FrameworkElement)t.View), () => (Brush)FindResource("Border"), () => (Brush)FindResource("Accent"), el => { if (el is TerminalTabView tv) tv.FocusTerminal(); else el.Focus(); }, () => SaveActiveWorkspaceSnapshot());
@@ -135,8 +139,8 @@ public partial class ShellWindow {
             Grid.SetRow(element, index);
     }
     private GridSplitter NewSplitter(bool cols, Brush border, PaneSplit split) {
-        // 見え方は Controls.xaml の RoomColumnSplitter / RoomRowSplitter：普段はすき間の色（PaneGap）で、板（ペイン）どうしの
-        // すき間がそのまま区切りに見える。乗せた・掴んだときだけ中央に線が出る。
+        // 見え方は Controls.xaml の RoomColumnSplitter / RoomRowSplitter：普段は透明で、板（ペイン）どうしの
+        // すき間＝地の色がそのまま区切りに見える（板の角丸と縁は RoomBoard）。乗せた・掴んだときだけ中央に線が出る。
         var splitter = new GridSplitter {
             Style = (Style)FindResource(cols ? "RoomColumnSplitter" : "RoomRowSplitter"),
             Width = cols ? SplitterThickness : double.NaN, Height = cols ? double.NaN : SplitterThickness, ToolTip = "ドラッグでリサイズ／ダブルクリックで均等化"

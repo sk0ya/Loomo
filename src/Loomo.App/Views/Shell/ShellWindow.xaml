@@ -631,11 +631,12 @@
             <!-- ===== メイン領域 ===== -->
             <!-- 地（ActivityBarBg＝タイトルバー・アクティビティバー・軌跡と同じ色）。ペインとサイドバーの区画は
                  この上に置いた板（Panel）で、板どうしのすき間（スプリッターの 12px）がそのまま区切りに見える。
-                 外周にも余白を取り、板がタイトルバー・アクティビティバー・軌跡に貼り付かないようにする
-                 （右はドックのアイコン列＝地と同じ色なので要らない）。 -->
+                 外周にも余白を取り、板がアクティビティバー・軌跡・窓の右端に貼り付かないようにする（上はタイトルバーの帯が
+                 もともと下に余白を持つので足さない——足すと空きすぎた, 2026-12-23）
+                 （ドックの右帯との間は帯の側で空ける）。 -->
             <!-- ペイン領域だけの AdornerLayer。焦点の印（PaneFocusMark）はここに描く——ウィンドウの層に描くと、
                  コマンドパレットなど本体に被せる面の上にまで枠が出た。 -->
-            <AdornerDecorator Grid.Row="1" Grid.Column="1" Margin="4,6,0,6">
+            <AdornerDecorator Grid.Row="1" Grid.Column="1" Margin="4,0,4,6">
             <Grid x:Name="MainArea" Background="{DynamicResource ActivityBarBg}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition x:Name="SidebarColumn" Width="220" MinWidth="120" />   <!-- Sidebar -->
@@ -1576,9 +1577,10 @@
 
                 <!-- 右帯：上＝右ドック、区切りを挟んで下＝下ドックのトグル（ActivityBar の対）。
                      中身は ShellWindow.Dock.cs が組む（顔ぶれがワークスペースで変わるため）。 -->
-                <Border x:Name="DockBar" Grid.Column="7" Grid.RowSpan="3" Visibility="Collapsed"
-                        Background="{DynamicResource ActivityBarBg}"
-                        BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0">
+                <!-- 左に板どうしと同じすき間（12px）を空ける（板は縁を引いた角丸なので、帯に貼り付くと区切りが消える）。
+                     帯は地の色なので、境の線は引かない。幅は ShellWindow.Dock.cs の DockBarWidth（すき間込み）。 -->
+                <Border x:Name="DockBar" Grid.Column="7" Grid.RowSpan="3" Visibility="Collapsed" Margin="12,0,0,0"
+                        Background="{DynamicResource ActivityBarBg}">
                     <!-- 帯は「上＝中央（タイル）／真ん中＝右の領域／下＝下の領域」の3区画に割る。
                          上から順に「主役の面 → 脇に添える面 → 足元の道具」で、下の区画だけは実際の
                          下の領域と位置が揃う。区画は罫線と余白ではっきり分け、空の区画も残す

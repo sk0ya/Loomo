@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
@@ -45,10 +45,12 @@ public sealed class PaneFocusMark
         {
             IsHitTestVisible = false;
             // 枠は Accent を半分の濃さで（板の縁が「選ばれている」と分かる程度）、上辺だけ 2px の Accent。
-            var outline = new Border { BorderThickness = new Thickness(1), Opacity = 0.55 };
+            // 板の角丸（RoomBoard）に合わせて、どちらも同じ丸みで描く（上辺の線は角に沿って曲がる）。
+            var radius = new CornerRadius(RoomBoard.CornerRadius);
+            var outline = new Border { BorderThickness = new Thickness(1), CornerRadius = radius, Opacity = 0.55 };
             outline.SetResourceReference(Border.BorderBrushProperty, "Accent");
-            var top = new Border { Height = 2, VerticalAlignment = VerticalAlignment.Top };
-            top.SetResourceReference(Border.BackgroundProperty, "Accent");
+            var top = new Border { BorderThickness = new Thickness(0, 2, 0, 0), CornerRadius = radius };
+            top.SetResourceReference(Border.BorderBrushProperty, "Accent");
             _visual = new Grid { IsHitTestVisible = false };
             _visual.Children.Add(outline);
             _visual.Children.Add(top);
