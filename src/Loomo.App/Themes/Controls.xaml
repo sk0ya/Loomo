@@ -973,10 +973,10 @@
     </Style>
 
     <!-- 部屋のペイン（タイル・サイドバー）どうしの GridSplitter。PaneResizeThumb と同じ見え方：
-         普段は透明（すき間 12px＝地の色。板は角を丸めて縁を引く→ RoomBoard）、乗せた・掴んだときだけ中央に Accent の 2px 線。
+         普段は透明（すき間 8px＝地の色。板は角を丸めて縁を引く→ RoomBoard）、乗せた・掴んだときだけ中央に Accent の 4px 線（2px では細すぎた）。
          コードで組むタイルの区切り（ShellWindow.PaneLayout.cs）もこれを当てる。 -->
     <Style x:Key="RoomColumnSplitter" TargetType="GridSplitter">
-        <Setter Property="Width" Value="12" />
+        <Setter Property="Width" Value="8" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="VerticalAlignment" Value="Stretch" />
         <Setter Property="ResizeDirection" Value="Columns" />
@@ -986,7 +986,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="GridSplitter">
                     <Grid Background="Transparent">
-                        <Border x:Name="line" Width="2" HorizontalAlignment="Center" Background="Transparent" />
+                        <Border x:Name="line" Width="4" HorizontalAlignment="Center" Background="Transparent" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -1002,7 +1002,7 @@
     </Style>
 
     <Style x:Key="RoomRowSplitter" TargetType="GridSplitter">
-        <Setter Property="Height" Value="12" />
+        <Setter Property="Height" Value="8" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="VerticalAlignment" Value="Stretch" />
         <Setter Property="ResizeDirection" Value="Rows" />
@@ -1012,7 +1012,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="GridSplitter">
                     <Grid Background="Transparent">
-                        <Border x:Name="line" Height="2" VerticalAlignment="Center" Background="Transparent" />
+                        <Border x:Name="line" Height="4" VerticalAlignment="Center" Background="Transparent" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -1027,9 +1027,9 @@
         </Setter>
     </Style>
 
-    <!-- ペイン境界のリサイズつまみ。すき間（12px）全体が操作領域で、透明のまま確保する。
+    <!-- ペイン境界のリサイズつまみ。すき間（8px）全体が操作領域で、透明のまま確保する。
          ペインは地（ActivityBarBg）の上に置いた板（角丸・縁あり→ RoomBoard）で、すき間がそのまま区切りに見えるので、通常時は線を引かない。
-         ホバー／ドラッグ時だけ Accent の 2px 線として「ここを掴める」と見せる。 -->
+         ホバー／ドラッグ時だけ Accent の 4px 線として「ここを掴める」と見せる。 -->
     <Style x:Key="PaneResizeThumb" TargetType="Thumb">
         <Setter Property="Cursor" Value="SizeWE" />
         <Setter Property="Background" Value="Transparent" />
@@ -1042,11 +1042,11 @@
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Grip" Property="Width" Value="2" />
+                            <Setter TargetName="Grip" Property="Width" Value="4" />
                             <Setter TargetName="Grip" Property="Background" Value="{DynamicResource Accent}" />
                         </Trigger>
                         <Trigger Property="IsDragging" Value="True">
-                            <Setter TargetName="Grip" Property="Width" Value="2" />
+                            <Setter TargetName="Grip" Property="Width" Value="4" />
                             <Setter TargetName="Grip" Property="Background" Value="{DynamicResource Accent}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -1068,11 +1068,11 @@
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Grip" Property="Height" Value="2" />
+                            <Setter TargetName="Grip" Property="Height" Value="4" />
                             <Setter TargetName="Grip" Property="Background" Value="{DynamicResource Accent}" />
                         </Trigger>
                         <Trigger Property="IsDragging" Value="True">
-                            <Setter TargetName="Grip" Property="Height" Value="2" />
+                            <Setter TargetName="Grip" Property="Height" Value="4" />
                             <Setter TargetName="Grip" Property="Background" Value="{DynamicResource Accent}" />
                         </Trigger>
                     </ControlTemplate.Triggers>

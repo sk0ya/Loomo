@@ -10,7 +10,7 @@ namespace sk0ya.Loomo.App.Services;
 /// 独立ウィンドウの中身（Views.SettingsWindow に何を載せるか）は作る関数を受け取る——ここは開閉とフォーカスの戻し方だけを知る。</summary>
 internal sealed class ShellWindowStateController
 {
-    private const double SplitterThickness = 12;   // 板どうしのすき間（ShellWindow.xaml の SidebarSplitterColumn と同じ）
+    private const double SplitterThickness = 8;   // 板どうしのすき間（ShellWindow.xaml の SidebarSplitterColumn と同じ）
 
     private readonly Window _owner;
     private readonly ShellViewModel _viewModel;

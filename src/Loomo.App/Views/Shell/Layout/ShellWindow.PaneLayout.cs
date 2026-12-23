@@ -1,7 +1,7 @@
 ﻿namespace sk0ya.Loomo.App.Views;
 /// <summary>ShellWindow: ペインレイアウト（2D並べ替え・ドラッグ移動・ズーム・表示切替・スナップショット適用）</summary>
 public partial class ShellWindow {
-    private const double SplitterThickness = 12;   // 板どうしのすき間（2026-12-23 に 6→8→12）
+    private const double SplitterThickness = 8;   // 板どうしのすき間（2026-12-23 に 6→8→12→8：板の縁が付いたので 12 は広すぎた）
     private bool _paneSplitterDragging;
     private void InitializePanes() {
         _paneElements[PaneKind.Terminal] = TerminalPane;

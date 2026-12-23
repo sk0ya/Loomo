@@ -630,7 +630,7 @@
 
             <!-- ===== メイン領域 ===== -->
             <!-- 地（ActivityBarBg＝タイトルバー・アクティビティバー・軌跡と同じ色）。ペインとサイドバーの区画は
-                 この上に置いた板（Panel）で、板どうしのすき間（スプリッターの 12px）がそのまま区切りに見える。
+                 この上に置いた板（Panel）で、板どうしのすき間（スプリッターの 8px）がそのまま区切りに見える。
                  外周にも余白を取り、板がアクティビティバー・軌跡・窓の右端に貼り付かないようにする（上はタイトルバーの帯が
                  もともと下に余白を持つので足さない——足すと空きすぎた, 2026-12-23）
                  （ドックの右帯との間は帯の側で空ける）。 -->
@@ -640,7 +640,7 @@
             <Grid x:Name="MainArea" Background="{DynamicResource ActivityBarBg}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition x:Name="SidebarColumn" Width="220" MinWidth="120" />   <!-- Sidebar -->
-                    <ColumnDefinition x:Name="SidebarSplitterColumn" Width="12" />    <!-- splitter -->
+                    <ColumnDefinition x:Name="SidebarSplitterColumn" Width="8" />    <!-- splitter -->
                     <!-- 動的ペインホスト／ステージ。MinWidth はサイドバー幅ドラッグや袖（固定 250px）の
                          出現でここが 0 幅まで潰れないための下限（0 幅のタイルは操作不能だし、中の
                          WebView2 が 0 サイズ配置で落ちる原因にもなる。→ WebViewArrangePolicy）。 -->
@@ -1577,9 +1577,9 @@
 
                 <!-- 右帯：上＝右ドック、区切りを挟んで下＝下ドックのトグル（ActivityBar の対）。
                      中身は ShellWindow.Dock.cs が組む（顔ぶれがワークスペースで変わるため）。 -->
-                <!-- 左に板どうしと同じすき間（12px）を空ける（板は縁を引いた角丸なので、帯に貼り付くと区切りが消える）。
+                <!-- 左に板どうしと同じすき間（8px）を空ける（板は縁を引いた角丸なので、帯に貼り付くと区切りが消える）。
                      帯は地の色なので、境の線は引かない。幅は ShellWindow.Dock.cs の DockBarWidth（すき間込み）。 -->
-                <Border x:Name="DockBar" Grid.Column="7" Grid.RowSpan="3" Visibility="Collapsed" Margin="12,0,0,0"
+                <Border x:Name="DockBar" Grid.Column="7" Grid.RowSpan="3" Visibility="Collapsed" Margin="8,0,0,0"
                         Background="{DynamicResource ActivityBarBg}">
                     <!-- 帯は「上＝中央（タイル）／真ん中＝右の領域／下＝下の領域」の3区画に割る。
                          上から順に「主役の面 → 脇に添える面 → 足元の道具」で、下の区画だけは実際の
