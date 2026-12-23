@@ -178,19 +178,12 @@ public sealed partial class DiffSessionViewModel
         _ = LoadCommitRowsAsync();
     }
 
-    /// <summary>帯の右の一言：いま見ている範囲と、その中のファイルの数。</summary>
+    /// <summary>帯の右の一言：いま見ている範囲（全体のときだけ）。選んだコミットは隣の札が名乗るので繰り返さない。
+    /// ファイルの数は出さない（ファイル一覧の見出しにある・2026-12-23 人の指示）。</summary>
     public string CommitStripSummary
-    {
-        get
-        {
-            // 選んだコミットは隣の札が名乗るので、ここでは繰り返さない（ファイルの数だけ）。
-            var head = !IsWholeScopeShown || CommitRows.Count == 0 ? ""
-                : ScopeCommitCount is > 0 and var n ? $"全体（{n} コミット{(CommitRows.Any(r => r.IsWorking) ? "＋作業中" : "")}）"
-                : GitTargetLabel.Length == 0 ? "作業中の変更" : "";
-            var files = Files.Count > 0 ? $"{Files.Count} ファイル" : "";
-            return string.Join(" · ", new[] { head, files }.Where(t => t.Length > 0));
-        }
-    }
+        => !IsWholeScopeShown || CommitRows.Count == 0 ? ""
+            : ScopeCommitCount is > 0 and var n ? $"全体（{n} コミット{(CommitRows.Any(r => r.IsWorking) ? "＋作業中" : "")}）"
+            : GitTargetLabel.Length == 0 ? "作業中の変更" : "";
 
     private readonly Dictionary<string, IReadOnlySet<string>> _commitFilesCache = new(StringComparer.OrdinalIgnoreCase);
     private DiffCommitRow? _hoveredCommit;

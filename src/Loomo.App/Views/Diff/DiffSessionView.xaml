@@ -563,7 +563,7 @@
                             Visibility="{Binding CanReturnToGitTarget, Converter={StaticResource BoolToVis}}" />
                     <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource Fg}"
-                               Text="{Binding CommitStripSummary}" ToolTip="{Binding CommitPickerCaption}" />
+                               Text="{Binding CommitStripSummary}" />
                     <TextBlock Margin="8,0,0,0" Text="{Binding CommitPickerMessage}" TextTrimming="CharacterEllipsis"
                                VerticalAlignment="Center" FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource FgDim}"
                                Visibility="{Binding CommitPickerMessage, Converter={StaticResource NonEmptyToVis}}" />
