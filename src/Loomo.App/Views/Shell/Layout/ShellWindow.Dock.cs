@@ -8,7 +8,7 @@ public partial class ShellWindow : IDockRoomView {
     private bool _dockActive => _dockMode.Active;
     /// <summary>右帯の幅。ActivityBar と同じ 48px（対になる帯なので幅を揃える）。</summary>
     private const double DockBarWidth = 48;
-    private const double DockSplitterThickness = 8;
+    private const double DockSplitterThickness = 12;
     /// <summary>中央の枠の下限（XAML の既定値と揃える）。中央を畳むときだけ 0 に落として、
     /// 空いた場所を残った面へ渡す。</summary>
     private const double CenterMinWidth = 160;

@@ -1,7 +1,7 @@
 ﻿namespace sk0ya.Loomo.App.Views;
 /// <summary>ShellWindow: ペインレイアウト（2D並べ替え・ドラッグ移動・ズーム・表示切替・スナップショット適用）</summary>
 public partial class ShellWindow {
-    private const double SplitterThickness = 8;   // 板どうしのすき間（2026-12-23 に 6→8）
+    private const double SplitterThickness = 12;   // 板どうしのすき間（2026-12-23 に 6→8→12）
     private bool _paneSplitterDragging;
     private void InitializePanes() {
         _paneElements[PaneKind.Terminal] = TerminalPane;
@@ -135,8 +135,8 @@ public partial class ShellWindow {
             Grid.SetRow(element, index);
     }
     private GridSplitter NewSplitter(bool cols, Brush border, PaneSplit split) {
-        // 見え方は Controls.xaml の RoomColumnSplitter / RoomRowSplitter：普段は透明で、板（ペイン）どうしの
-        // すき間＝地の色がそのまま区切りに見える。乗せた・掴んだときだけ中央に線が出る。
+        // 見え方は Controls.xaml の RoomColumnSplitter / RoomRowSplitter：普段はすき間の色（PaneGap）で、板（ペイン）どうしの
+        // すき間がそのまま区切りに見える。乗せた・掴んだときだけ中央に線が出る。
         var splitter = new GridSplitter {
             Style = (Style)FindResource(cols ? "RoomColumnSplitter" : "RoomRowSplitter"),
             Width = cols ? SplitterThickness : double.NaN, Height = cols ? double.NaN : SplitterThickness, ToolTip = "ドラッグでリサイズ／ダブルクリックで均等化"

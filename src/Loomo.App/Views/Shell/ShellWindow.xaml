@@ -630,7 +630,7 @@
 
             <!-- ===== メイン領域 ===== -->
             <!-- 地（ActivityBarBg＝タイトルバー・アクティビティバー・軌跡と同じ色）。ペインとサイドバーの区画は
-                 この上に置いた板（Panel）で、板どうしのすき間（スプリッターの 8px）がそのまま区切りに見える。
+                 この上に置いた板（Panel）で、板どうしのすき間（スプリッターの 12px）がそのまま区切りに見える。
                  外周にも余白を取り、板がタイトルバー・アクティビティバー・軌跡に貼り付かないようにする
                  （右はドックのアイコン列＝地と同じ色なので要らない）。 -->
             <!-- ペイン領域だけの AdornerLayer。焦点の印（PaneFocusMark）はここに描く——ウィンドウの層に描くと、
@@ -639,7 +639,7 @@
             <Grid x:Name="MainArea" Background="{DynamicResource ActivityBarBg}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition x:Name="SidebarColumn" Width="220" MinWidth="120" />   <!-- Sidebar -->
-                    <ColumnDefinition x:Name="SidebarSplitterColumn" Width="8" />    <!-- splitter -->
+                    <ColumnDefinition x:Name="SidebarSplitterColumn" Width="12" />    <!-- splitter -->
                     <!-- 動的ペインホスト／ステージ。MinWidth はサイドバー幅ドラッグや袖（固定 250px）の
                          出現でここが 0 幅まで潰れないための下限（0 幅のタイルは操作不能だし、中の
                          WebView2 が 0 サイズ配置で落ちる原因にもなる。→ WebViewArrangePolicy）。 -->

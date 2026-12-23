@@ -19,6 +19,8 @@ public sealed class ThemeManager
     private const string PanelKey = "Panel";
     private const string PaneHeaderBgKey = "PaneHeaderBg";
     private const string FgDimKey = "FgDim";
+    private const string ActivityBarBgKey = "ActivityBarBg";
+    private const string PaneGapKey = "PaneGap";
 
     private AppTheme _theme = AppTheme.Dark;
     private CustomTheme? _userTheme;
@@ -158,6 +160,7 @@ public sealed class ThemeManager
                 res[AccentFgKey] = new SolidColorBrush(AccentForeground(palette.Color));
                 ApplyPaneHeader(res, palette.Color);
             }
+            ApplyPaneGap(res);
             return;
         }
 
@@ -165,6 +168,21 @@ public sealed class ThemeManager
         res[AccentHoverKey] = new SolidColorBrush(Lighten(color, 0.18));
         res[AccentFgKey] = new SolidColorBrush(AccentForeground(color));
         ApplyPaneHeader(res, color);
+        ApplyPaneGap(res);
+    }
+
+    /// <summary>板（ペイン・サイドバー）どうしのすき間の色を、いまのパレットの Panel と ActivityBarBg から作る。
+    /// すき間は地（ActivityBarBg）の色のままだと、半分以上のテーマで板とのコントラストが 1.12〜1.17 しかなく、
+    /// 区切りに見えなかった（2026-12-23）。→ <see cref="PaneGapTint"/></summary>
+    private static void ApplyPaneGap(ResourceDictionary res)
+    {
+        res.Remove(PaneGapKey);
+        if (res[PanelKey] is SolidColorBrush panel && res[ActivityBarBgKey] is SolidColorBrush ground)
+        {
+            var brush = new SolidColorBrush(PaneGapTint(panel.Color, ground.Color));
+            brush.Freeze();
+            res[PaneGapKey] = brush;
+        }
     }
 
     /// <summary>ペインヘッダー（と切り離し窓のタイトルバー）の帯を<b>テーマ自身の色</b>で塗る。
@@ -241,6 +259,36 @@ public sealed class ThemeManager
             tint = next;
         }
         return tint;
+    }
+
+    /// <summary>すき間の目標コントラスト（Panel との比）。暗色テーマ。同梱の Dark（1.40）で区切りがはっきり読めていた量。</summary>
+    public const double PaneGapContrast = 1.35;
+
+    /// <summary>明色テーマのすき間の目標コントラスト。明色は同じ比でも重く見えるので一段控える。</summary>
+    public const double PaneGapContrastLight = 1.25;
+
+    /// <summary>すき間の色。地（ActivityBarBg）が板と十分に違えば地のまま。足りなければ地を板から離れる向き
+    /// （板より明るい地は白へ、暗い地は黒へ）へ、目標のコントラストに届くまで寄せる。色味は地のものを保つので、
+    /// アクセントの色味で塗るペインヘッダーの帯とは見分けがつく。その向きでは届かない（黒い板の上に暗い地）
+    /// ときは、板から逆向きに作る。</summary>
+    public static Color PaneGapTint(Color panel, Color ground)
+    {
+        var dark = Luminance(panel) < 0.18;
+        var target = dark ? PaneGapContrast : PaneGapContrastLight;
+        if (Contrast(panel, ground) >= target) return ground;
+
+        Color Push(Color from, Color edge)
+        {
+            var c = from;
+            for (var i = 0; i < 100 && Contrast(panel, c) < target; i++)
+                c = Mix(from, edge, (i + 1) / 100.0);
+            return c;
+        }
+
+        var lighter = Luminance(ground) >= Luminance(panel);
+        var gap = Push(ground, lighter ? Colors.White : Colors.Black);
+        if (Contrast(panel, gap) >= target) return gap;
+        return Push(panel, lighter ? Colors.Black : Colors.White);
     }
 
     private static Color Mix(Color a, Color b, double t)

@@ -114,7 +114,7 @@ public partial class ShellWindow {
         var hasWings = WingCandidates().Count > 0;   // 選択中のタブが空でも、もう一方に有れば袖は出す
         PaneLayoutDebugLog.Log($"ScheduleLayoutWings hasWings={hasWings} prevWingColumnWidth={WingColumn.Width}", withCaller: true);
         WingColumn.Width = hasWings ? new GridLength(EffectiveWingWidth) : GridLength.Auto;
-        WingSplitterColumn.Width = hasWings ? new GridLength(8) : new GridLength(0);
+        WingSplitterColumn.Width = hasWings ? new GridLength(12) : new GridLength(0);
         WingHost.Visibility = hasWings ? Visibility.Visible : Visibility.Collapsed;
         WingSplitter.Visibility = hasWings ? Visibility.Visible : Visibility.Collapsed;
         if (!hasWings) {
@@ -170,7 +170,7 @@ public partial class ShellWindow {
         var hasWings = WingCandidates().Count > 0;
         WingHost.Visibility = hasWings ? Visibility.Visible : Visibility.Collapsed;
         WingSplitter.Visibility = WingHost.Visibility;
-        WingSplitterColumn.Width = WingHost.Visibility == Visibility.Visible ? new GridLength(8) : new GridLength(0);
+        WingSplitterColumn.Width = WingHost.Visibility == Visibility.Visible ? new GridLength(12) : new GridLength(0);
         if (hasWings)
             WingColumn.Width = new GridLength(EffectiveWingWidth);
         UpdateWingToolbar();
