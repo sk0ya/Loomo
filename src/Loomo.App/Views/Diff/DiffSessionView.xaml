@@ -436,7 +436,7 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <!-- コミットの一覧（点の段の「一覧」で出す）の 1 行：印・短いハッシュ・件名・作者と日時。選択は点と同じ IsSelected。 -->
+        <!-- コミットの一覧（点の段の「一覧」で出す）の 1 行：印・件名・作者と日時（ハッシュはツールチップ）。選択は点と同じ IsSelected。 -->
         <Style x:Key="CommitListItem" TargetType="ListBoxItem">
             <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
             <Setter Property="ToolTip" Value="{Binding ToolTipText}" />
@@ -450,8 +450,6 @@
                                 CornerRadius="3" Padding="6,3">
                             <DockPanel>
                                 <Path DockPanel.Dock="Left" Style="{StaticResource CommitMark}" Margin="0,0,8,0" />
-                                <TextBlock DockPanel.Dock="Left" Text="{Binding ShortHash}" Margin="0,0,8,0" VerticalAlignment="Center"
-                                           FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource FgDim}" />
                                 <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Margin="12,0,0,0" VerticalAlignment="Center"
                                            FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource FgDim}" />
                                 <TextBlock x:Name="subject" Text="{Binding Subject}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
@@ -646,9 +644,6 @@
                     <DockPanel Grid.Column="1" Margin="8,0,4,0" VerticalAlignment="Center"
                                DataContext="{Binding ShownCommit}"
                                Visibility="{Binding Subject, Converter={StaticResource NonEmptyToVis}, FallbackValue=Collapsed}">
-                        <TextBlock DockPanel.Dock="Left" Margin="0,0,6,0" Text="{Binding ShortHash}"
-                                   FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource FgDim}"
-                                   VerticalAlignment="Center" />
                         <TextBlock Text="{Binding Subject}" TextTrimming="CharacterEllipsis" ToolTip="{Binding ToolTipText}"
                                    FontSize="{DynamicResource Fs12}" Foreground="{DynamicResource Fg}" VerticalAlignment="Center" />
                     </DockPanel>
