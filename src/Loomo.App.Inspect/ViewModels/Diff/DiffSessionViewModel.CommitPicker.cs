@@ -20,15 +20,19 @@ public sealed partial class DiffCommitRow : ObservableObject
     public string Detail { get; init; } = "";
     /// <summary>最初の親（範囲の起点に使う）。根のコミットなら null。</summary>
     public string? FirstParent { get; init; }
+    /// <summary>親の数。2 つ以上ならマージコミット（帯では点をひし形にする）。</summary>
+    public int ParentCount { get; init; }
+    /// <summary>マージコミット（親が 2 つ以上）。帯の点をひし形にして、ほかのコミットと見分けられるようにする。</summary>
+    public bool IsMerge => ParentCount > 1;
     public bool IsWorking => Kind == DiffCommitRowKind.Working;
     /// <summary>範囲に入るコミット（帯で塗りの点にする）。</summary>
     public bool IsCommitKind => Kind == DiffCommitRowKind.Commit;
     /// <summary>読み上げの名前（点は文字を持たないので、件名を名乗らせる）。</summary>
-    public string AccessibleName => ToString();
+    public string AccessibleName => IsMerge ? $"{ShortHash} マージ {Subject}" : ToString();
     /// <summary>いまの範囲の外（‹ で足した行・範囲より先のコミット）。薄く出す。</summary>
     public bool IsOutsideScope => Kind is DiffCommitRowKind.Earlier or DiffCommitRowKind.Later;
     public string ToolTipText => IsWorking ? "まだコミットしていない変更（ステージ済みも含む）"
-        : $"{Hash}\n{Subject}\n{Detail}{(IsSessionCommit ? "\nこの会話で Claude が作ったコミット" : "")}{(IsOriginOfCurrentChange ? "\n本文で選んでいる変更はこのコミットで入った" : "")}";
+        : $"{Hash}\n{Subject}\n{Detail}{(IsMerge ? $"\nマージコミット（親 {ParentCount} つ）" : "")}{(IsSessionCommit ? "\nこの会話で Claude が作ったコミット" : "")}{(IsOriginOfCurrentChange ? "\n本文で選んでいる変更はこのコミットで入った" : "")}";
 
     /// <summary>この会話で Claude が作ったコミット（札・<c>show_diff</c> から開いたときだけ分かる）。印を付ける。</summary>
     public bool IsSessionCommit { get; init; }
@@ -559,6 +563,7 @@ public sealed partial class DiffSessionViewModel
         Subject = row.Subject ?? "",
         Detail = string.Join("・", new[] { row.Author, row.Date }.Where(s => !string.IsNullOrEmpty(s))),
         FirstParent = row.Parents.FirstOrDefault(),
+        ParentCount = row.Parents.Count,
     };
 
     /// <summary>点・場所の段・見出しを空にする。</summary>

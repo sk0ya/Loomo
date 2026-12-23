@@ -353,7 +353,7 @@
                           RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
         </ContextMenu>
         <!-- コミット帯（§15.4）の点。選択は VM の IsSelected と結ぶ（複数選択＝範囲）。既定の青い選択色を出さない。
-             塗りの点＝コミット・枠だけの点＝作業中の変更・薄い点＝範囲より前（‹ で足したもの）・範囲より先（› で足したもの）・太い Accent の枠＝この会話で Claude が作った。
+             塗りの点＝コミット・ひし形＝マージコミット・枠だけの点＝作業中の変更・薄い点＝範囲より前（‹ で足したもの）・範囲より先（› で足したもの）・太い Accent の枠＝この会話で Claude が作った。
              選んだ点は Accent で塗り、下に線を引く。焦点は外枠で見せる。点どうしは線でつなぐ（時間の流れ）。 -->
         <Style x:Key="CommitPickerItem" TargetType="ListBoxItem">
             <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
@@ -373,8 +373,14 @@
                                     <!-- 本文でいま選んでいる変更を入れたコミットの輪（∧∨ で移ると付け替わる）。 -->
                                     <Ellipse x:Name="origin" Width="16" Height="16" Margin="-3" StrokeThickness="2"
                                              Stroke="{DynamicResource Accent}" Visibility="Collapsed" IsHitTestVisible="False" />
-                                    <Ellipse x:Name="dot" Width="10" Height="10" StrokeThickness="1.5"
-                                             Fill="{DynamicResource FgDim}" Stroke="{DynamicResource FgDim}" />
+                                    <!-- 点の形：ふつうは丸、マージコミットはひし形（同じ 12px の枠に収め、並びの高さを変えない）。 -->
+                                    <Path x:Name="dot" Width="12" Height="12" StrokeThickness="1.5" Stretch="None"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          Fill="{DynamicResource FgDim}" Stroke="{DynamicResource FgDim}">
+                                        <Path.Data>
+                                            <EllipseGeometry Center="6,6" RadiusX="5" RadiusY="5" />
+                                        </Path.Data>
+                                    </Path>
                                     <Rectangle x:Name="underline" Height="2" Margin="-1,0,-1,-4" VerticalAlignment="Bottom"
                                                Fill="{DynamicResource Accent}" Visibility="Collapsed" />
                                 </Grid>
@@ -384,6 +390,9 @@
                             <DataTrigger Binding="{Binding IsCommitKind}" Value="True">
                                 <Setter TargetName="dot" Property="Fill" Value="{DynamicResource Fg}" />
                                 <Setter TargetName="dot" Property="Stroke" Value="{DynamicResource Fg}" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsMerge}" Value="True">
+                                <Setter TargetName="dot" Property="Data" Value="M 6,0 L 12,6 L 6,12 L 0,6 Z" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding IsWorking}" Value="True">
                                 <Setter TargetName="dot" Property="Fill" Value="{DynamicResource Panel}" />

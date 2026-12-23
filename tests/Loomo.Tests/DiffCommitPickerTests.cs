@@ -365,6 +365,24 @@ public sealed class DiffCommitPickerTests : IDisposable
         Assert.DoesNotContain(vm.CommitRows, r => r.Hash == oldD);
     });
 
+    [Fact]
+    public void マージコミットの点は_マージと分かる() => RunSta(() =>
+    {
+        Git("checkout", "-q", "-b", "topic");
+        Commit("t.txt", "枝で足す");
+        Git("checkout", "-q", "-");
+        Git("-c", "user.name=t", "-c", "user.email=t@t", "merge", "-q", "--no-ff", "-m", "topic を取り込む", "topic");
+        var vm = CreateViewModel();
+        var show = vm.ShowAsync(new DiffOpenTarget.CommitScope(_repo, _start, null, "Claude の変更"));
+        PumpUntil(() => show.IsCompleted && vm.CommitRows.Any(r => r.Subject == "topic を取り込む"));
+
+        var merge = vm.CommitRows.Single(r => r.Subject == "topic を取り込む");
+        Assert.True(merge.IsMerge);
+        Assert.Contains("マージコミット（親 2 つ）", merge.ToolTipText);
+        Assert.Contains("マージ", merge.AccessibleName);
+        Assert.All(vm.CommitRows.Where(r => r != merge), row => Assert.False(row.IsMerge));
+    });
+
     private void Amend(string file, string content, string message)
     {
         File.WriteAllText(Path.Combine(_repo, file), content);

@@ -12,7 +12,7 @@ namespace ViewHarness.Scenes;
 
 /// <summary>
 /// Diff のコミット一覧（§15.4）。実物の <see cref="DiffSessionView"/> と <see cref="DiffSessionViewModel"/> を、一時フォルダーに作った
-/// 本物の git リポジトリ（起点のあとに 4 コミット・1 つは長い件名・作業中の変更あり）で描く。閉じた状態・開いた状態・
+/// 本物の git リポジトリ（起点のあとに 4 コミット・1 つは長い件名・枝を 1 本取り込んだマージ・作業中の変更あり）で描く。閉じた状態・開いた状態・
 /// 1 つ選んだ・範囲で選んだ・前を足した・範囲にコミットが無い、を撮る（2026-11-28）。
 /// </summary>
 public sealed class DiffCommitPickerScene : IScene
@@ -39,6 +39,11 @@ public sealed class DiffCommitPickerScene : IScene
         Commit("src/Parser.cs", "字句の切り方を直す");
         Commit("src/Diff/CommitPicker.cs", "Diff のコミット一覧を足し、範囲の中の 1 つ・一部だけを選んで差分を見られるようにする（ワークツリーで作業したときも）");
         Commit("tests/PickerTests.cs", "テストを足す");
+        // 枝を 1 本取り込む：マージコミットの点はひし形になる。
+        Git("checkout", "-q", "-b", "topic");
+        Commit("src/Topic.cs", "枝で足す");
+        Git("checkout", "-q", "-");
+        Git("-c", "user.name=Loomo", "-c", "user.email=loomo@example.test", "merge", "-q", "--no-ff", "-m", "topic を取り込む", "topic");
         Commit("docs/notes.md", "メモ");
         // 長いファイル名（真ん中で省く）と、2 コミットにまたがる変更（範囲全体では 1 つの追加になり、輪は最初のコミットに付く）。
         Write("src/Detach/DetachedWindowManagerService.cs", "a\nb\nc\nd\ne\nf\n");
