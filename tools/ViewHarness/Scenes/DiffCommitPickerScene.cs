@@ -26,6 +26,22 @@ public sealed class DiffCommitPickerScene : IScene
     public Size Size => new(980, 560);
 
     private DiffOpenTarget.CommitScope? _here;
+    private DiffSessionView? _view;
+    private System.Windows.Controls.Canvas? _overlay;
+
+    /// <summary>ポップアップの中身を、本体と同じ位置（点の段の真下・右寄せ）の重ね板へ移して撮れるようにする。</summary>
+    private void ShowCommitListOnOverlay()
+    {
+        var popup = (System.Windows.Controls.Primitives.Popup)_view!.FindName("CommitListPopup");
+        var row = (FrameworkElement)_view.FindName("CommitDotsRow");
+        if (popup.Child is not FrameworkElement list) return;
+        popup.Child = null;
+        list.DataContext = _vm;
+        var at = row.TranslatePoint(new Point(0, row.ActualHeight), _overlay!);
+        System.Windows.Controls.Canvas.SetLeft(list, at.X + Math.Max(0, row.ActualWidth - list.Width));
+        System.Windows.Controls.Canvas.SetTop(list, at.Y);
+        _overlay!.Children.Add(list);
+    }
     private DiffOpenTarget.CommitScope[]? _places;
 
     public FrameworkElement Build()
@@ -72,7 +88,13 @@ public sealed class DiffCommitPickerScene : IScene
         };
         (_here, _places) = (here, places);
         OnUi(() => _ = _vm.ShowAsync(here with { Places = places }));
-        return view;
+        _view = view;
+        // ポップアップ（コミットの一覧）は別の窓なので RenderTargetBitmap に写らない。撮るときは中身を同じ位置の重ね板へ移す。
+        _overlay = new System.Windows.Controls.Canvas { IsHitTestVisible = false };
+        var root = new System.Windows.Controls.Grid();
+        root.Children.Add(view);
+        root.Children.Add(_overlay);
+        return root;
     }
 
     // 手順はディスパッチャーを通して流す：本体ではコマンドは UI のイベントから走り、await のあとも UI スレッドへ戻る。
@@ -106,6 +128,14 @@ public sealed class DiffCommitPickerScene : IScene
             _vm!.OnlySessionFiles = true;
             _vm.CommitRows.First(r => r.Subject == "テストを足す").IsSelected = true;
         })),
+        // コミットの一覧（点の段の「一覧」）：全体・1 つ選んだ・範囲で選んだ。
+        new SceneStep("list", () => OnUi(() =>
+        {
+            _ = _vm!.ShowAsync(_here! with { Places = _places! });
+        })),
+        new SceneStep("list-open", () => OnUi(ShowCommitListOnOverlay)),
+        new SceneStep("list-picked", () => OnUi(() => _vm!.CommitRows.First(r => r.IsMerge).IsSelected = true)),
+        new SceneStep("list-range", () => OnUi(() => _vm!.CommitRows.First(r => r.Subject == "字句の切り方を直す").IsSelected = true)),
         new SceneStep("no-commits", () => OnUi(() =>
         {
             _ = _vm!.ShowAsync(new DiffOpenTarget.CommitScope(_repo, "HEAD", null, "Claude の変更"));

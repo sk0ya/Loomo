@@ -195,6 +195,10 @@ public sealed partial class DiffSessionViewModel
     private readonly Dictionary<string, IReadOnlySet<string>> _commitFilesCache = new(StringComparer.OrdinalIgnoreCase);
     private DiffCommitRow? _hoveredCommit;
 
+    /// <summary>点の段の真下に重ねて出すコミットの一覧（件名・作者・日時の行）。コミットが多いとき、点より読み比べやすい。
+    /// 選択は点と同じ <see cref="DiffCommitRow.IsSelected"/> を共有する。</summary>
+    [ObservableProperty] private bool _isCommitListOpen;
+
     /// <summary>
     /// 点の段の右に件名を出すコミット：カーソルを載せている点、無ければ 1 つだけ選んでいる点。どちらも無ければ null（何も出さない）。
     /// 点は文字を持たないので、どの点が何のコミットかをツールチップを待たずに読めるようにする。

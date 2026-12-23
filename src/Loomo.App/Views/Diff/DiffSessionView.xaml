@@ -355,6 +355,43 @@
         <!-- コミット帯（§15.4）の点。選択は VM の IsSelected と結ぶ（複数選択＝範囲）。既定の青い選択色を出さない。
              塗りの点＝コミット・ひし形＝マージコミット・枠だけの点＝作業中の変更・薄い点＝範囲より前（‹ で足したもの）・範囲より先（› で足したもの）・太い Accent の枠＝この会話で Claude が作った。
              選んだ点は Accent で塗り、下に線を引く。焦点は外枠で見せる。点どうしは線でつなぐ（時間の流れ）。 -->
+        <!-- コミットの印（帯の点と一覧の行の頭で同じ）：丸、マージはひし形。塗り＝コミット・枠だけ＝作業中・薄い＝範囲の外・
+             太い Accent の枠＝この会話で Claude が作った。選んだときの塗りは使う側のテンプレートが上書きする。 -->
+        <Style x:Key="CommitMark" TargetType="Path">
+            <Setter Property="Width" Value="12" />
+            <Setter Property="Height" Value="12" />
+            <Setter Property="Stretch" Value="None" />
+            <Setter Property="StrokeThickness" Value="1.5" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Fill" Value="{DynamicResource FgDim}" />
+            <Setter Property="Stroke" Value="{DynamicResource FgDim}" />
+            <Setter Property="Data">
+                <Setter.Value>
+                    <EllipseGeometry Center="6,6" RadiusX="5" RadiusY="5" />
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsMerge}" Value="True">
+                    <Setter Property="Data" Value="M 6,0 L 12,6 L 6,12 L 0,6 Z" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsCommitKind}" Value="True">
+                    <Setter Property="Fill" Value="{DynamicResource Fg}" />
+                    <Setter Property="Stroke" Value="{DynamicResource Fg}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsWorking}" Value="True">
+                    <Setter Property="Fill" Value="{DynamicResource Panel}" />
+                    <Setter Property="Stroke" Value="{DynamicResource Fg}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsOutsideScope}" Value="True">
+                    <Setter Property="Opacity" Value="0.55" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsSessionCommit}" Value="True">
+                    <Setter Property="Stroke" Value="{DynamicResource Accent}" />
+                    <Setter Property="StrokeThickness" Value="2.5" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
         <Style x:Key="CommitPickerItem" TargetType="ListBoxItem">
             <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
             <Setter Property="ToolTip" Value="{Binding ToolTipText}" />
@@ -373,38 +410,14 @@
                                     <!-- 本文でいま選んでいる変更を入れたコミットの輪（∧∨ で移ると付け替わる）。 -->
                                     <Ellipse x:Name="origin" Width="16" Height="16" Margin="-3" StrokeThickness="2"
                                              Stroke="{DynamicResource Accent}" Visibility="Collapsed" IsHitTestVisible="False" />
-                                    <!-- 点の形：ふつうは丸、マージコミットはひし形（同じ 12px の枠に収め、並びの高さを変えない）。 -->
-                                    <Path x:Name="dot" Width="12" Height="12" StrokeThickness="1.5" Stretch="None"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center"
-                                          Fill="{DynamicResource FgDim}" Stroke="{DynamicResource FgDim}">
-                                        <Path.Data>
-                                            <EllipseGeometry Center="6,6" RadiusX="5" RadiusY="5" />
-                                        </Path.Data>
-                                    </Path>
+                                    <!-- 点の形と色は CommitMark（丸・マージはひし形、12px の枠に収めて並びの高さを変えない）。 -->
+                                    <Path x:Name="dot" Style="{StaticResource CommitMark}" />
                                     <Rectangle x:Name="underline" Height="2" Margin="-1,0,-1,-4" VerticalAlignment="Bottom"
                                                Fill="{DynamicResource Accent}" Visibility="Collapsed" />
                                 </Grid>
                             </Border>
                         </Grid>
                         <ControlTemplate.Triggers>
-                            <DataTrigger Binding="{Binding IsCommitKind}" Value="True">
-                                <Setter TargetName="dot" Property="Fill" Value="{DynamicResource Fg}" />
-                                <Setter TargetName="dot" Property="Stroke" Value="{DynamicResource Fg}" />
-                            </DataTrigger>
-                            <DataTrigger Binding="{Binding IsMerge}" Value="True">
-                                <Setter TargetName="dot" Property="Data" Value="M 6,0 L 12,6 L 6,12 L 0,6 Z" />
-                            </DataTrigger>
-                            <DataTrigger Binding="{Binding IsWorking}" Value="True">
-                                <Setter TargetName="dot" Property="Fill" Value="{DynamicResource Panel}" />
-                                <Setter TargetName="dot" Property="Stroke" Value="{DynamicResource Fg}" />
-                            </DataTrigger>
-                            <DataTrigger Binding="{Binding IsOutsideScope}" Value="True">
-                                <Setter TargetName="dot" Property="Opacity" Value="0.55" />
-                            </DataTrigger>
-                            <DataTrigger Binding="{Binding IsSessionCommit}" Value="True">
-                                <Setter TargetName="dot" Property="Stroke" Value="{DynamicResource Accent}" />
-                                <Setter TargetName="dot" Property="StrokeThickness" Value="2.5" />
-                            </DataTrigger>
                             <DataTrigger Binding="{Binding IsOriginOfCurrentChange}" Value="True">
                                 <Setter TargetName="origin" Property="Visibility" Value="Visible" />
                             </DataTrigger>
@@ -414,6 +427,46 @@
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter TargetName="dot" Property="Fill" Value="{DynamicResource Accent}" />
                                 <Setter TargetName="underline" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="row" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- コミットの一覧（点の段の「一覧」で出す）の 1 行：印・短いハッシュ・件名・作者と日時。選択は点と同じ IsSelected。 -->
+        <Style x:Key="CommitListItem" TargetType="ListBoxItem">
+            <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+            <Setter Property="ToolTip" Value="{Binding ToolTipText}" />
+            <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <EventSetter Event="MouseEnter" Handler="OnCommitDotMouseEnter" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="row" Background="Transparent" BorderThickness="1" BorderBrush="Transparent"
+                                CornerRadius="3" Padding="6,3">
+                            <DockPanel>
+                                <Path DockPanel.Dock="Left" Style="{StaticResource CommitMark}" Margin="0,0,8,0" />
+                                <TextBlock DockPanel.Dock="Left" Text="{Binding ShortHash}" Margin="0,0,8,0" VerticalAlignment="Center"
+                                           FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource FgDim}" />
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Margin="12,0,0,0" VerticalAlignment="Center"
+                                           FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource FgDim}" />
+                                <TextBlock x:Name="subject" Text="{Binding Subject}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                           FontSize="{DynamicResource Fs12}" Foreground="{DynamicResource Fg}" />
+                            </DockPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsOutsideScope}" Value="True">
+                                <Setter TargetName="subject" Property="Foreground" Value="{DynamicResource FgDim}" />
+                            </DataTrigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="row" Property="Background" Value="{DynamicResource BgAlt}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="row" Property="Background" Value="{DynamicResource SelectionBg}" />
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
                                 <Setter TargetName="row" Property="BorderBrush" Value="{DynamicResource Accent}" />
@@ -533,6 +586,41 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                 <DockPanel x:Name="CommitDots" Grid.Column="0" LastChildFill="False">
+                    <!-- コミットが多いとき：件名・作者・日時の行で選ぶ一覧を、点の段の真下に重ねて出す（選択は点と同じ）。
+                         開いている間は押せなくする：外側を押すと閉じる Popup なので、押した瞬間に閉じてまた開いてしまう。 -->
+                    <ToggleButton x:Name="CommitListToggle" DockPanel.Dock="Left" Style="{StaticResource PaneHeaderGhostToggle}"
+                                  Content="一覧" Tag="{StaticResource DiffIcon.Commits}" VerticalAlignment="Center"
+                                  ToolTip="コミットを件名・作者・日時の一覧で選ぶ（コミットが多いとき。Esc で閉じる）"
+                                  IsChecked="{Binding IsCommitListOpen}"
+                                  IsHitTestVisible="{Binding IsOpen, ElementName=CommitListPopup, Converter={StaticResource InverseBool}}" />
+                    <Popup x:Name="CommitListPopup" PlacementTarget="{Binding ElementName=CommitDotsRow}" Placement="Custom"
+                           AllowsTransparency="True" StaysOpen="False" IsOpen="{Binding IsCommitListOpen}"
+                           Opened="OnCommitListOpened" PreviewKeyDown="OnCommitListKeyDown">
+                        <Border x:Name="CommitListBorder" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Border}"
+                                BorderThickness="1" CornerRadius="4" Padding="3">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Top" Margin="6,4" Text="{Binding CommitPickerMessage}" TextWrapping="Wrap"
+                                           FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource FgDim}"
+                                           Visibility="{Binding CommitPickerMessage, Converter={StaticResource NonEmptyToVis}}" />
+                                <Button DockPanel.Dock="Top" Style="{StaticResource PaneHeaderGhostButton}" HorizontalAlignment="Left"
+                                        Content="先のコミットを 20 件足す" Tag="{StaticResource DiffIcon.Prev}"
+                                        ToolTip="範囲より先（新しい側）のコミットを 20 件、上に足す"
+                                        Command="{Binding ShowLaterCommitsCommand}"
+                                        Visibility="{Binding HasMoreLater, Converter={StaticResource BoolToVis}}" />
+                                <Button DockPanel.Dock="Bottom" Style="{StaticResource PaneHeaderGhostButton}" HorizontalAlignment="Left"
+                                        Content="前のコミットを 20 件足す" Tag="{StaticResource DiffIcon.Next}"
+                                        ToolTip="範囲より前のコミットを 20 件、下に足す"
+                                        Command="{Binding ShowEarlierCommitsCommand}"
+                                        Visibility="{Binding HasMoreEarlier, Converter={StaticResource BoolToVis}}" />
+                                <ListBox x:Name="CommitList" ItemsSource="{Binding CommitRows}" SelectionMode="Extended"
+                                         ItemContainerStyle="{StaticResource CommitListItem}" MaxHeight="360"
+                                         Background="Transparent" BorderThickness="0" Padding="0"
+                                         AutomationProperties.Name="コミットの一覧"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         MouseLeave="OnCommitStripMouseLeave" />
+                            </DockPanel>
+                        </Border>
+                    </Popup>
                     <Button DockPanel.Dock="Left" Style="{StaticResource PaneHeaderGhostButton}" Tag="{StaticResource DiffIcon.Left}"
                             ToolTip="範囲より前のコミットを 20 件、左に足す" AutomationProperties.Name="前のコミットを足す"
                             Command="{Binding ShowEarlierCommitsCommand}" VerticalAlignment="Center" />

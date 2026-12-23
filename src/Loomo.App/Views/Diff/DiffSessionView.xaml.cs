@@ -42,6 +42,11 @@ public partial class DiffSessionView : UserControl, IDisposable
     public DiffSessionView()
     {
         InitializeComponent();
+        // コミットの一覧は点の段の真下・右寄せに出す：左のファイル一覧を隠さず、載せた行のコミットが触ったファイルの印が見えるように。
+        CommitListPopup.CustomPopupPlacementCallback = (popup, target, _) =>
+            [new System.Windows.Controls.Primitives.CustomPopupPlacement(
+                new Point(Math.Max(0, target.Width - popup.Width), target.Height),
+                System.Windows.Controls.Primitives.PopupPrimaryAxis.Horizontal)];
         // 差分のファイル一覧の行を、作業ツリーのファイルとしてほかのペインへ運ぶ（§24.102）。アドホック比較の項目は
         // パスを持たないことがあるので、実在するときだけ（FileDragDrop が消えたパスを落とす）。
         ItemsFileDragSource.Attach(FileTreeView, item =>
@@ -290,6 +295,12 @@ public partial class DiffSessionView : UserControl, IDisposable
     /// 何も選んでいなければ奪わない（ペインの Esc に任せる）。</summary>
     private void OnCommitStripKeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Escape && Vm is { IsCommitListOpen: true })
+        {
+            CloseCommitList();
+            e.Handled = true;
+            return;
+        }
         if (e.Key != Key.Escape || Vm is not { IsWholeScopeShown: false } vm) return;
         vm.ShowWholeScopeCommand.Execute(null);
         e.Handled = true;
@@ -304,9 +315,41 @@ public partial class DiffSessionView : UserControl, IDisposable
 
     private void OnCommitStripMouseLeave(object sender, MouseEventArgs e) => _ = Vm?.PreviewCommitFilesAsync(null);
 
-    /// <summary>点の側は段の幅の 6 割まで：残りを件名の欄にする（点が多ければ点の中で横にスクロールする）。</summary>
+    /// <summary>点の側は段の幅の 6 割まで：残りを件名の欄にする（点が多ければ点の中で横にスクロールする）。
+    /// 一覧の幅も段に合わせる：左のファイル一覧の分を空け、件名が読める幅（狭ければ段いっぱい）。</summary>
     private void OnCommitDotsRowSizeChanged(object sender, SizeChangedEventArgs e)
-        => CommitDots.MaxWidth = Math.Max(0, e.NewSize.Width * 0.6);
+    {
+        CommitDots.MaxWidth = Math.Max(0, e.NewSize.Width * 0.6);
+        CommitListBorder.Width = Math.Min(e.NewSize.Width, Math.Max(Math.Min(420, e.NewSize.Width), Math.Min(720, e.NewSize.Width - 260)));
+    }
+
+    /// <summary>一覧が開いた：選んでいる行（無ければ先頭）へ焦点を入れ、矢印・Shift+矢印ですぐ選べるようにする。</summary>
+    private void OnCommitListOpened(object? sender, EventArgs e)
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            var target = CommitList.Items.Cast<object>().FirstOrDefault(item => item is DiffCommitRow { IsSelected: true })
+                         ?? (CommitList.Items.Count > 0 ? CommitList.Items[0] : null);
+            if (target is null) return;
+            CommitList.ScrollIntoView(target);
+            (CommitList.ItemContainerGenerator.ContainerFromItem(target) as ListBoxItem)?.Focus();
+        }, DispatcherPriority.Loaded);
+    }
+
+    /// <summary>一覧の中の Esc：一覧だけ閉じて焦点を「一覧」へ戻す（選んだ範囲はそのまま。外すのは点の段でもう一度 Esc）。</summary>
+    private void OnCommitListKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape) return;
+        CloseCommitList();
+        e.Handled = true;
+    }
+
+    private void CloseCommitList()
+    {
+        if (Vm is { } vm) vm.IsCommitListOpen = false;
+        _ = Vm?.PreviewCommitFilesAsync(null);
+        CommitListToggle.Focus();
+    }
 
     private void OnChangeFilterKeyDown(object sender, KeyEventArgs e)
     {
