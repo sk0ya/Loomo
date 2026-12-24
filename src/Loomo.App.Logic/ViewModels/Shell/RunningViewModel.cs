@@ -129,14 +129,15 @@ public sealed partial class RunningViewModel : ObservableObject
         entries = RunningEntries.ApplySnooze(entries, _snoozed);
         var existing = Items.ToDictionary(i => i.Key, StringComparer.Ordinal);
         var wanted = new List<RunningItemViewModel>(entries.Count);
-        var regrouped = false;
+        var regrouped = new List<RunningItemViewModel>();
         foreach (var entry in entries)
         {
             if (existing.Remove(entry.Key, out var item))
             {
                 var oldGroup = item.Group;
                 item.Apply(entry);
-                regrouped |= !string.Equals(oldGroup, item.Group, StringComparison.Ordinal);
+                if (!string.Equals(oldGroup, item.Group, StringComparison.Ordinal))
+                    regrouped.Add(item);
             }
             else
                 item = new RunningItemViewModel(entry, nowUtc);
@@ -146,6 +147,11 @@ public sealed partial class RunningViewModel : ObservableObject
 
         foreach (var gone in existing.Values)
             Items.Remove(gone);
+        // ビューはライブグルーピングではないので、使い回した行の Group が変わったまま Move を流すと、ビューは古い見出しの中で
+        // 行を動かそうとして範囲外で落ちる（ArgumentOutOfRangeException）。Move が起きなくても古い見出しの下に残る
+        // （先頭 1 行が 実行中→あなたの番 になったときなど）。見出しが変わった行はいったん外し、下で新しい見出しへ入れ直す。
+        foreach (var item in regrouped)
+            Items.Remove(item);
         for (var i = 0; i < wanted.Count; i++)
         {
             var index = Items.IndexOf(wanted[i]);
@@ -154,10 +160,6 @@ public sealed partial class RunningViewModel : ObservableObject
             else if (index != i)
                 Items.Move(index, i);
         }
-        // ビューはライブグルーピングではないので、使い回した行の Group が変わっても Move が起きなければ
-        // 古い見出しの下に残る（先頭 1 行が 実行中→あなたの番 になったときなど）。変わったときだけ組み直す。
-        if (regrouped)
-            View.Refresh();
 
         var attention = Items.Count(i => i.Tone == RunningEntryTone.Attention);
         var changed = attention != AttentionCount;

@@ -76,4 +76,23 @@ public sealed class RunningSnoozeTests
         Assert.False(model.Items.Single().IsSnoozed);
         Assert.Equal(1, model.AttentionCount);
     }
+
+    private static RunningEntry Row(string key, string group)
+        => new(key, RunningEntryKind.Terminal, key, "", null, RunningEntryTone.Normal, false, group);
+
+    [Fact]
+    public void A_row_that_changes_group_and_moves_does_not_break_the_grouped_view()
+    {
+        // 見出しが変わった行を Move すると、ライブグルーピングでないビューが古い見出しの中で動かそうとして
+        // ArgumentOutOfRangeException で落ちていた（別 PC で発生・2026-12-24）。
+        var model = new RunningViewModel();
+        model.Apply([Row("a", RunningEntries.AttentionGroup), Row("b", RunningEntries.RunningGroup), Row("c", RunningEntries.ResidentGroup)], Now);
+
+        model.Apply([Row("c", RunningEntries.AttentionGroup), Row("a", RunningEntries.RunningGroup), Row("b", RunningEntries.RunningGroup)], Now);
+
+        Assert.Equal(["c", "a", "b"], model.Items.Select(i => i.Key));
+        var groups = model.View.Groups!.Cast<System.Windows.Data.CollectionViewGroup>()
+            .Select(g => $"{g.Name}:{string.Join(",", g.Items.Cast<RunningItemViewModel>().Select(i => i.Key))}");
+        Assert.Equal([$"{RunningEntries.AttentionGroup}:c", $"{RunningEntries.RunningGroup}:a,b"], groups);
+    }
 }
