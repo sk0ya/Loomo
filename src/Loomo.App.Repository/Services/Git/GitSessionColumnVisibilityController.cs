@@ -15,7 +15,7 @@ namespace sk0ya.Loomo.App.Services;
 ///
 /// <para>人が決めた幅（境界のドラッグを終えたとき）は設定へ残し、次に開いたときに戻す。</para>
 /// </summary>
-internal sealed class GitSessionColumnVisibilityController
+internal sealed class GitSessionColumnVisibilityController : IGitLogDetailColumn
 {
     private const double CollapsedBranchColumnWidth = 29;
     private const double BranchColumnMinWidth = 120;
@@ -155,6 +155,31 @@ internal sealed class GitSessionColumnVisibilityController
         if (_commitDetailPanel.Visibility == Visibility.Visible) _commitDetailColumn.Width = _commitDetailWidth;
     }
 
+    // ---- コミット一覧の列境界のドラッグから詳細列を広げ縮めする口（GitLogColumnResizeController） ----
+
+    bool IGitLogDetailColumn.IsVisible
+        => _commitDetailPanel.Visibility == Visibility.Visible && _commitDetailColumn.ActualWidth > 0;
+    double IGitLogDetailColumn.Width => _commitDetailColumn.ActualWidth;
+    double IGitLogDetailColumn.MinWidth => _commitDetailColumn.MinWidth;
+    double IGitLogDetailColumn.MaxWidth => _commitDetailColumn.MaxWidth;
+
+    /// <summary>詳細列を px で決める。幅は一覧との比率で持つので、今の「一覧＋詳細」の幅から比率へ直して当てる
+    /// （ペインの幅を変えたときに同じ比率で広がる、は崩さない）。</summary>
+    void IGitLogDetailColumn.SetWidth(double width)
+    {
+        if (GraphColumn() is not { } graph) return;
+        var total = graph.ActualWidth + _commitDetailColumn.ActualWidth;
+        if (total <= 0) return;
+        ApplyCommitDetailRatio(Math.Clamp(width / total, 0.0001, 0.9999));
+    }
+
+    void IGitLogDetailColumn.Save()
+    {
+        if (_viewModel is not { } vm || !_commitDetailWidth.IsStar) return;
+        vm.Layout.CommitDetailRatio = Math.Round(_commitDetailWidth.Value, 4);
+        vm.SaveLayout();
+    }
+
     private ColumnDefinition? GraphColumn()
         => _commitDetailSplitter.Parent is Grid inner && inner.ColumnDefinitions.Count > 0
             ? inner.ColumnDefinitions[0] : null;
@@ -196,4 +221,17 @@ internal sealed class GitSessionColumnVisibilityController
                 outer.ActualWidth, _branchSplitterColumn.Width.Value + centerMin, _branchColumn.MinWidth);
         }
     }
+}
+
+/// <summary>コミット一覧の右隣の詳細列。一覧の列境界を引いて日時・作成者が上限に達したあと、続けて広げる相手。</summary>
+internal interface IGitLogDetailColumn
+{
+    /// <summary>出ていて、幅が測れている。</summary>
+    bool IsVisible { get; }
+    double Width { get; }
+    double MinWidth { get; }
+    double MaxWidth { get; }
+    void SetWidth(double width);
+    /// <summary>今の幅を設定へ残す（ドラッグを終えたとき）。</summary>
+    void Save();
 }

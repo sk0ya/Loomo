@@ -87,6 +87,24 @@ public sealed class GitPaneLayoutTests
     public void 列境界のドラッグ幅は掴んだ幅と移動量で決まり最小最大で止まる(double start, double moved, double expected)
         => Assert.Equal(expected, GitLogColumnLayoutPolicy.DraggedColumnWidth(start, moved, 30, 180));
 
+    // 日時 100（中身 110）・作成者 80（中身 90）・詳細 200（最小 140、上限 400）。
+    private static readonly (double Start, double Min, double Max)[] CascadeColumns =
+        [(100, 30, 110), (80, 30, 90), (200, 140, 400)];
+
+    [Theory]
+    [InlineData(5, 105, 80, 200)]      // 日時から広がる
+    [InlineData(15, 110, 85, 200)]     // 日時が中身に達したら作成者へ
+    [InlineData(50, 110, 90, 230)]     // 作成者も達したら詳細へ
+    [InlineData(-30, 100, 80, 170)]    // 右へ引くと逆の順：まず詳細が縮む
+    [InlineData(-80, 100, 60, 140)]    // 詳細が最小に達したら作成者
+    [InlineData(-200, 30, 30, 140)]    // 日時まで縮み切ったら止まる
+    public void 列境界を引くと右の列が順に広がり詳細へ続く(double grow, double date, double author, double detail)
+        => Assert.Equal([date, author, detail], GitLogColumnLayoutPolicy.CascadeWidths(CascadeColumns, grow, 1000));
+
+    [Fact]
+    public void 連鎖で広げるのはコミット列が最小幅まで譲れる分まで()
+        => Assert.Equal([110.0, 90.0, 210.0], GitLogColumnLayoutPolicy.CascadeWidths(CascadeColumns, 500, 30));
+
     [Fact]
     public void 最小で止まった後に戻すとすぐ境界が付いてくる()
     {

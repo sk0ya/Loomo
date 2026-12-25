@@ -10,7 +10,8 @@ public partial class GitSessionView
     private void SetupLogColumnResize()
     {
         _logColumnResizeController = new GitLogColumnResizeController(
-            this, LogList, LogColumnResizeOverlay, () => Vm?.Layout, () => Vm?.SaveLayout());
+            this, LogList, LogColumnResizeOverlay, () => Vm?.Layout, () => Vm?.SaveLayout(),
+            _columnVisibilityController);
         _logColumnResizeController.Setup();
     }
 

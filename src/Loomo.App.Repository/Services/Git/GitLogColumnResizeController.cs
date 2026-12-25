@@ -15,6 +15,11 @@ namespace sk0ya.Loomo.App.Services;
 
 /// <summary>Git コミット一覧の GridView 列幅、境界ドラッグ、幅計測を管理する。
 ///
+/// <para>境界を左へ引くと、境界より右の列が<b>手前から順に</b>広がる：日時が中身の幅に達したら作成者、作成者も
+/// 達したら ID、それも達したら右隣の詳細列（<see cref="IGitLogDetailColumn"/>）。広げた分はコミット列が譲る。
+/// 右へ引くと逆の順＝詳細列から最小幅まで縮め、次に ID・作成者・日時。どれも掴んだ瞬間の幅から計算する
+/// （<see cref="GitLogColumnLayoutPolicy.CascadeWidths"/>）。</para>
+///
 /// <para>ドラッグ中の幅は<b>掴んだ瞬間の幅とマウスの位置</b>から決める（グラフ幅のつまみと同じ）。
 /// <c>DragDelta</c> の変化量を <c>ActualWidth</c> へ足し込むと、配置が追いつく前に次の変化量が来たときや
 /// 最小幅で止まった後に、境界がマウスから離れていく。広げられるのは余りを吸う列（コミット）が最小幅に
@@ -44,6 +49,7 @@ internal sealed class GitLogColumnResizeController : IDisposable
     private readonly Canvas _overlay;
     private readonly Func<GitPaneLayoutSettings?> _layout;
     private readonly Action _saveLayout;
+    private readonly IGitLogDetailColumn? _detail;
     private readonly List<Thumb> _thumbs = new();
     private readonly HashSet<GridViewColumn> _userSizedColumns = new();
     private readonly HashSet<GridViewColumn> _watchedColumns = new();
@@ -65,11 +71,16 @@ internal sealed class GitLogColumnResizeController : IDisposable
     private double _dragStartX;
     private double _dragMaxWidth;
     private bool _dragMoved;
+    // 連鎖で広げ縮めする列（境界より右の列、最後に詳細列）。null は詳細列の席。
+    private readonly List<(GridViewColumn? Column, double Start, double Min, double Max)> _cascade = new();
+    private double _cascadeFillSlack;
+    private bool _detailChanged;
 
     internal GitLogColumnResizeController(
         FrameworkElement owner, ListView logList, Canvas overlay,
-        Func<GitPaneLayoutSettings?> layout, Action saveLayout)
+        Func<GitPaneLayoutSettings?> layout, Action saveLayout, IGitLogDetailColumn? detail = null)
     {
+        _detail = detail;
         _owner = owner;
         _logList = logList;
         _overlay = overlay;
@@ -286,6 +297,24 @@ internal sealed class GitLogColumnResizeController : IDisposable
         // 広げてよいのは、吸う列が最小幅まで縮むぶんだけ。
         var fillSlack = Math.Max(0,
             ColumnWidth(FillColumn(_gridView.Columns)) - GitLogColumnLayoutPolicy.FillColumnMinWidth);
+        _cascade.Clear();
+        _detailChanged = false;
+        if (_dragGrowsLeft)
+        {
+            // 吸う列が境界の左にある（既定の並び）：境界より右の列を順に、最後に詳細列。
+            var columns = _gridView.Columns;
+            for (var i = columns.IndexOf(_dragColumn); i < columns.Count; i++)
+            {
+                var start = ColumnWidth(columns[i]);
+                var max = FitWidth(columns[i]) is { } content ? Math.Max(start, content) : start;
+                _cascade.Add((columns[i], start, Math.Min(start, MinColumnWidth), max));
+            }
+            if (_detail is { IsVisible: true } detail)
+                _cascade.Add((null, detail.Width, Math.Min(detail.Width, detail.MinWidth),
+                    Math.Max(detail.Width, detail.MaxWidth)));
+            _cascadeFillSlack = fillSlack;
+            return;
+        }
         _dragMaxWidth = _dragStartWidth + fillSlack;
         // 中身より広くしても空白が増えるだけなので、中身の幅で止める（縮めるのは自由）。
         if (FitWidth(_dragColumn) is { } fit) _dragMaxWidth = Math.Min(_dragMaxWidth, fit);
@@ -304,16 +333,59 @@ internal sealed class GitLogColumnResizeController : IDisposable
         // 押しただけ（ダブルクリックの1打目を含む）で中身合わせの幅から外さない。
         if (!_dragMoved && Math.Abs(moved) < UserSizeThresholdPx) return;
         _dragMoved = true;
+        if (_cascade.Count > 0)
+        {
+            ApplyCascade(-moved);
+            return;
+        }
         _userSizedColumns.Add(column);
         var width = GitLogColumnLayoutPolicy.DraggedColumnWidth(
             _dragStartWidth, _dragGrowsLeft ? -moved : moved, MinColumnWidth, _dragMaxWidth);
         if (Math.Abs(ColumnWidth(column) - width) >= 0.5) column.Width = width;
     }
 
+    private void ApplyCascade(double grow)
+    {
+        var widths = GitLogColumnLayoutPolicy.CascadeWidths(
+            _cascade.Select(c => (c.Start, c.Min, c.Max)).ToArray(), grow, _cascadeFillSlack);
+        for (var i = 0; i < _cascade.Count; i++)
+        {
+            var (column, start, _, _) = _cascade[i];
+            if (column is null)
+            {
+                if (_detail is not null && Math.Abs(_detail.Width - widths[i]) >= 0.5)
+                {
+                    _detail.SetWidth(widths[i]);
+                    _detailChanged = true;
+                }
+                continue;
+            }
+            if (Math.Abs(widths[i] - start) >= 0.5) _userSizedColumns.Add(column);
+            if (Math.Abs(ColumnWidth(column) - widths[i]) >= 0.5) column.Width = widths[i];
+        }
+    }
+
     private void OnLogColumnDragCompleted(object sender, DragCompletedEventArgs e)
     {
         var column = _dragColumn;
         _dragColumn = null;
+        if (_cascade.Count > 0)
+        {
+            var cascade = _cascade.ToArray();
+            _cascade.Clear();
+            if (!_dragMoved) return;
+            if (_detailChanged) _detail?.Save();
+            if (_layout() is not { } cascadeLayout) return;
+            var saved = false;
+            foreach (var (col, start, _, _) in cascade)
+            {
+                if (col is null || Math.Abs(ColumnWidth(col) - start) < 0.5 || ColumnId(col) is not { } colId) continue;
+                cascadeLayout.LogColumnWidths[colId] = Math.Round(ColumnWidth(col));
+                saved = true;
+            }
+            if (saved) _saveLayout();
+            return;
+        }
         if (column is null || !_dragMoved || ColumnId(column) is not { } id || _layout() is not { } layout) return;
         layout.LogColumnWidths[id] = Math.Round(ColumnWidth(column));
         _saveLayout();
