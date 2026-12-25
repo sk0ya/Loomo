@@ -15,6 +15,7 @@ public partial class ShellWindow {
 
     private void StartClaudeIde() {
         _vm.ClaudeChanges.ShowRequested += ClaudeChanges.ShowPlace;
+        _vm.ClaudeChanges.GitRequested += ClaudeChanges.ShowPlaceInGit;
         ClaudeIde.Start();
     }
 

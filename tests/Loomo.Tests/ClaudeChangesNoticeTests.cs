@@ -152,4 +152,64 @@ public sealed class ClaudeChangesNoticeTests
         Assert.False(vm.HasNotice);
         Assert.False(vm.IsVisible);
     }
+
+    [Fact]
+    public void 一つだけの札のGitは_その場所を渡し_札を隠さない()
+    {
+        var vm = new ClaudeChangesNoticeViewModel();
+        var tab = Guid.NewGuid();
+        vm.ShowFor(tab);
+        ClaudeChangesPlace? requested = null;
+        vm.GitRequested += place => requested = place;
+        var scope = new ClaudeWorkScope(@"C:\repo", "abc", "repo", false, 1) { SessionCommits = [new string('a', 40)] };
+
+        vm.Post(tab, new ClaudeWorkPlaces([scope], []), new Dictionary<string, ClaudeFileCounts> { [@"C:\repo"] = new(1, 1) });
+        vm.ShowSingleInGitCommand.Execute(null);
+
+        Assert.Same(scope, requested?.Scope);
+        Assert.True(vm.IsVisible);   // 続けて「差分」も押せる
+        Assert.Contains("この会話で Claude が作ったコミット", vm.SingleGitToolTip);
+    }
+
+    [Fact]
+    public void 場所ごとの行のGitは_見た印を付けて札を残す()
+    {
+        var vm = new ClaudeChangesNoticeViewModel();
+        var tab = Guid.NewGuid();
+        vm.ShowFor(tab);
+        var requested = new List<ClaudeChangesPlace>();
+        vm.GitRequested += requested.Add;
+        var a = new ClaudeWorkScope(@"C:\a", "abc", "a", false, 0);
+        var b = new ClaudeWorkScope(@"C:\b", "abc", "b", false, 0);
+
+        vm.Post(tab, new ClaudeWorkPlaces([a, b], []),
+            new Dictionary<string, ClaudeFileCounts> { [@"C:\a"] = new(1, 1), [@"C:\b"] = new(1, 1) });
+        vm.ShowPlaceInGitCommand.Execute(vm.Places[1]);
+
+        Assert.Same(b, Assert.Single(requested).Scope);
+        Assert.True(vm.Places[1].Viewed);
+        Assert.False(vm.Places[0].Viewed);
+        Assert.True(vm.IsVisible);
+    }
+
+    [Fact]
+    public void git管理外とコミットの無いリポジトリの行は_Gitを押せない()
+    {
+        var vm = new ClaudeChangesNoticeViewModel();
+        var tab = Guid.NewGuid();
+        vm.ShowFor(tab);
+        var requested = 0;
+        vm.GitRequested += _ => requested++;
+        var unborn = new ClaudeWorkScope(@"C:\fresh", "", "fresh", false, 0) { Missing = true, Unborn = true };
+
+        vm.Post(tab, new ClaudeWorkPlaces([unborn], [@"C:\notes\memo.txt"]), new Dictionary<string, ClaudeFileCounts>());
+
+        Assert.Equal(2, vm.Places.Count);
+        Assert.All(vm.Places, place => Assert.False(place.CanShowInGit));
+        Assert.Contains("コミットが無い", vm.Places[0].GitToolTip);
+        Assert.Contains("git の外", vm.Places[1].GitToolTip);
+        foreach (var place in vm.Places.ToList())
+            vm.ShowPlaceInGitCommand.Execute(place);
+        Assert.Equal(0, requested);
+    }
 }

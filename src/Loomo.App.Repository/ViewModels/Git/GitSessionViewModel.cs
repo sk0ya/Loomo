@@ -725,6 +725,20 @@ public sealed partial class GitSessionViewModel : ObservableObject
         return History.SelectedLogRow?.Hash is { } selected && selected.StartsWith(hash, StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>Claude の変更の札の「Git」（§15.4）：そのリポジトリ（ワークツリーならその根）へ対象を切り替え、渡したコミットを履歴で選ぶ。
+    /// 切り替えられなかった（ワークスペースの外・Git ペインをほかのリポジトリに固定している）なら null、切り替えたら選べたコミットの数。</summary>
+    public async Task<int?> SelectCommitsInRepositoryAsync(string repository, IReadOnlyList<string> hashes)
+    {
+        _git.SetActiveRootForPath(repository);
+        if (_git.RootPath is not { Length: > 0 } root || !SameFolder(root, repository)) return null;
+        _loaded = true;
+        await RefreshAsync();
+        return await History.SelectCommitsAsync(hashes);
+    }
+
+    private static bool SameFolder(string a, string b)
+        => string.Equals(Path.GetFullPath(a).TrimEnd('\\', '/'), Path.GetFullPath(b).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
+
     /// <summary>コミットの変更ファイルの、作業ツリーの実体（ドラッグで運ぶ・§24.102）。無ければ null。</summary>
     public string? ChangedFilePathOf(string relativePath) => _query.ResolveExistingChangedFile(relativePath);
 

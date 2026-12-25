@@ -185,6 +185,39 @@ public sealed class GitHistoryFilterTests : IAsyncLifetime
         await _history.SelectCommitAsync(new string('0', 40));
     });
 
+    [Fact]
+    public void 渡したコミットは_絞り込みを外して複数選択で選ぶ() => RunOnDispatcher(async () =>
+    {
+        var first = await CommitAsync("Alice", "a.txt", "Claude の一つ目");
+        await CommitAsync("Bob", "b.txt", "人のコミット");
+        var second = await CommitAsync("Alice", "c.txt", "Claude の二つ目");
+        _history.LogFilter = "人の";
+        await _history.ReloadAsync();
+        IReadOnlyList<GitLogRow>? requested = null;
+        _history.SelectRowsRequested += rows => requested = rows;
+
+        var selected = await _history.SelectCommitsAsync([first, second]);
+
+        // 渡した 2 件だけを新しい順で（人のコミットは入れない）。篩が残っていると選んだ行が見えない。
+        Assert.Equal(2, selected);
+        Assert.Equal(new[] { second, first }, requested!.Select(row => row.Hash).ToArray());
+        Assert.Equal("", _history.LogFilter);
+    });
+
+    [Fact]
+    public void 渡したコミットが一つなら_その行を選び_履歴に無いものは数えない() => RunOnDispatcher(async () =>
+    {
+        var only = await CommitAsync("Alice", "a.txt", "Claude のコミット");
+        await CommitAsync("Bob", "b.txt", "人のコミット");
+        var requested = 0;
+        _history.SelectRowsRequested += _ => requested++;
+
+        Assert.Equal(1, await _history.SelectCommitsAsync([only, new string('0', 40)]));
+        Assert.Equal(only, _history.SelectedLogRow?.Hash);
+        Assert.Equal(0, requested);
+        Assert.Equal(0, await _history.SelectCommitsAsync([new string('1', 40)]));
+    });
+
     // ===== 補助 =====
 
     /// <summary>

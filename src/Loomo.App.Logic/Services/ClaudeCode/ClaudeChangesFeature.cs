@@ -148,6 +148,27 @@ internal sealed class ClaudeChangesFeature(
             _ = ShowOutsideGitWritesAsync(transcript, place.OutsideGitFiles, takeFocus: true, tab.Id);
     }
 
+    /// <summary>札の「Git」（人が押したので、Git ペインを前に出して焦点も移す）：その場所のリポジトリへ Git ペインを切り替え、
+    /// この会話で Claude が作ったコミットを履歴で選ぶ。コミットがまだ無ければ切り替えるだけ（作業中の変更の一覧に出る）。</summary>
+    public async void ShowPlaceInGit(ClaudeChangesPlace place) {
+        if (place.Scope is not { Missing: false } scope) return;
+        panes.EnsureVisible(PaneKind.Git);
+        int? selected;
+        try {
+            selected = await vm.GitSession.SelectCommitsInRepositoryAsync(scope.RepositoryRoot, scope.SessionCommits);
+        } catch (Exception ex) when (ex is InvalidOperationException or IOException) {
+            ToastService.Info($"Git ペインに出せませんでした：{ex.Message}");
+            return;
+        }
+        panes.Focus(PaneKind.Git);
+        if (selected is null)
+            ToastService.Info($"{ClaudeChangesNoticeViewModel.PlaceName(scope)} は Git ペインで開けません（ワークスペースのリポジトリではありません）。「差分」で見られます");
+        else if (scope.SessionCommits.Count > 0 && selected == 0)
+            ToastService.Info("この会話のコミットが履歴に見つかりませんでした（リベース・リセットで消えた可能性があります）");
+        else if (selected < scope.SessionCommits.Count)
+            ToastService.Info($"この会話のコミット {scope.SessionCommits.Count} 件のうち {selected} 件を選びました（残りは履歴に見つかりませんでした）");
+    }
+
     /// <summary>git の外に書いたファイルを、会話の前と後で見せる（頼みごとの差分と同じ組み方・§43.6 A3）。
     /// 前はファイルごとに<b>そのファイルを最初に触った頼みごと</b>の前（ファイル履歴はその頼みごとに結ばれている）、
     /// 後は会話の書き込みを全部当て直したもの。</summary>

@@ -487,14 +487,48 @@ public sealed partial class GitHistoryViewModel : ObservableObject
 
     public async Task SelectCommitAsync(string hash)
     {
+        await ReloadWholeLogAsync();
+        await SelectLoadedOrOlderAsync(hash);
+    }
+
+    /// <summary>渡したコミットを一覧で選ぶ（Claude の変更の札の「Git」・§15.4）。2 つ以上なら複数選択で、詳細はまとめた変更になる。
+    /// まだ読み込んでいない古いものはページを読み足して手繰る（上限つき）。選べた数を返す（履歴に無いものは数えない）。</summary>
+    public async Task<int> SelectCommitsAsync(IReadOnlyList<string> hashes)
+    {
+        if (hashes.Count == 0) return 0;
+        await ReloadWholeLogAsync();
+        var rows = FindCommitRows(hashes);
+        for (var pages = 0; pages < 20 && rows.Count < hashes.Count && HasMoreLog; pages++)
+        {
+            if (!await LoadMoreAsync()) break;
+            rows = FindCommitRows(hashes);
+        }
+        if (rows.Count == 0) return 0;
+        if (rows.Any(row => !LogView.Contains(row))) ClearFilters(requery: false);
+        if (rows.Count == 1)
+            SelectedLogRow = rows[0];
+        else
+            SelectRowsRequested?.Invoke(rows);
+        return rows.Count;
+    }
+
+    /// <summary>ブランチ・パスの限定と絞り込みを外して、全体の一覧を読み直す（特定のコミットへ着地させる前に）。</summary>
+    private Task ReloadWholeLogAsync()
+    {
         _branch = null;
         ScopedBranchLabel = "";
         IsLogScoped = false;
         ResetPathScope();
         // 絞り込みが残っていると git 側が篩ってしまい、目的のコミットまで手繰れない。
         ClearFilters(requery: false);
-        await ReloadAsync();
-        await SelectLoadedOrOlderAsync(hash);
+        return ReloadAsync();
+    }
+
+    /// <summary>一覧に読み込んである行のうち、渡したコミットのもの（一覧の順＝新しい順）。</summary>
+    private List<GitLogRow> FindCommitRows(IReadOnlyList<string> hashes)
+    {
+        var sought = new HashSet<string>(hashes.Select(h => h.Trim()), StringComparer.OrdinalIgnoreCase);
+        return LogRows.Where(row => row is { IsCommit: true, Hash: { } hash } && sought.Contains(hash)).ToList();
     }
 
     public void Clear()

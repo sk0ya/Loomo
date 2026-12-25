@@ -29,6 +29,15 @@ public sealed partial class ClaudeChangesPlace : ObservableObject
     public bool CanShow { get; init; } = true;
     public string ToolTip { get; init; } = "";
 
+    /// <summary>Git ペインで見られるか：リポジトリの行で、コミットが 1 つ以上あるもの（git の外のまとまり・まだコミットが無いリポジトリは押せない）。</summary>
+    public bool CanShowInGit => Scope is { Missing: false };
+
+    /// <summary>「Git」のツールチップ（押せないときは理由）。</summary>
+    public string GitToolTip => Scope is null ? "git の外に書いたファイルなので、Git ペインには出せません"
+        : !CanShowInGit ? "まだ 1 つもコミットが無いので、Git ペインの履歴に出せるものがありません"
+        : Scope.SessionCommits.Count > 0 ? "この場所のリポジトリを Git ペインに出し、この会話で Claude が作ったコミットを履歴で選ぶ"
+        : "この場所のリポジトリを Git ペインに出す（この会話のコミットはまだ無く、作業中の変更だけ）";
+
     /// <summary>この札から一度見た（続けてほかの行も見るので、どれを見たかを残す）。</summary>
     [ObservableProperty] private bool _viewed;
 }
@@ -64,6 +73,12 @@ public sealed partial class ClaudeChangesNoticeViewModel : ObservableObject
 
     /// <summary>「差分」：この場所を Diff に出してほしい（2 つ目の引数は同じ会話のほかの場所）。</summary>
     public event Action<ClaudeChangesPlace, IReadOnlyList<ClaudeChangesPlace>>? ShowRequested;
+
+    /// <summary>「Git」：この場所のリポジトリを Git ペインに出し、この会話のコミットを選んでほしい。</summary>
+    public event Action<ClaudeChangesPlace>? GitRequested;
+
+    /// <summary>1 つだけの札の「Git」のツールチップ（場所が 1 つでないときは空）。</summary>
+    [ObservableProperty] private string _singleGitToolTip = "";
 
     /// <summary>タブの札を置く（同じタブの前の札は置き換わる）。<paramref name="fileCounts"/> はリポジトリの根 → 変わったファイルの数
     /// （この会話のもの・全体）。見せるものが無ければ置かない。</summary>
@@ -192,6 +207,26 @@ public sealed partial class ClaudeChangesNoticeViewModel : ObservableObject
         ShowRequested?.Invoke(place, notice.Places);
     }
 
+    /// <summary>1 つだけの札の「Git」。札は隠さない（続けて「差分」も押せるように）。</summary>
+    [RelayCommand]
+    private void ShowSingleInGit()
+    {
+        if (_activeTab is not { } tab || !_byTab.TryGetValue(tab, out var notice) || !IsSinglePlace(notice.Places)
+            || notice.Places[0] is not { CanShowInGit: true } place)
+            return;
+        GitRequested?.Invoke(place);
+    }
+
+    /// <summary>場所ごとの行の「Git」。札は残し、見た印を付ける。</summary>
+    [RelayCommand]
+    private void ShowPlaceInGit(ClaudeChangesPlace? place)
+    {
+        if (place is not { CanShowInGit: true } || _activeTab is not { } tab || !_byTab.ContainsKey(tab))
+            return;
+        place.Viewed = true;
+        GitRequested?.Invoke(place);
+    }
+
     /// <summary>×：札を隠す（ペインヘッダーの「差分」で出し直せる）。</summary>
     [RelayCommand]
     private void Close()
@@ -219,6 +254,7 @@ public sealed partial class ClaudeChangesNoticeViewModel : ObservableObject
         Message = notice?.Message ?? "";
         MessageToolTip = notice?.MessageToolTip;
         IsSingle = notice is not null && IsSinglePlace(notice.Places);
+        SingleGitToolTip = IsSingle ? notice!.Places[0].GitToolTip : "";
         Places.Clear();
         if (notice is not null && !IsSingle)
             foreach (var place in notice.Places)
