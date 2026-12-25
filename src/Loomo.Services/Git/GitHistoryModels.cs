@@ -16,6 +16,25 @@ public sealed record GitLogRow(
 {
     public bool IsCommit => Hash is not null;
 
+    /// <summary>一覧の日時の列に出す短い表記（今日 21:57／昨日 21:57／12/23 20:41／2025/12/23）。
+    /// 元の <see cref="Date"/>（yyyy-MM-dd HH:mm）は列が狭くて「2026-12-25 21:…」と切れていた（2026-12-25）ので、
+    /// 全文はツールチップに回す。毎回計算する（record の等値比較に入れないため。<see cref="RefLabels"/> と同じ理由）。</summary>
+    public string? DateLabel => ShortDate(Date, DateTime.Now);
+
+    internal static string? ShortDate(string? date, DateTime now)
+    {
+        if (date is null
+            || !DateTime.TryParseExact(date, "yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var at))
+            return date;
+        var time = at.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+        if (at.Date == now.Date) return "今日 " + time;
+        if (at.Date == now.Date.AddDays(-1)) return "昨日 " + time;
+        return at.Year == now.Year
+            ? at.ToString("M/d ", System.Globalization.CultureInfo.InvariantCulture) + time
+            : at.ToString("yyyy/M/d", System.Globalization.CultureInfo.InvariantCulture);
+    }
+
     /// <summary>親コミットのハッシュ（<c>%P</c>）を git が書いたまま＝空白区切りの1本の文字列で持つ。
     /// <b>配列で持たない</b>——record が合成する等値比較には宣言したフィールドも入り、配列は参照比較
     /// なので、同じ出力を読み直しただけの行同士が等しくなくなる（一覧の <c>IndexOf</c>／

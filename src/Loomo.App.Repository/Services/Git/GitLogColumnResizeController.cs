@@ -34,7 +34,7 @@ internal sealed class GitLogColumnResizeController : IDisposable
 
     private static readonly (string Header, Func<GitLogRow, string?> Value)[] TailColumns =
     [
-        ("日時", row => row.Date),
+        ("日時", row => row.DateLabel),
         ("作成者", row => row.Author),
         ("ID", row => row.ShortHash),
     ];

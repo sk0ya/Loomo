@@ -405,13 +405,13 @@
         </TabControl>
         <Border Style="{StaticResource SidebarHeaderBand}"
                 Visibility="{Binding IsRepository, Converter={StaticResource InverseBoolToVis}}">
-            <TextBlock Style="{StaticResource SidebarHeaderText}" Text="GIT" />
+            <TextBlock Style="{StaticResource SidebarHeaderText}" Text="Git" />
         </Border>
 
         <!-- リポジトリの帯（§40.8.3）：リポジトリが2つ以上あるとき、コンボボックスで選ぶ。閉じた箱にも選んでいるリポジトリの
              印（ブランチ・ahead/behind・変更数）が出て、開けば全リポジトリを印付きで並べる。縦の一覧は狭いサイドバーで
              コミット欄と変更の一覧を下へ押し出していた。以前の「対象フォルダーの ComboBox」は名前だけで、他が汚れているかが見えなかった。 -->
-        <views:RepositoryStripView DockPanel.Dock="Top" Margin="8,2,8,4"
+        <views:RepositoryStripView DockPanel.Dock="Top" Margin="12,6,12,6"
                                    DataContext="{Binding Repositories}" />
 
         <!-- リポジトリでないとき -->
@@ -449,7 +449,7 @@
                  フェッチ／プル／プッシュは比較基準に依らない（「比較」「スタッシュ」には関係が無い）。ブランチ名と同期はタイトルバーの
                  ブランチ切替にもあるが、ぶつかりそうの知らせ（§24.40）とプル前の確認（§24.64）はここにしか無いので消さない。
                  以前は「ブランチ名」と「同期ボタン」の2行だった：ブランチ名を残りの幅で省略表示し、同期ボタンを右に寄せて1行にする。 -->
-            <Border DockPanel.Dock="Top" Margin="8,2,8,6" Padding="8,3" CornerRadius="5"
+            <Border DockPanel.Dock="Top" Margin="12,2,12,8" Padding="8,3" CornerRadius="5"
                     Background="{DynamicResource Bg}"
                     Visibility="{Binding IsChangesSection, Converter={StaticResource BoolToVis}}">
                 <StackPanel>
@@ -593,7 +593,7 @@
 
             <!-- 比較基準（「比較」タブのときだけ）。切り替えると下の変更一覧と Diff ペインの差分本体が同じ基準になる
                  （VM は Singleton 共有）。今いるブランチはタイトルバーのブランチボタンで見える。 -->
-            <views:GitCompareBaseView DockPanel.Dock="Top" Margin="8,2,8,6"
+            <views:GitCompareBaseView DockPanel.Dock="Top" Margin="12,2,12,8"
                                       DataContext="{Binding CompareBase}"
                                       Visibility="{Binding DataContext.IsCompareSection, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}" />
 
@@ -601,7 +601,7 @@
                  基準がブランチ／分岐点のときは出さない（そこにステージという概念が無い）。 -->
             <Border DockPanel.Dock="Top"
                     Visibility="{Binding IsChangesSection, Converter={StaticResource BoolToVis}}">
-            <StackPanel Margin="8,0,8,6"
+            <StackPanel Margin="12,0,12,10"
                         Visibility="{Binding Capabilities.CanCommit, Converter={StaticResource BoolToVis}}">
                 <Grid>
                     <TextBox x:Name="CommitMessageBox"
@@ -631,9 +631,11 @@
                         </TextBlock.Style>
                     </TextBlock>
                 </Grid>
-                <!-- 誰としてコミットするか（git config user.name / user.email が解決する値）。乗せると設定元。 -->
-                <TextBlock Margin="2,3,0,0" FontSize="{DynamicResource Fs11}" TextTrimming="CharacterEllipsis"
-                           Text="{Binding CommitIdentityText}" ToolTip="{Binding CommitIdentityToolTip}">
+                <!-- 誰としてコミットするか（git config user.name / user.email が解決する値）。乗せると設定元。
+                     未設定か、いつもの設定と違う名前・メールのときだけ出す（いつもどおりならコミットボタンのツールチップに出る）。 -->
+                <TextBlock Margin="2,4,0,0" FontSize="{DynamicResource Fs11}" TextTrimming="CharacterEllipsis"
+                           Text="{Binding CommitIdentityText}" ToolTip="{Binding CommitIdentityToolTip}"
+                           Visibility="{Binding CommitIdentityVisible, Converter={StaticResource BoolToVis}}">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
                             <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
@@ -648,7 +650,7 @@
                         </Style>
                     </TextBlock.Style>
                 </TextBlock>
-                <StackPanel Orientation="Horizontal" Margin="0,6,0,6">
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,8">
                     <CheckBox Content="amend" VerticalAlignment="Center"
                               Foreground="{DynamicResource FgDim}"
                               IsChecked="{Binding Amend}" />
@@ -657,7 +659,7 @@
                               ToolTip="commit -S で GPG 署名を付けます（署名鍵未設定・gpg 未インストール時は失敗メッセージが出ます）。"
                               IsChecked="{Binding Sign}" />
                 </StackPanel>
-                <Grid Margin="0,0,0,6"
+                <Grid Margin="0,0,0,8"
                       Visibility="{Binding Amend, Converter={StaticResource BoolToVis}}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -675,7 +677,7 @@
                               ToolTip="ステージ済み変更を追加するコミットを選択します。◆ は、いまの変更が直している行を書いたコミットです。" />
                 </Grid>
                 <!-- いまの変更が直している行を書いたコミット（§24.123）。HEAD 以外のときだけ出る。 -->
-                <DockPanel Margin="0,0,0,6" LastChildFill="True">
+                <DockPanel Margin="0,0,0,8" LastChildFill="True">
                     <DockPanel.Style>
                         <Style TargetType="DockPanel">
                             <Setter Property="Visibility" Value="{Binding Amend, Converter={StaticResource BoolToVis}}" />
@@ -696,13 +698,13 @@
                 </DockPanel>
                 <Button Content="✓ コミット" Style="{StaticResource FlatButton}"
                         HorizontalAlignment="Stretch"
-                        ToolTip="チェックしたファイルだけをコミットします。"
+                        ToolTip="{Binding CommitToolTip}"
                         Command="{Binding CommitCommand}" />
             </StackPanel>
             </Border>
 
             <!-- 実行結果メッセージ -->
-            <TextBlock DockPanel.Dock="Bottom" Margin="10,4,10,8" FontSize="{DynamicResource Fs11}"
+            <TextBlock DockPanel.Dock="Bottom" Margin="12,4,12,10" FontSize="{DynamicResource Fs11}"
                        Text="{Binding StatusMessage}" TextWrapping="Wrap" MaxHeight="80">
                 <TextBlock.Style>
                     <Style TargetType="TextBlock">
@@ -720,12 +722,12 @@
             </TextBlock>
 
             <!-- ヘッダー群と変更一覧の区切り -->
-            <Border DockPanel.Dock="Top" Height="1" Margin="8,0,8,4"
+            <Border DockPanel.Dock="Top" Height="1" Margin="12,0,12,6"
                     Background="{DynamicResource Border}" />
 
             <!-- 基準に対する変更一覧そのものが取れなかった理由。黙って「変更なし」に見せないための一行
                  （基準を解決できなかった理由は上の GitCompareBaseView が出すので、ここには出ない）。 -->
-            <TextBlock DockPanel.Dock="Top" Margin="10,0,10,4" FontSize="{DynamicResource Fs11}"
+            <TextBlock DockPanel.Dock="Top" Margin="12,0,12,4" FontSize="{DynamicResource Fs11}"
                        Text="{Binding CompareBaseError}" TextWrapping="Wrap" Foreground="#FFE57373"
                        Visibility="{Binding CompareBaseError, Converter={StaticResource NonEmptyToVis}}" />
 
@@ -735,7 +737,7 @@
                  ステージ済みと作業ツリーは GridSplitter で高さを相互にドラッグ調整でき、各セクションは
                  自前でスクロールする（多いときに一覧全体を押し出さない）。
                  スタッシュは下に積まず見出しのタブで切り替える（積むと、どちらも狭い高さを取り合っていた）。 -->
-            <Grid Margin="6,0">
+            <Grid Margin="8,0">
                 <Border Visibility="{Binding IsStashSection, Converter={StaticResource InverseBoolToVis}}">
                     <Grid>
                         <Grid.RowDefinitions>

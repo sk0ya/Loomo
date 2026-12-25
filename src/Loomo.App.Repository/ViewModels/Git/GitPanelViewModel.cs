@@ -295,11 +295,22 @@ public sealed partial class GitPanelViewModel : ObservableObject
     [ObservableProperty] private string _commitMessage = "";
 
     /// <summary>このリポジトリで誰としてコミットするか（コミット欄の下の 1 行）。読めていなければ空で、行ごと出さない。</summary>
-    [ObservableProperty] private string _commitIdentityText = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CommitToolTip))]
+    private string _commitIdentityText = "";
     /// <summary>名前とメールのそれぞれがどこの設定から来たか（このリポジトリ／includeIf のファイル／グローバル）。</summary>
     [ObservableProperty] private string _commitIdentityToolTip = "";
     /// <summary>名前かメールが未設定（このままではコミットが失敗する）。</summary>
     [ObservableProperty] private bool _commitIdentityMissing;
+    /// <summary>コミット欄の下に「コミットする名前」の行を出すか。未設定のときと、いつもの設定（グローバル）と違う名前・メールで
+    /// コミットするとき（このリポジトリの設定・includeIf）だけ出す。いつもどおりなら行を畳み、コミットボタンのツールチップで見せる
+    /// （2026-12-25：常に出していると欄が詰まって見えた）。</summary>
+    [ObservableProperty] private bool _commitIdentityVisible;
+
+    /// <summary>コミットボタンのツールチップ。誰としてコミットするかも添える（名前の行を畳んでいるときもここで見える）。</summary>
+    public string CommitToolTip => CommitIdentityText is { Length: > 0 } who
+        ? "チェックしたファイルだけをコミットします。\n" + who
+        : "チェックしたファイルだけをコミットします。";
     /// <summary>書きかけのメッセージの帳面（対象フォルダーごと・ワークスペースに保存・§24.32）。</summary>
     private readonly CommitDraftBook _commitDrafts = new();
     /// <summary>いまメッセージ欄が誰の下書きを映しているか（Git の対象フォルダー）。</summary>
@@ -325,6 +336,19 @@ public sealed partial class GitPanelViewModel : ObservableObject
     [ObservableProperty] private bool _sign;
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private string _statusMessage = "";
+    /// <summary>うまくいった操作の「〜が完了しました。」を消すまでの時間。残り続けると欄の下が常に埋まって見えた（2026-12-25）。
+    /// 失敗・注意の一言は次の操作まで残す。</summary>
+    internal static TimeSpan CompletedStatusLifetime { get; set; } = TimeSpan.FromSeconds(6);
+    private int _statusGeneration;
+    partial void OnStatusMessageChanged(string value) => _statusGeneration++;
+
+    private async void ClearStatusLater()
+    {
+        var generation = _statusGeneration;
+        await Task.Delay(CompletedStatusLifetime);
+        if (generation == _statusGeneration)
+            StatusMessage = "";
+    }
     [ObservableProperty] private bool _statusIsError;
 
     /// <summary>ステージ済みの変更。コミット時はこれがそのまま入る（チェックボックスは持たない）。</summary>
@@ -728,6 +752,7 @@ public sealed partial class GitPanelViewModel : ObservableObject
     private void ApplyCommitIdentity(GitCommitIdentity identity)
     {
         CommitIdentityMissing = !identity.IsComplete;
+        CommitIdentityVisible = !identity.IsComplete || !identity.UsesDefault;
         if (identity.IsComplete)
         {
             CommitIdentityText = $"コミットする名前：{identity.Name} <{identity.Email}>";
@@ -1672,6 +1697,8 @@ public sealed partial class GitPanelViewModel : ObservableObject
             StatusMessage = result.Success
                 ? $"{label}が完了しました。"
                 : Truncate(result.Message);
+            if (result.Success)
+                ClearStatusLater();
         }
         catch (Exception ex)
         {

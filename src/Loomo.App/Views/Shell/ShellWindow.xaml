@@ -720,7 +720,7 @@
                                Tag="Terminal" Cursor="SizeAll"
                                AllowDrop="True" DragOver="OnPaneHeaderTabDragOver" Drop="OnPaneHeaderTabDrop"
                                PreviewMouseLeftButtonDown="OnPaneTitleMouseDown" PreviewMouseMove="OnPaneTitleMouseMove">
-                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="TERMINAL" />
+                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="Terminal" />
                         <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
                                 Content="—" FontSize="{DynamicResource Fs13}" ToolTip="このペインを隠す"
                                 Tag="Terminal" Click="OnHidePane" />
@@ -873,7 +873,7 @@
                                Tag="Editor" Cursor="SizeAll"
                                AllowDrop="True" DragOver="OnPaneHeaderTabDragOver" Drop="OnPaneHeaderTabDrop"
                                PreviewMouseLeftButtonDown="OnPaneTitleMouseDown" PreviewMouseMove="OnPaneTitleMouseMove">
-                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="EDITOR" />
+                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="Editor" />
                         <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
                                 Content="—" FontSize="{DynamicResource Fs13}" ToolTip="このペインを隠す"
                                 Tag="Editor" Click="OnHidePane" />
@@ -1057,7 +1057,7 @@
                     <DockPanel Style="{StaticResource PaneHeaderBar}" LastChildFill="True"
                                Tag="EditorSupport" Cursor="SizeAll"
                                PreviewMouseLeftButtonDown="OnPaneTitleMouseDown" PreviewMouseMove="OnPaneTitleMouseMove">
-                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="EDITOR SUPPORT" />
+                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="Editor Support" />
                         <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
                                 Content="—" FontSize="{DynamicResource Fs13}" ToolTip="このペインを隠す"
                                 Tag="EditorSupport" Click="OnHidePane" />
@@ -1189,7 +1189,7 @@
                     <DockPanel Style="{StaticResource PaneHeaderBar}" LastChildFill="False"
                                Tag="Git" Cursor="SizeAll"
                                PreviewMouseLeftButtonDown="OnPaneTitleMouseDown" PreviewMouseMove="OnPaneTitleMouseMove">
-                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="GIT"
+                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="Git"
                                    ToolTip="右クリックでGitHubのPull Request／Issue">
                             <TextBlock.ContextMenu>
                                 <ContextMenu>
@@ -1261,7 +1261,7 @@
                     <DockPanel Style="{StaticResource PaneHeaderBar}" LastChildFill="True"
                                Tag="Search" Cursor="SizeAll"
                                PreviewMouseLeftButtonDown="OnPaneTitleMouseDown" PreviewMouseMove="OnPaneTitleMouseMove">
-                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="SEARCH" />
+                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="Search" />
                         <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
                                 Content="—" FontSize="{DynamicResource Fs13}" ToolTip="このペインを隠す"
                                 Tag="Search" Click="OnHidePane" />
@@ -1294,7 +1294,7 @@
                     <DockPanel Style="{StaticResource PaneHeaderBar}" LastChildFill="False"
                                Tag="Files" Cursor="SizeAll"
                                PreviewMouseLeftButtonDown="OnPaneTitleMouseDown" PreviewMouseMove="OnPaneTitleMouseMove">
-                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="FILES" />
+                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="Files" />
                         <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
                                 Content="—" FontSize="{DynamicResource Fs13}" ToolTip="このペインを隠す"
                                 Tag="Files" Click="OnHidePane" />
@@ -1353,7 +1353,7 @@
                     <DockPanel Style="{StaticResource PaneHeaderBar}" LastChildFill="False"
                                Tag="Harness" Cursor="SizeAll"
                                PreviewMouseLeftButtonDown="OnPaneTitleMouseDown" PreviewMouseMove="OnPaneTitleMouseMove">
-                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="HARNESS" />
+                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="Harness" />
                         <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
                                 Content="—" FontSize="{DynamicResource Fs13}" ToolTip="このペインを隠す"
                                 Tag="Harness" Click="OnHidePane" />
@@ -1380,7 +1380,7 @@
                     <DockPanel Style="{StaticResource PaneHeaderBar}" LastChildFill="False"
                                Tag="TerminalSupport" Cursor="SizeAll"
                                PreviewMouseLeftButtonDown="OnPaneTitleMouseDown" PreviewMouseMove="OnPaneTitleMouseMove">
-                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="TERMINAL SUPPORT" />
+                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="Terminal Support" />
                         <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
                                 Content="—" FontSize="{DynamicResource Fs13}" ToolTip="このペインを隠す"
                                 Tag="TerminalSupport" Click="OnHidePane" />
@@ -1395,7 +1395,7 @@
                     <DockPanel Style="{StaticResource PaneHeaderBar}" LastChildFill="False"
                                Tag="BrowserSupport" Cursor="SizeAll"
                                PreviewMouseLeftButtonDown="OnPaneTitleMouseDown" PreviewMouseMove="OnPaneTitleMouseMove">
-                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="BROWSER SUPPORT" />
+                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="Browser Support" />
                         <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
                                 Content="—" FontSize="{DynamicResource Fs13}" ToolTip="このペインを隠す"
                                 Tag="BrowserSupport" Click="OnHidePane" />
@@ -1411,7 +1411,7 @@
                                Tag="Viewer" Cursor="SizeAll"
                                AllowDrop="True" DragOver="OnPaneHeaderTabDragOver" Drop="OnPaneHeaderTabDrop"
                                PreviewMouseLeftButtonDown="OnPaneTitleMouseDown" PreviewMouseMove="OnPaneTitleMouseMove">
-                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="VIEWERS" />
+                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="Viewers" />
                         <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
                                 Content="—" FontSize="{DynamicResource Fs13}" ToolTip="このペインを隠す"
                                 Tag="Viewer" Click="OnHidePane" />
@@ -1426,7 +1426,7 @@
                     <DockPanel Style="{StaticResource PaneHeaderBar}" LastChildFill="False"
                                Tag="Grabble" Cursor="SizeAll"
                                PreviewMouseLeftButtonDown="OnPaneTitleMouseDown" PreviewMouseMove="OnPaneTitleMouseMove">
-                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="GRABBLE" />
+                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="Grabble" />
                         <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
                                 Content="—" FontSize="{DynamicResource Fs13}" ToolTip="このペインを隠す"
                                 Tag="Grabble" Click="OnHidePane" />
@@ -1449,7 +1449,7 @@
                     <DockPanel Style="{StaticResource PaneHeaderBar}" LastChildFill="False"
                                Tag="Diff" Cursor="SizeAll"
                                PreviewMouseLeftButtonDown="OnPaneTitleMouseDown" PreviewMouseMove="OnPaneTitleMouseMove">
-                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="DIFF" />
+                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="Diff" />
                         <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
                                 Content="—" FontSize="{DynamicResource Fs13}" ToolTip="このペインを隠す"
                                 Tag="Diff" Click="OnHidePane" />

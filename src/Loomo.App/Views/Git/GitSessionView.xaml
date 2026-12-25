@@ -52,7 +52,9 @@
              持たないため列が描画されず「オブジェクトの ToString()」表示に落ちる（要 GridViewRowPresenter）。 -->
         <Style x:Key="GitLogListItem" TargetType="ListViewItem">
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="Padding" Value="0,1" />
+            <!-- 行の高さは件名のセルの上下（Padding 0,3）が持つ。行コンテナに余白を置くと、セルの高さで描く枝の線
+                 （CommitGraphCell）が行の境で途切れる（2026-12-25：行を約 24 → 28 にゆったりさせたとき）。 -->
+            <Setter Property="Padding" Value="0" />
             <Setter Property="Foreground" Value="{DynamicResource Fg}" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -1078,7 +1080,7 @@
                                                         </Style>
                                                     </TextBlock.Style>
                                                 </TextBlock>
-                                                <TextBlock Text="{Binding Subject, Mode=OneWay}" Margin="6,0,0,0"
+                                                <TextBlock Text="{Binding Subject, Mode=OneWay}" Margin="6,0,0,0" Padding="0,3"
                                                            Foreground="{DynamicResource Fg}" VerticalAlignment="Center"
                                                            TextTrimming="CharacterEllipsis" />
                                             </DockPanel>
@@ -1088,7 +1090,8 @@
                                 <GridViewColumn Header="日時" Width="140">
                                     <GridViewColumn.CellTemplate>
                                         <DataTemplate>
-                                            <TextBlock Text="{Binding Date}" FontSize="{DynamicResource Fs11}"
+                                            <TextBlock Text="{Binding DateLabel, Mode=OneWay}" ToolTip="{Binding Date}"
+                                                       FontSize="{DynamicResource Fs11}" VerticalAlignment="Center"
                                                        Foreground="{DynamicResource FgDim}" TextTrimming="CharacterEllipsis" />
                                         </DataTemplate>
                                     </GridViewColumn.CellTemplate>
@@ -1096,7 +1099,7 @@
                                 <GridViewColumn Header="作成者" Width="120">
                                     <GridViewColumn.CellTemplate>
                                         <DataTemplate>
-                                            <TextBlock Text="{Binding Author}" FontSize="{DynamicResource Fs11}"
+                                            <TextBlock Text="{Binding Author}" FontSize="{DynamicResource Fs11}" VerticalAlignment="Center"
                                                        Foreground="{DynamicResource FgDim}" TextTrimming="CharacterEllipsis" />
                                         </DataTemplate>
                                     </GridViewColumn.CellTemplate>
@@ -1107,7 +1110,7 @@
                                         <DataTemplate>
                                             <!-- 短縮ハッシュに対する全文はツールチップで（コピーは右クリックから）。 -->
                                             <TextBlock Text="{Binding ShortHash, Mode=OneWay}"
-                                                       FontSize="{DynamicResource Fs11}"
+                                                       FontSize="{DynamicResource Fs11}" VerticalAlignment="Center"
                                                        ToolTip="{Binding Hash, Mode=OneWay}"
                                                        Foreground="{DynamicResource Accent}" TextTrimming="CharacterEllipsis" />
                                         </DataTemplate>

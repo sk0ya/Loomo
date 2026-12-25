@@ -236,7 +236,7 @@
                    Tag="Browser" Cursor="SizeAll"
                    AllowDrop="True" DragOver="OnPaneHeaderTabDragOver" Drop="OnPaneHeaderTabDrop"
                    PreviewMouseLeftButtonDown="OnPaneTitleMouseDown" PreviewMouseMove="OnPaneTitleMouseMove">
-            <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="BROWSER" />
+            <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="Browser" />
             <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
                     Content="—" FontSize="{DynamicResource Fs13}" ToolTip="このペインを隠す"
                     Tag="Browser" Click="OnHidePane" />

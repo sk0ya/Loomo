@@ -10,6 +10,11 @@ public sealed record GitCommitIdentity(string? Name, string? Email, string? Name
 {
     public bool IsComplete => !string.IsNullOrWhiteSpace(Name) && !string.IsNullOrWhiteSpace(Email);
 
+    /// <summary>名前もメールも、いつもの設定（システムか、グローバルの本体の設定ファイル）から来ている。
+    /// リポジトリ・ワークツリーの設定や includeIf で読み込んだ別ファイルが勝っていれば false
+    /// （＝ほかのリポジトリと違う名前でコミットするかもしれないので、コミット欄に出して気づかせる）。</summary>
+    public bool UsesDefault { get; init; }
+
     /// <summary>
     /// <c>git config --show-scope --show-origin --get-regexp ^user\.(name|email)$</c> の出力を読む。
     /// 1 行は「scope TAB origin TAB key SP value」。同じ鍵が何度も出たら後の行が勝つ（git の解決と同じ）。
@@ -17,6 +22,9 @@ public sealed record GitCommitIdentity(string? Name, string? Email, string? Name
     public static GitCommitIdentity Parse(string output)
     {
         string? name = null, email = null, nameOrigin = null, emailOrigin = null;
+        // git はグローバルの本体（~/.gitconfig）を先に、includeIf で読んだファイルをその後に出す。最初のグローバルの行のファイルが本体。
+        string? globalFile = null;
+        bool nameDefault = false, emailDefault = false;
         foreach (var raw in output.Split('\n'))
         {
             var line = raw.TrimEnd('\r');
@@ -27,12 +35,15 @@ public sealed record GitCommitIdentity(string? Name, string? Email, string? Name
             var key = space < 0 ? parts[2] : parts[2][..space];
             var value = space < 0 ? "" : parts[2][(space + 1)..];
             var origin = DescribeOrigin(parts[0], parts[1]);
+            if (parts[0] == "global")
+                globalFile ??= parts[1];
+            var isDefault = parts[0] == "system" || (parts[0] == "global" && parts[1] == globalFile);
             if (key.Equals("user.name", StringComparison.OrdinalIgnoreCase))
-                (name, nameOrigin) = (value, origin);
+                (name, nameOrigin, nameDefault) = (value, origin, isDefault);
             else if (key.Equals("user.email", StringComparison.OrdinalIgnoreCase))
-                (email, emailOrigin) = (value, origin);
+                (email, emailOrigin, emailDefault) = (value, origin, isDefault);
         }
-        return new GitCommitIdentity(name, email, nameOrigin, emailOrigin);
+        return new GitCommitIdentity(name, email, nameOrigin, emailOrigin) { UsesDefault = nameDefault && emailDefault };
     }
 
     /// <summary>「このリポジトリ（…/.git/config）」「グローバル（C:/Users/…/.gitconfig）」のように、人の言葉の出どころにする。</summary>

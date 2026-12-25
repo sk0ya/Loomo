@@ -20,7 +20,7 @@ public sealed class PaneHeaderScene : IScene
 
         // ペインの見出し帯（Diff のヘッダーに近い並び）
         var bar = Styled(new DockPanel { LastChildFill = false }, "PaneHeaderBar");
-        bar.Children.Add(Styled(new TextBlock { Text = "DIFF", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 10, 0) }, "PanelHeader"));
+        bar.Children.Add(Styled(new TextBlock { Text = "Diff", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 10, 0) }, "PanelHeader"));
         var seg = new StackPanel { Orientation = Orientation.Horizontal };
         seg.Children.Add(Styled(new RadioButton { Content = "Git", GroupName = "src", IsChecked = true }, "SourceToggle"));
         seg.Children.Add(Styled(new RadioButton { Content = "比較", GroupName = "src" }, "SourceToggle"));

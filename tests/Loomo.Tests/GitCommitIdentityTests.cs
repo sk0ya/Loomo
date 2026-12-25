@@ -32,6 +32,31 @@ public class GitCommitIdentityTests
     }
 
     [Fact]
+    public void UsesDefault_WhenBothComeFromTheMainGlobalFile()
+    {
+        var identity = GitCommitIdentity.Parse(
+            "global\tfile:C:/Users/me/.gitconfig\tuser.name Taro\n"
+            + "global\tfile:C:/Users/me/.gitconfig\tuser.email taro@example.com\n");
+
+        Assert.True(identity.UsesDefault);
+    }
+
+    [Theory]
+    // このリポジトリの設定が勝つ
+    [InlineData("local\tfile:.git/config\tuser.email taro@work.example\n")]
+    // includeIf で読んだ別ファイル（scope は global のまま）が勝つ
+    [InlineData("global\tfile:C:/Users/me/.gitconfig-work\tuser.email taro@work.example\n")]
+    public void NotDefault_WhenRepositoryOrIncludedFileWins(string overriding)
+    {
+        var identity = GitCommitIdentity.Parse(
+            "global\tfile:C:/Users/me/.gitconfig\tuser.name Taro\n"
+            + "global\tfile:C:/Users/me/.gitconfig\tuser.email taro@example.com\n"
+            + overriding);
+
+        Assert.False(identity.UsesDefault);
+    }
+
+    [Fact]
     public void Parse_EmptyOutput_IsMissing()
     {
         var identity = GitCommitIdentity.Parse("");

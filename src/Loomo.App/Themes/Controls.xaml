@@ -881,9 +881,13 @@
              本文の色を少しだけ落として「見出しだが中身より主張しない」明るさにする。 -->
         <Setter Property="Foreground" Value="{DynamicResource Fg}" />
         <Setter Property="Opacity" Value="0.82" />
-        <Setter Property="FontSize" Value="{DynamicResource Fs11}" />
+        <!-- 大文字の Fs11（TERMINAL）は詰まって見えた（2026-12-25「Rider のような余裕がない」）。
+             Rider と同じく頭だけ大文字の語（Terminal）にし、一段大きくする。 -->
+        <Setter Property="FontSize" Value="{DynamicResource Fs12}" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Padding" Value="10,3" />
+        <Setter Property="Padding" Value="10,0" />
+        <!-- 帯（PaneHeaderH）の中央に置く。上寄せだと隣のタブ名より文字が浮いて見えた。 -->
+        <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
     <!-- ペインの見出し帯。ペイン本体（Panel）と同色だと帯が背景に溶けて、隣り合うペインの

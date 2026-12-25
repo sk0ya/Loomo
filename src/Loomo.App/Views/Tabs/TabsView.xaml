@@ -642,7 +642,7 @@
                     </ContextMenu>
                 </Button.ContextMenu>
             </Button>
-            <TextBlock Style="{StaticResource PanelHeader}" Padding="0" Text="TABS"
+            <TextBlock Style="{StaticResource PanelHeader}" Padding="0" Text="Tabs"
                        VerticalAlignment="Center" />
         </DockPanel>
         </Border>
