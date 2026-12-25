@@ -350,6 +350,38 @@ public sealed class DiffCommitPickerTests : IDisposable
     });
 
     [Fact]
+    public void 開いている間に会話のコミットをリベースすると_取り込んだコミットは範囲に入れず起点を付け替える() => RunSta(() =>
+    {
+        // 札が開いた範囲：c のあと（d が会話のコミット）から作業中まで。
+        Git("branch", "-M", "main");
+        var c = Git("rev-parse", "HEAD~1").Trim();
+        var oldD = Git("rev-parse", "HEAD").Trim();
+        var vm = CreateViewModel();
+        var show = vm.ShowAsync(new DiffOpenTarget.CommitScope(_repo, c, null, "Claude の変更") { SessionCommits = [oldD] });
+        PumpUntil(() => show.IsCompleted && vm.ScopeCommitCount == 1);
+
+        // ほかの人が c の上に u をコミットし、会話が d をその上へリベースした。
+        Git("stash", "-q", "-u");
+        Git("checkout", "-q", "-b", "upstream", c);
+        File.WriteAllText(Path.Combine(_repo, "u.txt"), "人の");
+        Git("add", "u.txt");
+        Git("-c", "user.name=other", "-c", "user.email=other@example.com", "commit", "-q", "--date", "2026-01-01T00:00:00Z", "-m", "人のコミット");
+        var upstream = Git("rev-parse", "HEAD").Trim();
+        Git("checkout", "-q", "main");
+        Git("-c", "user.name=t", "-c", "user.email=t@t", "rebase", "-q", "upstream");
+        Git("stash", "pop", "-q");
+        var newD = Git("rev-parse", "HEAD").Trim();
+
+        var refresh = vm.RefreshAfterRepositoryChangeAsync();
+        PumpUntil(() => refresh.IsCompleted && vm.CommitRows.Any(r => r.Hash == newD));
+        Assert.Equal(1, vm.ScopeCommitCount);   // 人のコミット（u）は入らない
+        Assert.DoesNotContain(vm.CommitRows, r => r.Hash == upstream && r.IsCommitKind);
+        Assert.True(Assert.Single(vm.CommitRows, r => r.Hash == newD).IsSessionCommit);
+        Assert.Contains("Claude のコミットが作り直された", vm.CommitPickerCaption);
+        PumpUntil(() => Names(vm).SequenceEqual(["d.txt", "e.txt"]));
+    });
+
+    [Fact]
     public void 開いていたコミットを作り変えると_同じ件名の新しいコミットを見せる() => RunSta(() =>
     {
         var vm = CreateViewModel();

@@ -250,9 +250,10 @@ public static class ClaudeWorkScopeResolver
                ?? places.Repositories.FirstOrDefault(s => !s.Missing);
     }
 
-    /// <summary>1 つのリポジトリの範囲。作ったコミットが書き直されて（amend・rebase）HEAD から辿れなくなったものは飛ばし、
-    /// 辿れる最初のものの親を起点にする。読めなければ <see cref="ClaudeWorkScope.Missing"/>。
-    /// Stop フックのたびに呼ぶので git は数回で済ませる：ハッシュはまとめて引き、辿れるかは古い順に最初の 1 つが見つかるまで、
+    /// <summary>1 つのリポジトリの範囲。作ったコミットが書き直されて（amend・rebase）HEAD から辿れなくなったものは、書き直したあとの
+    /// コミットへ付け替え（<see cref="FollowRewrittenAsync"/>）、見つからなければ飛ばして、辿れるうちいちばん古いものの親を起点にする。
+    /// 読めなければ <see cref="ClaudeWorkScope.Missing"/>。
+    /// Stop フックのたびに呼ぶので git は数回で済ませる：ハッシュはまとめて引き、辿れるかは HEAD からの一覧 1 回、
     /// 印を付けるコミットは起点からの一覧 1 回で決める。</summary>
     private static async Task<ClaudeWorkScope> ResolveRepositoryAsync(GitService git, string root, bool isWorktree, IReadOnlyList<string> commits)
     {
@@ -267,16 +268,10 @@ public static class ClaudeWorkScopeResolver
             return new ClaudeWorkScope(root, "", name, isWorktree, 0) { Missing = true, Unborn = readable };
         }
 
-        var resolved = await ResolveCommitsAsync(repository, commits).ConfigureAwait(false);
-        string? first = null;
-        foreach (var commit in resolved)
-        {
-            if (await repository.IsAncestorAsync(commit, head).ConfigureAwait(false))
-            {
-                first = commit;
-                break;
-            }
-        }
+        // 作り直された（rebase・amend）コミットは、作り直したあとのコミットへ付け替える（古い順に並ぶ）。
+        var resolved = await FollowRewrittenAsync(repository, await ResolveCommitsAsync(repository, commits).ConfigureAwait(false), head)
+            .ConfigureAwait(false);
+        var first = resolved.Count > 0 ? resolved[0] : null;
         var start = head;
         var made = new List<string>();
         var count = 0;
@@ -316,11 +311,89 @@ public static class ClaudeWorkScopeResolver
         return one;
     }
 
+    /// <summary>書き直しを追う深さ（HEAD からのコミット数）。会話のコミットがそれより深く埋もれることはまず無い。</summary>
+    private const int FollowDepth = 500;
+
+    /// <summary>コミットの見分けに使う形：ハッシュ・作者のメール・作者の時刻（秒）・件名。</summary>
+    private const string IdentityFormat = "--format=%H%x09%ae%x09%at%x09%s";
+
+    private sealed record CommitIdentity(string Hash, string Email, string AuthorTime, string Subject)
+    {
+        /// <summary>作者と作者の時刻。rebase・amend・cherry-pick で作り直しても変わらない（件名は amend で変わることがある）。</summary>
+        public string Author => $"{Email}\t{AuthorTime}";
+        public string Full => $"{Author}\t{Subject}";
+    }
+
+    /// <summary>
+    /// 会話のコミットを、<paramref name="head"/> から辿れるコミットへ当てる（HEAD に近いほど後ろ＝古い順）。辿れないもの（rebase・amend で
+    /// 作り直された）は、作者と作者の時刻（rebase・amend で変わらない）が同じで HEAD から辿れるコミットが 1 つだけならそれへ付け替え、
+    /// 無ければ落とす。<para>付け替えないと、リベースのあと会話のコミットが消え、起点が HEAD に戻って会話の変更がまるごと見えなくなる。
+    /// 付け替え先は<b>会話のコミットだけ</b>——リベースで取り込んだほかの人のコミットは入らない。</para>
+    /// </summary>
+    public static async Task<IReadOnlyList<string>> FollowRewrittenAsync(GitService repository, IReadOnlyList<string> commits, string head)
+    {
+        if (commits.Count == 0)
+            return [];
+        var recent = await ReadIdentitiesAsync(repository, ["log", "-n", FollowDepth.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            IdentityFormat, head, "--"]).ConfigureAwait(false);
+        var depth = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < recent.Count; i++)
+            depth.TryAdd(recent[i].Hash, i);
+
+        var followed = new List<string>();
+        var deep = new List<string>();   // 一覧より深い（古い）が辿れるもの
+        var lost = new List<string>();
+        foreach (var commit in commits)
+        {
+            if (depth.ContainsKey(commit))
+                followed.Add(commit);
+            else if (await repository.IsAncestorAsync(commit, head).ConfigureAwait(false))
+                deep.Add(commit);
+            else
+                lost.Add(commit);
+        }
+        if (lost.Count > 0)
+        {
+            var byAuthor = recent.GroupBy(c => c.Author).ToDictionary(g => g.Key, g => g.ToList());
+            foreach (var old in await ReadIdentitiesAsync(repository, ["log", "--no-walk=unsorted", IdentityFormat, .. lost, "--"]).ConfigureAwait(false))
+            {
+                if (!byAuthor.TryGetValue(old.Author, out var same))
+                    continue;
+                // 同じ作者・同じ秒のコミットが幾つもあれば件名でも絞る（スクリプトで続けて作ったときなど）。
+                if (same.Count > 1)
+                    same = same.Where(c => c.Full == old.Full).ToList();
+                if (same is [var only])
+                    followed.Add(only.Hash);
+            }
+        }
+        return deep
+            .Concat(followed.Distinct(StringComparer.OrdinalIgnoreCase).OrderByDescending(hash => depth[hash]))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    private static async Task<IReadOnlyList<CommitIdentity>> ReadIdentitiesAsync(GitService repository, string[] args)
+    {
+        var result = await repository.RunAsync(args).ConfigureAwait(false);
+        if (!result.Success)
+            return [];
+        var identities = new List<CommitIdentity>();
+        foreach (var line in result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = line.TrimEnd('\r').Split('\t', 4);
+            if (parts.Length == 4 && parts[0].Length >= 40)
+                identities.Add(new CommitIdentity(parts[0], parts[1], parts[2], parts[3]));
+        }
+        return identities;
+    }
+
     /// <summary>HEAD の reflog の 1 行：入ったコミット・時刻（秒）・何で動いたか（<c>commit: 件名</c> など）。</summary>
     internal sealed record ReflogEntry(string Hash, DateTimeOffset At, string Subject);
 
-    /// <summary>コミットを作った動き（reset・checkout は作っていない）。</summary>
-    private static readonly string[] CommittingMoves = ["commit", "cherry-pick", "merge", "revert", "rebase", "am"];
+    /// <summary>コミットを作った動き（reset・checkout は作っていない）。rebase は入れない：<c>rebase (start)</c> は取り込んだ先
+    /// （ほかの人のコミット）へ移っただけで、<c>(pick)</c> は前からあるコミットの作り直し（会話のコミットなら
+    /// <see cref="FollowRewrittenAsync"/> が元のハッシュから付け替える）。数えると、リベースで取り込んだものが会話の変更になる。</summary>
+    private static readonly string[] CommittingMoves = ["commit", "cherry-pick", "merge", "revert", "am"];
 
     /// <summary>HEAD の reflog（新しい順）。読めなければ空。</summary>
     private static async Task<IReadOnlyList<ReflogEntry>> ReadReflogAsync(GitService repository)
@@ -355,7 +428,9 @@ public static class ClaudeWorkScopeResolver
             .Where(entry => entry.At >= from && entry.At <= to
                             && CommittingMoves.Any(move => entry.Subject.StartsWith(move, StringComparison.Ordinal)
                                                            && entry.Subject.Length > move.Length
-                                                           && entry.Subject[move.Length] is ':' or ' '))
+                                                           && entry.Subject[move.Length] is ':' or ' ')
+                            // 早送りのマージ（merge main: Fast-forward）はコミットを作らず、取り込んだ先へ移っただけ。
+                            && !entry.Subject.EndsWith(": Fast-forward", StringComparison.Ordinal))
             .Select(entry => entry.Hash)
             .Reverse()
             .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -409,6 +484,9 @@ public static class ClaudeWorkScopeResolver
     {
         private readonly IReadOnlyList<ClaudeShellRun> _runs;
         private readonly List<(DateTime From, DateTime To)> _windows;
+        /// <summary>作業ツリーのファイルを書いたかもしれない間：履歴を動かす git（pull・rebase・checkout など）の間は除く
+        /// ——その間に変わったファイルは取り込んだ先の中身で、会話が書いたものではない。</summary>
+        private readonly List<(DateTime From, DateTime To)> _writingWindows;
         private readonly HashSet<string> _named;
         private readonly Dictionary<string, (string Root, bool IsWorktree)?> _roots = new(StringComparer.OrdinalIgnoreCase);
 
@@ -416,6 +494,7 @@ public static class ClaudeWorkScopeResolver
         {
             _runs = runs;
             _windows = runs.Select(Window).ToList();
+            _writingWindows = runs.Where(run => !run.MovesHistory).Select(Window).ToList();
             _named = new HashSet<string>(runs.SelectMany(run => run.Paths).Select(NormalizePath), StringComparer.OrdinalIgnoreCase);
         }
 
@@ -481,7 +560,7 @@ public static class ClaudeWorkScopeResolver
                 try
                 {
                     mine = File.Exists(path)
-                        ? (named && change.Status != 'M') || _windows.Any(window => Within(window, File.GetLastWriteTimeUtc(path)))
+                        ? (named && change.Status != 'M') || _writingWindows.Any(window => Within(window, File.GetLastWriteTimeUtc(path)))
                         : named;
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)

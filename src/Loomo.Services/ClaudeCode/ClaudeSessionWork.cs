@@ -32,7 +32,12 @@ public sealed record ClaudeSessionWork(IReadOnlyList<ClaudeCommitMade> Commits, 
 
 /// <summary>会話で動かしたコマンド 1 つ：動かした場所（頭の <c>cd</c>・その時の cwd）、出してから結果が返るまでの間、
 /// コマンドに名前の出たパス（場所から解いた絶対パス。在るかどうかは見ていない）。</summary>
-public sealed record ClaudeShellRun(string? Directory, DateTimeOffset From, DateTimeOffset To, IReadOnlyList<string> Paths);
+public sealed record ClaudeShellRun(string? Directory, DateTimeOffset From, DateTimeOffset To, IReadOnlyList<string> Paths)
+{
+    /// <summary>履歴を動かす git（pull・rebase・merge・checkout・switch・reset・stash）を含む。その間に更新されたファイルは
+    /// 取り込んだ先の中身なので、「動かした間に更新された」を会話が書いた証にしない。</summary>
+    public bool MovesHistory { get; init; }
+}
 
 /// <summary>会話で作ったコミット。<paramref name="Directory"/> は git を動かした場所（<c>-C</c>・<c>cd … &amp;&amp;</c>・その時の cwd）。</summary>
 public sealed record ClaudeCommitMade(string Hash, string? Directory)
@@ -67,6 +72,16 @@ public static class ClaudeSessionWorkReader
     /// ——<c>echo '[main abc1234] …'</c> のような文字を出すだけのコマンドを拾わないように。</summary>
     internal static readonly Regex CommittingGit = new(
         @"\bgit\b[^|;&\r\n]*?\b(commit|cherry-pick|merge|revert|rebase|am)\b", RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+    /// <summary>履歴を動かして作業ツリーを書き換える git（<see cref="ClaudeShellRun.MovesHistory"/>）。</summary>
+    internal static readonly Regex HistoryMovingGit = new(
+        @"\bgit\b[^|;&\r\n]*?\b(pull|rebase|merge|checkout|switch|reset|stash)\b", RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+    /// <summary>コミットを作る git があるか。rebase だけ（<c>git rebase main</c>・<c>git pull --rebase</c>）は作らない：
+    /// 取り込んだ先へ移って前からあるコミットを作り直すだけで、会話のコミットの作り直しは解くときに元のハッシュから追う
+    /// （<see cref="ClaudeWorkScopeResolver.FollowRewrittenAsync"/>）。結果に出る <c>[detached HEAD abc1234]</c> も作り直したもの。</summary>
+    internal static bool MakesCommits(string command)
+        => CommittingGit.Matches(command).Any(match => match.Groups[1].Value != "rebase");
 
     /// <summary><c>git -C &lt;dir&gt;</c> の場所。</summary>
     private static readonly Regex GitDashC = new(
@@ -141,7 +156,8 @@ public static class ClaudeSessionWorkReader
     /// <summary>コマンドを動かす道具。PowerShell の道具でも git を叩く。</summary>
     internal static readonly HashSet<string> ShellTools = new(StringComparer.Ordinal) { "Bash", "PowerShell" };
 
-    private sealed record ToolUse(string Name, bool IsGit, string? Directory, string? FilePath, DateTimeOffset? At, string? Command);
+    /// <param name="Rewrites">rebase だけの git：コミットを作らず作り直すだけ（結果の行も reflog も会話のコミットに数えない）。</param>
+    private sealed record ToolUse(string Name, bool IsGit, bool Rewrites, string? Directory, string? FilePath, DateTimeOffset? At, string? Command);
 
     public static ClaudeSessionWork Parse(IEnumerable<string> lines)
     {
@@ -178,9 +194,10 @@ public static class ClaudeSessionWorkReader
                                 continue;
                             item.TryGetProperty("input", out var input);
                             var command = ShellTools.Contains(name) ? Text(input, "command") : null;
-                            var isGit = command is not null && CommittingGit.IsMatch(command);
+                            var isGit = command is not null && MakesCommits(command);
+                            var rewrites = command is not null && !isGit && CommittingGit.IsMatch(command);
                             var file = WritingTools.Contains(name) ? Text(input, "file_path") ?? Text(input, "notebook_path") : null;
-                            tools[id] = new ToolUse(name, isGit, command is not null ? CommandDirectory(command, cwd) : null, Absolute(file, cwd),
+                            tools[id] = new ToolUse(name, isGit, rewrites, command is not null ? CommandDirectory(command, cwd) : null, Absolute(file, cwd),
                                 command is not null ? Timestamp(root) : null, command);
                         }
                         break;
@@ -206,7 +223,12 @@ public static class ClaudeSessionWorkReader
                             }
                             // 失敗したコマンドも途中までは書いているかもしれないので、成否を問わず覚える。
                             if (tool.Command is { } shell && tool.At is { } ranFrom && Timestamp(root) is { } ranTo)
-                                runs.Add(new ClaudeShellRun(tool.Directory, ranFrom, ranTo, CommandPaths(shell, tool.Directory)));
+                                runs.Add(new ClaudeShellRun(tool.Directory, ranFrom, ranTo, CommandPaths(shell, tool.Directory))
+                                {
+                                    MovesHistory = HistoryMovingGit.IsMatch(shell),
+                                });
+                            if (tool.Rewrites)
+                                continue;   // リベース：取り込んだもの・作り直したものは会話のコミットではない
                             if (!tool.IsGit)
                             {
                                 // git の見えないコマンド（コミットするスクリプト）も、結果にコミットの行があれば候補にする。本物かは場所で確かめる。

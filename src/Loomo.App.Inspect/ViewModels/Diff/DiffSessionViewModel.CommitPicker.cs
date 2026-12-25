@@ -4,6 +4,7 @@ using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using sk0ya.Loomo.Services;
+using sk0ya.Loomo.Services.ClaudeCode;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
@@ -350,9 +351,35 @@ public sealed partial class DiffSessionViewModel
         if (tip is null || !ReferenceEquals(_scope, scope)) return false;
         var start = scope.Start;
         var startRewritten = false;
+        var sessionStartMoved = false;
+        // Claude が作ったコミットが作り直された（リベース・amend）：作り直したあとのコミットへ印を付け替え、起点がそのコミットの親だった
+        // （＝札が「会話で最初に作ったコミットの親」を起点にした）なら、起点も作り直したコミットの親へ移す。起点をそのままにすると、
+        // リベースで取り込んだほかの人のコミットまで範囲に入る（古い起点は取り込んだ先の祖先のまま）。
+        IReadOnlyList<string>? followedSession = null;
+        if (scope.SessionCommits.Count > 0 && tip != scope.Tip && !scope.StartFollowsTip)
+        {
+            var lost = new List<string>();
+            foreach (var commit in scope.SessionCommits)
+                if (!await git.IsAncestorAsync(commit, tip)) lost.Add(commit);
+            if (lost.Count > 0)
+            {
+                followedSession = await ClaudeWorkScopeResolver.FollowRewrittenAsync(git, scope.SessionCommits.ToList(), tip);
+                foreach (var old in lost)
+                {
+                    if (await git.ResolveCommitAsync(old + "^") != start
+                        || await ClaudeWorkScopeResolver.FollowRewrittenAsync(git, [old], tip) is not [var rewritten]
+                        || await git.ResolveCommitAsync(rewritten + "^") is not { } parent)
+                        continue;
+                    startRewritten = sessionStartMoved = parent != start;
+                    start = parent;
+                    break;
+                }
+            }
+            if (!ReferenceEquals(_scope, scope)) return false;
+        }
         if (scope.StartFollowsTip)
             start = tip;
-        else if (start != tip && !await git.IsAncestorAsync(start, tip))
+        else if (!startRewritten && start != tip && !await git.IsAncestorAsync(start, tip))
         {
             if (await git.GetMergeBaseAsync(start, tip) is not { } mergeBase) return false;
             start = mergeBase;
@@ -363,13 +390,17 @@ public sealed partial class DiffSessionViewModel
         var caption = scope.Caption;
         if (!scope.IncludesWorking)
             caption = $"{DiffOpenTarget.Short(start)} のあとから {DiffOpenTarget.Short(tip)} まで";
-        if (startRewritten)
+        if (sessionStartMoved)
+            caption += $"（Claude のコミットが作り直されたので、{DiffOpenTarget.Short(start)} のあとから）";
+        else if (startRewritten)
             caption += $"（起点のコミットが作り変えられたので、{DiffOpenTarget.Short(start)} のあとから）";
         var selected = IsWholeScopeShown ? [] : CommitRows.Where(r => r.IsSelected).ToList();
         // Claude が作ったコミットの印：作り変えられたら、同じ件名の新しいコミットへ引き継ぐ（印は札を開いたときのハッシュで持っている）。
         var sessionSubjects = CommitRows.Where(r => r.IsSessionCommit).Select(r => r.Subject).ToHashSet();
         var followed = scope with { Start = start, Tip = tip, Caption = caption };
-        if (sessionSubjects.Count > 0)
+        if (followedSession is { Count: > 0 })
+            followed = followed with { SessionCommits = followedSession.ToHashSet(StringComparer.OrdinalIgnoreCase) };
+        else if (sessionSubjects.Count > 0)
         {
             var log = await git.GetLogAsync(new GitLogQuery { BranchRef = $"{start}..{tip}", Limit = ScopeLimit });
             if (!ReferenceEquals(_scope, scope)) return false;

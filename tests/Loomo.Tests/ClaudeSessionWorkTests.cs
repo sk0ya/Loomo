@@ -162,8 +162,101 @@ public sealed class ClaudeSessionWorkTests : IDisposable
             "old\tHEAD@{999000}\tcommit: old"));
         var at = DateTimeOffset.FromUnixTimeSeconds(1000004);
 
-        Assert.Equal(["c0", "c1"], ClaudeWorkScopeResolver.CommitsIn(reflog, (at, at)));   // 秒の切り捨てぶん前後 1 秒
-        Assert.Equal(["c0", "c1", "c3"], ClaudeWorkScopeResolver.CommitsIn(reflog, (at, at.AddSeconds(9))));
+        // 秒の切り捨てぶん前後 1 秒。rebase は作り直しなので数えない（会話のコミットなら元のハッシュから追う）。
+        Assert.Equal(["c0"], ClaudeWorkScopeResolver.CommitsIn(reflog, (at, at)));
+        Assert.Equal(["c0", "c3"], ClaudeWorkScopeResolver.CommitsIn(reflog, (at, at.AddSeconds(9))));
+
+        // 早送りのマージ・リベースの始まりは、取り込んだ先（ほかの人のコミット）へ移っただけ。
+        var moved = ClaudeWorkScopeResolver.ParseReflog(string.Join("\n",
+            "m2\tHEAD@{1000002}\tmerge main: Merge made by the 'ort' strategy.",
+            "ff\tHEAD@{1000001}\tmerge main: Fast-forward",
+            "up\tHEAD@{1000000}\trebase (start): checkout main"));
+        Assert.Equal(["m2"], ClaudeWorkScopeResolver.CommitsIn(moved, (DateTimeOffset.FromUnixTimeSeconds(1000000), DateTimeOffset.FromUnixTimeSeconds(1000002))));
+    }
+
+    [Fact]
+    public void リベースだけのコマンドはコミットを作ったことにしない_履歴を動かすコマンドの印を付ける()
+    {
+        var work = ClaudeSessionWorkReader.Parse([
+            Prompt("取り込んで", @"C:\repo"),
+            At(ToolUse("r1", "Bash", new { command = "git fetch && git rebase origin/main" }), "2026-12-05T07:00:00Z"),
+            At(ToolResult("r1", "Successfully rebased and updated refs/heads/main."), "2026-12-05T07:00:02Z"),
+            At(ToolUse("r2", "Bash", new { command = "git rebase --continue" }), "2026-12-05T07:01:00Z"),
+            At(ToolResult("r2", "[detached HEAD 1a2b3c4] 人のコミット\n"), "2026-12-05T07:01:01Z"),
+            At(ToolUse("r3", "Bash", new { command = "git pull --rebase -q" }), "2026-12-05T07:02:00Z"),
+            At(ToolResult("r3", ""), "2026-12-05T07:02:01Z"),
+            At(ToolUse("c1", "Bash", new { command = "git commit -q -m x && git pull --rebase" }), "2026-12-05T07:03:00Z"),
+            At(ToolResult("c1", ""), "2026-12-05T07:03:01Z"),
+            At(ToolUse("s1", "Bash", new { command = "sed -i 's/a/b/' a.txt" }), "2026-12-05T07:04:00Z"),
+            At(ToolResult("s1", ""), "2026-12-05T07:04:01Z"),
+        ]);
+
+        // コミットしたコマンドだけ（リベースだけのコマンドの結果の行・間は拾わない）。
+        var commit = Assert.Single(work.Commits);
+        Assert.Equal(DateTimeOffset.Parse("2026-12-05T07:03:00Z"), commit.Window!.Value.From);
+        Assert.Equal([true, true, true, true, false], work.ShellRuns.Select(run => run.MovesHistory));
+    }
+
+    [Fact]
+    public async Task リベースで取り込んだコミットは会話の変更にせず_作り直した会話のコミットへ付け替える()
+    {
+        var repo = Repo("rebase");
+        Git(repo, "branch", "-M", "main");
+        Git(repo, "checkout", "-q", "-b", "feature");
+        // この会話：feature で mine.txt をコミットした。
+        Commit(repo, "mine.txt", "会話のコミット");
+        var made = Git(repo, "rev-parse", "HEAD").Trim();
+        // ほかの人：main に other.txt をコミットした（作者も時刻も違う）。
+        Git(repo, "checkout", "-q", "main");
+        CommitAs(repo, "other.txt", "人のコミット", "other@example.com", "2026-01-01T00:00:00Z");
+        var upstream = Git(repo, "rev-parse", "HEAD").Trim();
+        Git(repo, "checkout", "-q", "feature");
+        // この会話：git rebase main（取り込んだ other.txt はこの間に作業ツリーへ書かれる）。
+        var from = DateTimeOffset.UtcNow.AddSeconds(-1);
+        Git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "rebase", "-q", "main");
+        var to = DateTimeOffset.UtcNow.AddSeconds(1);
+        var rebased = Git(repo, "rev-parse", "HEAD").Trim();
+        Assert.NotEqual(made, rebased);
+        // リベースのあとも作業中の変更を続けた。
+        File.WriteAllText(Path.Combine(repo, "mine.txt"), "続きの作業");
+        var lines = new[]
+        {
+            Prompt("直して", repo),
+            ToolUse("g1", "Bash", new { command = "git add mine.txt && git commit -m x" }),
+            ToolResult("g1", $"[feature {made[..7]}] 会話のコミット"),
+            At(ToolUse("g2", "Bash", new { command = "git rebase main" }), from.ToString("O")),
+            At(ToolResult("g2", "Successfully rebased and updated refs/heads/feature."), to.ToString("O")),
+            ToolUse("w1", "Edit", new { file_path = Path.Combine(repo, "mine.txt") }),
+            ToolResult("w1", "ok"),
+        };
+        var git = new GitService(new FakeWorkspaceService(repo));
+
+        var scope = Assert.Single((await ClaudeWorkScopeResolver.ResolveAllAsync(git, ClaudeSessionWorkReader.Parse(lines))).Repositories);
+
+        Assert.Equal(upstream, scope.StartCommit);       // 取り込んだ先の後から（人のコミットは範囲に入らない）
+        Assert.Equal([rebased], scope.SessionCommits);   // 作り直した会話のコミット
+        Assert.Equal(1, scope.CommitCount);
+        Assert.Equal([Path.Combine(repo, "mine.txt")], scope.SessionFiles);
+        Assert.DoesNotContain(scope.ChangedFiles, f => f.Path == "other.txt");
+        Assert.Equal(1, scope.CountSessionFiles(scope.ChangedFiles.Select(f => (f.Path, f.OrigPath))));
+    }
+
+    [Fact]
+    public async Task amend_で作り直した会話のコミットも付け替える()
+    {
+        var repo = Repo("amend");
+        var before = Git(repo, "rev-parse", "HEAD").Trim();
+        // 作者の時刻を最初のコミットとずらす（同じ秒の同じ作者が幾つもあると、件名で絞る——amend で件名を変えると当たらない）。
+        CommitAs(repo, "mine.txt", "会話のコミット", "t@t", "2026-02-01T00:00:00Z");
+        var made = Git(repo, "rev-parse", "HEAD").Trim();
+        Git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--amend", "-m", "件名を直した");
+        var amended = Git(repo, "rev-parse", "HEAD").Trim();
+        var git = new GitService(new FakeWorkspaceService(repo));
+
+        var scope = await ClaudeWorkScopeResolver.ResolveAsync(git, new ClaudeSessionWork([new(made[..7], repo)], true, repo));
+
+        Assert.Equal(before, scope!.StartCommit);
+        Assert.Equal([amended], scope.SessionCommits);
     }
 
     [Fact]
@@ -521,6 +614,14 @@ public sealed class ClaudeSessionWorkTests : IDisposable
         File.WriteAllText(Path.Combine(repo, file), message);
         Git(repo, "add", file);
         Git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", message);
+    }
+
+    /// <summary>別の作者・作者の時刻でコミットする（ほかの人のコミット）。</summary>
+    private static void CommitAs(string repo, string file, string message, string email, string authorDate)
+    {
+        File.WriteAllText(Path.Combine(repo, file), message);
+        Git(repo, "add", file);
+        Git(repo, "-c", "user.name=other", "-c", $"user.email={email}", "commit", "-q", "--date", authorDate, "-m", message);
     }
 
     internal static string Git(string directory, params string[] args)
