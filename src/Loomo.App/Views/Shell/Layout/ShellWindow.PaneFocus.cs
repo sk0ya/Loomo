@@ -1,4 +1,4 @@
-﻿namespace sk0ya.Loomo.App.Views;
+namespace sk0ya.Loomo.App.Views;
 /// <summary>ShellWindow: フォーカス追跡と方向移動（Ctrl+W h/j/k/l）。フォーカス領域の記録、隣接領域の探索、 ビューポート/サイドバー/ペインへのフォーカス適用、ペイン/サイドバー矩形の取得。 キー入口・リサイズモードは ShellWindow.PaneNavigation.cs。</summary>
 public partial class ShellWindow {
     private readonly Dictionary<PaneKind, WeakReference<IInputElement>> _lastPaneFocus = new();
@@ -285,7 +285,10 @@ public partial class ShellWindow {
             target = SecondarySidebarHost.IsKeyboardFocusWithin ? SecondarySidebarHost
                 : PrimarySidebarHost.Visibility == Visibility.Visible ? PrimarySidebarHost : null;
         } else if (_focusedRegionValue?.Pane is { } kind && _paneElements.TryGetValue(kind, out var pane)
-                   && pane.Visibility == Visibility.Visible) {
+                   && pane.Visibility == Visibility.Visible
+                   // 袖に縮小で出ているペインの本体は、見えない置き場（StageSourceArea、不透明度 0）に居る。
+                   // 印は窓の AdornerLayer に載るので置き場の不透明度が効かず、何も無い所に枠だけ浮く（2026-12-26）。
+                   && !RoomBoard.IsInInvisibleHost(pane)) {
             target = pane;
         }
         _paneFocusMark.MoveTo(target, force);

@@ -12,6 +12,10 @@ namespace sk0ya.Loomo.App.Services;
 public sealed class PaneFocusMark
 {
     private MarkAdorner? _adorner;
+    /// <summary>印を載せた層。外すときはここから外す——ペインが付け替わったあとに「いまペインのいる層」を
+    /// 引き直すと、別の層か null が返り、元の層に載った印が何も無い所に取り残される（2026-12-26、起動直後の
+    /// レイアウトの組み直しで赤い枠が浮いて残った）。</summary>
+    private AdornerLayer? _layer;
 
     /// <summary>印を <paramref name="target"/> へ移す。null なら外す。同じ要素なら載せ直さない
     /// （ペインを付け替えたあとはレイヤーごと変わっていることがあるので <paramref name="force"/> で載せ直す）。</summary>
@@ -27,14 +31,16 @@ public sealed class PaneFocusMark
             return;
         _adorner = new MarkAdorner(target);
         layer.Add(_adorner);
+        _layer = layer;
     }
 
     public void Remove()
     {
         if (_adorner is null)
             return;
-        AdornerLayer.GetAdornerLayer(_adorner.AdornedElement)?.Remove(_adorner);
+        _layer?.Remove(_adorner);
         _adorner = null;
+        _layer = null;
     }
 
     private sealed class MarkAdorner : Adorner

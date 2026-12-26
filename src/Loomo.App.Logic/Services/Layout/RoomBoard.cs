@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
@@ -52,11 +52,25 @@ public static class RoomBoard
     private static void Show(FrameworkElement board, FrameAdorner adorner)
     {
         Hide(adorner);
+        // 見えない置き場（袖の縮小の描画元 StageSourceArea など、不透明度 0 の親）に居る板には縁を出さない。
+        // 縁は窓の AdornerLayer に載るので親の不透明度が効かず、何も無い所に枠だけ浮く（2026-12-26）。
+        // 付け替わると Unloaded→Loaded でここへ戻るので、舞台へ出たときに出し直る。
+        if (IsInInvisibleHost(board))
+            return;
         var layer = AdornerLayer.GetAdornerLayer(board);
         if (layer is null)
             return;
         layer.Add(adorner);
         adorner.Layer = layer;
+    }
+
+    /// <summary>祖先に不透明度 0 の要素があるか（そこに置かれた中身は見えないが、AdornerLayer の飾りは見えてしまう）。</summary>
+    public static bool IsInInvisibleHost(DependencyObject element)
+    {
+        for (var node = VisualTreeHelper.GetParent(element); node is not null; node = VisualTreeHelper.GetParent(node))
+            if (node is UIElement { Opacity: <= 0 })
+                return true;
+        return false;
     }
 
     private static void Hide(FrameAdorner adorner)

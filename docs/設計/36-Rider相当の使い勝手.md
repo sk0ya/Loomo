@@ -189,7 +189,7 @@ VS Code・Zed が内蔵している HTML の略記展開（`ul>li.item$*3` → �
 - 実装: `LocalHistoryStore.RecordLabeled`・`NormalizeLabel`・`LocalHistoryEntry.Label`、`ShellWindow.LabelLocalHistoryVersion`。
   テスト: `RiderUsabilityTests.LocalHistory_LabeledVersionsSurvivePruning_AndKeepTheirName`。
 
-## §36.9 追補：エディタとして読み書きしやすく——見出し行・パンくず・ヤンクの光り・引数のテキストオブジェクト・Alt+N（2026-12-26）
+## §36.9 追補：エディタとして読み書きしやすく——見出し行・パンくず・ヤンクの光り・引数のテキストオブジェクト・Alt+J（2026-12-26）
 
 **動機**: 「エディタとして使いやすければいい（Rider レベル）」。IDE の機能数ではなく、毎回の読み書きで手が止まる所を
 Rider＋IdeaVim と突き合わせて埋めた。Vim の中核（テキストオブジェクト・surround・`gc`・折りたたみ・マクロ）と LSP の操作は揃っていたので、
@@ -208,13 +208,19 @@ Rider＋IdeaVim と突き合わせて埋めた。Vim の中核（テキストオ
   `YankedEvent`（範囲・行単位か）を出し、キャンバスが本文の下に敷く。打鍵は止めない。編集が入ったら消す。
 - **引数のテキストオブジェクト** `ia`／`aa`（IdeaVim の argtextobj）：囲む最も内側の `(…)`・`[…]` を、入れ子の括弧と文字列の中を除いたカンマで区切る。
   `aa` はカンマと次の引数までの空白も（最後の引数なら前のカンマから）。複数行の引数リストも。
-- **次の一致にカーソルを足す**を Normal の Ctrl+D から **Alt+N**（IdeaVim の multiple-cursors と同じ）へ。Ctrl+D は Vim の半画面下スクロールに戻した
-  （Ctrl+U の半画面上は効いていたので上下がそろっていなかった）。
-  - **注意（実測）**：この PC では Alt+N を別のアプリがグローバルなホットキーとして登録している（`RegisterHotKey` が 1409）。Windows がそのアプリへ先に渡すので、
-    Loomo には N の打鍵が届かない（エディタの PreviewKeyDown に Alt だけが来る）。キーを変えるかはユーザーの判断待ち。
+- **次の一致にカーソルを足す**を Normal の Ctrl+D から **Alt+J**（Rider／IntelliJ の「次の一致を選択に足す」と同じ）へ。Ctrl+D は Vim の
+  半画面下スクロールに戻した（Ctrl+U の半画面上は効いていたので上下がそろっていなかった）。
+  - 先に IdeaVim の Alt+N にしたが、この PC では別のアプリがグローバルなホットキーとして取っていて（`RegisterHotKey` が 1409）Loomo に届かなかった。
+  - Alt+J も、この PC ではキーの付け替えの道具が Alt+H/J/K/L を ←↓↑→ に変えていて、エディタには Alt+↓ が届く（PreviewKeyDown の記録で確認）。
+    ユーザーの判断で Alt+J のまま（付け替えの道具の側で外す前提）。この PC でそのまま届くのは Alt+D・Alt+M・Ctrl+Alt+J・Alt+Shift+J だった。
 - **設定**：「エディタ」の表示の並び（インデントガイドの下）に 3 つ（見出し行・パンくず・ヤンクの光り、どれも既定で入）。パレットにも入切
   （`editor.view.stickyLines` / `editor.view.breadcrumb` / `editor.view.yankHighlight`）。Vim のオプションは `stickylines`・`breadcrumb`・`yankhighlight`（`yh`）。
 - 選択を構文単位で広げる（Alt+Shift+→／←）は既にあった（`editor.selection.expand`）。
+- **ついでに直した（実機の確認で見つかった）**：
+  - 起動直後、何も無い所に焦点の印（赤い枠）と板の縁（灰色の枠）が浮いていた。焦点の Diff ペインが袖に縮小で出ていて、本体は見えない置き場
+    （`StageSourceArea`、不透明度 0）に居たが、印も縁も窓の AdornerLayer に載るので置き場の不透明度が効かなかった。祖先に不透明度 0 の要素が
+    あれば出さない（`RoomBoard.IsInInvisibleHost`）。焦点の印は、外すとき載せた層から外す（ペインが付け替わったあとに引き直すと元の層に残る）。
+  - エディタのガターと本文の境目の線が `#444444` の直書きで、整数の座標に 1px で引いて 2 画素ににじんでいた。テーマのインデントガイドの色で、画素の中心に引く。
 
 実装: Editor `StickyScopeBuilder`・`EditorCanvas.StickyLines.cs`・`EditorCanvas.YankFlash.cs`・`TextObjectEngine.GetArgumentRange`・`YankedEvent`、
 Loomo `ShellAppearanceCoordinator`（オプションの受け渡し）・`EditorCommandCatalog`。
