@@ -35,6 +35,7 @@ public sealed class ShellAppearanceCoordinator
         SetOption(control, "breadcrumb", settings.ShowBreadcrumb);
         SetOption(control, "yankhighlight", settings.YankHighlight);
         SetOption(control, "rainbowbrackets", settings.RainbowBrackets);
+        SetOption(control, "scrollanimation", settings.SmoothScrolling);
         control.SetTabWidth(settings.TabWidth, settings.UseSpacesForTab);
         control.ImagePasteOptions = new Editor.Core.Editing.ImagePasteOptions
         {

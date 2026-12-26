@@ -278,6 +278,7 @@ public class SettingsStoreTests
             saved.Editor.ShowBreadcrumb = false;
             saved.Editor.YankHighlight = false;
             saved.Editor.RainbowBrackets = false;
+            saved.Editor.SmoothScrolling = false;
             new SettingsStore(path).Save(saved);
             var loaded = new LoomoSettings();
             new SettingsStore(path).Load(loaded);
@@ -285,6 +286,7 @@ public class SettingsStoreTests
             Assert.False(loaded.Editor.ShowBreadcrumb);
             Assert.False(loaded.Editor.YankHighlight);
             Assert.False(loaded.Editor.RainbowBrackets);
+            Assert.False(loaded.Editor.SmoothScrolling);
 
             File.WriteAllText(path, "{ \"editor\": { \"inlineSuggest\": true } }");
             var legacy = new LoomoSettings();
@@ -293,6 +295,7 @@ public class SettingsStoreTests
             Assert.True(legacy.Editor.ShowBreadcrumb);
             Assert.True(legacy.Editor.YankHighlight);
             Assert.True(legacy.Editor.RainbowBrackets);
+            Assert.True(legacy.Editor.SmoothScrolling);
         }
         finally
         {

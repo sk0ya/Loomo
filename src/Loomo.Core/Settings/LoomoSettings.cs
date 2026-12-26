@@ -361,6 +361,9 @@ public sealed class EditorSettings
     /// <summary>括弧を入れ子の深さで色分けする（Vim <c>rainbowbrackets</c>）。既定は有効。</summary>
     public bool RainbowBrackets { get; set; } = true;
 
+    /// <summary>3 行以上動くスクロールを滑らかにする（Vim <c>scrollanimation</c>）。既定は有効。</summary>
+    public bool SmoothScrolling { get; set; } = true;
+
     /// <summary>LSPが返すparameter name等のinlay hintをエディタ内へ表示する。既定 OFF。</summary>
     public bool ShowInlayHints { get; set; }
 

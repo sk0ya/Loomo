@@ -68,6 +68,7 @@ public static class EditorCommandCatalog
     public const string ToggleBreadcrumb = "editor.view.breadcrumb";
     public const string ToggleYankHighlight = "editor.view.yankHighlight";
     public const string ToggleRainbowBrackets = "editor.view.rainbowBrackets";
+    public const string ToggleSmoothScrolling = "editor.view.smoothScrolling";
 
     public static IReadOnlyList<EditorCommand> All { get; } =
     [
@@ -99,6 +100,7 @@ public static class EditorCommandCatalog
         new(ToggleBreadcrumb, "パンくず（カーソルのある場所の宣言）の表示（オン⇔オフ）", EditorCommandGroup.View, EditorCommandNeeds.None),
         new(ToggleYankHighlight, "ヤンクした範囲を一瞬光らせる（オン⇔オフ）", EditorCommandGroup.View, EditorCommandNeeds.None),
         new(ToggleRainbowBrackets, "括弧を入れ子の深さで色分けする（オン⇔オフ）", EditorCommandGroup.View, EditorCommandNeeds.None),
+        new(ToggleSmoothScrolling, "スクロールを滑らかにする（オン⇔オフ）", EditorCommandGroup.View, EditorCommandNeeds.None),
         new(ToggleGitBlame, "Git blame の列を表示／隠す", EditorCommandGroup.View, EditorCommandNeeds.FileEditor),
     ];
 

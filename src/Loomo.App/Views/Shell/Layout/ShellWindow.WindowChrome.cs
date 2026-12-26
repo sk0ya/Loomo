@@ -41,6 +41,7 @@ public partial class ShellWindow {
         source.AddHook(WndProc);
         MaximizedWorkArea.Attach(this);   // 最大化はタスクバーを除いた作業領域へ（全モニターへの最大化は自前の SetWindowPos）
         LiveResizeFocusPark.Attach(this); // 縁を引きずる間はテキスト欄のキャレット点滅を止める（上辺・左辺のチカチカ）
+        PasteHistory.Attach(this);        // クリップボードの履歴（Ctrl+Shift+V）：コピーされた文字を溜め始める
         ApplyStartupPlacement(source.Handle);
         UpdateSpanButtonVisibility();
     }

@@ -35,6 +35,8 @@ internal static class KeyboardCommandGate
         // Alt+K（エディタの場所を Claude へ）はエディタにフォーカスがあるときだけ。Loomo がエディタより先に取る。
         // エディタの外（ターミナルなど）では false を返し、キーは素通しになる。
         "claude.sendLocation" => s.IsEditorFocused,
+        // クリップボードの履歴（Ctrl+Shift+V）はエディタにフォーカスがあるときだけ。ターミナルの Ctrl+Shift+V（貼り付け）はそのまま通す。
+        "editor.pasteFromHistory" => s.IsEditorFocused,
         // ブラウザの画面を Claude へ（§24.110）。ブラウザのタブがあればどこからでも（パレットから呼ぶのが主）。
         "claude.browserScreen" => s.HasBrowserTab,
         // ブラウザのコマンド（§24.105）。写すだけのものはタブがあればどこからでも。ページを動かす・閉じるものは

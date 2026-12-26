@@ -278,6 +278,7 @@ public partial class ShellWindow {
         _ when id.StartsWith("browser.", StringComparison.Ordinal) => _activeBrowserTab is not null,
         "tab.moveLeft" or "tab.moveRight" => FocusedTabPane() is not null,
         "claude.sendLocation" => _activeEditorTab is { IsRealized: true } tab && tab.Control.FilePath is { Length: > 0 },
+        "editor.pasteFromHistory" => _activeEditorTab is { IsRealized: true },
         _ when EditorCommandCatalog.Contains(id) => EditorCommands.IsAvailable(id),
         _ => true,
     };

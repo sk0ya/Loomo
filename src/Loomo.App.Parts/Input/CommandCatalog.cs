@@ -233,6 +233,7 @@ public static class CommandCatalog
         // 既定キーは与えない（調べたいときにだけ引く）。パレットから。
         new CommandDescriptor("editor.copyLocationLink", CatEdit, "この場所へのリンクをコピー（loomo://）", null),
         new CommandDescriptor("editor.inspectEncoding", CatEdit, "文字コードを調べる（BOM・改行・見えない文字・文字化け）", null),
+        new CommandDescriptor("editor.pasteFromHistory", CatEdit, "クリップボードの履歴から貼り付ける…", "Ctrl+Shift+V"),
 
         // ===== Claude Code（§24.1.1・§38）=====
         new CommandDescriptor("claude.agents", CatClaude, "動いている Claude Code の一覧（承認待ち・入力待ちを先に）", null),

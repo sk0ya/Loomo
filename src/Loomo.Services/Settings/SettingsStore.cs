@@ -662,6 +662,7 @@ public sealed class SettingsStore
         public bool ShowBreadcrumb { get; set; } = true;
         public bool YankHighlight { get; set; } = true;
         public bool RainbowBrackets { get; set; } = true;
+        public bool SmoothScrolling { get; set; } = true;
         public int TabWidth { get; set; } = 2;
         public bool UseSpacesForTab { get; set; } = true;
 
@@ -693,6 +694,7 @@ public sealed class SettingsStore
             ShowBreadcrumb = e.ShowBreadcrumb,
             YankHighlight = e.YankHighlight,
             RainbowBrackets = e.RainbowBrackets,
+            SmoothScrolling = e.SmoothScrolling,
             ShowCaretLineBlame = e.ShowCaretLineBlame,
             PersistUndoHistory = e.PersistUndoHistory,
             ImagePasteDirectory = e.ImagePasteDirectory,
@@ -723,6 +725,7 @@ public sealed class SettingsStore
             e.ShowBreadcrumb = ShowBreadcrumb;
             e.YankHighlight = YankHighlight;
             e.RainbowBrackets = RainbowBrackets;
+            e.SmoothScrolling = SmoothScrolling;
             if (ShowCaretLineBlame is { } showCaretLineBlameValue) e.ShowCaretLineBlame = showCaretLineBlameValue;
             if (PersistUndoHistory is { } persistUndoHistoryValue) e.PersistUndoHistory = persistUndoHistoryValue;
             if (ImagePasteDirectory is { } imagePasteDirectoryValue) e.ImagePasteDirectory = imagePasteDirectoryValue;

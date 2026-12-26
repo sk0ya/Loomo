@@ -38,6 +38,7 @@ public sealed record SettingsFormState
     public bool ShowBreadcrumb { get; init; }
     public bool YankHighlight { get; init; }
     public bool RainbowBrackets { get; init; }
+    public bool SmoothScrolling { get; init; }
     public int TabWidth { get; init; }
     public bool UseSpacesForTab { get; init; }
     public string ImagePasteDirectory { get; init; } = "";
@@ -84,6 +85,7 @@ public sealed class SettingsPersistenceHandler
         ShowBreadcrumb = _settings.Editor.ShowBreadcrumb,
         YankHighlight = _settings.Editor.YankHighlight,
         RainbowBrackets = _settings.Editor.RainbowBrackets,
+        SmoothScrolling = _settings.Editor.SmoothScrolling,
         TabWidth = _settings.Editor.TabWidth,
         UseSpacesForTab = _settings.Editor.UseSpacesForTab,
         ImagePasteDirectory = _settings.Editor.ImagePasteDirectory,
@@ -118,6 +120,7 @@ public sealed class SettingsPersistenceHandler
         _settings.Editor.ShowBreadcrumb = form.ShowBreadcrumb;
         _settings.Editor.YankHighlight = form.YankHighlight;
         _settings.Editor.RainbowBrackets = form.RainbowBrackets;
+        _settings.Editor.SmoothScrolling = form.SmoothScrolling;
         _settings.Editor.TabWidth = form.TabWidth > 0 ? form.TabWidth : 2;
         _settings.Editor.UseSpacesForTab = form.UseSpacesForTab;
         _settings.Editor.ImagePasteDirectory = form.ImagePasteDirectory.Trim();

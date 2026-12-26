@@ -82,6 +82,7 @@ internal sealed class EditorCommandsFeature
             case EditorCommandCatalog.ToggleBreadcrumb: Toggle("パンくず", _settings.ShowBreadcrumb, v => _settings.ShowBreadcrumb = v); break;
             case EditorCommandCatalog.ToggleYankHighlight: Toggle("ヤンクした範囲を光らせる", _settings.YankHighlight, v => _settings.YankHighlight = v); break;
             case EditorCommandCatalog.ToggleRainbowBrackets: Toggle("括弧の色分け", _settings.RainbowBrackets, v => _settings.RainbowBrackets = v); break;
+            case EditorCommandCatalog.ToggleSmoothScrolling: Toggle("滑らかなスクロール", _settings.SmoothScrolling, v => _settings.SmoothScrolling = v); break;
         }
     }
 

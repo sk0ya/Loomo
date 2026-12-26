@@ -254,3 +254,28 @@ Loomo `SettingsStoreTests.Sticky_lines_breadcrumb_and_yank_highlight_round_trip_
 テスト: Editor `JumpLabelsTests`・`JumpLabelsControlTests`・`BracketColorScannerTests`・`RainbowBracketsRenderTests`、Loomo `SettingsStoreTests`（入切の保存）。
 確かめたこと：開発版で C# のファイルを開き、`s`→札→`a`（`a` で始まる札だけ残る）→`d` で飛ぶ、`f`→`aq` で選択、`s`→Esc で取り消し、括弧の色。
 描画ハーネス `editor-reading-aids` の手順 `jump-labels` で 3 テーマ × 2 つの文字サイズ。
+
+## §36.11 追補：クリップボードの履歴と滑らかなスクロール（2026-12-26）
+
+§36.9 の棚卸しの最後の 2 つ。
+
+- **クリップボードの履歴から貼り付ける**（`editor.pasteFromHistory`、Ctrl+Shift+V。Rider の Paste from History）：
+  - 溜めるのは Windows のクリップボードに入った文字すべて（`ClipboardHistoryFeature` が WM_CLIPBOARDUPDATE を聞く）。エディタのヤンク
+    （.vimrc の `clipboard=unnamed`）も、ターミナル・ブラウザ・ほかのアプリでのコピーも入る。同じ中身は 1 つにまとめて先頭へ、最大 50 件、
+    100 万文字を超えるものは溜めない（`ClipboardHistory`）。**メモリの中だけ**——パスワードなどをディスクへ書き残さないよう保存しない。
+    ほかのアプリがクリップボードを開いている最中は読めないので、80ms おきに 3 回まで試す。
+  - 一覧は新しい窓を作らずコマンドパレット（§31.18 と同じ）。1 行目の要約と行数、右の欄に全文（40 行まで）、1 件目に「いまのクリップボード」。
+  - Enter で前のエディタへ Vim の `p` と同じに貼る（Editor `VimEditorControl.PutText`：改行で終わる中身は行単位で下の行に・Insert ではキャレットの位置に・
+    取り消し 1 回）。貼ったあとは焦点をエディタへ戻す——実機で、貼ったあとの `u` がエディタに届かなかった（パレットが閉じたあと焦点が戻らない）。
+  - キーはエディタに焦点があるときだけ（`KeyboardCommandGate`）。ターミナルの Ctrl+Shift+V（貼り付け）はそのまま通す。Vim の Ctrl+V（矩形選択）も残る。
+- **滑らかなスクロール**（Editor `EditorCanvas.SmoothScroll.cs`・`scrollanimation`、Loomo の設定は既定で入）：3 行以上動くスクロール（ホイール・
+  Ctrl+D／U・Ctrl+F／B・`zz`・定義へ移動など、`ScrollTo` とキャレットを見える位置へ寄せる処理から来るもの）を 0.12 秒で描く。
+  - スクロールの位置は行き先としてすぐ変え、ヒットテスト・キャレットの判定・見出し行・画面内ジャンプの札はそれで決める。**描くときだけ**
+    動かした位置に差し替える（本文の行は作り直さず、置き場所が動くだけ）。打鍵の道（j／k の 1〜2 行・入力）は何も増えない。
+  - 途中で次のスクロールが来たら今の位置から向かい直す。スクロールバーのつまみのドラッグなど、ほかの道で位置が変わったら打ち切る。
+  - 名前は `scrollanimation`：Vim の `smoothscroll`（折り返し行を画面の行単位で送る）とは別物。
+  - 設定の「エディタ」に「スクロールを滑らかにする」、パレットに入切（`editor.view.smoothScrolling`）。
+
+テスト: Editor `SmoothScrollTests`・`PutTextTests`、Loomo `ClipboardHistoryTests`・`KeyboardCommandGateTests`・`SettingsStoreTests`。
+確かめたこと：開発版で、ほかのアプリでコピーした 2 件が Ctrl+Shift+V の一覧に新しい順で出る（右の欄に全文）、2 件目を選ぶとキャレットの後ろに、
+改行で終わる 1 件目は下の行に入る、貼ったあとクリックせずに `u` 1 回で戻る。Ctrl+D で途中の位置が描かれ、行き先に着く。

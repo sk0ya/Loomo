@@ -10,6 +10,13 @@ public class KeyboardCommandGateTests
         => new(palette, editorFocused, browser, tabPane, vim);
 
     [Fact]
+    public void クリップボードの履歴はエディタにフォーカスがあるときだけ_ターミナルの貼り付けは通す()
+    {
+        Assert.True(KeyboardCommandGate.CanExecute("editor.pasteFromHistory", State(editorFocused: true, tabPane: PaneKind.Editor)));
+        Assert.False(KeyboardCommandGate.CanExecute("editor.pasteFromHistory", State(tabPane: PaneKind.Terminal)));
+    }
+
+    [Fact]
     public void 保存はエディタにフォーカスがあるときだけ()
     {
         Assert.True(KeyboardCommandGate.CanExecute("editor.save", State(editorFocused: true)));
