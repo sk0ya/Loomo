@@ -748,13 +748,16 @@
                 <Grid>
                     <!-- 変更ファイルはフォルダ階層で見せる（Git パネルの変更ツリー・コミット詳細と同じ組み方）。
                          選択の正本は VM の SelectedFile：行の選択はコード側で SelectedFile へ写し、
-                         VM 側からの選択（次／前のファイル・ほかのペインから開く）はノードの IsSelected で戻ってくる。 -->
+                         VM 側からの選択（次／前のファイル・ほかのペインから開く）はノードの IsSelected で戻ってくる。
+                         スクロールはピクセル単位：項目単位だと根が「src」1 つの木では、ホイール 1 目盛りで端から端へ飛び、
+                         途中のファイルに止まれなかった（2026-12-26）。 -->
                     <TreeView x:Name="FileTreeView" ItemsSource="{Binding FileTree}"
                               Background="Transparent" BorderThickness="0" Padding="0"
                               Foreground="{DynamicResource Fg}"
                               ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                               VirtualizingPanel.IsVirtualizing="True"
                               VirtualizingPanel.VirtualizationMode="Recycling"
+                              VirtualizingPanel.ScrollUnit="Pixel"
                               SelectedItemChanged="OnFileTreeSelectedItemChanged"
                               TreeViewItem.Selected="OnFileTreeItemSelected"
                               MouseDoubleClick="OnFileDoubleClick">
