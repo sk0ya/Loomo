@@ -1112,6 +1112,18 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
         CommitOpenInGitRequested?.Invoke(this, hash);
     }
 
+    /// <summary>点の段の「Git で開く」：選んでいるコミット（範囲なら新しい側の端・無ければ範囲の最後のコミット）を Git ペインの履歴で選ぶ。</summary>
+    [RelayCommand]
+    private void OpenPickedCommitInGit()
+    {
+        if (_scope is not { } scope) return;
+        var picked = IsWholeScopeShown ? null
+            : CommitRows.FirstOrDefault(r => r is { IsSelected: true, IsWorking: false, Hash.Length: > 0 })?.Hash;
+        IsCommitListOpen = false;
+        _git.SetActiveRootForPath(scope.Root);
+        CommitOpenInGitRequested?.Invoke(this, picked ?? scope.Tip);
+    }
+
     /// <param name="force">一覧の中身が同じでも組み直す。アドホック比較の作り直しのように、
     /// 見出しが同じまま本文だけ変わり得るときに使う。</param>
     /// <param name="quiet">裏での読み直し（リポジトリが変わった）：長引いても帯を出さない。</param>

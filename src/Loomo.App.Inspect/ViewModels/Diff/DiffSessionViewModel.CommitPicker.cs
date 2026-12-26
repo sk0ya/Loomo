@@ -130,12 +130,9 @@ public sealed partial class DiffSessionViewModel
     /// <summary>「全体」を見ているか（一覧で何も選んでいない）。</summary>
     [ObservableProperty] private bool _isWholeScopeShown = true;
 
-    /// <summary>範囲に入るコミットの数（読んだあとだけ。開くトグルに添える）。</summary>
+    /// <summary>範囲に入るコミットの数（読んだあとだけ）。</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CommitPickerToggleLabel))]
     private int? _scopeCommitCount;
-
-    public string CommitPickerToggleLabel => ScopeCommitCount is { } count ? $"コミット {count}" : "コミット";
 
     /// <summary>範囲より前を何件足したか（‹）。</summary>
     private int _earlierLoaded;
@@ -150,23 +147,14 @@ public sealed partial class DiffSessionViewModel
     /// <summary>一覧を引き直している世代（開き直し・範囲の差し替えで古い読み込みを捨てる）。</summary>
     private int _commitRowsGeneration;
 
-    /// <summary>人が帯を畳んだ（コミットが届いても勝手に出し直さない）。外から別の差分が来ても保つ。</summary>
-    private bool _stripCollapsedByUser;
-    /// <summary>コミットが届いたので帯を出している最中（人が出した・畳んだとは数えない）。</summary>
-    private bool _autoShowingStrip;
     /// <summary>いまの表示から範囲を決めようとした（決められなかったときに、読み直しのたびに git を呼ばない）。</summary>
     private bool _scopeDeriveTried;
 
     partial void OnIsCommitPickerOpenChanged(bool value)
     {
-        if (!_autoShowingStrip)
-            _stripCollapsedByUser = !value;
         if (value && CommitRows.Count == 0)
             _ = LoadCommitRowsAsync();
     }
-
-    [RelayCommand]
-    private void CloseCommitPicker() => IsCommitPickerOpen = false;
 
     /// <summary>
     /// コミット帯（§15.4）は差分の上に出しっぱなしにする：一覧が組み上がるたびに呼ばれ、範囲がまだ無ければいまの表示から決めて
@@ -277,7 +265,7 @@ public sealed partial class DiffSessionViewModel
             string.Equals(place.RepositoryRoot, target.RepositoryRoot, StringComparison.OrdinalIgnoreCase),
             place with { Places = target.Places, ClaudeTabId = target.ClaudeTabId })).ToList());   // 場所を移っても宛先の Claude は同じ会話
         ApplyWholeScope();
-        _ = LoadCommitRowsAsync();   // 数をトグルに出すため、閉じたままでも読んでおく
+        _ = LoadCommitRowsAsync();
     }
 
     /// <summary>場所の段を差し替える。同じ場所の並びなら、変わった行（「いま」の印が移った 2 つ）だけ置き換える
@@ -538,13 +526,8 @@ public sealed partial class DiffSessionViewModel
         CommitPickerMessage = ScopeCommitCount == 0
             ? "この範囲にコミットはありません。点の左の ‹ で前のコミットを足せます。"
             : "";
-        // コミットがあれば帯を出す（人が畳んでいたら出さない）。作業中の変更だけなら、場所を取らないよう出さない。
-        if (ScopeCommitCount > 0 && !_stripCollapsedByUser && !IsCommitPickerOpen)
-        {
-            _autoShowingStrip = true;
-            try { IsCommitPickerOpen = true; }
-            finally { _autoShowingStrip = false; }
-        }
+        // 点の段は出しっぱなし（畳むトグルは置かない）：作業中の変更だけでも ‹ で前のコミットを足せるように。
+        IsCommitPickerOpen = true;
     }
 
     /// <summary>いまの表示から範囲を決める（一覧を開いたときに、札・<c>show_diff</c> 以外の開き方で）。</summary>

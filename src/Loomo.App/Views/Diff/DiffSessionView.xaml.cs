@@ -42,11 +42,6 @@ public partial class DiffSessionView : UserControl, IDisposable
     public DiffSessionView()
     {
         InitializeComponent();
-        // コミットの一覧は点の段の真下・右寄せに出す：左のファイル一覧を隠さず、載せた行のコミットが触ったファイルの印が見えるように。
-        CommitListPopup.CustomPopupPlacementCallback = (popup, target, _) =>
-            [new System.Windows.Controls.Primitives.CustomPopupPlacement(
-                new Point(Math.Max(0, target.Width - popup.Width), target.Height),
-                System.Windows.Controls.Primitives.PopupPrimaryAxis.Horizontal)];
         // 差分のファイル一覧の行を、作業ツリーのファイルとしてほかのペインへ運ぶ（§24.102）。アドホック比較の項目は
         // パスを持たないことがあるので、実在するときだけ（FileDragDrop が消えたパスを落とす）。
         ItemsFileDragSource.Attach(FileTreeView, item =>

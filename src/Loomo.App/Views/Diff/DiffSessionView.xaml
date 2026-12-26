@@ -492,7 +492,7 @@
         <!-- コミット帯（§15.4）：この差分に入っているコミットを、古い順に左から点で並べる。ファイル一覧と差分を見たまま選び直せるよう、
              重ねずに差分の上へ出しっぱなしにする。押すと 1 つ・Shift+押す／Shift+←→ で範囲・「全体」か Esc で元の範囲。
              点にカーソルを載せると件名がツールチップで出て、そのコミットが触ったファイルの行に色が付く。
-             何を見ているかの段は Git のとき常に出し、点の段はコミットがあれば出す（段の頭の「コミット N」で出し入れできる）。
+             何を見ているかの段も点の段も Git のとき常に出す（畳むトグルは置かない。作業中だけでも ‹ で前のコミットを足せるように）。
              単独の窓では表示の切り替え（左右・統合…）の段より上に置く：何を見るかを決めてから、どう読むかを選ぶ順。 -->
         <Border x:Name="CommitStrip" DockPanel.Dock="Top" Background="{DynamicResource Panel}"
                 Visibility="{Binding IsGitMode, Converter={StaticResource BoolToVis}}"
@@ -500,7 +500,7 @@
                 PreviewKeyDown="OnCommitStripKeyDown">
 
             <Grid>
-                <!-- 3 段：触った場所（2 つ以上のときだけ）／文字の段（コミット N・いま見ている範囲・選択を外す）／点の段（‹ 点 ›）。
+                <!-- 3 段：触った場所（2 つ以上のときだけ）／文字の段（いま見ている範囲・選択を外す）／点の段（‹ 点 ›）。
                      点と文字を同じ段に置くと、どちらかが押しつぶされて読みにくかった。 -->
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -530,13 +530,6 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <!-- 点の段を出す・畳む（コミットがあれば出ている）。何を見ているかの段の頭に置く。 -->
-                <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                    <ToggleButton Style="{StaticResource PaneHeaderGhostToggle}"
-                                  Content="{Binding CommitPickerToggleLabel}" Tag="{StaticResource DiffIcon.Commits}"
-                                  ToolTip="コミットの点を出す・畳む（1 つだけ・一部だけのコミットの変更に絞れる）"
-                                  IsChecked="{Binding IsCommitPickerOpen}" />
-                </StackPanel>
                 <!-- いま見ているもの：コミット範囲の札（押すと Git の一覧で選ぶ・× で作業ツリーへ）。
                      札はコミットの点と同じ段に置く（ペインのヘッダーだと、どのコミットの話か離れて見えた）。読めない・空のときはその一言。 -->
                 <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,6,0">
@@ -581,14 +574,19 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                 <DockPanel x:Name="CommitDots" Grid.Column="0" LastChildFill="False">
-                    <!-- コミットが多いとき：件名・作者・日時の行で選ぶ一覧を、点の段の真下に重ねて出す（選択は点と同じ）。
+                    <!-- コミットが多いとき：件名・作者・日時の行で選ぶ一覧を、「一覧」ボタンのすぐ下（左揃え）に重ねて出す（選択は点と同じ）。
                          開いている間は押せなくする：外側を押すと閉じる Popup なので、押した瞬間に閉じてまた開いてしまう。 -->
+                    <!-- 選んでいるコミット（無ければ範囲の最後のコミット）を Git ペインの履歴で選ぶ。 -->
+                    <Button DockPanel.Dock="Left" Style="{StaticResource PaneHeaderGhostButton}"
+                            Content="Git で開く" Tag="{StaticResource DiffIcon.Commits}" VerticalAlignment="Center"
+                            ToolTip="選んでいるコミット（選んでいなければ範囲の最後のコミット）を Git ペインの履歴で選ぶ"
+                            Command="{Binding OpenPickedCommitInGitCommand}" />
                     <ToggleButton x:Name="CommitListToggle" DockPanel.Dock="Left" Style="{StaticResource PaneHeaderGhostToggle}"
                                   Content="一覧" Tag="{StaticResource DiffIcon.Commits}" VerticalAlignment="Center"
                                   ToolTip="コミットを件名・作者・日時の一覧で選ぶ（コミットが多いとき。Esc で閉じる）"
                                   IsChecked="{Binding IsCommitListOpen}"
                                   IsHitTestVisible="{Binding IsOpen, ElementName=CommitListPopup, Converter={StaticResource InverseBool}}" />
-                    <Popup x:Name="CommitListPopup" PlacementTarget="{Binding ElementName=CommitDotsRow}" Placement="Custom"
+                    <Popup x:Name="CommitListPopup" PlacementTarget="{Binding ElementName=CommitListToggle}" Placement="Bottom"
                            AllowsTransparency="True" StaysOpen="False" IsOpen="{Binding IsCommitListOpen}"
                            Opened="OnCommitListOpened" PreviewKeyDown="OnCommitListKeyDown">
                         <Border x:Name="CommitListBorder" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Border}"

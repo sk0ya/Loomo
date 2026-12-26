@@ -50,7 +50,7 @@ public sealed class DiffCommitPickerTests : IDisposable
         Assert.Equal(["b.txt", "c.txt", "d.txt", "e.txt"], Names(vm));
         Assert.Equal(["作業中の変更（コミット前）", "d を足す", "c を足す", "b を足す"], vm.CommitRows.Select(r => r.Subject));
         Assert.True(vm.IsWholeScopeShown);
-        Assert.Equal("コミット 3", vm.CommitPickerToggleLabel);
+        Assert.True(vm.IsCommitPickerOpen);   // 点の段は出しっぱなし（畳むトグルは無い）
 
         // 1 つ選ぶ：そのコミットだけ。
         vm.CommitRows.Single(r => r.Subject == "c を足す").IsSelected = true;
@@ -148,17 +148,22 @@ public sealed class DiffCommitPickerTests : IDisposable
     });
 
     [Fact]
-    public void 人が畳んだ帯は_コミットが届いても出し直さない() => RunSta(() =>
+    public void Git_で開くは_選んだコミットか_無ければ範囲の最後のコミットを渡す() => RunSta(() =>
     {
         var vm = CreateViewModel();
+        var asked = new List<string>();
+        vm.CommitOpenInGitRequested += (_, hash) => asked.Add(hash);
         var show = vm.ShowAsync(new DiffOpenTarget.CommitScope(_repo, _start, null, "Claude の変更"));
-        PumpUntil(() => show.IsCompleted && vm.ScopeCommitCount == 3 && vm.IsCommitPickerOpen);
-        vm.IsCommitPickerOpen = false;
+        PumpUntil(() => show.IsCompleted && vm.ScopeCommitCount == 3);
 
-        var head = Git("rev-parse", "HEAD").Trim();
-        var other = vm.ShowAsync(new DiffOpenTarget.CommitRange(null, head, "d"));
-        PumpUntil(() => other.IsCompleted && vm.ScopeCommitCount == 1);
-        Assert.False(vm.IsCommitPickerOpen);
+        vm.OpenPickedCommitInGitCommand.Execute(null);
+        Assert.Equal([Git("rev-parse", "HEAD").Trim()], asked);
+
+        var c = vm.CommitRows.Single(r => r.Subject == "c を足す");
+        c.IsSelected = true;
+        PumpUntil(() => !vm.IsWholeScopeShown);
+        vm.OpenPickedCommitInGitCommand.Execute(null);
+        Assert.Equal(c.Hash, asked[^1]);
     });
 
     [Fact]

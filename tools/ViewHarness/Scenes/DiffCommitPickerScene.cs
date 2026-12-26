@@ -29,16 +29,16 @@ public sealed class DiffCommitPickerScene : IScene
     private DiffSessionView? _view;
     private System.Windows.Controls.Canvas? _overlay;
 
-    /// <summary>ポップアップの中身を、本体と同じ位置（点の段の真下・右寄せ）の重ね板へ移して撮れるようにする。</summary>
+    /// <summary>ポップアップの中身を、本体と同じ位置（「一覧」ボタンのすぐ下・左揃え）の重ね板へ移して撮れるようにする。</summary>
     private void ShowCommitListOnOverlay()
     {
         var popup = (System.Windows.Controls.Primitives.Popup)_view!.FindName("CommitListPopup");
-        var row = (FrameworkElement)_view.FindName("CommitDotsRow");
+        var toggle = (FrameworkElement)_view.FindName("CommitListToggle");
         if (popup.Child is not FrameworkElement list) return;
         popup.Child = null;
         list.DataContext = _vm;
-        var at = row.TranslatePoint(new Point(0, row.ActualHeight), _overlay!);
-        System.Windows.Controls.Canvas.SetLeft(list, at.X + Math.Max(0, row.ActualWidth - list.Width));
+        var at = toggle.TranslatePoint(new Point(0, toggle.ActualHeight), _overlay!);
+        System.Windows.Controls.Canvas.SetLeft(list, at.X);
         System.Windows.Controls.Canvas.SetTop(list, at.Y);
         _overlay!.Children.Add(list);
     }
@@ -139,7 +139,6 @@ public sealed class DiffCommitPickerScene : IScene
         new SceneStep("no-commits", () => OnUi(() =>
         {
             _ = _vm!.ShowAsync(new DiffOpenTarget.CommitScope(_repo, "HEAD", null, "Claude の変更"));
-            _vm.IsCommitPickerOpen = true;   // 作業中だけなら帯は出ない。見出しの「コミット」で出した状態
         })),
     ];
 
