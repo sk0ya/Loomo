@@ -348,6 +348,16 @@ public sealed class EditorSettings
     /// これを切ると、同じバッファの既出行からの予測もローカル LLM の先読みもまとめて止まる。</summary>
     public bool InlineSuggest { get; set; } = true;
 
+    /// <summary>スクロールしても、画面の一番上の行を含む宣言（クラス・メソッド……）の見出し行を上に残す
+    /// （Rider の Sticky Lines。Vim <c>stickylines</c>）。既定は有効。</summary>
+    public bool StickyLines { get; set; } = true;
+
+    /// <summary>エディタの上のパンくず（<c>クラス › メソッド</c>。Vim <c>breadcrumb</c>）。既定は有効（従来どおり）。</summary>
+    public bool ShowBreadcrumb { get; set; } = true;
+
+    /// <summary>ヤンクした範囲を一瞬光らせる（Vim <c>yankhighlight</c>）。既定は有効。</summary>
+    public bool YankHighlight { get; set; } = true;
+
     /// <summary>LSPが返すparameter name等のinlay hintをエディタ内へ表示する。既定 OFF。</summary>
     public bool ShowInlayHints { get; set; }
 

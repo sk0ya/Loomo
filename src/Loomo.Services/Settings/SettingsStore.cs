@@ -658,6 +658,9 @@ public sealed class SettingsStore
         public bool LinkedEditing { get; set; } = true;
         public bool ShowInlayHints { get; set; }
         public bool InlineSuggest { get; set; } = true;
+        public bool StickyLines { get; set; } = true;
+        public bool ShowBreadcrumb { get; set; } = true;
+        public bool YankHighlight { get; set; } = true;
         public int TabWidth { get; set; } = 2;
         public bool UseSpacesForTab { get; set; } = true;
 
@@ -685,6 +688,9 @@ public sealed class SettingsStore
             LinkedEditing = e.LinkedEditing,
             ShowInlayHints = e.ShowInlayHints,
             InlineSuggest = e.InlineSuggest,
+            StickyLines = e.StickyLines,
+            ShowBreadcrumb = e.ShowBreadcrumb,
+            YankHighlight = e.YankHighlight,
             ShowCaretLineBlame = e.ShowCaretLineBlame,
             PersistUndoHistory = e.PersistUndoHistory,
             ImagePasteDirectory = e.ImagePasteDirectory,
@@ -711,6 +717,9 @@ public sealed class SettingsStore
             e.LinkedEditing = LinkedEditing;
             e.ShowInlayHints = ShowInlayHints;
             e.InlineSuggest = InlineSuggest;
+            e.StickyLines = StickyLines;
+            e.ShowBreadcrumb = ShowBreadcrumb;
+            e.YankHighlight = YankHighlight;
             if (ShowCaretLineBlame is { } showCaretLineBlameValue) e.ShowCaretLineBlame = showCaretLineBlameValue;
             if (PersistUndoHistory is { } persistUndoHistoryValue) e.PersistUndoHistory = persistUndoHistoryValue;
             if (ImagePasteDirectory is { } imagePasteDirectoryValue) e.ImagePasteDirectory = imagePasteDirectoryValue;

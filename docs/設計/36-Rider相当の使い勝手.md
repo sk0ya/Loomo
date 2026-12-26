@@ -188,3 +188,35 @@ VS Code・Zed が内蔵している HTML の略記展開（`ul>li.item$*3` → �
 - 名前付きの版は**期限でも版数でも刈らず、版数にも数えない**。一覧（「ローカル履歴を表示」「戻す」「最近の変更」）では種類の代わりに「「名前」」で出る。
 - 実装: `LocalHistoryStore.RecordLabeled`・`NormalizeLabel`・`LocalHistoryEntry.Label`、`ShellWindow.LabelLocalHistoryVersion`。
   テスト: `RiderUsabilityTests.LocalHistory_LabeledVersionsSurvivePruning_AndKeepTheirName`。
+
+## §36.9 追補：エディタとして読み書きしやすく——見出し行・パンくず・ヤンクの光り・引数のテキストオブジェクト・Alt+N（2026-12-26）
+
+**動機**: 「エディタとして使いやすければいい（Rider レベル）」。IDE の機能数ではなく、毎回の読み書きで手が止まる所を
+Rider＋IdeaVim と突き合わせて埋めた。Vim の中核（テキストオブジェクト・surround・`gc`・折りたたみ・マクロ）と LSP の操作は揃っていたので、
+差は「読んでいる場所が分かるか」「何をコピーしたか見えるか」「引数を 1 つ書き換えられるか」だった。
+
+- **見出し行（sticky lines）**：スクロールしても、画面の一番上の行を含む宣言（クラス・メソッド・ローカル関数）の宣言行を上に残す（最大 3 行、
+  Rider の Sticky Lines・VS Code の Sticky Scroll と同じ）。行番号と色付きの本文ごと重ね、文字の色をごく薄く敷いて本文と分ける。押すとその宣言へ。
+  - どの行を出すかは Editor の `StickyScopeBuilder`（純ロジック）。シンボルはパンくずと同じ（言語サーバーの documentSymbol、無ければ字面からの推定）。
+    見出しを 1 行足すごとに「その直下の行」を含むかで次を決める——閉じ括弧の行で見出しが残らない。上限を超えたら内側を残す（いま居るメソッド名がいちばん要る）。
+    名前空間・パッケージ・モジュール・ファイルは出さない（ほぼファイル全体を覆い、いつも 1 行を使う）。
+  - 決まりは**画面の一番上の行**の宣言であって、キャレットの居る宣言ではない（Rider・VS Code と同じ）。キャレットの行は隠さない（見出しを減らす）。画面の半分は超えない。
+  - 差分の左右並びでは出さない（`set nostickylines`。パンくずと同じく、設定の再適用でも戻さない）。
+- **パンくず**：Editor にあり既定で出ていたが、Loomo から切る手段が無かった。設定に入切を置いた（既定は従来どおり入）。文字をエディタの書体・大きさに合わせ
+  （ステータスバーと同じ「エディタの文字 14px を 12px」とする比）、行の高さもそれに合わせて先に取る。ツールチップは外した（種類の内部名 `Method` を出していた）。
+- **ヤンクの光り**：`yy`・`yiw`・Visual の `y` などでヤンクした範囲を、選択の色で 0.2 秒だけ光らせる（Neovim の highlight_on_yank）。エンジンが
+  `YankedEvent`（範囲・行単位か）を出し、キャンバスが本文の下に敷く。打鍵は止めない。編集が入ったら消す。
+- **引数のテキストオブジェクト** `ia`／`aa`（IdeaVim の argtextobj）：囲む最も内側の `(…)`・`[…]` を、入れ子の括弧と文字列の中を除いたカンマで区切る。
+  `aa` はカンマと次の引数までの空白も（最後の引数なら前のカンマから）。複数行の引数リストも。
+- **次の一致にカーソルを足す**を Normal の Ctrl+D から **Alt+N**（IdeaVim の multiple-cursors と同じ）へ。Ctrl+D は Vim の半画面下スクロールに戻した
+  （Ctrl+U の半画面上は効いていたので上下がそろっていなかった）。
+  - **注意（実測）**：この PC では Alt+N を別のアプリがグローバルなホットキーとして登録している（`RegisterHotKey` が 1409）。Windows がそのアプリへ先に渡すので、
+    Loomo には N の打鍵が届かない（エディタの PreviewKeyDown に Alt だけが来る）。キーを変えるかはユーザーの判断待ち。
+- **設定**：「エディタ」の表示の並び（インデントガイドの下）に 3 つ（見出し行・パンくず・ヤンクの光り、どれも既定で入）。パレットにも入切
+  （`editor.view.stickyLines` / `editor.view.breadcrumb` / `editor.view.yankHighlight`）。Vim のオプションは `stickylines`・`breadcrumb`・`yankhighlight`（`yh`）。
+- 選択を構文単位で広げる（Alt+Shift+→／←）は既にあった（`editor.selection.expand`）。
+
+実装: Editor `StickyScopeBuilder`・`EditorCanvas.StickyLines.cs`・`EditorCanvas.YankFlash.cs`・`TextObjectEngine.GetArgumentRange`・`YankedEvent`、
+Loomo `ShellAppearanceCoordinator`（オプションの受け渡し）・`EditorCommandCatalog`。
+テスト: Editor `StickyScopeBuilderTests`・`StickyLinesAndYankFlashTests`・`YankHighlightEventTests`・`ArgumentTextObjectTests`、
+Loomo `SettingsStoreTests.Sticky_lines_breadcrumb_and_yank_highlight_round_trip_and_default_to_on`。描画ハーネスのシーン `editor-reading-aids`。

@@ -31,6 +31,9 @@ public sealed class ShellAppearanceCoordinator
         SetOption(control, "inlayhints", settings.ShowInlayHints);
         control.ShowCaretLineBlame = settings.ShowCaretLineBlame;
         SetOption(control, "inlinesuggest", settings.InlineSuggest);
+        SetOption(control, "stickylines", settings.StickyLines);
+        SetOption(control, "breadcrumb", settings.ShowBreadcrumb);
+        SetOption(control, "yankhighlight", settings.YankHighlight);
         control.SetTabWidth(settings.TabWidth, settings.UseSpacesForTab);
         control.ImagePasteOptions = new Editor.Core.Editing.ImagePasteOptions
         {

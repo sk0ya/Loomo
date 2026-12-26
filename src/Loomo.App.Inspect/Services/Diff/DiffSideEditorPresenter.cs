@@ -415,6 +415,7 @@ internal sealed class DiffSideEditorPresenter : IDisposable
         editor.ExecuteCommand("set nominimap");
         editor.ExecuteCommand("set nofoldcolumn");
         editor.ExecuteCommand("set nobreadcrumb");
+        editor.ExecuteCommand("set nostickylines"); // 差分は左右で行をそろえて読む。見出しが重なると揃いが崩れて見える
         editor.ExecuteCommand("set noinlayhints");
         editor.ExecuteCommand("set noinlinesuggest");
         editor.ExecuteCommand("set noscrollbar");

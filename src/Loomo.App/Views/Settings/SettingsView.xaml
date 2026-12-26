@@ -708,6 +708,21 @@
                                     <TextBlock Text="インデントガイドを表示する" TextWrapping="Wrap" />
                                 </CheckBox>
                                 <CheckBox Margin="0,8,0,0"
+                                          IsChecked="{Binding Settings.StickyLines}"
+                                          ToolTip="長いメソッドの途中までスクロールしても、いま居るクラス・メソッドの宣言の行が画面の上に残ります（最大 3 行）。押すとその宣言へ移動します。">
+                                    <TextBlock Text="スクロールしても関数・クラスの見出し行を上に残す" TextWrapping="Wrap" />
+                                </CheckBox>
+                                <CheckBox Margin="0,8,0,0"
+                                          IsChecked="{Binding Settings.ShowBreadcrumb}"
+                                          ToolTip="エディタの上に「クラス › メソッド」のように、カーソルのある場所の宣言を並べます。押すとその宣言へ移動します。">
+                                    <TextBlock Text="カーソルのある場所の宣言をパンくずで表示する" TextWrapping="Wrap" />
+                                </CheckBox>
+                                <CheckBox Margin="0,8,0,0"
+                                          IsChecked="{Binding Settings.YankHighlight}"
+                                          ToolTip="Vim で yy・yiw などでコピーした範囲を、0.2 秒だけ選択の色で光らせます。">
+                                    <TextBlock Text="ヤンク（コピー）した範囲を一瞬光らせる" TextWrapping="Wrap" />
+                                </CheckBox>
+                                <CheckBox Margin="0,8,0,0"
                                           IsChecked="{Binding Settings.CollapseUsingsOnOpen}"
                                           ToolTip="C# ファイルを開いたとき、先頭の using 節だけを閉じます。クラスやメソッドは閉じません。">
                                     <TextBlock Text="C# ファイルを開いたとき using 節を閉じる" TextWrapping="Wrap" />

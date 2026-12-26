@@ -34,6 +34,9 @@ public sealed record SettingsFormState
 
     /// <summary>入力の先読み（エディタ内蔵の予測）を使うか。</summary>
     public bool InlineSuggest { get; init; }
+    public bool StickyLines { get; init; }
+    public bool ShowBreadcrumb { get; init; }
+    public bool YankHighlight { get; init; }
     public int TabWidth { get; init; }
     public bool UseSpacesForTab { get; init; }
     public string ImagePasteDirectory { get; init; } = "";
@@ -76,6 +79,9 @@ public sealed class SettingsPersistenceHandler
         SelfUpdateFromSource = _settings.SelfUpdateFromSource,
         PersistUndoHistory = _settings.Editor.PersistUndoHistory,
         InlineSuggest = _settings.Editor.InlineSuggest,
+        StickyLines = _settings.Editor.StickyLines,
+        ShowBreadcrumb = _settings.Editor.ShowBreadcrumb,
+        YankHighlight = _settings.Editor.YankHighlight,
         TabWidth = _settings.Editor.TabWidth,
         UseSpacesForTab = _settings.Editor.UseSpacesForTab,
         ImagePasteDirectory = _settings.Editor.ImagePasteDirectory,
@@ -106,6 +112,9 @@ public sealed class SettingsPersistenceHandler
         _settings.SelfUpdateFromSource = form.SelfUpdateFromSource;
         _settings.Editor.PersistUndoHistory = form.PersistUndoHistory;
         _settings.Editor.InlineSuggest = form.InlineSuggest;
+        _settings.Editor.StickyLines = form.StickyLines;
+        _settings.Editor.ShowBreadcrumb = form.ShowBreadcrumb;
+        _settings.Editor.YankHighlight = form.YankHighlight;
         _settings.Editor.TabWidth = form.TabWidth > 0 ? form.TabWidth : 2;
         _settings.Editor.UseSpacesForTab = form.UseSpacesForTab;
         _settings.Editor.ImagePasteDirectory = form.ImagePasteDirectory.Trim();

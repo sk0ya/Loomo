@@ -59,6 +59,9 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     /// <summary>入力の先読み（エディタ内蔵の予測）を使うか。</summary>
     [ObservableProperty] private bool _inlineSuggest = true;
+    [ObservableProperty] private bool _stickyLines = true;
+    [ObservableProperty] private bool _showBreadcrumb = true;
+    [ObservableProperty] private bool _yankHighlight = true;
 
     public SettingsViewModel(SettingsPersistenceHandler persistence)
     {
@@ -89,6 +92,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         ImagePasteDirectory = form.ImagePasteDirectory; ImagePasteFileName = form.ImagePasteFileName;
         ImagePasteAltText = form.ImagePasteAltText;
         InlineSuggest = form.InlineSuggest;
+        StickyLines = form.StickyLines; ShowBreadcrumb = form.ShowBreadcrumb; YankHighlight = form.YankHighlight;
         _suppressPersist = false;
     }
 
@@ -118,6 +122,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnImagePasteFileNameChanged(string value) => Persist();
     partial void OnImagePasteAltTextChanged(string value) => Persist();
     partial void OnInlineSuggestChanged(bool value) => Persist();
+    partial void OnStickyLinesChanged(bool value) => Persist();
+    partial void OnShowBreadcrumbChanged(bool value) => Persist();
+    partial void OnYankHighlightChanged(bool value) => Persist();
 
     /// <summary>変更を共有 <see cref="LoomoSettings"/> へ即時反映し、ファイルへ永続化する。
     /// 「保存」ボタンを廃した代わりに、各項目の変更時に自動で呼ばれる（初期ロード中は抑止）。</summary>
@@ -144,6 +151,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             ImagePasteDirectory = ImagePasteDirectory, ImagePasteFileName = ImagePasteFileName,
             ImagePasteAltText = ImagePasteAltText,
             InlineSuggest = InlineSuggest,
+            StickyLines = StickyLines, ShowBreadcrumb = ShowBreadcrumb, YankHighlight = YankHighlight,
         });
         ApplyCommandResult(result);
     }

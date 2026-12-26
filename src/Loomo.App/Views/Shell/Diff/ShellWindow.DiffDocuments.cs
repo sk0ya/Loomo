@@ -25,6 +25,9 @@ public partial class ShellWindow : IDiffWorkingDocuments {
     private void ApplyDiffEditorAppearance(VimEditorControl control) {
         control.VimEnabled = _settings.Vim.Enabled;   // 共有ステータスバーを出すかどうかもこれで決まる
         _appearance.ApplyEditorOptions(control);
+        // 差分は左右で行をそろえて読む：パンくずと見出し行は出さない（設定の再適用でも戻さない）。
+        control.ExecuteCommand("set nobreadcrumb");
+        control.ExecuteCommand("set nostickylines");
         _appearance.ApplyEditorAppearance(control);
     }
 

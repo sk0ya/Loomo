@@ -78,6 +78,9 @@ internal sealed class EditorCommandsFeature
             case EditorCommandCatalog.ToggleWhitespace: Toggle("全角スペース・行末スペースの強調", _settings.HighlightWhitespace, v => _settings.HighlightWhitespace = v); break;
             case EditorCommandCatalog.ToggleInlayHints: Toggle("インレイヒント", _settings.ShowInlayHints, v => _settings.ShowInlayHints = v); break;
             case EditorCommandCatalog.ToggleAutoClosePairs: Toggle("括弧・引用符を自動で閉じる", _settings.AutoClosePairs, v => _settings.AutoClosePairs = v); break;
+            case EditorCommandCatalog.ToggleStickyLines: Toggle("関数・クラスの見出し行を上に残す", _settings.StickyLines, v => _settings.StickyLines = v); break;
+            case EditorCommandCatalog.ToggleBreadcrumb: Toggle("パンくず", _settings.ShowBreadcrumb, v => _settings.ShowBreadcrumb = v); break;
+            case EditorCommandCatalog.ToggleYankHighlight: Toggle("ヤンクした範囲を光らせる", _settings.YankHighlight, v => _settings.YankHighlight = v); break;
         }
     }
 

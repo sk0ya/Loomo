@@ -264,4 +264,36 @@ public class SettingsStoreTests
             File.Delete(path);
         }
     }
+
+    /// <summary>見出し行・パンくず・ヤンクの光り（エディタの読みやすさ）は保存をまたいで残り、
+    /// 項目の無い古い settings.json では 3 つとも有効のまま読める（パンくずは以前から出ていた）。</summary>
+    [Fact]
+    public void Sticky_lines_breadcrumb_and_yank_highlight_round_trip_and_default_to_on()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"loomo-settings-{Guid.NewGuid():N}.json");
+        try
+        {
+            var saved = new LoomoSettings();
+            saved.Editor.StickyLines = false;
+            saved.Editor.ShowBreadcrumb = false;
+            saved.Editor.YankHighlight = false;
+            new SettingsStore(path).Save(saved);
+            var loaded = new LoomoSettings();
+            new SettingsStore(path).Load(loaded);
+            Assert.False(loaded.Editor.StickyLines);
+            Assert.False(loaded.Editor.ShowBreadcrumb);
+            Assert.False(loaded.Editor.YankHighlight);
+
+            File.WriteAllText(path, "{ \"editor\": { \"inlineSuggest\": true } }");
+            var legacy = new LoomoSettings();
+            new SettingsStore(path).Load(legacy);
+            Assert.True(legacy.Editor.StickyLines);
+            Assert.True(legacy.Editor.ShowBreadcrumb);
+            Assert.True(legacy.Editor.YankHighlight);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
 }
