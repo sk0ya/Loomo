@@ -576,10 +576,11 @@
                 <DockPanel x:Name="CommitDots" Grid.Column="0" LastChildFill="False">
                     <!-- コミットが多いとき：件名・作者・日時の行で選ぶ一覧を、「一覧」ボタンのすぐ下（左揃え）に重ねて出す（選択は点と同じ）。
                          開いている間は押せなくする：外側を押すと閉じる Popup なので、押した瞬間に閉じてまた開いてしまう。 -->
-                    <!-- 選んでいるコミット（無ければ範囲の最後のコミット）を Git ペインの履歴で選ぶ。 -->
+                    <!-- 「Git で開く」（アイコンだけ・人の指示）：選んでいるコミット（無ければ範囲の最後のコミット）を Git ペインの履歴で選ぶ。 -->
                     <Button DockPanel.Dock="Left" Style="{StaticResource PaneHeaderGhostButton}"
-                            Content="Git で開く" Tag="{StaticResource DiffIcon.Commits}" VerticalAlignment="Center"
-                            ToolTip="選んでいるコミット（選んでいなければ範囲の最後のコミット）を Git ペインの履歴で選ぶ"
+                            Tag="{StaticResource DiffIcon.Git}" VerticalAlignment="Center"
+                            ToolTip="Git で開く：選んでいるコミット（選んでいなければ範囲の最後のコミット）を Git ペインの履歴で選ぶ"
+                            AutomationProperties.Name="Git で開く"
                             Command="{Binding OpenPickedCommitInGitCommand}" />
                     <ToggleButton x:Name="CommitListToggle" DockPanel.Dock="Left" Style="{StaticResource PaneHeaderGhostToggle}"
                                   Content="一覧" Tag="{StaticResource DiffIcon.Commits}" VerticalAlignment="Center"

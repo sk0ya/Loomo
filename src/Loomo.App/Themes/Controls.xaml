@@ -2125,6 +2125,8 @@
     <StreamGeometry x:Key="DiffIcon.Swap">M2,4.5 H12 M9.5,2 L12,4.5 L9.5,7 M12,9.5 H2 M4.5,7 L2,9.5 L4.5,12</StreamGeometry>
     <StreamGeometry x:Key="DiffIcon.Clipboard">M5,2.5 H9 V4 H5 Z M5,3 H3 V12.5 H11 V3 H9</StreamGeometry>
     <StreamGeometry x:Key="DiffIcon.Close">M3.5,3.5 L10.5,10.5 M10.5,3.5 L3.5,10.5</StreamGeometry>
+    <!-- Git ペイン（左のバーの PaneIcon.Git と同じ枝の形。Diff は別窓にも出るので ShellWindow の資源は使えない）。 -->
+    <StreamGeometry x:Key="DiffIcon.Git">M4.5,3.8 m-1.7,0 a1.7,1.7 0 1 0 3.4,0 a1.7,1.7 0 1 0 -3.4,0 M4.5,12.2 m-1.7,0 a1.7,1.7 0 1 0 3.4,0 a1.7,1.7 0 1 0 -3.4,0 M11.5,5.2 m-1.7,0 a1.7,1.7 0 1 0 3.4,0 a1.7,1.7 0 1 0 -3.4,0 M4.5,5.5 V10.5 M11.5,6.9 C11.5,9.2 4.5,8.3 4.5,10.5</StreamGeometry>
     <StreamGeometry x:Key="DiffIcon.Commits">M7,1.5 V4.5 M7,9.5 V12.5 M7,4.5 A2.5,2.5 0 1 0 7,9.5 A2.5,2.5 0 1 0 7,4.5</StreamGeometry>
     <!-- 戻る（←）。札の × で外したコミットへ戻る口。 -->
     <StreamGeometry x:Key="DiffIcon.Back">M6,3 L2.5,7 L6,11 M2.5,7 H11.5</StreamGeometry>
