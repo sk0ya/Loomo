@@ -1234,12 +1234,8 @@
 
                     <Border x:Name="LeftEditorHost" Grid.Column="0" />
 
-                    <!-- 中央：左右サイズ変更スプリッタ（左端の 6px）＋見取り図の帯＋その上に重ねた押し場所。
-                         スプリッタは押し場所と重ならないよう左端の専用ストリップに置く。 -->
-                    <GridSplitter x:Name="SideSplitter" Grid.Column="1" Width="6" HorizontalAlignment="Left"
-                                  VerticalAlignment="Stretch" Background="Transparent"
-                                  ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" />
-                    <Grid x:Name="SideCenter" Grid.Column="1" Margin="6,0,0,0">
+                    <!-- 中央：見取り図の帯＋その上に重ねた押し場所＋左右サイズ変更スプリッタ（真ん中の 6px）。 -->
+                    <Grid x:Name="SideCenter" Grid.Column="1">
                         <!-- 見取り図の帯（WinMerge のロケーションペイン）：ファイル全体を縦に縮め、左の列＝旧・右の列＝新に
                              変更の位置を描き、いま見えている範囲を枠で囲む。押す・引きずるとその場所を真ん中に出す。
                              左右の本文の間に置く（左端だと右の本文から遠い）。 -->
@@ -1254,6 +1250,13 @@
                             <Canvas x:Name="CenterGutter" ClipToBounds="True" />
                         </Grid>
                     </Grid>
+                    <!-- スプリッタは帯の真ん中——見取り図の旧／新の列、押し場所の ↶／ステージの印の境目に重ねる。
+                         左右の本文のちょうど間なので、どちらの幅を変えるのかが見た目どおりになる。
+                         列を動かすのはこの Grid の列なので、SideCenter の中ではなくここ（帯より後＝上）に置く。 -->
+                    <GridSplitter x:Name="SideSplitter" Grid.Column="1" Width="6" HorizontalAlignment="Center"
+                                  VerticalAlignment="Stretch" Background="Transparent"
+                                  ResizeBehavior="PreviousAndNext" ResizeDirection="Columns"
+                                  ToolTip="引きずると左右の幅を変える" />
 
                     <Border x:Name="RightEditorHost" Grid.Column="2" />
 

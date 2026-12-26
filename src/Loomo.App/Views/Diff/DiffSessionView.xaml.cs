@@ -369,7 +369,6 @@ public partial class DiffSessionView : UserControl, IDisposable
             SetColumn(SideLeftColumn, widths.Left, 120);
             SetColumn(SideRightColumn, widths.Right, 120);
             SideSplitter.Visibility = Visibility.Visible;
-            SideCenter.Margin = new Thickness(6, 0, 0, 0);
             return;
         }
         _sideColumnWidths ??= (SideLeftColumn.Width, SideRightColumn.Width);
@@ -378,8 +377,6 @@ public partial class DiffSessionView : UserControl, IDisposable
         SetColumn(SideLeftColumn, shown == DiffShownSides.RightOnly ? hidden : star, shown == DiffShownSides.RightOnly ? 0 : 120);
         SetColumn(SideRightColumn, shown == DiffShownSides.LeftOnly ? hidden : star, shown == DiffShownSides.LeftOnly ? 0 : 120);
         SideSplitter.Visibility = Visibility.Collapsed;
-        // スプリッタの分の余白（左の 6px）は、スプリッタが無ければ空いた隙間になるだけ。
-        SideCenter.Margin = new Thickness(0);
 
         static void SetColumn(ColumnDefinition column, GridLength width, double minWidth)
         {
