@@ -161,10 +161,13 @@
             </DockPanel>
         </Border>
         <Grid>
+            <!-- スクロールはピクセル単位：項目単位だとフォルダーの木の根が「src」1 つのようなときに、ホイール 1 目盛りで
+                 端から端へ飛び途中に止まれない（Diff のファイル一覧と同じ、2026-12-26）。 -->
             <TreeView x:Name="TodoTree" ItemsSource="{Binding TreeItems}" BorderThickness="0"
                       Background="{DynamicResource BgAlt}" Foreground="{DynamicResource Fg}"
                       ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                       VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling"
+                      VirtualizingPanel.ScrollUnit="Pixel"
                       SelectedItemChanged="OnSelectedItemChanged" PreviewMouseLeftButtonDown="OnTreeMouseDown"
                       ContextMenuOpening="OnTreeContextMenuOpening" PreviewMouseRightButtonDown="OnTreeRightClick">
                 <TreeView.ContextMenu><ContextMenu /></TreeView.ContextMenu>
