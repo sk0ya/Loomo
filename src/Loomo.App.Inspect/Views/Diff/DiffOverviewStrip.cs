@@ -22,7 +22,7 @@ public enum DiffOverviewCell
 }
 
 /// <summary>
-/// 左右並びの差分の左端に置く「見取り図の帯」（WinMerge のロケーションペイン）。ファイル全体を縦に縮め、
+/// 左右並びの差分の真ん中（左右の本文の間）に置く「見取り図の帯」（WinMerge のロケーションペイン）。ファイル全体を縦に縮め、
 /// 左右それぞれの列に変更の位置を色で描き、いま見えている範囲を枠で囲む。押す・引きずると、その場所を
 /// 画面の真ん中へ出す（<see cref="ScrollRequested"/>）。
 ///
@@ -31,7 +31,7 @@ public enum DiffOverviewCell
 /// </summary>
 public sealed class DiffOverviewStrip : FrameworkElement
 {
-    /// <summary>1列の幅と、列の間・両端の余白（px）。</summary>
+    /// <summary>1列の最小の幅と、列の間・両端の余白（px）。帯が広いときは2列で幅を分け合う。</summary>
     private const double LaneWidth = 8;
     private const double Gap = 2;
     private const double Edge = 4;
@@ -68,7 +68,8 @@ public sealed class DiffOverviewStrip : FrameworkElement
 
     public DiffOverviewStrip()
     {
-        Width = Edge * 2 + LaneWidth * 2 + Gap;
+        // 幅は置き場に合わせて広がる（中央の押し場所の下では、その幅いっぱい）。
+        MinWidth = Edge * 2 + LaneWidth * 2 + Gap;
         Cursor = Cursors.Hand;
         ToolTip = "ファイル全体の見取り図（左の列＝旧・右の列＝新）。押すか引きずると、その場所を表示";
         Focusable = false;
@@ -137,8 +138,9 @@ public sealed class DiffOverviewStrip : FrameworkElement
         var total = Math.Max(_totalRows, Math.Max(_left.Length, _right.Length));
         if (total <= 0 || height <= 0) return;
 
-        DrawLane(dc, _leftRuns, Edge, total, height);
-        DrawLane(dc, _rightRuns, Edge + LaneWidth + Gap, total, height);
+        var lane = Math.Max(LaneWidth, (width - Edge * 2 - Gap) / 2);
+        DrawLane(dc, _leftRuns, Edge, lane, total, height);
+        DrawLane(dc, _rightRuns, Edge + lane + Gap, lane, total, height);
 
         if (_currentStart >= 0)
         {
@@ -160,12 +162,12 @@ public sealed class DiffOverviewStrip : FrameworkElement
     }
 
     private static void DrawLane(
-        DrawingContext dc, List<(int Start, int Count, DiffOverviewCell Cell)> runs, double x, int total, double height)
+        DrawingContext dc, List<(int Start, int Count, DiffOverviewCell Cell)> runs, double x, double laneWidth, int total, double height)
     {
         foreach (var (start, count, cell) in runs)
         {
             var (top, h) = Span(start, count, total, height);
-            dc.DrawRectangle(BrushOf(cell), null, new Rect(x, top, LaneWidth, h));
+            dc.DrawRectangle(BrushOf(cell), null, new Rect(x, top, laneWidth, h));
         }
     }
 

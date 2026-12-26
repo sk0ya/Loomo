@@ -1227,42 +1227,42 @@
                     </Grid.RowDefinitions>
                     <!-- 片側にしか中身が無い（追加・削除されたファイル）ときは、無い側の列を 0 に畳む（§24.117・ApplySideColumns）。 -->
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition x:Name="SideLeftColumn" Width="*" MinWidth="120" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition x:Name="SideRightColumn" Width="*" MinWidth="120" />
                     </Grid.ColumnDefinitions>
 
-                    <!-- 見取り図の帯（WinMerge のロケーションペイン）：ファイル全体を縦に縮め、左の列＝旧・右の列＝新に
-                         変更の位置を描き、いま見えている範囲を枠で囲む。押す・引きずるとその場所を真ん中に出す。 -->
-                    <local:DiffOverviewStrip x:Name="OverviewStrip" Grid.Column="0"
-                                             Background="{DynamicResource BgAlt}" ViewportBrush="{DynamicResource Fg}"
-                                             AutomationProperties.Name="差分の見取り図" />
+                    <Border x:Name="LeftEditorHost" Grid.Column="0" />
 
-                    <Border x:Name="LeftEditorHost" Grid.Column="1" />
-
-                    <!-- 中央：左右サイズ変更スプリッタ（左端の帯）＋中央ゲター。
-                         中央ゲターは変更ブロックを帯で示し、クリックでその範囲を破棄する（Rider 風）。
-                         スプリッタは破棄帯と重ならないよう左端の専用ストリップに置く。 -->
-                    <GridSplitter x:Name="SideSplitter" Grid.Column="2" Width="6" HorizontalAlignment="Left"
+                    <!-- 中央：左右サイズ変更スプリッタ（左端の 6px）＋見取り図の帯＋その上に重ねた押し場所。
+                         スプリッタは押し場所と重ならないよう左端の専用ストリップに置く。 -->
+                    <GridSplitter x:Name="SideSplitter" Grid.Column="1" Width="6" HorizontalAlignment="Left"
                                   VerticalAlignment="Stretch" Background="Transparent"
                                   ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" />
-                    <!-- 中央の帯：左半分 ↶ 元に戻す・右半分 ステージの印。2つ並べて押し分けられる幅にしてある。
-                         押せるものが無い差分（コミット範囲・比較など）では帯ごと出さない——変更の位置は本文の色と見取り図で分かる。 -->
-                    <Grid x:Name="SideGutter" Grid.Column="2" Width="36" Margin="6,0,0,0" Background="{DynamicResource BgAlt}"
-                          Visibility="{Binding CanStageLines, Converter={StaticResource BoolToVis}}">
-                        <Border Width="1" HorizontalAlignment="Center" Background="{DynamicResource Border}" />
-                        <Canvas x:Name="CenterGutter" ClipToBounds="True" Background="Transparent" />
+                    <Grid x:Name="SideCenter" Grid.Column="1" Margin="6,0,0,0">
+                        <!-- 見取り図の帯（WinMerge のロケーションペイン）：ファイル全体を縦に縮め、左の列＝旧・右の列＝新に
+                             変更の位置を描き、いま見えている範囲を枠で囲む。押す・引きずるとその場所を真ん中に出す。
+                             左右の本文の間に置く（左端だと右の本文から遠い）。 -->
+                        <local:DiffOverviewStrip x:Name="OverviewStrip"
+                                                 Background="{DynamicResource BgAlt}" ViewportBrush="{DynamicResource Fg}"
+                                                 AutomationProperties.Name="差分の見取り図" />
+                        <!-- 押し場所：本文の変更ブロックと同じ高さに、左半分 ↶ 元に戻す・右半分 ステージの印を見取り図の上へ重ねる。
+                             帯の無い所は見取り図へ押しが抜ける（Canvas に背景を付けない）。押せるものが無い差分
+                             （コミット範囲・比較など）では出さない——見取り図だけになる。 -->
+                        <Grid x:Name="SideGutter" Width="36"
+                              Visibility="{Binding CanStageLines, Converter={StaticResource BoolToVis}}">
+                            <Canvas x:Name="CenterGutter" ClipToBounds="True" />
+                        </Grid>
                     </Grid>
 
-                    <Border x:Name="RightEditorHost" Grid.Column="3" />
+                    <Border x:Name="RightEditorHost" Grid.Column="2" />
 
                     <!-- ↑↓ で選んでいる変更ブロックの枠。左右の本文と中央の帯にまたがって被せる（押せない）。 -->
-                    <Canvas x:Name="CurrentChangeOverlay" Grid.Column="1" Grid.ColumnSpan="3" ClipToBounds="True"
+                    <Canvas x:Name="CurrentChangeOverlay" Grid.Column="0" Grid.ColumnSpan="3" ClipToBounds="True"
                             IsHitTestVisible="False" />
 
                     <!-- 行が無い差分（「差分はありません」など）の知らせ。エディタの上に被せる。 -->
-                    <Border x:Name="SideMessagePanel" Grid.ColumnSpan="4" Background="{DynamicResource BgAlt}"
+                    <Border x:Name="SideMessagePanel" Grid.ColumnSpan="3" Background="{DynamicResource BgAlt}"
                             Visibility="Collapsed">
                         <TextBlock x:Name="SideMessageText" Margin="14,10" TextWrapping="Wrap"
                                    Foreground="{DynamicResource FgDim}" />
@@ -1270,7 +1270,7 @@
 
                     <!-- 行の詳細（WinMerge の詳細ペイン）：キャレットの行を旧・新の2段に折り返して出す。左右のエディタは
                          折り返さないので、長い行の違いはここで読む。変わった範囲の空白は「·」「→」で見せる。 -->
-                    <Border x:Name="LineDetailPanel" Grid.Row="2" Grid.ColumnSpan="4"
+                    <Border x:Name="LineDetailPanel" Grid.Row="2" Grid.ColumnSpan="3"
                             Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0"
                             Visibility="{Binding ShowLineDetail, Converter={StaticResource BoolToVis}}"
                             AutomationProperties.Name="行の詳細">
@@ -1303,7 +1303,7 @@
 
                     <!-- ステータスバーまでがエディタ領域。行の詳細はその下（Row 2）に出す：本文とステータスバーの間に挟むと、
                          エディタの一部に見えてどこまでが本文か分かりにくかった。 -->
-                    <editor:VimStatusBar x:Name="SideStatusBar" Grid.Row="1" Grid.ColumnSpan="4" />
+                    <editor:VimStatusBar x:Name="SideStatusBar" Grid.Row="1" Grid.ColumnSpan="3" />
                 </Grid>
 
                 <!-- Markdown 差分のレンダリング表示（設計書 §24.10）。対象が .md/.markdown で

@@ -358,7 +358,7 @@ public partial class DiffSessionView : UserControl, IDisposable
 
     /// <summary>
     /// 片側にしか中身が無い（追加・削除されたファイル）なら、無い側の列を 0 に畳んで、ある側のエディタを全幅にする（§24.117）。
-    /// 中央の帯（元に戻す・ステージの印）と見取り図の帯は残す。左右の幅を変えるスプリッタは動かす相手が無いので隠す。
+    /// 中央の見取り図の帯と、その上の押し場所（元に戻す・ステージの印）は残す。左右の幅を変えるスプリッタは動かす相手が無いので隠す。
     /// </summary>
     private void ApplySideColumns(DiffShownSides shown)
     {
@@ -369,7 +369,7 @@ public partial class DiffSessionView : UserControl, IDisposable
             SetColumn(SideLeftColumn, widths.Left, 120);
             SetColumn(SideRightColumn, widths.Right, 120);
             SideSplitter.Visibility = Visibility.Visible;
-            SideGutter.Margin = new Thickness(6, 0, 0, 0);
+            SideCenter.Margin = new Thickness(6, 0, 0, 0);
             return;
         }
         _sideColumnWidths ??= (SideLeftColumn.Width, SideRightColumn.Width);
@@ -379,7 +379,7 @@ public partial class DiffSessionView : UserControl, IDisposable
         SetColumn(SideRightColumn, shown == DiffShownSides.LeftOnly ? hidden : star, shown == DiffShownSides.LeftOnly ? 0 : 120);
         SideSplitter.Visibility = Visibility.Collapsed;
         // スプリッタの分の余白（左の 6px）は、スプリッタが無ければ空いた隙間になるだけ。
-        SideGutter.Margin = new Thickness(0);
+        SideCenter.Margin = new Thickness(0);
 
         static void SetColumn(ColumnDefinition column, GridLength width, double minWidth)
         {
@@ -569,6 +569,13 @@ public partial class DiffSessionView : UserControl, IDisposable
 
         _unifiedSv = InnerScrollViewer(UnifiedBox);
         CenterGutter.SizeChanged += (_, _) => _sideBlockPresenter.Render();
+        // 押し場所は見取り図の上に重なっている。帯の上で回したホイールも見取り図と同じく本文をスクロールする。
+        CenterGutter.MouseWheel += (_, e) =>
+        {
+            CancelAutoJump();
+            _sideEditors.ScrollByWheel(e.Delta);
+            e.Handled = true;
+        };
         CurrentChangeOverlay.SizeChanged += (_, _) => _sideBlockPresenter.Render();
         SidePanel.PreviewKeyDown += OnSidePreviewKeyDown;
 
