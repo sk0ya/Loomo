@@ -81,6 +81,7 @@ internal sealed class EditorCommandsFeature
             case EditorCommandCatalog.ToggleStickyLines: Toggle("関数・クラスの見出し行を上に残す", _settings.StickyLines, v => _settings.StickyLines = v); break;
             case EditorCommandCatalog.ToggleBreadcrumb: Toggle("パンくず", _settings.ShowBreadcrumb, v => _settings.ShowBreadcrumb = v); break;
             case EditorCommandCatalog.ToggleYankHighlight: Toggle("ヤンクした範囲を光らせる", _settings.YankHighlight, v => _settings.YankHighlight = v); break;
+            case EditorCommandCatalog.ToggleRainbowBrackets: Toggle("括弧の色分け", _settings.RainbowBrackets, v => _settings.RainbowBrackets = v); break;
         }
     }
 

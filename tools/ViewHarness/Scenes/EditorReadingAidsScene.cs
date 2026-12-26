@@ -21,7 +21,7 @@ public sealed class EditorReadingAidsScene : IScene
     private readonly List<VimEditorControl> _editors = [];
 
     public string Name => "editor-reading-aids";
-    public string Description => "エディタの見出し行（スクロールしても上に残る）・パンくず・ヤンクの光り（文字 14／20px）";
+    public string Description => "エディタの見出し行（スクロールしても上に残る）・パンくず・ヤンクの光り・括弧の色分け・画面内ジャンプの札（文字 14／20px）";
     public Size Size => new(1000, 270 * Cases.Length);
 
     public FrameworkElement Build()
@@ -70,6 +70,12 @@ public sealed class EditorReadingAidsScene : IScene
                 editor.ExecuteCommand("normal 66Gzt");
                 editor.ExecuteCommand("normal 5j");
             }
+        });
+        yield return new SceneStep("jump-labels", () =>
+        {
+            // 画面内ジャンプの札（.vimrc の s＝:vsc ツール.InvokePeasyMotion と同じ）。括弧の色分けもこの画で見る。
+            foreach (var editor in _editors)
+                editor.ExecuteCommand("JumpWord");
         });
         yield return new SceneStep("yank-flash", () =>
         {

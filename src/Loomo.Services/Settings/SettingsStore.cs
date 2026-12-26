@@ -661,6 +661,7 @@ public sealed class SettingsStore
         public bool StickyLines { get; set; } = true;
         public bool ShowBreadcrumb { get; set; } = true;
         public bool YankHighlight { get; set; } = true;
+        public bool RainbowBrackets { get; set; } = true;
         public int TabWidth { get; set; } = 2;
         public bool UseSpacesForTab { get; set; } = true;
 
@@ -691,6 +692,7 @@ public sealed class SettingsStore
             StickyLines = e.StickyLines,
             ShowBreadcrumb = e.ShowBreadcrumb,
             YankHighlight = e.YankHighlight,
+            RainbowBrackets = e.RainbowBrackets,
             ShowCaretLineBlame = e.ShowCaretLineBlame,
             PersistUndoHistory = e.PersistUndoHistory,
             ImagePasteDirectory = e.ImagePasteDirectory,
@@ -720,6 +722,7 @@ public sealed class SettingsStore
             e.StickyLines = StickyLines;
             e.ShowBreadcrumb = ShowBreadcrumb;
             e.YankHighlight = YankHighlight;
+            e.RainbowBrackets = RainbowBrackets;
             if (ShowCaretLineBlame is { } showCaretLineBlameValue) e.ShowCaretLineBlame = showCaretLineBlameValue;
             if (PersistUndoHistory is { } persistUndoHistoryValue) e.PersistUndoHistory = persistUndoHistoryValue;
             if (ImagePasteDirectory is { } imagePasteDirectoryValue) e.ImagePasteDirectory = imagePasteDirectoryValue;

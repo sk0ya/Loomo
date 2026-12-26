@@ -358,6 +358,9 @@ public sealed class EditorSettings
     /// <summary>ヤンクした範囲を一瞬光らせる（Vim <c>yankhighlight</c>）。既定は有効。</summary>
     public bool YankHighlight { get; set; } = true;
 
+    /// <summary>括弧を入れ子の深さで色分けする（Vim <c>rainbowbrackets</c>）。既定は有効。</summary>
+    public bool RainbowBrackets { get; set; } = true;
+
     /// <summary>LSPが返すparameter name等のinlay hintをエディタ内へ表示する。既定 OFF。</summary>
     public bool ShowInlayHints { get; set; }
 

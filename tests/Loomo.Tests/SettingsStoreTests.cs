@@ -277,12 +277,14 @@ public class SettingsStoreTests
             saved.Editor.StickyLines = false;
             saved.Editor.ShowBreadcrumb = false;
             saved.Editor.YankHighlight = false;
+            saved.Editor.RainbowBrackets = false;
             new SettingsStore(path).Save(saved);
             var loaded = new LoomoSettings();
             new SettingsStore(path).Load(loaded);
             Assert.False(loaded.Editor.StickyLines);
             Assert.False(loaded.Editor.ShowBreadcrumb);
             Assert.False(loaded.Editor.YankHighlight);
+            Assert.False(loaded.Editor.RainbowBrackets);
 
             File.WriteAllText(path, "{ \"editor\": { \"inlineSuggest\": true } }");
             var legacy = new LoomoSettings();
@@ -290,6 +292,7 @@ public class SettingsStoreTests
             Assert.True(legacy.Editor.StickyLines);
             Assert.True(legacy.Editor.ShowBreadcrumb);
             Assert.True(legacy.Editor.YankHighlight);
+            Assert.True(legacy.Editor.RainbowBrackets);
         }
         finally
         {

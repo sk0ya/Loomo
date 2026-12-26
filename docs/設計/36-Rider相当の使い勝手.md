@@ -226,3 +226,31 @@ Rider＋IdeaVim と突き合わせて埋めた。Vim の中核（テキストオ
 Loomo `ShellAppearanceCoordinator`（オプションの受け渡し）・`EditorCommandCatalog`。
 テスト: Editor `StickyScopeBuilderTests`・`StickyLinesAndYankFlashTests`・`YankHighlightEventTests`・`ArgumentTextObjectTests`、
 Loomo `SettingsStoreTests.Sticky_lines_breadcrumb_and_yank_highlight_round_trip_and_default_to_on`。描画ハーネスのシーン `editor-reading-aids`。
+
+## §36.10 追補：括弧の色分けと画面内ジャンプ（2026-12-26）
+
+§36.9 の棚卸しの残り 2 つ。
+
+- **括弧の色分け**（Editor `BracketColorScanner`・`rainbowbrackets`、既定で入）：`( ) [ ] { }` を入れ子の深さで 3 色（VS Code の Bracket Pair
+  Colorization・Rider の Rainbow Brackets）。種類を問わず 1 本の積み重ねで数え、閉じ括弧は対応する開き括弧と同じ色。文字列とコメントの中は
+  数えない（括弧のガイド線と同じ判定）。対応の取れない閉じ括弧は塗らない。構文の色付けが無いファイル（素のテキスト）では塗らない。
+  - 色は Loomo のテーマごとに、そのテーマの黄・キーワード・関数の色（関数の色を持たないテーマはアクセント）。`EditorThemePresets.Build`。
+    最初、関数の色が無いテーマで null を色に読んで起動時に落ちた（開発版で気付いた）。
+  - 本文の絵は行ごとに作り置きしている。上の行に `(` を足すと、文字の変わらない下の行の色が変わるので、その行の「桁:深さ」を作り置きの鍵に
+    値で持たせる（参照で比べると打鍵ごとに見えている全行を描き直す）。全体の走査は本文の行配列が変わったときだけ（40 万文字を超えたら塗らない）。
+  - 設定の「エディタ」に「括弧を入れ子の深さで色分けする」、パレットに入切（`editor.view.rainbowBrackets`）。
+- **画面内ジャンプ**（Editor `JumpLabels`・`VimEditorControl.JumpLabels.cs`）：PeasyMotion（Visual Studio）・AceJump（Rider）・EasyMotion と同じ。
+  - **入口は .vimrc のまま**：ユーザーの `~/.vimrc` は VsVim と共用で、`s`／`f`／`<Space>f` が `:vsc ツール.InvokePeasyMotion`／`…TextSelect`／
+    `…LineJumpToWordBegining` になっている。Loomo は `:vsc` を知らなかったので、Loomo の中では `s` と `f` がエラーになるだけだった。
+    .vimrc を書き換えると Visual Studio 側が壊れるので、Editor がこの 3 つの名前（`Tools.` でも）を自分のコマンドとして受ける。
+    ほかの `:vsc`（ReSharper の抽出・定義へ移動など）は従来どおり知らないコマンド。Loomo 自身の名前は `:JumpWord`・`:JumpSelect`・`:JumpLine`。
+  - 札：見えている語の頭（英数字・かな漢字の並びの頭）。記号の並びまで数えると、`/// <summary>` のような行が札で埋まって読めなかった（実機で確認）
+    ので外し、記号だけの行は最初の文字。キャレットに近い先から `asdghklqwertyuiopzxcvbnmfj` の順、26 を超えたら全部 2 文字（1 文字目で絞る）。
+    同じ行で前の札と重なる先は落とす。見出し行の下に隠れた行・横にはみ出した桁には付けない。札はキャレットと同じ色で文字の上に重ねる。
+  - 打鍵：札の間は PreviewKeyDown で使い切る（Vim にも IME にも渡さない）。押し下げで文字の分からない打鍵（Unicode で注入された文字など）は
+    文字入力の側で選ぶ——実機の検証の道具がそれで、最初は札を取り消して `a` が Vim の追記に流れた。Esc・札に無い文字・スクロール・焦点が外れたら取り消す。
+  - 飛ぶときはジャンプの記録と `'` の印に残す（`VimEngine.JumpTo`、`''`・Ctrl+O で戻れる）。`f`（TextSelect）は元の位置から選んだ先まで Visual で選択。
+
+テスト: Editor `JumpLabelsTests`・`JumpLabelsControlTests`・`BracketColorScannerTests`・`RainbowBracketsRenderTests`、Loomo `SettingsStoreTests`（入切の保存）。
+確かめたこと：開発版で C# のファイルを開き、`s`→札→`a`（`a` で始まる札だけ残る）→`d` で飛ぶ、`f`→`aq` で選択、`s`→Esc で取り消し、括弧の色。
+描画ハーネス `editor-reading-aids` の手順 `jump-labels` で 3 テーマ × 2 つの文字サイズ。

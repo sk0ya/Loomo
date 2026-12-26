@@ -425,6 +425,8 @@ internal static class EditorThemePresets
             ColorColumnBrush = Solid(Mix(bg, fg, 0.16)),
             ListCharBrush = Solid(Mix(bg, fg, 0.32)),
             IndentGuideBrush = Solid(Mix(bg, fg, 0.20)),
+            // 括弧の色分けは、そのテーマの黄・キーワード・関数の色（VS Code の金・紫・青に当たる）。
+            BracketPairBrushes = [Solid(yellow), Solid(Parse(p.Keyword)), Solid(Parse(p.Function ?? p.Accent))],
             FullWidthSpaceBackground = Solid(yellow, 0x50),
             TrailingWhitespaceBackground = Solid(red, 0x50),
 
