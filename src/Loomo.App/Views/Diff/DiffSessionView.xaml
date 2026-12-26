@@ -583,8 +583,9 @@
                             AutomationProperties.Name="Git で開く"
                             Command="{Binding OpenPickedCommitInGitCommand}" />
                     <ToggleButton x:Name="CommitListToggle" DockPanel.Dock="Left" Style="{StaticResource PaneHeaderGhostToggle}"
-                                  Content="一覧" Tag="{StaticResource DiffIcon.Commits}" VerticalAlignment="Center"
-                                  ToolTip="コミットを件名・作者・日時の一覧で選ぶ（コミットが多いとき。Esc で閉じる）"
+                                  Tag="{StaticResource DiffIcon.Commits}" VerticalAlignment="Center"
+                                  ToolTip="一覧：コミットを件名・作者・日時の一覧で選ぶ（コミットが多いとき。Esc で閉じる）"
+                                  AutomationProperties.Name="コミットの一覧を開く"
                                   IsChecked="{Binding IsCommitListOpen}"
                                   IsHitTestVisible="{Binding IsOpen, ElementName=CommitListPopup, Converter={StaticResource InverseBool}}" />
                     <Popup x:Name="CommitListPopup" PlacementTarget="{Binding ElementName=CommitListToggle}" Placement="Bottom"
