@@ -31,7 +31,9 @@ public sealed record PalettePreviewContent(
 /// <summary>選択中のコマンドを説明するプレビュー内容を組み立てる。</summary>
 public static class PaletteCommandPreview
 {
-    public static PalettePreviewContent Create(PaletteCommand command)
+    /// <param name="keyNote">キーの割り当ての案内（§24.126）。null ならその操作にはキーを割り当てられない（案内も Ctrl+Enter も出さない）。
+    /// 空ならキーの勧めは無く、Ctrl+Enter の案内だけを出す。</param>
+    public static PalettePreviewContent Create(PaletteCommand command, string? keyNote = null)
     {
         if (command.Detail is { } detail)
             return new PalettePreviewContent(
@@ -39,10 +41,13 @@ public static class PaletteCommandPreview
         var shortcut = string.IsNullOrEmpty(command.Shortcut)
             ? "ショートカット: 未割当"
             : $"ショートカット: {command.Shortcut}";
+        var nl = Environment.NewLine;
+        var note = string.IsNullOrEmpty(keyNote) ? "" : $"{nl}{nl}{keyNote}";
+        var keys = keyNote is null ? "Enter で実行・Esc で閉じる" : "Enter で実行・Ctrl+Enter でキーを割り当てる・Esc で閉じる";
         return new PalettePreviewContent(
             command.Title,
             command.Category,
-            $"{shortcut}{Environment.NewLine}{Environment.NewLine}Enter で実行・Esc で閉じる",
+            $"{shortcut}{note}{nl}{nl}{keys}",
             Array.Empty<PalettePreviewLine>(),
             null);
     }

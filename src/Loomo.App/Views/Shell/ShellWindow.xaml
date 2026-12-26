@@ -1789,6 +1789,7 @@
                                         <Setter Property="Foreground" Value="{DynamicResource Fg}" />
                                         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                                         <EventSetter Event="PreviewMouseLeftButtonUp" Handler="OnPaletteItemClick" />
+                                        <EventSetter Event="PreviewMouseRightButtonUp" Handler="OnPaletteItemRightClick" />
                                         <Setter Property="Template">
                                             <Setter.Value>
                                                 <ControlTemplate TargetType="ListBoxItem">

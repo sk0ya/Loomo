@@ -142,6 +142,14 @@ public sealed partial class KeybindingsViewModel : ObservableObject
         Query = gestureText;
     }
 
+    /// <summary>1 つの操作の行だけを一覧に残す（パレットの「キーボードショートカットの設定で決める…」から・§24.126）。</summary>
+    public void RevealCommand(string title)
+    {
+        SelectedArea = Areas[0];
+        Scope = KeybindingScope.All;
+        Query = title;
+    }
+
     private void Reload()
     {
         Rows.Clear();

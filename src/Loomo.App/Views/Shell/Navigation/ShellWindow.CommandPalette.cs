@@ -18,7 +18,11 @@ public partial class ShellWindow {
         _keybindings, _workspace, BuildPaletteCommands, SelectionForPaletteSeed,
         ActiveEditorFilePath, () => TerminalRecentCommands.BuildRecentTerminalPaletteCommands(),
         OpenPaletteTargetAsync,
-        () => { if (_focusedRegion?.Pane is { } pane) FocusPane(pane); });
+        () => { if (_focusedRegion?.Pane is { } pane) FocusPane(pane); },
+        title => {
+            _vm.Keyboard.RevealCommand(title);
+            _vm.IsKeybindingsWindowOpen = true;
+        });
 
     private bool IsPaletteOpen => Palette.IsOpen;
     private string? ActiveEditorFilePath() => EditorTabNavigationPolicy.ActiveFilePath(_activeEditorTab);
@@ -55,6 +59,14 @@ public partial class ShellWindow {
     private void OnPaletteInputKeyDown(object sender, KeyEventArgs e) => e.Handled = Palette.OnInputKey(e.Key);
     private void OnPaletteBackgroundMouseDown(object sender, MouseButtonEventArgs e) => Palette.Close(refocusPane: true);
     private void OnPaletteBoxMouseDown(object sender, MouseButtonEventArgs e) => e.Handled = true;
+    /// <summary>行の右クリック：その操作にキーを割り当てる一覧へ（Ctrl+Enter と同じ・§24.126）。</summary>
+    private void OnPaletteItemRightClick(object sender, MouseButtonEventArgs e) {
+        if (sender is ListBoxItem { DataContext: PaletteCommand command } item) {
+            e.Handled = true;
+            item.IsSelected = true;
+            Palette.OfferKeyAssignment(command);
+        }
+    }
     private void OnPaletteItemClick(object sender, MouseButtonEventArgs e) {
         if (sender is ListBoxItem { DataContext: PaletteCommand command }) {
             e.Handled = true;

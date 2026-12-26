@@ -258,7 +258,12 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
             DispatchRefresh();
         };
         CompareBase.Changed += _onCompareBaseChanged;
-        Conflict = new DiffConflictViewModel(files, git, ClearDiffForConflict, SetStatus);
+        Conflict = new DiffConflictViewModel(files, git, ClearDiffForConflict, SetStatus, (filePath, hash) =>
+        {
+            // Git ペインは選んでいるリポジトリでコミットを探すので、そのファイルのリポジトリへ合わせてから渡す。
+            _git.SetActiveRootForPath(filePath);
+            CommitOpenInGitRequested?.Invoke(this, hash);
+        });
         // コンフリクト解消表示に入る／出ると、レンダリング表示を出せるかどうかが変わる（§24.10）。
         Conflict.PropertyChanged += (_, e) =>
         {

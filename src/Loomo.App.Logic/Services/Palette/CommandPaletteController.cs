@@ -14,6 +14,7 @@ namespace sk0ya.Loomo.App.Services;
 /// <param name="buildRoomCommands">部屋の操作の一覧（開くたびに呼ぶ）。</param>
 /// <param name="selectionSeed">いま焦点のあるペインで選んでいる文字列（最初の検索語にする・§24.2.3）。</param>
 /// <param name="refocus">閉じたあと、元のペインへ焦点を戻す。</param>
+/// <param name="openKeyboardSettings">キーボードショートカットの設定を、その語で絞って開く（§24.126）。</param>
 internal sealed class CommandPaletteController(
     FrameworkElement overlay,
     TextBox input,
@@ -29,7 +30,8 @@ internal sealed class CommandPaletteController(
     Func<string?> activeEditorPath,
     Func<List<PaletteCommand>> recentTerminalCommands,
     Func<PaletteTarget, Task> openTarget,
-    Action refocus)
+    Action refocus,
+    Action<string> openKeyboardSettings)
 {
     private IReadOnlyList<PaletteCommand> _commands = Array.Empty<PaletteCommand>();
     private PaletteCommandHistory? _history;
@@ -225,7 +227,7 @@ internal sealed class CommandPaletteController(
         {
             // 押す前に分かるのは「何の仲間か・キーがあるか」なので、それだけを出す（読み込みは要らないので同期）。
             search.CancelPreview();
-            view.ShowPreviewDetail(PaletteCommandPreview.Create(command));
+            view.ShowPreviewDetail(PaletteCommandPreview.Create(command, KeyNote(command)));
         }
     }
 
@@ -278,9 +280,55 @@ internal sealed class CommandPaletteController(
     /// <summary>選んでいる行を動かす（<paramref name="delta"/> 行）。</summary>
     public void MoveSelection(int delta) => view.MoveSelection(delta);
 
+    /// <summary>キーの割り当ての案内（部屋の操作の一覧の行だけ。選ばせる一覧・場所の行には出さない）。</summary>
+    private string? KeyNote(PaletteCommand command)
+    {
+        if (!_showsRoomCommands || command.Target is not null)
+            return null;
+        var canBind = keybindings.CanBind(command.Id);
+        if (!canBind)
+            return null;
+        var key = PaletteCommandHistory.KeyOf(command);
+        var runs = History.Entries.FirstOrDefault(e => e.Key == key)?.Count ?? 0;
+        var free = string.IsNullOrEmpty(command.Shortcut) && runs >= PaletteKeyAssignment.SuggestAfterRuns
+            ? keybindings.FreeKeys() : Array.Empty<KeySequence>();
+        return PaletteKeyAssignment.Note(command, canBind, runs, free);
+    }
+
+    /// <summary>
+    /// 選んでいる行（<paramref name="command"/>）にキーを割り当てる一覧へ切り替える（Ctrl+Enter・右クリック・§24.126）。
+    /// 割り当てられない行なら、そう言って一覧はそのまま。
+    /// </summary>
+    public void OfferKeyAssignment(PaletteCommand? command)
+    {
+        if (command is null)
+            return;
+        if (!_showsRoomCommands || command.Target is not null || !keybindings.CanBind(command.Id))
+        {
+            status.Text = "この行にはキーを割り当てられません";
+            return;
+        }
+        var id = command.Id!;
+        var choices = PaletteKeyAssignment.Choices(command, keybindings.FreeKeys(),
+            assign: key =>
+            {
+                keybindings.Rebind(id, key);
+                ToastService.Info(key is null
+                    ? $"「{command.Title}」のキーを外しました"
+                    : $"「{command.Title}」に {key.Format()} を割り当てました（キーボードショートカットの設定で変えられます）");
+            },
+            openSettings: () => openKeyboardSettings(command.Title));
+        ShowChoice(choices, onDismissed: () => { });
+    }
+
     /// <summary>入力欄のキー。扱ったら true。</summary>
     public bool OnInputKey(Key key)
     {
+        if (key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            OfferKeyAssignment(list.SelectedItem as PaletteCommand);
+            return true;
+        }
         switch (key)
         {
             case Key.Escape:

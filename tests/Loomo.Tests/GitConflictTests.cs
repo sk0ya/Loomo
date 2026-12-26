@@ -95,6 +95,36 @@ public sealed class GitConflictTests : IAsyncLifetime
 
     /// <summary>base → feature（theirs-change） と base → 現在ブランチ（ours-change）に分岐させる
     /// （file.txt の同じ行をそれぞれ書き換えるので、merge すると内容衝突になる）。</summary>
+    [Fact]
+    public async Task マージの衝突でoursとtheirsの行を書いたコミットを引ける()
+    {
+        await CreateConflictingBranchesAsync();
+        await _git.MergeAsync("feature");
+        var oursHash = (await MustRunAsync("rev-parse", "HEAD")).Output.Trim();
+        var theirsHash = (await MustRunAsync("rev-parse", "feature")).Output.Trim();
+
+        var ours = await _git.GetConflictSideOriginAsync("file.txt", GitConflictSide.Ours, new[] { "ours-change" }, nearLine: 2);
+        var theirs = await _git.GetConflictSideOriginAsync("file.txt", GitConflictSide.Theirs, new[] { "theirs-change" }, nearLine: 2);
+
+        Assert.Null(ours.Error);
+        Assert.Equal("HEAD", ours.Origin!.Revision);
+        Assert.Equal(oursHash, ours.Origin.Authors.Single().Hash);
+        Assert.Equal("ours", ours.Origin.Authors.Single().Subject);
+        Assert.Equal("MERGE_HEAD", theirs.Origin!.Revision);
+        Assert.Equal(theirsHash, theirs.Origin.Authors.Single().Hash);
+    }
+
+    [Fact]
+    public async Task 衝突していないときtheirsの元は分からないと言う()
+    {
+        await CreateConflictingBranchesAsync();
+
+        var theirs = await _git.GetConflictSideOriginAsync("file.txt", GitConflictSide.Theirs, new[] { "theirs-change" }, nearLine: 2);
+
+        Assert.Null(theirs.Origin);
+        Assert.NotNull(theirs.Error);
+    }
+
     private async Task CreateConflictingBranchesAsync()
     {
         await File.WriteAllTextAsync(Path.Combine(_root, "file.txt"), "line1\nline2\nline3\n");

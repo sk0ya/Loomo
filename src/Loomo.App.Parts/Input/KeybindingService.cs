@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Windows.Input;
 namespace sk0ya.Loomo.App.Input;
 
 /// <summary>1 コマンドの現在状態（設定画面・パレット表示用）。</summary>
@@ -52,6 +53,26 @@ public sealed class KeybindingService
     }
 
     public bool IsCustom(string id) => _settings.Keybindings.Overrides.ContainsKey(id);
+
+    /// <summary>キーを割り当てられる操作か（キーボード設定に載る操作。パレットにだけある行は載らない）。</summary>
+    public bool CanBind(string? id) => id is { Length: > 0 } && CommandCatalog.Find(id, _settings) is not null;
+
+    /// <summary>勧めるキーの候補（この順に空いているものから）。Ctrl+Alt と数字は既定でほとんど使っておらず、押し間違えても害の少ない組み。</summary>
+    public static readonly IReadOnlyList<KeyChord> SuggestionPool =
+        Enumerable.Range(1, 9).Append(0).Select(n => new KeyChord(ModifierKeys.Control | ModifierKeys.Alt, Key.D0 + n))
+            .Concat(Enumerable.Range(1, 9).Append(0).Select(n => new KeyChord(
+                ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Shift, Key.D0 + n)))
+            .ToList();
+
+    /// <summary>
+    /// いまどの操作にも割り当たっていないキーを <paramref name="count"/> 個まで（Wox v2.5.4 の「空いているキーを 3 つまで勧める」・§24.126）。
+    /// 2 打鍵のキーの 1 打目になっているもの（Ctrl+K など）も外す——割り当てると 2 打目を待つようになって、どちらも押せなくなる。
+    /// </summary>
+    public IReadOnlyList<KeySequence> FreeKeys(int count = 3)
+    {
+        var used = _effective.Values.Select(seq => seq.First).ToHashSet();
+        return SuggestionPool.Where(chord => !used.Contains(chord)).Take(count).Select(chord => new KeySequence(chord)).ToList();
+    }
 
     /// <summary>設定画面用に全コマンドの現在状態を列挙する（カタログ順）。</summary>
     public IEnumerable<KeybindingRow> Rows()

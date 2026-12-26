@@ -40,6 +40,7 @@ public sealed class GitService
     private readonly GitCommitService _commits;
     private readonly GitStashService _stashes;
     private readonly GitDiffService _diff;
+    private readonly GitConflictSideOriginService _conflictOrigins;
     private readonly GitRebaseService _rebase;
     private readonly GitCompareService _compare;
     private readonly GitWorktreeService _worktrees;
@@ -120,6 +121,7 @@ public sealed class GitService
         _upstreamForecasts = new GitConflictForecastService(_runner);
         _branchForecasts = new GitConflictForecastService(_runner);
         _diff = new GitDiffService(_rootState, _runner, _mutations);
+        _conflictOrigins = new GitConflictSideOriginService(_runner);
         _rebase = new GitRebaseService(_runner, _mutations);
         _worktrees = new GitWorktreeService(_rootState, _runner, _mutations);
         _compare = new GitCompareService(_runner, _worktrees);
@@ -717,6 +719,12 @@ public sealed class GitService
 
     public Task<(string? Base, string? Ours, string? Theirs)> GetConflictSidesAsync(string path) =>
         _diff.GetConflictSidesAsync(path);
+
+    /// <summary>競合の片側（Ours／Theirs）の行を書いたコミット（§24.125）。<paramref name="nearLine"/> は同じ行が何か所にもあるときの目安（作業ツリーでの行）。
+    /// 引けなければ理由を返す。</summary>
+    public Task<(GitConflictSideOrigin? Origin, string? Error)> GetConflictSideOriginAsync(
+        string relativePath, GitConflictSide side, IReadOnlyList<string> sideLines, int nearLine) =>
+        _conflictOrigins.GetAsync(relativePath, side, sideLines, nearLine);
 
     public Task<GitCommandResult> InitAsync() => _commits.InitializeAsync();
 

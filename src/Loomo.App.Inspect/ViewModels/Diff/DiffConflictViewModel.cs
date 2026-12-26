@@ -18,12 +18,15 @@ public sealed partial class DiffConflictViewModel : ObservableObject
     private readonly GitService _git;
     private readonly Action _clearDiff;
     private readonly Action<string, bool> _reportStatus;
+    private readonly Action<string, string> _openCommitInGit;
     private readonly DiffConflictDisplayMapper _displayMapper = new();
     private DiffFileItem? _selectedFile;
 
+    /// <param name="openCommitInGit">コミットを Git ペインの履歴で選ぶ（ファイルの絶対パス・ハッシュ）。</param>
     public DiffConflictViewModel(DiffFileGateway files, GitService git, Action clearDiff,
-        Action<string, bool> reportStatus)
+        Action<string, bool> reportStatus, Action<string, string>? openCommitInGit = null)
     {
+        _openCommitInGit = openCommitInGit ?? ((_, _) => { });
         _files = files;
         _git = git;
         _clearDiff = clearDiff;
@@ -52,6 +55,9 @@ public sealed partial class DiffConflictViewModel : ObservableObject
 
     [ObservableProperty] private string? _wholeFileOurs;
     [ObservableProperty] private string? _wholeFileTheirs;
+
+    /// <summary>マーカーの無い衝突で、選ぶ前に見せるもの（どちらが消したか・元からの差分。§24.124）。</summary>
+    [ObservableProperty] private WholeFileConflictPreview _wholeFilePreview = WholeFileConflictPreview.Empty;
 
     private ParsedConflictFile? _conflictParsed;
 
@@ -133,6 +139,47 @@ public sealed partial class DiffConflictViewModel : ObservableObject
     [RelayCommand]
     private Task ApplyCurrentResultAsync() => ApplyResultTextAsync(CurrentConflictRegion());
 
+    /// <summary>現在地の Ours の行を書いたコミットを Git ペインで開く（§24.125）。</summary>
+    [RelayCommand]
+    private Task OpenCurrentOursOriginAsync() => OpenSideOriginAsync(CurrentConflictRegion(), GitConflictSide.Ours);
+
+    /// <summary>現在地の Theirs の行を書いたコミットを Git ペインで開く（§24.125）。</summary>
+    [RelayCommand]
+    private Task OpenCurrentTheirsOriginAsync() => OpenSideOriginAsync(CurrentConflictRegion(), GitConflictSide.Theirs);
+
+    private async Task OpenSideOriginAsync(ConflictRegionVm? region, GitConflictSide side)
+    {
+        if (region is null || _selectedFile is not { Entry: not null } item)
+        {
+            SetStatus("先にコンフリクトを 1 つ選んでください（▲ 前へ／▼ 次へ）", isError: true);
+            return;
+        }
+        var lines = side == GitConflictSide.Ours ? region.OursDisplayLines : region.TheirsDisplayLines;
+        var label = side == GitConflictSide.Ours ? "Ours" : "Theirs";
+        var nearLine = lines.Count > 0 ? lines[0].LineNumber : 1;
+        (GitConflictSideOrigin? Origin, string? Error) found;
+        try
+        {
+            found = await _git.ForItem(item).GetConflictSideOriginAsync(
+                item.Entry.Path, side, lines.Select(l => l.Text).ToList(), nearLine);
+        }
+        catch (Exception ex)
+        {
+            found = (null, ex.Message);
+        }
+        if (found.Origin is not { Authors.Count: > 0 } origin)
+        {
+            SetStatus($"{label} の行を書いたコミットを引けませんでした：{found.Error}", isError: true);
+            return;
+        }
+        var top = origin.Authors[0];
+        _openCommitInGit(item.FullPath, top.Hash);
+        var share = top.Lines == origin.TotalLines ? $"{label} の {origin.TotalLines} 行" : $"{label} の {origin.TotalLines} 行のうち {top.Lines} 行";
+        var others = origin.Authors.Count > 1 ? $"（ほかに {origin.Authors.Count - 1} コミット）" : "";
+        var subject = top.Subject.Length > 0 ? $"「{top.Subject}」" : "";
+        SetStatus($"{share}を書いたコミット {top.Hash[..7]}{subject}を Git ペインで開きました{others}", isError: false);
+    }
+
     public async Task LoadAsync(DiffFileItem? item, Func<DiffFileItem?, Task> loadDiff)
     {
         _selectedFile = item;
@@ -152,6 +199,7 @@ public sealed partial class DiffConflictViewModel : ObservableObject
     private void ResetConflictState()
     {
         IsWholeFileConflict = false;
+        WholeFilePreview = WholeFileConflictPreview.Empty;
         CanMarkResolved = false;
         ConflictProgressText = "";
         ConflictPositionText = "";
@@ -211,9 +259,14 @@ public sealed partial class DiffConflictViewModel : ObservableObject
         ConflictBlocks.Clear();
         IsWholeFileConflict = true;
         CanMarkResolved = false;
-        var (_, ours, theirs) = await _git.ForItem(item).GetConflictSidesAsync(item.Entry!.Path);
+        WholeFilePreview = WholeFileConflictPreview.Empty;
+        var (@base, ours, theirs) = await _git.ForItem(item).GetConflictSidesAsync(item.Entry!.Path);
         WholeFileOurs = ours;
         WholeFileTheirs = theirs;
+        // 差分の組み立ては行数に比例して重いので UI スレッドから外す。待つ間に別のファイルへ移っていたら捨てる。
+        var preview = await Task.Run(() => WholeFileConflictPreview.Build(@base, ours, theirs));
+        if (ReferenceEquals(_selectedFile, item) && IsWholeFileConflict)
+            WholeFilePreview = preview;
     }
 
     private void RebuildConflictDisplay(ParsedConflictFile parsed)
