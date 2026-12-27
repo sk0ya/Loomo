@@ -127,6 +127,7 @@ Invoke-LoomoClick -Window $w -X 58 -Y 73; Save-LoomoShot -Window $w -Path <scrat
 Save-LoomoCrop -Source <scratchpad>/s01.png -Path <scratchpad>/s01c.png -Crop 190,560,510,130   # 既にある PNG の切り出し（PIL は無い）
 ```
 - §1 の台本の手順を 1 手ずつ実際に操作し、各手のあとに撮って Read で見る。終わり方（保存・取り消し・Esc）と、うまくいかないときの道も通す。
+- キーの割り当ては人が変えている（開発版は人の設定の写し）。効かないときは `settings.json` の `keybindings.overrides` を先に見る。
 - **キーボードだけでも 1 回通す**（Tab の順番・フォーカスが見えるか・Enter/Space/Esc）。
 - 各手で認知的ウォークスルーの 4 つを問う：
   1. 人はこの手でやりたいことを、そもそもやろうとするか
