@@ -25,7 +25,7 @@ public sealed class PtyHostSessionTests : IDisposable
     public PtyHostSessionTests()
     {
         Directory.CreateDirectory(_root);
-        var server = new PtyHostServer(_pipeName, idleExit: null);
+        var server = new PtyHostServer(_pipeName, idleExit: null, otherLoomoAlive: () => false);
         new Thread(server.Run) { IsBackground = true, Name = "PtyHostServerUnderTest" }.Start();
         _hostMutex = new Mutex(initiallyOwned: false, sk0ya.Loomo.Core.Pty.PtyProtocol.HostMutexName(_pipeName));
         _client = new PtyHostClient(_pipeName, Path.Combine(_root, "bundled"), Path.Combine(_root, "installed"));
@@ -74,6 +74,17 @@ public sealed class PtyHostSessionTests : IDisposable
         }
     }
 
+    /// <summary>接続を切った後に繋ぎ直す。ホストが切断に気づくまでは「使用中」と断られるので、席が空くのを待つ。</summary>
+    private RemotePtySession ReopenAfterDrop(Guid id, Guid workspace)
+    {
+        var watch = Stopwatch.StartNew();
+        while (true)
+        {
+            try { return _client.OpenSession(id, workspace, Request()); }
+            catch (PtySessionInUseException) when (watch.Elapsed < Wait) { Thread.Sleep(20); }
+        }
+    }
+
     private static int Count(string text, string value)
     {
         int count = 0;
@@ -101,7 +112,7 @@ public sealed class PtyHostSessionTests : IDisposable
         // Loomo が落ちた：殺さずに接続だけ切る。
         first.Abandon();
 
-        var second = _client.OpenSession(id, workspace, Request());
+        var second = ReopenAfterDrop(id, workspace);
         Assert.False(second.Created);
         var secondOutput = new Collector(second);
         second.Start();
@@ -141,14 +152,7 @@ public sealed class PtyHostSessionTests : IDisposable
 
         // 先の Loomo が落ちれば席は空き、次は繋がる。
         first.Abandon();
-        var watch = Stopwatch.StartNew();
-        RemotePtySession? second = null;
-        while (second is null)
-        {
-            try { second = _client.OpenSession(id, workspace, Request()); }
-            catch (PtySessionInUseException) when (watch.Elapsed < Wait) { Thread.Sleep(20); }
-        }
-
+        var second = ReopenAfterDrop(id, workspace);
         Assert.False(second.Created);
         second.Dispose();
     }

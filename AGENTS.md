@@ -22,10 +22,13 @@ not bundled; C# keeps only its highlighters and the external Roslyn Language Ser
 ```powershell
 dotnet build sk0ya.Loomo.sln
 dotnet run --project src/Loomo.App/Loomo.App.csproj
-dotnet test
 dotnet test --filter "FullyQualifiedName~DiffUtil"
-dotnet test tests/Loomo.Tests --no-build --filter "Category!=Slow"           # everyday run; full run before commit
+pwsh tools/dev/Test-Loomo.ps1           # everyday run (skips Category=Slow; -NoBuild to reuse the build)
+pwsh tools/dev/Test-Loomo.ps1 -All      # full run, before commit
 ```
+
+- `Test-Loomo.ps1` prints every failed test with its reason and appends it to a record shared across sessions. Even if a
+  rerun passes, a test recorded twice or more gets fixed on the spot, not waved through as unrelated.
 
 - Test collections run in parallel. Tests that must not overlap declare their own
   `[CollectionDefinition(..., DisableParallelization = true)]`. Never turn parallelism off globally: it doubled

@@ -17,8 +17,11 @@ namespace sk0ya.Loomo.Pty.Host;
 /// <param name="abandonedExit">セッションが残っているのに Loomo が1つも動いていない状態がこれだけ続いたら、最後の Loomo の
 /// 正常終了と同じ片付け（画面を残して全部殺し、<paramref name="lastClientLeft"/>）をする。null なら見張らない（テストの既定）。</param>
 /// <param name="loomoAlive">Loomo が動いているか。null なら、話したことのある Loomo か、同じ名前の本体のプロセスが生きているかで見る。</param>
+/// <param name="otherLoomoAlive">終わろうとしている Loomo のほかに、まだホストと話していない Loomo が動いているか。null なら同じ実行ファイル名の
+/// プロセスで見る。テストは差し替える：同じ名前（testhost）の別のテスト実行が並んでいると「最後」と見なされず、時間切れになる。</param>
 internal sealed class PtyHostServer(string pipeName, TimeSpan? idleExit, Action? lastClientLeft = null, string? archiveDirectory = null,
-    string? restoreDirectory = null, TimeSpan? abandonedExit = null, Func<bool>? loomoAlive = null)
+    string? restoreDirectory = null, TimeSpan? abandonedExit = null, Func<bool>? loomoAlive = null,
+    Func<bool>? otherLoomoAlive = null)
 {
     /// <summary>本体の実行ファイル名（拡張子なし）。開発版も普段使いの版も同じ名前。</summary>
     private const string LoomoProcessName = "sk0ya.Loomo.App";
@@ -274,7 +277,7 @@ internal sealed class PtyHostServer(string pipeName, TimeSpan? idleExit, Action?
             if (_clients.Count > 0)
                 return false;
         }
-        return !OtherProcessAlive(processName, processId);
+        return !(otherLoomoAlive?.Invoke() ?? OtherProcessAlive(processName, processId));
     }
 
     private static string? ProcessNameOf(int processId)

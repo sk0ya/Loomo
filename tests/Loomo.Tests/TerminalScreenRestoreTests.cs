@@ -106,7 +106,7 @@ public sealed class TerminalScreenRestoreTests : IDisposable
     public async Task The_last_Loomo_leaving_keeps_the_screen_and_the_next_shell_of_the_same_tab_shows_it()
     {
         var pipe = "loomo-restore-test-" + Guid.NewGuid().ToString("N");
-        var server = new PtyHostServer(pipe, idleExit: null, restoreDirectory: Dir);
+        var server = new PtyHostServer(pipe, idleExit: null, restoreDirectory: Dir, otherLoomoAlive: () => false);
         new Thread(server.Run) { IsBackground = true, Name = "PtyHostServerUnderTest" }.Start();
         using var mutex = new Mutex(initiallyOwned: false, PtyProtocol.HostMutexName(pipe));
         var client = new PtyHostClient(pipe, Path.Combine(_root, "bundled"), Path.Combine(_root, "installed"));
