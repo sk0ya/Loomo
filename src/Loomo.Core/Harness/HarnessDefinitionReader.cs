@@ -29,7 +29,6 @@ public static class HarnessDefinitionReader
     {
         var components = new List<HarnessComponent>();
         var enforcements = new List<HarnessEnforcement>();
-        var tasks = new List<HarnessTask>();
         var harnessFolders = new List<string>();
         string? harnessId = null, version = null;
 
@@ -38,9 +37,10 @@ public static class HarnessDefinitionReader
             if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder))
                 continue;
             ReadClaudeCode(folder, components, enforcements);
-            // チケット駆動のワークスペース（§37.11）：.harness/ が無くても形で検出して読む。archive/ はここでは読まない。
-            tasks.AddRange(HarnessLocalTickets.ReadActive(folder));
-            foreach (var file in HarnessLocalTickets.WorkflowSpecFiles(folder))
+            // チケット駆動のワークスペースの工程の定義（.harness/ が無くても、この形なら並べる）。
+            foreach (var file in Files(Path.Combine(folder, "doc", "tickets-format", "contents"))
+                         .Where(f => Path.GetFileName(f).StartsWith("ワークフロー仕様", StringComparison.Ordinal)
+                                     && f.EndsWith(".md", StringComparison.OrdinalIgnoreCase)))
                 components.Add(new HarnessComponent(Key(HarnessComponentKind.Workflow, file),
                     HarnessComponentKind.Workflow, Path.GetFileNameWithoutExtension(file), file));
 
@@ -56,14 +56,12 @@ public static class HarnessDefinitionReader
                 foreach (var file in Files(Path.Combine(harness, sub)))
                     components.Add(new HarnessComponent(Key(kind, file), kind, Path.GetFileNameWithoutExtension(file), file));
             }
-            foreach (var file in Files(Path.Combine(harness, "tasks")))
-                tasks.Add(ReadTask(file));
         }
 
         if (!string.IsNullOrEmpty(userClaudeDir) && Directory.Exists(userClaudeDir))
             ReadClaudeFolder(userClaudeDir, components, enforcements, userScope: true);
 
-        return new HarnessDefinition(harnessFolders, harnessId, version, components, tasks) { Enforcements = enforcements };
+        return new HarnessDefinition(harnessFolders, harnessId, version, components) { Enforcements = enforcements };
     }
 
     /// <summary>Claude Code が読む構成要素（設定されているもの）。ワークスペースのフォルダー側。</summary>
@@ -219,54 +217,6 @@ public static class HarnessDefinitionReader
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         return (id, version);
-    }
-
-    /// <summary>タスクファイル1つ（ID・題・<c>ticket:</c>）。</summary>
-    public static HarnessTask ReadTask(string path)
-        => new(Path.GetFileNameWithoutExtension(path), ReadTitle(path), path, ReadTicket(path));
-
-    /// <summary>
-    /// タスクが対応するチケット：先頭近くの <c>ticket:</c> の行（<c>AB#1234</c>・URL・番号だけ）。
-    /// 指示にそのチケットが書かれた Run は、このタスクに結び付く（§37.3.2）。無ければ null。
-    /// </summary>
-    public static HarnessTicketRef? ReadTicket(string path)
-    {
-        try
-        {
-            var inComment = false;
-            foreach (var raw in File.ReadLines(path).Take(40))
-            {
-                var line = raw.Trim().TrimStart('-', '*').Trim();
-                // コメントの中の説明（雛形の「ticket: に AB#1234 を書くと…」）を宣言と読まない。
-                if (inComment || line.StartsWith("<!--", StringComparison.Ordinal))
-                {
-                    inComment = !raw.Contains("-->", StringComparison.Ordinal);
-                    continue;
-                }
-                if (line.StartsWith("ticket:", StringComparison.OrdinalIgnoreCase))
-                    return HarnessTickets.ParseDeclared(line[7..]);
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-        return null;
-    }
-
-    /// <summary>タスクの題：最初の Markdown 見出し、または <c>title:</c> の行。無ければファイル名。</summary>
-    public static string ReadTitle(string path)
-    {
-        try
-        {
-            foreach (var raw in File.ReadLines(path).Take(40))
-            {
-                var line = raw.Trim();
-                if (line.StartsWith('#'))
-                    return line.TrimStart('#').Trim();
-                if (line.StartsWith("title:", StringComparison.Ordinal))
-                    return Unquote(line[6..]) ?? Path.GetFileNameWithoutExtension(path);
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-        return Path.GetFileNameWithoutExtension(path);
     }
 
     private static string? Unquote(string value)

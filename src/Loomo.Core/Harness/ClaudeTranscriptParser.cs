@@ -64,7 +64,6 @@ public static class ClaudeTranscriptParser
             // 読み手は追記を続けるので、渡すのはその時点の写し（後から伸びない）。
             Prompts = state.Prompts.ToList(),
             PromptMarks = state.PromptMarks.ToList(),
-            Commands = state.Commands.ToList(),
             SkillsUsed = state.Skills.ToList(),
             AgentsUsed = state.Agents.ToList(),
             SubagentCount = subagentCount,
@@ -301,25 +300,11 @@ public static class ClaudeTranscriptParser
             AddPrompt(state, text.ToString(), new RunPromptMark(lineNumber, at));
     }
 
-    private static readonly Regex CommandName =
-        new(@"<command-name>(.*?)</command-name>", RegexOptions.Singleline);
-
-    private static readonly Regex CommandArgs =
-        new(@"<command-args>(.*?)</command-args>", RegexOptions.Singleline);
-
     private static void AddPrompt(ParseState state, string? text, RunPromptMark mark)
     {
         if (string.IsNullOrWhiteSpace(text))
             return;
         var trimmed = text.TrimStart();
-        // スラッシュコマンドは指示（題）にはしないが、打たれた名前と引数は持っておく
-        // （/ticket-run VCI-001 の引数で Run をチケットに結ぶ、§37.11）。
-        if (trimmed.StartsWith("<command-", StringComparison.Ordinal)
-            && CommandName.Match(trimmed) is { Success: true } name)
-        {
-            var args = CommandArgs.Match(trimmed) is { Success: true } a ? a.Groups[1].Value.Trim() : "";
-            state.Commands.Add(new HarnessCommandInvocation(name.Groups[1].Value.Trim(), args));
-        }
         // スラッシュコマンドの記録・ローカルコマンドの出力・中断の印・バックグラウンドの作業の終了通知（Claude Code が
         // user の行として差し込む <task-notification>）は人間の指示ではない。
         if (trimmed.StartsWith("<local-command", StringComparison.Ordinal)
@@ -478,7 +463,6 @@ public static class ClaudeTranscriptParser
         public readonly SortedSet<string> Models = new(StringComparer.Ordinal);
         public readonly List<string> Prompts = new();
         public readonly List<RunPromptMark> PromptMarks = new();
-        public readonly List<HarnessCommandInvocation> Commands = new();
         public readonly List<string> Skills = new();
         public readonly List<string> Agents = new();
         public readonly List<HarnessHookOutcome> HookOutcomes = new();

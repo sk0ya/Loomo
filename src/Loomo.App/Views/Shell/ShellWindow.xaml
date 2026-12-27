@@ -1347,8 +1347,8 @@
                     <ContentControl x:Name="FilesPaneHost" DataContext="{Binding Files}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Focusable="False" />
                 </DockPanel>
 
-                <!-- ハーネス : AI 開発ハーネスの改善台（§37）。Claude Code の記録から改善候補を規則で出し、根拠を辿り、
-                     版（ハーネスのパスを変えたコミット）ごとに比べる。期間と更新はペイン共通の操作としてここに置く。 -->
+                <!-- ハーネス（§37）: Claude Code の会話の記録を Claude Code に調べさせ、要改善箇所を直すか見送るか選ぶ。
+                     期間と更新はペイン共通の操作としてここに置く。 -->
                 <DockPanel x:Name="HarnessPane" Visibility="Collapsed" Background="{DynamicResource Panel}">
                     <DockPanel Style="{StaticResource PaneHeaderBar}" LastChildFill="False"
                                Tag="Harness" Cursor="SizeAll"
@@ -1358,14 +1358,14 @@
                                 Content="—" FontSize="{DynamicResource Fs13}" ToolTip="このペインを隠す"
                                 Tag="Harness" Click="OnHidePane" />
                         <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
-                                Command="{Binding Harness.RefreshCommand}" ToolTip="記録を読み直す（書き足されたセッションだけ解析し直す）">
+                                Command="{Binding Harness.RefreshCommand}" ToolTip="会話の記録を読み直す">
                             <Path Width="13" Height="13" Stretch="Uniform" StrokeThickness="1.5"
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
                                   Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                   Data="M11.5,5.2 A4.8,4.8 0 1 0 10.2,10.4 M11.5,5.2 V1.5 H7.8" />
                         </Button>
                         <ComboBox DockPanel.Dock="Right" Margin="0,0,6,0" Width="72" VerticalAlignment="Center"
-                                  FontSize="{DynamicResource Fs11}" ToolTip="読む記録の期間（最終更新がこの期間内のセッション）"
+                                  FontSize="{DynamicResource Fs11}" ToolTip="分析する会話の期間（構成タブの使用回数もこの期間で数える）"
                                   ItemsSource="{Binding Harness.PeriodOptions}" DisplayMemberPath="Label"
                                   SelectedItem="{Binding Harness.SelectedPeriod, Mode=TwoWay}" />
                     </DockPanel>

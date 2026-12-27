@@ -111,15 +111,16 @@ internal sealed partial class WorkStartFeature
         await StartClaudeInNewTabAsync(directory, "claude");
     }
 
-    /// <summary>新しいタブを作り、シェルが最初のプロンプトを出してから 1 行を送る。</summary>
-    private async Task StartClaudeInNewTabAsync(string directory, string commandLine) {
+    /// <summary>新しいタブを作り、シェルが最初のプロンプトを出してから 1 行を送る。送れたらそのタブ、間に合わなければ null（知らせてある）。</summary>
+    public async Task<Guid?> StartClaudeInNewTabAsync(string directory, string commandLine) {
         var tab = terminals.OpenAt(directory, header: "Claude Code");
 
         if (!await TerminalPrompt.WaitForFirstAsync(tab, WorkStartPromptTimeout)) {
             ToastService.Error("ターミナルの準備が間に合わなかったので、Claude Code は起動しませんでした。");
-            return;
+            return null;
         }
         tab.View.SendTerminalInput(commandLine + "\r");
         FocusPane(PaneKind.Terminal);
+        return tab.Id;
     }
 }

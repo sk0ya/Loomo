@@ -181,8 +181,8 @@ public sealed class HarnessEnforcementTests : IDisposable
             Result("t1", "Permission to use Bash with command rm -rf obj has been denied.", true));
         HarnessEnforcement[] settings = [Deny("d1", "Bash(rm:*)") with { Line = 3 }, Hook("h1", "PostToolUse", "Edit", "dotnet format")];
 
-        var text = HarnessAnalysisPrompt.Build([run], new Dictionary<string, HarnessVerdict>(), _ => null, [],
-            DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, p => p, settings);
+        var text = HarnessAnalysisPrompt.Build([run], [],
+            DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, p => p, "r.json", settings);
 
         Assert.Contains("## 強制（hooks・permissions）", text);
         Assert.Contains(@"禁止（deny） Bash(rm:*) — `C:\ws\.claude\settings.json`:3: 止めた 1", text);
@@ -195,7 +195,7 @@ public sealed class HarnessEnforcementTests : IDisposable
     public void Analysis_prompt_says_so_when_nothing_is_enforced()
     {
         var text = HarnessAnalysisPrompt.Build([Parse(Use("m1", "t1", "Read", new { file_path = "a" }))],
-            new Dictionary<string, HarnessVerdict>(), _ => null, [], DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, p => p);
+            [], DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, p => p, "r.json");
 
         Assert.Contains("hooks・`permissions.deny`／`ask` は無い", text);
     }

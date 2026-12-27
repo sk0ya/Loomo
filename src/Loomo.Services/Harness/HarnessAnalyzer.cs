@@ -14,29 +14,19 @@ namespace sk0ya.Loomo.Services;
 public sealed record HarnessSnapshot(
     HarnessDefinition Definition,
     IReadOnlyList<HarnessRun> Runs,
-    IReadOnlyDictionary<string, HarnessVerdict> Verdicts,
-    IReadOnlyDictionary<string, HarnessVersion?> VersionByRun,
     IReadOnlyList<string> TranscriptDirectories,
-    DateTimeOffset Since)
-{
-    public HarnessVersion? VersionOf(HarnessRun run) => VersionByRun.TryGetValue(run.Id, out var v) ? v : null;
-}
+    DateTimeOffset Since);
 
 /// <summary>
-/// ワークスペースのハーネス定義・Claude Code の記録・git の版・人間の判定を集めて <see cref="HarnessSnapshot"/> にする。
+/// ワークスペースのハーネス定義と Claude Code の記録を集めて <see cref="HarnessSnapshot"/> にする。
 /// <para><b>解析結果はファイルの長さ＋更新時刻をキーにメモリへ持つ</b>。記録は合計で数百 MB になり得るので、
 /// 期間の切り替えや更新のたびに全部を読み直さない（書き足されたセッションだけ読み直す）。</para>
-/// <para>記録の解析は CPU 仕事なので <see cref="Task.Run(Action)"/>、git は子プロセスなので
-/// <see cref="GitCommandRunner"/>（＝<c>ChildProcessIo</c>、§31.16）を通す。</para>
+/// <para>記録の解析は CPU 仕事なので <see cref="Task.Run(Action)"/> で回す。</para>
 /// </summary>
 public sealed class HarnessAnalyzer
 {
-    /// <summary>ハーネスとして版を数えるパス（§37.6）。</summary>
-    public static readonly string[] HarnessPaths = [".harness", "CLAUDE.md", "AGENTS.md", ".claude"];
-
     private readonly IWorkspaceService _workspace;
     private readonly string _projectsRoot;
-    private readonly GitCommandRunner _git;
     private readonly ConcurrentDictionary<string, (long Length, DateTime Write, long SubStamp, HarnessRun Run)> _cache =
         new(StringComparer.OrdinalIgnoreCase);
 
@@ -49,7 +39,6 @@ public sealed class HarnessAnalyzer
     {
         _workspace = workspace;
         _projectsRoot = projectsRoot;
-        _git = new GitCommandRunner(new GitRootState(workspace));
     }
 
     public async Task<HarnessSnapshot> AnalyzeAsync(
@@ -58,7 +47,7 @@ public sealed class HarnessAnalyzer
         var folders = _workspace.Folders.ToList();
         var since = DateTimeOffset.UtcNow - period;
 
-        var (definition, directories, runs, verdicts) = await Task.Run(() =>
+        var (definition, directories, runs) = await Task.Run(() =>
         {
             // ユーザー全体の ~/.claude（記録フォルダー projects/ の親）も、どのセッションにも効くハーネスとして読む。
             var definition = HarnessDefinitionReader.Read(folders, Path.GetDirectoryName(_projectsRoot));
@@ -79,32 +68,10 @@ public sealed class HarnessAnalyzer
             }
             progress?.Report((files.Count, files.Count));
             runs.Sort((a, b) => Nullable.Compare(b.StartedAt, a.StartedAt));
-            // archive/ のチケットは一覧にせず、期間内の Run が言及した ID だけ読む（§37.11）。
-            definition = HarnessLocalTickets.WithArchived(definition, folders, runs);
-            var verdicts = new Dictionary<string, HarnessVerdict>(StringComparer.Ordinal);
-            foreach (var folder in folders)
-            {
-                foreach (var (id, v) in HarnessVerdictStore.Load(HarnessVerdictStore.PathFor(folder)))
-                    verdicts[id] = v;
-            }
-            return (definition, directories, runs, verdicts);
+            return (definition, directories, runs);
         }, cancellationToken).ConfigureAwait(false);
 
-        var timelines = new Dictionary<string, HarnessVersionTimeline>(StringComparer.OrdinalIgnoreCase);
-        foreach (var folder in folders)
-            timelines[folder] = await LoadTimelineAsync(folder, cancellationToken).ConfigureAwait(false);
-
-        var versionByRun = new Dictionary<string, HarnessVersion?>(StringComparer.Ordinal);
-        foreach (var run in runs)
-        {
-            // Run の版はその Run を起動したフォルダーの履歴から引く（マルチルートでは履歴がフォルダーごとに違う）。
-            var folder = _workspace.FolderForOrPrimary(run.Cwd);
-            versionByRun[run.Id] = folder is not null && run.StartedAt is { } at && timelines.TryGetValue(folder, out var t)
-                ? t.VersionAt(at)
-                : null;
-        }
-
-        return new HarnessSnapshot(definition, runs, verdicts, versionByRun, directories, since);
+        return new HarnessSnapshot(definition, runs, directories, since);
     }
 
     /// <summary>
@@ -138,16 +105,5 @@ public sealed class HarnessAnalyzer
         {
             return null; // 消された・ロックされた記録は飛ばす（次の更新で拾い直す）
         }
-    }
-
-    private async Task<HarnessVersionTimeline> LoadTimelineAsync(string folder, CancellationToken cancellationToken)
-    {
-        if (!Directory.Exists(folder))
-            return HarnessVersionTimeline.Empty;
-        var args = new List<string> { "log", "--format=%H%x1f%ct%x1f%s", "--" };
-        args.AddRange(HarnessPaths);
-        var result = await _git.RunInAsync(folder, null, TimeSpan.FromSeconds(20), cancellationToken, args.ToArray())
-            .ConfigureAwait(false);
-        return result.Success ? HarnessVersionTimeline.ParseGitLog(result.Output) : HarnessVersionTimeline.Empty;
     }
 }

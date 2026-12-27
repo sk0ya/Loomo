@@ -91,7 +91,7 @@ public class ShellViewModelTests
 
         var harnessVm = new HarnessPaneViewModel(
             new sk0ya.Loomo.Services.HarnessAnalyzer(workspace, Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}-loomo-claude-projects")),
-            workspace);
+            workspace, new sk0ya.Loomo.Core.Harness.HarnessReviewStore(Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}-loomo-data")));
 
         return new ShellViewModel(folderTree, filesVm, harnessVm, workspacesVm, new TabsViewModel(), settingsVm,
             appearanceVm, lspVm, lspPromptVm, formatterVm, new Lazy<KeybindingsViewModel>(() => keyboardVm), gitPanelVm, gitSessionVm, diffSessionVm,

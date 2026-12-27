@@ -1,5 +1,4 @@
 using System.Text;
-using sk0ya.Loomo.Core.Harness;
 
 namespace sk0ya.Loomo.App.Services;
 
@@ -12,18 +11,20 @@ public sealed record WorkTicket(WorkTicketSource Source, int Number, string Titl
 /// <summary>
 /// 課題から作業を始める（§24.56）ときの名前と言葉（純ロジック・テスト対象）。
 /// <para>GitKraken Desktop 12.4 の「Issue からエージェントのセッションを始める」と同じ流れ——ブランチ → ワークツリー → 部屋 →
-/// （望めば）Claude Code。ブランチ名に課題の番号を入れ、Claude への頼みごとに <c>AB#番号 タイトル</c> を入れるので、
-/// ハーネスペイン（§37.3.2）はその Run を課題に結び付けられる。</para>
+/// （望めば）Claude Code。ブランチ名に課題の番号を、Claude への頼みごとに <c>AB#番号 タイトル</c> を入れる。</para>
 /// </summary>
 public static class WorkTicketStart
 {
+    /// <summary>Azure Boards の Work Item を名指す書き方の頭（<c>AB#1234</c>）。</summary>
+    public const string AzureBoardsPrefix = "AB#";
+
     /// <summary>ブランチ名に入れるタイトル由来の部分の長さの上限。</summary>
     public const int MaxSlugChars = 40;
 
     /// <summary>指示や一覧で課題を名指す形：<c>AB#1234 タイトル</c>／<c>#12 タイトル</c>。</summary>
     public static string Mention(WorkTicket ticket)
         => ticket.Source == WorkTicketSource.AzureBoards
-            ? $"{HarnessTickets.AzureBoardsPrefix}{ticket.Number} {ticket.Title.Trim()}"
+            ? $"{AzureBoardsPrefix}{ticket.Number} {ticket.Title.Trim()}"
             : $"#{ticket.Number} {ticket.Title.Trim()}";
 
     /// <summary>ブランチ名の初期値：<c>ab1234-fix-login</c>／<c>issue-12-fix-login</c>。タイトルに英数字が無ければ番号だけ。</summary>
@@ -96,4 +97,8 @@ public static class WorkTicketStart
         }
         return builder.Append('\'').ToString();
     }
+
+    /// <summary>pwsh の 1 引数として囲む（フォルダーのパス用。中身は変えず、引用符だけ重ねる）。</summary>
+    public static string PowerShellQuote(string value)
+        => "'" + string.Concat(value.Select(c => c is '\'' or '‘' or '’' or '‚' or '‛' ? $"{c}{c}" : c.ToString())) + "'";
 }

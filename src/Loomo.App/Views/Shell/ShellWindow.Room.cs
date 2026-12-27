@@ -74,7 +74,11 @@ public partial class ShellWindow : IRoomEditorViews, IRoomDiff, IRoomViewers, IR
     void IRoomTerminals.GoTo(Guid tabId) => GoToTerminalTab(tabId);
     void IRoomTerminals.SendToPrompt(string command) => TerminalRecentCommands.SendRecentCommandToTerminal(command);
     TerminalTab IRoomTerminals.OpenAt(string directory, string? name, string? header) {
-        SetPaneVisible(PaneKind.Terminal, true);
+        // ドックでは SetPaneVisible だけでは前に出ない（見た目の木に入らないとシェルが起きず、打ち込みを待つ側が時間切れになる）。
+        if (_dockActive)
+            EnsureDockPaneShown(PaneKind.Terminal);
+        else
+            SetPaneVisible(PaneKind.Terminal, true);
         var tab = CreateTerminalTab(directory, focusOnStart: true);
         tab.CustomName = name;
         _terminalTabs.Add(tab);

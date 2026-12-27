@@ -5,7 +5,7 @@ using sk0ya.Loomo.App.ViewModels;
 namespace sk0ya.Loomo.App.Views;
 
 /// <summary>
-/// ハーネスペイン（§37）。ロジックは <see cref="HarnessPaneViewModel"/> に集約し、ここはダブルクリックの受け口だけ。
+/// ハーネスペイン（§37）。ロジックは <see cref="HarnessPaneViewModel"/> に集約し、ここは焦点とキーの受け口だけ。
 /// </summary>
 public partial class HarnessPaneView : UserControl
 {
@@ -22,14 +22,33 @@ public partial class HarnessPaneView : UserControl
     /// <summary>ペインへフォーカスを移したとき（キーボードで送れるように、見えているタブの中身へ落とす）。</summary>
     public void FocusList()
     {
-        if (RunList.IsVisible)
-            RunList.Focus();
+        if (ReviewList.IsVisible)
+            FocusSelected(ReviewList);
         else if (ConfigList.IsVisible)
-            ConfigList.Focus();
-        else if (AnalysisPromptBox.IsVisible)
-            AnalysisPromptBox.Focus();
+            FocusSelected(ConfigList);
+        else if (NoteBox.IsVisible)
+            NoteBox.Focus();
         else
             Focus();
+    }
+
+    /// <summary>一覧の選択行へ（ListBox 自身に焦点を置くと、最初の矢印キーが先頭の行へ飛ぶ）。</summary>
+    private static void FocusSelected(ListBox list)
+    {
+        if (list.SelectedItem is not null && list.ItemContainerGenerator.ContainerFromItem(list.SelectedItem) is ListBoxItem item)
+            item.Focus();
+        else
+            list.Focus();
+    }
+
+    /// <summary>「気になること」を打って Enter で始める。</summary>
+    private void OnNoteKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && DataContext is HarnessPaneViewModel vm && vm.AnalyzeCommand.CanExecute(null))
+        {
+            vm.AnalyzeCommand.Execute(null);
+            e.Handled = true;
+        }
     }
 
     private void OnConfigDoubleClick(object sender, MouseButtonEventArgs e)
