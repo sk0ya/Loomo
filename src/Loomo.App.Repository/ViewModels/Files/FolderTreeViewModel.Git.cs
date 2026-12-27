@@ -12,7 +12,6 @@ public sealed partial class FolderTreeViewModel
             FilterStatus = _multiRootStates.Count == 1 ? "" : $"{_multiRootStates.Count} フォルダー";
             foreach (var state in _multiRootStates.Values)
                 RefreshRootState(state);
-            _gitLoadTask = Task.WhenAll(_multiRootStates.Values.Select(s => s.GitLoadTask));
             return;
         }
 

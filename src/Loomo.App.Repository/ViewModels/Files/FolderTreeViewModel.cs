@@ -58,7 +58,24 @@ public sealed partial class FolderTreeViewModel : ObservableObject
 
     /// <summary>テスト用：進行中の git 状態読込＋ツリー反映が完了するまで待つ
     /// （この完了で <see cref="Nodes"/> が投入済みになる）。</summary>
-    internal Task WhenTreeLoadedAsync() => _gitLoadTask;
+    internal async Task WhenTreeLoadedAsync()
+    {
+        // 途中で監視が鳴ると、待っていた読み込みは取り消されて次が始まる。最後の読み込みが済むまで待つ。
+        Task[] waited;
+        do
+        {
+            waited = CurrentLoads();
+            await Task.WhenAll(waited);
+        }
+        while (!waited.SequenceEqual(CurrentLoads()));
+
+        Task[] CurrentLoads() => _multiRootStates.Count > 0
+            ? _multiRootStates.Values.Select(s => s.GitLoadTask).ToArray()
+            : [_gitLoadTask];
+    }
+
+    /// <summary>テスト用：フォルダーの監視が鳴ったときと同じ読み直しを始める。</summary>
+    internal void RefreshFolderForTest(string folder) => RefreshRootState(_multiRootStates[folder]);
 
     /// <summary>複数フォルダーワークスペースか（true のとき <see cref="Nodes"/> はフォルダーごとの
     /// 見出しノードの並びになり、ルート切替 ComboBox は隠れる——ピン切替は見出しの右クリックに移る）。</summary>

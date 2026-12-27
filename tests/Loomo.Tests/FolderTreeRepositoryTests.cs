@@ -55,6 +55,21 @@ public sealed class FolderTreeRepositoryTests : IDisposable
         Assert.Null(appHeader.Children.Single(c => c.Name == "a.txt").Repository);
     }
 
+    /// <summary>読み込みの途中でフォルダーの監視が鳴ると、前の読み込みは取り消されて次が始まる。待ち口は次の方まで待つ
+    /// （取り消された方だけを待つと、まだ印の無い見出しを見る。2026-12-27 に全体の実行で一度落ちた）。</summary>
+    [Fact]
+    public async Task 読み込みの途中で読み直しが入っても_新しい読み込みの反映まで待てる()
+    {
+        var app = Repo("app", "a.txt");
+        var (tree, _) = NewTree(app, Dir("work"));
+
+        var loaded = tree.WhenTreeLoadedAsync();
+        tree.RefreshFolderForTest(app);
+        await loaded;
+
+        Assert.Equal(app, tree.Nodes.Single(n => n.FullPath == app).Repository?.Root);
+    }
+
     [Fact]
     public async Task 変更のみでは変更の無いリポジトリの見出しを畳む()
     {
