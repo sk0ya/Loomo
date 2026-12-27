@@ -197,6 +197,8 @@
          Windows のフォントフォルダーのファイルを名指しする（2026-12-27 公開） -->
     <!-- 1.0.74: Kitty の Unicode placeholder で画像を置く（Claude Code の画像の縮小表示。§38.9）。出力の切れ目が絵文字の途中に
          来ると「��」に化けて行がずれていたのも直した（2026-12-27 公開） -->
+    <!-- 1.0.75: 描いた行を中身で引き継ぐ。履歴が満杯のときの出力と全画面表示（Claude Code）のスクロールで、1 行ずれるたびに
+         見えている全行を作り直していた（1 フレームの UI スレッド 2.6→0.4ms。2026-12-27 公開） -->
     <!-- 版は Directory.Build.props の TerminalPackageVersion（常駐ホストと共有するため一か所）。参照は eng/LocalTerminal.props
          （-p:UseLocalTerminal=true でプロジェクト参照へ切り替わる）。 -->
   </ItemGroup>
