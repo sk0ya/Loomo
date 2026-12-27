@@ -50,6 +50,9 @@ pwsh tools/dev/Test-Loomo.ps1 -All      # full run, before commit
   `publish-stable` without being asked. Try the dev build with `tools/dev/Start-LoomoDev.ps1`: separate data via
   `LOOMO_DATA_DIR` (`%APPDATA%\Loomo-dev`). Data paths go through `LoomoDataPaths` (Core) — never hard-code
   `%APPDATA%\Loomo`; things shared by every running Loomo (`mcp-endpoint.json`, bridge, pty host) stay in `%LOCALAPPDATA%\Loomo`.
+- A reported bug you can't reproduce doesn't end with questions alone: also propose a small log at the remaining suspects that
+  would narrow the cause next time, and add it once agreed. It must already be on in the daily-use build (not behind an env var)
+  and hold only kind, length, tab id and time — never typed text or secrets.
 
 ## UI changes — usability is part of done
 
