@@ -1,0 +1,3 @@
+# わざと：撮った画面への書き込みの文字。大きさは画像に合わせて決める
+16 | 生の文字サイズ | #MarkCanvas | FontSize が数値の直書き（DynamicResource Fs* にする。文字サイズ設定に追随しない）: TextBlock 「ここが 2 行に折れる」
+20 | 生の文字サイズ | #MarkCanvas | FontSize が数値の直書き（DynamicResource Fs* にする。文字サイズ設定に追随しない）: TextBlock 「ここが 2 行に折れる」

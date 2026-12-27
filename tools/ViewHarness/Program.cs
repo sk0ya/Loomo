@@ -19,8 +19,9 @@ namespace ViewHarness;
 ///   dotnet run --project tools/ViewHarness -- --scene style-gallery
 ///   dotnet run --project tools/ViewHarness -- --scene user-theme-editor --themes Dark,Light,HighContrast --font 16,20 --out <dir>
 ///   dotnet run --project tools/ViewHarness -- --xaml sketch.xaml        （緩い XAML の下書きを Loomo のスタイルで描く）
-/// 出力: &lt;out&gt;/&lt;scene&gt;-&lt;theme&gt;-&lt;px&gt;[-&lt;step&gt;].png、指摘があれば同名の -marked.png（赤枠）、findings.txt。
-/// 終了コード: 0 = 指摘なし、1 = 指摘あり、2 = 引数・描画の失敗。
+/// 出力: &lt;out&gt;/&lt;scene&gt;-&lt;theme&gt;-&lt;px&gt;[-&lt;step&gt;].png、新しい指摘があれば同名の -marked.png（赤枠）、findings.txt、
+/// new-findings.txt（承知済みに載せるときに写す行）。承知済みの指摘（accepted/&lt;scene&gt;.txt）は件数だけ出す。
+/// 終了コード: 0 = 新しい指摘なし、1 = 新しい指摘あり、2 = 引数・描画の失敗。
 /// </summary>
 public static class Program
 {
@@ -65,7 +66,9 @@ public static class Program
         Directory.CreateDirectory(opt.Out);
         var fontManager = new UiFontManager();
         var report = new StringBuilder();
-        var total = 0;
+        // 下書き（--xaml）は承知済みを持たない。名前がシーンと同じでも混ざらないように空にする。
+        var acceptedPath = AcceptedFindings.PathFor(scene.Name);
+        var tally = new Tally(opt.Xaml is null ? AcceptedFindings.Load(acceptedPath) : new AcceptedFindings(), report);
 
         foreach (var themeName in opt.Themes)
         {
@@ -85,13 +88,13 @@ public static class Program
                 var window = Host(frame, opt.Size ?? scene.Size);
                 try
                 {
-                    total += Shoot(frame, Path.Combine(opt.Out, baseName), report);
+                    Shoot(frame, Path.Combine(opt.Out, baseName), px, tally);
                     var i = 1;
                     foreach (var step in scene.Steps(root))
                     {
                         step.Do();
                         Settle(opt.SettleMs);
-                        total += Shoot(frame, Path.Combine(opt.Out, $"{baseName}-{++i:00}-{step.Label}"), report);
+                        Shoot(frame, Path.Combine(opt.Out, $"{baseName}-{++i:00}-{step.Label}"), px, tally);
                     }
                 }
                 finally { window.Close(); }
@@ -99,12 +102,16 @@ public static class Program
         }
 
         var reportPath = Path.Combine(opt.Out, "findings.txt");
-        File.WriteAllText(reportPath, total == 0 ? "指摘なし\n" : report.ToString(), new UTF8Encoding(false));
+        var summary = (tally.New == 0 ? "新しい指摘なし" : $"新しい指摘 {tally.New} 件")
+            + (tally.Accepted == 0 ? "" : $"（承知済み {tally.Accepted} 件・うち未修正の欠け {tally.Unfixed} 件：{acceptedPath}）");
+        var utf8 = new UTF8Encoding(false);
+        File.WriteAllText(reportPath, $"{summary}\n\n{report}", utf8);
+        File.WriteAllLines(Path.Combine(opt.Out, "new-findings.txt"), tally.NewKeys, utf8);
         Console.WriteLine($"出力: {Path.GetFullPath(opt.Out)}");
-        Console.WriteLine(total == 0 ? "指摘なし" : $"指摘 {total} 件（{reportPath}）");
+        Console.WriteLine(summary);
         Console.Write(report);
         app.Shutdown();
-        return total == 0 ? 0 : 1;
+        return tally.New == 0 ? 0 : 1;
     }
 
     private static ResourceDictionary Pack(string part) => new()
@@ -146,7 +153,7 @@ public static class Program
         } while (DateTime.UtcNow < until);
     }
 
-    private static int Shoot(FrameworkElement root, string pathNoExt, StringBuilder report)
+    private static void Shoot(FrameworkElement root, string pathNoExt, double px, Tally tally)
     {
         var w = (int)Math.Ceiling(root.ActualWidth);
         var h = (int)Math.Ceiling(root.ActualHeight);
@@ -154,8 +161,10 @@ public static class Program
         bmp.Render(root);
         Save(bmp, pathNoExt + ".png");
 
-        var findings = Inspector.Inspect(root);
-        if (findings.Count == 0) return 0;
+        // 前の実行の赤枠が残ると、いまの指摘に見える。
+        File.Delete(pathNoExt + "-marked.png");
+        var findings = tally.TakeNew(px, Inspector.Inspect(root));
+        if (findings.Count == 0) return;
 
         // 指摘の場所に赤枠を描いた版も出す（どこの話か画像で分かるように）。
         var dv = new DrawingVisual();
@@ -169,12 +178,41 @@ public static class Program
         marked.Render(dv);
         Save(marked, pathNoExt + "-marked.png");
 
+        var report = tally.Report;
         report.AppendLine($"## {Path.GetFileName(pathNoExt)}");
         foreach (var g in findings.GroupBy(f => f.Kind))
             foreach (var f in g)
-                report.AppendLine($"- [{f.Kind}] {f.Message} @({f.Bounds.X:0},{f.Bounds.Y:0} {f.Bounds.Width:0}x{f.Bounds.Height:0})");
+                report.AppendLine($"- [{f.Kind}] {f.Message} — {f.Where} @({f.Bounds.X:0},{f.Bounds.Y:0} {f.Bounds.Width:0}x{f.Bounds.Height:0})");
         report.AppendLine();
-        return findings.Count;
+    }
+
+    /// <summary>1 回の実行の集計。承知済みを数えて除き、新しい指摘だけを残す。</summary>
+    private sealed class Tally(AcceptedFindings accepted, StringBuilder report)
+    {
+        public StringBuilder Report => report;
+        public int New { get; private set; }
+        public int Accepted { get; private set; }
+        public int Unfixed { get; private set; }
+        public SortedSet<string> NewKeys { get; } = new(StringComparer.Ordinal);
+
+        public List<Inspector.Finding> TakeNew(double px, List<Inspector.Finding> findings)
+        {
+            var fresh = new List<Inspector.Finding>();
+            foreach (var f in findings)
+            {
+                var key = AcceptedFindings.Key(px, f);
+                if (accepted.Contains(key, out var unfixed))
+                {
+                    Accepted++;
+                    if (unfixed) Unfixed++;
+                    continue;
+                }
+                NewKeys.Add(key);
+                fresh.Add(f);
+            }
+            New += fresh.Count;
+            return fresh;
+        }
     }
 
     private static void Save(BitmapSource bmp, string path)

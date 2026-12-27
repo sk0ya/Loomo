@@ -1,0 +1,27 @@
+# わざと：長い名前・値は幅に合わせて「…」にする
+16 | 文字の欠け | TodoTreeView#PART_Header | 「…」で省略されている: 「TodoTreeView.xaml.cs  Views / Todo」
+16 | 文字の欠け | TodoTreeView#PART_Header | 「…」で省略されている: 「src/Loomo.App/Services/Search/TodoSearch…」
+16 | 文字の欠け | TodoTreeView#PART_Header | 「…」で省略されている: 「src/Loomo.App/Services/Search/TodoTreeLa…」
+16 | 文字の欠け | TodoTreeView#PART_Header | 「…」で省略されている: 「src/Loomo.App/Views/Todo/TodoTreeView.xa…」
+16 | 文字の欠け | TodoTreeView#PART_Header | 「…」で省略されている: 「右クリックメニューの項目をキーボードでも出せるようにする（長い本文の省略を確かめ…」
+16 | 文字の欠け | TodoTreeView#PART_Header | 「…」で省略されている: 「字句器の割れ方に合わせてコメントをつなぐ」
+20 | 文字の欠け | TodoTreeView#PART_Header | 「…」で省略されている: 「TodoTreeView.xaml.cs  Views / Todo」
+20 | 文字の欠け | TodoTreeView#PART_Header | 「…」で省略されている: 「src/Loomo.App/Services/Search/TodoSearch…」
+20 | 文字の欠け | TodoTreeView#PART_Header | 「…」で省略されている: 「src/Loomo.App/Services/Search/TodoTreeLa…」
+20 | 文字の欠け | TodoTreeView#PART_Header | 「…」で省略されている: 「src/Loomo.App/Views/Todo/TodoTreeView.xa…」
+20 | 文字の欠け | TodoTreeView#PART_Header | 「…」で省略されている: 「プレビューは 150ms にまとめる」
+20 | 文字の欠け | TodoTreeView#PART_Header | 「…」で省略されている: 「並び順を設定できるようにする」
+20 | 文字の欠け | TodoTreeView#PART_Header | 「…」で省略されている: 「右クリックメニューの項目をキーボードでも出せるようにする（長い本文の省略を確かめ…」
+20 | 文字の欠け | TodoTreeView#PART_Header | 「…」で省略されている: 「字句器の割れ方に合わせてコメントをつなぐ」
+20 | 文字の欠け | TodoTreeView#PART_Header | 「…」で省略されている: 「章番号の対応表を更新する」
+
+# 見間違い：スクロールの続きにある（一覧・本文の下）
+20 | 文字の欠け | TodoTreeView#PART_Header | 枠の外にあって見えない: 「3」
+20 | 文字の欠け | TodoTreeView#PART_Header | 枠の外にあって見えない: 「40」
+20 | 文字の欠け | TodoTreeView#PART_Header | 枠の外にあって見えない: 「TODO」
+20 | 文字の欠け | TodoTreeView#PART_Header | 枠の外にあって見えない: 「src/Loomo.App/Views/Todo/TodoTreeView.xa…」
+20 | 文字の欠け | TodoTreeView#PART_Header | 枠の外にあって見えない: 「使い方の節を書く」
+20 | 文字の欠け | TodoTreeView#PART_Header | 枠の外にあって見えない: 「右クリックメニューの項目をキーボードでも出せるようにする（長い本文の省略を確かめ…」
+
+# 見間違い：スクロールの縁に掛かった行
+20 | 文字の欠け | TodoTreeView#PART_Header | 置かれた枠に上下を切られている: 「src/Loomo.App/Services/Search/TodoTreeLa…」

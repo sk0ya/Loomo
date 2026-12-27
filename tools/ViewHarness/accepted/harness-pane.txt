@@ -1,0 +1,37 @@
+# わざと：長い名前・値は幅に合わせて「…」にする
+16 | 文字の欠け | HarnessPaneView#b | 「…」で省略されている: 「pwsh -NoProfile -File tools/hooks/Block-…」
+20 | 文字の欠け | HarnessPaneView#b | 「…」で省略されている: 「dotnet format --verify-no-changes — .cla…」
+20 | 文字の欠け | HarnessPaneView#b | 「…」で省略されている: 「dotnet test --filter Category!=Slow — .c…」
+20 | 文字の欠け | HarnessPaneView#b | 「…」で省略されている: 「notify.exe — ~/AppData/Local/Temp/loomo-…」
+20 | 文字の欠け | HarnessPaneView#b | 「…」で省略されている: 「pwsh -NoProfile -File tools/hooks/Block-…」
+20 | 文字の欠け | HarnessPaneView#b | 「…」で省略されている: 「~/AppData/Local/Temp/loomo-vh-harness/ho…」
+20 | 文字の欠け | HarnessPaneView#b | 「…」で省略されている: 「プラグインのフック・同じ呼び出しに掛かる複数のフック（開くと最初の跡の記録）」
+
+# 見間違い：スクロールの続きにある（一覧・本文の下）
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「*  ビルドの出力を片付けて、README を直して」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「99999999-aaaa」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「同じテストがまた落ちた」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「確認の抜け 3：描画の部品テストは通ったが、本体で多数のファイルを開く操作はして…」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「確認の抜け 4：描画の部品テストは通ったが、本体で多数のファイルを開く操作はして…」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「確認の抜け 5：描画の部品テストは通ったが、本体で多数のファイルを開く操作はして…」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「確認の抜け 6：描画の部品テストは通ったが、本体で多数のファイルを開く操作はして…」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「記録ファイルを開く」
+20 | 文字の欠け | HarnessPaneView#DetailScroll | 枠の外にあって見えない: 「根拠になった会話」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「*  ビルドの出力を片付けて、README を直して」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「99999999-aaaa」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「同じテストがまた落ちた」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「確認の抜け 1：描画の部品テストは通ったが、本体で多数のファイルを開く操作はして…」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「確認の抜け 2：描画の部品テストは通ったが、本体で多数のファイルを開く操作はして…」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「確認の抜け 3：描画の部品テストは通ったが、本体で多数のファイルを開く操作はして…」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「確認の抜け 4：描画の部品テストは通ったが、本体で多数のファイルを開く操作はして…」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「確認の抜け 5：描画の部品テストは通ったが、本体で多数のファイルを開く操作はして…」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「確認の抜け 6：描画の部品テストは通ったが、本体で多数のファイルを開く操作はして…」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「記録ファイルを開く」
+20 | 文字の欠け | HarnessPaneView#line | 枠の外にあって見えない: 「あなた」
+20 | 文字の欠け | HarnessPaneView#line | 枠の外にあって見えない: 「ツール」
+
+# 見間違い：スクロールの縁に掛かった行
+16 | 文字の欠け | HarnessPaneView#b | 置かれた枠に上下を切られている: 「*  ビルドの出力を片付けて、README を直して」
+20 | 文字の欠け | HarnessPaneView#b | 置かれた枠に上下を切られている: 「*  ビルドの出力を片付けて、README を直して」
+20 | 文字の欠け | HarnessPaneView#b | 置かれた枠に上下を切られている: 「直した後の確認が、報告された操作そのものではなく近くの部品だけで終わることがある」
+20 | 文字の欠け | HarnessPaneView#b | 置かれた枠に上下を切られている: 「確認の抜け 1：描画の部品テストは通ったが、本体で多数のファイルを開く操作はして…」

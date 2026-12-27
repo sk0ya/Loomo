@@ -1,0 +1,3 @@
+# わざと：長い名前・値は幅に合わせて「…」にする
+16 | 文字の欠け | #TargetText | 「…」で省略されている: 「Claude Code（左右並びの差分を WinMerge のように読む：見取り…」
+20 | 文字の欠け | #TargetText | 「…」で省略されている: 「Claude Code（左右並びの差分を WinMerge のように読む：見取り…」

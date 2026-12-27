@@ -1,0 +1,15 @@
+# わざと：狭い幅でファイル名や知らせから先に縮む様子を撮っている
+16 | 文字の欠け | VimStatusBar#BranchText | 「…」で省略されている: 「git:main」
+16 | 文字の欠け | VimStatusBar#BranchText | 置かれた枠に左右を切られている: 「git:main」
+16 | 文字の欠け | VimStatusBar#EncodingText | 置かれた枠に左右を切られている: 「 [utf-8]」
+16 | 文字の欠け | VimStatusBar#FileText | 「…」で省略されている: 「my-theme-2.json」
+16 | 文字の欠け | VimStatusBar#FormatText | 置かれた枠に左右を切られている: 「 [dos]」
+16 | 文字の欠け | VimStatusBar#StatusText | 「…」で省略されている: 「"my-theme-2.json" 39L written」
+16 | 文字の欠け | VimStatusBar#StatusText | 置かれた枠に左右を切られている: 「"my-theme-2.json" 39L written」
+20 | 文字の欠け | VimStatusBar#BranchText | 「…」で省略されている: 「git:main」
+20 | 文字の欠け | VimStatusBar#BranchText | 置かれた枠に左右を切られている: 「git:main」
+20 | 文字の欠け | VimStatusBar#EncodingText | 置かれた枠に左右を切られている: 「 [utf-8]」
+20 | 文字の欠け | VimStatusBar#FileText | 「…」で省略されている: 「my-theme-2.json」
+20 | 文字の欠け | VimStatusBar#FormatText | 置かれた枠に左右を切られている: 「 [dos]」
+20 | 文字の欠け | VimStatusBar#StatusText | 「…」で省略されている: 「"my-theme-2.json" 39L written」
+20 | 文字の欠け | VimStatusBar#StatusText | 置かれた枠に左右を切られている: 「"my-theme-2.json" 39L written」

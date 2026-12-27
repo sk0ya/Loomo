@@ -1,0 +1,79 @@
+# わざと：コードで UiFontManager.Scaled から作っていて、設定の文字サイズに従う
+16 | 生の文字サイズ | DiffSessionView#CenterGutter | FontSize が数値の直書き（DynamicResource Fs* にする。文字サイズ設定に追随しない）: TextBlock 「↶」
+16 | 生の文字サイズ | DiffSessionView#CenterGutter | FontSize が数値の直書き（DynamicResource Fs* にする。文字サイズ設定に追随しない）: TextBlock 「+」
+20 | 生の文字サイズ | DiffSessionView#CenterGutter | FontSize が数値の直書き（DynamicResource Fs* にする。文字サイズ設定に追随しない）: TextBlock 「↶」
+20 | 生の文字サイズ | DiffSessionView#CenterGutter | FontSize が数値の直書き（DynamicResource Fs* にする。文字サイズ設定に追随しない）: TextBlock 「+」
+
+# わざと：長い名前・値は幅に合わせて「…」にする
+16 | 文字の欠け | #subject | 「…」で省略されている: 「Diff のコミット一覧を足し、範囲の中の 1 つ・一部だけを選んで差分を見られ…」
+16 | 文字の欠け | DiffSessionView#CommitDotsRow | 「…」で省略されている: 「Diff のコミット一覧を足し、範囲の中の 1 つ・一部だけを選んで差分を見られ…」
+16 | 文字の欠け | DiffSessionView#PART_Header | 「…」で省略されている: 「DetachedWindowManager」
+16 | 文字の欠け | DiffSessionView#text | 「…」で省略されている: 「* Diff のコミット一覧を足し、範囲の中の 1…」
+20 | 文字の欠け | #subject | 「…」で省略されている: 「Diff のコミット一覧を足し、範囲の中の 1 つ・一部だけを選んで差分を見られ…」
+20 | 文字の欠け | DiffSessionView#CommitDotsRow | 「…」で省略されている: 「Diff のコミット一覧を足し、範囲の中の 1 つ・一部だけを選んで差分を見られ…」
+20 | 文字の欠け | DiffSessionView#PART_Header | 「…」で省略されている: 「Commit」
+20 | 文字の欠け | DiffSessionView#PART_Header | 「…」で省略されている: 「DetachedWindowManager」
+20 | 文字の欠け | DiffSessionView#text | 「…」で省略されている: 「* 〜 *（5 件）」
+20 | 文字の欠け | DiffSessionView#text | 「…」で省略されている: 「* 〜 作業中（8 件）」
+20 | 文字の欠け | DiffSessionView#text | 「…」で省略されている: 「* Diff のコミット一覧を足し、範囲の中の 1…」
+
+# 未修正：20px で中央の帯の ↶ と + が 1 行の高さに入らず、下が切れる
+20 | 文字の欠け | DiffSessionView#CenterGutter | 置かれた枠に上下を切られている: 「↶」
+20 | 文字の欠け | DiffSessionView#CenterGutter | 置かれた枠に上下を切られている: 「+」
+
+# 未修正：20px で件数の丸の高さが足りない（数字は読める）
+20 | 文字の欠け | DiffSessionView#PART_Header | 置かれた枠に上下を切られている: 「1」
+20 | 文字の欠け | DiffSessionView#PART_Header | 置かれた枠に上下を切られている: 「2」
+20 | 文字の欠け | DiffSessionView#PART_Header | 置かれた枠に上下を切られている: 「3」
+20 | 文字の欠け | DiffSessionView#PART_Header | 置かれた枠に上下を切られている: 「4」
+
+# 未修正：エディタ部品のモード表示。紫の地に暗い文字で読みにくい
+16 | 読みにくい | VimStatusBar#ModeText | 文字と背景のコントラスト 2.4（3.0 未満）: 「NORMAL」
+20 | 読みにくい | VimStatusBar#ModeText | 文字と背景のコントラスト 2.4（3.0 未満）: 「NORMAL」
+
+# 未修正：ダークで変更の種類（A・M・D・U・?）の青が地に沈む
+16 | 読みにくい | DiffSessionView#PART_Header | 文字と背景のコントラスト 1.5（3.0 未満）: 「A」
+16 | 読みにくい | DiffSessionView#PART_Header | 文字と背景のコントラスト 1.5（3.0 未満）: 「M」
+16 | 読みにくい | DiffSessionView#PART_Header | 文字と背景のコントラスト 1.5（3.0 未満）: 「D」
+16 | 読みにくい | DiffSessionView#PART_Header | 文字と背景のコントラスト 1.5（3.0 未満）: 「U」
+16 | 読みにくい | DiffSessionView#PART_Header | 文字と背景のコントラスト 1.5（3.0 未満）: 「?」
+16 | 読みにくい | DiffSessionView#PART_Header | 文字と背景のコントラスト 2.6（3.0 未満）: 「A」
+16 | 読みにくい | DiffSessionView#PART_Header | 文字と背景のコントラスト 2.6（3.0 未満）: 「M」
+16 | 読みにくい | DiffSessionView#PART_Header | 文字と背景のコントラスト 2.6（3.0 未満）: 「D」
+16 | 読みにくい | DiffSessionView#PART_Header | 文字と背景のコントラスト 2.6（3.0 未満）: 「U」
+16 | 読みにくい | DiffSessionView#PART_Header | 文字と背景のコントラスト 2.6（3.0 未満）: 「?」
+20 | 読みにくい | DiffSessionView#PART_Header | 文字と背景のコントラスト 1.5（3.0 未満）: 「A」
+20 | 読みにくい | DiffSessionView#PART_Header | 文字と背景のコントラスト 1.5（3.0 未満）: 「M」
+20 | 読みにくい | DiffSessionView#PART_Header | 文字と背景のコントラスト 1.5（3.0 未満）: 「D」
+20 | 読みにくい | DiffSessionView#PART_Header | 文字と背景のコントラスト 1.5（3.0 未満）: 「U」
+20 | 読みにくい | DiffSessionView#PART_Header | 文字と背景のコントラスト 1.5（3.0 未満）: 「?」
+20 | 読みにくい | DiffSessionView#PART_Header | 文字と背景のコントラスト 2.6（3.0 未満）: 「A」
+20 | 読みにくい | DiffSessionView#PART_Header | 文字と背景のコントラスト 2.6（3.0 未満）: 「M」
+20 | 読みにくい | DiffSessionView#PART_Header | 文字と背景のコントラスト 2.6（3.0 未満）: 「D」
+20 | 読みにくい | DiffSessionView#PART_Header | 文字と背景のコントラスト 2.6（3.0 未満）: 「U」
+20 | 読みにくい | DiffSessionView#PART_Header | 文字と背景のコントラスト 2.6（3.0 未満）: 「?」
+
+# 未修正：ハイコントラストで件数の丸の文字が地と近い
+16 | 読みにくい | DiffSessionView#PART_Header | 文字と背景のコントラスト 2.0（3.0 未満）: 「1」
+16 | 読みにくい | DiffSessionView#PART_Header | 文字と背景のコントラスト 2.0（3.0 未満）: 「2」
+16 | 読みにくい | DiffSessionView#PART_Header | 文字と背景のコントラスト 2.0（3.0 未満）: 「3」
+16 | 読みにくい | DiffSessionView#PART_Header | 文字と背景のコントラスト 2.0（3.0 未満）: 「4」
+20 | 読みにくい | DiffSessionView#PART_Header | 文字と背景のコントラスト 2.0（3.0 未満）: 「1」
+20 | 読みにくい | DiffSessionView#PART_Header | 文字と背景のコントラスト 2.0（3.0 未満）: 「2」
+20 | 読みにくい | DiffSessionView#PART_Header | 文字と背景のコントラスト 2.0（3.0 未満）: 「3」
+20 | 読みにくい | DiffSessionView#PART_Header | 文字と背景のコントラスト 2.0（3.0 未満）: 「4」
+
+# 未修正：ライトで中央の帯の ↶ と + が白いまま、薄い地に消える
+16 | 読みにくい | DiffSessionView#CenterGutter | 文字と背景のコントラスト 1.0（3.0 未満）: 「↶」
+16 | 読みにくい | DiffSessionView#CenterGutter | 文字と背景のコントラスト 1.0（3.0 未満）: 「+」
+20 | 読みにくい | DiffSessionView#CenterGutter | 文字と背景のコントラスト 1.0（3.0 未満）: 「↶」
+20 | 読みにくい | DiffSessionView#CenterGutter | 文字と背景のコントラスト 1.0（3.0 未満）: 「+」
+
+# 見間違い：スクロールの続きにある（一覧・本文の下）
+20 | 文字の欠け | DiffSessionView#PART_Header | 枠の外にあって見えない: *
+
+# 見間違い：スクロールの縁に掛かった行
+20 | 文字の欠け | DiffSessionView#PART_Header | 置かれた枠に上下を切られている: 「tests」
+20 | 文字の欠け | DiffSessionView#PART_Header | 置かれた枠に上下を切られている: 「+1 −0」
+20 | 文字の欠け | DiffSessionView#PART_Header | 置かれた枠に上下を切られている: 「A」
+20 | 文字の欠け | DiffSessionView#PART_Header | 置かれた枠に上下を切られている: 「PickerTests.cs」

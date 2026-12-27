@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using Editor.Controls;
 
 namespace ViewHarness;
 
@@ -12,7 +13,7 @@ namespace ViewHarness;
 /// 拾えるのは「見た目の事故」だけで、手順の分かりにくさや用語の悪さは拾えない（そこはスキルの手順で見る）。</summary>
 public static class Inspector
 {
-    public sealed record Finding(string Kind, string Message, Rect Bounds);
+    public sealed record Finding(string Kind, string Message, Rect Bounds, string Where = "");
 
     public static List<Finding> Inspect(FrameworkElement root)
     {
@@ -25,6 +26,7 @@ public static class Inspector
             try { bounds = fe.TransformToAncestor(root).TransformBounds(new Rect(fe.RenderSize)); }
             catch (InvalidOperationException) { continue; }
 
+            var before = findings.Count;
             switch (fe)
             {
                 case TextBlock tb: CheckTextBlock(tb, bounds, root, findings); break;
@@ -32,16 +34,21 @@ public static class Inspector
                 case ButtonBase btn: CheckButton(btn, bounds, findings); break;
             }
 
-            if (fe is Control or TextBlock)
+            // エディタ部品の中（下の帯・コマンド行・見出し行など）はエディタの文字サイズに従うので、Fs* の決まりの外。
+            if (fe is (Control or TextBlock) && FindAncestor<VimEditorControl>(fe, root) is null && FindAncestor<VimStatusBar>(fe, root) is null)
                 CheckRawFontSize(fe, bounds, findings);
 
             // 窓（描画範囲）からのはみ出し。スクロールの中は除く。
             if (fe is TextBlock or Control && FindAncestor<ScrollViewer>(fe, root) is null
                 && (bounds.Right > root.ActualWidth + 1 || bounds.Bottom > root.ActualHeight + 1))
                 findings.Add(new("はみ出し", $"描画範囲の外へ出ている: {Describe(fe)}", bounds));
+
+            if (findings.Count == before) continue;
+            var where = WhereOf(fe, root);
+            for (var i = before; i < findings.Count; i++) findings[i] = findings[i] with { Where = where };
         }
         return findings
-            .GroupBy(f => (f.Kind, f.Message))
+            .GroupBy(f => (f.Kind, f.Message, f.Where))
             .Select(g => g.First())
             .ToList();
     }
@@ -181,6 +188,18 @@ public static class Inspector
         }
         var (l1, l2) = (L(a), L(b));
         return (Math.Max(l1, l2) + 0.05) / (Math.Min(l1, l2) + 0.05);
+    }
+
+    /// <summary>どの部品の中か（いちばん近い UserControl の型名と、いちばん近い名前）。同じ文字の別の場所を区別するため。</summary>
+    private static string WhereOf(FrameworkElement fe, FrameworkElement root)
+    {
+        string view = "", name = "";
+        for (DependencyObject? cur = fe; cur is not null && view.Length == 0; cur = cur == root ? null : VisualTreeHelper.GetParent(cur))
+        {
+            if (name.Length == 0 && cur is FrameworkElement { Name.Length: > 0 } named) name = "#" + named.Name;
+            if (cur is UserControl) view = cur.GetType().Name;
+        }
+        return view + name is { Length: > 0 } where ? where : "-";
     }
 
     private static string Describe(FrameworkElement fe)

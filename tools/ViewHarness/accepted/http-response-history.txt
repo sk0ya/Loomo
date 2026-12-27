@@ -1,0 +1,11 @@
+# 未修正：ハイコントラストで選択中の行の文字が地と近い
+16 | 読みにくい | HttpRequestView#Badge | 文字と背景のコントラスト 1.9（3.0 未満）: 「500」
+16 | 読みにくい | HttpRequestView#Row | 文字と背景のコントラスト 2.8（3.0 未満）: 「GET」
+16 | 読みにくい | HttpRequestView#Row | 文字と背景のコントラスト 2.8（3.0 未満）: 「POST」
+20 | 読みにくい | HttpRequestView#Badge | 文字と背景のコントラスト 1.9（3.0 未満）: 「500」
+20 | 読みにくい | HttpRequestView#Row | 文字と背景のコントラスト 2.8（3.0 未満）: 「GET」
+20 | 読みにくい | HttpRequestView#Row | 文字と背景のコントラスト 2.8（3.0 未満）: 「POST」
+
+# 未修正：送信の ▶ の幅が 1px 足りない（形は見える）
+16 | 文字の欠け | HttpRequestView#SendGlyph | 切れている: 「▶」
+20 | 文字の欠け | HttpRequestView#SendGlyph | 切れている: 「▶」

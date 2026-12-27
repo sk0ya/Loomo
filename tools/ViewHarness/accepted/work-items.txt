@@ -1,0 +1,13 @@
+# わざと：入力欄は長い値を横に送って見る
+20 | 文字の欠け | WorkItemsView | 入力欄の値が欄に収まらない: 「https://example.invalid/org」
+
+# わざと：長い名前・値は幅に合わせて「…」にする
+16 | 文字の欠け | WorkItemsView | 「…」で省略されている: 「someone.with.a.long.name@contoso-enginee…」
+20 | 文字の欠け | WorkItemsView | 「…」で省略されている: 「someone.with.a.long.name@contoso-enginee…」
+20 | 文字の欠け | WorkItemsView | 「…」で省略されている: 「自分の Work Items  Sample」
+
+# 未修正：20px で見出しのボタンの記号に高さが足りない（形は見える）
+20 | 文字の欠け | WorkItemsView#b | 置かれた枠に上下を切られている: 「⊞」
+20 | 文字の欠け | WorkItemsView#b | 置かれた枠に上下を切られている: 「⊟」
+20 | 文字の欠け | WorkItemsView#b | 置かれた枠に上下を切られている: 「⚙」
+20 | 文字の欠け | WorkItemsView#b | 置かれた枠に上下を切られている: 「⟳」
