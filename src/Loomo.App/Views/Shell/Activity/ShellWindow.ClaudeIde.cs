@@ -24,6 +24,8 @@ public partial class ShellWindow {
     private Dictionary<string, string> TerminalEnvironmentFor(Guid tabId) {
         var environment = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
             ["LOOMO_TERMINAL_TAB"] = tabId.ToString(),
+            // Claude Code は知っている端末にしか画像を出さない。Loomo の端末は描けるので、出してよいと伝える（§38.9）。
+            ["CLAUDE_CODE_FORCE_TERMINAL_IMAGES"] = "1",
         };
         foreach (var (key, value) in ClaudeIde.TerminalEnvironment)
             environment[key] = value;

@@ -120,6 +120,21 @@ Terminal 1.0.45 で追加）から読む。見出しは `/` `\` を含む部分�
   `PaneActivityTracker.AgentTabs`、`Views/Shell/Activity/ShellWindow.ClaudeAgents.cs`。
   テスト: `ClaudeCodeTerminalActivityTests`（並び順・終わったタブが消える・題の読み方）。
 
+## §38.9 会話の画像をターミナルの中に出す（Terminal 1.0.74・2026-12-27）
+
+Claude Code 2.1.353 から、全画面表示の会話に画像の縮小表示が出る（クリックで拡大）。ただし出すのは Ghostty と kitty だけで、
+Loomo では出ていなかった。
+
+- **タブの環境変数に `CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1` を足す**（`ShellWindow.ClaudeIde.cs` の `TerminalEnvironmentFor`）。
+  `TERM` や `TERM_PROGRAM` で kitty を名乗らないのは、キー入力や通知など画像以外の動きまで変わるため。
+  この変数は変更履歴に載っておらず、本体の中で見つけたもの（2.1.358 で確認）。効かなくなったら、まず `claude --debug-file` の
+  `Terminal capabilities:` の行で `kittyGraphics=` を見る。
+- **方式は Kitty Graphics の Unicode placeholder**（`U=1`）：画像を送り、出したい場所に目印の文字（U+10EEEE）を並べる。
+  Terminal 1.0.74 が、目印のマスを画像の一部として描く。
+- 見たくないときは Claude Code 側の `CLAUDE_CODE_IMAGE_THUMBNAILS=0`。
+- **限界**：環境変数なので新しく開いたタブから効く。画面モデルと出力の読み取りは常駐ホスト（§34）も持つので、ホストが 1.0.74 より古い間は、
+  繋ぎ直すと画像が消え、拡大した画像の 1 マスが「��」に化けることがある。`NO_COLOR` があると出ない（目印は文字色で画像を指す）。
+
 ## §38.7 既知の穴
 
 - 常駐セッションの復元直後、待機中の claude は次にタイトルが変わるまで検出されない（OSC133 の C も replay では
