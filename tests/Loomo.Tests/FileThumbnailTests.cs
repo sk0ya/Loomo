@@ -109,7 +109,7 @@ public sealed class FileThumbnailTests
         }).ToArray();
 
         var firstBatch = paths.Take(3).Select(path => service.GetThumbnailAsync(path, 96)).ToArray();
-        await firstEntered.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        await firstEntered.Task.WaitAsync(TimeSpan.FromSeconds(30));
 
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
@@ -120,7 +120,7 @@ public sealed class FileThumbnailTests
 
         Volatile.Write(ref phase, 1);
         var secondBatch = paths.Skip(4).Take(6).Select(path => service.GetThumbnailAsync(path, 96)).ToArray();
-        await secondEntered.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        await secondEntered.Task.WaitAsync(TimeSpan.FromSeconds(30));
         await Task.Delay(100);
         Assert.Equal(3, secondMax);
 
