@@ -184,6 +184,8 @@ public static class CommandCatalog
         new CommandDescriptor("terminal.recentCommands", CatTerminal, "最近のコマンドを選び直す", null),
         // 既定のキーは割り当てない（Ctrl+Shift+T は mode.toggle が使っている）。設定から足せる（§24.41）。
         new CommandDescriptor("terminal.reopenClosed", CatTerminal, "閉じたターミナルを開き直す", null),
+        // キーはターミナル自身が持つ（Ctrl+Shift+X）ので、ここでは割り当てない（§24.128）。
+        new CommandDescriptor("terminal.copyMode", CatTerminal, "コピーモード：ターミナルの出力をキーボードで選んでコピー", null),
         new CommandDescriptor("git.toggleCaretLineBlame", CatEdit, "カーソル行の最終更新（blame）の表示を切り替える", null),
         // 消えたファイルを探して戻す（§24.94）。
         new CommandDescriptor("git.findDeletedFiles", CatEdit, "Git: 消えたファイルを探す", null),

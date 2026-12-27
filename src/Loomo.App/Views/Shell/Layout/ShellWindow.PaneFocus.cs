@@ -185,6 +185,11 @@ public partial class ShellWindow {
         var other = slot == ActivityBarSlot.Secondary ? PrimarySidebarHost : SecondarySidebarHost;
         return other.Visibility == Visibility.Visible ? other : null;
     }
+    /// <summary>見ているターミナルをコピーモードにする（§24.128）。モードの中身とキーは Terminal が持つ。</summary>
+    private void EnterTerminalCopyMode() {
+        FocusPane(PaneKind.Terminal);
+        _activeTerminalTab?.View.EnterCopyMode();
+    }
     private void FocusPane(PaneKind kind) {
         // ドックに置かない面（Diff 等）は出せないので、現在地も動かさない。動かすと軌跡の点や
         // パレットを閉じた後の「元へ戻す」が、画面に居ない面へフォーカスを当てて何も起きない。

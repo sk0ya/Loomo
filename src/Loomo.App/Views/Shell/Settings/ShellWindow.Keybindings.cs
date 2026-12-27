@@ -27,6 +27,7 @@ public partial class ShellWindow {
             ["palette.previousScope"] = () => Palette.CycleMode(-1),
             ["terminal.recentCommands"] = TerminalRecentCommands.OpenRecentTerminalCommands,
             ["terminal.reopenClosed"] = TerminalSessions.ReopenClosedTerminalTab,
+            ["terminal.copyMode"] = EnterTerminalCopyMode,
             ["git.toggleCaretLineBlame"] = ToggleCaretLineBlame,
             ["git.findDeletedFiles"] = DeletedFiles.Open,
             ["terminal.compareOutput"] = TerminalOutputs.OpenComparisons,
