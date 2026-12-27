@@ -236,6 +236,23 @@ public sealed class HarnessReviewTests : IDisposable
     });
 
     [Fact]
+    public void Evidence_older_than_the_shown_period_still_names_its_conversation() => RunOnDispatcher(async () =>
+    {
+        var (vm, _, directory) = NewPane();
+        Directory.CreateDirectory(directory);
+        var record = Path.Combine(directory, "old.jsonl");
+        File.WriteAllLines(record, [
+            """{"type":"user","timestamp":"2026-10-01T03:00:00Z","message":{"content":"古い頼みごと"}}""",
+            """{"type":"ai-title","aiTitle":"古い会話"}"""]);
+        File.WriteAllText(Path.Combine(directory, "20261201-100000.json"), JsonSerializer.Serialize(new
+        {
+            findings = new[] { new { id = "a", title = "題", evidence = new[] { new { path = record, line = 1, note = "根拠" } } } },
+        }));
+        await vm.RefreshCommand.ExecuteAsync(null);
+        Assert.EndsWith("古い会話", Assert.Single(Assert.Single(vm.ReviewRows).Evidence).Conversation);
+    });
+
+    [Fact]
     public void Failed_analysis_says_why_and_keeps_the_previous_result() => RunOnDispatcher(async () =>
     {
         var (vm, claude, directory) = NewPane();

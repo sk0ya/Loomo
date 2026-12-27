@@ -151,7 +151,8 @@ public sealed partial class HarnessPaneViewModel
             .ToDictionary(g => g.Key, g => $"{HarnessFormat.Time(g.First().StartedAt)}  {g.First().Title}", StringComparer.OrdinalIgnoreCase);
         var (main, others) = review is null
             ? ([], [])
-            : await Task.Run(() => HarnessReviewRows.Build(review, decisions, conversations.GetValueOrDefault, where => ResolveFixPath(where, folders)));
+            : await Task.Run(() => HarnessReviewRows.Build(review, decisions,
+                path => conversations.GetValueOrDefault(path) ?? OlderConversation(path), where => ResolveFixPath(where, folders)));
         if (version != _rowsVersion)
             return;
         (_mainRows, _otherRows) = (main, others);
@@ -161,6 +162,24 @@ public sealed partial class HarnessPaneViewModel
             + (review.From.Length > 0 && review.To.Length > 0 && review.Conversations is { } n ? $"（{review.From}〜{review.To} の {n} 会話）" : "");
         OthersLabel = $"そのほか {others.Count}";
         ShowRows();
+    }
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _olderConversations = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>いま見ている期間に入らない会話の開始と題。記録を直に読む（裏のスレッドで呼ぶ）。</summary>
+    private string? OlderConversation(string path)
+    {
+        if (_olderConversations.TryGetValue(path, out var known))
+            return known;
+        try
+        {
+            var run = ClaudeTranscriptParser.Parse(Path.GetFileNameWithoutExtension(path), path, ClaudeTranscriptLocator.ReadLines(path));
+            return _olderConversations[path] = $"{HarnessFormat.Time(run.StartedAt)}  {run.Title}";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return null;   // 記録がもう無い
+        }
     }
 
     private void ShowRows()

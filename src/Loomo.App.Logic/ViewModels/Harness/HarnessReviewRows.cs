@@ -98,7 +98,7 @@ public static class HarnessReviewRows
                 Meta = string.Join("・", new[] { f.Recurred ? "再発" : null, f.Conversations is { } n ? $"{n}会話" : null }.Where(x => x is not null)),
                 SubTitle = string.Join("・", f.Aspects) + (kind == HarnessReviewRowKind.Requested ? $"　{HarnessFormat.Time(decision!.At)} に頼んだ" : ""),
                 Evidence = f.Evidence.Select(e => new HarnessEvidenceRow(e,
-                    conversationOf(e.Path) ?? Path.GetFileNameWithoutExtension(e.Path), IsRecord(e.Path))).ToList(),
+                    (IsRecord(e.Path) ? conversationOf(e.Path) : null) ?? Path.GetFileNameWithoutExtension(e.Path), IsRecord(e.Path))).ToList(),
                 FixWhere = f.FixWhere, FixHow = f.FixHow, FixPath = fixPathOf(f.FixWhere),
             };
             (kind == HarnessReviewRowKind.Dismissed ? others : main).Add(row);
