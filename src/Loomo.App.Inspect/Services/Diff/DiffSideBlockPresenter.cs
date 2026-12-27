@@ -94,7 +94,7 @@ internal sealed class DiffSideBlockPresenter
                 // ステージ済みだけのブロックは作業ツリーを戻しても消えない（インデックスに入っている）ので ↶ を出さない。
                 if (canRevert && block.Stage != DiffStageState.All)
                     band.Children.Add(Button(block, column: 0, "↶", "この変更を元に戻す（作業ツリーの未ステージの変更を破棄）",
-                        () => Revert(block)));
+                        () => Revert(block), geometry.LineHeight));
                 if (canStage)
                     band.Children.Add(RowToggles(block, geometry.LineHeight));
             }
@@ -132,23 +132,28 @@ internal sealed class DiffSideBlockPresenter
     }
 
     /// <summary>帯の半分の押し場所。触れている間だけそこを明るくして、どちらを押すのかが見えるようにする。</summary>
-    private static Border Button(DiffSideBlock block, int column, string glyph, string toolTip, Action click)
+    private static Border Button(DiffSideBlock block, int column, string glyph, string toolTip, Action click, double lineHeight)
     {
+        // 高さを行に固定する：記号が別の書体で描かれると行が高くなり、大きい文字では下が切れる。
+        var text = new TextBlock
+        {
+            Text = glyph,
+            FontSize = Math.Min(UiFontManager.Scaled(12), lineHeight * 0.75),
+            Height = lineHeight,
+            LineHeight = lineHeight,
+            LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Top,
+            IsHitTestVisible = false,
+        };
+        text.SetResourceReference(TextBlock.ForegroundProperty, "Fg");
         var button = new Border
         {
             Background = Brushes.Transparent,
             Tag = block,
             ToolTip = toolTip,
             Cursor = Cursors.Hand,
-            Child = new TextBlock
-            {
-                Text = glyph,
-                FontSize = UiFontManager.Scaled(12),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Top,
-                Foreground = Brushes.White,
-                IsHitTestVisible = false,
-            },
+            Child = text,
         };
         Grid.SetColumn(button, column);
         button.MouseEnter += (_, _) => button.Background = BlockHover;
@@ -168,7 +173,7 @@ internal sealed class DiffSideBlockPresenter
         for (var index = block.Start; index <= block.End && index < _rows.Count; index++)
         {
             var row = new DiffSideBlock(index, index, false, false, DiffSideBlockMapper.StageOf(_rows[index]));
-            var toggle = Button(row, column: 0, StageGlyph(row.Stage), StageToolTip(row.Stage), () => { });
+            var toggle = Button(row, column: 0, StageGlyph(row.Stage), StageToolTip(row.Stage), () => { }, lineHeight);
             toggle.Height = lineHeight;
             toggle.MouseLeftButtonUp += (_, _) =>
             {

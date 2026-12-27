@@ -93,6 +93,14 @@ public sealed class DiffFileItem
     public required string FullPath { get; init; }
     public required string DisplayPath { get; init; }
     public required string Badge { get; init; }
+    /// <summary>印の色分けに使う変更の種類（Modified / Added / Deleted。どれでもなければ空）。ステージの進み具合が付いた印でも種類だけを見る。</summary>
+    public string ChangeKind => Badge switch
+    {
+        "追加" or ['A' or 'C' or '?', ..] => "Added",
+        "削除" or ['D' or 'U', ..] => "Deleted",
+        ['M', ..] => "Modified",
+        _ => "",
+    };
     public string Stats { get; init; } = "";
     public string FileName => Path.GetFileName(FullPath);
     /// <summary>アドホック比較の項目なら、その素材そのもの（ストックに入っている実体を指す）。

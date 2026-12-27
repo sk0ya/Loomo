@@ -18,9 +18,7 @@ internal sealed class DiffFlowDocumentRenderer
     // 増減は行の背景と行頭の +／- の色だけで言う。本文の文字は染めない——赤い地に赤い字はコントラストが落ち、
     // 構文色の付かない所（XAML の続きの行の属性など）だけ赤／緑になって、色の意味が 2 つに割れていた。
     private static readonly Brush AddedBackground = FrozenBrush("#264CAF50");
-    private static readonly Brush AddedForeground = FrozenBrush("#FF81C784");
     private static readonly Brush RemovedBackground = FrozenBrush("#26E57373");
-    private static readonly Brush RemovedForeground = FrozenBrush("#FFE57373");
 
     /// <summary>行番号の Run の印。コピーするときはこの Run を外す（<see cref="SelectedText"/>）。</summary>
     internal static readonly object GutterTag = new();
@@ -196,8 +194,8 @@ internal sealed class DiffFlowDocumentRenderer
             var marker = new Run(text[..markerLength]);
             switch (kind)
             {
-                case "Added": marker.Foreground = AddedForeground; break;
-                case "Removed": marker.Foreground = RemovedForeground; break;
+                case "Added": marker.SetResourceReference(TextElement.ForegroundProperty, "Success"); break;
+                case "Removed": marker.SetResourceReference(TextElement.ForegroundProperty, "Error"); break;
                 default: marker.SetResourceReference(TextElement.ForegroundProperty, "FgDim"); break;
             }
             paragraph.Inlines.Add(marker);

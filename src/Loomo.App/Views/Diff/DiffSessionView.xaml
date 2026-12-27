@@ -261,7 +261,7 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <Border Grid.Column="0" Background="#FF81C784" />
+                        <Border Grid.Column="0" Background="{DynamicResource Success}" />
                         <RichTextBox Grid.Column="1" Style="{StaticResource DiffGutterBox}" Width="40"
                                      local:ConflictSideDocumentBehavior.Mode="Gutter"
                                      local:ConflictSideDocumentBehavior.Lines="{Binding OursDisplayLines}" />
@@ -322,7 +322,7 @@
                                      ContextMenu="{StaticResource DiffCopyMenu}"
                                      local:ConflictSideDocumentBehavior.Mode="Theirs"
                                      local:ConflictSideDocumentBehavior.Lines="{Binding TheirsDisplayLines}" />
-                        <Border Grid.Column="2" Background="#FFE57373" />
+                        <Border Grid.Column="2" Background="{DynamicResource Error}" />
                     </Grid>
                 </Grid>
             </Border>
@@ -656,7 +656,7 @@
                     <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding StatusIsError}" Value="True">
-                            <Setter Property="Foreground" Value="#FFE57373" />
+                            <Setter Property="Foreground" Value="{DynamicResource Error}" />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding StatusMessage}" Value="">
                             <Setter Property="Visibility" Value="Collapsed" />
@@ -796,7 +796,7 @@
                                     <!-- フォルダ行：淡色の名前＋件数ピル -->
                                     <DockPanel Visibility="{Binding IsDirectory, Converter={StaticResource BoolToVis}}">
                                         <Border DockPanel.Dock="Right" Background="{DynamicResource Border}" CornerRadius="7"
-                                                Padding="6,0" MinWidth="18" Height="15" Margin="6,0,2,0" VerticalAlignment="Center">
+                                                Padding="6,0" MinWidth="18" MinHeight="15" Margin="6,0,2,0" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding LeafCount}" FontSize="{DynamicResource Fs10}"
                                                        Foreground="{DynamicResource Fg}"
                                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -894,8 +894,29 @@
                                         <TextBlock DockPanel.Dock="Right" Text="{Binding File.Stats}" FontSize="{DynamicResource Fs10}"
                                                    Foreground="{DynamicResource FgDim}" Margin="5,0,0,0" VerticalAlignment="Center" />
                                         <TextBlock DockPanel.Dock="Right" Text="{Binding File.Badge}" FontSize="{DynamicResource Fs10}"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource Accent}" Margin="5,0,0,0" VerticalAlignment="Center" />
+                                                   FontWeight="SemiBold" Margin="5,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock.Style>
+                                                <!-- 色の意味は Git パネルと同じ（変更＝金・追加＝緑・削除と衝突＝赤）。Accent は塗りの色で、暗い地や選択行の文字には沈む。 -->
+                                                <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                                    <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding File.ChangeKind}" Value="Modified">
+                                                            <Setter Property="Foreground" Value="{DynamicResource SymEnum}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding File.ChangeKind}" Value="Added">
+                                                            <Setter Property="Foreground" Value="{DynamicResource Success}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding File.ChangeKind}" Value="Deleted">
+                                                            <Setter Property="Foreground" Value="{DynamicResource Error}" />
+                                                        </DataTrigger>
+                                                        <!-- 選択の塗りの上では色が沈むテーマがある（ハイコントラストの赤と青）ので、文字の色で読ませる。 -->
+                                                        <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=TreeViewItem}}" Value="True">
+                                                            <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
                                         <!-- 見たファイルは名前を淡くして、まだ読むものを目立たせる（§24.107）。
                                              幅が足りないときは真ん中で省く（前半だけ縮め、語尾と拡張子は残す）。 -->
                                         <!-- フォルダーで分けない一覧では、名前の後ろにフォルダーを淡く添える。名前を先に取り、
@@ -1446,11 +1467,11 @@
                             <ColumnDefinition Width="17" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Grid.Column="0" Text="{Binding Conflict.ConflictOursHeader}" FontSize="{DynamicResource Fs11}"
-                                   FontWeight="SemiBold" Foreground="#FF81C784" Margin="6,0,0,4" />
+                                   FontWeight="SemiBold" Foreground="{DynamicResource Success}" Margin="6,0,0,4" />
                         <TextBlock Grid.Column="2" Text="Result（マージ結果・編集可）" FontSize="{DynamicResource Fs11}"
-                                   FontWeight="SemiBold" Foreground="{DynamicResource Accent}" Margin="6,0,0,4" />
+                                   FontWeight="SemiBold" Foreground="{DynamicResource Fg}" Margin="6,0,0,4" />
                         <TextBlock Grid.Column="4" Text="{Binding Conflict.ConflictTheirsHeader}" FontSize="{DynamicResource Fs11}"
-                                   FontWeight="SemiBold" Foreground="#FFE57373" Margin="6,0,0,4" />
+                                   FontWeight="SemiBold" Foreground="{DynamicResource Error}" Margin="6,0,0,4" />
                     </Grid>
 
                     <!-- マーカー方式：ファイル全体を通常行とコンフリクトが実際に現れる順のまま1本の流れで表示する

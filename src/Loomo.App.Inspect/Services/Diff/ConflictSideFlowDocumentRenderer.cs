@@ -11,9 +11,7 @@ namespace sk0ya.Loomo.App.Services;
 internal static class ConflictSideFlowDocumentRenderer
 {
     private static readonly Brush OursDistinctBg = DiffFlowDocumentRenderer.FrozenBrush("#1F4CAF50");
-    private static readonly Brush OursDistinctFg = DiffFlowDocumentRenderer.FrozenBrush("#FF81C784");
     private static readonly Brush TheirsDistinctBg = DiffFlowDocumentRenderer.FrozenBrush("#1FE57373");
-    private static readonly Brush TheirsDistinctFg = DiffFlowDocumentRenderer.FrozenBrush("#FFE57373");
 
     private const double FontSizePx = 12.0;
     private static readonly Typeface MonoTypeface = new(
@@ -55,8 +53,8 @@ internal static class ConflictSideFlowDocumentRenderer
     {
         var document = NewDocument(pageWidth);
         var (distinctBackground, distinctForeground) = isTheirs
-            ? (TheirsDistinctBg, TheirsDistinctFg)
-            : (OursDistinctBg, OursDistinctFg);
+            ? (TheirsDistinctBg, "Error")
+            : (OursDistinctBg, "Success");
 
         if (lines is null || lines.Count == 0)
         {
@@ -74,7 +72,7 @@ internal static class ConflictSideFlowDocumentRenderer
             var run = new Run(line.Text);
             if (line.Kind == "Distinct")
             {
-                run.Foreground = distinctForeground;
+                run.SetResourceReference(TextElement.ForegroundProperty, distinctForeground);
                 paragraph.Background = distinctBackground;
             }
             else
