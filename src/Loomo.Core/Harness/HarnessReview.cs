@@ -36,7 +36,17 @@ public enum HarnessDecisionKind { Requested, Dismissed }
 
 /// <summary>要改善箇所を人間がどうしたか。<see cref="ReviewId"/> はそのとき見ていた分析
 /// ——「頼んだ」はその分析の中だけで効き（次の分析で再発していればまた出す）、「見送り」は取り消すまで効く。</summary>
-public sealed record HarnessReviewDecision(HarnessDecisionKind Kind, DateTimeOffset At, string Title, string ReviewId);
+/// <param name="RequestId">「直してもらう」の依頼の名前。Claude Code は終わりに同じ名前の <c>.json</c> へ結果を書く。</param>
+/// <param name="TabId">頼んだ Claude Code の居るターミナルのタブ。</param>
+/// <param name="Stopped">結果を書かないまま Claude Code が終わった。</param>
+public sealed record HarnessReviewDecision(HarnessDecisionKind Kind, DateTimeOffset At, string Title, string ReviewId,
+    string? RequestId = null, Guid? TabId = null, bool Stopped = false);
+
+/// <summary>「直してもらう」の結果（Claude Code が書く）。</summary>
+/// <param name="Fixed">直した。false なら、見立てが合わない等で直さなかった。</param>
+/// <param name="Commits">作ったコミット（古い順）。git の外だけを変えたなら空。</param>
+/// <param name="Repository">コミットのあるリポジトリ。空ならワークスペースのフォルダー。</param>
+public sealed record HarnessFixResult(bool Fixed, string Summary, IReadOnlyList<string> Commits, string Repository);
 
 /// <summary>始めたがまだ結果を読めていない分析。</summary>
 public sealed record HarnessPendingReview(string Id, DateTimeOffset StartedAt, Guid? TabId, string? Note);
@@ -160,6 +170,13 @@ public sealed class HarnessReviewStore(string root)
     public static void SaveDecisions(string directory, IReadOnlyDictionary<string, HarnessReviewDecision> decisions)
         => Write(Path.Combine(directory, "decisions.json"), decisions);
 
+    /// <summary>「直してもらう」の結果。まだ書かれていない・約束の形でないなら null。</summary>
+    public static HarnessFixResult? LoadFix(string directory, string requestId)
+        => Read<FixResultDto>(ResultPath(directory, requestId)) is { Outcome: { } outcome } dto && outcome.Trim() is ("fixed" or "notFixed")
+            ? new HarnessFixResult(dto.Outcome!.Trim() == "fixed", Text(dto.Summary),
+                Texts(dto.Commits).Where(c => c.Length is >= 7 and <= 64 && c.All(char.IsAsciiHexDigit)).ToList(), Text(dto.Repository))
+            : null;
+
     private static T? Read<T>(string path) where T : class
     {
         try { return File.Exists(path) ? JsonSerializer.Deserialize<T>(File.ReadAllText(path), Json) : null; }
@@ -179,6 +196,7 @@ public sealed class HarnessReviewStore(string root)
     private sealed record FindingDto(string? Id, string? Title, List<string?>? Aspects, string? Status, int? Conversations, string? What,
         List<EvidenceDto?>? Evidence, FixDto? Fix);
     private sealed record EvidenceDto(string? Path, int? Line, string? Note);
+    private sealed record FixResultDto(string? Outcome, string? Summary, List<string?>? Commits, string? Repository);
     private sealed record FixDto(string? Where, string? How);
     private sealed record FollowUpDto(string? Id, string? Title, string? Outcome, string? Note);
     private sealed record AspectDto(string? Name, string? Verdict, string? Note);

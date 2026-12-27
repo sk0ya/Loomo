@@ -315,9 +315,17 @@
                                         <!-- 決める（本文が長くても見えるよう下に留める） -->
                                         <WrapPanel DockPanel.Dock="Bottom" Margin="16,8,12,10">
                                             <Button Style="{StaticResource FlatButton}" Margin="0,0,8,0" Padding="12,3"
-                                                    Content="{Binding SelectedReviewRow.RequestLabel}" Command="{Binding RequestFixCommand}"
-                                                    ToolTip="新しいターミナルの Claude Code にこの 1 件を頼む"
+                                                    Content="直してもらう" Command="{Binding RequestFixCommand}" ToolTip="新しいターミナルの Claude Code にこの 1 件を頼む"
                                                     Visibility="{Binding SelectedReviewRow.CanRequest, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" />
+                                            <Button Style="{StaticResource FlatButton}" Margin="0,0,8,0" Padding="12,3"
+                                                    Content="変更を見る" Command="{Binding ShowFixChangesCommand}" ToolTip="直したコミットの差分を開く"
+                                                    Visibility="{Binding SelectedReviewRow.CanShowChanges, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" />
+                                            <Button Style="{StaticResource FlatButton}" Margin="0,0,8,0" Padding="12,3"
+                                                    Content="ターミナルを見る" Command="{Binding ShowFixTerminalCommand}" ToolTip="直している Claude Code のタブを前に出す"
+                                                    Visibility="{Binding SelectedReviewRow.CanShowFixTerminal, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" />
+                                            <Button Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Padding="12,3"
+                                                    Content="もう一度頼む" Command="{Binding RequestFixCommand}" ToolTip="新しいターミナルの Claude Code にこの 1 件を頼む"
+                                                    Visibility="{Binding SelectedReviewRow.CanRequestAgain, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" />
                                             <Button Style="{StaticResource SecondaryButton}" Padding="12,3"
                                                     Content="見送る" Command="{Binding DismissCommand}" ToolTip="次の分析でも出さない（「そのほか」から戻せる）"
                                                     Visibility="{Binding SelectedReviewRow.IsOpen, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" />
@@ -330,6 +338,11 @@
                                                 <TextBox Style="{StaticResource BodyText}" FontSize="{DynamicResource Fs15}" FontWeight="SemiBold"
                                                          Text="{Binding SelectedReviewRow.Title, Mode=OneWay}" />
                                                 <TextBlock Style="{StaticResource Dim}" Margin="0,4,0,0" TextWrapping="Wrap" Text="{Binding SelectedReviewRow.SubTitle}" />
+                                                <StackPanel Visibility="{Binding SelectedReviewRow.HasResult, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">
+                                                    <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding SelectedReviewRow.ResultTitle}" />
+                                                    <TextBox Style="{StaticResource BodyText}" Text="{Binding SelectedReviewRow.Result.Summary, Mode=OneWay}" />
+                                                    <TextBlock Style="{StaticResource SectionTitle}" Margin="0,16,0,-8" Text="見つかったこと" />
+                                                </StackPanel>
                                                 <TextBox Style="{StaticResource BodyText}" Margin="0,12,0,0" Text="{Binding SelectedReviewRow.What, Mode=OneWay}" />
 
                                                 <StackPanel Visibility="{Binding SelectedReviewRow.HasFix, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">

@@ -90,14 +90,14 @@ public sealed class HarnessReviewTests : IDisposable
             ["gone"] = Decision(HarnessDecisionKind.Dismissed, "昔に見送ったもの"),
         };
 
-        var (main, others) = HarnessReviewRows.Build(review, decisions, _ => null, _ => null);
+        var (main, others) = HarnessReviewRows.Build(review, decisions, new Dictionary<string, HarnessFixResult>(), _ => null, _ => null);
         Assert.Equal([("scope", HarnessReviewRowKind.Open), ("flaky", HarnessReviewRowKind.Requested)], main.Select(r => (r.DecisionId!, r.Kind)));
         // また起きた件は要改善の側に出ているので、確認には重ねて出さない。
         Assert.Equal(["前の件", "検証", "昔に見送ったもの"], others.Select(r => r.Title));
 
         // 前の分析で頼んだだけのものは、次の分析でまた出たら要改善に戻る。
         decisions["flaky"] = Decision(HarnessDecisionKind.Requested, "不安定なテストが残る", review: "20261201-000000");
-        Assert.All(HarnessReviewRows.Build(review, decisions, _ => null, _ => null).Main, r => Assert.True(r.IsOpen));
+        Assert.All(HarnessReviewRows.Build(review, decisions, new Dictionary<string, HarnessFixResult>(), _ => null, _ => null).Main, r => Assert.True(r.IsOpen));
     }
 
     [Fact]
@@ -233,6 +233,38 @@ public sealed class HarnessReviewTests : IDisposable
         Assert.Contains("不安定なテストが残る", File.ReadAllText(RequestIn(claude.Started[1].Prompt)));
         Assert.Equal(HarnessReviewRowKind.Requested, vm.SelectedReviewRow!.Kind);
         Assert.Equal(HarnessDecisionKind.Requested, HarnessReviewStore.LoadDecisions(directory)["flaky"].Kind);
+        Assert.Equal("作業中", vm.SelectedReviewRow.Meta);
+
+        // 終わったら「直した」へ移り、直した内容と変更が見られる。
+        await vm.PollFixesAsync();
+        Assert.Equal(HarnessReviewRowKind.Requested, vm.SelectedReviewRow.Kind);
+        File.WriteAllText(RequestIn(claude.Started[1].Prompt).Replace(".request.md", ".json"),
+            """{ "outcome": "fixed", "summary": "待ち方を直した", "commits": ["abcdef1", "--bad", "abcdef2"] }""");
+        await vm.PollFixesAsync();
+        Assert.Equal(HarnessReviewRowKind.Fixed, vm.SelectedReviewRow.Kind);
+        Assert.Equal("待ち方を直した", vm.SelectedReviewRow.Result!.Summary);
+        DiffOpenTarget? shown = null;
+        vm.ChangesRequested += (_, target) => shown = target;
+        vm.ShowFixChangesCommand.Execute(null);
+        var scope = Assert.IsType<DiffOpenTarget.CommitScope>(shown);
+        Assert.Equal(("abcdef1^", "abcdef2"), (scope.FromRef, scope.ToRef));
+
+        // 開き直しても「直した」のまま。
+        await vm.RefreshCommand.ExecuteAsync(null);
+        Assert.Equal(HarnessReviewRowKind.Fixed, vm.ReviewRows.Single(r => r.DecisionId == "flaky").Kind);
+
+        // 直さなかったものは理由を出して、もう一度決めてもらう。結果なしで終わったら、そう出す。
+        vm.SelectedReviewRow = vm.ReviewRows.Single(r => r.DecisionId == "scope");
+        await vm.RequestFixCommand.ExecuteAsync(null);
+        claude.Stopped = true;
+        await vm.PollFixesAsync();
+        await vm.PollFixesAsync();
+        Assert.Equal("途中で終わった", vm.SelectedReviewRow!.Meta);
+        Assert.True(vm.RequestFixCommand.CanExecute(null));
+        File.WriteAllText(RequestIn(claude.Started[2].Prompt).Replace(".request.md", ".json"), """{ "outcome": "notFixed", "summary": "見立てが違う" }""");
+        await vm.RefreshCommand.ExecuteAsync(null);
+        Assert.Equal(HarnessReviewRowKind.NotFixed, vm.SelectedReviewRow!.Kind);
+        Assert.True(vm.SelectedReviewRow.IsOpen);
     });
 
     [Fact]

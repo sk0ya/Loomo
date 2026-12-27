@@ -97,6 +97,9 @@ public sealed partial class HarnessPaneViewModel : ObservableObject
     /// <summary>エディタで開く（ShellWindow が受ける）。</summary>
     public event EventHandler<HarnessOpenRequest>? OpenRequested;
 
+    /// <summary>直した変更を Diff に出してほしい（§37.5）。</summary>
+    public event EventHandler<DiffOpenTarget>? ChangesRequested;
+
     /// <summary>タブ・期間が変わった（ワークスペースへ保存する合図）。</summary>
     public event EventHandler? StateChanged;
 

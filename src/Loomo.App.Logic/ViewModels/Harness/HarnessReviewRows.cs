@@ -5,7 +5,7 @@ using sk0ya.Loomo.Services;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
-public enum HarnessReviewRowKind { Open, Requested, Dismissed, FollowUp, Aspect }
+public enum HarnessReviewRowKind { Open, NotFixed, Requested, Fixed, Dismissed, FollowUp, Aspect }
 
 /// <summary>会話の一言（根拠の前後のやり取り）。</summary>
 public sealed class HarnessExcerptRow(HarnessExcerptLine line)
@@ -48,13 +48,19 @@ public sealed class HarnessReviewRow
     /// <summary>直す場所がいま開けるファイルなら、その絶対パス。</summary>
     public string? FixPath { get; init; }
     public HarnessReviewFinding? Finding { get; init; }
+    /// <summary>頼んだ結果（直した内容、直さなかった理由）。まだ無ければ null。</summary>
+    public HarnessFixResult? Result { get; init; }
+    /// <summary>頼んだ Claude Code のタブ。</summary>
+    public Guid? TabId { get; init; }
     /// <summary>「直してもらう」「見送る」を覚える鍵（要改善箇所の id）。</summary>
     public string? DecisionId { get; init; }
 
     public string Group => Kind switch
     {
         HarnessReviewRowKind.Open => "要改善",
+        HarnessReviewRowKind.NotFixed => "直さなかった",
         HarnessReviewRowKind.Requested => "直すよう頼んだ",
+        HarnessReviewRowKind.Fixed => "直した",
         HarnessReviewRowKind.FollowUp => "前に頼んだことの確認",
         HarnessReviewRowKind.Aspect => "観点ごとの見立て",
         _ => "見送り",
@@ -63,10 +69,17 @@ public sealed class HarnessReviewRow
     public bool HasFix => FixWhere.Length > 0 || FixHow.Length > 0;
     public bool HasEvidence => Evidence.Count > 0;
     public bool CanOpenFix => FixPath is not null;
-    public bool CanRequest => Kind is HarnessReviewRowKind.Open or HarnessReviewRowKind.Requested;
-    public bool IsOpen => Kind == HarnessReviewRowKind.Open;
+    /// <summary>主の操作が「直してもらう」。</summary>
+    public bool CanRequest => Kind is HarnessReviewRowKind.Open or HarnessReviewRowKind.NotFixed;
+    /// <summary>もう頼んである。頼み直しは従の操作。</summary>
+    public bool CanRequestAgain => Kind is HarnessReviewRowKind.Requested or HarnessReviewRowKind.Fixed;
+    /// <summary>まだ人間が決めていない（直さなかったものは、もう一度決めてもらう）。</summary>
+    public bool IsOpen => CanRequest;
     public bool IsDismissed => Kind == HarnessReviewRowKind.Dismissed;
-    public string RequestLabel => Kind == HarnessReviewRowKind.Requested ? "もう一度頼む" : "直してもらう";
+    public bool HasResult => Result is { Summary.Length: > 0 };
+    public string ResultTitle => Result is { Fixed: true } ? "直した内容" : "直さなかった理由";
+    public bool CanShowChanges => Result is { Commits.Count: > 0 };
+    public bool CanShowFixTerminal => Kind == HarnessReviewRowKind.Requested && TabId is not null;
 
     /// <summary>画面の読み上げ用。</summary>
     public override string ToString() => Meta.Length == 0 ? $"{Group} {Title}" : $"{Group} {Title} {Meta}";
@@ -75,28 +88,43 @@ public sealed class HarnessReviewRow
 /// <summary>結果と人間の選択から一覧を組む（純ロジック）。</summary>
 public static class HarnessReviewRows
 {
+    /// <param name="fixes">頼んだ結果（鍵は要改善箇所の id）。</param>
     /// <param name="conversationOf">記録のパスから会話の名前（開始と題）。読み込んでいなければ null。</param>
     /// <param name="fixPathOf">直す場所の文字列から開けるファイル。無ければ null。</param>
     public static (IReadOnlyList<HarnessReviewRow> Main, IReadOnlyList<HarnessReviewRow> Others) Build(
         HarnessReview review, IReadOnlyDictionary<string, HarnessReviewDecision> decisions,
-        Func<string, string?> conversationOf, Func<string, string?> fixPathOf)
+        IReadOnlyDictionary<string, HarnessFixResult> fixes, Func<string, string?> conversationOf, Func<string, string?> fixPathOf)
     {
         var main = new List<HarnessReviewRow>();
         var others = new List<HarnessReviewRow>();
         foreach (var f in review.Findings)
         {
             decisions.TryGetValue(f.Id, out var decision);
+            var result = decision is { Kind: HarnessDecisionKind.Requested } && decision.ReviewId == review.Id ? fixes.GetValueOrDefault(f.Id) : null;
             var kind = decision switch
             {
                 { Kind: HarnessDecisionKind.Dismissed } => HarnessReviewRowKind.Dismissed,
-                { Kind: HarnessDecisionKind.Requested } d when d.ReviewId == review.Id => HarnessReviewRowKind.Requested,
+                { Kind: HarnessDecisionKind.Requested } d when d.ReviewId == review.Id => result switch
+                {
+                    null => HarnessReviewRowKind.Requested,
+                    { Fixed: true } => HarnessReviewRowKind.Fixed,
+                    _ => HarnessReviewRowKind.NotFixed,
+                },
                 _ => HarnessReviewRowKind.Open,
             };
             var row = new HarnessReviewRow
             {
                 Key = "finding:" + f.Id, DecisionId = f.Id, Kind = kind, Title = f.Title, Finding = f, What = f.What,
-                Meta = string.Join("・", new[] { f.Recurred ? "再発" : null, f.Conversations is { } n ? $"{n}会話" : null }.Where(x => x is not null)),
-                SubTitle = string.Join("・", f.Aspects) + (kind == HarnessReviewRowKind.Requested ? $"　{HarnessFormat.Time(decision!.At)} に頼んだ" : ""),
+                Result = result, TabId = decision?.TabId,
+                Meta = kind switch
+                {
+                    HarnessReviewRowKind.Requested when decision!.Stopped => "途中で終わった",
+                    HarnessReviewRowKind.Requested when decision!.RequestId is not null => "作業中",
+                    HarnessReviewRowKind.Fixed => "",
+                    _ => string.Join("・", new[] { f.Recurred ? "再発" : null, f.Conversations is { } n ? $"{n}会話" : null }.Where(x => x is not null)),
+                },
+                SubTitle = string.Join("・", f.Aspects)
+                    + (kind is HarnessReviewRowKind.Requested or HarnessReviewRowKind.Fixed or HarnessReviewRowKind.NotFixed ? $"　{HarnessFormat.Time(decision!.At)} に頼んだ" : ""),
                 Evidence = f.Evidence.Select(e => new HarnessEvidenceRow(e,
                     (IsRecord(e.Path) ? conversationOf(e.Path) : null) ?? Path.GetFileNameWithoutExtension(e.Path), IsRecord(e.Path))).ToList(),
                 FixWhere = f.FixWhere, FixHow = f.FixHow, FixPath = fixPathOf(f.FixWhere),

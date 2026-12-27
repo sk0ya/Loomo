@@ -117,6 +117,14 @@ public sealed class HarnessPaneScene : IScene
         new SceneStep("excerpt", () => _vm!.ToggleEvidenceCommand.Execute(_vm.ReviewRows[0].Evidence[0])),
         new SceneStep("long", () => _vm!.SelectedReviewRow = _vm.ReviewRows[1]),
         new SceneStep("requested", () => { _vm!.SelectedReviewRow = _vm.ReviewRows[0]; _vm.RequestFixCommand.Execute(null); }),
+        new SceneStep("fixed", () =>
+        {
+            var request = Directory.GetFiles(_reviews, "fix-*.request.md").Single();
+            File.WriteAllText(request.Replace(".request.md", ".json"), """
+                { "outcome": "fixed", "summary": "繋ぎ直しが早すぎてホストに断られていたので、席が空くまで待つようにした。並べて 3 回流して落ちないことを確かめた。", "commits": ["20a87197"] }
+                """);
+            Reload();
+        }),
         new SceneStep("others", () => { _vm!.SelectedReviewRow = _vm.ReviewRows[0]; _vm.DismissCommand.Execute(null); _vm.ShowOthers = true; }),
         new SceneStep("dismissed", () => _vm!.SelectedReviewRow = _vm.ReviewRows.FirstOrDefault(r => r.IsDismissed)),
         new SceneStep("problem", () =>

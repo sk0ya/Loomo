@@ -19,6 +19,8 @@ public sealed partial class HarnessPaneViewModel
     private HarnessReview? _review;
     private HarnessPendingReview? _pending;
     private Dictionary<string, HarnessReviewDecision> _decisions = new(StringComparer.Ordinal);
+    private Dictionary<string, HarnessFixResult> _fixes = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _stoppedFixPolls = new(StringComparer.Ordinal);
     private IReadOnlyList<HarnessReviewRow> _mainRows = [];
     private IReadOnlyList<HarnessReviewRow> _otherRows = [];
     private DispatcherTimer? _pollTimer;
@@ -98,9 +100,14 @@ public sealed partial class HarnessPaneViewModel
     {
         var directory = CurrentReviewDirectory();
         var loaded = directory is null
-            ? (Review: null, Pending: null, Decisions: new Dictionary<string, HarnessReviewDecision>(StringComparer.Ordinal))
-            : await Task.Run(() => (Review: HarnessReviewStore.LoadLatest(directory), Pending: HarnessReviewStore.LoadPending(directory),
-                Decisions: HarnessReviewStore.LoadDecisions(directory)));
+            ? (Review: null, Pending: null, Decisions: new Dictionary<string, HarnessReviewDecision>(StringComparer.Ordinal),
+                Fixes: new Dictionary<string, HarnessFixResult>(StringComparer.Ordinal))
+            : await Task.Run(() =>
+            {
+                var decisions = HarnessReviewStore.LoadDecisions(directory);
+                return (Review: HarnessReviewStore.LoadLatest(directory), Pending: HarnessReviewStore.LoadPending(directory),
+                    Decisions: decisions, Fixes: ReadFixes(directory, decisions));
+            });
         if (directory != CurrentReviewDirectory())
             return;   // 読んでいる間にワークスペースが替わった
         if (_reviewDirectory != directory)
@@ -110,7 +117,9 @@ public sealed partial class HarnessPaneViewModel
         }
         _review = loaded.Review;
         _decisions = loaded.Decisions;
+        _fixes = loaded.Fixes;
         SetPending(loaded.Pending);
+        UpdatePolling();
         await RebuildReviewRowsAsync();
         await PollAsync();   // Loomo を閉じている間に終わっていれば、すぐ出す
     }
@@ -127,7 +136,18 @@ public sealed partial class HarnessPaneViewModel
         ProblemText = pending?.Note ?? "";
         WaitingText = pending is null ? "" : $"分析中（{HarnessFormat.Time(pending.StartedAt)} から）。終わると結果がここに出ます。";
         CanShowTerminal = pending?.TabId is not null;
-        if (pending is null)
+        UpdatePolling();
+    }
+
+    /// <summary>頼んだまま結果の出ていない要改善箇所。</summary>
+    private List<KeyValuePair<string, HarnessReviewDecision>> WaitingFixes()
+        => _decisions.Where(d => d.Value is { Kind: HarnessDecisionKind.Requested, RequestId: not null, Stopped: false }
+            && d.Value.ReviewId == _review?.Id && !_fixes.ContainsKey(d.Key)).ToList();
+
+    /// <summary>分析か「直してもらう」の結果を待っている間だけ、ファイルを見に行く。</summary>
+    private void UpdatePolling()
+    {
+        if (_pending is null && WaitingFixes().Count == 0)
         {
             _pollTimer?.Stop();
             return;
@@ -135,7 +155,11 @@ public sealed partial class HarnessPaneViewModel
         if (_pollTimer is null)
         {
             _pollTimer = new DispatcherTimer { Interval = PollInterval };
-            _pollTimer.Tick += async (_, _) => await PollAsync();
+            _pollTimer.Tick += async (_, _) =>
+            {
+                await PollAsync();
+                await PollFixesAsync();
+            };
         }
         _pollTimer.Start();
     }
@@ -145,23 +169,37 @@ public sealed partial class HarnessPaneViewModel
         var version = ++_rowsVersion;
         var review = _review;
         var decisions = new Dictionary<string, HarnessReviewDecision>(_decisions, StringComparer.Ordinal);
+        var fixes = new Dictionary<string, HarnessFixResult>(_fixes, StringComparer.Ordinal);
         var folders = _workspace.Folders.ToList();
         var conversations = (_snapshot?.Runs ?? [])
             .GroupBy(r => r.TranscriptPath, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => $"{HarnessFormat.Time(g.First().StartedAt)}  {g.First().Title}", StringComparer.OrdinalIgnoreCase);
         var (main, others) = review is null
             ? ([], [])
-            : await Task.Run(() => HarnessReviewRows.Build(review, decisions,
+            : await Task.Run(() => HarnessReviewRows.Build(review, decisions, fixes,
                 path => conversations.GetValueOrDefault(path) ?? OlderConversation(path), where => ResolveFixPath(where, folders)));
         if (version != _rowsVersion)
             return;
+        KeepOpenEvidence(_mainRows.Concat(_otherRows), main.Concat(others));
         (_mainRows, _otherRows) = (main, others);
         HasReview = review is not null;
-        NothingToImprove = review is not null && main.All(r => r.Kind != HarnessReviewRowKind.Open);
+        NothingToImprove = review is not null && main.All(r => r.Kind == HarnessReviewRowKind.Fixed);
         ReviewSummary = review is null ? "" : $"前回 {HarnessFormat.Date(review.At)}"
             + (review.From.Length > 0 && review.To.Length > 0 && review.Conversations is { } n ? $"（{review.From}〜{review.To} の {n} 会話）" : "");
         OthersLabel = $"そのほか {others.Count}";
         ShowRows();
+    }
+
+    /// <summary>組み直しても、開いて読んでいたやり取りは開いたままにする。</summary>
+    private static void KeepOpenEvidence(IEnumerable<HarnessReviewRow> before, IEnumerable<HarnessReviewRow> after)
+    {
+        var open = before.SelectMany(r => r.Evidence.Where(e => e.IsOpen).Select(e => (r.Key, Row: e))).ToList();
+        foreach (var row in open.Count == 0 ? [] : after)
+        foreach (var evidence in row.Evidence)
+        {
+            if (open.FirstOrDefault(o => o.Key == row.Key && o.Row.Evidence == evidence.Evidence).Row is { } old)
+                (evidence.Excerpt, evidence.ExcerptProblem, evidence.IsOpen) = (old.Excerpt, old.ExcerptProblem, true);
+        }
     }
 
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _olderConversations = new(StringComparer.OrdinalIgnoreCase);
@@ -296,6 +334,65 @@ public sealed partial class HarnessPaneViewModel
         }
     }
 
+    private static Dictionary<string, HarnessFixResult> ReadFixes(string directory, IEnumerable<KeyValuePair<string, HarnessReviewDecision>> decisions)
+    {
+        var fixes = new Dictionary<string, HarnessFixResult>(StringComparer.Ordinal);
+        foreach (var (id, decision) in decisions)
+        {
+            if (decision is { Kind: HarnessDecisionKind.Requested, RequestId: { } request } && HarnessReviewStore.LoadFix(directory, request) is { } fix)
+                fixes[id] = fix;
+        }
+        return fixes;
+    }
+
+    private bool _pollingFixes;
+
+    /// <summary>頼んだものの結果が書かれたか、書かれないまま Claude Code が終わったかを見る。</summary>
+    internal async Task PollFixesAsync()
+    {
+        if (_pollingFixes || _reviewDirectory is not { } directory || WaitingFixes() is not { Count: > 0 } waiting)
+            return;
+        _pollingFixes = true;
+        try
+        {
+            var found = await Task.Run(() => ReadFixes(directory, waiting));
+            if (directory != _reviewDirectory)
+                return;
+            var changed = false;
+            foreach (var (id, decision) in waiting)
+            {
+                if (!_decisions.TryGetValue(id, out var current) || current != decision)
+                    continue;   // 読んでいる間に頼み直した・見送った
+                if (found.TryGetValue(id, out var fix))
+                {
+                    _fixes[id] = fix;
+                    changed = true;
+                    if (fix.Fixed) ToastService.Success($"直しました：{decision.Title}");
+                    else ToastService.Info($"直しませんでした：{decision.Title}");
+                    continue;
+                }
+                var stopped = decision.TabId is { } tab && Claude?.HasStopped(tab) == true ? _stoppedFixPolls.GetValueOrDefault(id) + 1 : 0;
+                _stoppedFixPolls[id] = stopped;
+                if (stopped < 2)
+                    continue;
+                var next = new Dictionary<string, HarnessReviewDecision>(_decisions, StringComparer.Ordinal) { [id] = decision with { Stopped = true } };
+                HarnessReviewStore.SaveDecisions(directory, next);
+                _decisions = next;
+                changed = true;
+            }
+            if (changed)
+            {
+                UpdatePolling();
+                await RebuildReviewRowsAsync();
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }   // 次の確認でもう一度
+        finally
+        {
+            _pollingFixes = false;
+        }
+    }
+
     private void SetProblem(string directory, HarnessPendingReview pending, string note)
     {
         if (pending.Note == note)
@@ -332,7 +429,7 @@ public sealed partial class HarnessPaneViewModel
 
     // ===== 1 件をどうするか =====
 
-    private bool CanRequestFix => !IsStarting && SelectedReviewRow is { CanRequest: true };
+    private bool CanRequestFix => !IsStarting && (SelectedReviewRow is { CanRequest: true } || SelectedReviewRow is { CanRequestAgain: true });
 
     [RelayCommand(CanExecute = nameof(CanRequestFix))]
     private async Task RequestFixAsync()
@@ -343,12 +440,18 @@ public sealed partial class HarnessPaneViewModel
         IsStarting = true;
         try
         {
-            var request = Path.Combine(directory, $"{HarnessReviewStore.FixPrefix}{HarnessReviewStore.NewId(DateTimeOffset.Now)}.request.md");
-            await Task.Run(() => File.WriteAllText(request, HarnessAnalysisPrompt.BuildFix(finding)));
-            if (await claude.StartAsync(folder, $"{request} を読んで、書かれている 1 件を直してください。", directory) is null
+            // 名前は秒まで。続けて頼んでも前の依頼・結果と重ならないようにずらす。
+            var at = DateTimeOffset.Now;
+            while (File.Exists(HarnessReviewStore.RequestPath(directory, HarnessReviewStore.FixPrefix + HarnessReviewStore.NewId(at))))
+                at = at.AddSeconds(1);
+            var id = HarnessReviewStore.FixPrefix + HarnessReviewStore.NewId(at);
+            var request = HarnessReviewStore.RequestPath(directory, id);
+            await Task.Run(() => File.WriteAllText(request, HarnessAnalysisPrompt.BuildFix(finding, HarnessReviewStore.ResultPath(directory, id))));
+            if (await claude.StartAsync(folder, $"{request} を読んで、書かれている 1 件を直してください。", directory) is not { } tab
                 || directory != _reviewDirectory)
                 return;
-            await DecideAsync(finding.Id, new HarnessReviewDecision(HarnessDecisionKind.Requested, DateTimeOffset.Now, finding.Title, review.Id));
+            await DecideAsync(finding.Id,
+                new HarnessReviewDecision(HarnessDecisionKind.Requested, DateTimeOffset.Now, finding.Title, review.Id, id, tab));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -358,6 +461,22 @@ public sealed partial class HarnessPaneViewModel
         {
             IsStarting = false;
         }
+    }
+
+    [RelayCommand]
+    private void ShowFixTerminal()
+    {
+        if (SelectedReviewRow is { TabId: { } tab })
+            Claude?.Show(tab);
+    }
+
+    /// <summary>直した変更を Diff で見る。</summary>
+    [RelayCommand]
+    private void ShowFixChanges()
+    {
+        if (SelectedReviewRow is { Result: { Commits: { Count: > 0 } commits } result } row
+            && (Path.IsPathFullyQualified(result.Repository) ? result.Repository : _workspace.PrimaryFolder) is { } repository)
+            ChangesRequested?.Invoke(this, new DiffOpenTarget.CommitScope(repository, commits[0] + "^", commits[^1], row.Title, row.Title) { SessionCommits = commits });
     }
 
     [RelayCommand]
@@ -389,6 +508,9 @@ public sealed partial class HarnessPaneViewModel
         if (!TryStore(() => HarnessReviewStore.SaveDecisions(directory, next)))
             return false;
         _decisions = next;
+        _fixes.Remove(id);
+        _stoppedFixPolls.Remove(id);
+        UpdatePolling();
         if (select is not null)
             SelectedReviewRow = select;
         await RebuildReviewRowsAsync();

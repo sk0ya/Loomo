@@ -158,7 +158,7 @@ public static class HarnessAnalysisPrompt
     }
 
     /// <summary>1 件を直してもらう依頼。</summary>
-    public static string BuildFix(HarnessReviewFinding finding)
+    public static string BuildFix(HarnessReviewFinding finding, string resultPath)
     {
         var sb = new StringBuilder();
         sb.AppendLine($"# 直してほしいこと：{finding.Title}");
@@ -177,6 +177,18 @@ public static class HarnessAnalysisPrompt
         sb.AppendLine();
         sb.AppendLine("直す前に、見立てと案が今も合っているかを確かめる。合っていなければ直さずに理由を伝える。");
         sb.AppendLine("この 1 件だけを直し、ほかの変更は足さない。指示を足すなら短く、既にある節に寄せる。このワークスペースの作法（コミット・検証）に従う。");
+        sb.AppendLine();
+        sb.AppendLine("## 終わったら");
+        sb.AppendLine();
+        sb.AppendLine($"直した・直さなかったのどちらでも、最後に必ず `{resultPath}` へ次の形の JSON（UTF-8）を書く。人間はこれを画面で読む。");
+        sb.AppendLine();
+        sb.AppendLine("```json");
+        sb.AppendLine("""{ "outcome": "fixed", "summary": "何をどう変えたかと、どう確かめたか", "commits": ["作ったコミットのハッシュ（古い順）"], "repository": "そのリポジトリの絶対パス" }""");
+        sb.AppendLine("```");
+        sb.AppendLine();
+        sb.AppendLine("- `outcome`：直したなら `fixed`、直さなかったなら `notFixed`（`summary` に理由と、人間が決めることを書く）。");
+        sb.AppendLine("- `summary`：2〜5 文の日本語。確かめていないことがあれば、それも書く。");
+        sb.AppendLine("- `commits`：git の外のファイルだけを変えたなら空の配列。");
         return sb.ToString();
     }
 

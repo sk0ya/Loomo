@@ -440,6 +440,7 @@ public partial class ShellWindow : Window {
         // ハーネスペイン（§37）：根拠の記録・直す場所・設定ファイルはエディタで開く（素材の流れ）。
         // 行へ飛ぶのは開いたタブがそのファイルのときだけ（記録が消えていて開けなかったとき、無関係なタブのカーソルを動かさない）。
         vm.Harness.OpenRequested += async (_, request) => await OpenPathInEditorAsync(request.Path, request.Line, 0);
+        vm.Harness.ChangesRequested += (_, target) => ShowDiff(target);
         vm.Harness.Claude = new HarnessClaude(() => WorkStart, this, id => _paneActivity.IsTerminalBusy(id));
         vm.Harness.StateChanged += (_, _) => SaveActiveWorkspaceSnapshot();
         vm.FolderTree.OpenInViewerRequested += (_, path) => OpenPathInViewer(path);
