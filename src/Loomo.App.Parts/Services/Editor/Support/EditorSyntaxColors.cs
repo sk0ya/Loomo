@@ -45,10 +45,49 @@ internal static class EditorSyntaxColors
     /// 呼び出し側にアプリのテーマ色（<c>Fg</c>）を使わせる——エディタの既定前景は「暗い背景の上の明るい灰」で、
     /// アプリ側だけ明色テーマにしているとき本文がほぼ読めなくなるため。色を付けるのはキーワード・文字列・
     /// コメントのように<b>その色自体に意味がある</b>種別だけに絞る。
+    /// その色も、アプリとエディタの明暗が食い違うときは地に沈む（明るい地の上の Dracula の黄色など）ので、色相を保って寄せる。
     /// </summary>
     internal static Brush? Foreground(TokenKind kind) => kind switch
     {
         TokenKind.Text or TokenKind.Identifier or TokenKind.Operator => null,
-        _ => _theme.GetTokenBrush(kind),
+        _ => ReadableOn(Application.Current?.TryFindResource("BgAlt") as SolidColorBrush, _theme.GetTokenBrush(kind)),
     };
+
+    private static readonly Dictionary<(Color Surface, Color Token), Brush> Adjusted = new();
+
+    private static Brush? ReadableOn(SolidColorBrush? surface, Brush? token)
+    {
+        if (surface is null || token is not SolidColorBrush solid || _theme.Background is not SolidColorBrush editor) return token;
+        var color = Readable(solid.Color, editor.Color, surface.Color);
+        if (color == solid.Color) return token;
+        if (Adjusted.TryGetValue((surface.Color, solid.Color), out var known)) return known;
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return Adjusted[(surface.Color, solid.Color)] = brush;
+    }
+
+    /// <summary>
+    /// エディタの地の上で選ばれた色を、明暗の逆な地の上でも読める色にする。明暗が同じなら<b>触らない</b>——エディタと同じ色で
+    /// 読めることの方が大事で、淡いコメントのような配色の意図も残すため。
+    /// </summary>
+    internal static Color Readable(Color token, Color editorBackground, Color surface)
+    {
+        var light = IsLight(surface);
+        if (IsLight(editorBackground) == light) return token;
+        var toward = light ? Colors.Black : Colors.White;
+        var color = token;
+        for (var step = 1; step <= 20 && ThemeManager.Contrast(color, surface) < MinContrast; step++)
+        {
+            var k = step / 20.0;
+            byte Mix(byte from, byte to) => (byte)Math.Round(from + (to - from) * k);
+            color = Color.FromRgb(Mix(token.R, toward.R), Mix(token.G, toward.G), Mix(token.B, toward.B));
+        }
+        return color;
+    }
+
+    /// <summary>追加・削除の行と行内差分の濃い塗りの上でも読めるよう、地に対しては 4.5 より余裕を持たせる。</summary>
+    private const double MinContrast = 6.0;
+
+    private static bool IsLight(Color color)
+        => ThemeManager.Contrast(color, Colors.Black) > ThemeManager.Contrast(color, Colors.White);
 }
