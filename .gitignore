@@ -73,6 +73,7 @@ Desktop.ini
 # Claude Code ランタイム状態（worktrees・ロック等）。AGENTS.md から指しているプロジェクトスキルだけは
 # 他の PC でも同じ手順になるよう追跡する。
 .claude/*
+!.claude/settings.json
 !.claude/skills/
 .claude/skills/*
 !.claude/skills/ui-usability/

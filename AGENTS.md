@@ -15,7 +15,7 @@ not bundled; C# keeps only its highlighters and the external Roslyn Language Ser
 - Design doc: `docs/設計/` (Japanese). Start at `docs/設計/README.md` (index + §→file map); §N references
   throughout the code resolve there. Chapters and many sources are 30–80KB with very long lines (XAML,
   `MarkdownPage.cs`): Grep the heading/symbol first, then Read only that range.
-- Comments, commit messages and UI strings are in Japanese — match that.
+- Comments, commit messages and UI strings are in Japanese — match that; so are chat replies, including interim remarks and final reports.
 
 ## Commands
 
