@@ -1,0 +1,66 @@
+using System;
+using System.IO;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using sk0ya.Loomo.Core.Settings;
+
+namespace sk0ya.Loomo.Services.Terminal;
+
+/// <summary>
+/// 再現しない端末の不具合（タブ名の入れ替わり・Alt+V で変な文字が入る）が次に起きたとき、原因を絞るための小さな記録（設計 §34.14）。
+/// 普段使いの版で最初から動く。残すのは時刻・タブの ID・種類・長さだけで、<b>打った文字・送ったバイト・タブの名前は残さない</b>。
+/// 書き込みは呼び出し元を待たせない（順番は保つ）。<see cref="MaxBytes"/> を超えたら 1 世代だけ <c>.old</c> へ回す。
+/// </summary>
+public sealed class TerminalTraceLog
+{
+    internal const long MaxBytes = 1024 * 1024;
+
+    private readonly string _path;
+    private readonly object _gate = new();
+    private Task _tail = Task.CompletedTask;
+
+    public TerminalTraceLog(string path) => _path = path;
+
+    /// <summary>この Loomo の記録先。起動時に <see cref="Start"/> で入る。null（テスト）なら何も残さない。</summary>
+    public static TerminalTraceLog? Current { get; private set; }
+
+    public static void Start() => Current = new TerminalTraceLog(Path.Combine(LoomoDataPaths.Roaming, "terminal-trace.jsonl"));
+
+    /// <summary>端末へ送ったひとかたまり。<paramref name="length"/> はバイト数。</summary>
+    internal void Input(DateTime timeUtc, Guid tab, string kind, int length)
+        => Append(JsonSerializer.Serialize(new { t = timeUtc, tab, kind, n = length }));
+
+    /// <summary>タブの名前まわりの出来事。<paramref name="name"/> は人や Claude が付けた名前、<paramref name="title"/> は見出し（長さだけ残す）。</summary>
+    public void Tab(Guid tab, string kind, string? name = null, string? title = null)
+        => Append(JsonSerializer.Serialize(new { t = DateTime.UtcNow, tab, kind, name = name?.Length ?? 0, title = title?.Length ?? 0 }));
+
+    /// <summary>積んだぶんを書き終えるまで待つ（テスト用）。</summary>
+    internal void Flush()
+    {
+        Task tail;
+        lock (_gate) tail = _tail;
+        tail.Wait();
+    }
+
+    private void Append(string line)
+    {
+        lock (_gate)
+            _tail = _tail.ContinueWith(_ => Write(line), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+    }
+
+    private void Write(string line)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+            if (new FileInfo(_path) is { Exists: true, Length: > MaxBytes })
+                File.Move(_path, _path + ".old", overwrite: true);
+            File.AppendAllText(_path, line + "\n");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // 記録のために端末を止めない（ほかの Loomo が同時に書いている等）。
+        }
+    }
+}

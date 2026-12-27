@@ -1,4 +1,5 @@
-﻿using System.Collections.ObjectModel;
+﻿using sk0ya.Loomo.Services.Terminal;
+using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -785,6 +786,7 @@ public sealed partial class TabsViewModel : ObservableObject
         WatchGroupState(tab);
         tab.SetFileIcon(TerminalIconIndex);
         TerminalTabs.Add(tab);
+        TerminalTraceLog.Current?.Tab(id, "tab-add", name, tab.Title);
     }
 
     public void UpdateTerminalTab(Guid id, string? title)
@@ -792,7 +794,11 @@ public sealed partial class TabsViewModel : ObservableObject
         var tab = TerminalTabs.FirstOrDefault(t => t.Id == id);
         if (tab is null) return;
 
+        var before = tab.Title.Length;
         tab.Title = TerminalTitle(tab.CustomName, title);
+        // 長さが同じ付け替えは残さない——Claude Code の作業中の印（◐／◑）が 1 秒おきに回るため。
+        if (tab.Title.Length != before)
+            TerminalTraceLog.Current?.Tab(id, "tab-title", tab.CustomName, tab.Title);
         tab.SetFileIcon(TerminalIconIndex);
     }
 
@@ -807,6 +813,7 @@ public sealed partial class TabsViewModel : ObservableObject
 
         tab.CustomName = name;
         tab.Title = TerminalTitle(name, shellTitle);
+        TerminalTraceLog.Current?.Tab(id, "tab-rename", name, tab.Title);
         return name;
     }
 

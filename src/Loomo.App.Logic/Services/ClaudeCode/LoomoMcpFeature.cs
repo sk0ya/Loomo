@@ -1,3 +1,4 @@
+using sk0ya.Loomo.Services.Terminal;
 using System.IO;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -360,6 +361,7 @@ internal sealed class LoomoMcpFeature(
                 "The terminal pane is not shown right now, so no tab was opened. Ask the user to show the terminal pane, then try again.");
 
         var tab = await panes.KeepFocusAsync(() => Task.FromResult(terminals.OpenInBackground(start, name)));
+        TerminalTraceLog.Current?.Tab(tab.Id, "claude-open", name);
         var label = name ?? "新しいタブ";
         var where = workspace.ToDisplayPath(start);
         if (command is null)

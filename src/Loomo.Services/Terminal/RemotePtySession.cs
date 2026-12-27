@@ -36,10 +36,13 @@ public sealed class RemotePtySession : ITerminalSession
     private readonly BlockingCollection<(PtyProtocol.FrameType Type, byte[] Payload)> _outbox = new();
     private readonly ManualResetEventSlim _writerDone = new(initialState: false);
     private readonly Thread _writer;
+    /// <summary>入力の種類と長さの記録（§34.14）。書き手のスレッドだけが触る。</summary>
+    private readonly TerminalInputTrace? _inputTrace;
 
-    internal RemotePtySession(NamedPipeClientStream pipe, bool created, int shellProcessId = 0)
+    internal RemotePtySession(NamedPipeClientStream pipe, bool created, int shellProcessId = 0, TerminalInputTrace? inputTrace = null)
     {
         _pipe = pipe;
+        _inputTrace = inputTrace;
         Created = created;
         ShellProcessId = shellProcessId;
         _writer = new Thread(WriteLoop) { IsBackground = true, Name = "RemotePtySessionWriter" };
@@ -173,6 +176,8 @@ public sealed class RemotePtySession : ITerminalSession
             {
                 if (broken)
                     continue;
+                if (type == PtyProtocol.FrameType.Input)
+                    _inputTrace?.Feed(payload, DateTime.UtcNow);
                 try
                 {
                     PtyProtocol.WriteFrame(_pipe, type, payload);

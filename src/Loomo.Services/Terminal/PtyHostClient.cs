@@ -69,7 +69,10 @@ public sealed class PtyHostClient
             var response = ReadResponse(pipe);
             if (response.InUse)
                 throw new PtySessionInUseException(sessionId);
-            return new RemotePtySession(pipe, response.Created, response.ShellProcessId);
+            var trace = TerminalTraceLog.Current;
+            trace?.Tab(sessionId, response.Created ? "shell-new" : "shell-kept");
+            return new RemotePtySession(pipe, response.Created, response.ShellProcessId,
+                trace is null ? null : new TerminalInputTrace(sessionId, trace));
         }
         catch
         {

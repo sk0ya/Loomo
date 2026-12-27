@@ -68,6 +68,7 @@ public partial class App : Application
         WorkspaceStateStore.BeginStartupLoad();
 
         base.OnStartup(e);
+        sk0ya.Loomo.Services.Terminal.TerminalTraceLog.Start();   // 再現しない端末の不具合の手がかり（§34.14）
 
         // 確認・入力のモーダルの見た目（ロジック側の Dialogs はビューを知らない）。
         Dialogs.Use(LoomoMessageBox.Show, InputDialog.Prompt);
