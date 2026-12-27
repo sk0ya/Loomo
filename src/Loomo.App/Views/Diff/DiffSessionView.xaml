@@ -759,7 +759,6 @@
                               VirtualizingPanel.VirtualizationMode="Recycling"
                               VirtualizingPanel.ScrollUnit="Pixel"
                               SelectedItemChanged="OnFileTreeSelectedItemChanged"
-                              TreeViewItem.Selected="OnFileTreeItemSelected"
                               MouseDoubleClick="OnFileDoubleClick">
                         <TreeView.ItemContainerStyle>
                             <Style TargetType="TreeViewItem" BasedOn="{StaticResource BranchTreeItem}">

@@ -555,7 +555,14 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
         for (var parent = node.Parent; parent is not null; parent = parent.Parent)
             parent.IsExpanded = true;
         node.IsSelected = true;
+        FileRowSelected?.Invoke(node, _reselectingSameFile);
     }
+
+    /// <summary>一覧で選んでいる行（画面を後から繋いだとき、その行を見せるため）。</summary>
+    internal DiffFileTreeNode? SelectedFileNode => _selectedNode;
+
+    /// <summary>一覧で選ぶ行が替わった。2 つ目は、一覧を組み直して同じファイルを選び直しただけか（読んでいた位置を動かさない）。</summary>
+    internal event Action<DiffFileTreeNode, bool>? FileRowSelected;
 
     /// <summary><see cref="RefreshAsync"/> が一覧を作り直して、同じパスの項目を選び直している最中。</summary>
     private bool _reselectingSameFile;

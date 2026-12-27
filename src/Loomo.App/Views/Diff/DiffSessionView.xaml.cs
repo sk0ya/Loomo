@@ -31,6 +31,7 @@ public partial class DiffSessionView : UserControl, IDisposable
     private readonly DiffSessionBindingController _bindingController;
     private readonly DiffSideEditorPresenter _sideEditors;
     private readonly DiffLineDetailPresenter _lineDetail;
+    private readonly DiffFileListScroller _fileListScroller;
 
     private ScrollViewer? _unifiedSv;
     /// <summary>左右並びの組み直しが予約済みか（行の差し替えは Clear＋Add の連発で届くので、1回にまとめる）。</summary>
@@ -46,6 +47,7 @@ public partial class DiffSessionView : UserControl, IDisposable
         // パスを持たないことがあるので、実在するときだけ（FileDragDrop が消えたパスを落とす）。
         ItemsFileDragSource.Attach(FileTreeView, item =>
             item is DiffFileTreeNode node ? DiffFileLeaves(node).Select(file => file.FullPath) : []);
+        _fileListScroller = new DiffFileListScroller(FileTreeView);
         _documentRenderer = new DiffFlowDocumentRenderer(this);
         _sideEditors = new DiffSideEditorPresenter(() => Vm, LeftEditorHost, RightEditorHost, SideStatusBar);
         _sideBlockPresenter = new DiffSideBlockPresenter(
@@ -196,11 +198,17 @@ public partial class DiffSessionView : UserControl, IDisposable
     {
         _markdownRenderController.SetViewModel(viewModel);
         if (_sideItemSource is not null)
+        {
             _sideItemSource.PropertyChanged -= OnViewModelPropertyChanged;
+            _sideItemSource.FileRowSelected -= _fileListScroller.OnSelectionMoved;
+        }
         _sideItemSource = viewModel;
         OnCurrentChangeAnchorChanged(viewModel?.CurrentChangeAnchor ?? -1);
-        if (viewModel is not null)
-            viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        if (viewModel is null) return;
+        viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        viewModel.FileRowSelected += _fileListScroller.OnSelectionMoved;
+        if (viewModel.SelectedFileNode is { } node)
+            _fileListScroller.OnSelectionMoved(node, reselected: false);
     }
 
     private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -641,13 +649,6 @@ public partial class DiffSessionView : UserControl, IDisposable
     {
         if (Vm is { } vm && e.NewValue is DiffFileTreeNode { File: { } file })
             vm.SelectedFile = file;
-    }
-
-    /// <summary>VM 側から選択が移ったとき（次／前のファイル・ほかのペインから開く）も、その行を見える位置へ。</summary>
-    private void OnFileTreeItemSelected(object sender, RoutedEventArgs e)
-    {
-        if (e.OriginalSource is TreeViewItem item)
-            item.BringIntoView();
     }
 
     private static T? FindAncestor<T>(DependencyObject? node) where T : DependencyObject
