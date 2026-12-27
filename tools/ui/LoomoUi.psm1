@@ -3,6 +3,10 @@
 #   Import-Module ./tools/ui/LoomoUi.psm1 -Force
 #   Get-LoomoWindow                                   # Loomo の窓の一覧（設定・別窓も）
 #   Save-LoomoShot -Title '設定' -Path shot.png       # 窓を撮る（前面化しない・座標はこの画像の px）
+#   Save-LoomoShot -Title '設定' -Path part.png -Crop 190,560,510,130   # 一部だけ撮る（X,Y,幅,高さ）
+#   Save-LoomoCrop -Source shot.png -Path part.png -Crop 190,560,510,130 # 既にある PNG を切り出す（この PC に PIL は無い）
+#   $w = Get-LoomoWindow -Title 'Loomo' | Select-Object -First 1         # 主窓の題名はタブに合わせて変わるので、
+#   Invoke-LoomoClick -Window $w -X 58 -Y 73                            # 続けて操作するなら -Window（窓かハンドル）で指す
 #   Find-LoomoElement -Title '設定' -Name '自分で作る…' # UIA で名前から探して窓内の座標を返す
 #   Invoke-LoomoClick -Title '設定' -X 420 -Y 310      # 画像の px で実クリック（SendInput）
 #   Invoke-LoomoClick -Title '設定' -Name '自分で作る…' # 名前で探してその中央を実クリック
@@ -227,9 +231,16 @@ function Get-LoomoWindow {
     return $all
 }
 
-function Resolve-LoomoWindow([string]$Title) {
+function Resolve-LoomoWindow([string]$Title, $Window) {
+    # -Window は Get-LoomoWindow の返した窓かハンドル。題名が変わっても同じ窓を指す（位置と題名は今のものを取り直す）。
+    if ($null -ne $Window) {
+        $handle = if ($Window -is [LoomoUi.WindowInfo]) { $Window.Handle } else { [IntPtr]$Window }
+        $same = @(Get-LoomoWindow | Where-Object { $_.Handle -eq $handle })
+        if ($same.Count -eq 0) { throw "窓 $Window が見つからない（閉じたか隠れた）。Get-LoomoWindow で一覧を見る。" }
+        return $same[0]
+    }
     $w = @(Get-LoomoWindow -Title $Title)
-    if ($w.Count -eq 0) { throw "窓 '$Title' が見つからない。Get-LoomoWindow で一覧を見る。" }
+    if ($w.Count -eq 0) { throw "窓 '$Title' が見つからない。題名はタブに合わせて変わるので、Get-LoomoWindow で一覧を見て -Window で指す。" }
     if ($w.Count -gt 1 -and $Title) {
         $exact = @($w | Where-Object Title -eq $Title)
         if ($exact.Count -eq 1) { return $exact[0] }
@@ -240,10 +251,37 @@ function Resolve-LoomoWindow([string]$Title) {
     return $w[0]
 }
 
+function Get-CropRectangle([int[]]$Crop, [int]$Width, [int]$Height) {
+    if ($Crop.Count -ne 4) { throw '-Crop は X,Y,幅,高さ の 4 つで指定する。' }
+    $rect = [System.Drawing.Rectangle]::new($Crop[0], $Crop[1], $Crop[2], $Crop[3])
+    $rect.Intersect([System.Drawing.Rectangle]::new(0, 0, $Width, $Height))   # はみ出しは画像の端で切る
+    if ($rect.Width -le 0 -or $rect.Height -le 0) { throw "切り出し範囲 $($Crop -join ',') が画像（${Width}x${Height}）の外。" }
+    return $rect
+}
+
+function Save-LoomoCrop {
+    <# 既にある画像の一部（-Crop X,Y,幅,高さ）を PNG に切り出す。-Path は -Source と同じでもよい。 #>
+    param([Parameter(Mandatory)][string]$Source, [Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][int[]]$Crop)
+    Add-Type -AssemblyName System.Drawing
+    $full = [System.IO.Path]::GetFullPath($Path)
+    [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($full)) | Out-Null
+    # ファイルから直に開くと閉じるまで掴まれ、同じ名前へ書けない。
+    $stream = [System.IO.MemoryStream]::new([System.IO.File]::ReadAllBytes([System.IO.Path]::GetFullPath($Source)))
+    $bmp = $null
+    try {
+        $bmp = [System.Drawing.Bitmap]::new($stream)
+        $rect = Get-CropRectangle $Crop $bmp.Width $bmp.Height
+        $cut = $bmp.Clone($rect, $bmp.PixelFormat)
+        try { $cut.Save($full, [System.Drawing.Imaging.ImageFormat]::Png) } finally { $cut.Dispose() }
+    } finally { if ($bmp) { $bmp.Dispose() }; $stream.Dispose() }
+    [pscustomobject]@{ Path = $full; Width = $rect.Width; Height = $rect.Height }
+}
+
 function Save-LoomoShot {
-    <# 窓を PNG に撮る。前面化しない（人の作業を邪魔しない）。画像の px がクリック座標になる。 #>
-    param([string]$Title, [Parameter(Mandatory)][string]$Path)
-    $w = Resolve-LoomoWindow $Title
+    <# 窓を PNG に撮る。前面化しない（人の作業を邪魔しない）。画像の px がクリック座標になる。
+       -Crop X,Y,幅,高さ で一部だけ撮る（そのときのクリック座標は、画像の px に X,Y を足したもの）。 #>
+    param([string]$Title, [Parameter(Mandatory)][string]$Path, [int[]]$Crop, $Window)
+    $w = Resolve-LoomoWindow $Title $Window
     $full = [System.IO.Path]::GetFullPath($Path)
     [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($full)) | Out-Null
     Add-Type -AssemblyName System.Drawing
@@ -255,18 +293,23 @@ function Save-LoomoShot {
         [void][LoomoUi.Native]::PrintTo($w.Handle, $hdc)
         $g.ReleaseHdc($hdc); $g.Dispose()
         # GetWindowRect は見えない影の分だけ広いので、見た目の枠に切り詰める（クリック座標と原点を揃える）。
-        $crop = [System.Drawing.Rectangle]::new($r[4] - $r[0], $r[5] - $r[1], $r[6] - $r[4], $r[7] - $r[5])
-        $cut = $full_bmp.Clone($crop, $full_bmp.PixelFormat)
+        $area = [System.Drawing.Rectangle]::new($r[4] - $r[0], $r[5] - $r[1], $r[6] - $r[4], $r[7] - $r[5])
+        if ($Crop) {
+            $part = Get-CropRectangle $Crop $area.Width $area.Height
+            $part.Offset($area.X, $area.Y)
+            $area = $part
+        }
+        $cut = $full_bmp.Clone($area, $full_bmp.PixelFormat)
         $cut.Save($full, [System.Drawing.Imaging.ImageFormat]::Png); $cut.Dispose()
     } finally { $full_bmp.Dispose() }
-    [pscustomobject]@{ Path = $full; Window = $w.Title; Width = $w.Width; Height = $w.Height }
+    [pscustomobject]@{ Path = $full; Window = $w.Title; Width = $area.Width; Height = $area.Height }
 }
 
 function Find-LoomoElement {
     <# UIA で名前（部分一致）から要素を探し、窓内の座標（画像の px）を返す。WebView2 の中や素の ItemsControl の行は出ない。 #>
-    param([string]$Title, [Parameter(Mandatory)][string]$Name, [int]$Max = 20)
+    param([string]$Title, [Parameter(Mandatory)][string]$Name, [int]$Max = 20, $Window)
     Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-    $w = Resolve-LoomoWindow $Title
+    $w = Resolve-LoomoWindow $Title $Window
     $root = [System.Windows.Automation.AutomationElement]::FromHandle($w.Handle)
     $all = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
     $hits = foreach ($e in $all) {
@@ -286,10 +329,10 @@ function Find-LoomoElement {
 
 function Invoke-LoomoClick {
     <# 窓内の座標（Save-LoomoShot の画像の px）か、-Name（UIA の名前）の中央を実クリックする。 #>
-    param([string]$Title, [int]$X = -1, [int]$Y = -1, [string]$Name, [switch]$Right, [switch]$Double)
-    $w = Resolve-LoomoWindow $Title
+    param([string]$Title, [int]$X = -1, [int]$Y = -1, [string]$Name, [switch]$Right, [switch]$Double, $Window)
+    $w = Resolve-LoomoWindow $Title $Window
     if ($Name) {
-        $hit = @(Find-LoomoElement -Title $Title -Name $Name -Max 2)
+        $hit = @(Find-LoomoElement -Window $w -Name $Name -Max 2)
         if ($hit.Count -eq 0) { throw "'$Name' が UIA に見つからない（WebView2 の中・素の ItemsControl なら座標で）。" }
         if ($hit.Count -gt 1) { Write-Warning "'$Name' が複数ある。最初の $($hit[0].Type) を押す。" }
         $X = $hit[0].CenterX; $Y = $hit[0].CenterY
@@ -301,16 +344,16 @@ function Invoke-LoomoClick {
 
 function Move-LoomoPointer {
     <# ホバーだけ（ツールチップ・ホバー強調を見る）。前面化はしない。 #>
-    param([string]$Title, [Parameter(Mandatory)][int]$X, [Parameter(Mandatory)][int]$Y)
-    $w = Resolve-LoomoWindow $Title
+    param([string]$Title, [Parameter(Mandatory)][int]$X, [Parameter(Mandatory)][int]$Y, $Window)
+    $w = Resolve-LoomoWindow $Title $Window
     [LoomoUi.Native]::Move($w.Left + $X, $w.Top + $Y)
 }
 
 function Invoke-LoomoDrag {
     <# 窓内の座標（Save-LoomoShot の画像の px）から別の座標へ、押したまま動かして離す。-Shift で離す前に Shift を押す。 #>
     param([string]$Title, [Parameter(Mandatory)][int]$FromX, [Parameter(Mandatory)][int]$FromY,
-          [Parameter(Mandatory)][int]$ToX, [Parameter(Mandatory)][int]$ToY, [switch]$Shift)
-    $w = Resolve-LoomoWindow $Title
+          [Parameter(Mandatory)][int]$ToX, [Parameter(Mandatory)][int]$ToY, [switch]$Shift, $Window)
+    $w = Resolve-LoomoWindow $Title $Window
     [LoomoUi.Native]::Foreground($w.Handle, $w.ProcessId)
     [LoomoUi.Native]::EnsureForeground($w.ProcessId)
     [LoomoUi.Native]::Drag($w.Left + $FromX, $w.Top + $FromY, $w.Left + $ToX, $w.Top + $ToY, [bool]$Shift)
@@ -318,8 +361,8 @@ function Invoke-LoomoDrag {
 
 function Send-LoomoKeys {
     <# -Keys 'Ctrl+Shift+P' / 'Esc' / 'Tab' のような組み合わせ、または -Text で文字列（IME を通さず Unicode で）を送る。 #>
-    param([string]$Title, [string]$Keys, [string]$Text)
-    $w = Resolve-LoomoWindow $Title
+    param([string]$Title, [string]$Keys, [string]$Text, $Window)
+    $w = Resolve-LoomoWindow $Title $Window
     [LoomoUi.Native]::Foreground($w.Handle, $w.ProcessId)
     if ($Keys) {
         foreach ($chord in ($Keys -split '\s+')) {
@@ -329,9 +372,9 @@ function Send-LoomoKeys {
                 if ($parts.Count -lt 2) { break }
                 switch ($m.ToLower()) { 'ctrl' { $mods.Add(0x11) } 'shift' { $mods.Add(0x10) } 'alt' { $mods.Add(0x12) } 'win' { $mods.Add(0x5B) } default { throw "知らない修飾キー: $m" } }
             }
-            $k = $parts[-1]
+            $k = $parts[-1] -replace '^\{(.+)\}$', '$1'   # SendKeys 風の {ESC} も受ける
             $vk = switch ($k.ToLower()) {
-                'esc' { 0x1B } 'enter' { 0x0D } 'tab' { 0x09 } 'space' { 0x20 } 'back' { 0x08 } 'delete' { 0x2E }
+                { $_ -in 'esc', 'escape' } { 0x1B } 'enter' { 0x0D } 'tab' { 0x09 } 'space' { 0x20 } 'back' { 0x08 } 'delete' { 0x2E }
                 'up' { 0x26 } 'down' { 0x28 } 'left' { 0x25 } 'right' { 0x27 } 'home' { 0x24 } 'end' { 0x23 }
                 'pageup' { 0x21 } 'pagedown' { 0x22 } 'f6' { 0x75 } 'f2' { 0x71 } 'f5' { 0x74 } 'f12' { 0x7B }
                 default {
@@ -350,4 +393,4 @@ function Send-LoomoKeys {
     }
 }
 
-Export-ModuleMember -Function Get-LoomoWindow, Save-LoomoShot, Find-LoomoElement, Invoke-LoomoClick, Invoke-LoomoDrag, Move-LoomoPointer, Send-LoomoKeys
+Export-ModuleMember -Function Get-LoomoWindow, Save-LoomoShot, Save-LoomoCrop, Find-LoomoElement, Invoke-LoomoClick, Invoke-LoomoDrag, Move-LoomoPointer, Send-LoomoKeys

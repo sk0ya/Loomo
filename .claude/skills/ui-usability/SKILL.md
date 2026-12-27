@@ -122,6 +122,9 @@ Save-LoomoShot -Title '設定' -Path <scratchpad>/s01.png      # 撮る（前面
 Invoke-LoomoClick -Title '設定' -Name '自分で作る…'           # UIA の名前で探して実クリック（SendInput）
 Invoke-LoomoClick -Title '設定' -X 420 -Y 310                 # 画像から読んだ座標で実クリック
 Send-LoomoKeys -Title '設定' -Keys 'Tab Tab Enter'; Send-LoomoKeys -Title '設定' -Keys 'Esc'
+$w = Get-LoomoWindow -Title 'Loomo' | Select-Object -First 1  # 主窓の題名はタブに合わせて変わる。続けて操作するなら -Window で指す
+Invoke-LoomoClick -Window $w -X 58 -Y 73; Save-LoomoShot -Window $w -Path <scratchpad>/s02.png -Crop 0,0,520,110   # 一部だけ撮る（X,Y,幅,高さ）
+Save-LoomoCrop -Source <scratchpad>/s01.png -Path <scratchpad>/s01c.png -Crop 190,560,510,130   # 既にある PNG の切り出し（PIL は無い）
 ```
 - §1 の台本の手順を 1 手ずつ実際に操作し、各手のあとに撮って Read で見る。終わり方（保存・取り消し・Esc）と、うまくいかないときの道も通す。
 - **キーボードだけでも 1 回通す**（Tab の順番・フォーカスが見えるか・Enter/Space/Esc）。
