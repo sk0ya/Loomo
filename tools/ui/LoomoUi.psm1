@@ -11,6 +11,7 @@
 #   Invoke-LoomoClick -Title '設定' -X 420 -Y 310      # 画像の px で実クリック（SendInput）
 #   Invoke-LoomoClick -Title '設定' -Name '自分で作る…' # 名前で探してその中央を実クリック
 #   Send-LoomoKeys -Title 'Loomo' -Keys 'Ctrl+Shift+P' # キーを送る（-Text で文字列）
+#   Wait-LoomoIdle -Seconds 10 -TimeoutSeconds 100     # 人の手が止まるまで待つ（この道具が送った入力は数えない）
 #
 # 決まりごと（メモリの罠から）:
 # - 合成イベント（RaiseEvent・UIA の Invoke）は実マウスの検証にならない。クリックは SendInput で撃つ。
@@ -18,7 +19,7 @@
 # - 座標は物理 px。このモジュールは読み込み時にプロセスを Per-Monitor DPI にするので、撮った画像の px がそのまま使える。
 # - WebView2（ブラウザ・プレビュー・面）の中は UIA で名前が取れないことが多い。画像から座標を読む。
 # - 素の ItemsControl の行は UIA に出ない。座標で押す。
-# - 人が Loomo を使っている最中は、入力を送る前にひと声かける（作業中の窓を奪う）。撮るだけなら前面化しない。
+# - 人が PC を使っている最中は、入力を送る前に Wait-LoomoIdle で手が止まるのを待つ（作業中の窓を奪う）。撮るだけなら前面化しない。
 
 Set-StrictMode -Version Latest
 
@@ -67,6 +68,45 @@ namespace LoomoUi
         [StructLayout(LayoutKind.Sequential)] struct KEYBDINPUT { public ushort wVk, wScan; public uint dwFlags, time; public IntPtr extra; }
         [StructLayout(LayoutKind.Explicit)] struct InputUnion { [FieldOffset(0)] public MOUSEINPUT mi; [FieldOffset(0)] public KEYBDINPUT ki; }
         [StructLayout(LayoutKind.Sequential)] struct INPUT { public uint type; public InputUnion u; }
+
+        [StructLayout(LayoutKind.Sequential)] struct LASTINPUTINFO { public uint cbSize, dwTime; }
+        [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LASTINPUTINFO info);
+
+        // GetLastInputInfo は SendInput の入力も数える。送る前後の時刻を控え、最後の入力がこの道具のものなら、その前の人の入力から測る。
+        // 呼び出しごとに別の pwsh になっても続きから測れるよう、控えは一時フォルダーのファイルに置く（「道具の時刻 人の時刻」）。
+        static readonly string InputLog = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "loomo-ui-last-input.txt");
+
+        static uint LastInputTick()
+        {
+            var info = new LASTINPUTINFO { cbSize = (uint)Marshal.SizeOf(typeof(LASTINPUTINFO)) };
+            if (!GetLastInputInfo(ref info)) throw new InvalidOperationException("最後の入力の時刻が取れない（GetLastInputInfo）。");
+            return info.dwTime;
+        }
+
+        static uint LastHumanTick()
+        {
+            var last = LastInputTick();
+            try
+            {
+                var log = System.IO.File.ReadAllText(InputLog).Split(' ');
+                if (uint.Parse(log[0]) == last) return uint.Parse(log[1]);
+            }
+            catch (Exception e) when (e is System.IO.IOException || e is FormatException || e is IndexOutOfRangeException) { }   // 控えが無ければ人の入力とみなす
+            return last;
+        }
+
+        static void AsOwnInput(Action send)
+        {
+            var human = LastHumanTick();
+            send();
+            try { System.IO.File.WriteAllText(InputLog, LastInputTick() + " " + human); }
+            catch (System.IO.IOException) { }   // 控え損ねたら人の入力と数えるだけ（長めに待つ側に倒れる）
+        }
+
+        /// <summary>人の最後の入力からの秒数（この道具が送った入力は数えない）。</summary>
+        public static double HumanIdleSeconds() { return unchecked((uint)Environment.TickCount - LastHumanTick()) / 1000.0; }
+
+        static void MoveTo(int x, int y) { AsOwnInput(() => SetCursorPos(x, y)); }
 
         public static void MakeDpiAware() { SetProcessDpiAwarenessContext(new IntPtr(-4)); }
 
@@ -136,7 +176,7 @@ namespace LoomoUi
 
         public static void Click(int x, int y, bool right, bool dbl)
         {
-            SetCursorPos(x, y);
+            MoveTo(x, y);
             Thread.Sleep(60);
             uint down = right ? 0x0008u : 0x0002u, up = right ? 0x0010u : 0x0004u;
             for (var i = 0; i < (dbl ? 2 : 1); i++)
@@ -145,19 +185,19 @@ namespace LoomoUi
             }
         }
 
-        public static void Move(int x, int y) { SetCursorPos(x, y); }
+        public static void Move(int x, int y) { MoveTo(x, y); }
 
         /// <summary>押したまま動かして離す（OLE のドラッグ＆ドロップも通るよう、刻んで動かし、離す前に待つ）。</summary>
         public static void Drag(int x1, int y1, int x2, int y2, bool shift)
         {
-            SetCursorPos(x1, y1);
+            MoveTo(x1, y1);
             Thread.Sleep(80);
             Send(MouseInput(0x0002));
             Thread.Sleep(80);
             const int steps = 24;
             for (var i = 1; i <= steps; i++)
             {
-                SetCursorPos(x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps);
+                MoveTo(x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps);
                 Send(MouseInput(0x0001));
                 Thread.Sleep(20);
             }
@@ -170,7 +210,7 @@ namespace LoomoUi
 
         static INPUT MouseInput(uint flags) { var i = new INPUT { type = 0 }; i.u.mi.dwFlags = flags; return i; }
         static INPUT Key(ushort vk, ushort scan, uint flags) { var i = new INPUT { type = 1 }; i.u.ki.wVk = vk; i.u.ki.wScan = scan; i.u.ki.dwFlags = flags; return i; }
-        static void Send(params INPUT[] inputs) { SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(INPUT))); }
+        static void Send(params INPUT[] inputs) { AsOwnInput(() => SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(INPUT)))); }
 
         public static void Chord(ushort[] modifiers, ushort vk)
         {
@@ -229,6 +269,18 @@ function Get-LoomoWindow {
     $all = [LoomoUi.Native]::Windows([int[]]$pids)
     if ($Title) { $all = @($all | Where-Object { $_.Title -like "*$Title*" }) }
     return $all
+}
+
+function Wait-LoomoIdle {
+    <# 人の手（マウス・キー。Loomo の外も含む）が -Seconds 秒止まるまで待ち、止まっている秒数を返す。
+       -TimeoutSeconds を過ぎたら例外で止める（後ろに書いた操作を撃たせない）。この道具が送った入力は数えない。 #>
+    param([double]$Seconds = 10, [double]$TimeoutSeconds = 100)
+    $clock = [System.Diagnostics.Stopwatch]::StartNew()
+    while (($idle = [LoomoUi.Native]::HumanIdleSeconds()) -lt $Seconds) {
+        if ($clock.Elapsed.TotalSeconds -ge $TimeoutSeconds) { throw "人の手が $Seconds 秒止まるのを $TimeoutSeconds 秒待ったが、まだ操作中。入力は送っていない。" }
+        Start-Sleep -Milliseconds 250
+    }
+    return [math]::Round($idle, 1)
 }
 
 function Resolve-LoomoWindow([string]$Title, $Window) {
@@ -393,4 +445,4 @@ function Send-LoomoKeys {
     }
 }
 
-Export-ModuleMember -Function Get-LoomoWindow, Save-LoomoShot, Save-LoomoCrop, Find-LoomoElement, Invoke-LoomoClick, Invoke-LoomoDrag, Move-LoomoPointer, Send-LoomoKeys
+Export-ModuleMember -Function Get-LoomoWindow, Save-LoomoShot, Save-LoomoCrop, Find-LoomoElement, Invoke-LoomoClick, Invoke-LoomoDrag, Move-LoomoPointer, Send-LoomoKeys, Wait-LoomoIdle
