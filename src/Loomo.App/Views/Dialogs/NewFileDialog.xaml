@@ -165,7 +165,7 @@
                             BorderThickness="1">
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
                             <TextBlock Text="{Binding PreviewContent}" Margin="8,6"
-                                       FontFamily="Cascadia Mono, Consolas" FontSize="{DynamicResource Fs12}"
+                                       FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource Fs12}"
                                        Foreground="{DynamicResource Fg}"
                                        AutomationProperties.Name="中身のプレビュー" />
                         </ScrollViewer>

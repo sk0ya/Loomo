@@ -213,7 +213,7 @@
                 <TextBlock DockPanel.Dock="Right" Text="{Binding Change.Status}" Width="16" Margin="4,0,2,0"
                            Foreground="{Binding Change.Status, Converter={StaticResource GitStatusBrush}}"
                            TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center"
-                           FontFamily="Cascadia Mono, Consolas">
+                           FontFamily="{DynamicResource MonoFont}">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
                             <Style.Triggers>
@@ -225,7 +225,7 @@
                     </TextBlock.Style>
                 </TextBlock>
                 <TextBlock DockPanel.Dock="Right" Margin="6,0,0,0" VerticalAlignment="Center"
-                           FontSize="{DynamicResource Fs10}" FontFamily="Cascadia Mono, Consolas"
+                           FontSize="{DynamicResource Fs10}" FontFamily="{DynamicResource MonoFont}"
                            ToolTip="増えた行・減った行"
                            Visibility="{Binding Change.LineStat.AddedText, Converter={StaticResource NonEmptyToVis}}">
                     <Run Text="{Binding Change.LineStat.AddedText, Mode=OneWay}" Foreground="{Binding Source=A, Converter={StaticResource GitStatusBrush}}" /><Run Text="{Binding Change.LineStat.DeletedText, Mode=OneWay}" Foreground="{Binding Source=D, Converter={StaticResource GitStatusBrush}}" />
@@ -422,7 +422,7 @@
             <StackPanel Visibility="{Binding UntrustedRepositoryPath, Converter={StaticResource NonEmptyToVis}}">
                 <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource FgDim}"
                            Text="このフォルダーのリポジトリは今のユーザーの持ち物ではないため、git が扱いを拒否しています。" />
-                <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas"
+                <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" FontFamily="{DynamicResource MonoFont}"
                            Foreground="{DynamicResource FgDim}" Text="{Binding UntrustedRepositoryPath}" />
                 <Button Margin="0,8,0,0" Content="このリポジトリを信頼する…"
                         Style="{StaticResource FlatButton}" HorizontalAlignment="Stretch"
@@ -779,9 +779,9 @@
                                             <TextBlock DockPanel.Dock="Right" Text="{Binding Status}" Width="16" Margin="4,0,2,0"
                                                        Foreground="{Binding Status, Converter={StaticResource GitStatusBrush}}"
                                                        TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center"
-                                                       FontFamily="Cascadia Mono, Consolas" />
+                                                       FontFamily="{DynamicResource MonoFont}" />
                                             <TextBlock DockPanel.Dock="Right" Margin="6,0,0,0" VerticalAlignment="Center"
-                                                       FontSize="{DynamicResource Fs10}" FontFamily="Cascadia Mono, Consolas"
+                                                       FontSize="{DynamicResource Fs10}" FontFamily="{DynamicResource MonoFont}"
                                                        ToolTip="増えた行・減った行"
                                                        Visibility="{Binding LineStat.AddedText, Converter={StaticResource NonEmptyToVis}}">
                                                 <Run Text="{Binding LineStat.AddedText, Mode=OneWay}" Foreground="{Binding Source=A, Converter={StaticResource GitStatusBrush}}" /><Run Text="{Binding LineStat.DeletedText, Mode=OneWay}" Foreground="{Binding Source=D, Converter={StaticResource GitStatusBrush}}" />

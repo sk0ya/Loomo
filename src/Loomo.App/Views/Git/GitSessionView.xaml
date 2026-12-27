@@ -315,7 +315,7 @@
                 <!-- ファイル行の増減（+12 -3 ／ バイナリは Bin） -->
                 <TextBlock DockPanel.Dock="Right" Text="{Binding ChurnLabel}" FontSize="{DynamicResource Fs10}"
                            Foreground="{DynamicResource FgDim}" VerticalAlignment="Center" Margin="8,1,2,0"
-                           FontFamily="Cascadia Mono, Consolas" />
+                           FontFamily="{DynamicResource MonoFont}" />
 
                 <!-- 名前。ファイルは Fg、フォルダは淡色（ブランチ一覧と同じ塗り分け）。
                      <b>リンクにはしない</b>——Hyperlink はマウスダウンを自分で握ってしまい、
@@ -850,7 +850,7 @@
                                        Margin="0,0,6,0" FontSize="{DynamicResource Fs11}"
                                        Foreground="{DynamicResource FgDim}" />
                             <TextBlock Text="{Binding History.PathScopeLabel}" VerticalAlignment="Center"
-                                       TextTrimming="CharacterEllipsis" FontFamily="Cascadia Mono, Consolas"
+                                       TextTrimming="CharacterEllipsis" FontFamily="{DynamicResource MonoFont}"
                                        FontSize="{DynamicResource Fs12}" Foreground="{DynamicResource Fg}"
                                        ToolTip="{Binding History.PathScopeLabel}" />
                         </DockPanel>
@@ -874,7 +874,7 @@
                              MouseDoubleClick="OnCommitShowDiff"
                              PreviewMouseRightButtonDown="OnListRightClickSelect"
                              ContextMenuOpening="OnCommitContextMenuOpening"
-                             FontFamily="Cascadia Mono, Consolas">
+                             FontFamily="{DynamicResource MonoFont}">
                         <ListView.View>
                             <!-- 列の並び・表示／非表示は見出しの右クリック（とドラッグ）で変えられ、設定へ残る
                                  （GitSessionView.LogColumns.cs）。ここに書く順は既定の並び。 -->
@@ -1270,7 +1270,7 @@
                                      Text="{Binding History.CommitMessage, Mode=OneWay}"
                                      TextWrapping="Wrap" AcceptsReturn="True"
                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                     FontFamily="Cascadia Mono, Consolas" FontSize="{DynamicResource Fs12}"
+                                     FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource Fs12}"
                                      Foreground="{DynamicResource Fg}" Padding="6,4"
                                      BorderThickness="0" Background="Transparent" />
                         </DockPanel>

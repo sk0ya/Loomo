@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 using System.Text;
 
 namespace sk0ya.Loomo.App.Services;
@@ -21,6 +22,17 @@ public static class UnhandledExceptionReport
     {
         var root = Innermost(exception);
         var text = new StringBuilder();
+        if (IsFontFileMissing(exception))
+        {
+            text.AppendLine("文字の表示に使っているフォントのファイルが、Loomo の起動中に見つからなくなりました。");
+            text.AppendLine("フォントを含むアプリ（Windows Terminal など）が更新されると起きます。");
+            text.AppendLine(continuing
+                ? "Loomo を開き直すと直ります。それまでは、一部の文字や画面が出ないことがあります。"
+                : "Loomo を終了します。開き直すと直ります。");
+            text.AppendLine();
+            text.Append($"全文：{logPath}");
+            return text.ToString();
+        }
         text.AppendLine(continuing
             ? "処理の途中で例外が起きました。Loomo はこのまま動き続けますが、いまの操作は途中で止まっています。"
             : "処理の途中で例外が起きました。Loomo を終了します。");
@@ -45,6 +57,17 @@ public static class UnhandledExceptionReport
     {
         var root = Innermost(exception);
         return $"裏の処理で例外が起きました（crash.log に記録）：{root.GetType().Name}: {root.Message}";
+    }
+
+    /// <summary>WPF が掴んでいるフォントのファイルが消えた例外か（包みの例外・後始末の別の例外の中にあっても見る）。
+    /// WPF はフォントの場所を起動中ずっと覚えているので、開き直すまで直らない。</summary>
+    internal static bool IsFontFileMissing(Exception exception)
+    {
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+            if (current is FileNotFoundException or DirectoryNotFoundException
+                && current.StackTrace?.Contains("MS.Internal.Text.TextInterface", StringComparison.Ordinal) == true)
+                return true;
+        return false;
     }
 
     /// <summary>まとめ・包みの例外（AggregateException・TargetInvocationException）は中身を見せる。</summary>

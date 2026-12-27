@@ -9,7 +9,7 @@
              d:DesignHeight="400" d:DesignWidth="320"
              Background="{DynamicResource Panel}"
              TextElement.Foreground="{DynamicResource Fg}"
-             FontFamily="Consolas, Cascadia Mono, Consolas" FontSize="{DynamicResource Fs12}">
+             FontFamily="Consolas" FontSize="{DynamicResource Fs12}">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolVis" />
 

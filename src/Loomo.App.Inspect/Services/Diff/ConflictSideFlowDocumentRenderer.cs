@@ -17,7 +17,7 @@ internal static class ConflictSideFlowDocumentRenderer
 
     private const double FontSizePx = 12.0;
     private static readonly Typeface MonoTypeface = new(
-        new FontFamily("Cascadia Mono, Consolas"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+        AppFonts.Mono, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
 
     internal static FlowDocument Build(IReadOnlyList<ConflictSideLineVm>? lines, string? mode)
     {
@@ -35,7 +35,7 @@ internal static class ConflictSideFlowDocumentRenderer
         var document = new FlowDocument
         {
             PagePadding = new Thickness(0),
-            FontFamily = new FontFamily("Cascadia Mono, Consolas"),
+            FontFamily = AppFonts.Mono,
             FontSize = FontSizePx,
         };
         if (pageWidth is double width)

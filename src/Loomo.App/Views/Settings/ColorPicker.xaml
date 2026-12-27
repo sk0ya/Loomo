@@ -62,9 +62,9 @@
                     BorderBrush="{DynamicResource Border}" BorderThickness="1" />
             <TextBlock x:Name="HsvText" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0"
                        Foreground="{DynamicResource FgDim}" FontSize="{DynamicResource Fs11}"
-                       FontFamily="Cascadia Mono, Consolas" />
+                       FontFamily="{DynamicResource MonoFont}" />
             <TextBox x:Name="HexBox" Margin="8,0,0,0" VerticalContentAlignment="Center"
-                     FontFamily="Cascadia Mono, Consolas" KeyDown="OnHexKeyDown" LostFocus="OnHexLostFocus" />
+                     FontFamily="{DynamicResource MonoFont}" KeyDown="OnHexKeyDown" LostFocus="OnHexLostFocus" />
         </DockPanel>
 
         <!-- テーマのほかの色をそのまま使う（同じ色を揃えたいとき） -->

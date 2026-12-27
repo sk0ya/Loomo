@@ -200,7 +200,7 @@
                         <DataTemplate>
                             <DockPanel LastChildFill="True" ToolTip="{Binding ToolTipText}" Background="Transparent">
                                 <TextBlock DockPanel.Dock="Right" Text="{Binding ShortHash}" Margin="8,0,0,0"
-                                           FontFamily="Cascadia Mono, Consolas" FontSize="{DynamicResource Fs11}"
+                                           FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource Fs11}"
                                            Foreground="{DynamicResource FgDim}" VerticalAlignment="Center" />
                                 <TextBlock DockPanel.Dock="Right" Text="いま" Margin="6,0,0,0"
                                            FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource Accent}"
@@ -213,7 +213,7 @@
                                     <TextBlock Text="辿れない" FontSize="{DynamicResource Fs10}" Foreground="#FFE5A23B" />
                                 </Border>
                                 <TextBlock DockPanel.Dock="Left" Text="{Binding TimeLabel}" Width="40"
-                                           FontFamily="Cascadia Mono, Consolas" FontSize="{DynamicResource Fs11}"
+                                           FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource Fs11}"
                                            Foreground="{DynamicResource FgDim}" VerticalAlignment="Center" />
                                 <Border DockPanel.Dock="Left" Style="{StaticResource ReflogKindBadge}"
                                         MinWidth="56" Margin="0,0,8,0">
@@ -289,7 +289,7 @@
                     <TextBlock Margin="0,2,0,0" FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource FgDim}"
                                TextTrimming="CharacterEllipsis">
                         <Run Text="移動: " /><Run Text="{Binding SelectionMove, Mode=OneWay}"
-                                                FontFamily="Cascadia Mono, Consolas" Foreground="{DynamicResource Fg}" />
+                                                FontFamily="{DynamicResource MonoFont}" Foreground="{DynamicResource Fg}" />
                     </TextBlock>
 
                     <Border Margin="0,8,0,0" Padding="8,6" CornerRadius="4" Background="#33E5A23B"
@@ -338,7 +338,7 @@
                             <DockPanel LastChildFill="True" ToolTip="{Binding DisplayPath}"
                                        Background="Transparent">
                                 <TextBlock DockPanel.Dock="Right" Text="{Binding ChurnLabel}" Margin="8,0,0,0"
-                                           FontFamily="Cascadia Mono, Consolas" FontSize="{DynamicResource Fs10}"
+                                           FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource Fs10}"
                                            Foreground="{DynamicResource FgDim}" VerticalAlignment="Center" />
                                 <TextBlock Text="{Binding DisplayPath}" TextTrimming="CharacterEllipsis"
                                            FontSize="{DynamicResource Fs12}" VerticalAlignment="Center" />
@@ -359,7 +359,7 @@
                          Text="{Binding Reflog.DetailMessage, Mode=OneWay}"
                          TextWrapping="Wrap" AcceptsReturn="True"
                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                         FontFamily="Cascadia Mono, Consolas" FontSize="{DynamicResource Fs12}"
+                         FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource Fs12}"
                          Foreground="{DynamicResource Fg}" Padding="6,4"
                          BorderThickness="0" Background="Transparent" />
             </Grid>

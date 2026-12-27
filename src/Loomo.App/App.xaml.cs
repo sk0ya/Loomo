@@ -238,6 +238,7 @@ public partial class App : Application
             if (args.ExceptionObject is not Exception exception)
                 return;
             WriteCrashLog(exception, source);
+            AppendCrashLog(_exceptionRuns.Flush());   // このあと終わるので、数えかけの合計もここで書く
             BreakIfDebugging();
             // このスレッドから戻るとプロセスは終わる。終わる前に何が起きたかだけは見せる（Win32 のメッセージボックス：どのスレッドからでも出せる）。
             try
@@ -264,12 +265,20 @@ public partial class App : Application
     /// <summary>同じ所で投げ続けるとき（描画・レイアウトのたび等）、ダイアログを積み重ねない。閉じてから 5 秒は記録だけ。</summary>
     private readonly UnhandledExceptionThrottle _crashDialogs = new(TimeSpan.FromSeconds(5));
 
+    /// <summary>同じ例外の連発は、全文もダイアログも 1 回だけ。30 秒途切れたら別の出来事として扱う。</summary>
+    private readonly UnhandledExceptionRuns _exceptionRuns = new(TimeSpan.FromSeconds(30));
+
     private static string CrashLogPath => Path.Combine(LoomoDataPaths.Roaming, "crash.log");
 
-    private static void WriteCrashLog(Exception exception, string source)
+    private void WriteCrashLog(Exception exception, string source)
+        => AppendCrashLog(_exceptionRuns.Record(exception, source, DateTime.Now));
+
+    private static void AppendCrashLog(string text)
     {
+        if (text.Length == 0)
+            return;
         // 書き込み自体が失敗しても、見せる・続けるほうは止めない。
-        try { File.AppendAllText(CrashLogPath, UnhandledExceptionReport.LogEntry(exception, source, DateTime.Now)); }
+        try { File.AppendAllText(CrashLogPath, text); }
         catch { }
     }
 
@@ -281,8 +290,11 @@ public partial class App : Application
 
     private void ShowCrashDialog(Exception exception, string source, bool continuing)
     {
+        if (!_exceptionRuns.NeedsDialog(exception))
+            return;   // 同じ例外の連発は 1 回だけ見せる
         if (!_crashDialogs.TryBegin())
             return;   // 出している間・閉じた直後の続きは crash.log にだけ残る
+        _exceptionRuns.MarkDialogShown(exception);
         try
         {
             LoomoMessageBox.Show(null, UnhandledExceptionReport.DialogText(exception, source, CrashLogPath, continuing),
@@ -322,6 +334,7 @@ public partial class App : Application
             StartHandoffTarget(next);
         _relay?.Dispose();
         _services?.Dispose();
+        AppendCrashLog(_exceptionRuns.Flush());
         base.OnExit(e);
     }
 

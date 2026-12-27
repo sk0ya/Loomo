@@ -1314,7 +1314,7 @@
 
             <!-- タグ＝指すコミット、サブモジュール＝状態とコミット -->
             <TextBlock Text="{Binding Detail}" FontSize="{DynamicResource Fs10}"
-                       FontFamily="Cascadia Mono, Consolas"
+                       FontFamily="{DynamicResource MonoFont}"
                        Foreground="{DynamicResource FgDim}" VerticalAlignment="Center" Margin="6,0,0,0">
                 <TextBlock.Style>
                     <Style TargetType="TextBlock">

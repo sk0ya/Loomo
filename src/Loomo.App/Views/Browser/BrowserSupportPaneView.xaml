@@ -7,8 +7,6 @@
     <!-- 見え方の約束（§41）：線で区切らず余白で区切る。字の大きさは3段（題 Fs14／中身 Fs12〜13／添え書き Fs11）、
          色は Fg と FgDim の2つだけで、アクセント色は「押すと部屋のどこかが動く」印（道具の › と押せる行の縁）にだけ使う。 -->
     <UserControl.Resources>
-        <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas</FontFamily>
-
         <Style x:Key="Dim" TargetType="TextBlock">
             <Setter Property="FontSize" Value="{DynamicResource Fs11}" />
             <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
@@ -145,7 +143,7 @@
             </StackPanel>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding Look}" Value="{x:Static vm:BrowserSupportRowLook.Path}">
-                    <Setter TargetName="RowTitle" Property="FontFamily" Value="{StaticResource MonoFont}" />
+                    <Setter TargetName="RowTitle" Property="FontFamily" Value="{DynamicResource MonoFont}" />
                     <Setter TargetName="RowTitle" Property="TextWrapping" Value="NoWrap" />
                     <Setter TargetName="RowTitle" Property="TextTrimming" Value="CharacterEllipsis" />
                     <Setter TargetName="RowTitle" Property="ToolTip" Value="{Binding Title}" />

@@ -73,7 +73,7 @@ internal static class ViewerCards
     public static TextBlock Mono(string text, string size = "Fs12", string color = "Fg", double top = 2)
     {
         var block = Line(text, size, color, top: top);
-        block.FontFamily = new FontFamily("Cascadia Mono, Consolas");
+        block.FontFamily = AppFonts.Mono;
         return block;
     }
 

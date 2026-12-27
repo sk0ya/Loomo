@@ -21,7 +21,7 @@
         </Style>
 
         <Style x:Key="Mono" TargetType="TextBlock">
-            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas" />
+            <Setter Property="FontFamily" Value="{DynamicResource MonoFont}" />
             <Setter Property="FontSize" Value="{DynamicResource Fs11}" />
             <Setter Property="Foreground" Value="{DynamicResource Fg}" />
         </Style>
@@ -417,7 +417,7 @@
                                                 </DataTrigger>
                                                 <!-- コマンドは等幅で（ターミナルで見たときの形のまま探せる） -->
                                                 <DataTrigger Binding="{Binding Kind}" Value="Command">
-                                                    <Setter Property="FontFamily" Value="Cascadia Mono, Consolas" />
+                                                    <Setter Property="FontFamily" Value="{DynamicResource MonoFont}" />
                                                     <Setter Property="FontSize" Value="{DynamicResource Fs11}" />
                                                 </DataTrigger>
                                                 <DataTrigger Binding="{Binding Failed}" Value="True">

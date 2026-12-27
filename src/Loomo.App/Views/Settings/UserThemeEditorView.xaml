@@ -75,7 +75,7 @@
 
         <!-- 見本の中の等幅の行 -->
         <Style x:Key="PvMono" TargetType="TextBlock">
-            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas" />
+            <Setter Property="FontFamily" Value="{DynamicResource MonoFont}" />
             <Setter Property="FontSize" Value="{DynamicResource Fs12}" />
             <Setter Property="HorizontalAlignment" Value="Left" />
             <Setter Property="Padding" Value="0,1" />
@@ -440,13 +440,13 @@
                                 <TextBlock Text="部屋の色" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource C_heading}" Tag="use:heading" />
                                 <Border Height="1" Background="{DynamicResource C_border}" Margin="0,6,0,10" Tag="use:border" />
                                 <TextBlock Margin="0,0,0,8" Tag="use:foreground link strong"><Run Text="Loomo は" /><Run Text="人間の作業場" Foreground="{DynamicResource C_link}" TextDecorations="Underline" /><Run Text="です。色は" /><Run Text="自分で決められます" FontWeight="Bold" Foreground="{DynamicResource C_strong}" /><Run Text="。" /></TextBlock>
-                                <TextBlock Margin="0,0,0,10" Tag="use:code codeBackground"><Run Text="設定は " /><Run Text=" theme.json " Foreground="{DynamicResource C_code}" Background="{DynamicResource C_codeBackground}" FontFamily="Cascadia Mono, Consolas" /><Run Text=" に保存します。" /></TextBlock>
+                                <TextBlock Margin="0,0,0,10" Tag="use:code codeBackground"><Run Text="設定は " /><Run Text=" theme.json " Foreground="{DynamicResource C_code}" Background="{DynamicResource C_codeBackground}" FontFamily="{DynamicResource MonoFont}" /><Run Text=" に保存します。" /></TextBlock>
                                 <Border BorderBrush="{DynamicResource C_border}" BorderThickness="3,0,0,0" Padding="10,2" Margin="0,0,0,12" HorizontalAlignment="Left" Tag="use:dim">
                                     <TextBlock Text="引用：書かない色は自動で決まります。" Foreground="{DynamicResource C_dim}" />
                                 </Border>
                                 <TextBlock Text="使い方" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource C_heading}" Margin="0,0,0,6" Tag="use:heading" />
                                 <Border Background="{DynamicResource C_codeBackground}" CornerRadius="4" Padding="10,8" Margin="0,0,0,12" Tag="use:codeBackground code">
-                                    <TextBlock FontFamily="Cascadia Mono, Consolas" Foreground="{DynamicResource C_code}" Text="loomo theme apply my-theme" />
+                                    <TextBlock FontFamily="{DynamicResource MonoFont}" Foreground="{DynamicResource C_code}" Text="loomo theme apply my-theme" />
                                 </Border>
                                 <Border BorderBrush="{DynamicResource C_border}" BorderThickness="1" HorizontalAlignment="Left" Margin="0,0,0,12" Tag="use:border">
                                     <Grid>
@@ -464,9 +464,9 @@
                                     </Grid>
                                 </Border>
                                 <TextBlock Text="ログ・差分の表示" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource C_heading}" Margin="0,0,0,6" />
-                                <TextBlock FontFamily="Cascadia Mono, Consolas" Tag="use:red"><Run Foreground="{DynamicResource C_red}" Text="ERROR 色が読めません" /></TextBlock>
-                                <TextBlock FontFamily="Cascadia Mono, Consolas" Tag="use:yellow"><Run Foreground="{DynamicResource C_yellow}" Text="WARN  コントラストが低い" /></TextBlock>
-                                <TextBlock FontFamily="Cascadia Mono, Consolas" Tag="use:green"><Run Foreground="{DynamicResource C_green}" Text="+ 追加した行" /></TextBlock>
+                                <TextBlock FontFamily="{DynamicResource MonoFont}" Tag="use:red"><Run Foreground="{DynamicResource C_red}" Text="ERROR 色が読めません" /></TextBlock>
+                                <TextBlock FontFamily="{DynamicResource MonoFont}" Tag="use:yellow"><Run Foreground="{DynamicResource C_yellow}" Text="WARN  コントラストが低い" /></TextBlock>
+                                <TextBlock FontFamily="{DynamicResource MonoFont}" Tag="use:green"><Run Foreground="{DynamicResource C_green}" Text="+ 追加した行" /></TextBlock>
                             </StackPanel>
                         </ScrollViewer>
 

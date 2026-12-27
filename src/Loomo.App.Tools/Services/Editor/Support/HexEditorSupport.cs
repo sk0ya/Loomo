@@ -57,7 +57,7 @@ public sealed class HexVisual : IEditorSupportVisual
         _list = new ListBox
         {
             SelectionMode = SelectionMode.Extended,
-            FontFamily = new FontFamily("Consolas, Cascadia Mono, monospace"),
+            FontFamily = new FontFamily("Consolas, monospace"),
             FontSize = UiFontManager.Scaled(12),
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             BorderThickness = new Thickness(0)

@@ -77,16 +77,16 @@
                                        Foreground="{DynamicResource Success}" />
                         </Button>
                         <TextBlock Grid.Column="1" Text="{Binding Method}" FontWeight="SemiBold"
-                                   FontFamily="Consolas, Cascadia Mono" Margin="2,0,8,0"
+                                   FontFamily="Consolas" Margin="2,0,8,0"
                                    Foreground="{DynamicResource SymMethod}" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="2" Text="{Binding Url}" TextTrimming="CharacterEllipsis"
-                                   FontFamily="Consolas, Cascadia Mono" VerticalAlignment="Center"
+                                   FontFamily="Consolas" VerticalAlignment="Center"
                                    ToolTip="{Binding Url}" />
                         <TextBlock Grid.Column="3" Text="{Binding Label}" Margin="8,0,0,0"
                                    Foreground="{DynamicResource FgDim}" FontSize="{DynamicResource Fs11}"
                                    VerticalAlignment="Center" />
                         <TextBlock x:Name="Badge" Grid.Column="4" Text="{Binding StatusBadge}" Margin="8,0,0,0"
-                                   FontFamily="Consolas, Cascadia Mono" FontSize="{DynamicResource Fs11}"
+                                   FontFamily="Consolas" FontSize="{DynamicResource Fs11}"
                                    Foreground="{DynamicResource Success}" VerticalAlignment="Center" />
                     </Grid>
                     <DataTemplate.Triggers>
@@ -117,7 +117,7 @@
                  いちばん大事な「200 OK」がボタンに押し潰される。 -->
             <DockPanel DockPanel.Dock="Top" Margin="8,5,6,1" LastChildFill="True">
                 <TextBlock x:Name="StatusText" Text="{Binding ResultStatus}" FontWeight="SemiBold"
-                           FontFamily="Consolas, Cascadia Mono" VerticalAlignment="Center">
+                           FontFamily="Consolas" VerticalAlignment="Center">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
                             <Setter Property="Foreground" Value="{DynamicResource Success}" />
@@ -152,7 +152,7 @@
                 </StackPanel>
                 <!-- 送った先（変数を解決した後の URL）。細いときはここから省略する。 -->
                 <TextBlock Text="{Binding ResultRequestLine}" VerticalAlignment="Center"
-                           FontFamily="Consolas, Cascadia Mono" FontSize="{DynamicResource Fs11}"
+                           FontFamily="Consolas" FontSize="{DynamicResource Fs11}"
                            Foreground="{DynamicResource FgDim}" TextTrimming="CharacterEllipsis"
                            ToolTip="{Binding ResultRequestLine}" />
             </DockPanel>
@@ -173,7 +173,7 @@
                 <TextBox x:Name="ResponseBody" Text="{Binding ResultText, Mode=OneWay}" IsReadOnly="True"
                          PreviewMouseLeftButtonUp="OnResponseBodyMouseUp"
                          ContextMenuOpening="OnResponseBodyContextMenuOpening"
-                         FontFamily="Consolas, Cascadia Mono, MS Gothic" FontSize="{DynamicResource Fs12}"
+                         FontFamily="Consolas, MS Gothic" FontSize="{DynamicResource Fs12}"
                          Background="{DynamicResource Bg}" Foreground="{DynamicResource Fg}"
                          BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Border}" Padding="6,4"
                          HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"

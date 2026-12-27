@@ -75,7 +75,7 @@
             <Setter Property="TextWrapping" Value="NoWrap" />
             <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
             <Setter Property="HorizontalScrollBarVisibility" Value="Auto" />
-            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas" />
+            <Setter Property="FontFamily" Value="{DynamicResource MonoFont}" />
             <Setter Property="FontSize" Value="{DynamicResource Fs11}" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Background" Value="{DynamicResource BgAlt}" />
@@ -231,7 +231,7 @@
                                                 <TextBlock DockPanel.Dock="Right" Text="{Binding TokensLabel}" Style="{StaticResource Dim}" Margin="8,0,0,0"
                                                            Width="52" TextAlignment="Right" />
                                                 <TextBlock DockPanel.Dock="Right" Text="{Binding VersionLabel}" Style="{StaticResource Dim}" Margin="8,0,0,0"
-                                                           Width="64" FontFamily="Cascadia Mono, Consolas" />
+                                                           Width="64" FontFamily="{DynamicResource MonoFont}" />
                                                 <TextBlock x:Name="tasks" DockPanel.Dock="Right" Text="{Binding TasksLabel}" Foreground="{DynamicResource Fg}" FontWeight="SemiBold"
                                                            FontSize="{DynamicResource Fs11}" VerticalAlignment="Center" Margin="8,0,0,0"
                                                            MaxWidth="160" TextTrimming="CharacterEllipsis" ToolTip="{Binding TasksLabel}" />
@@ -285,7 +285,7 @@
                                 <TextBlock Style="{StaticResource ColumnTitle}" Margin="0,8,0,0" Text="ツール呼び出し（↳＝サブエージェント）" />
                             </StackPanel>
                             <ListBox Grid.Row="1" Style="{StaticResource HarnessList}" ItemsSource="{Binding RunCalls}"
-                                     SelectedItem="{Binding SelectedCall}" FontFamily="Cascadia Mono, Consolas" FontSize="{DynamicResource Fs11}">
+                                     SelectedItem="{Binding SelectedCall}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource Fs11}">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
                                         <DockPanel>

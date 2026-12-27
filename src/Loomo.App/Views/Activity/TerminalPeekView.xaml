@@ -19,9 +19,9 @@
                 <TextBlock DockPanel.Dock="Bottom" Text="{Binding Status}" Foreground="{DynamicResource FgDim}"
                            FontSize="{DynamicResource Fs11}" Margin="2,3,0,0" TextTrimming="CharacterEllipsis" />
                 <TextBlock DockPanel.Dock="Left" Text="›" Foreground="{DynamicResource Accent}" Margin="2,0,6,0"
-                           VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" />
+                           VerticalAlignment="Center" FontFamily="{DynamicResource MonoFont}" />
                 <TextBox x:Name="InputBox" Text="{Binding Input, UpdateSourceTrigger=PropertyChanged}"
-                         FontFamily="Cascadia Mono, Consolas" FontSize="{DynamicResource Fs12}" Padding="4,2"
+                         FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource Fs12}" Padding="4,2"
                          IsEnabled="{Binding IsUnavailable, Converter={StaticResource InverseBool}}"
                          AutomationProperties.Name="このタブへ送る文字列"
                          ToolTip="このタブへ送る文字列。Enter で送る（空なら Enter だけ）。Ctrl+C などの制御キーは送らない"
@@ -29,7 +29,7 @@
             </DockPanel>
             <TextBox x:Name="ScreenBox" Text="{Binding ScreenText, Mode=OneWay}" IsReadOnly="True" IsReadOnlyCaretVisible="False"
                      TextWrapping="NoWrap" BorderThickness="0" Background="{DynamicResource Bg}" Foreground="{DynamicResource Fg}"
-                     FontFamily="Cascadia Mono, Consolas" FontSize="{DynamicResource Fs12}" Padding="6,4"
+                     FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource Fs12}" Padding="6,4"
                      Height="300" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                      AutomationProperties.Name="このタブの画面の末尾" TextChanged="OnScreenTextChanged" />
         </DockPanel>

@@ -130,7 +130,7 @@ internal sealed class DiffFlowDocumentRenderer
         var document = new FlowDocument
         {
             PagePadding = new Thickness(0),
-            FontFamily = new FontFamily("Cascadia Mono, Consolas"),
+            FontFamily = AppFonts.Mono,
             FontSize = UiFontManager.Scaled(12),
         };
         if (pageWidth is double width) document.PageWidth = width;
@@ -140,7 +140,7 @@ internal sealed class DiffFlowDocumentRenderer
     private double MeasureMaxWidth(IEnumerable<string> lines)
     {
         var typeface = _monoTypeface ??= new Typeface(
-            new FontFamily("Cascadia Mono, Consolas"),
+            AppFonts.Mono,
             FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
         return MonospacePageWidth.Measure(
             lines, typeface, UiFontManager.Scaled(12), VisualTreeHelper.GetDpi(_owner).PixelsPerDip);

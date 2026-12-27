@@ -32,7 +32,7 @@
         <!-- 現在のジェスチャ。未割当は淡い斜体（割り当て済みと一目で区別する）。 -->
         <Style x:Key="GestureText" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
             <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas" />
+            <Setter Property="FontFamily" Value="{DynamicResource MonoFont}" />
             <Setter Property="Foreground" Value="{DynamicResource Fg}" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsUnassigned}" Value="True">
@@ -54,7 +54,7 @@
             <!-- キャプチャ中：押されたキーを逐次見せる（連鎖の 1 打目が入ったことが分かる） -->
             <TextBlock x:Name="Prompt" VerticalAlignment="Center" Visibility="Collapsed"
                        Text="キーを押す…"
-                       FontFamily="Cascadia Mono, Consolas"
+                       FontFamily="{DynamicResource MonoFont}"
                        Foreground="{DynamicResource Accent}" />
         </Grid>
     </Border>
