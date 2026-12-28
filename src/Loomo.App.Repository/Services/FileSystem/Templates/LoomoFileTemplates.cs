@@ -100,7 +100,8 @@ public static class LoomoFileTemplates
         ];
     }
 
-    /// <summary>自分のテンプレート。templates\ 直下のファイルは「自分のテンプレート」、下のフォルダーはその名前で分ける。
+    /// <summary>自分のテンプレート。templates\ 直下のファイルは「自分のテンプレート」、下のフォルダーはその名前で分ける
+    /// （<c>template.json</c> のあるフォルダーは、それ全体で 1 つのテンプレート：<see cref="FolderTemplates"/>）。
     /// ファイル名がそのまま出力名の形になる（Controller.cs なら「Controller」を選んで「Foo」と打つと Foo.cs）。</summary>
     public static IReadOnlyList<NewFileTemplate> LoadUser(string? directory = null)
     {
@@ -110,35 +111,50 @@ public static class LoomoFileTemplates
         {
             if (!Directory.Exists(directory))
                 return templates;
-            foreach (var path in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories)
-                         .OrderBy(path => path, StringComparer.OrdinalIgnoreCase))
-            {
-                var fileName = Path.GetFileName(path);
-                if (fileName.StartsWith('.') || fileName.Equals("README.md", StringComparison.OrdinalIgnoreCase))
-                    continue;
-                var relativeDirectory = Path.GetDirectoryName(Path.GetRelativePath(directory, path)) ?? "";
-                var dot = fileName.IndexOf('.');
-                var title = dot > 0 ? fileName[..dot] : fileName;
-                var extension = dot > 0 ? fileName[dot..] : "";
-                var captured = path;
-                templates.Add(new NewFileTemplate
-                {
-                    Id = "user:" + Path.GetRelativePath(directory, path),
-                    Title = title,
-                    Group = relativeDirectory.Length == 0 ? "自分のテンプレート" : "自分のテンプレート — " + relativeDirectory,
-                    Source = NewFileTemplateSource.User,
-                    Language = LanguageForExtension(extension),
-                    Description = captured,
-                    Files = [new NewFileTemplateFile("{{name}}" + extension, () => File.ReadAllText(captured))],
-                    Render = (text, values, _) => TemplatePlaceholders.RenderLoomo(text, values),
-                    AddToFSharpCompile = extension.Equals(".fs", StringComparison.OrdinalIgnoreCase),
-                });
-            }
+            Collect(directory, directory, templates);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
         }
         return templates;
+    }
+
+    internal static string UserGroup(string relativeDirectory)
+        => relativeDirectory.Length == 0 ? "自分のテンプレート" : "自分のテンプレート — " + relativeDirectory;
+
+    private static void Collect(string directory, string root, List<NewFileTemplate> templates)
+    {
+        var relativeDirectory = directory == root ? "" : Path.GetRelativePath(root, directory);
+        foreach (var path in Directory.EnumerateFileSystemEntries(directory).OrderBy(path => path, StringComparer.OrdinalIgnoreCase))
+        {
+            var fileName = Path.GetFileName(path);
+            if (fileName.StartsWith('.') || fileName.Equals("README.md", StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (Directory.Exists(path))
+            {
+                if (FolderTemplates.IsFolderTemplate(path))
+                    templates.Add(FolderTemplates.Load(path, root));
+                else
+                    Collect(path, root, templates);
+                continue;
+            }
+            var dot = fileName.IndexOf('.');
+            var title = dot > 0 ? fileName[..dot] : fileName;
+            var extension = dot > 0 ? fileName[dot..] : "";
+            templates.Add(new NewFileTemplate
+            {
+                Id = "user:" + Path.GetRelativePath(root, path),
+                Title = title,
+                Group = UserGroup(relativeDirectory),
+                Source = NewFileTemplateSource.User,
+                Language = LanguageForExtension(extension),
+                Description = path,
+                UserPath = path,
+                Files = [NewFileTemplateFile.FromDisk("{{name}}" + extension, path)],
+                Render = (text, values, _) => TemplatePlaceholders.RenderLoomo(text, values),
+                AddToFSharpCompile = extension.Equals(".fs", StringComparison.OrdinalIgnoreCase),
+            });
+        }
     }
 
     /// <summary>テンプレートのフォルダーを用意する（無ければ作り、書き方の説明を置く）。</summary>
@@ -157,7 +173,12 @@ public static class LoomoFileTemplates
                 "  - `{{name}}` 打った名前（拡張子なし）\n" +
                 "  - `{{namespace}}` プロジェクトとフォルダーから決めた名前空間\n" +
                 "  - `{{project}}` プロジェクト名\n" +
-                "  - `{{date}}` 今日の日付（2026-01-31）・`{{year}}` 年\n");
+                "  - `{{date}}` 今日の日付（2026-01-31）・`{{year}}` 年\n\n" +
+                "## いくつかのファイルをまとめて作る\n\n" +
+                "FILES でファイルやフォルダーを選び、右クリックの「テンプレートとして保存…」で作れます。手で書くときは、" +
+                "フォルダーに `template.json` とファイルを置きます（例：`月報セット\\template.json` と `月報セット\\{{年月}}_売上.tsv`）。\n\n" +
+                "```json\n{ \"title\": \"月報セット\", \"fields\": [\"年月\"] }\n```\n\n" +
+                "`fields` に書いた名前を作るときに聞き、ファイル名と中身の `{{年月}}` を置き換えます。\n");
         return directory;
     }
 

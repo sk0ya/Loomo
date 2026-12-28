@@ -63,7 +63,7 @@ public partial class ShellWindow : IWorkspaceRoomView {
         var creation = NewFileDialog.Prompt(this, new NewFileDialogRequest(
             location,
             tree.DisplayPathFor(directory),
-            (template, name, cancellationToken) => tree.CreateFromTemplateAsync(template, name, location, cancellationToken)));
+            (template, name, cancellationToken) => tree.CreateFromTemplateAsync(template, name, location, cancellationToken)) { OpenFile = tree.NotifyActivated });
         if (creation is null)
             return;
         if (creation.Note is { } note)

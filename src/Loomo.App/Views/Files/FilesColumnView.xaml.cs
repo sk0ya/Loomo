@@ -358,7 +358,7 @@ public partial class FilesColumnView : UserControl
         var creation = NewFileDialog.Prompt(OwnerWindow, new NewFileDialogRequest(
             location,
             directory,
-            (template, name, cancellationToken) => vm.CreateFromTemplateAsync(template, name, location, cancellationToken)));
+            (template, name, cancellationToken) => vm.CreateFromTemplateAsync(template, name, location, cancellationToken)) { OpenFile = vm.OpenFile });
         if (creation is null)
             return;
         if (creation.Note is { } note)
@@ -367,6 +367,9 @@ public partial class FilesColumnView : UserControl
             vm.OpenEntry(vm.Entries.FirstOrDefault(
                 entry => string.Equals(entry.FullPath, main, StringComparison.OrdinalIgnoreCase)));
     }
+
+    private async void OnSaveAsTemplateClick(object sender, RoutedEventArgs e)
+        => await SaveTemplateDialog.PromptAsync(OwnerWindow, Selection().Select(entry => entry.FullPath).ToList());
 
     private void OnRenameClick(object sender, RoutedEventArgs e) => RenameEntry(SingleSelection());
 

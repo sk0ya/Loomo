@@ -1019,6 +1019,8 @@
                                 <MenuItem Header="クイックアクセスから解除" Tag="QuickAccessUnpinnable"
                                           Click="OnQuickAccessUnpinClick" />
                             </MenuItem>
+                            <MenuItem Header="テンプレートとして保存…" Tag="Selection" Click="OnSaveAsTemplateClick"
+                                      ToolTip="選んだファイル・フォルダーを写して、「新規ファイル…」の一覧から何度でも作れるようにします" />
                             <MenuItem Header="ZIPに圧縮" Tag="DirSelection" Click="OnCompressToZipClick"
                                       ToolTip="フォルダーを同じ場所の ZIP にまとめます（Ctrl+Z で取り消せます）" />
                             <Separator />

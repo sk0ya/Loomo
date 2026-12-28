@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 
 
 namespace sk0ya.Loomo.App.Services;
@@ -16,7 +17,8 @@ public sealed record NewFileLocation(string Directory, DotNetProjectInfo? Projec
 }
 
 /// <summary>これから書くファイル（絶対パスと中身）。</summary>
-public sealed record PlannedFile(string FullPath, string Content);
+/// <param name="Bytes">書くバイト列。null なら <paramref name="Content"/> を UTF-8（BOM なし）で書く。</param>
+public sealed record PlannedFile(string FullPath, string Content, byte[]? Bytes = null);
 
 /// <summary>テンプレートと名前から「どこに何を書くか」を決める。書かない（プレビューと作成で同じ答えを使う）。</summary>
 public static class NewFileTemplatePlanner
@@ -39,7 +41,9 @@ public static class NewFileTemplatePlanner
     public static IReadOnlyList<PlannedFile> Plan(
         NewFileTemplate template, string typedName, NewFileLocation location, out string? error)
     {
-        error = null;
+        error = template.LoadError;
+        if (error is not null)
+            return [];
         var typed = (typedName ?? "").Trim();
         if (template.NeedsName && typed.Length == 0)
         {
@@ -66,15 +70,35 @@ public static class NewFileTemplatePlanner
         {
             string target;
             string content;
+            byte[]? bytes = null;
             try
             {
                 target = template.Render(file.TargetName, values, "");
                 var raw = file.ReadContent();
                 content = file.ReplaceParameters ? template.Render(raw, values, target) : raw;
+                if (file.Disk is { } disk)
+                {
+                    bytes = disk.Text is null || content == raw
+                        ? disk.Bytes
+                        : [.. disk.Text.Preamble, .. disk.Text.Encoding.GetBytes(content)];
+                    if (disk.Text is null)
+                        content = "（文字のファイルではないので、そのまま写します）";
+                }
+            }
+            catch (EncoderFallbackException)
+            {
+                error = $"{file.TargetName} の文字コード（{file.Disk?.Text?.Name}）で書けない文字が入っています。";
+                return [];
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
             {
                 error = $"テンプレートを読めませんでした: {ex.Message}";
+                return [];
+            }
+            // 値の中の / や \ で、思わぬフォルダーができないように。
+            if (template.Fields.Count > 0 && Separators(target) != Separators(file.TargetName))
+            {
+                error = $"ファイル名に使えない文字が含まれています: {target}";
                 return [];
             }
             target = target.Replace('/', Path.DirectorySeparatorChar).TrimStart(Path.DirectorySeparatorChar);
@@ -84,10 +108,18 @@ public static class NewFileTemplatePlanner
                 error = $"テンプレートのファイル名が正しくありません: {file.TargetName}";
                 return [];
             }
-            planned.Add(new PlannedFile(Path.Combine(location.Directory, target), content));
+            var fullPath = Path.Combine(location.Directory, target);
+            if (planned.Any(other => other.FullPath.Equals(fullPath, StringComparison.OrdinalIgnoreCase)))
+            {
+                error = $"{target} が 2 つできてしまいます。値を変えてください。";
+                return [];
+            }
+            planned.Add(new PlannedFile(fullPath, content, bytes));
         }
         return planned;
     }
+
+    private static int Separators(string path) => path.Count(c => c is '/' or '\\');
 
     /// <summary>作ろうとしているうち既にあるもの（作成の前に止めて知らせる）。</summary>
     public static IReadOnlyList<string> Existing(IEnumerable<PlannedFile> planned)

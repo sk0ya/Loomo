@@ -66,11 +66,29 @@
 
             <!-- 名前（最初にフォーカス。↑↓で一覧の選択を動かせる） -->
             <TextBlock Grid.Row="0" Style="{StaticResource FieldLabel}" Margin="0,0,0,3"
-                       Text="{Binding NameLabel}" />
-            <TextBox x:Name="NameBox" Grid.Row="1" FontSize="{DynamicResource Fs13}"
-                     Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
-                     AutomationProperties.Name="名前"
-                     PreviewKeyDown="OnNameBoxPreviewKeyDown" />
+                       Text="{Binding NameLabel}"
+                       Visibility="{Binding ShowName, Converter={StaticResource BoolToVis}}" />
+            <!-- フォルダーのテンプレートを選ぶと、名前の代わりにそのテンプレートが聞く欄（年月など）が並ぶ。 -->
+            <StackPanel x:Name="InputPanel" Grid.Row="1" PreviewKeyDown="OnInputPreviewKeyDown">
+                <TextBox x:Name="NameBox" FontSize="{DynamicResource Fs13}"
+                         Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                         AutomationProperties.Name="名前"
+                         Visibility="{Binding ShowName, Converter={StaticResource BoolToVis}}" />
+                <ScrollViewer MaxHeight="170" VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <ItemsControl ItemsSource="{Binding Fields}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,0,0,6">
+                                    <TextBlock Style="{StaticResource FieldLabel}" Margin="0,0,0,3" Text="{Binding Name}" />
+                                    <TextBox FontSize="{DynamicResource Fs13}"
+                                             Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}"
+                                             AutomationProperties.Name="{Binding Name}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </StackPanel>
 
             <!-- 誤り・状態（該当する場所＝名前の下に出す） -->
             <TextBlock Grid.Row="2" Text="{Binding ErrorText}" Foreground="{DynamicResource Error}"
@@ -105,7 +123,12 @@
                              VirtualizingPanel.IsVirtualizingWhenGrouping="True"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                              AutomationProperties.Name="テンプレートの一覧"
-                             MouseDoubleClick="OnTemplateDoubleClick">
+                             MouseDoubleClick="OnTemplateDoubleClick"
+                             ContextMenuOpening="OnTemplateContextMenuOpening">
+                        <!-- 中身は開くときに作る（自分のテンプレートのときだけ：編集・削除）。 -->
+                        <ListBox.ContextMenu>
+                            <ContextMenu Style="{StaticResource FileContextMenu}" />
+                        </ListBox.ContextMenu>
                         <ListBox.GroupStyle>
                             <GroupStyle>
                                 <GroupStyle.HeaderTemplate>

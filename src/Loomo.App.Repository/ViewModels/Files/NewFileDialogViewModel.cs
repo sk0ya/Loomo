@@ -19,26 +19,42 @@ public sealed record NewFileDialogRequest(
     NewFileLocation Location,
     string DisplayDirectory,
     Func<NewFileTemplate, string, CancellationToken, Task<NewFileCreation>> Create,
-    string? FixedTemplateId = null);
+    string? FixedTemplateId = null)
+{
+    /// <summary>自分のテンプレートの「編集」で、そのファイルをエディタに開く。null なら編集を出さない。</summary>
+    public Action<string>? OpenFile { get; init; }
+}
+
+/// <summary>テンプレートが聞く欄の 1 つ（「年月」）。</summary>
+public sealed partial class TemplateFieldViewModel(string name, string value, Action<TemplateFieldViewModel> changed) : ObservableObject
+{
+    public string Name { get; } = name;
+    [ObservableProperty] private string _value = value;
+    partial void OnValueChanged(string value) => changed(this);
+}
 
 /// <summary>新規ファイルの窓。名前・テンプレートの一覧（同梱・自分の・dotnet new・Rider・Visual Studio）・
 /// 作られるパスと中身のプレビュー。dotnet new・VS・Rider の一覧は裏で読み、読めたものから足す。</summary>
 public sealed partial class NewFileDialogViewModel : ObservableObject
 {
     private readonly NewFileDialogRequest _request;
+    private readonly string? _userTemplates;
     private readonly ObservableCollection<NewFileTemplate> _templates = [];
     private readonly Dictionary<NewFileTemplateSource, IReadOnlyList<NewFileTemplate>> _bySource = [];
+    private readonly Dictionary<string, string> _fieldValues = new(StringComparer.Ordinal);
     private CancellationTokenSource? _creating;
 
-    public NewFileDialogViewModel(NewFileDialogRequest request)
+    /// <param name="userTemplates">自分のテンプレートの置き場所（テスト・描画ハーネス用。普段は null）。</param>
+    public NewFileDialogViewModel(NewFileDialogRequest request, string? userTemplates = null)
     {
+        _userTemplates = userTemplates;
         _request = request;
         TemplatesView = CollectionViewSource.GetDefaultView(_templates);
         TemplatesView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(NewFileTemplate.Group)));
         TemplatesView.Filter = item => item is NewFileTemplate template && Matches(template, Filter);
 
         _bySource[NewFileTemplateSource.Builtin] = LoomoFileTemplates.Builtin;
-        _bySource[NewFileTemplateSource.User] = LoomoFileTemplates.LoadUser();
+        _bySource[NewFileTemplateSource.User] = LoomoFileTemplates.LoadUser(_userTemplates);
         // 前に読んだ dotnet new・VS の一覧はすぐ出す（読み直しは開いたあと裏で）。
         if (DotnetNewTemplates.Cached() is { } cached)
             _bySource[NewFileTemplateSource.DotnetNew] = cached;
@@ -74,7 +90,7 @@ public sealed partial class NewFileDialogViewModel : ObservableObject
     private string _filter = "";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NameLabel), nameof(NameHint), nameof(CanCreate), nameof(Caption))]
+    [NotifyPropertyChangedFor(nameof(NameLabel), nameof(NameHint), nameof(CanCreate), nameof(Caption), nameof(ShowName))]
     private NewFileTemplate? _selectedTemplate;
 
     /// <summary>作られるファイル（複数なら 1 行 1 件）。</summary>
@@ -106,6 +122,25 @@ public sealed partial class NewFileDialogViewModel : ObservableObject
         _ => "名前",
     };
 
+    /// <summary>名前の欄を出すか。フォルダーのテンプレートは名前でなく、自分の欄（<see cref="Fields"/>）を聞く。</summary>
+    public bool ShowName => SelectedTemplate is not { Source: NewFileTemplateSource.User, NeedsName: false };
+
+    /// <summary>選んだテンプレートが聞く欄。打った値は、テンプレートを選び直しても同じ名前の欄に残す。</summary>
+    public ObservableCollection<TemplateFieldViewModel> Fields { get; } = [];
+
+    private string TypedName => ShowName ? Name.Trim() : "";
+
+    private NewFileTemplate Filled(NewFileTemplate template)
+        => template.Fields.Count == 0
+            ? template
+            : template.Fill(Fields.ToDictionary(field => field.Name, field => field.Value.Trim()));
+
+    private void OnFieldChanged(TemplateFieldViewModel field)
+    {
+        _fieldValues[field.Name] = field.Value;
+        UpdatePreview();
+    }
+
     public string NameHint => SelectedTemplate?.Description ?? "";
 
     public bool CanCreate => !IsBusy && SelectedTemplate is not null && !HasError
@@ -125,7 +160,56 @@ public sealed partial class NewFileDialogViewModel : ObservableObject
 
     partial void OnNameChanged(string value) => UpdatePreview();
 
-    partial void OnSelectedTemplateChanged(NewFileTemplate? value) => UpdatePreview();
+    partial void OnSelectedTemplateChanged(NewFileTemplate? value)
+    {
+        IReadOnlyList<string> names = value?.Fields ?? [];
+        if (!names.SequenceEqual(Fields.Select(field => field.Name)))
+        {
+            Fields.Clear();
+            foreach (var name in names)
+                Fields.Add(new TemplateFieldViewModel(name, _fieldValues.GetValueOrDefault(name, ""), OnFieldChanged));
+        }
+        UpdatePreview();
+    }
+
+    /// <summary>「編集」で開けるファイル（フォルダーのテンプレートなら中のファイル全部）。自分のテンプレートでなければ空。</summary>
+    public static IReadOnlyList<string> EditableFiles(NewFileTemplate template)
+    {
+        if (template.UserPath is not { } path)
+            return [];
+        try
+        {
+            return Directory.Exists(path)
+                ? Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories)
+                    .OrderBy(file => file, StringComparer.CurrentCultureIgnoreCase).ToList()
+                : File.Exists(path) ? [path] : [];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
+    public Action<string>? OpenFile => _request.OpenFile;
+
+    /// <summary>自分のテンプレートをゴミ箱へ送り、一覧を読み直す（確かめるのは窓の側）。</summary>
+    public void DeleteUserTemplate(NewFileTemplate template)
+    {
+        if (template.UserPath is not { } path)
+            return;
+        try
+        {
+            FolderTreeCommandHandler.SendToRecycleBin(path, Directory.Exists(path));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException or InvalidOperationException)
+        {
+            ErrorText = $"削除できませんでした: {ex.Message}";
+            return;
+        }
+        SetTemplates(NewFileTemplateSource.User, LoomoFileTemplates.LoadUser(_userTemplates));
+        if (SelectedTemplate is null || !_templates.Contains(SelectedTemplate))
+            SelectedTemplate = TemplatesView.Cast<NewFileTemplate>().FirstOrDefault();
+    }
 
     /// <summary>絞り込みで何も残っていないときの説明（一覧の中に出す）。</summary>
     public string NoMatchText => TemplatesView.IsEmpty && Filter.Trim().Length > 0
@@ -173,10 +257,7 @@ public sealed partial class NewFileDialogViewModel : ObservableObject
                 if (error is not null)
                     failures.Add(error);
                 if (templates.Count > 0 || !_bySource.ContainsKey(source))
-                {
-                    _bySource[source] = templates;
-                    Rebuild();
-                }
+                    SetTemplates(source, templates);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
             {
@@ -210,6 +291,11 @@ public sealed partial class NewFileDialogViewModel : ObservableObject
     {
         if (!CanCreate || SelectedTemplate is not { } template)
             return;
+        if (Fields.FirstOrDefault(field => field.Value.Trim().Length == 0) is { } empty)
+        {
+            ErrorText = $"「{empty.Name}」を入力してください。";
+            return;
+        }
         IsBusy = true;
         ErrorText = "";
         if (template.IsDotnetNew)
@@ -217,7 +303,7 @@ public sealed partial class NewFileDialogViewModel : ObservableObject
         _creating = new CancellationTokenSource();
         try
         {
-            Result = await _request.Create(template, Name.Trim(), _creating.Token);
+            Result = await _request.Create(Filled(template), TypedName, _creating.Token);
             StatusText = "";
             Completed?.Invoke(this, EventArgs.Empty);
         }
@@ -269,7 +355,8 @@ public sealed partial class NewFileDialogViewModel : ObservableObject
             PreviewContent = "";
             return;
         }
-        var typed = Name.Trim();
+        var typed = TypedName;
+        template = Filled(template);
         if (template.IsDotnetNew)
         {
             var name = NewFileTemplatePlanner.ValuesFor(template, typed, _request.Location).Name;
@@ -295,8 +382,8 @@ public sealed partial class NewFileDialogViewModel : ObservableObject
             PreviewContent = "";
             return;
         }
-        PreviewPaths = string.Join(Environment.NewLine, planned.Select(file => Display(file.FullPath)));
-        PreviewContent = Head(planned.FirstOrDefault()?.Content);
+        PreviewPaths = Paths(planned);
+        PreviewContent = Contents(planned);
         var existing = NewFileTemplatePlanner.Existing(planned);
         if (existing.Count > 0)
             ErrorText = $"{string.Join("、", existing.Select(Path.GetFileName))} はもうあります。別の名前にしてください。";
@@ -312,6 +399,20 @@ public sealed partial class NewFileDialogViewModel : ObservableObject
             + relative.Replace(Back, separator).Replace('/', separator);
     }
 
+    private string Paths(IReadOnlyList<PlannedFile> planned)
+    {
+        const int Shown = 10;
+        return string.Join(Environment.NewLine, planned.Take(Shown).Select(file => Display(file.FullPath)))
+            + (planned.Count > Shown ? $"{Environment.NewLine}…ほか {planned.Count - Shown} 個" : "");
+    }
+
+    /// <summary>1 つならその中身、いくつかあるならファイル名を頭に付けて並べる。</summary>
+    private static string Contents(IReadOnlyList<PlannedFile> planned)
+        => planned.Count <= 1
+            ? Head(planned.FirstOrDefault()?.Content)
+            : string.Join(Environment.NewLine + Environment.NewLine, planned.Take(10)
+                .Select(file => $"── {Path.GetFileName(file.FullPath)} ──{Environment.NewLine}{Head(file.Content)}"));
+
     private static string Head(string? content)
     {
         if (string.IsNullOrEmpty(content))
@@ -320,8 +421,15 @@ public sealed partial class NewFileDialogViewModel : ObservableObject
         return string.Join(Environment.NewLine, lines.Take(40)) + (lines.Length > 40 ? Environment.NewLine + "…" : "");
     }
 
+    internal void SetTemplates(NewFileTemplateSource source, IReadOnlyList<NewFileTemplate> templates)
+    {
+        _bySource[source] = templates;
+        Rebuild();
+    }
+
     /// <summary>一覧を作り直す。並びは「その場所の言語に合うもの → ファイル → 自分の → dotnet new → Rider → VS」。
-    /// 選択は Id で保つ。</summary>
+    /// 選択は Id で保つ。変わった分だけ差し替える：全部を入れ直すと選択がいったん外れ、入力中の欄まで作り直されて
+    /// 焦点が飛ぶ（窓を開いて数秒は、裏の一覧が読めるたびにここへ来る）。</summary>
     private void Rebuild()
     {
         var selectedId = SelectedTemplate?.Id;
@@ -349,9 +457,20 @@ public sealed partial class NewFileDialogViewModel : ObservableObject
             .ThenBy(pair => pair.index)
             .Select(pair => pair.template)
             .ToList();
-        _templates.Clear();
-        foreach (var template in ordered)
-            _templates.Add(template);
+        var keep = ordered.ToHashSet();
+        for (var i = _templates.Count - 1; i >= 0; i--)
+            if (!keep.Contains(_templates[i]))
+                _templates.RemoveAt(i);
+        for (var i = 0; i < ordered.Count; i++)
+        {
+            if (i < _templates.Count && ReferenceEquals(_templates[i], ordered[i]))
+                continue;
+            var current = _templates.IndexOf(ordered[i]);
+            if (current >= 0)
+                _templates.Move(current, i);
+            else
+                _templates.Insert(i, ordered[i]);
+        }
         if (selectedId is not null)
             SelectedTemplate = _templates.FirstOrDefault(template => template.Id == selectedId) ?? SelectedTemplate;
     }

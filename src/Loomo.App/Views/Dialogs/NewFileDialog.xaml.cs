@@ -1,6 +1,9 @@
+using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
 using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.App.ViewModels;
 
@@ -29,7 +32,7 @@ public partial class NewFileDialog : Window
         vm.Completed += (_, _) => DialogResult = true;
         Loaded += async (_, _) =>
         {
-            NameBox.Focus();
+            FocusFirstInput();
             NameBox.SelectAll();
             if (TemplateList.SelectedItem is { } selected)
                 TemplateList.ScrollIntoView(selected);
@@ -54,7 +57,10 @@ public partial class NewFileDialog : Window
         return dialog.ShowDialog() == true ? dialog._vm.Result : null;
     }
 
-    private void OnNameBoxPreviewKeyDown(object sender, KeyEventArgs e)
+    /// <summary>名前か、テンプレートが聞く最初の欄へ。</summary>
+    private void FocusFirstInput() => InputPanel.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+
+    private void OnInputPreviewKeyDown(object sender, KeyEventArgs e)
     {
         // 名前の欄から手を離さずに一覧を選べるように。
         if (_vm.IsCompact || Keyboard.Modifiers != ModifierKeys.None)
@@ -65,6 +71,13 @@ public partial class NewFileDialog : Window
         _vm.MoveSelection(delta);
         if (TemplateList.SelectedItem is { } selected)
             TemplateList.ScrollIntoView(selected);
+        // 欄が入れ替わると焦点の行き先が消え、WPF が Input の優先度で次の欄（絞り込み）へ移す。
+        // そのあとで最初の欄へ戻す（続けて ↑↓ で選べる）。
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            if (!InputPanel.IsKeyboardFocusWithin)
+                FocusFirstInput();
+        });
         e.Handled = true;
     }
 
@@ -73,7 +86,53 @@ public partial class NewFileDialog : Window
         if (_vm.CreateCommand.CanExecute(null))
             _vm.CreateCommand.Execute(null);
         else
-            NameBox.Focus();
+            FocusFirstInput();
+    }
+
+    /// <summary>自分のテンプレートの右クリック：編集（ファイルが複数なら選ぶ）・フォルダーを開く・削除。</summary>
+    private void OnTemplateContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (_vm.SelectedTemplate is not { UserPath: { } path } template)
+        {
+            e.Handled = true;
+            return;
+        }
+        var menu = TemplateList.ContextMenu!;
+        menu.Items.Clear();
+        var files = NewFileDialogViewModel.EditableFiles(template);
+        if (_vm.OpenFile is not null && files.Count > 0)
+        {
+            var edit = new MenuItem { Header = "編集" };
+            if (files.Count == 1)
+                edit.Click += (_, _) => EditFile(files[0]);
+            else
+                foreach (var file in files.Take(30))
+                {
+                    // 名前の _ がアクセスキーに化けて消えないよう、文字は TextBlock で渡す。
+                    var item = new MenuItem { Header = new TextBlock { Text = Path.GetRelativePath(path, file) } };
+                    item.Click += (_, _) => EditFile(file);
+                    edit.Items.Add(item);
+                }
+            menu.Items.Add(edit);
+        }
+        var reveal = new MenuItem { Header = "エクスプローラーで開く" };
+        reveal.Click += (_, _) => FileExplorerLauncher.OpenInExplorer(Directory.Exists(path) ? path : Path.GetDirectoryName(path)!);
+        menu.Items.Add(reveal);
+        menu.Items.Add(new Separator());
+        var delete = new MenuItem { Header = "削除" };
+        delete.Click += (_, _) =>
+        {
+            if (LoomoMessageBox.Show(this, $"テンプレート「{template.Title}」をごみ箱へ移しますか？", "テンプレートの削除",
+                    MessageBoxButton.OKCancel, MessageBoxImage.Warning) == MessageBoxResult.OK)
+                _vm.DeleteUserTemplate(template);
+        };
+        menu.Items.Add(delete);
+    }
+
+    private void EditFile(string file)
+    {
+        DialogResult = false;
+        _vm.OpenFile?.Invoke(file);
     }
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)

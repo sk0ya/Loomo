@@ -55,7 +55,7 @@ public partial class FolderTreeView
             location,
             vm.DisplayPathFor(parent),
             (template, name, cancellationToken) => vm.CreateFromTemplateAsync(template, name, location, cancellationToken),
-            fixedTemplateId));
+            fixedTemplateId) { OpenFile = vm.NotifyActivated });
         if (creation is null)
             return;
         if (creation.Note is { } note)
@@ -72,6 +72,10 @@ public partial class FolderTreeView
                 (DataContext as FolderTreeViewModel)?.NotifyActivated(main);
         }));
     }
+
+    private async void OnSaveAsTemplateClick(object sender, RoutedEventArgs e)
+        => await SaveTemplateDialog.PromptAsync(OwnerWindow,
+            CurrentSelection(ContextNode(sender)).Where(node => !node.IsShellItem).Select(node => node.FullPath).ToList());
 
     private void CreateEntry(FileNodeViewModel? contextNode, bool isDirectory)
     {

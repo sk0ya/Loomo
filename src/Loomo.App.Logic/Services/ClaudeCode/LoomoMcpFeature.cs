@@ -490,6 +490,9 @@ internal sealed class LoomoMcpFeature(
         // 動き（§44.3）：見どころの書き方を読む。書くのは Claude Code 自身、許すのは人間。
         public string MotionGuide() => feature.MotionGuideText();
 
+        // 自分のテンプレート（§3）：書き方と一覧を読む。使うのも作るのも Claude Code 自身の道具。
+        public string TemplateGuide() => sk0ya.Loomo.App.Services.TemplateGuide.Text();
+
         public LoomoCaller? Identify(Guid? tab, IReadOnlyList<int> ancestors) => feature.Identify(tab, ancestors);
         public Task<JsonObject?> HookAsync(LoomoCaller caller, JsonObject hookEvent) => feature.HookAsync(caller, hookEvent);
         public Task<LoomoRoomResult> ShowViewerAsync(string id) => OnUi(() => feature.ShowViewerAsync(id));

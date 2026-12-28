@@ -85,6 +85,10 @@ public sealed class FolderTreeCommandHandler
     /// 履歴に積む（取り消すとフォルダーごと消える）。複数ファイルをまとめて 1 手にするのは呼び出し側の
     /// <see cref="FileOperationHistory.BeginBatch"/>。</summary>
     public string CreateFile(string fullPath, string content)
+        => CreateFile(fullPath, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(content));
+
+    /// <summary>バイト列のまま作る（文字コードを保つ・文字でないファイル）。</summary>
+    public string CreateFile(string fullPath, byte[] content)
     {
         ValidateName(Path.GetFileName(fullPath));
         fullPath = Resolve(fullPath);
@@ -98,7 +102,7 @@ public sealed class FolderTreeCommandHandler
         try
         {
             Directory.CreateDirectory(parent);
-            File.WriteAllText(fullPath, content, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            File.WriteAllBytes(fullPath, content);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

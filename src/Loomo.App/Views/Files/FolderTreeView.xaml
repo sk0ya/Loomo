@@ -414,6 +414,8 @@
                                     <MenuItem Header="複製" InputGestureText="Ctrl+D" Click="OnDuplicateClick"
                                               ToolTip="同じフォルダーに「 - コピー」を付けて複製します"
                                               Visibility="{Binding CanDuplicate, Converter={StaticResource BoolToVis}}" />
+                                    <MenuItem Header="テンプレートとして保存…" Tag="FileSystemOnly" Click="OnSaveAsTemplateClick"
+                                              ToolTip="選んだファイル・フォルダーを写して、「新規ファイル…」の一覧から何度でも作れるようにします" />
                                     <MenuItem Header="ZIPに圧縮" Click="OnCompressToZipClick"
                                               Visibility="{Binding CanCompress, Converter={StaticResource BoolToVis}}"
                                               ToolTip="フォルダーを同じ場所の ZIP に圧縮します（Undo/Redo 対応）" />

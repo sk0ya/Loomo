@@ -50,7 +50,9 @@ public static class NewFileTemplateCreator
             var written = new List<string>();
             using (commands.History.BeginBatch())
                 foreach (var file in planned)
-                    written.Add(commands.CreateFile(file.FullPath, file.Content));
+                    written.Add(file.Bytes is { } bytes
+                        ? commands.CreateFile(file.FullPath, bytes)
+                        : commands.CreateFile(file.FullPath, file.Content));
             created = written;
         }
 

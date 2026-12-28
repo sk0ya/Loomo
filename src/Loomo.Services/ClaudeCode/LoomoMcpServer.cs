@@ -46,6 +46,9 @@ public interface ILoomoRoomHost
     /// <summary>動きの見どころの書き方と、いまの見どころ（§44.3）。読むだけ。</summary>
     string MotionGuide();
 
+    /// <summary>自分のテンプレートの置き場所・書き方・いまある一覧（§3）。読むだけ（書くのは Claude Code 自身の道具）。</summary>
+    string TemplateGuide() => "Not available in this build.";
+
     /// <summary>人間がいま見ているもの（前面のペイン・前に出ているファイルとカーソルの行・選択・開いているファイルの一覧）。
     /// 読むだけ・中身は選択の範囲だけ（ファイル全体は読まない）（§45.5 P2）。</summary>
     Task<LoomoRoomResult> WhatHumanSeesAsync() => Task.FromResult(new LoomoRoomResult(false, "Not available in this build."));
@@ -605,6 +608,11 @@ public sealed class LoomoMcpTools(ILoomoRoomHost host)
             "Read how Loomo records the workspace's \"motion\" (command output, test outcomes, pictures) after each of your turns, "
             + "where the probes file is and which probes exist. Call it when the user asks to watch a build, tests or a screen as a probe. Read-only.",
             new JsonObject()),
+        Tool("template_guide",
+            "Read the user's own file templates in Loomo (sets of files with fields such as a month or a name, created together): where they live, "
+            + "how to write one, and the ones that exist now with their fields. Call it when the user asks to create files from a template "
+            + "or by a template's name, or to turn existing files into a template. Read-only: you create the files with your own tools.",
+            new JsonObject()),
         Tool("open_terminal",
             "Add a new tab to Loomo's terminal pane (PowerShell) in a workspace folder, and optionally run one command in it, "
             + "for something the user will want to watch or keep using: a dev server, a watch build, a long test run. "
@@ -641,6 +649,8 @@ public sealed class LoomoMcpTools(ILoomoRoomHost host)
                     return new LoomoRoomResult(true, host.ViewerGuide());
                 case "motion_guide":
                     return new LoomoRoomResult(true, host.MotionGuide());
+                case "template_guide":
+                    return new LoomoRoomResult(true, host.TemplateGuide());
                 case "what_human_sees":
                     return await host.WhatHumanSeesAsync().ConfigureAwait(false);
                 case "browser_errors":

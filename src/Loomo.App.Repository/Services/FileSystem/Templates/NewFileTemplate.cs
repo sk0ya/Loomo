@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using sk0ya.Loomo.Core.Files;
 
 namespace sk0ya.Loomo.App.Services;
 
@@ -23,11 +25,32 @@ public sealed record NewFileTemplateValues(
     string Name,
     string Namespace,
     string? ProjectName,
-    string? RootNamespace);
+    string? RootNamespace)
+{
+    /// <summary>欄に打った値（フォルダーのテンプレートだけ。<see cref="NewFileTemplate.Fields"/>）。</summary>
+    public IReadOnlyDictionary<string, string>? Fields { get; init; }
+}
 
 /// <summary>テンプレートが作る 1 ファイル。<see cref="TargetName"/> はテンプレートの書式のままのファイル名
 /// （置き換えは <see cref="NewFileTemplate.Render"/> が行う）。</summary>
-public sealed record NewFileTemplateFile(string TargetName, Func<string> ReadContent, bool ReplaceParameters = true);
+public sealed record NewFileTemplateFile(string TargetName, Func<string> ReadContent, bool ReplaceParameters = true)
+{
+    private Lazy<(byte[] Bytes, DecodedText? Text)>? _disk;
+
+    /// <summary>ディスクのファイルをそのまま元にする場合の中身（1 回だけ読む）。作るときに文字コードと BOM を保ち、
+    /// 文字として読めないもの（xlsx・画像）はバイトのまま写すために要る。</summary>
+    public (byte[] Bytes, DecodedText? Text)? Disk => _disk?.Value;
+
+    public static NewFileTemplateFile FromDisk(string targetName, string path)
+    {
+        var disk = new Lazy<(byte[] Bytes, DecodedText? Text)>(() =>
+        {
+            var bytes = File.ReadAllBytes(path);
+            return (bytes, TextFileEncoding.Decode(bytes));
+        });
+        return new NewFileTemplateFile(targetName, () => disk.Value.Text?.Text ?? "") { _disk = disk };
+    }
+}
 
 /// <summary>新規作成の一覧の 1 行。文字列を置き換えて書く種類（<see cref="Files"/>）と、
 /// dotnet new に任せる種類（<see cref="DotnetShortName"/>）がある。</summary>
@@ -55,6 +78,23 @@ public sealed class NewFileTemplate
     public IReadOnlyList<string> DotnetLanguages { get; init; } = [];
     /// <summary>F# プロジェクトのコンパイル順（.fsproj の Compile）へ足すか。</summary>
     public bool AddToFSharpCompile { get; init; }
+
+    /// <summary>作るときに聞く欄（フォルダーのテンプレートの「年月」など）。</summary>
+    public IReadOnlyList<string> Fields { get; init; } = [];
+    /// <summary>読めなかった理由（template.json の書き間違いなど）。一覧には出し、作るのは止める。</summary>
+    public string? LoadError { get; init; }
+    /// <summary>自分のテンプレートの実体（ファイルかフォルダー）。編集・削除の対象。</summary>
+    public string? UserPath { get; init; }
+
+    /// <summary>欄に値を入れたもの。あとは値の要らないテンプレートと同じに扱える。</summary>
+    public NewFileTemplate Fill(IReadOnlyDictionary<string, string> fields) => new()
+    {
+        Id = Id, Title = Title, Group = Group, Source = Source, Language = Language, Description = Description,
+        NeedsName = NeedsName, AcceptsOwnExtension = AcceptsOwnExtension, Files = Files, DotnetShortName = DotnetShortName,
+        DotnetLanguages = DotnetLanguages, AddToFSharpCompile = AddToFSharpCompile, Fields = Fields, LoadError = LoadError,
+        UserPath = UserPath,
+        Render = (text, values, itemName) => Render(text, values with { Fields = fields }, itemName),
+    };
 
     public bool IsDotnetNew => DotnetShortName is not null;
 

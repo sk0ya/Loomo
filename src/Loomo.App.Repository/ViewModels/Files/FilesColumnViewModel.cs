@@ -467,6 +467,9 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanGoUp))]
     private void GoUp() => _ = NavigateAsync(ParentOf(CurrentFolder));
 
+    /// <summary>一覧の外のファイル（自分のテンプレートなど）をエディタへ。</summary>
+    public void OpenFile(string fullPath) => FileActivated?.Invoke(this, fullPath);
+
     /// <summary>項目を開く。フォルダーなら移動、ファイルならエディタへ。</summary>
     public void OpenEntry(FileEntryViewModel? entry)
     {

@@ -55,11 +55,8 @@ internal sealed class FolderTreeKeyboardController(FolderTreeKeyboardActions act
                 case Key.D:
                     actions.DuplicateNodes(actions.CurrentSelection(node));
                     return true;
-                case Key.Z:
-                    actions.RunHistoryStep((modifiers & ModifierKeys.Shift) != 0);
-                    return true;
-                case Key.Y:
-                    actions.RunHistoryStep(false);
+                case Key.Z or Key.Y:
+                    actions.RunHistoryStep(IsUndo(e.Key, modifiers));
                     return true;
             }
         }
@@ -129,4 +126,8 @@ internal sealed class FolderTreeKeyboardController(FolderTreeKeyboardActions act
         => key is Key.J or Key.K or Key.H or Key.L or Key.Enter or Key.G
             or Key.Up or Key.Down or Key.Left or Key.Right or Key.Home or Key.End
             or Key.PageUp or Key.PageDown;
+
+    /// <summary>Ctrl+Z は元に戻す。Ctrl+Shift+Z と Ctrl+Y はやり直す。</summary>
+    internal static bool IsUndo(Key key, ModifierKeys modifiers)
+        => key == Key.Z && (modifiers & ModifierKeys.Shift) == 0;
 }

@@ -79,3 +79,74 @@ internal static class NewFileDialogSceneSupport
             fixedTemplateId);
     }
 }
+
+/// <summary>選んだファイルを自分のテンプレートにする窓（§3）。元のファイルは作り物で、保存先は空の一時フォルダー。</summary>
+public sealed class SaveTemplateDialogScene : IScene
+{
+    private SaveTemplateDialogViewModel? _vm;
+
+    public string Name => "save-template-dialog";
+    public string Description => "テンプレートとして保存（開いた直後・欄を登録・見つからない・もうある名前・長い名前）";
+    public Size Size => new(820, 600);
+
+    public FrameworkElement Build()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "loomo-viewharness-templates");
+        Directory.CreateDirectory(Path.Combine(root, "週報"));
+        static TemplateSourceFile Source(string path, string text)
+            => new(path, System.Text.Encoding.UTF8.GetBytes(text), sk0ya.Loomo.Core.Files.TextFileEncoding.Decode(System.Text.Encoding.UTF8.GetBytes(text)));
+        _vm = new SaveTemplateDialogViewModel(
+            [
+                Source("2026-11_売上.tsv", "対象月\t2026-11\n品目\t金額\n"),
+                Source("2026-11_経費.tsv", "対象月\t2026-11\n科目\t金額\n"),
+                Source(@"資料\2026-11_とても長い名前の説明資料とその補足をまとめた一覧.md", "# 2026-11 の資料\n"),
+            ], "", root);
+        return SaveTemplateDialog.CreateContentForPreview(_vm);
+    }
+
+    public IEnumerable<SceneStep> Steps(FrameworkElement root) =>
+    [
+        new SceneStep("filled", () =>
+        {
+            _vm!.Title = "月報セット";
+            _vm.Replacements[0].From = "2026-11";
+            _vm.Replacements[0].Field = "年月";
+        }),
+        new SceneStep("not-found", () => _vm!.Replacements[1].From = "2025-01"),
+        new SceneStep("exists", () => _vm!.Title = "週報"),
+        new SceneStep("empty-title-error", () =>
+        {
+            _vm!.Title = "";
+            _vm.SaveCommand.Execute(null);
+        }),
+    ];
+}
+
+/// <summary>新規ファイルの窓で、フォルダーのテンプレート（月報セット）を選んだところ。人のテンプレートは読まず、作り物を見せる。</summary>
+public sealed class NewFileDialogFieldsScene : IScene
+{
+    private NewFileDialogViewModel? _vm;
+
+    public string Name => "new-file-dialog-fields";
+    public string Description => "新規ファイルの窓：自分のテンプレートの欄（空・記入・未記入で作成・使えない文字）";
+    public Size Size => new(820, 560);
+
+    public FrameworkElement Build()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "loomo-viewharness-usertemplates");
+        var set = Directory.CreateDirectory(Path.Combine(root, "月報セット")).FullName;
+        File.WriteAllText(Path.Combine(set, "template.json"), "{ \"title\": \"月報セット\", \"fields\": [\"年月\", \"担当\"] }");
+        File.WriteAllText(Path.Combine(set, "{{年月}}_売上.tsv"), "対象月\t{{年月}}\n担当\t{{担当}}\n");
+        File.WriteAllText(Path.Combine(set, "{{年月}}_経費.tsv"), "対象月\t{{年月}}\n");
+        _vm = new NewFileDialogViewModel(NewFileDialogSceneSupport.Request(fixedTemplateId: null), root);
+        _vm.SelectedTemplate = _vm.TemplatesView.Cast<NewFileTemplate>().First(template => template.Title == "月報セット");
+        return NewFileDialog.CreateContentForPreview(_vm);
+    }
+
+    public IEnumerable<SceneStep> Steps(FrameworkElement root) =>
+    [
+        new SceneStep("missing", () => _vm!.CreateCommand.Execute(null)),
+        new SceneStep("filled", () => { _vm!.Fields[0].Value = "2026-12"; _vm.Fields[1].Value = "佐藤"; }),
+        new SceneStep("bad-value", () => _vm!.Fields[0].Value = "2026/12"),
+    ];
+}

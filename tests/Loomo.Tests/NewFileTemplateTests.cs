@@ -324,6 +324,200 @@ MSTest テスト クラス                          mstest-class                
             File.ReadAllText(fsproj));
     }
 
+    // ===== 自分のテンプレート：フォルダー 1 つで 1 セット =====
+
+    private string Sources(params (string Name, byte[] Bytes)[] files)
+    {
+        var directory = Directory.CreateDirectory(Path.Combine(_root, "source")).FullName;
+        foreach (var (name, bytes) in files)
+        {
+            var path = Path.Combine(directory, name);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllBytes(path, bytes);
+        }
+        return directory;
+    }
+
+    private static byte[] Utf8(string text) => System.Text.Encoding.UTF8.GetBytes(text);
+
+    [Fact]
+    public async Task 保存したセットは欄を聞いて一度に作られ_CtrlZの1手で消える()
+    {
+        var sjis = sk0ya.Loomo.Core.Files.TextFileEncoding.ShiftJis;
+        byte[] binary = [0x50, 0x4B, 0, 1, 2, 0xFF];
+        var source = Sources(("2026-11_売上.csv", sjis.GetBytes("対象月,2026-11\r\n")), ("2026-11.xlsx", binary), ("固定.txt", sjis.GetBytes("そのまま")));
+        var templates = Path.Combine(_root, "templates");
+        Directory.CreateDirectory(templates);
+
+        TemplateMaker.Save("月報セット", TemplateMaker.ReadSources(Directory.GetFiles(source)),
+            [new TemplateReplacement("2026-11", "年月")], templates);
+
+        var template = Assert.Single(LoomoFileTemplates.LoadUser(templates));
+        Assert.Equal(("月報セット", "自分のテンプレート", false), (template.Title, template.Group, template.NeedsName));
+        Assert.Equal(["年月"], template.Fields);
+        var target = Directory.CreateDirectory(Path.Combine(_root, "work")).FullName;
+        var history = new FileOperationHistory();
+        await NewFileTemplateCreator.CreateAsync(template.Fill(new Dictionary<string, string> { ["年月"] = "2026-12" }), "",
+            NewFileLocation.For(target, target), FolderTreeCommandHandler.Unconfined(new WorkspaceService(), history), CancellationToken.None);
+
+        Assert.Equal(sjis.GetBytes("対象月,2026-12\r\n"), File.ReadAllBytes(Path.Combine(target, "2026-12_売上.csv")));
+        Assert.Equal(binary, File.ReadAllBytes(Path.Combine(target, "2026-12.xlsx")));
+        Assert.Equal(sjis.GetBytes("そのまま"), File.ReadAllBytes(Path.Combine(target, "固定.txt")));
+        Assert.True(File.Exists(Path.Combine(source, "2026-11.xlsx")));
+
+        history.Undo();
+        Assert.Empty(Directory.GetFileSystemEntries(target));
+    }
+
+    [Fact]
+    public void フォルダーは名前ごと入り_元からある二重の中かっこは欄にならない()
+    {
+        var source = Sources((@"Orders\Orders.vue", Utf8("<p>{{ title }}</p> Orders")));
+        var templates = Directory.CreateDirectory(Path.Combine(_root, "templates")).FullName;
+
+        TemplateMaker.Save("画面", TemplateMaker.ReadSources([Path.Combine(source, "Orders"), Path.Combine(source, "Orders", "Orders.vue")]),
+            [new TemplateReplacement("Orders", "画面名")], templates);
+
+        var template = Assert.Single(LoomoFileTemplates.LoadUser(templates)).Fill(new Dictionary<string, string> { ["画面名"] = "Items" });
+        var planned = Assert.Single(NewFileTemplatePlanner.Plan(template, "", NewFileLocation.For(_root, _root), out var error));
+        Assert.Null(error);
+        Assert.Equal(["画面名"], template.Fields);
+        Assert.Equal(Path.Combine(_root, "Items", "Items.vue"), planned.FullPath);
+        Assert.Equal("<p>{{ title }}</p> Items", planned.Content);
+    }
+
+    [Theory]
+    [InlineData("a", "2026-11 11", "{{年月}} {{月}}")]
+    [InlineData("b", "年 11", "年 {{月}}")]
+    public void 文字を欄に変えるのは1回だけで_長い方を先に見る(string _, string text, string expected)
+        => Assert.Equal(expected, TemplateMaker.Apply(text, [new("11", "月"), new("2026-11", "年月"), new("月", "x")]));
+
+    [Fact]
+    public void ファイル名を分けてしまう値と_同じ名前になる値は断る()
+    {
+        var templates = Path.Combine(_root, "templates");
+        var set = Directory.CreateDirectory(Path.Combine(templates, "セット")).FullName;
+        File.WriteAllText(Path.Combine(set, "template.json"), "{}");
+        File.WriteAllText(Path.Combine(set, "{{甲}}.txt"), "${{ secrets }}");
+        File.WriteAllText(Path.Combine(set, "{{乙}}.txt"), "{{date}}");
+        var template = Assert.Single(LoomoFileTemplates.LoadUser(templates));
+        var location = NewFileLocation.For(_root, _root);
+
+        Assert.Equal(new[] { "乙", "甲" }.Order(), template.Fields.Order());
+        Assert.Empty(NewFileTemplatePlanner.Plan(template.Fill(new Dictionary<string, string> { ["甲"] = "a/b", ["乙"] = "c" }), "", location, out var split));
+        Assert.Contains("使えない文字", split);
+        Assert.Empty(NewFileTemplatePlanner.Plan(template.Fill(new Dictionary<string, string> { ["甲"] = "a", ["乙"] = "A" }), "", location, out var same));
+        Assert.Contains("2 つ", same);
+    }
+
+    [Fact]
+    public void 壊れたtemplateJsonは一覧に残して理由を出す_案内にも載る()
+    {
+        var templates = Path.Combine(_root, "templates");
+        var set = Directory.CreateDirectory(Path.Combine(templates, "分類", "壊れ")).FullName;
+        File.WriteAllText(Path.Combine(set, "template.json"), "{ \"fields\": \"年月\" }");
+        File.WriteAllText(Path.Combine(templates, "分類", "Controller.cs"), "class {{name}};");
+
+        var loaded = LoomoFileTemplates.LoadUser(templates);
+
+        Assert.Equal(["Controller", "壊れ"], loaded.Select(t => t.Title).Order());
+        var broken = loaded.Single(t => t.Title == "壊れ");
+        Assert.Equal("自分のテンプレート — 分類", broken.Group);
+        Assert.Empty(NewFileTemplatePlanner.Plan(broken, "", NewFileLocation.For(_root, _root), out var error));
+        Assert.Contains("fields", error);
+        Assert.Contains("BROKEN", TemplateGuide.Text(templates));
+        Assert.Contains("{{年月}}", TemplateGuide.Text(templates));
+    }
+
+    [Fact]
+    public void 保存の窓は無い文字と同じ名前を知らせ_書きかけの行では保存しない()
+    {
+        var templates = Directory.CreateDirectory(Path.Combine(_root, "templates")).FullName;
+        Directory.CreateDirectory(Path.Combine(templates, "週報"));
+        var sut = new SaveTemplateDialogViewModel(
+            TemplateMaker.ReadSources([Path.Combine(Sources(("2026-11.md", Utf8("x"))), "2026-11.md")]), "週報", templates);
+        Assert.Contains("もうあります", sut.ErrorText);
+
+        sut.Title = "月報";
+        sut.Replacements[0].From = "2025";
+        Assert.Contains("どのファイルにも", sut.Replacements[0].Problem);
+        Assert.Equal(2, sut.Replacements.Count);
+        sut.Replacements[0].From = "2026-11";
+        sut.SaveCommand.Execute(null);
+        Assert.Contains("書きかけ", sut.ErrorText);
+
+        sut.Replacements[0].Field = "年月";
+        Assert.Equal("{{年月}}.md", sut.Files[0].Name);
+        sut.SaveCommand.Execute(null);
+        Assert.Equal("月報", sut.SavedTitle);
+        Assert.True(File.Exists(Path.Combine(templates, "月報", "{{年月}}.md")));
+        Assert.Equal(2, Directory.GetDirectories(templates).Length);
+    }
+
+    [Fact]
+    public async Task 新規ファイルの窓は欄が空なら作らず_どの欄かを言う()
+    {
+        var templates = Path.Combine(_root, "templates");
+        var set = Directory.CreateDirectory(Path.Combine(templates, "月報")).FullName;
+        File.WriteAllText(Path.Combine(set, "template.json"), "{ \"fields\": [\"年月\"] }");
+        File.WriteAllText(Path.Combine(set, "{{年月}}.md"), "{{年月}}");
+        NewFileTemplate? used = null;
+        var sut = new NewFileDialogViewModel(new NewFileDialogRequest(NewFileLocation.For(_root, _root), "work",
+            (template, _, _) => { used = template; return Task.FromResult(new NewFileCreation([], null)); }), templates);
+        sut.Name = "bad:name";
+        sut.SelectedTemplate = sut.TemplatesView.Cast<NewFileTemplate>().Single(t => t.Title == "月報");
+
+        Assert.False(sut.ShowName);
+        await sut.CreateCommand.ExecuteAsync(null);
+        Assert.Null(used);
+        Assert.Contains("「年月」", sut.ErrorText);
+
+        sut.Fields[0].Value = "2026-12";
+        Assert.Equal(@"work\2026-12.md", sut.PreviewPaths);
+        await sut.CreateCommand.ExecuteAsync(null);
+        Assert.NotNull(used);
+    }
+
+    [Fact]
+    public void 裏の一覧が読めても_選択と入力中の欄はそのまま()
+    {
+        var templates = Path.Combine(_root, "templates");
+        var set = Directory.CreateDirectory(Path.Combine(templates, "月報")).FullName;
+        File.WriteAllText(Path.Combine(set, "template.json"), "{ \"fields\": [\"年月\"] }");
+        File.WriteAllText(Path.Combine(set, "{{年月}}.md"), "");
+        NewFileTemplate Dotnet(string id) => new() { Id = id, Title = id, Group = "dotnet new", Source = NewFileTemplateSource.DotnetNew, DotnetShortName = id };
+        RunSta(() =>
+        {
+            var sut = new NewFileDialogViewModel(new NewFileDialogRequest(NewFileLocation.For(_root, _root), "work",
+                (_, _, _) => Task.FromResult(new NewFileCreation([], null))), templates);
+            // 実物の一覧と同じ結び方：入れ替わりで ListBox が選択を外すと VM にも null が来る。
+            var list = new ListBox { ItemsSource = sut.TemplatesView };
+            list.SetBinding(System.Windows.Controls.Primitives.Selector.SelectedItemProperty,
+                new System.Windows.Data.Binding(nameof(sut.SelectedTemplate)) { Source = sut, Mode = System.Windows.Data.BindingMode.TwoWay });
+            sut.SelectedTemplate = sut.TemplatesView.Cast<NewFileTemplate>().Single(t => t.Title == "月報");
+            var field = sut.Fields[0];
+            field.Value = "2026-12";
+            var changes = 0;
+            sut.PropertyChanged += (_, e) => changes += e.PropertyName == nameof(sut.SelectedTemplate) ? 1 : 0;
+
+            sut.SetTemplates(NewFileTemplateSource.DotnetNew, [Dotnet("a"), Dotnet("b")]);
+            sut.SetTemplates(NewFileTemplateSource.DotnetNew, [Dotnet("b"), Dotnet("c"), Dotnet("a")]);
+
+            Assert.Equal(0, changes);
+            Assert.Same(field, sut.Fields[0]);
+            Assert.Equal(["b", "c", "a"], sut.TemplatesView.Cast<NewFileTemplate>()
+                .Where(t => t.Source == NewFileTemplateSource.DotnetNew).Select(t => t.Id));
+        });
+    }
+
+    [Theory]
+    [InlineData(System.Windows.Input.Key.Z, System.Windows.Input.ModifierKeys.Control, true)]
+    [InlineData(System.Windows.Input.Key.Z, System.Windows.Input.ModifierKeys.Control | System.Windows.Input.ModifierKeys.Shift, false)]
+    [InlineData(System.Windows.Input.Key.Y, System.Windows.Input.ModifierKeys.Control, false)]
+    public void ツリーのCtrlZは元に戻す_ShiftかYならやり直す(
+        System.Windows.Input.Key key, System.Windows.Input.ModifierKeys modifiers, bool undo)
+        => Assert.Equal(undo, FolderTreeKeyboardController.IsUndo(key, modifiers));
+
     // ===== 右クリック「新規作成 ▸」 =====
 
     [Fact]
