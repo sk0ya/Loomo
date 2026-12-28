@@ -232,6 +232,43 @@ public class TabTileGroupsTests
     });
 
     [Fact]
+    public void 組から一枚外すと_残りは並んだままで_外したタブは組の外で選べる() => OnSta(() =>
+    {
+        var pane = new Pane(4);
+        var three = TileSpec.Even(SplitKind.Columns, [new TileSpec.Leaf(0), new TileSpec.Leaf(1), new TileSpec.Leaf(2)]);
+        pane.Views.Activate(pane.Tabs[3]);
+        pane.Views.Arrange(three, pane.Tabs.Take(3).ToList(), Guid.NewGuid());
+
+        Assert.True(pane.Views.TakeOut(pane.Tabs[1]));
+        Assert.Equal([0, 2], pane.Shown);
+        Assert.Null(pane.Views.TakeSuccessor());
+        pane.Views.Activate(pane.Tabs[1]);
+        Assert.Equal([1], pane.Shown);
+        pane.Views.Activate(pane.Tabs[0]);
+        Assert.Equal([0, 2], pane.Shown);
+    });
+
+    [Fact]
+    public void 混ざった組から一枚外すと_そのペインはしまわれ_外したタブを選べば組の外に映る() => OnSta(() =>
+    {
+        var room = new Room();
+        room.Tile((PaneKind.Browser, 0), (PaneKind.Editor, 0), (PaneKind.Terminal, 0));
+        Assert.Equal([(PaneKind.Browser, room.Browser.Tabs[0]), (PaneKind.Editor, room.Editor.Tabs[0]), (PaneKind.Terminal, room.Terminal.Tabs[0])],
+            room.Groups.MembersWith(PaneKind.Editor, room.Editor.Tabs[0]));
+        Assert.Empty(room.Groups.MembersWith(PaneKind.Editor, room.Editor.Tabs[1]));
+
+        room.Groups.TakeOut(PaneKind.Terminal, room.Terminal.Tabs[0]);
+        Assert.Equal([PaneKind.Browser, PaneKind.Editor], room.Panes);
+        Assert.Equal(2, room.Groups.MembersWith(PaneKind.Editor, room.Editor.Tabs[0]).Count);
+
+        room.Select(PaneKind.Terminal, 0);
+        Assert.Null(room.Groups.Shown);
+        Assert.Equal([0], room.Terminal.Shown);
+        room.Select(PaneKind.Editor, 0);
+        Assert.Equal([PaneKind.Browser, PaneKind.Editor], room.Panes);
+    });
+
+    [Fact]
     public void 混ざった組を映したまま並べ直しても_外へ出れば最初の置き方に戻る() => OnSta(() =>
     {
         var room = new Room();

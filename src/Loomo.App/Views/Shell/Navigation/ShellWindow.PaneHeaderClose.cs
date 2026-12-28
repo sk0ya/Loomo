@@ -34,6 +34,7 @@ public partial class ShellWindow {
         AddPaneHeaderCloseItem(menu, "これより後のタブを閉じる", tab, WorkspaceTabCloseScope.After, enabled: index >= 0 && index < count - 1);
         AddPaneHeaderCloseItem(menu, "これより前のタブを閉じる", tab, WorkspaceTabCloseScope.Before, enabled: index > 0);
         AddPaneHeaderCloseItem(menu, "すべて閉じる", tab, WorkspaceTabCloseScope.All, enabled: true);
+        AddPaneHeaderTileItems(menu, tab);
         if (tab.CanRename) {
             menu.Items.Add(new Separator());
             var rename = new MenuItem { Header = "名前を付ける…" };

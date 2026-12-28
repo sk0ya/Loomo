@@ -101,6 +101,22 @@ internal sealed class TabTileGroups(ITabTileGroupsView view)
         return true;
     });
 
+    /// <summary>そのタブの入っている組のタブ全部（ほかのペインのぶんも。並べたときのペインの順）。組に入っていなければ空。</summary>
+    public IReadOnlyList<(PaneKind Pane, Guid Tab)> MembersWith(PaneKind pane, Guid tab)
+    {
+        if (view.Views(pane)?.TileOf(tab) is not { } tile)
+            return [];
+        IEnumerable<PaneKind> panes = _groups.TryGetValue(tile, out var group) ? group.Panes : [pane];
+        return panes.SelectMany(member => (view.Views(member)?.TabsOfTile(tile) ?? []).Select(id => (member, id))).ToList();
+    }
+
+    /// <summary>映している組からこのタブだけを外す。残りは並んだまま。</summary>
+    public void TakeOut(PaneKind pane, Guid tab)
+    {
+        if (view.Views(pane)?.TakeOut(tab) == true)
+            view.SyncActive(pane);
+    }
+
     /// <summary>組に無いペインを出す直前に呼ぶ。組を映している最中なら先に組の外へ出る（そのペインで並びを押しのけない）。</summary>
     public void LeaveFor(PaneKind pane)
     {

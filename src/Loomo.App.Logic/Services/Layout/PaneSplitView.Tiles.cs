@@ -110,6 +110,23 @@ internal sealed partial class PaneSplitView
         Rebuild();
     }
 
+    /// <summary>映している組からタブを 1 つ外す。タブは閉じず、ふだんの面で選べるようになる。残りは詰める。</summary>
+    public bool TakeOut(Guid tabId)
+    {
+        if (_tile is not { } tile || FindLeafByTab(tabId) is not { } leaf)
+            return false;
+        CaptureSizes();
+        var shared = _tileShared;
+        RemoveShown(leaf);
+        _successor = null;   // 閉じたのではない
+        if (_root is null)
+            ShowPlainSurface(tabId);
+        Rebuild();
+        if (shared)
+            SharedTileShrunk?.Invoke(tile);
+        return true;
+    }
+
     /// <summary>閉じたタブが映している並びの 1 枚だったとき、次に選ぶタブ（1 度だけ返す）。</summary>
     public Guid? TakeSuccessor()
     {
