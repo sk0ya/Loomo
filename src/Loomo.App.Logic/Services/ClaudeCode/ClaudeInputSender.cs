@@ -151,7 +151,7 @@ internal sealed class ClaudeInputSender(PaneActivityTracker paneActivity, IRoomT
 
     private ClaudeAgentTab? AgentOf(Guid tabId) => paneActivity.AgentTabs().FirstOrDefault(t => t.TabId == tabId);
 
-    /// <summary>承認を求めてから、まだ答えの出ていないタブ。タイトルの印は承認待ちでも ✳（入力待ちと同じ）なので、フックで覚える。
+    /// <summary>承認を求めてから、まだ答えの出ていないタブ。タイトルの印は承認待ちでも ✳（ターンの終わりと同じ）なので、フックで覚える。
     /// 頼みごとをこの間に打つと、承認の選択肢に文字と Enter が入ってしまう。</summary>
     private readonly HashSet<Guid> _awaitingApproval = new();
     private readonly List<ClaudeInstruction> _pending = new();
@@ -180,7 +180,7 @@ internal sealed class ClaudeInputSender(PaneActivityTracker paneActivity, IRoomT
         DeliverPending();
         if (!_pending.Contains(instruction))
             return;
-        ToastService.Info($"{Describe(target)}は{(IsAwaitingApproval(target.TabId) ? "承認を待っている" : "作業中")}ので、入力を待つ状態になったら送ります");
+        ToastService.Info($"{Describe(target)}は{(AgentOf(target.TabId)?.State == ClaudeAgentState.Asking ? "質問の答えを待っている" : IsAwaitingApproval(target.TabId) ? "承認を待っている" : "作業中")}ので、入力を待つ状態になったら送ります");
         if (_pendingTimer is null)
         {
             _pendingTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
@@ -193,7 +193,7 @@ internal sealed class ClaudeInputSender(PaneActivityTracker paneActivity, IRoomT
         => target.Name.Length > 0 ? $"Claude Code（{target.Name}）" : "Claude Code ";
 
     private bool IsAwaitingApproval(Guid tabId)
-        => _awaitingApproval.Contains(tabId) || AgentOf(tabId)?.State == ClaudeAgentState.NeedsApproval;
+        => _awaitingApproval.Contains(tabId) || (AgentOf(tabId) is { } agent && ClaudeAgentTab.IsBlocked(agent.State));
 
     /// <summary>待っている頼みごとのうち、宛先が入力を待っているものを送る。Claude が居なくなったものは捨てる（頼みごとはクリップボードへ）。</summary>
     private void DeliverPending()

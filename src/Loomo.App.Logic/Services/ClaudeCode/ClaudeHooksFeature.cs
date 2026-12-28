@@ -40,7 +40,7 @@ internal sealed class ClaudeHooksFeature(
     public event Action<Guid>? IdlePrompted;
 
     /// <summary>そのタブの Claude の最後の返事の書き出しが変わった（ターンの終わりに読んだ・次の頼みごとで消えた）。
-    /// 動いているもの面（§24.54）が引き直す合図。</summary>
+    /// 「返事待ちかも」（§38.12）と動いているもの面（§24.54）を引き直す合図。</summary>
     public event Action<Guid>? ReplyChanged;
 
     public void Start()
@@ -69,13 +69,13 @@ internal sealed class ClaudeHooksFeature(
         {
             case "SessionStart" when (string?)hookEvent["session_id"] is { Length: > 0 } sessionId:
                 paneActivity.TerminalAgentSessionStarted(tabId, sessionId, (string?)hookEvent["transcript_path"]);
+                if ((string?)hookEvent["source"] != "compact")
+                    ForgetReply(tabId);   // /clear・別の会話の再開：前の会話の返事は出さない（compact は同じ会話の続き）
                 RefreshContext();
                 SessionStarted?.Invoke(tabId);
                 break;
             case "UserPromptSubmit":
-                _replyGeneration[tabId] = _replyGeneration.GetValueOrDefault(tabId) + 1;   // 読みかけの前の返事は捨てる
-                if (paneActivity.SetAgentReply(tabId, null))
-                    ReplyChanged?.Invoke(tabId);   // 前のターンの返事は、新しい頼みごとの間は出さない
+                ForgetReply(tabId);   // 前のターンの返事は、新しい頼みごとの間は出さない
                 PromptSubmitted?.Invoke(tabId, hookEvent);
                 break;
             case "Stop":
@@ -91,6 +91,14 @@ internal sealed class ClaudeHooksFeature(
                 IdlePrompted?.Invoke(tabId);
                 break;
         }
+    }
+
+    /// <summary>覚えている返事を消す。読みかけの前の返事も捨てる。</summary>
+    private void ForgetReply(Guid tabId)
+    {
+        _replyGeneration[tabId] = _replyGeneration.GetValueOrDefault(tabId) + 1;
+        if (paneActivity.SetAgentReply(tabId, null))
+            ReplyChanged?.Invoke(tabId);
     }
 
     /// <summary>ターンの最後の返事の書き出しを裏で読み、覚える（Claude Code 2.1.353 の通知と同じ「返事の書き出し」）。

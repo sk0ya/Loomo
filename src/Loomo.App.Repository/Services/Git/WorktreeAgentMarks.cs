@@ -37,10 +37,8 @@ internal static class WorktreeAgentMarks
     /// <summary>行に出す短い印（§38.8 の一覧と同じ記号）。</summary>
     public static string Mark(ClaudeAgentState state) => state switch
     {
-        ClaudeAgentState.NeedsApproval => "● 承認待ち",
-        ClaudeAgentState.TurnEnded => "✳ 入力待ち",
-        ClaudeAgentState.Waiting => "Claude",
-        _ => "◐ 作業中",
+        ClaudeAgentState.Waiting => "Claude",   // 「待機」だけでは、ワークツリーの行で何が待機しているのか分からない
+        _ => ClaudeAgentTab.Label(state),
     };
 
     private static GitWorktreeInfo? Locate(IReadOnlyList<GitWorktreeInfo> worktrees, WorktreeAgentSighting agent)

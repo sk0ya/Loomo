@@ -12,7 +12,7 @@ public partial class ShellWindow {
     /// <summary>パイプ名を先に決める（ターミナルの環境変数に入る）。</summary>
     private void StartClaudeHooks() {
         ClaudeHooks.SessionStarted += _ => RequestTerminalSupportRefresh();
-        ClaudeHooks.ReplyChanged += _ => Running.RequestRefresh();   // 返事の書き出しを動いているもの面へ（§24.54）
+        ClaudeHooks.ReplyChanged += _ => UpdatePaneActivityBadge(PaneKind.Terminal);   // 「返事待ちかも」（§38.12）と、動いているもの面の返事の書き出し（§24.54）
         ClaudeHooks.Stopped += (tabId, hookEvent) => _ = ClaudeChanges.PostNoticeAsync(tabId, hookEvent);
         ClaudeHooks.PromptSubmitted += ClaudeChanges.OnPromptSubmitted;
         ClaudeHooks.PermissionRequested += tabId => {

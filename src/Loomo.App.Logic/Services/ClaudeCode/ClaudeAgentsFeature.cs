@@ -64,7 +64,7 @@ internal sealed class ClaudeAgentsFeature(
         palette.ShowList(items);
     }
 
-    /// <summary>自分の番のタブへ 1 打で移る（§38.10）：承認待ち → 入力待ちの順。答えずに押し続ければ次へ巡る。</summary>
+    /// <summary>自分の番のタブへ 1 打で移る（§38.10）：承認待ち → 質問あり → 返事待ちかも → 終わった（未読）の順。答えずに押し続ければ次へ巡る。</summary>
     public void GoToNextWaiting()
     {
         var waiting = paneActivity.AgentTabs()
@@ -75,14 +75,14 @@ internal sealed class ClaudeAgentsFeature(
         if (NextWaiting(waiting, here) is { } next)
             GoTo(next);
         else
-            status.Show("承認待ち・入力待ちの Claude Code は、ほかにありません");
+            status.Show("あなたの番の Claude Code は、ほかにありません");
     }
 
     /// <summary>次に移る先。<paramref name="agents"/> は人の番が先の並び。今のタブが待ちの中に居ればその次（端で先頭へ戻る）、
     /// 居なければ先頭。今のタブのほかに待ちが無ければ null。</summary>
     internal static Guid? NextWaiting(IReadOnlyList<ClaudeAgentTab> agents, Guid? activeTabId)
     {
-        var waiting = agents.Where(a => a.State is ClaudeAgentState.NeedsApproval or ClaudeAgentState.TurnEnded)
+        var waiting = agents.Where(a => ClaudeAgentTab.IsHumanTurn(a.State))
             .Select(a => a.TabId).ToList();
         if (waiting.Count == 0)
             return null;

@@ -2,26 +2,49 @@ namespace sk0ya.Loomo.App.Services;
 
 internal enum ClaudeCodeStatus { Working, Idle }
 
-/// <summary>一覧での Claude の状態。並び順そのもの（人間の番が先）。</summary>
-internal enum ClaudeAgentState { NeedsApproval, TurnEnded, Waiting, Working }
+/// <summary>一覧での Claude の状態。並び順そのもの（人間の番が先・§38.12）。</summary>
+internal enum ClaudeAgentState
+{
+    /// <summary>許可・認証を待って止まっている。</summary>
+    NeedsApproval,
+    /// <summary>選択肢で質問して、答えを待って止まっている（本人の申告）。</summary>
+    Asking,
+    /// <summary>ターンは終わったが、最後の返事の末尾が質問に見える（文面からの推測）。</summary>
+    MaybeReply,
+    /// <summary>ターンが終わり、まだ見ていない。</summary>
+    TurnEnded,
+    /// <summary>手が空いている（終わって、もう見た・まだ何も頼んでいない）。</summary>
+    Waiting,
+    Working,
+}
 
 /// <summary>Claude Code が居るターミナルタブ1つ（§38.8）。</summary>
 internal sealed record ClaudeAgentTab(
     Guid TabId, ClaudeAgentState State, string? Title, string? SessionId, string? TranscriptPath, long Stamp)
 {
-    public static ClaudeAgentState StateOf(ClaudeCodeStatus status, bool approval, bool unseenTurn)
-        => approval ? ClaudeAgentState.NeedsApproval
+    public static ClaudeAgentState StateOf(ClaudeCodeStatus status, bool approval, bool question, bool unseenTurn, bool asksReply)
+        => approval ? (question ? ClaudeAgentState.Asking : ClaudeAgentState.NeedsApproval)
             : status == ClaudeCodeStatus.Working ? ClaudeAgentState.Working
+            : asksReply ? ClaudeAgentState.MaybeReply
             : unseenTurn ? ClaudeAgentState.TurnEnded
             : ClaudeAgentState.Waiting;
 
     public static string Label(ClaudeAgentState state) => state switch
     {
         ClaudeAgentState.NeedsApproval => "● 承認待ち",
-        ClaudeAgentState.TurnEnded => "✳ 入力待ち",
+        ClaudeAgentState.Asking => "● 質問あり",
+        ClaudeAgentState.MaybeReply => "? 返事待ちかも",
+        ClaudeAgentState.TurnEnded => "✓ 終わった（未読）",
         ClaudeAgentState.Waiting => "待機",
         _ => "◐ 作業中",
     };
+
+    /// <summary>止まって人を待っている（承認・質問のダイアログが開いている）。この間に文字と Enter を送ると選択肢を選んでしまう。</summary>
+    public static bool IsBlocked(ClaudeAgentState state) => state is ClaudeAgentState.NeedsApproval or ClaudeAgentState.Asking;
+
+    /// <summary>人の番（<c>Ctrl+Shift+J</c> の行き先・動いているもの面の「あなたの番」）。</summary>
+    public static bool IsHumanTurn(ClaudeAgentState state)
+        => IsBlocked(state) || state is ClaudeAgentState.MaybeReply or ClaudeAgentState.TurnEnded;
 }
 
 /// <summary>ターミナルのタイトル（OSC 0）から Claude Code の状態を読む（§24.1.1）。

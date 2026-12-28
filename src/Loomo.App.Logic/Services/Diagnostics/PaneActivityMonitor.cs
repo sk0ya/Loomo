@@ -57,7 +57,7 @@ internal sealed class PaneActivityMonitor(
         // コマンドが出す進捗（OSC 9;4）とベル（BEL）も袖へ（§24.35）。
         tab.View.TaskbarProgressChanged += (_, e) => OnProgressChanged(tab.Id, e);
         tab.View.BellRang += (_, _) => OnBellRang(tab.Id);
-        // プログラムが自分で言う状態（OSC 7501）。Claude Code は承認待ち・作業中・入力待ちを申告する（§24.61）。
+        // プログラムが自分で言う状態（OSC 7501）。Claude Code は承認待ち・質問・作業中・ターンの終わりを申告する（§24.61）。
         tab.View.ProgramStatusChanged += (_, e) => OnProgramStatusChanged(tab.Id, e.Records);
         // コマンドが出す通知（OSC 9・OSC 777）はタブの中の 5 秒のトーストではなく、部屋の通知欄へ（§24.49）。
         tab.View.NotificationReceived += (_, e) => OnNotification(tab.Id, e);
@@ -82,7 +82,7 @@ internal sealed class PaneActivityMonitor(
             MarkShownTabsSeen();
     }
 
-    /// <summary>いま見えているタブの「入力待ち」を流す（タブを切り替えた・分割が変わった・ペインが出た・§38.10）。</summary>
+    /// <summary>いま見えているタブの「終わった（未読）」を流す（タブを切り替えた・分割が変わった・ペインが出た・§38.10）。</summary>
     public void MarkShownTabsSeen()
     {
         var changed = false;

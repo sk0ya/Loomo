@@ -24,7 +24,7 @@ public partial class ShellWindow {
         _editorViews = new PaneSplitView( EditorContentHost, id => _editorTabs.FirstOrDefault(t => t.Id == id)?.Control, () => _editorTabs.Where(t => t.IsRealized).Select(t => (FrameworkElement)t.Control), () => (Brush)FindResource("Border"), () => (Brush)FindResource("Accent"), el => el.Focus(), () => SaveActiveWorkspaceSnapshot());
         EditorOutline.InitializeEditorOutline();
         _terminalViews = new PaneSplitView( TerminalContentHost, id => _terminalTabs.FirstOrDefault(t => t.Id == id)?.View, () => _terminalTabs.Select(t => (FrameworkElement)t.View), () => (Brush)FindResource("Border"), () => (Brush)FindResource("Accent"), el => { if (el is TerminalTabView tv) tv.FocusTerminal(); else el.Focus(); }, () => SaveActiveWorkspaceSnapshot());
-        _terminalViews.Rebuilt += () => PaneActivity.MarkShownTabsSeen();   // 見えたタブの「入力待ち」を流す（§38.10）
+        _terminalViews.Rebuilt += () => PaneActivity.MarkShownTabsSeen();   // 見えたタブの「終わった（未読）」を流す（§38.10）
     }
     private void ApplyDefaultLayout() {
         _zoomedPane = null;

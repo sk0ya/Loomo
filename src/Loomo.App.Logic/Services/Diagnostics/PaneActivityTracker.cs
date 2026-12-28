@@ -23,6 +23,8 @@ internal sealed class PaneActivityTracker
         public bool TabUnseenTurn;
         /// <summary>そのタブが承認を待っている（タブ単位・§38.10）。申告（OSC 7501）があれば、見ても答えるまで残す。</summary>
         public bool TabApproval;
+        /// <summary>待っているのが許可・認証でなく質問の答え（申告の kind・§38.12）。待っている間だけ意味を持つ。</summary>
+        public bool AgentQuestion;
         public string? SessionId;
         public string? TranscriptPath;
         /// <summary>Claude Code が付けた題（印を外したタイトル）。一覧に出す。</summary>
@@ -66,6 +68,7 @@ internal sealed class PaneActivityTracker
             state.AgentTitle = null;
             state.AgentReportsStatus = false;
             state.LastCommandDoneAt = DateTimeOffset.Now;
+            _agentReplies.Remove(tabId);   // 次に起こした claude へ前の会話の「返事待ちかも」を持ち越さない
         }
         return true;
     }
@@ -115,7 +118,7 @@ internal sealed class PaneActivityTracker
     }
 
     /// <summary>
-    /// ターミナルの中のプログラムが OSC 7501 で状態を申告した（§24.61）。Claude Code の申告は承認待ち・作業中・入力待ちの
+    /// ターミナルの中のプログラムが OSC 7501 で状態を申告した（§24.61）。Claude Code の申告は承認待ち・作業中・ターンの終わりの
     /// 正本にし（タイトルの印・フックより正確）、Claude 以外の申告は動いているもの面のために持つ。
     /// 承認待ちは、フックと同じく見ているペインでは残さない（ダイアログが目の前にある）。
     /// </summary>
@@ -151,6 +154,9 @@ internal sealed class PaneActivityTracker
                 state.AgentTitle = subject;
             var refresh = next.ShouldRefresh || tabChanged;
             // 申告は正確なので、タブ単位の印は見ていても残し、答えたら解く（答えずに離れたタブを見失わない）。
+            var question = c.Blocked && c.Kind == ProgramStatusKind.Question;
+            if (state.AgentQuestion != question)
+                (state.AgentQuestion, refresh) = (question, true);
             if (state.TabApproval != c.Blocked)
                 (state.TabApproval, refresh) = (c.Blocked, true);
             if (c.Blocked && !paneWatched && !state.AgentApproval)
@@ -169,6 +175,8 @@ internal sealed class PaneActivityTracker
             state.TabUnseenTurn = false;
             state.TabApproval = false;
             state.AgentTitle = null;
+            state.AgentQuestion = false;
+            _agentReplies.Remove(tabId);
             transition = new ClaudeCodeTitleTransition(null, false, true, false);
         }
         return new ProgramStatusTransition(transition, humanTurnStarted, programsChanged);
@@ -194,6 +202,8 @@ internal sealed class PaneActivityTracker
             _terminals[tabId] = state = new TerminalState();
         if ((paneWatched || state.AgentApproval) && (!markTab || state.TabApproval))
             return false;
+        if (!state.AgentReportsStatus)
+            state.AgentQuestion = false;   // フックの permission_prompt は質問と区別できない。種類は申告だけから決める
         state.AgentApproval |= !paneWatched;
         state.TabApproval |= markTab;
         state.Agent ??= ClaudeCodeStatus.Idle;
@@ -273,6 +283,9 @@ internal sealed class PaneActivityTracker
     public Loomo.Services.ClaudeCode.ClaudeReplyPreview? AgentReplyOf(Guid tabId)
         => _agentReplies.TryGetValue(tabId, out var reply) ? reply : null;
 
+    /// <summary>最後の返事の末尾が質問に見えるか。見ても消えず、次の頼みごと（返事を消す）まで残る。</summary>
+    private bool AsksReply(Guid tabId) => AgentReplyOf(tabId)?.Question is not null;
+
     /// <summary>コマンドが進捗を知らせてきた（OSC 9;4・§24.35）。表示が変わるなら true
     /// （同じ種類で % だけ動いたときも true——バッジの数字を書き換える）。</summary>
     public bool TerminalProgressChanged(Guid tabId, TerminalProgress progress)
@@ -303,13 +316,14 @@ internal sealed class PaneActivityTracker
         return true;
     }
 
-    /// <summary>Claude Code が居るタブ（§38.8 の一覧）。人間の番が先：承認待ち → 入力待ち（見ていない間に
-    /// ターンが終わった）→ 待機 → 作業中。同じ段の中は最後に印が動いた順。</summary>
+    /// <summary>Claude Code が居るタブ（§38.8 の一覧）。人間の番が先：承認待ち → 質問あり → 返事待ちかも →
+    /// 終わった（未読）→ 待機 → 作業中（<see cref="ClaudeAgentState"/> の並び）。同じ段の中は最後に印が動いた順。</summary>
     public IReadOnlyList<ClaudeAgentTab> AgentTabs()
         => _terminals
             .Where(pair => pair.Value.Agent is not null)
             .Select(pair => new ClaudeAgentTab(
-                pair.Key, ClaudeAgentTab.StateOf(pair.Value.Agent!.Value, pair.Value.TabApproval, pair.Value.TabUnseenTurn),
+                pair.Key, ClaudeAgentTab.StateOf(pair.Value.Agent!.Value, pair.Value.TabApproval, pair.Value.AgentQuestion,
+                    pair.Value.TabUnseenTurn, AsksReply(pair.Key)),
                 pair.Value.AgentTitle, pair.Value.SessionId, pair.Value.TranscriptPath, pair.Value.AgentStamp))
             .OrderBy(tab => tab.State)
             .ThenByDescending(tab => tab.Stamp)
@@ -382,7 +396,7 @@ internal sealed class PaneActivityTracker
 
     public PaneActivityKind AggregateTerminal(out int exitCode, out TerminalProgress progress)
         => PaneActivityPresentation.AggregateTerminal(
-            _terminals.Values.Select(state =>
-                (state.Running, state.UnseenExitCode, state.Agent, state.AgentUnseenTurn, state.AgentApproval,
-                    state.Progress, state.UnseenBell)), out exitCode, out progress);
+            _terminals.Select(pair => new TerminalActivitySource(
+                pair.Value.Running, pair.Value.UnseenExitCode, pair.Value.Agent, pair.Value.AgentUnseenTurn, pair.Value.AgentApproval,
+                pair.Value.AgentQuestion, AsksReply(pair.Key), pair.Value.Progress, pair.Value.UnseenBell)), out exitCode, out progress);
 }

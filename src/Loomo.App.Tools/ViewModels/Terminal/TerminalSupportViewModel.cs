@@ -569,10 +569,9 @@ public sealed partial class TerminalSupportViewModel : ObservableObject
     {
         (NowTone, NowHeadline) = _agentState switch
         {
-            ClaudeAgentState.NeedsApproval => (TerminalSupportNowTone.Human, "● 承認待ち"),
-            ClaudeAgentState.TurnEnded => (TerminalSupportNowTone.Human, "✳ あなたの番"),
-            ClaudeAgentState.Working => (TerminalSupportNowTone.Working, "◐ 作業中"),
-            ClaudeAgentState.Waiting => (TerminalSupportNowTone.Idle, "入力待ち"),
+            { } state when ClaudeAgentTab.IsHumanTurn(state) => (TerminalSupportNowTone.Human, ClaudeAgentTab.Label(state)),
+            ClaudeAgentState.Working => (TerminalSupportNowTone.Working, ClaudeAgentTab.Label(ClaudeAgentState.Working)),
+            ClaudeAgentState.Waiting => (TerminalSupportNowTone.Idle, ClaudeAgentTab.Label(ClaudeAgentState.Waiting)),
             _ => (TerminalSupportNowTone.Idle, "起動中"),
         };
     }

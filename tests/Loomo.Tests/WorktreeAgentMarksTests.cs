@@ -40,7 +40,7 @@ public class WorktreeAgentMarksTests
         var marks = WorktreeAgentMarks.For(Worktrees,
             [new WorktreeAgentSighting(ClaudeAgentState.TurnEnded, null, Path.Combine(Nested, "src"))]);
 
-        Assert.Equal("✳ 入力待ち", marks[Nested]);
+        Assert.Equal("✓ 終わった（未読）", marks[Nested]);
         Assert.Single(marks);
     }
 

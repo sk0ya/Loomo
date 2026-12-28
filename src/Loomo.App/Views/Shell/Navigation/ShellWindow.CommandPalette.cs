@@ -180,8 +180,8 @@ public partial class ShellWindow {
         list.Add(new("GitHub", "GitHub: Issue（読む・コメント）", GitHub.OpenIssues, Sc("github.issues"), "github.issues"));
         list.Add(new("Azure DevOps", "Azure DevOps: プルリクエスト（読む・差分・ワークツリー）", AzurePullRequests.OpenPullRequests,
             Sc("azure.pullRequests"), "azure.pullRequests"));
-        list.Add(new("Claude Code", "動いている Claude Code の一覧（承認待ち・入力待ちを先に）", ClaudeAgents.Open, Sc("claude.agents"), "claude.agents"));
-        list.Add(new("Claude Code", "待っている Claude Code へ移る（承認待ち → 入力待ち）", ClaudeAgents.GoToNextWaiting, Sc("claude.nextWaiting"), "claude.nextWaiting"));
+        list.Add(new("Claude Code", "動いている Claude Code の一覧（あなたの番を先に）", ClaudeAgents.Open, Sc("claude.agents"), "claude.agents"));
+        list.Add(new("Claude Code", "あなたの番の Claude Code へ移る（承認・質問 → 返事 → 終わった）", ClaudeAgents.GoToNextWaiting, Sc("claude.nextWaiting"), "claude.nextWaiting"));
         list.Add(new("Claude Code", "Claude Code のセッションを再開…", ClaudeHooks.OpenSessions, Sc("claude.resumeSession"), "claude.resumeSession"));
         list.Add(new("Claude Code", "Claude Code のセッションを枝分かれさせて開く…（元の会話は残る）", ClaudeHooks.OpenSessionsToFork,
             Sc("claude.forkSession"), "claude.forkSession"));

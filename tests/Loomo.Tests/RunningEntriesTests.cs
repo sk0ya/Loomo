@@ -130,6 +130,11 @@ public class RunningEntriesTests
         Assert.EndsWith(" · 直しました。テストは全部通っています。", turnEnded.Detail);
         Assert.StartsWith("最後の返事:", turnEnded.ToolTip);
         Assert.Contains("次はどうしますか？", turnEnded.ToolTip);
+        // 質問で終わったなら、書き出しでなくその質問を出す
+        var asked = RunningEntries.Build(
+            [new RunningTerminalSource(ended, "claude", TerminalTabStatus.Empty, ClaudeAgentState.MaybeReply, Reply: reply with { Question = "次はどうしますか？" })], []).Single();
+        Assert.Equal("? 返事待ちかも · 次はどうしますか？", asked.Detail);
+        Assert.Equal(RunningEntries.AttentionGroup, asked.Group);
         // 作業中は前の返事を出さない（新しいターンの途中）
         Assert.DoesNotContain("直しました", entries.Single(e => e.Key == $"claude:{working}").Detail);
     }

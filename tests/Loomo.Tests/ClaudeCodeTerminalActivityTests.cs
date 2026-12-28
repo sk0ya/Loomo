@@ -112,7 +112,7 @@ public sealed class ClaudeCodeTerminalActivityTests
     }
 
     [Fact]
-    public void 入力待ちは他タブの実行中や失敗より先に出る()
+    public void 終わったターンは他タブの実行中や失敗より先に出る()
     {
         var other = Guid.NewGuid();
         var sut = new PaneActivityTracker();
@@ -120,7 +120,7 @@ public sealed class ClaudeCodeTerminalActivityTests
         sut.TerminalTitleChanged(Tab, "◐ Fix tests", false);
         sut.TerminalTitleChanged(Tab, "✳ Fix tests", false);
         Assert.Equal(PaneActivityKind.AgentWaiting, sut.AggregateTerminal(out _));
-        Assert.Equal("✳ Claude 入力待ち", PaneActivityPresentation.BadgeText(
+        Assert.Equal("✓ Claude 終わった", PaneActivityPresentation.BadgeText(
             PaneActivityKind.AgentWaiting, isTerminal: true, 0));
     }
 

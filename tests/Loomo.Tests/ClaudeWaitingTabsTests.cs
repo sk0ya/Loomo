@@ -9,13 +9,13 @@ public sealed class ClaudeWaitingTabsTests
 {
     private static readonly Guid Tab = Guid.NewGuid();
 
-    private static ProgramStatusRecord Claude(ProgramStatusState state)
-        => new("", state, ProgramStatusKind.None, null, "claude-code", null, null, DateTimeOffset.Now);
+    private static ProgramStatusRecord Claude(ProgramStatusState state, ProgramStatusKind kind = ProgramStatusKind.None)
+        => new("", state, kind, null, "claude-code", null, null, DateTimeOffset.Now);
 
     private static ClaudeAgentTab Agent(Guid id, ClaudeAgentState state) => new(id, state, null, null, null, 0);
 
     [Fact]
-    public void ペインを見ていても裏のタブで終わったターンは入力待ちになる()
+    public void ペインを見ていても裏のタブで終わったターンは未読になる()
     {
         var sut = new PaneActivityTracker();
         sut.TerminalTitleChanged(Tab, "◐ Fix", paneWatched: true, tabWatched: false);
@@ -60,14 +60,62 @@ public sealed class ClaudeWaitingTabsTests
     }
 
     [Fact]
+    public void 質問の申告は承認待ちと分け答えるまで残る()
+    {
+        var sut = new PaneActivityTracker();
+        sut.TerminalProgramStatusChanged(Tab, [Claude(ProgramStatusState.Blocked, ProgramStatusKind.Question)], paneWatched: false);
+        sut.TerminalAgentNeedsApproval(Tab, paneWatched: false);   // 同じダイアログでフックも来る。種類は申告のまま
+        Assert.Equal(ClaudeAgentState.Asking, sut.AgentTabs().Single().State);
+        Assert.Equal(PaneActivityKind.AgentAsking, sut.AggregateTerminal(out _));
+        Assert.False(sut.MarkTabSeen(Tab));
+        Assert.Equal(ClaudeAgentState.Asking, sut.AgentTabs().Single().State);
+
+        // 答えた直後に別の道具の許可を求める：種類だけが変わっても引き直す
+        Assert.True(sut.TerminalProgramStatusChanged(Tab, [Claude(ProgramStatusState.Blocked, ProgramStatusKind.Permission)], paneWatched: false).Claude.ShouldRefresh);
+        Assert.Equal(ClaudeAgentState.NeedsApproval, sut.AgentTabs().Single().State);
+        Assert.Equal(PaneActivityKind.AgentApproval, sut.AggregateTerminal(out _));
+
+        sut.TerminalProgramStatusChanged(Tab, [Claude(ProgramStatusState.Done)], paneWatched: true);
+        Assert.Equal(ClaudeAgentState.Waiting, sut.AgentTabs().Single().State);
+    }
+
+    [Fact]
+    public void 質問で終わった返事は見ても次の頼みごとまで残る()
+    {
+        var asks = new sk0ya.Loomo.Services.ClaudeCode.ClaudeReplyPreview("案は 2 つです。", "案は 2 つです。", "どちらにしますか？");
+        var sut = new PaneActivityTracker();
+        sut.TerminalCommandChanged(Tab, commandExecuted: true, commandDone: false, null, paneWatched: false);
+        sut.TerminalTitleChanged(Tab, "◐ Fix", paneWatched: false);
+        sut.SetAgentReply(Tab, asks);
+        Assert.Equal(ClaudeAgentState.Working, sut.AgentTabs().Single().State);   // Stop のフックは終わりの印より先に来る
+        sut.TerminalTitleChanged(Tab, "✳ Fix", paneWatched: false);
+        Assert.Equal(ClaudeAgentState.MaybeReply, sut.AgentTabs().Single().State);
+        Assert.Equal(PaneActivityKind.AgentMaybeReply, sut.AggregateTerminal(out _));
+
+        sut.MarkTabSeen(Tab);
+        Assert.Equal(ClaudeAgentState.MaybeReply, sut.AgentTabs().Single().State);
+        sut.SetAgentReply(Tab, null);   // 次の頼みごと
+        Assert.Equal(ClaudeAgentState.Waiting, sut.AgentTabs().Single().State);
+
+        // claude を抜けたら、次に起こした claude へ持ち越さない
+        sut.SetAgentReply(Tab, asks);
+        sut.TerminalCommandChanged(Tab, commandExecuted: false, commandDone: true, 0, paneWatched: true);
+        sut.TerminalTitleChanged(Tab, "✳ Claude Code", paneWatched: true);
+        Assert.Equal(ClaudeAgentState.Waiting, sut.AgentTabs().Single().State);
+    }
+
+    [Fact]
     public void 待ちを順に巡り端で先頭へ戻る()
     {
         Guid approval = Guid.NewGuid(), ended = Guid.NewGuid(), idle = Guid.NewGuid();
-        ClaudeAgentTab[] agents = [Agent(approval, ClaudeAgentState.NeedsApproval), Agent(ended, ClaudeAgentState.TurnEnded), Agent(idle, ClaudeAgentState.Waiting)];
+        Guid asking = Guid.NewGuid(), maybe = Guid.NewGuid();
+        ClaudeAgentTab[] agents = [Agent(approval, ClaudeAgentState.NeedsApproval), Agent(asking, ClaudeAgentState.Asking), Agent(maybe, ClaudeAgentState.MaybeReply), Agent(ended, ClaudeAgentState.TurnEnded), Agent(idle, ClaudeAgentState.Waiting)];
 
         Assert.Equal(approval, ClaudeAgentsFeature.NextWaiting(agents, idle));
         Assert.Equal(approval, ClaudeAgentsFeature.NextWaiting(agents, null));
-        Assert.Equal(ended, ClaudeAgentsFeature.NextWaiting(agents, approval));
+        Assert.Equal(asking, ClaudeAgentsFeature.NextWaiting(agents, approval));
+        Assert.Equal(maybe, ClaudeAgentsFeature.NextWaiting(agents, asking));
+        Assert.Equal(ended, ClaudeAgentsFeature.NextWaiting(agents, maybe));
         Assert.Equal(approval, ClaudeAgentsFeature.NextWaiting(agents, ended));
         Assert.Null(ClaudeAgentsFeature.NextWaiting([Agent(approval, ClaudeAgentState.NeedsApproval)], approval));
         Assert.Null(ClaudeAgentsFeature.NextWaiting([Agent(idle, ClaudeAgentState.Waiting)], approval));

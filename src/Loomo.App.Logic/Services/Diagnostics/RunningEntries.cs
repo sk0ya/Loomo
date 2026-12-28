@@ -6,7 +6,7 @@ namespace sk0ya.Loomo.App.Services;
 /// <summary>動いているもの面（§24.54）の 1 行の種類。</summary>
 public enum RunningEntryKind { Terminal, Claude, LanguageServer }
 
-/// <summary>行の色合い。<see cref="Attention"/> は人の番（承認待ち・ブレークポイントで停止中）。</summary>
+/// <summary>行の色合い。<see cref="Attention"/> は人の番（承認待ち・質問・返事待ち・終わった Claude）。</summary>
 public enum RunningEntryTone { Normal, Attention, Failed, Quiet }
 
 /// <summary>動いているもの 1 つ。<see cref="Key"/> は種類＋出所の ID で、引き直しても同じものは同じ鍵になる
@@ -66,14 +66,14 @@ internal static class RunningEntries
             }
             if (t.Agent is { } agent)
             {
-                var attention = agent is ClaudeAgentState.NeedsApproval or ClaudeAgentState.TurnEnded;
-                // 人の番（ターンの終わり・入力待ち）なら、最後の返事の書き出しを添える：終わったのか・聞いているのかが、開かずに分かる。
-                var reply = agent is ClaudeAgentState.TurnEnded or ClaudeAgentState.Waiting ? t.Reply : null;
+                var attention = ClaudeAgentTab.IsHumanTurn(agent);
+                // ターンが終わっていれば最後の返事の書き出しを、質問に見えるならその質問を添える：何を聞かれているかが、開かずに分かる。
+                var reply = agent is ClaudeAgentState.MaybeReply or ClaudeAgentState.TurnEnded or ClaudeAgentState.Waiting ? t.Reply : null;
                 var detail = TerminalTabSummary.Detail(t.Status, DateTime.UtcNow);
                 entries.Add(new RunningEntry(
                     $"claude:{t.TabId}", RunningEntryKind.Claude,
                     $"Claude Code — {t.TabTitle}",
-                    reply is null ? ClaudeAgentTab.Label(agent) : $"{ClaudeAgentTab.Label(agent)} · {reply.Line}",
+                    reply is null ? ClaudeAgentTab.Label(agent) : $"{ClaudeAgentTab.Label(agent)} · {(agent == ClaudeAgentState.MaybeReply ? reply.Question : null) ?? reply.Line}",
                     t.Status.RunningSinceUtc,
                     attention ? RunningEntryTone.Attention : RunningEntryTone.Normal,
                     CanStop: agent == ClaudeAgentState.Working,
@@ -118,7 +118,7 @@ internal static class RunningEntries
         _ => 2,
     };
 
-    /// <summary>「あとで」にした時点の状態の鍵。これが変わったら（入力待ち→作業中→また入力待ち、停止→再開…）自動で戻す。
+    /// <summary>「あとで」にした時点の状態の鍵。これが変わったら（終わった→作業中→また終わった、停止→再開…）自動で戻す。
     /// 経過は入れない（時間が経つだけでは戻さない）。</summary>
     public static string SnoozeSignature(RunningEntry entry) => $"{entry.Group}|{entry.Tone}|{entry.Detail}";
 

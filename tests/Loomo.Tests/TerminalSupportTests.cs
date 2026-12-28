@@ -677,7 +677,7 @@ public sealed class TerminalSupportTests : IDisposable
         vm.Update(ClaudeSubject(ClaudeAgentState.TurnEnded), [], _ => false, DateTime.UtcNow);
         await vm.ApplyDigest(Digest(SampleSession()));
         Assert.Contains("二つ目の頼みごと", vm.ConversationBody);
-        Assert.Equal("✳ あなたの番", vm.NowHeadline);
+        Assert.Equal("✓ 終わった（未読）", vm.NowHeadline);
         Assert.Equal(TerminalSupportNowTone.Human, vm.NowTone);
         Assert.Contains("2 ターン", vm.ClaudeFacts);
     }

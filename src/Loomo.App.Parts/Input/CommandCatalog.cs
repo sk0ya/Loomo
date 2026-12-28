@@ -242,8 +242,8 @@ public static class CommandCatalog
         new CommandDescriptor("editor.pasteFromHistory", CatEdit, "クリップボードの履歴から貼り付ける…", "Ctrl+Shift+V"),
 
         // ===== Claude Code（§24.1.1・§38）=====
-        new CommandDescriptor("claude.agents", CatClaude, "動いている Claude Code の一覧（承認待ち・入力待ちを先に）", null),
-        new CommandDescriptor("claude.nextWaiting", CatClaude, "待っている Claude Code へ移る（承認待ち → 入力待ち）", "Ctrl+Shift+J"),
+        new CommandDescriptor("claude.agents", CatClaude, "動いている Claude Code の一覧（あなたの番を先に）", null),
+        new CommandDescriptor("claude.nextWaiting", CatClaude, "あなたの番の Claude Code へ移る（承認・質問 → 返事 → 終わった）", "Ctrl+Shift+J"),
         new CommandDescriptor("claude.resumeSession", CatClaude, "Claude Code のセッションを再開…", null),
         new CommandDescriptor("claude.forkSession", CatClaude, "Claude Code のセッションを枝分かれさせて開く…（元の会話は残る）", null),
         new CommandDescriptor("claude.searchConversations", CatClaude, "Claude Code の会話を中身で探す…", null),

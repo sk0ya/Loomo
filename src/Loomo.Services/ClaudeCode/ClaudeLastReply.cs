@@ -8,8 +8,9 @@ using sk0ya.Loomo.Core.Safety;
 
 namespace sk0ya.Loomo.Services.ClaudeCode;
 
-/// <summary>Claude の最後の返事の書き出し（<see cref="Line"/>：1 行に畳んだもの）と、ツールチップ用の少し長い抜き書き（<see cref="Excerpt"/>）。</summary>
-public sealed record ClaudeReplyPreview(string Line, string Excerpt);
+/// <summary>Claude の最後の返事の書き出し（<see cref="Line"/>：1 行に畳んだもの）と、ツールチップ用の少し長い抜き書き（<see cref="Excerpt"/>）。
+/// <see cref="Question"/> は返事の末尾が質問に見えるときのその行（見えなければ null・<see cref="ClaudeReplyQuestion"/>）。</summary>
+public sealed record ClaudeReplyPreview(string Line, string Excerpt, string? Question = null);
 
 /// <summary>
 /// 見ていない間に終わった Claude のターンの、最後の返事の書き出しを読む（純粋・テスト対象）。
@@ -82,7 +83,8 @@ public static class ClaudeLastReply
             return null;
         var line = Cut(lines[0], LineChars);
         var excerpt = Cut(string.Join("\n", lines), ExcerptChars);
-        return new ClaudeReplyPreview(line, excerpt);
+        var question = ClaudeReplyQuestion.Find(redacted) is { } asked ? Cut(StripMarkdown(asked), LineChars) : null;
+        return new ClaudeReplyPreview(line, excerpt, question);
     }
 
     private static bool IsSidechain(JsonElement root)

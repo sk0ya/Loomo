@@ -7,7 +7,7 @@ public partial class ShellWindow {
     private DetachedWindowManager? _detached;
     private DetachedWindowManager Detached => _detached ??= new DetachedWindowManager(this, manager => new DetachedPaneWindow(manager), () => {
         SaveActiveWorkspaceSnapshot();
-        PaneActivity.MarkShownTabsSeen();   // 別ウィンドウで見えるようになったタブの「入力待ち」も流す
+        PaneActivity.MarkShownTabsSeen();   // 別ウィンドウで見えるようになったタブの「終わった（未読）」も流す
     });
     private PaneTabOverflowPresenter? _paneTabOverflowPresenter;
     private PaneTabOverflowPresenter PaneTabOverflow

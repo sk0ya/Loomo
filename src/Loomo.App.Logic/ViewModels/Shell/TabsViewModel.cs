@@ -149,7 +149,8 @@ public sealed partial class TabEntryViewModel : ObservableObject
             _agentState = value;
             OnPropertyChanged(nameof(AgentLabel));
             OnPropertyChanged(nameof(HasAgent));
-            OnPropertyChanged(nameof(IsAgentApproval));
+            OnPropertyChanged(nameof(IsAgentBlocked));
+            OnPropertyChanged(nameof(IsAgentMaybeReply));
             OnPropertyChanged(nameof(IsAgentTurnEnded));
             OnPropertyChanged(nameof(RowSummary));
             OnPropertyChanged(nameof(RowTitle));
@@ -161,7 +162,9 @@ public sealed partial class TabEntryViewModel : ObservableObject
     /// <summary>2 行目の先頭に出す Claude の状態（「● 承認待ち」など。一覧・動いているもの面と同じ語）。</summary>
     public string? AgentLabel => AgentState is { } state ? ClaudeAgentTab.Label(state) : null;
     public bool HasAgent => AgentState is not null;
-    public bool IsAgentApproval => AgentState == ClaudeAgentState.NeedsApproval;
+    /// <summary>承認か質問の答えを待って止まっている。</summary>
+    public bool IsAgentBlocked => AgentState is { } state && ClaudeAgentTab.IsBlocked(state);
+    public bool IsAgentMaybeReply => AgentState == ClaudeAgentState.MaybeReply;
     public bool IsAgentTurnEnded => AgentState == ClaudeAgentState.TurnEnded;
 
     /// <summary>2 行目の残り。Claude が居る行は場所だけ（「▶ claude · 12分」は状態の言い直しなので出さない）。</summary>

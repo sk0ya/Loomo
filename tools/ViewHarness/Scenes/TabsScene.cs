@@ -16,7 +16,7 @@ public sealed class TabsScene : IScene
     private readonly Guid _editor = Guid.NewGuid();
 
     public string Name => "tabs";
-    public string Description => "TABS（Claude の承認待ち・入力待ち・待機・作業中、長い名前、タイル表示の組、複数選択）";
+    public string Description => "TABS（Claude の承認待ち・質問あり・返事待ちかも・終わった・待機・作業中、長い名前、タイル表示の組、複数選択）";
     public Size Size => new(340, 470);
 
     public FrameworkElement Build()
@@ -53,6 +53,10 @@ public sealed class TabsScene : IScene
 
     public IEnumerable<SceneStep> Steps(FrameworkElement root) =>
     [
+        new SceneStep("asking", () => _vm.SetAgentStates(
+        [
+            Agent(0, ClaudeAgentState.Asking), Agent(1, ClaudeAgentState.MaybeReply), Agent(2, ClaudeAgentState.MaybeReply), Agent(3, ClaudeAgentState.TurnEnded),
+        ])),
         new SceneStep("tile-lit", () => _vm.LightTileOf(_vm.TerminalTabs[3])),
         new SceneStep("selected", () => _vm.SelectRange(_vm.TerminalTabs[2])),
     ];

@@ -1,7 +1,7 @@
 namespace sk0ya.Loomo.App.Views;
 /// <summary>ShellWindow: ペイン活動インジケータ（袖＝周辺視野）。Terminal / IDE / TS IDE の長い処理を
 /// 袖カードのバッジで知らせ、ペインを見ていない間も実行中／承認待ち／完了／失敗を
-/// 目の端で追えるようにする。ターミナルで動く Claude Code の作業中／入力待ちもここに出す（§24.1.1）。
+/// 目の端で追えるようにする。ターミナルで動く Claude Code の作業中／人の番もここに出す（§24.1.1）。
 /// 未確認結果は対象ペインが見えると消える。見張りは <see cref="PaneActivityMonitor"/>、ここはバッジ・タスクバーを描く側。</summary>
 public partial class ShellWindow {
     private readonly PaneActivityTracker _paneActivity = new();
@@ -25,7 +25,7 @@ public partial class ShellWindow {
     /// <summary>普段使いの安定版を新しい版へ入れ替えてはいけない理由（§46。無ければ null）。乗り換えはシェルを残すが、
     /// 作業中の Claude Code は IDE の接続が切れ、開いているダイアログは答えを待ったまま閉じられる。</summary>
     internal string? StableSwitchBlocker() {
-        if (_paneActivity.AgentTabs().Any(t => t.State is ClaudeAgentState.Working or ClaudeAgentState.NeedsApproval))
+        if (_paneActivity.AgentTabs().Any(t => t.State == ClaudeAgentState.Working || ClaudeAgentTab.IsBlocked(t.State)))
             return "Claude Code が作業中";
         if (Application.Current.Windows.OfType<Window>().Any(w => w != this && w.IsVisible && w is not DetachedPaneWindow))
             return "ほかの窓が開いている";
@@ -100,7 +100,7 @@ public partial class ShellWindow {
     private void UpdatePaneActivityBadge(PaneKind kind) {
         if (kind == PaneKind.Terminal) {
             Worktrees.RefreshAgentMarks();
-            _vm.Tabs.SetAgentStates(_paneActivity.AgentTabs());   // TABS の行の「承認待ち」「入力待ち」（§38.10）
+            _vm.Tabs.SetAgentStates(_paneActivity.AgentTabs());   // TABS の行の Claude の状態（§38.10・§38.12）
             RequestTerminalSupportRefresh();   // Claude の状態・前面のコマンドの変化はターミナルサポートにも効く（§39）
         }
         Running.RequestRefresh();   // Claude の状態の変化は、動いているもの面にも効く（§24.54）
