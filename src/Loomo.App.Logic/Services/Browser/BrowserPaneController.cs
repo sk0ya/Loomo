@@ -419,11 +419,12 @@ internal sealed partial class BrowserPaneController
         // 隣ではなく直前に見ていたタブへ（§24.44）
         ActivateBrowserTab(_browserTabs[TabCloseSuccessor.Pick(_browserTabs, index, t => t.LastSeenUtc)].Id);
     }
-    public void ActivateBrowserTab(Guid id, bool focusView = true) {
+    /// <param name="followView">いま映っている区画に選択を合わせるだけ（タイル表示の組へは切り替えない）。</param>
+    public void ActivateBrowserTab(Guid id, bool focusView = true, bool followView = false) {
         var tab = _browserTabs.FirstOrDefault(t => t.Id == id);
         if (tab is null)
             return;
-        if (!Views.MarkFocused(id))
+        if ((!followView && Views.TileOf(id) != Views.ShownTile) || !Views.MarkFocused(id))
             Views.Activate(id, focusControl: false);
         if (_activeBrowserTab is { } leaving && !ReferenceEquals(leaving, tab))
             leaving.LastShownUtc = DateTime.UtcNow;   // ここから裏に回る

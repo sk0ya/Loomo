@@ -48,6 +48,7 @@ public partial class ShellWindow {
     /// <summary>選んだ配置を画面へ載せる。</summary>
     private void ShowLayout(PaneNodeSnapshot? snapshot) {
         RoomTrail.BeginTrailLayoutChange();
+        TileGroups.ForgetOutside();
         ApplyPaneLayout(snapshot);
         UpdateModeButtons();
         if (AllLeaves().FirstOrDefault(l => !l.Hidden)?.Kind is { } first)

@@ -2,7 +2,7 @@ namespace sk0ya.Loomo.App.Views;
 
 /// <summary>ShellWindow: 選んだタブを並べる（タイル表示・§24.131）の部屋の側。手順は <see cref="TabTileFeature"/>、
 /// 並び方とペインの置き方は <see cref="TabTilePlan"/>／<see cref="TilePanePlacement"/>。ここは実測の場所と、決まった並びの反映。</summary>
-public partial class ShellWindow : ITabTileRoomView {
+public partial class ShellWindow : ITabTileRoomView, ITabTileGroupsView {
     /// <summary>まだ一度も描いていないペインの、見出しの高さの見積もり。</summary>
     private const double UnmeasuredHeader = 34;
     private TabTileFeature? _tabTile;
@@ -30,7 +30,8 @@ public partial class ShellWindow : ITabTileRoomView {
     }
 
     private bool IsTabTiled(TabEntryViewModel tab)
-        => PaneOfTab(tab.Kind) is { } pane && ViewsFor(pane) is { LeafCount: > 1 } views && views.IsShown(tab.Id);
+        => PaneOfTab(tab.Kind) is { } pane && ViewsFor(pane) is { } views
+           && (views.TileOf(tab.Id) is not null || (views.LeafCount > 1 && views.IsShown(tab.Id)));
 
     private void OnSidebarTabUntileRequested(object? sender, TabEntryViewModel tab) {
         if (PaneOfTab(tab.Kind) is { } pane)
@@ -41,18 +42,17 @@ public partial class ShellWindow : ITabTileRoomView {
     /// <summary>パレットの「タイル表示をやめる」の対象：いま居るペイン、そこが 1 枚なら並べている最初のペイン。</summary>
     private PaneKind? TiledPane()
         => TabPanes.OrderByDescending(pane => pane == _focusedRegion?.Pane).Cast<PaneKind?>()
-            .FirstOrDefault(pane => ViewsFor(pane!.Value) is { LeafCount: > 1 });
+            .FirstOrDefault(pane => ViewsFor(pane!.Value) is { } views && (views.LeafCount > 1 || views.ShownTile is not null) && IsPaneMaterialized(pane.Value));
     private void UntileFocusedTabs() {
         if (TiledPane() is { } pane && ViewsFor(pane)?.FocusedTabId is { } id)
             UntileTabs(pane, id);
     }
 
-    /// <summary>並べて映すのをやめ、<paramref name="id"/> だけをそのペインいっぱいに映す。ほかのタブは閉じない。</summary>
+    /// <summary>並べて映すのをやめ、<paramref name="id"/> だけをそのペインいっぱいに映す。ほかのタブは閉じない。
+    /// 映していない組のタブなら、組を解くだけで画面は変えない。</summary>
     private void UntileTabs(PaneKind pane, Guid id) {
-        if (ViewsFor(pane) is not { LeafCount: > 1 } views || !views.MarkFocused(id))
-            return;
-        SyncActiveFromViewport(pane);
-        views.CloseOthers();
+        if (TileGroups.Untile(pane, id))
+            FocusPane(pane);
         SaveActiveWorkspaceSnapshot();
     }
 
@@ -112,6 +112,7 @@ public partial class ShellWindow : ITabTileRoomView {
         var panes = choice.Groups.Select(group => group.Pane).ToList();
         FlushDeferredEditorActivation();   // 後回しにしていた前の分け方が、並べた後から戻ってこないように
         var alreadyShown = panes.Count == 1 && IsPaneMaterialized(panes[0]);
+        var (tile, shared) = TileGroups.Begin(panes, tabs.Select(tab => (tab.Pane, tab.Id)).ToList());
         if (_dockActive) {
             if (!alreadyShown) {
                 var rects = MeasureDock(choice);
@@ -130,7 +131,7 @@ public partial class ShellWindow : ITabTileRoomView {
         }
         var ids = tabs.Select(tab => tab.Id).ToList();
         foreach (var group in choice.Groups)
-            ViewsFor(group.Pane)?.Arrange(group.Inner, ids);
+            ViewsFor(group.Pane)?.Arrange(group.Inner, ids, tile, shared);
         foreach (var pane in Enumerable.Reverse(panes))   // 最後に焦点が残るのは 1 つ目
             SyncActiveFromViewport(pane);
         BrowserRoom.ScheduleBrowserRealize(_activeBrowserTab);
@@ -149,4 +150,64 @@ public partial class ShellWindow : ITabTileRoomView {
     }
 
     void ITabTileRoomView.RestoreFocus() => RestoreFocusReturnOrigin();
+
+    // ===== 種類を混ぜた組（ITabTileGroupsView） =====
+
+    private TabTileGroups? _tileGroups;
+    private TabTileGroups TileGroups => _tileGroups ??= new TabTileGroups(this);
+    private void AttachTileGroups() {
+        TileGroups.Attach(PaneKind.Editor, _editorViews!);
+        TileGroups.Attach(PaneKind.Terminal, _terminalViews!);
+        TileGroups.Attach(PaneKind.Browser, BrowserRoom.Views);
+    }
+
+    PaneSplitView? ITabTileGroupsView.Views(PaneKind pane) {
+        if (pane == PaneKind.Editor)
+            FlushDeferredEditorActivation();
+        return ViewsFor(pane);
+    }
+    PaneArrangementSnapshot ITabTileGroupsView.CaptureArrangement() {
+        CaptureLayoutSizes();
+        return new PaneArrangementSnapshot {
+            Tree = (_isSpanMaximized ? _spanSavedRoot ?? _root : _root) is { } root ? ToSnapshot(root) : null,
+            Dock = CaptureDockSnapshot(),
+        };
+    }
+    void ITabTileGroupsView.ApplyArrangement(PaneArrangementSnapshot arrangement) {
+        KeepFocusAcrossRebuild();
+        if (arrangement.Dock is { } dock)
+            _dockMode.Restore(_dockActive, dock);
+        ApplyPaneLayout(arrangement.Tree);
+        if (_isSpanMaximized)
+            ReapplySpanPaneLayout();
+        if (IsPaneMaterialized(PaneKind.EditorSupport))
+            SupportPane.InvalidateEditorSupport();
+    }
+    bool ITabTileGroupsView.IsShown(PaneKind pane) => IsPaneMaterialized(pane);
+    void ITabTileGroupsView.EnsureShown(PaneKind pane) => EnsurePaneVisibleOrSwapTopLeft(pane);
+    void ITabTileGroupsView.Hide(PaneKind pane) {
+        if (!TryCloseDockPane(pane))
+            SetPaneVisible(pane, false);
+    }
+    void ITabTileGroupsView.SyncActive(PaneKind pane) {
+        SyncActiveFromViewport(pane);
+        if (pane == PaneKind.Browser)
+            BrowserRoom.ScheduleBrowserRealize(_activeBrowserTab);
+    }
+    void ITabTileGroupsView.FocusLater(PaneKind pane)
+        => Dispatcher.BeginInvoke(DispatcherPriority.Background, () => { if (IsPaneMaterialized(pane)) FocusPane(pane); });
+
+    /// <summary>ペインを載せ直すと、エディタが <c>Loaded</c> で自分に焦点を取る。タブを選び終えた時点の焦点を覚え、取られていたら返す。</summary>
+    private void KeepFocusAcrossRebuild()
+        => Dispatcher.BeginInvoke(DispatcherPriority.Normal, () => {
+            var chosen = Keyboard.FocusedElement;
+            var region = _focusedRegion;
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, () => {
+                if (chosen is not UIElement { IsVisible: true } element || ReferenceEquals(Keyboard.FocusedElement, chosen)
+                    || !EditorContentHost.IsKeyboardFocusWithin || IsPointerPressed())
+                    return;
+                element.Focus();
+                _focusedRegion = region;
+            });
+        });
 }

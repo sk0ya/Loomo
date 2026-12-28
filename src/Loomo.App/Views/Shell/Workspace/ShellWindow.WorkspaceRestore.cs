@@ -148,7 +148,7 @@ public partial class ShellWindow {
     }
     /// <summary>並べて映していたタブ（§24.131）を戻す。1 枚だけなら、選んだタブがもう映っている。</summary>
     private void RestoreBrowserViews(ViewportNodeSnapshot? layout) {
-        if (layout is not { Children.Count: > 1 } || !BrowserRoom.Views.Restore(layout, _browserTabs.Select(t => t.Id)))
+        if (layout?.SplitAsTile() is not { Tiles.Count: > 0 } tiled || !BrowserRoom.Views.Restore(tiled, _browserTabs.Select(t => t.Id)))
             return;
         SyncActiveFromViewport(PaneKind.Browser);
         BrowserRoom.ScheduleBrowserRealize(_activeBrowserTab);

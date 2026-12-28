@@ -24,6 +24,12 @@ internal static class PaneTabTransferCoordinator
         split?.RepairTabs(validIds);
         if (removedWasActive)
         {
+            // 並べて映していた 1 枚を閉じたら、残りの並びに留まる（§24.131）。
+            if (split?.TakeSuccessor() is { } tiled && validIds.Contains(tiled))
+            {
+                activateNeighbor(tiled);
+                return;
+            }
             // 隣ではなく直前に見ていたタブへ（§24.44）。最後に見た時刻を持たない呼び出しは隣。
             var next = lastSeenOf is null
                 ? Math.Min(removedIndex, remaining.Count - 1)

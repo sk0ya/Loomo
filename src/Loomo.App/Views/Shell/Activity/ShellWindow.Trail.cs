@@ -22,7 +22,10 @@ public partial class ShellWindow : ITrailRoomView {
     PaneNodeSnapshot? ITrailRoomView.LayoutSnapshot => _root is null ? null : ToSnapshot(_root);
     string? ITrailRoomView.CurrentDockKey => CurrentDockKey();
     bool ITrailRoomView.HasPane(PaneKind kind) => _paneElements.ContainsKey(kind);
-    void ITrailRoomView.ApplyLayout(PaneNodeSnapshot snapshot) => ApplyPaneLayout(snapshot);
+    void ITrailRoomView.ApplyLayout(PaneNodeSnapshot snapshot) {
+        TileGroups.ForgetOutside();
+        ApplyPaneLayout(snapshot);
+    }
     TrailFilePosition? ITrailRoomView.ExcerptSourcePosition(EditorTab tab) => ExcerptTabs.ExcerptSourcePosition(tab);
     void ITrailRoomView.OpenPreview(EditorTab tab) => SupportPane.OpenEditorSupport(tab);
     void ITrailRoomView.NavigateBrowser(string url) => BrowserRoom.NavigateBrowser(url);

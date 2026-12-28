@@ -433,6 +433,9 @@ public sealed class WorkspaceSnapshot
     /// <summary>Browser ペイン内部の分割木（§24.131）。<see cref="BrowserTabs"/> の ID を指す。</summary>
     public ViewportNodeSnapshot? BrowserViewLayout { get; set; }
 
+    /// <summary>種類を混ぜたタイル表示の組と、その置き方（§24.131）。無ければ null。</summary>
+    public TabTileGroupsSnapshot? TabTiles { get; set; }
+
     /// <summary>レイアウトモードで最後に操作していたメインペイン。</summary>
     public PaneKind? ActivePane { get; set; }
 
@@ -765,6 +768,51 @@ public sealed class ViewportNodeSnapshot
     public bool IsFocused { get; set; }
     public string? Orientation { get; set; }
     public List<ViewportNodeSnapshot> Children { get; set; } = new();
+
+    /// <summary>タイル表示の組（§24.131）。いちばん上の節だけが持つ。組が無ければ null。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<ViewportNodeSnapshot>? Tiles { get; set; }
+    /// <summary>この節が組の根なら、その組の ID。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Guid? TileId { get; set; }
+    /// <summary>ほかのペインにも続きのある組か（ペインの置き方は <see cref="TabTileGroupsSnapshot"/>）。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool IsSharedTile { get; set; }
+    /// <summary>映していた組か。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool IsShownTile { get; set; }
+
+    /// <summary>組を持たない古い保存の分割を、映していた組として読む。ブラウザと別ウィンドウの分割はタイル表示でしか作れないため。</summary>
+    public ViewportNodeSnapshot SplitAsTile()
+    {
+        if (Tiles is { Count: > 0 } || Children.Count < 2)
+            return this;
+        return new ViewportNodeSnapshot
+        {
+            Tiles = [new ViewportNodeSnapshot { Orientation = Orientation, Children = Children, TileId = Guid.NewGuid(), IsShownTile = true }]
+        };
+    }
+}
+
+/// <summary>ペインの置き方（分割とドックの両方）。</summary>
+public sealed class PaneArrangementSnapshot
+{
+    public PaneNodeSnapshot? Tree { get; set; }
+    public DockSnapshot? Dock { get; set; }
+}
+
+/// <summary>ペインの置き方も一緒に切り替わるタイル表示の組（種類を混ぜて並べたもの・§24.131）。</summary>
+public sealed class TabTileGroupsSnapshot
+{
+    /// <summary>いま映している組。</summary>
+    public Guid? Shown { get; set; }
+    /// <summary>映している間の、組の外での置き方。</summary>
+    public PaneArrangementSnapshot? Outside { get; set; }
+    public List<TabTileGroupSnapshot> Groups { get; set; } = new();
+}
+
+public sealed class TabTileGroupSnapshot
+{
+    public Guid Id { get; set; }
+    public List<PaneKind> Panes { get; set; } = new();
+    /// <summary>映したときの置き方（映している間は部屋の今の置き方が正）。</summary>
+    public PaneArrangementSnapshot? Arrangement { get; set; }
 }
 
 /// <summary>ペインの所属グループ。固定（<c>StageModeCoordinator.MainGroup</c>）で、ユーザーは変えない。</summary>

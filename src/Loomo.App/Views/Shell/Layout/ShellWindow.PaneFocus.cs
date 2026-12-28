@@ -177,7 +177,7 @@ public partial class ShellWindow {
             && _terminalTabs.FirstOrDefault(t => t.Id == tid) is { } tt)
             SetActiveTerminalTab(tt);
         else if (kind == PaneKind.Browser && BrowserRoom.Views.FocusedTabId is { } bid && bid != _activeBrowserTab?.Id)
-            BrowserRoom.ActivateBrowserTab(bid, focusView: false);
+            BrowserRoom.ActivateBrowserTab(bid, focusView: false, followView: true);
     }
     /// <summary>サイドバーへフォーカスを移す。行き先は段（上段／中段）ごとの区画で、
     /// 指定の段が畳まれていればもう一方へ回す——2区画あるので「サイドバーへ」だけでは決まらない。</summary>

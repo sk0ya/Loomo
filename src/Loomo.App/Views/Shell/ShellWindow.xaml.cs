@@ -505,6 +505,7 @@ public partial class ShellWindow : Window {
                 _vm.DiffSession.StopLiveTracking();
         };
         BrowserRoom.InitializeBrowserChrome();
+        AttachTileGroups();
         RoomTrail.InitializeTrail();
         InitializeDock();
         StartupProfiler.Mark("ShellWindow ctor 完了");

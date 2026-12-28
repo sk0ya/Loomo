@@ -36,6 +36,7 @@ public partial class ShellWindow {
             return;
         if (_terminalTabs.All(t => t.Id != tabId))
             return;   // 知らせを見るまでの間に閉じられた
+        TileGroups.PrepareFor(PaneKind.Terminal, tabId);
         EnsurePaneVisibleOrSwapTopLeft(PaneKind.Terminal);
         ActivateTerminalTab(tabId);
         FocusPane(PaneKind.Terminal);

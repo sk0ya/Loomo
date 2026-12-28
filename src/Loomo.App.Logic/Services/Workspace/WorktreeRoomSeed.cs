@@ -160,13 +160,20 @@ public static class WorktreeRoomSeed
     public static void CopyLayout(WorkspaceSnapshot source, WorkspaceSnapshot target)
     {
         var copy = Clone(source);
-        target.PaneLayout = copy.PaneLayout;
+        // タイル表示の組を映している最中なら、組の外での置き方を写す。行き先の組は残し、映していない状態で開く（組はタブを指すので写さない）。
+        var outside = copy.TabTiles is { Shown: not null } tiles ? tiles.Outside : null;
+        target.PaneLayout = outside?.Tree ?? copy.PaneLayout;
+        if (target.TabTiles is { } own)
+        {
+            own.Shown = null;
+            own.Outside = null;
+        }
         target.ActivePane = copy.ActivePane;
         target.Mode = copy.Mode;
         target.EnabledSessions = copy.EnabledSessions;
         target.ActiveWingTab = copy.ActiveWingTab;
         target.Stage = copy.Stage;
-        target.Dock = copy.Dock;
+        target.Dock = outside?.Dock ?? copy.Dock;
         target.Layouts = copy.Layouts;
         target.ScratchLayout = copy.ScratchLayout;
         target.ActiveLayoutIndex = copy.ActiveLayoutIndex;
@@ -239,7 +246,7 @@ public static class WorktreeRoomSeed
             return;
         if (node.TabId is { } id)
             node.TabId = ids.TryGetValue(id, out var mapped) ? mapped : null;
-        foreach (var child in node.Children)
+        foreach (var child in node.Children.Concat(node.Tiles ?? []))
             RemapTabIds(child, ids);
     }
 

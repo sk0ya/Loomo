@@ -113,17 +113,24 @@ public partial class DetachedPaneWindow : ITabTileRoomView
         _tabTile.Start(TileTargets.Select(item => new TabTileTab(item.Id, OneSurface, item.Title)).ToList());
     }
 
-    /// <summary>並べて映すのをやめ、このタブだけを窓いっぱいに映す。ほかのタブは閉じない。</summary>
+    private bool IsTiled(DetachedItem item) => _views.TileOf(item.Id) is not null;
+
+    /// <summary>並べて映すのをやめ、このタブだけを窓いっぱいに映す。映していない組なら解くだけ。ほかのタブは閉じない。</summary>
     private void Untile(DetachedItem item)
     {
-        SetActive(item);
-        _views.CloseOthers();
+        if (_views.TileOf(item.Id) is { } tile && tile != _views.ShownTile)
+            _views.DropTile(tile);
+        else
+        {
+            _views.Untile(item.Id);
+            MarkActive(item);
+        }
         _manager.NotifyChanged();
     }
 
     private void RestoreTiles(ViewportNodeSnapshot? layout)
     {
-        if (layout is null || !_views.Restore(layout, _items.Select(item => item.Id)))
+        if (layout is null || !_views.Restore(layout.SplitAsTile(), _items.Select(item => item.Id)))
             return;
         if (_items.FirstOrDefault(item => item.Id == _views.FocusedTabId) is { } focused)
             MarkActive(focused);
@@ -138,7 +145,7 @@ public partial class DetachedPaneWindow : ITabTileRoomView
 
     void ITabTileRoomView.Apply(TabTileChoice choice, IReadOnlyList<TabTileTab> tabs)
     {
-        _views.Arrange(choice.Groups[0].Inner, tabs.Select(tab => tab.Id).ToList());
+        _views.Arrange(choice.Groups[0].Inner, tabs.Select(tab => tab.Id).ToList(), Guid.NewGuid());
         FocusFirst();
         // 作りたてのエディタは Loaded で自分に焦点を取るので、全部が出来てから 1 つ目へ合わせ直す。
         Dispatcher.BeginInvoke(DispatcherPriority.Background, FocusFirst);

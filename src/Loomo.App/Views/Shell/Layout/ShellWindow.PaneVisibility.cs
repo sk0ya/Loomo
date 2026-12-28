@@ -220,6 +220,10 @@ public partial class ShellWindow : ITileRoomView {
     /// ドックは Editor の領域に別の面（Terminal 等）が出ているときだけ、EditorSupport が出ていても Editor を出す。
     /// <paramref name="path"/> は無題タブなら null。</summary>
     private void EnsureEditorPaneForOpenedFile(string? path) {
+        if (path is not null && _editorTabs.FirstOrDefault(t => string.Equals(t.PeekFilePath, path, StringComparison.OrdinalIgnoreCase)) is { } open)
+            TileGroups.PrepareFor(PaneKind.Editor, open.Id);   // もう開いてあるファイル：タイル表示の組なら組ごと映す（§24.131）
+        else
+            TileGroups.LeaveFor(PaneKind.Editor);
         var plan = PaneRevealPolicy.ForOpenedFile(
             path is not null && BinaryFileDetector.IsBinary(path),
             _dockActive,
@@ -234,6 +238,7 @@ public partial class ShellWindow : ITileRoomView {
         }
     }
     private void EnsurePaneVisibleOrSwapTopLeft(PaneKind target) {
+        TileGroups.LeaveFor(target);
         switch (PaneRevealPolicy.ForPane(_dockActive, IsPaneVisible(target)))
         {
             case PaneRevealAction.OpenDock: EnsureDockPaneShown(target); break;

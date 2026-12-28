@@ -16,7 +16,7 @@ namespace sk0ya.Loomo.App.Services;
     /// 各ビューポートは既存タブの1つを表示する（コントロールは1タブ＝1インスタンスのため）。表示していない
     /// コントロールは <see cref="_parking"/>（非表示）へ退避し破棄しない。トップレベルのペイン木とは独立。
     /// </summary>
-internal sealed class PaneSplitView
+internal sealed partial class PaneSplitView
     {
         internal const double SplitterThickness = 6;
         internal const double MinViewportWidth = 160;
@@ -79,21 +79,23 @@ internal sealed class PaneSplitView
         public ViewportNodeSnapshot? Capture()
         {
             CaptureSizes();
-            return CaptureNode(_root);
+            var plain = CaptureNode(_tile is null ? _root : _plain?.Root, _tile is null ? _focused : _plain?.Focused);
+            if (!HasTiles)
+                return plain;
+            plain ??= new ViewportNodeSnapshot();
+            CaptureTiles(plain);
+            return plain;
         }
 
         /// <summary>有効なタブだけで分割木を復元する。壊れた/旧スナップショットは false で通常の1枚表示へ戻す。</summary>
         public bool Restore(ViewportNodeSnapshot? snapshot, IEnumerable<Guid> validTabIds)
         {
             var valid = validTabIds.ToHashSet();
-            var restored = RestoreNode(snapshot, valid);
-            restored = ViewportTree.Normalize(restored);
-            if (restored is null)
+            var restored = RestoreSurface(snapshot, valid);
+            if (restored is not null)
+                Show(restored, null);
+            if (!RestoreTiles(snapshot, valid) && restored is null)
                 return false;
-            _root = restored;
-            _focused = Leaves().FirstOrDefault(l => l.RestoreFocused) ?? Leaves().FirstOrDefault();
-            foreach (var leaf in Leaves())
-                leaf.RestoreFocused = false;
             Rebuild();
             return true;
         }
@@ -103,14 +105,21 @@ internal sealed class PaneSplitView
         {
             _root = null;
             _focused = null;
+            _tile = null;
+            _tileShared = false;
+            _plain = null;
+            _successor = null;
+            _tiles.Clear();
             _host.Children.Clear();
             _host.RowDefinitions.Clear();
             _host.ColumnDefinitions.Clear();
         }
 
-        /// <summary>指定タブを表示する。既に表示中ならそのビューポートへフォーカス、無ければフォーカス中ビューポートへ割り当てる。</summary>
+        /// <summary>指定タブを表示する。タイル表示の組に入っていれば組ごと映し、入っていなければふだんの面へ戻す（§24.131）。
+        /// その面で既に表示中ならそのビューポートへフォーカス、無ければフォーカス中ビューポートへ割り当てる。</summary>
         public void Activate(Guid tabId, bool focusControl = true)
         {
+            var switched = SwitchSurfaceFor(tabId, out var from);
             if (_root is null)
             {
                 var leaf = new ViewLeaf { TabId = tabId };
@@ -137,6 +146,8 @@ internal sealed class PaneSplitView
             }
             if (!TryShowInPlace())
                 Rebuild();
+            if (switched)
+                TileSwitched?.Invoke(from, _tile);
             if (focusControl)
                 FocusFocused();
         }
@@ -170,31 +181,6 @@ internal sealed class PaneSplitView
             _focused = leaf;
             UpdateFocusBorders();
             return true;
-        }
-
-        /// <summary>いまの分け方を捨て、<paramref name="spec"/> の形に <paramref name="tabIds"/> を並べる（タイル表示・§24.131）。
-        /// 焦点は動かさず、最初のビューポートを現在地にする。</summary>
-        public void Arrange(TileSpec spec, IReadOnlyList<Guid> tabIds)
-        {
-            _root = BuildSpec(spec);
-            _previousLeaf = null;
-            _focusedLeaf = Leaves().FirstOrDefault();
-            Rebuild();
-
-            ViewNode BuildSpec(TileSpec node)
-            {
-                if (node is TileSpec.Leaf leaf)
-                    return new ViewLeaf { TabId = tabIds[leaf.Index] };
-                var source = (TileSpec.Split)node;
-                var split = new ViewSplit { Orientation = source.Orientation };
-                foreach (var (weight, child) in source.Children)
-                {
-                    var built = BuildSpec(child);
-                    built.Weight = weight;
-                    split.Children.Add(built);
-                }
-                return split;
-            }
         }
 
         /// <summary>まだ映していないコントロールを、見えないまま器の中に置く（窓に載っていないと WebView2 は動き出せない）。</summary>
@@ -238,6 +224,7 @@ internal sealed class PaneSplitView
             _root = ViewportTree.Remove(_root, _focused);
             _root = ViewportTree.Normalize(_root);
             _focused = Leaves().FirstOrDefault();
+            DissolveIfLone();
             Rebuild();
             FocusFocused();
             return true;
@@ -250,10 +237,15 @@ internal sealed class PaneSplitView
         {
             if (LeafCount <= 1 || _focused is null)
                 return false;
-            _focused.Weight = 1;
-            _root = _focused;
-            _previousLeaf = null;
-            Rebuild();
+            if (_tileShared)
+            {
+                _focused.Weight = 1;
+                _root = _focused;
+                _previousLeaf = null;
+                Rebuild();
+            }
+            else
+                Untile(_focused.TabId);
             FocusFocused();
             return true;
         }
@@ -381,12 +373,22 @@ internal sealed class PaneSplitView
             return null;
         }
 
-        /// <summary>タブが閉じられたとき：それを表示していたビューポートを畳む（最後の1枚なら残す）。</summary>
+        /// <summary>タブが閉じられたとき：それを表示していたビューポートを畳む（最後の1枚なら残す）。しまってある面からも抜く。</summary>
         public void RemoveTab(Guid tabId)
         {
-            var leaf = FindLeafByTab(tabId);
-            if (leaf is null)
-                return;
+            _successor = null;
+            var tile = TileOf(tabId);
+            var shared = tile is not null && (tile == _tile ? _tileShared : _tiles[tile.Value].Shared);
+            RemoveFromStashed(tabId);
+            if (FindLeafByTab(tabId) is { } leaf)
+                RemoveShown(leaf);
+            if (shared)
+                SharedTileShrunk?.Invoke(tile!.Value);
+        }
+
+        private void RemoveShown(ViewLeaf leaf)
+        {
+            var inTile = _tile is not null;
             if (LeafCount > 1)
             {
                 _root = ViewportTree.Remove(_root, leaf);
@@ -394,13 +396,20 @@ internal sealed class PaneSplitView
                 _treeChanged = true;
                 if (_focused == leaf)
                     _focused = Leaves().FirstOrDefault();
+                DissolveIfLone();
             }
+            else if (inTile)
+                ShowPlainSurface(null);   // この組のタブは、もうこのペインに無い
+            if (inTile)
+                _successor = FocusedTabId;
         }
 
         /// <summary>表示中タブが有効IDの集合に無いビューポートを、未使用の有効タブへ振り直す。</summary>
         public void RepairTabs(IEnumerable<Guid> validTabIds)
         {
             _treeChanged = true;
+            if (_tile is not null)
+                return;   // 組に、組の外のタブを割り当てない（閉じたタブは RemoveTab が抜いてある）
             var valid = validTabIds.ToHashSet();
             var used = new HashSet<Guid>();
             foreach (var leaf in Leaves())
@@ -698,15 +707,15 @@ internal sealed class PaneSplitView
         private ViewLeaf? FindLeafByTab(Guid tabId) => Leaves().FirstOrDefault(l => l.TabId == tabId);
         private ViewLeaf? FindLeafById(Guid id) => Leaves().FirstOrDefault(l => l.Id == id);
 
-        private ViewportNodeSnapshot? CaptureNode(ViewNode? node) => node switch
+        private static ViewportNodeSnapshot? CaptureNode(ViewNode? node, ViewLeaf? focused) => node switch
         {
             ViewLeaf leaf => new ViewportNodeSnapshot {
-                Weight = leaf.Weight, TabId = leaf.TabId, IsFocused = ReferenceEquals(leaf, _focused)
+                Weight = leaf.Weight, TabId = leaf.TabId, IsFocused = ReferenceEquals(leaf, focused)
             },
             ViewSplit split => new ViewportNodeSnapshot {
                 Weight = split.Weight,
                 Orientation = split.Orientation.ToString(),
-                Children = split.Children.Select(CaptureNode).Where(n => n is not null).Select(n => n!).ToList()
+                Children = split.Children.Select(child => CaptureNode(child, focused)).Where(n => n is not null).Select(n => n!).ToList()
             },
             _ => null
         };

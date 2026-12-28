@@ -307,7 +307,7 @@ public class DetachedPaneWindowTests
     }
 
     [Fact]
-    public void 並べている最中に映っていないタブを選ぶと_選んでいる区画だけが替わる()
+    public void 並べていないタブを選ぶとそのタブだけが映り_並べたタブを選ぶと並びが戻る()
     {
         RunSta(() =>
         {
@@ -319,12 +319,16 @@ public class DetachedPaneWindowTests
 
             window.SetActive(items[2]);
 
-            Assert.Equal([Visibility.Collapsed, Visibility.Visible, Visibility.Visible], items.Select(item => item.Content.Visibility));
-            Assert.Contains("タイル表示をやめる", Headers(window.BuildTabMenu(items[2])));
-            Assert.DoesNotContain("タイル表示をやめる", Headers(window.BuildTabMenu(items[0])));
-            window.BuildTabMenu(items[2]).Items.OfType<MenuItem>().Single(entry => (string)entry.Header == "タイル表示をやめる")
-                .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             Assert.Equal([Visibility.Collapsed, Visibility.Collapsed, Visibility.Visible], items.Select(item => item.Content.Visibility));
+            Assert.DoesNotContain("タイル表示をやめる", Headers(window.BuildTabMenu(items[2])));
+            Assert.Contains("タイル表示をやめる", Headers(window.BuildTabMenu(items[0])));
+
+            window.SetActive(items[1]);
+
+            Assert.Equal([Visibility.Visible, Visibility.Visible, Visibility.Collapsed], items.Select(item => item.Content.Visibility));
+            window.BuildTabMenu(items[1]).Items.OfType<MenuItem>().Single(entry => (string)entry.Header == "タイル表示をやめる")
+                .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Assert.Equal([Visibility.Collapsed, Visibility.Visible, Visibility.Collapsed], items.Select(item => item.Content.Visibility));
         });
     }
 

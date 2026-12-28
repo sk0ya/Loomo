@@ -181,10 +181,10 @@ public sealed class TabTilePlanTests
         views.Rebuilt += () => rebuilt++;
         views.Activate(ids[3], focusControl: false);
 
-        views.Arrange(TabTilePlan.Choices(Tabs(PaneKind.Browser, PaneKind.Browser, PaneKind.Browser))[0].Whole, ids[..3]);
+        views.Arrange(TabTilePlan.Choices(Tabs(PaneKind.Browser, PaneKind.Browser, PaneKind.Browser))[0].Whole, ids[..3], Guid.NewGuid());
         Assert.Equal((3, ids[0]), (views.LeafCount, views.FocusedTabId));
         Assert.False(views.IsShown(ids[3]));
-        var saved = views.Capture()!;
+        var saved = Assert.Single(views.Capture()!.Tiles!);
         Assert.Equal("Columns", saved.Orientation);
         Assert.Equal("Rows", saved.Children[1].Orientation);
 

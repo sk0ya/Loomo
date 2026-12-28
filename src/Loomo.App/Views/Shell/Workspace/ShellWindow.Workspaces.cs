@@ -7,6 +7,8 @@ public partial class ShellWindow : IWorkspaceRoomView {
     private WorkspaceSwitcher WorkspaceSwitch => _workspaceSwitcher ??= new WorkspaceSwitcher(_workspaceTransition, this);
 
     private void OnSidebarTabActivated(object? sender, TabEntryViewModel tab) {
+        if (PaneOfTab(tab.Kind) is { } pane)
+            TileGroups.PrepareFor(pane, tab.Id);   // タイル表示の組なら、ペインを出す前に組ごと切り替える（§24.131）
         switch (tab.Kind) {
             case TabEntryKind.Terminal:
                 EnsurePaneVisibleOrSwapTopLeft(PaneKind.Terminal);
@@ -187,6 +189,7 @@ public partial class ShellWindow : IWorkspaceRoomView {
     }
     void IWorkspaceRoomView.RestorePaneLayout(WorkspaceSnapshot workspace) {
         ApplyPaneLayout(workspace.PaneLayout);
+        TileGroups.Load(workspace.TabTiles);
         if (_isSpanMaximized)
             ReapplySpanPaneLayout();
         StartupProfiler.Mark("  復元:ApplyPaneLayout");
@@ -208,6 +211,8 @@ public partial class ShellWindow : IWorkspaceRoomView {
     }
     void IWorkspaceRoomView.FinishRestore(WorkspaceSnapshot workspace) {
         CompleteDockSnapshotRestore();
+        if (_deferredEditorActivation is null)
+            TileGroups.Settle();
         RestoreActivePane(workspace);
         if (workspace.DetachedWindows.Count > 0)
             Detached.Restore(workspace.DetachedWindows, RestoreDetachedItem);
@@ -262,6 +267,7 @@ public partial class ShellWindow : IWorkspaceRoomView {
         snapshot.BrowserTabs = WorkspaceSessionCoordinator.CaptureBrowserTabs(
             _browserTabs, _activeBrowserTab?.Id);
         snapshot.BrowserViewLayout = BrowserRoom.Views.Capture();
+        snapshot.TabTiles = TileGroups.Capture();
         TerminalSessions.CaptureTerminalTabs(snapshot);
         snapshot.DetachedWindows = _detached?.Capture(CaptureDetachedItem) ?? new();
         snapshot.PinnedFolders = _vm.FolderTree.PinnedFolders.ToList();

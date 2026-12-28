@@ -401,7 +401,7 @@ public partial class DetachedPaneWindow : Window, IDetachedPaneWindow
             SetActive(_items.FirstOrDefault(it => it.Id == _views.FocusedTabId) ?? _items[^1]);
     }
 
-    /// <summary>指定項目をアクティブにする。並べているときは、もう映っている区画ならそこを選び、映っていなければ選んでいる区画の中身を替える。</summary>
+    /// <summary>指定項目をアクティブにする。並べた組のタブなら組ごと映し、組に入っていないタブならそのタブだけを映す（§24.132）。</summary>
     internal void SetActive(DetachedItem item)
     {
         _views.Activate(item.Id, focusControl: false);
@@ -427,7 +427,7 @@ public partial class DetachedPaneWindow : Window, IDetachedPaneWindow
             IsTopmost = Topmost,
             ActiveItemIndex = Math.Max(0, _items.ToList().FindIndex(i => i.IsActive)),
             Items = _items.Select(CaptureItem).Where(i => i is not null).Cast<DetachedItemSnapshot>().ToList(),
-            TileLayout = _views.LeafCount > 1 ? _views.Capture() : null
+            TileLayout = _views.HasTiles ? _views.Capture() : null
         };
 
         DetachedItemSnapshot? CaptureItem(DetachedItem item)
@@ -526,7 +526,7 @@ public partial class DetachedPaneWindow : Window, IDetachedPaneWindow
         if (_items.Count > 1)
         {
             Add(TileMenuHeader, StartTabTile, TileTargets.Count is >= TabTilePlan.MinTabs and <= TabTilePlan.MaxTabs);
-            if (_views.LeafCount > 1 && _views.IsShown(item.Id))
+            if (IsTiled(item))
                 Add("タイル表示をやめる", () => Untile(item));
             menu.Items.Add(new Separator());
         }
