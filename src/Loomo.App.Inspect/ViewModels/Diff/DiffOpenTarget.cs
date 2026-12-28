@@ -147,6 +147,14 @@ public abstract record DiffOpenTarget
 
         /// <summary>Claude Code が付けた読む順（§15.4.4）。あればファイル一覧の代わりに章を並べて開く。</summary>
         public IReadOnlyList<DiffChapter> Chapters { get; init; } = [];
+
+        /// <summary>章を差分に当て終えたとき、食い違いを 1 度だけ返す先（<c>show_diff</c> の返事に使う）。</summary>
+        public Action<DiffChapterGaps>? ChaptersApplied { get; init; }
+
+        /// <summary>同じ会話が、同じ場所の同じ範囲を指しているか。</summary>
+        public bool IsSameRangeAs(CommitScope other)
+            => string.Equals(RepositoryRoot, other.RepositoryRoot, StringComparison.OrdinalIgnoreCase)
+               && (FromRef, ToRef, ClaudeTabId) == (other.FromRef, other.ToRef, other.ClaudeTabId);
     }
 
     /// <summary>タブ名の上限。日本語混じりでも一目で読める程度に詰める。</summary>

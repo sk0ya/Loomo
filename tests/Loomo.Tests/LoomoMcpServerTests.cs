@@ -5,6 +5,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using sk0ya.Loomo.Core.Diff;
 using sk0ya.Loomo.Services.ClaudeCode;
 
 namespace sk0ya.Loomo.Tests;
@@ -114,6 +115,10 @@ public sealed class LoomoMcpServerTests : IDisposable
         Assert.True(LoomoMcpTools.TryReadChapters(
             JsonNode.Parse("""[{"title":"土台","note":"型から","changes":["x.cs:3-9","y.cs"]}]"""), out var chapters, out _));
         Assert.Equal(["x.cs:3-9", "y.cs"], Assert.Single(chapters).Places.Select(p => p.ToString()));
+        var note = LoomoMcpTools.DescribeChapters(1, new DiffChapterGaps([new("z.cs", 4, 6)], []));
+        Assert.Contains("in no chapter: z.cs:4-6.", note);
+        Assert.Contains("Call show_diff again", note);
+        Assert.Equal(" It opens on your 1 chapter(s).", LoomoMcpTools.DescribeChapters(1, new DiffChapterGaps([], [])));
         // 古い道具の一覧を持つ会話からは文字列で届く。
         Assert.True(LoomoMcpTools.TryReadChapters(
             JsonValue.Create("""[{"title":"土台","changes":["y.cs"]}]"""), out chapters, out _));

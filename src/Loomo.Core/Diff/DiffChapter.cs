@@ -30,3 +30,6 @@ public sealed partial record DiffChapterPlace(string Path, int Start, int End)
     [GeneratedRegex(@"^(.+?):(\d+)(?:-(\d+))?$", RegexOptions.CultureInvariant)]
     private static partial Regex WithLines();
 }
+
+/// <summary>章を差分に当てた結果の食い違い：どの章にも入らなかった変更と、差分に見つからなかった場所。Claude に返して入れ直させる（§15.4.4）。</summary>
+public sealed record DiffChapterGaps(IReadOnlyList<DiffChapterPlace> Uncovered, IReadOnlyList<DiffChapterPlace> Missing);

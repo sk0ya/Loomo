@@ -68,7 +68,26 @@ internal static class DiffChapterRows
     }
 
     /// <summary>
-    /// 開いたときに割り当てた行を、いまの行へ中身で引き継ぐ。あとから書き足された行は空（＝説明の無い変更）になる——行番号で
+    /// どこからも指されない変更を、章に書ける形の場所（続きの行はまとめる）にする。1 行も指されていないファイルは、ファイルごと挙げる。
+    /// </summary>
+    internal static IEnumerable<DiffChapterPlace> Uncovered(string path, IReadOnlyList<Changed> changed, IReadOnlyList<int[]> assigned)
+    {
+        if (assigned.All(hit => hit.Length == 0)) return [new DiffChapterPlace(path, 0, 0)];
+        var ranges = new List<DiffChapterPlace>();
+        for (var i = 0; i < changed.Count; i++)
+        {
+            if (assigned[i].Length > 0) continue;
+            var line = Math.Max(1, changed[i].NewLine);
+            if (ranges.Count > 0 && line <= ranges[^1].End + 1)
+                ranges[^1] = ranges[^1] with { End = line };
+            else
+                ranges.Add(new DiffChapterPlace(path, line, line));
+        }
+        return ranges;
+    }
+
+    /// <summary>
+    /// 開いたときに割り当てた行を、いまの行へ中身で引き継ぐ。あとから書き足された行は空（＝どの章にも無い変更）になる——行番号で
     /// 引き直すと、上に数行足されただけで章が別の変更を指す。
     /// </summary>
     internal static List<int[]> Carry(

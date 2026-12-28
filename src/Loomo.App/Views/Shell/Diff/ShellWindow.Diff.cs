@@ -15,6 +15,9 @@ public partial class ShellWindow {
     /// <summary>ドック中に比較基準の差分を出した窓のタブ（次の比較基準はこれと差し替える）。</summary>
     private DetachedItem? _compareBaseDiffItem;
 
+    /// <summary>直前に Claude が章つき（§15.4.4）で出した窓のタブと、その範囲。</summary>
+    private (DetachedItem Item, DiffOpenTarget.CommitScope Target)? _chapteredDiff;
+
     /// <summary>差分を見せる。ペインが出ていなければ別ウィンドウで開く（このクラスの主役）。
     /// <paramref name="takeFocus"/> が false なら焦点は動かさない（Claude が MCP で置くとき・§43.6 D）。窓は見える所へ出すが
     /// アクティブにしない。ペインへ出すときも Diff へ焦点を移さない。</summary>
@@ -44,6 +47,13 @@ public partial class ShellWindow {
             EnsurePaneVisibleOrSwapTopLeft(PaneKind.Diff);
             if (takeFocus)
                 FocusPane(PaneKind.Diff);
+            return;
+        }
+        // Claude が同じ範囲の章を付け直した（漏れを入れ直した）ら、前のタブと差し替える——古い章のタブを残さない。
+        if (target is DiffOpenTarget.CommitScope { Chapters.Count: > 0 } chaptered) {
+            var item = CreateDiffSpinoffItem(target);
+            Detached.Replace(_chapteredDiff is { } last && last.Target.IsSameRangeAs(chaptered) ? last.Item : null, item, takeFocus);
+            _chapteredDiff = (item, chaptered);
             return;
         }
         Detached.Detach(CreateDiffSpinoffItem(target), takeFocus);

@@ -260,7 +260,7 @@ public sealed partial class DiffSessionViewModel
         if (!_switchingPlace)
             SetOnlySessionFilesQuietly(true);
         NotifySessionFileFilter();
-        SetChapters(target.Chapters, target.RepositoryRoot);
+        SetChapters(target.Chapters, target.RepositoryRoot, target.ChaptersApplied);
         CommitPickerCaption = caption;
         ReplaceScopeChoices(target.Places.Select(place => new DiffScopeChoice(
             place.PlaceName.Length > 0 ? place.PlaceName : place.Label, place.RepositoryRoot,

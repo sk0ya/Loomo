@@ -20,7 +20,7 @@ public sealed class DiffChaptersScene : IScene
     private string _start = "";
 
     public string Name => "diff-chapters";
-    public string Description => "Diff の説明の順（章の一覧・読んだ印・見つからない場所・説明の無い変更）";
+    public string Description => "Diff の説明の順（章の一覧・読んだ印・見つからない場所・どの章にも無い変更）";
     public Size Size => new(1280, 720);
 
     public FrameworkElement Build()

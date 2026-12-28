@@ -507,7 +507,7 @@
                                            Visibility="{Binding Note, Converter={StaticResource NonEmptyToVis}}" />
                                 <TextBlock x:Name="missing" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding MissingLabel}"
                                            Margin="0,2,0,0" TextWrapping="Wrap"
-                                           ToolTip="説明のあとに変わったか、行がずれています。その変更が残っていれば「説明の無い変更」にあります"
+                                           ToolTip="説明のあとに変わったか、行がずれています。その変更が残っていれば「どの章にも無い変更」にあります"
                                            FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource Error}"
                                            Visibility="{Binding MissingLabel, Converter={StaticResource NonEmptyToVis}}" />
                             </Grid>
@@ -741,7 +741,7 @@
                         Visibility="{Binding HasChapters, Converter={StaticResource BoolToVis}}">
                     <StackPanel Orientation="Horizontal">
                         <RadioButton Style="{StaticResource SourceToggle}" Content="説明の順" GroupName="DiffReadingOrder"
-                                     ToolTip="Claude が付けた章の順に読む（Alt+V で次の章へ）。どの章にも入らない変更は最後に出る"
+                                     ToolTip="Claude が付けた章の順に読む（Alt+V で次の章へ）。どの章にも無い変更が残れば最後に出る"
                                      IsChecked="{Binding IsChapterOrder}" />
                         <RadioButton Style="{StaticResource SourceToggle}" Content="ファイル順" GroupName="DiffReadingOrder"
                                      ToolTip="変更したファイルの一覧で読む"

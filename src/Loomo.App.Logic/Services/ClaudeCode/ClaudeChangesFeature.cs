@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json.Nodes;
+using sk0ya.Loomo.Core.Diff;
 using sk0ya.Loomo.Services.ClaudeCode;
 
 namespace sk0ya.Loomo.App.Services;
@@ -341,14 +342,20 @@ internal sealed class ClaudeChangesFeature(
             return new LoomoRoomResult(false, resolved.Message);
         // 呼んだ Claude のタブを宛先に持たせる（人がこの差分から「Claude Code に頼む」と、この会話へ届く）。
         var target = resolvedTarget with { ClaudeTabId = caller?.Tab };
+        var gaps = new TaskCompletionSource<DiffChapterGaps>(TaskCreationOptions.RunContinuationsAsynchronously);
         if (request.Chapters.Count > 0 && target is DiffOpenTarget.CommitScope ordered)
-            target = ordered with { Chapters = request.Chapters };
+            target = ordered with { Chapters = request.Chapters, ChaptersApplied = found => gaps.TrySetResult(found) };
         await panes.KeepFocusAsync(() => {
             diff.Show(target, takeFocus: false);
             return Task.FromResult(true);
         });
-        return new LoomoRoomResult(true, resolved.Message + (request.Chapters.Count > 0
-            ? $" It opens on your {request.Chapters.Count} chapter(s); anything they don't point at is listed last as unexplained." : "")
+        var chapterNote = "";
+        if (request.Chapters.Count > 0) {
+            // 章の漏れは Claude に返して入れ直させる。ペインが隠れていて組めないこともあるので、待ち切らない。
+            await Task.WhenAny(gaps.Task, Task.Delay(TimeSpan.FromSeconds(10)));
+            chapterNote = LoomoMcpTools.DescribeChapters(request.Chapters.Count, gaps.Task.IsCompletedSuccessfully ? gaps.Task.Result : null);
+        }
+        return new LoomoRoomResult(true, resolved.Message + chapterNote
             + " The user can narrow it to single commits from the commit list.");
     }
 

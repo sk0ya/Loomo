@@ -41,6 +41,17 @@ public class DiffChapterRowsTests
     }
 
     [Fact]
+    public void どこからも指されない変更は_続きをまとめた場所にして返す()
+    {
+        var changed = DiffChapterRows.ChangedRows(Rows("@@ -1,2 +1,6 @@", "+a", "+b", "+c", " x", "+d", "-e", " y"));
+        List<int[]> For(params DiffChapterPlace[] places) => DiffChapterRows.Assign(changed, places);
+        Assert.Equal(["x:2-3", "x:5-6"], DiffChapterRows.Uncovered("x", changed, For(new DiffChapterPlace("x", 1, 1))).Select(p => p.ToString()));
+        Assert.Equal(["x"], DiffChapterRows.Uncovered("x", changed, For()).Select(p => p.ToString()));
+        // 返した場所をそのまま章に書けば、漏れは無くなる
+        Assert.Empty(DiffChapterRows.Uncovered("x", changed, For(new DiffChapterPlace("x", 1, 1), new DiffChapterPlace("x", 2, 3), new DiffChapterPlace("x", 5, 6))));
+    }
+
+    [Fact]
     public void 消えた行は置き換えた行と同じ章に入り_丸ごと消えたファイルは行を問わない()
     {
         var replaced = DiffChapterRows.ChangedRows(Rows("@@ -5,1 +5,1 @@", "-old", "+new"));
@@ -53,7 +64,7 @@ public class DiffChapterRowsTests
     }
 
     [Fact]
-    public void あとから足された行は説明の無い変更になり_残った行は章に付いていく()
+    public void あとから足された行はどの章にも無い変更になり_残った行は章に付いていく()
     {
         var carried = DiffChapterRows.Carry(["+a", "+b"], [[0], [1]], ["+new", "+a", "+b"]);
         Assert.Equal([[], [0], [1]], carried);

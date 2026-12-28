@@ -554,7 +554,7 @@ public sealed class LoomoMcpTools(ILoomoRoomHost host)
                 {
                     ["type"] = "array",
                     ["description"] = "Reading order for the user, shown in place of the file list. Use when the user asks to be walked through a change. "
-                        + "Changes that no chapter points at are always listed last as unexplained, so cover everything you can. Write title and note in the user's language. Optional.",
+                        + "Every change must be in a chapter: the reply lists the ones that are not, so you can call again with them added. Write title and note in the user's language. Optional.",
                     ["items"] = new JsonObject
                     {
                         ["type"] = "object",
@@ -709,6 +709,21 @@ public sealed class LoomoMcpTools(ILoomoRoomHost host)
 
     private const int MaxChapters = 50;
     private const int MaxChapterPlaces = 200;
+
+    /// <summary>章を当てた結果の知らせ。どの章にも無い変更があれば場所を挙げて、入れ直させる。null は確かめ切れなかったとき。</summary>
+    public static string DescribeChapters(int count, DiffChapterGaps? gaps)
+    {
+        var text = $" It opens on your {count} chapter(s).";
+        if (gaps is null) return text + " Could not check in time whether they cover every change.";
+        if (gaps.Uncovered.Count > 0)
+            text += $" These changes are in no chapter: {List(gaps.Uncovered)}. Call show_diff again with the same range and all your chapters, with each of these put in the chapter it belongs to.";
+        if (gaps.Missing.Count > 0)
+            text += $" These places match no change in the diff (check the path and line numbers): {List(gaps.Missing)}.";
+        return text;
+
+        static string List(IReadOnlyList<DiffChapterPlace> places)
+            => string.Join(", ", places.Take(40)) + (places.Count > 40 ? $" and {places.Count - 40} more" : "");
+    }
 
     /// <summary>章を読む。形のおかしいものは黙って捨てず、どこが悪いかを返して書き直させる。</summary>
     internal static bool TryReadChapters(JsonNode? node, out IReadOnlyList<DiffChapter> chapters, out string problem)

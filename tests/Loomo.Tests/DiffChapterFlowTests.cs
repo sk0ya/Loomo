@@ -40,11 +40,13 @@ public sealed class DiffChapterFlowTests : IDisposable
     private static DiffChapter Chapter(string title, params string[] places)
         => new(title, "ひとこと", places.Select(p => DiffChapterPlace.Parse(p)!).ToList());
 
+    private DiffChapterGaps? _gaps;
+
     private DiffSessionViewModel Open(params DiffChapter[] chapters)
     {
         var vm = CreateViewModel();
-        var show = vm.ShowAsync(new DiffOpenTarget.CommitScope(_repo, _start, null, "Claude の変更") { Chapters = chapters });
-        PumpUntil(() => show.IsCompleted && vm.Files.Count == 4 && (chapters.Length == 0 || vm.Chapters.Count == chapters.Length + 1));
+        var show = vm.ShowAsync(new DiffOpenTarget.CommitScope(_repo, _start, null, "Claude の変更") { Chapters = chapters, ChaptersApplied = g => _gaps = g });
+        PumpUntil(() => show.IsCompleted && vm.Files.Count == 4 && (chapters.Length == 0 || _gaps is not null));
         return vm;
     }
 
@@ -60,6 +62,8 @@ public sealed class DiffChapterFlowTests : IDisposable
         Assert.Equal(["+d を足す", "+b を足す"], Bodies(vm));
         Assert.Equal("d.txt", vm.SelectedFile!.DisplayPath);
         Assert.Equal("見つからない場所 1", vm.Chapters[1].MissingLabel);
+        Assert.Equal(["c.txt", "e.txt"], _gaps!.Uncovered.Select(p => p.ToString()));   // Claude に返して入れ直させる
+        Assert.Equal(["c.txt:50-60"], _gaps.Missing.Select(p => p.ToString()));
 
         vm.SelectedChapter = vm.Chapters[1];   // 一覧から移っても、見ていた章に印が付く
         Assert.Equal([true, false, false], vm.Chapters.Select(c => c.IsRead));
@@ -76,19 +80,26 @@ public sealed class DiffChapterFlowTests : IDisposable
     });
 
     [Fact]
-    public void あとの書き込みは説明の無い変更に回り_読んだ章はそのまま() => RunSta(() =>
+    public void 漏れが無ければ章だけが並び_あとの書き込みがあれば最後に出て_消えれば引っ込む() => RunSta(() =>
     {
         var vm = Open(Chapter("e の話", "e.txt"), Chapter("ほか", "b.txt", "c.txt", "d.txt"));
         Assert.Equal(["+まだコミットしていない"], Bodies(vm));
-        Assert.Equal("なし", vm.Chapters[2].Stats);
+        Assert.Equal(["e の話", "ほか"], vm.Chapters.Select(c => c.Title));
+        Assert.Empty(_gaps!.Uncovered);
         vm.MarkViewedAndNextCommand.Execute(null);
 
         File.WriteAllText(Path.Combine(_repo, "e.txt"), "先頭に足した\nまだコミットしていない");
         var refresh = vm.RefreshAfterRepositoryChangeAsync();
-        PumpUntil(() => refresh.IsCompleted && vm.Chapters[2].Stats == "+1 −0");
+        PumpUntil(() => refresh.IsCompleted && vm.Chapters.Count == 3);
         Assert.True(vm.Chapters[0].IsRead);
         vm.SelectedChapter = vm.Chapters[2];
         Assert.Equal(["+先頭に足した"], Bodies(vm));
+
+        File.WriteAllText(Path.Combine(_repo, "e.txt"), "まだコミットしていない");
+        refresh = vm.RefreshAfterRepositoryChangeAsync();
+        PumpUntil(() => refresh.IsCompleted && vm.Chapters.Count == 2);
+        Assert.Same(vm.Chapters[1], vm.SelectedChapter);   // 見ていた行が消えたら、その手前へ
+        Assert.True(vm.Chapters[0].IsRead);
     });
 
     [Fact]

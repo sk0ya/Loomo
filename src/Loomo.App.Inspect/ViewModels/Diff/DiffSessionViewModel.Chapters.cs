@@ -35,13 +35,13 @@ public sealed partial class DiffChapterRow(string title, string note) : Observab
 
 /// <summary>
 /// DiffSessionViewModel の「説明の順で読む」パート（§15.4.4）。Claude Code が <c>show_diff</c> に章（見出し・ひとこと・指す場所）を
-/// 渡したとき、ファイル一覧の代わりに章を並べ、選んだ章の変更だけを 1 本の本文にして出す。どの章にも入らない変更は、必ず最後の
-/// 「説明の無い変更」に出す（Claude が触れなかった所を隠さない）。「ファイル順」でいつでもふつうの一覧へ戻れる。
+/// 渡したとき、ファイル一覧の代わりに章を並べ、選んだ章の変更だけを 1 本の本文にして出す。どの章にも入らない変更は Claude に返して
+/// 入れ直させ、それでも残ったときだけ最後の「どの章にも無い変更」に出す（黙って隠さない）。「ファイル順」でいつでもふつうの一覧へ戻れる。
 /// 本文は通し（§24.50）の一種なので、章を見ている間は <see cref="IsContinuous"/> を立て、抜けるときに元の表示形式へ戻す。
 /// </summary>
 public sealed partial class DiffSessionViewModel
 {
-    internal const string UnexplainedTitle = "説明の無い変更";
+    internal const string UnexplainedTitle = "どの章にも無い変更";
 
     private IReadOnlyList<DiffChapter> _chapterPlan = [];
     private string _chapterRoot = "";
@@ -53,6 +53,9 @@ public sealed partial class DiffSessionViewModel
     private Dictionary<string, (IReadOnlyList<string> Keys, IReadOnlyList<int[]> Places)>? _chapterBaseline;
 
     private IReadOnlyList<UnifiedContent> _chapterContents = [];
+
+    /// <summary>食い違いを返す先（1 度だけ呼ぶ）。</summary>
+    private Action<DiffChapterGaps>? _chaptersApplied;
 
     /// <summary>章を見る前の表示形式。</summary>
     private (bool Side, bool Continuous, bool Full) _layoutBeforeChapters;
@@ -88,12 +91,13 @@ public sealed partial class DiffSessionViewModel
     /// <summary>左右／統合…の選び口を出すか（章は通しの形で固定なので出さない）。</summary>
     public bool CanChooseLayout => CanChooseTextLayout && !IsChapterView;
 
-    private void SetChapters(IReadOnlyList<DiffChapter> chapters, string root)
+    private void SetChapters(IReadOnlyList<DiffChapter> chapters, string root, Action<DiffChapterGaps>? applied)
     {
         ClearChapters();
         if (chapters.Count == 0) return;
         _chapterPlan = chapters;
         _chapterRoot = root;
+        _chaptersApplied = applied;
         OnPropertyChanged(nameof(HasChapters));
         IsChapterView = true;
     }
@@ -104,6 +108,7 @@ public sealed partial class DiffSessionViewModel
         _chapterPlan = [];
         _chapterFilesReady = false;
         _chapterBaseline = null;
+        _chaptersApplied = null;
         _chapterContents = [];
         _chaptersSuspended = false;
         IsChapterView = false;
@@ -136,7 +141,7 @@ public sealed partial class DiffSessionViewModel
         if (value)
         {
             _layoutBeforeChapters = (IsSideBySide, IsContinuous, IsFullFileUnified);
-            ChangeFilter = "";   // 絞ったままだと、隠れた変更が「説明の無い変更」にも出ない
+            ChangeFilter = "";   // 絞ったままだと、隠れた変更がどの章にも出ない
         }
         var (side, continuous, full) = value ? (false, true, false) : _layoutBeforeChapters;
         _switchingLayout = true;
@@ -206,14 +211,13 @@ public sealed partial class DiffSessionViewModel
         _chapterBaseline ??= built.Baseline;
         _chapterContents = built.Chapters.Select(c => c.Content).ToList();
 
-        if (Chapters.Count != built.Chapters.Count)
-        {
-            Chapters.Clear();
-            for (var i = 0; i < built.Chapters.Count; i++)
-                Chapters.Add(i < _chapterPlan.Count
-                    ? new DiffChapterRow(_chapterPlan[i].Title, _chapterPlan[i].Note)
-                    : new DiffChapterRow(UnexplainedTitle, ""));
-        }
+        // 増えたり減ったりするのは最後の「どの章にも無い変更」だけ。ほかの行は残す（選択と読んだ印を失わない）。
+        while (Chapters.Count > built.Chapters.Count)
+            Chapters.RemoveAt(Chapters.Count - 1);
+        for (var i = Chapters.Count; i < built.Chapters.Count; i++)
+            Chapters.Add(i < _chapterPlan.Count
+                ? new DiffChapterRow(_chapterPlan[i].Title, _chapterPlan[i].Note)
+                : new DiffChapterRow(UnexplainedTitle, ""));
         for (var i = 0; i < built.Chapters.Count; i++)
         {
             var (content, missing) = built.Chapters[i];
@@ -223,9 +227,14 @@ public sealed partial class DiffSessionViewModel
             Chapters[i].MissingLabel = missing > 0 ? $"見つからない場所 {missing}" : "";
             Chapters[i].IsRead = Chapters[i].ReadContent is { } read && read == ContentKey(content);
         }
+        if (built.Gaps is { } gaps)
+        {
+            _chaptersApplied?.Invoke(gaps);
+            _chaptersApplied = null;
+        }
         if (Chapters.Count == 0) return;
-        if (SelectedChapter is null)
-            SelectedChapter = Chapters[0];   // 選ぶと本文も出る
+        if (SelectedChapter is null || !Chapters.Contains(SelectedChapter))
+            SelectedChapter = built.Gaps is null ? Chapters[^1] : Chapters[0];   // 選ぶと本文も出る。見ていた最後の行が消えたら、その手前へ
         else
             ShowSelectedChapter();
     }
@@ -251,7 +260,8 @@ public sealed partial class DiffSessionViewModel
 
     private sealed record ChapterBuild(
         IReadOnlyList<(UnifiedContent Content, int Missing)> Chapters,
-        Dictionary<string, (IReadOnlyList<string> Keys, IReadOnlyList<int[]> Places)> Baseline);
+        Dictionary<string, (IReadOnlyList<string> Keys, IReadOnlyList<int[]> Places)> Baseline,
+        DiffChapterGaps? Gaps);   // 開いたときだけ
 
     private async Task<ChapterBuild> BuildChaptersAsync(IReadOnlyList<DiffFileItem> files)
     {
@@ -275,16 +285,18 @@ public sealed partial class DiffSessionViewModel
             rowCount += contents[file].Rows.Count + 1;
         }
         var known = _chapterBaseline;
-        return await Task.Run(() => Assemble(plan, places, placesOf, files, contents, plain, known));
+        return await Task.Run(() => Assemble(plan, places, placesOf, files, contents, plain, known, root));
     }
 
     private static ChapterBuild Assemble(
         IReadOnlyList<DiffChapter> plan, IReadOnlyList<(int Chapter, DiffChapterPlace Place)> places,
         IReadOnlyDictionary<DiffFileItem, List<int>> placesOf, IReadOnlyList<DiffFileItem> files,
         IReadOnlyDictionary<DiffFileItem, UnifiedContent> contents, IReadOnlyDictionary<DiffFileItem, string> plain,
-        Dictionary<string, (IReadOnlyList<string> Keys, IReadOnlyList<int[]> Places)>? known)
+        Dictionary<string, (IReadOnlyList<string> Keys, IReadOnlyList<int[]> Places)>? known, string root)
     {
         var baseline = known ?? new(StringComparer.OrdinalIgnoreCase);
+        var uncovered = new List<DiffChapterPlace>();
+        var notFound = new List<DiffChapterPlace>();
         if (known is null)
             foreach (var (file, patch) in plain)
             {
@@ -293,6 +305,8 @@ public sealed partial class DiffSessionViewModel
                 var assigned = DiffChapterRows.Assign(changed, candidates.Select(i => places[i].Place).ToList());
                 baseline[file.FullPath] = (changed.Select(c => c.Key).ToList(),
                     assigned.Select(hit => hit.Select(i => candidates[i]).ToArray()).ToList());
+                if (changed.Count > 0 || candidates.Count == 0)
+                    uncovered.AddRange(DiffChapterRows.Uncovered(RelativePath(root, file), changed, assigned));
             }
 
         // いまの行 → 指す場所。変更の行が無いファイル（バイナリ・名前だけ・空白だけ）は、挙げた場所に丸ごと入れる。
@@ -332,6 +346,7 @@ public sealed partial class DiffSessionViewModel
                 }
                 if (!found) missing.Add(places[p].Place);
             }
+            notFound.AddRange(missing);
             chapters.Add((body.Build(missing.Select(place =>
                 $"見つからない変更：{place}（説明のあとに変わったか、行がずれています）").ToList(),
                 "（この章の指す変更は、いまの差分にありません）"), missing.Count));
@@ -349,11 +364,16 @@ public sealed partial class DiffSessionViewModel
             rest.Add(file, content, rowsOf[file].Where(r => r.Places.Length == 0).Select(r => r.Row).ToHashSet());
         }
         var omitted = files.Count - contents.Count;
-        chapters.Add((rest.Build(
-            omitted > 0 ? [$"多すぎるので {omitted} ファイルはここに出していません（「ファイル順」から 1 つずつ開いてください）"] : [],
-            "（すべての変更に説明があります）"), 0));
-        return new ChapterBuild(chapters, baseline);
+        if (!rest.IsEmpty || omitted > 0)
+            chapters.Add((rest.Build(
+                omitted > 0 ? [$"多すぎるので {omitted} ファイルはここに出していません（「ファイル順」から 1 つずつ開いてください）"] : [], ""), 0));
+        uncovered.AddRange(files.Where(f => !contents.ContainsKey(f) && placesOf[f].Count == 0)
+            .Select(f => new DiffChapterPlace(RelativePath(root, f), 0, 0)));
+        return new ChapterBuild(chapters, baseline, known is null ? new DiffChapterGaps(uncovered, notFound) : null);
     }
+
+    private static string RelativePath(string root, DiffFileItem file)
+        => Path.GetRelativePath(root, file.FullPath).Replace('\\', '/');
 
     private static List<DiffRowVm> PatchRows(string patch)
         => patch.Replace("\r\n", "\n").Split('\n').Skip(HiddenPatchRows(patch, 3))
@@ -374,6 +394,8 @@ public sealed partial class DiffSessionViewModel
     private sealed class ChapterBody
     {
         private readonly List<(DiffFileItem File, List<(DiffRowVm Row, SyntaxToken[]? Syntax, IReadOnlyList<TextSpan>? Inline)> Rows)> _parts = [];
+
+        public bool IsEmpty => _parts.Count == 0;
 
         public void AddWhole(DiffFileItem file, UnifiedContent content)
             => Part(file).AddRange(content.Rows.Select((row, i) => (row, At(content.Syntax, i), At(content.Inline, i))));
