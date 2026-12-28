@@ -203,6 +203,8 @@ public partial class DetachedPaneWindow : Window, IDetachedPaneWindow
     /// <summary>「元に戻す」で戻る通常時の矩形（物理ピクセル）。最大化・最小化の間は更新しない。</summary>
     private WindowNative.NativeRect? _normalBounds;
     private ShellWindowPlacement? _startupPlacement;
+    /// <summary>最大化で覚えていたのに元の大きさで開いたときの矩形。人が動かさずに閉じたら「最大化」のまま保存する。</summary>
+    private WindowNative.NativeRect? _unappliedMaximize;
 
     /// <summary>Show の前に呼ぶ。HWND ができたところで物理ピクセルのまま置く（DPI の違うモニタでも大きさを保つ）。</summary>
     internal void PlaceAtStartup(ShellWindowPlacement placement)
@@ -222,8 +224,13 @@ public partial class DetachedPaneWindow : Window, IDetachedPaneWindow
                 WindowNative.SetWindowPos(hwnd, IntPtr.Zero, b.Left, b.Top, b.Right - b.Left, b.Bottom - b.Top,
                     0x0004 | 0x0010 /* NOZORDER|NOACTIVATE */);
             _normalBounds = new WindowNative.NativeRect { Left = b.Left, Top = b.Top, Right = b.Right, Bottom = b.Bottom };
+            // 焦点を奪わずに出す窓（ShowActivated=false：Claude が差分を置くとき）は最大化できない——WPF の Show が例外で断る。
+            // 元の大きさで開き、「最大化」だったことは閉じるときまで覚えておく（CapturePlacement）。
             if (p.Shape == ShellWindowShape.Maximized)
-                WindowState = WindowState.Maximized;
+            {
+                if (ShowActivated) WindowState = WindowState.Maximized;
+                else _unappliedMaximize = _normalBounds;
+            }
         }
         else
         {
@@ -244,7 +251,8 @@ public partial class DetachedPaneWindow : Window, IDetachedPaneWindow
     internal ShellWindowPlacement? CapturePlacement()
         => _normalBounds is { } b
             ? new ShellWindowPlacement(new ScreenRect(b.Left, b.Top, b.Right, b.Bottom),
-                WindowState == WindowState.Maximized ? ShellWindowShape.Maximized : ShellWindowShape.Normal)
+                WindowState == WindowState.Maximized || Equals(_unappliedMaximize, _normalBounds)
+                    ? ShellWindowShape.Maximized : ShellWindowShape.Normal)
             : null;
 
     // ===== 本体の上に重ねたときの境界（縁の色） =====

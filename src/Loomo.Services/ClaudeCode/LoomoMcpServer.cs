@@ -716,6 +716,12 @@ public sealed class LoomoMcpTools(ILoomoRoomHost host)
         chapters = [];
         problem = "";
         if (node is null) return true;
+        // 古い道具の一覧を持ったままの会話は chapters の型を知らず、JSON を文字列にして送ってくる。
+        if (node is JsonValue raw && raw.TryGetValue<string>(out var json))
+        {
+            try { node = JsonNode.Parse(json); }
+            catch (JsonException) { /* 下の「配列ではない」で断る */ }
+        }
         if (node is not JsonArray array || array.Count > MaxChapters)
         {
             problem = $"chapters must be an array of at most {MaxChapters} chapters.";

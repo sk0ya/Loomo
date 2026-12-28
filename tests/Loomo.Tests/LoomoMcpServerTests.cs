@@ -114,6 +114,11 @@ public sealed class LoomoMcpServerTests : IDisposable
         Assert.True(LoomoMcpTools.TryReadChapters(
             JsonNode.Parse("""[{"title":"土台","note":"型から","changes":["x.cs:3-9","y.cs"]}]"""), out var chapters, out _));
         Assert.Equal(["x.cs:3-9", "y.cs"], Assert.Single(chapters).Places.Select(p => p.ToString()));
+        // 古い道具の一覧を持つ会話からは文字列で届く。
+        Assert.True(LoomoMcpTools.TryReadChapters(
+            JsonValue.Create("""[{"title":"土台","changes":["y.cs"]}]"""), out chapters, out _));
+        Assert.Equal("土台", Assert.Single(chapters).Title);
+        Assert.False(LoomoMcpTools.TryReadChapters(JsonValue.Create("章"), out _, out _));
         Assert.Empty(_host.Calls);
     }
 

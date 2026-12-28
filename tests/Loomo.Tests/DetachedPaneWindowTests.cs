@@ -391,6 +391,27 @@ public class DetachedPaneWindowTests
     }
 
     [Fact]
+    public void 最大化で覚えた窓も焦点を奪わずに出せ_動かさなければ最大化のまま覚える()
+    {
+        // WPF の Show は「ShowActivated=false かつ最大化」を例外で断る。Claude の show_diff が開けなくなっていた（2026-12-28）。
+        RunSta(() =>
+        {
+            var bounds = new ScreenRect(-20000, -20000, -19200, -19400);
+            var window = new DetachedPaneWindow(NewManager(new Window())) { ShowActivated = false };
+            window.PlaceAtStartup(new ShellWindowPlacement(bounds, ShellWindowShape.Maximized));
+            window.Show();
+
+            Assert.True(window.IsVisible);
+            Assert.Equal(WindowState.Normal, window.WindowState);
+            Assert.Equal(ShellWindowShape.Maximized, window.CapturePlacement()!.Shape);
+
+            window.Left += 50;   // 人が動かしたら、いまの形で覚える
+            Assert.Equal(ShellWindowShape.Normal, window.CapturePlacement()!.Shape);
+            window.Close();
+        });
+    }
+
+    [Fact]
     public void Escでやめたドラッグはタブを動かさない()
     {
         RunSta(() =>
