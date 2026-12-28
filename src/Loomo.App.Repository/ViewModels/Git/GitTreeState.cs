@@ -100,6 +100,10 @@ internal sealed class GitTreeState
         return new GitTreeState(root, repositories);
     }
 
+    /// <summary>その表示ルートを読んだ状態か。</summary>
+    public bool IsFor(string rootPath)
+        => _rootPath.Length > 0 && string.Equals(_rootPath, WorkspacePaths.Normalize(rootPath), StringComparison.OrdinalIgnoreCase);
+
     /// <summary>指定ファイルの変更種別（変更なしは None）。</summary>
     public GitChangeKind GetFileStatus(string fullPath)
         => FileStatuses.TryGetValue(WorkspacePaths.Normalize(fullPath), out var kind) ? kind : GitChangeKind.None;

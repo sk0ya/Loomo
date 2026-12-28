@@ -70,6 +70,51 @@ public sealed class FolderTreeRepositoryTests : IDisposable
         Assert.Equal(app, tree.Nodes.Single(n => n.FullPath == app).Repository?.Root);
     }
 
+    /// <summary>読み直しの間も前の印を持ち続ける（空にすると、監視が鳴るたびに印が一瞬消える。2026-12-28 に全体の実行で落ちた原因）。</summary>
+    [Fact]
+    public async Task 読み直しの間も見出しの印は消えない()
+    {
+        var app = Repo("app", "a.txt");
+        var (tree, _) = NewTree(app, Dir("work"));
+        await tree.WhenTreeLoadedAsync();
+
+        tree.RefreshFolderForTest(app);
+
+        Assert.Equal(app, tree.RepositoryChipFor(app, app, isHeader: true)?.Root);
+        await tree.WhenTreeLoadedAsync();
+    }
+
+    /// <summary>前の読み込みの取り消しに時間がかかっても（git のプロセスを木ごと止める）、待ち口は新しい読み込みまで待つ
+    /// （2026-12-28 に全体の実行で 2 度落ちた原因：取り消しが済むまで新しい読み込みが置かれていなかった）。</summary>
+    [Fact]
+    public async Task 取り消しに時間がかかっても_新しい読み込みの反映まで待てる()
+    {
+        var app = Repo("app", "a.txt");
+        var block = true;
+        CancellationToken entered = default;
+        var (tree, _) = NewTree(app, (root, token) =>
+        {
+            if (Volatile.Read(ref block))
+            {
+                // 登録は解かない——解くと取り消しが済むまで待ってしまい、隙が開かない。
+                token.Register(() => Thread.Sleep(400));
+                entered = token;
+                token.WaitHandle.WaitOne();
+                token.ThrowIfCancellationRequested();
+            }
+            return GitRepositoryFileState.Load(root, token);
+        }, Dir("work"));
+        // フォルダーを足す前の読み込みは取り消し済み。足した後の読み込みが git を待つところまで進める。
+        Assert.True(SpinWait.SpinUntil(() => entered.CanBeCanceled && !entered.IsCancellationRequested, 10_000));
+
+        var loaded = tree.WhenTreeLoadedAsync();
+        Volatile.Write(ref block, false);
+        tree.RefreshFolderForTest(app);
+        await loaded;
+
+        Assert.Equal(app, tree.Nodes.Single(n => n.FullPath == app).Repository?.Root);
+    }
+
     [Fact]
     public async Task 変更のみでは変更の無いリポジトリの見出しを畳む()
     {
@@ -86,11 +131,15 @@ public sealed class FolderTreeRepositoryTests : IDisposable
     }
 
     private (FolderTreeViewModel Tree, WorkspaceService Workspace) NewTree(string primary, params string[] more)
+        => NewTree(primary, GitRepositoryFileState.Load, more);
+
+    private (FolderTreeViewModel Tree, WorkspaceService Workspace) NewTree(
+        string primary, Func<string, CancellationToken, GitRepositoryFileState> loader, params string[] more)
     {
         var workspace = new WorkspaceService();
         var catalog = new GitRepositoryCatalog(workspace);
         var git = new GitService(workspace, null, catalog);
-        var status = new GitWorkspaceStatus(catalog, workspace);
+        var status = new GitWorkspaceStatus(catalog, workspace, loader);
         var chips = new GitRepositoryChips(status, null, action => action());
         var tree = new FolderTreeViewModel(workspace,
             new FolderTreeCommandHandler(workspace, new FileOperationHistory()),

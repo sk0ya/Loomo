@@ -15,7 +15,7 @@ public sealed partial class FolderTreeViewModel
             return;
         }
 
-        _gitLoadCts?.Cancel();
+        var previous = _gitLoadCts;
         _gitState = GitTreeState.Empty;
         GitStatusChanged?.Invoke(this, EventArgs.Empty);
         if (_currentRoot is null)
@@ -25,12 +25,23 @@ public sealed partial class FolderTreeViewModel
             ReloadNodes();
             GitStatusChanged?.Invoke(this, EventArgs.Empty);
             _gitLoadTask = Task.CompletedTask;
+            CancelLoad(previous);
             return;
         }
 
         var cts = new CancellationTokenSource();
         _gitLoadCts = cts;
         _gitLoadTask = LoadGitStateAndReloadAsync(_currentRoot, cts);
+        CancelLoad(previous);
+    }
+
+    /// <summary>前の読み込みを取り消す。<b>新しい読み込みを置いた後に</b>呼ぶ——取り消しは git のプロセスを木ごと止めるので
+    /// 時間がかかり、先に取り消すと、待っている側が「次の読み込みは無い」と見て抜ける。置いた後なので、前の読み込みが
+    /// 自分で終わって片付いていることもある。</summary>
+    private static void CancelLoad(CancellationTokenSource? previous)
+    {
+        try { previous?.Cancel(); }
+        catch (ObjectDisposedException) { /* 取り消す前に終わっていた */ }
     }
 
     private async Task LoadGitStateAndReloadAsync(string root, CancellationTokenSource cts)
@@ -81,11 +92,14 @@ public sealed partial class FolderTreeViewModel
     {
         RefreshRootOptionAvailability(state.RootOptions);
         state.Watcher?.Watch(ExistingWatchPath(state.DisplayedPath, state.FolderPath));
-        state.GitLoadCts?.Cancel();
-        state.GitState = GitTreeState.Empty;
+        var previous = state.GitLoadCts;
+        // 同じ場所の読み直しなら、済むまで前の状態を持ち続ける（空にすると、監視が鳴るたびに印と色が一瞬消える）。
+        if (!state.GitState.IsFor(state.DisplayedPath))
+            state.GitState = GitTreeState.Empty;
         var cts = new CancellationTokenSource();
         state.GitLoadCts = cts;
         state.GitLoadTask = LoadRootStateAndReconcileAsync(state, cts);
+        CancelLoad(previous);
     }
 
     private async Task LoadRootStateAndReconcileAsync(FolderTreeRootState state, CancellationTokenSource cts)

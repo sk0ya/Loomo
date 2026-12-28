@@ -14,11 +14,13 @@ namespace sk0ya.Loomo.Services;
 public sealed class WorkspaceService : IWorkspaceService
 {
     private string? _selectedPath;
-    private readonly List<string> _folders = new();
+    // 変えるたびに作り直す（中身は書き換えない）。リポジトリの探索など裏のスレッドが列挙している最中にフォルダーが
+    // 足されても、列挙が例外で落ちないように。
+    private volatile string[] _folders = [];
 
     public IReadOnlyList<string> Folders => _folders;
 
-    public string? PrimaryFolder => _folders.Count > 0 ? _folders[0] : null;
+    public string? PrimaryFolder => _folders is [var primary, ..] ? primary : null;
 
     public string? SelectedPath
     {
@@ -37,8 +39,7 @@ public sealed class WorkspaceService : IWorkspaceService
 
     public void OpenFolder(string rootPath)
     {
-        _folders.Clear();
-        _folders.Add(Path.GetFullPath(rootPath));
+        _folders = [Path.GetFullPath(rootPath)];
         RootChanged?.Invoke(this, PrimaryFolder);
         FoldersChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -51,18 +52,18 @@ public sealed class WorkspaceService : IWorkspaceService
         if (_folders.Any(f => WorkspacePaths.IsWithin(f, full) || WorkspacePaths.IsWithin(full, f)))
             return;
 
-        _folders.Add(full);
+        _folders = [.. _folders, full];
         FoldersChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public void RemoveFolder(string path)
     {
         var full = Path.GetFullPath(path);
-        var index = _folders.FindIndex(f => f.Equals(full, StringComparison.OrdinalIgnoreCase));
+        var index = Array.FindIndex(_folders, f => f.Equals(full, StringComparison.OrdinalIgnoreCase));
         if (index <= 0) // 0件（未該当）または 0番目（プライマリ）は取り除かない
             return;
 
-        _folders.RemoveAt(index);
+        _folders = _folders.Where((_, i) => i != index).ToArray();
         FoldersChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -103,7 +104,7 @@ public sealed class WorkspaceService : IWorkspaceService
 
         // ワークスペースフォルダー配下に限定する（パストラバーサル防止）。
         // マルチルート：プライマリ以外に AddFolder で追加したフォルダー配下も許可対象に含める。
-        if (_folders.Count > 0 && !WorkspacePaths.Contains(_folders, full))
+        if (_folders.Length > 0 && !WorkspacePaths.Contains(_folders, full))
             throw new UnauthorizedAccessException(
                 $"ワークスペースフォルダー外へのアクセスは許可されていません: {full}");
 

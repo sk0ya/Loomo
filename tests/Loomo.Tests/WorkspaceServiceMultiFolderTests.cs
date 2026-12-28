@@ -33,6 +33,25 @@ public sealed class WorkspaceServiceMultiFolderTests
     }
 
     [Fact]
+    public void フォルダーの一覧を列挙している最中に足し引きしても落ちない()
+    {
+        var service = new WorkspaceService();
+        service.OpenFolder(Primary);
+        service.AddFolder(Secondary);
+
+        var seen = new System.Collections.Generic.List<string>();
+        foreach (var folder in service.Folders)
+        {
+            seen.Add(folder);
+            service.RemoveFolder(Secondary);
+            service.AddFolder(@"C:\ws\third");
+        }
+
+        Assert.Equal(new[] { Primary, Secondary }, seen);
+        Assert.Equal(new[] { Primary, @"C:\ws\third" }, service.Folders);
+    }
+
+    [Fact]
     public void AddFolder_ignores_duplicate()
     {
         var service = new WorkspaceService();
