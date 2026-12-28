@@ -44,7 +44,7 @@ public sealed class FolderTreeMultiRootTests : IDisposable
     /// <summary>既存フォルダーと祖先/子孫関係のパスは追加されない（ツリーが二重に出るため）。
     /// 呼び出し側が「無視した」と言えるよう false を返す——黙って何も起きないと壊れて見える。</summary>
     [Fact]
-    public async Task AddFolderToWorkspace_reports_whether_the_folder_was_actually_added()
+    public void AddFolderToWorkspace_reports_whether_the_folder_was_actually_added() => TestDispatcher.Run(async () =>
     {
         var (sut, _) = CreateSut();
         sut.LoadRoot(_primary);
@@ -55,10 +55,10 @@ public sealed class FolderTreeMultiRootTests : IDisposable
         Assert.False(sut.AddFolderToWorkspace(child));      // 既存ルートの配下
         Assert.False(sut.AddFolderToWorkspace(_secondary)); // 既に含まれている
         Assert.False(sut.AddFolderToWorkspace(Path.Combine(_primary, "no-such-folder")));
-    }
+    });
 
     [Fact]
-    public async Task RemoveFolderFromWorkspace_drops_an_additional_folder_but_keeps_the_primary()
+    public void RemoveFolderFromWorkspace_drops_an_additional_folder_but_keeps_the_primary() => TestDispatcher.Run(async () =>
     {
         var (sut, workspace) = CreateSut();
         sut.LoadRoot(_primary);
@@ -72,10 +72,10 @@ public sealed class FolderTreeMultiRootTests : IDisposable
 
         sut.RemoveFolderFromWorkspace(_primary);
         Assert.Equal([Path.GetFullPath(_primary)], workspace.Folders);
-    }
+    });
 
     [Fact]
-    public async Task AddFolder_shows_a_header_node_per_workspace_folder()
+    public void AddFolder_shows_a_header_node_per_workspace_folder() => TestDispatcher.Run(async () =>
     {
         var (sut, workspace) = CreateSut();
         sut.LoadRoot(_primary);
@@ -89,10 +89,10 @@ public sealed class FolderTreeMultiRootTests : IDisposable
         Assert.All(sut.Nodes, n => Assert.True(n.IsWorkspaceFolderRoot));
         Assert.Contains(sut.Nodes, n => n.RootKey == Path.GetFullPath(_primary));
         Assert.Contains(sut.Nodes, n => n.RootKey == Path.GetFullPath(_secondary));
-    }
+    });
 
     [Fact]
-    public async Task Each_header_lists_only_its_own_folder_contents()
+    public void Each_header_lists_only_its_own_folder_contents() => TestDispatcher.Run(async () =>
     {
         var (sut, workspace) = CreateSut();
         sut.LoadRoot(_primary);
@@ -107,10 +107,10 @@ public sealed class FolderTreeMultiRootTests : IDisposable
         Assert.DoesNotContain(primaryHeader.Children, c => c.Name == "secondary.txt");
         Assert.Contains(secondaryHeader.Children, c => c.Name == "secondary.txt");
         Assert.DoesNotContain(secondaryHeader.Children, c => c.Name == "primary.txt");
-    }
+    });
 
     [Fact]
-    public async Task RemoveFolder_back_to_one_restores_flat_single_root_view()
+    public void RemoveFolder_back_to_one_restores_flat_single_root_view() => TestDispatcher.Run(async () =>
     {
         var (sut, workspace) = CreateSut();
         sut.LoadRoot(_primary);
@@ -124,10 +124,10 @@ public sealed class FolderTreeMultiRootTests : IDisposable
         Assert.False(sut.IsMultiRootWorkspace);
         Assert.Contains(sut.Nodes, n => n.Name == "primary.txt");
         Assert.DoesNotContain(sut.Nodes, n => n.IsWorkspaceFolderRoot);
-    }
+    });
 
     [Fact]
-    public async Task AddFolder_does_not_disturb_existing_header_identity()
+    public void AddFolder_does_not_disturb_existing_header_identity() => TestDispatcher.Run(async () =>
     {
         var (sut, workspace) = CreateSut();
         sut.LoadRoot(_primary);
@@ -152,10 +152,10 @@ public sealed class FolderTreeMultiRootTests : IDisposable
         {
             try { Directory.Delete(third, recursive: true); } catch { /* 一時フォルダの削除失敗は無視 */ }
         }
-    }
+    });
 
     [Fact]
-    public async Task CaptureAdditionalFolders_and_RestoreAdditionalFolders_round_trip()
+    public void CaptureAdditionalFolders_and_RestoreAdditionalFolders_round_trip() => TestDispatcher.Run(async () =>
     {
         var nestedInSecondary = Path.Combine(_secondary, "nested");
         Directory.CreateDirectory(nestedInSecondary);
@@ -190,14 +190,14 @@ public sealed class FolderTreeMultiRootTests : IDisposable
         var restoredHeader = restoredSut.Nodes.Single(n => n.RootKey == Path.GetFullPath(_secondary));
         Assert.Equal(Path.GetFullPath(nestedInSecondary), restoredHeader.FullPath);
         Assert.True(restoredSut.IsPinnedPath(nestedInSecondary));
-    }
+    });
 
     // 回帰：複数フォルダー時にプライマリのサブフォルダーへ付けたピン留め・ルート切替は、
     // 保存用プロパティ（プライマリぶん）へ出てこなければならない。単一フォルダー時のフィールド
     // （RootOptions/_currentRoot）は複数フォルダー化した時点で更新されなくなるため、そちらを
     // 読んでいると LoadRoot 当時のピンが保存され、以後のピン留めが復元されない。
     [Fact]
-    public async Task Pinning_inside_the_primary_while_multi_root_is_captured_for_the_snapshot()
+    public void Pinning_inside_the_primary_while_multi_root_is_captured_for_the_snapshot() => TestDispatcher.Run(async () =>
     {
         var nestedInPrimary = Path.Combine(_primary, "nested");
         Directory.CreateDirectory(nestedInPrimary);
@@ -223,12 +223,12 @@ public sealed class FolderTreeMultiRootTests : IDisposable
         await sut.WhenTreeLoadedAsync();
         Assert.Empty(sut.PinnedFolders);
         Assert.Null(sut.TreeRootOverride);
-    }
+    });
 
     // 回帰：複数フォルダー時に付けたプライマリのピン留め・表示中サブフォルダーが、
     // スナップショット（PinnedFolders / TreeRootOverride / AdditionalFolders）を経由して復元される。
     [Fact]
-    public async Task Primary_pins_made_while_multi_root_survive_a_snapshot_round_trip()
+    public void Primary_pins_made_while_multi_root_survive_a_snapshot_round_trip() => TestDispatcher.Run(async () =>
     {
         var nestedInPrimary = Path.Combine(_primary, "nested");
         Directory.CreateDirectory(nestedInPrimary);
@@ -260,7 +260,7 @@ public sealed class FolderTreeMultiRootTests : IDisposable
         Assert.True(restoredSut.IsPinnedPath(nestedInPrimary));
         var restoredHeader = restoredSut.Nodes.Single(n => n.RootKey == Path.GetFullPath(_primary));
         Assert.Equal(Path.GetFullPath(nestedInPrimary), restoredHeader.FullPath);
-    }
+    });
 
     [Fact]
     public void RestoreAdditionalFolders_does_not_fire_RootStateChanged()
@@ -279,7 +279,7 @@ public sealed class FolderTreeMultiRootTests : IDisposable
     }
 
     [Fact]
-    public async Task PinFolder_within_one_root_does_not_affect_sibling_root()
+    public void PinFolder_within_one_root_does_not_affect_sibling_root() => TestDispatcher.Run(async () =>
     {
         var nestedInPrimary = Path.Combine(_primary, "nested");
         Directory.CreateDirectory(nestedInPrimary);
@@ -297,13 +297,13 @@ public sealed class FolderTreeMultiRootTests : IDisposable
 
         var secondaryHeaderBefore = sut.Nodes.Single(n => n.RootKey == Path.GetFullPath(_secondary));
         Assert.Contains(secondaryHeaderBefore.Children, c => c.Name == "secondary.txt");
-    }
+    });
 
     // 回帰：単一フォルダー時に作ったピン留め・表示中サブフォルダーは、フォルダーを追加して
     // 複数フォルダー化した瞬間に消えてはいけない（見出しの「ピン留めフォルダーへ切替」＝
     // ルートの入れ替えができなくなる不具合の再発防止）。
     [Fact]
-    public async Task AddFolder_preserves_pins_and_displayed_subfolder_from_single_root_mode()
+    public void AddFolder_preserves_pins_and_displayed_subfolder_from_single_root_mode() => TestDispatcher.Run(async () =>
     {
         var nestedInPrimary = Path.Combine(_primary, "nested");
         Directory.CreateDirectory(nestedInPrimary);
@@ -338,12 +338,12 @@ public sealed class FolderTreeMultiRootTests : IDisposable
         await sut.WhenTreeLoadedAsync();
         var switchedHeader = sut.Nodes.Single(n => n.RootKey == Path.GetFullPath(_primary));
         Assert.Equal(Path.GetFullPath(_primary), switchedHeader.FullPath);
-    }
+    });
 
     // 回帰：複数フォルダー時にプライマリへ作ったピン留め・表示中サブフォルダーは、他フォルダーを
     // 取り除いて単一フォルダーへ戻ったときも消えてはいけない（上と対称のケース）。
     [Fact]
-    public async Task RemoveFolder_back_to_one_preserves_primarys_pins_and_displayed_subfolder()
+    public void RemoveFolder_back_to_one_preserves_primarys_pins_and_displayed_subfolder() => TestDispatcher.Run(async () =>
     {
         var nestedInPrimary = Path.Combine(_primary, "nested");
         Directory.CreateDirectory(nestedInPrimary);
@@ -366,5 +366,5 @@ public sealed class FolderTreeMultiRootTests : IDisposable
         Assert.True(sut.IsPinnedPath(nestedInPrimary));
         Assert.Equal(Path.GetFullPath(nestedInPrimary), sut.CurrentRoot);
         Assert.Contains(sut.RootOptions, o => o.IsPinned && Path.GetFullPath(o.FullPath) == Path.GetFullPath(nestedInPrimary));
-    }
+    });
 }

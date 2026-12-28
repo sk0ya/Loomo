@@ -48,7 +48,7 @@ public sealed class FolderTreeContextMenuTests : IDisposable
     }
 
     [Fact]
-    public async Task 複製は同じフォルダーにコピー名を付けて作る()
+    public void 複製は同じフォルダーにコピー名を付けて作る() => TestDispatcher.Run(async () =>
     {
         File.WriteAllText(Path.Combine(_primary, "note.md"), "hello");
 
@@ -60,12 +60,12 @@ public sealed class FolderTreeContextMenuTests : IDisposable
 
         Assert.Equal(Path.Combine(_primary, "note - コピー.md"), created);
         Assert.Equal("hello", File.ReadAllText(created!));
-    }
+    });
 
     /// <summary>右クリック「元に戻す」の入口。逆操作そのものは FileOperationHistoryTests で見るので、
     /// ここは「ツリーが作り直され、開いているタブが追従できるよう EntryRenamed が飛ぶ」ところだけ。</summary>
     [Fact]
-    public async Task 名前の変更を元に戻すとタブ追従の通知が飛ぶ()
+    public void 名前の変更を元に戻すとタブ追従の通知が飛ぶ() => TestDispatcher.Run(async () =>
     {
         File.WriteAllText(Path.Combine(_primary, "note.md"), "hello");
 
@@ -82,12 +82,12 @@ public sealed class FolderTreeContextMenuTests : IDisposable
         Assert.Equal(Path.Combine(_primary, "note.md"), renamed?.NewPath);
         Assert.Equal(Path.Combine(_primary, "note.md"), result.RevealPath);
         Assert.True(File.Exists(Path.Combine(_primary, "note.md")));
-    }
+    });
 
     /// <summary>見出しノード（ワークスペースフォルダー自身）は複製しない——複製先がその親＝
     /// ワークスペース外になるため。View 側は CanDuplicate で項目を隠すが、入口でも拒む。</summary>
     [Fact]
-    public async Task 複製はワークスペースフォルダー自身を対象にしない()
+    public void 複製はワークスペースフォルダー自身を対象にしない() => TestDispatcher.Run(async () =>
     {
         var (sut, workspace) = CreateSut();
         sut.LoadRoot(_primary);
@@ -101,10 +101,10 @@ public sealed class FolderTreeContextMenuTests : IDisposable
         Assert.False(header.CanDuplicate);
         Assert.Null(sut.DuplicateEntry(header));
         Assert.False(Directory.Exists(_secondary + " - コピー"));
-    }
+    });
 
     [Fact]
-    public async Task 相対パスは所属するワークスペースフォルダーが基準になる()
+    public void 相対パスは所属するワークスペースフォルダーが基準になる() => TestDispatcher.Run(async () =>
     {
         Directory.CreateDirectory(Path.Combine(_secondary, "src"));
         File.WriteAllText(Path.Combine(_secondary, "src", "app.ts"), "");
@@ -122,10 +122,10 @@ public sealed class FolderTreeContextMenuTests : IDisposable
 
         // プライマリ基準なら "..\...\src\app.ts" のような使えないパスになる（マルチルートの定番の間違い）。
         Assert.Equal(Path.Combine("src", "app.ts"), sut.RelativePathFor(file));
-    }
+    });
 
     [Fact]
-    public async Task 配下をすべて折りたたむはそのフォルダー自身は開いたままにする()
+    public void 配下をすべて折りたたむはそのフォルダー自身は開いたままにする() => TestDispatcher.Run(async () =>
     {
         Directory.CreateDirectory(Path.Combine(_primary, "a", "b"));
 
@@ -143,7 +143,7 @@ public sealed class FolderTreeContextMenuTests : IDisposable
 
         Assert.True(a.IsExpanded);    // 直下の子は見えたまま
         Assert.False(b.IsExpanded);
-    }
+    });
 
     // ===== 区切り線の出し分け（FileContextMenuPresenter.NormalizeSeparators） =====
     // このメニューは項目の大半が条件付き表示なので、XAML に静的に置いた区切り線をそのまま出すと

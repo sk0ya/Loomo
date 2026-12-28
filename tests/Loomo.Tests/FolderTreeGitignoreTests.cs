@@ -46,7 +46,7 @@ public sealed class FolderTreeGitignoreTests : IDisposable
     }
 
     [Fact]
-    public async Task ファイルを追加すると相対パスが1行追記される()
+    public void ファイルを追加すると相対パスが1行追記される() => TestDispatcher.Run(async () =>
     {
         RunGit(_root, "init");
         File.WriteAllText(Path.Combine(_root, "secret.txt"), "");
@@ -61,10 +61,10 @@ public sealed class FolderTreeGitignoreTests : IDisposable
         var gitignorePath = Path.Combine(_root, ".gitignore");
         Assert.True(File.Exists(gitignorePath));
         Assert.Equal(new[] { "secret.txt" }, File.ReadAllLines(gitignorePath));
-    }
+    });
 
     [Fact]
-    public async Task フォルダを追加すると末尾にスラッシュが付く()
+    public void フォルダを追加すると末尾にスラッシュが付く() => TestDispatcher.Run(async () =>
     {
         RunGit(_root, "init");
         Directory.CreateDirectory(Path.Combine(_root, "bin"));
@@ -78,10 +78,10 @@ public sealed class FolderTreeGitignoreTests : IDisposable
 
         var lines = File.ReadAllLines(Path.Combine(_root, ".gitignore"));
         Assert.Equal(new[] { "bin/" }, lines);
-    }
+    });
 
     [Fact]
-    public async Task 既存の行と同じなら重複追加しない()
+    public void 既存の行と同じなら重複追加しない() => TestDispatcher.Run(async () =>
     {
         RunGit(_root, "init");
         File.WriteAllText(Path.Combine(_root, ".gitignore"), "secret.txt\n");
@@ -97,13 +97,13 @@ public sealed class FolderTreeGitignoreTests : IDisposable
 
         var lines = File.ReadAllLines(Path.Combine(_root, ".gitignore"));
         Assert.Equal(new[] { "secret.txt" }, lines);
-    }
+    });
 
     /// <summary>見出しノード（ワークスペースフォルダー自身）を対象にしても書かない——自分自身への
     /// 相対パスは "." なので "./" という無意味な行が入り、以後そのフォルダーが丸ごと ignore 扱いに
     /// 見えてしまう。View 側は CanAddToGitignore で項目を隠すが、入口でも拒む。</summary>
     [Fact]
-    public async Task ワークスペースフォルダー自身は追加しない()
+    public void ワークスペースフォルダー自身は追加しない() => TestDispatcher.Run(async () =>
     {
         RunGit(_root, "init");
         var secondary = Path.Combine(Path.GetTempPath(), $"loomo-gitignore-{Guid.NewGuid():N}-b");
@@ -129,10 +129,10 @@ public sealed class FolderTreeGitignoreTests : IDisposable
         {
             try { Directory.Delete(secondary, recursive: true); } catch { /* 一時フォルダの削除失敗は無視 */ }
         }
-    }
+    });
 
     [Fact]
-    public async Task Gitリポジトリでなければ何もしない()
+    public void Gitリポジトリでなければ何もしない() => TestDispatcher.Run(async () =>
     {
         // git init しない＝リポジトリではないワークスペース。
         File.WriteAllText(Path.Combine(_root, "secret.txt"), "");
@@ -145,5 +145,5 @@ public sealed class FolderTreeGitignoreTests : IDisposable
         sut.AddToGitignore(node);
 
         Assert.False(File.Exists(Path.Combine(_root, ".gitignore")));
-    }
+    });
 }

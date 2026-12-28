@@ -50,7 +50,7 @@ public sealed class FilesRepositoryTests : IDisposable
     }
 
     [Fact]
-    public void ツリーを経由せずに_変更の印とリポジトリの根の行の印を出す() => OnDispatcher(async () =>
+    public void ツリーを経由せずに_変更の印とリポジトリの根の行の印を出す() => TestDispatcher.Run(async () =>
     {
         // folderTree を渡さない——サイドバーのツリーに依らず、全リポジトリの共有から受け取る。
         var column = NewColumn();
@@ -68,7 +68,7 @@ public sealed class FilesRepositoryTests : IDisposable
     });
 
     [Fact]
-    public void 場所にはフォルダーの下の入れ子のリポジトリとリポジトリ一覧が並ぶ() => OnDispatcher(async () =>
+    public void 場所にはフォルダーの下の入れ子のリポジトリとリポジトリ一覧が並ぶ() => TestDispatcher.Run(async () =>
     {
         _ = _catalog.Repositories; // 一覧は背景で作られる（実アプリではツリーの読み込みで）
         var column = NewColumn();
@@ -90,32 +90,6 @@ public sealed class FilesRepositoryTests : IDisposable
         await column.NavigateAsync(_web);
         Assert.False(column.IsRepositoryOverviewOpen);
     });
-
-    /// <summary>一覧（CollectionView）は作ったスレッドでしか書き換えられないので、本番の UI スレッドと同じく dispatcher の上で。</summary>
-    private static void OnDispatcher(Func<Task> body)
-    {
-        Exception? error = null;
-        var thread = new Thread(() =>
-        {
-            var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
-            SynchronizationContext.SetSynchronizationContext(
-                new System.Windows.Threading.DispatcherSynchronizationContext(dispatcher));
-            var frame = new System.Windows.Threading.DispatcherFrame();
-            dispatcher.BeginInvoke(new Action(async () =>
-            {
-                try { await body(); }
-                catch (Exception exception) { error = exception; }
-                finally { frame.Continue = false; }
-            }));
-            System.Windows.Threading.Dispatcher.PushFrame(frame);
-            dispatcher.InvokeShutdown();
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-        if (error is not null)
-            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error).Throw();
-    }
 
     [Fact]
     public async Task カラムを増やすとリポジトリを先に開く()

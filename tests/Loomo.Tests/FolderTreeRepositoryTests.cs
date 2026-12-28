@@ -34,7 +34,7 @@ public sealed class FolderTreeRepositoryTests : IDisposable
     }
 
     [Fact]
-    public async Task 見出し行はフォルダーのリポジトリの印を持ち_入れ子のリポジトリの行にも印が付く()
+    public void 見出し行はフォルダーのリポジトリの印を持ち_入れ子のリポジトリの行にも印が付く() => TestDispatcher.Run(async () =>
     {
         var app = Repo("app", "a.txt");
         var work = Dir("work");
@@ -53,12 +53,12 @@ public sealed class FolderTreeRepositoryTests : IDisposable
         Assert.Equal(api, workHeader.Children.Single(c => c.FullPath == api).Repository?.Root);
         Assert.Null(workHeader.Children.Single(c => c.Name == "notes").Repository);
         Assert.Null(appHeader.Children.Single(c => c.Name == "a.txt").Repository);
-    }
+    });
 
     /// <summary>読み込みの途中でフォルダーの監視が鳴ると、前の読み込みは取り消されて次が始まる。待ち口は次の方まで待つ
     /// （取り消された方だけを待つと、まだ印の無い見出しを見る。2026-12-27 に全体の実行で一度落ちた）。</summary>
     [Fact]
-    public async Task 読み込みの途中で読み直しが入っても_新しい読み込みの反映まで待てる()
+    public void 読み込みの途中で読み直しが入っても_新しい読み込みの反映まで待てる() => TestDispatcher.Run(async () =>
     {
         var app = Repo("app", "a.txt");
         var (tree, _) = NewTree(app, Dir("work"));
@@ -68,11 +68,11 @@ public sealed class FolderTreeRepositoryTests : IDisposable
         await loaded;
 
         Assert.Equal(app, tree.Nodes.Single(n => n.FullPath == app).Repository?.Root);
-    }
+    });
 
     /// <summary>読み直しの間も前の印を持ち続ける（空にすると、監視が鳴るたびに印が一瞬消える。2026-12-28 に全体の実行で落ちた原因）。</summary>
     [Fact]
-    public async Task 読み直しの間も見出しの印は消えない()
+    public void 読み直しの間も見出しの印は消えない() => TestDispatcher.Run(async () =>
     {
         var app = Repo("app", "a.txt");
         var (tree, _) = NewTree(app, Dir("work"));
@@ -82,12 +82,12 @@ public sealed class FolderTreeRepositoryTests : IDisposable
 
         Assert.Equal(app, tree.RepositoryChipFor(app, app, isHeader: true)?.Root);
         await tree.WhenTreeLoadedAsync();
-    }
+    });
 
     /// <summary>前の読み込みの取り消しに時間がかかっても（git のプロセスを木ごと止める）、待ち口は新しい読み込みまで待つ
     /// （2026-12-28 に全体の実行で 2 度落ちた原因：取り消しが済むまで新しい読み込みが置かれていなかった）。</summary>
     [Fact]
-    public async Task 取り消しに時間がかかっても_新しい読み込みの反映まで待てる()
+    public void 取り消しに時間がかかっても_新しい読み込みの反映まで待てる() => TestDispatcher.Run(async () =>
     {
         var app = Repo("app", "a.txt");
         var block = true;
@@ -105,7 +105,9 @@ public sealed class FolderTreeRepositoryTests : IDisposable
             return GitRepositoryFileState.Load(root, token);
         }, Dir("work"));
         // フォルダーを足す前の読み込みは取り消し済み。足した後の読み込みが git を待つところまで進める。
-        Assert.True(SpinWait.SpinUntil(() => entered.CanBeCanceled && !entered.IsCancellationRequested, 10_000));
+        for (var i = 0; i < 1000 && (!entered.CanBeCanceled || entered.IsCancellationRequested); i++)
+            await Task.Delay(10);   // UI スレッドを塞がずに待つ（塞ぐと読み込みが始まらない）
+        Assert.True(entered.CanBeCanceled && !entered.IsCancellationRequested);
 
         var loaded = tree.WhenTreeLoadedAsync();
         Volatile.Write(ref block, false);
@@ -113,10 +115,10 @@ public sealed class FolderTreeRepositoryTests : IDisposable
         await loaded;
 
         Assert.Equal(app, tree.Nodes.Single(n => n.FullPath == app).Repository?.Root);
-    }
+    });
 
     [Fact]
-    public async Task 変更のみでは変更の無いリポジトリの見出しを畳む()
+    public void 変更のみでは変更の無いリポジトリの見出しを畳む() => TestDispatcher.Run(async () =>
     {
         var dirty = Repo("dirty", "a.txt");
         File.WriteAllText(Path.Combine(dirty, "a.txt"), "changed");
@@ -128,7 +130,7 @@ public sealed class FolderTreeRepositoryTests : IDisposable
 
         Assert.True(tree.Nodes.Single(n => n.FullPath == dirty).IsExpanded);
         Assert.False(tree.Nodes.Single(n => n.FullPath == clean).IsExpanded);
-    }
+    });
 
     private (FolderTreeViewModel Tree, WorkspaceService Workspace) NewTree(string primary, params string[] more)
         => NewTree(primary, GitRepositoryFileState.Load, more);
