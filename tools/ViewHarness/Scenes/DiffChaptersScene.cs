@@ -68,11 +68,11 @@ public sealed class DiffChaptersScene : IScene
     public IEnumerable<SceneStep> Steps(FrameworkElement root) =>
     [
         new SceneStep("open", () => { }),
-        new SceneStep("second", () => OnUi(() => _vm!.NextChapterCommand.Execute(null))),
+        new SceneStep("second", () => OnUi(() => _vm!.MarkViewedAndNextCommand.Execute(null))),
         new SceneStep("unexplained", () => OnUi(() =>
         {
-            _vm!.NextChapterCommand.Execute(null);
-            _vm.NextChapterCommand.Execute(null);
+            _vm!.MarkViewedAndNextCommand.Execute(null);
+            _vm.MarkViewedAndNextCommand.Execute(null);
         })),
         new SceneStep("file-order", () => OnUi(() => _vm!.IsFileOrder = true)),
     ];

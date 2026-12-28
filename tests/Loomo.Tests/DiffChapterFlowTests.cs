@@ -61,13 +61,12 @@ public sealed class DiffChapterFlowTests : IDisposable
         Assert.Equal("d.txt", vm.SelectedFile!.DisplayPath);
         Assert.Equal("見つからない場所 1", vm.Chapters[1].MissingLabel);
 
-        vm.NextChapterCommand.Execute(null);
-        Assert.True(vm.Chapters[0].IsRead);
+        vm.SelectedChapter = vm.Chapters[1];   // 一覧から移っても、見ていた章に印が付く
+        Assert.Equal([true, false, false], vm.Chapters.Select(c => c.IsRead));
         Assert.Contains("c.txt:50-60", vm.DiffRows[0].Text);
-        vm.NextChapterCommand.Execute(null);
-        Assert.Equal("読了", vm.NextChapterLabel);
+        vm.MarkViewedAndNextCommand.Execute(null);
         Assert.Equal(["+c を足す", "+まだコミットしていない"], Bodies(vm));   // 指し損ねた変更も隠さない
-        vm.NextChapterCommand.Execute(null);
+        vm.MarkViewedAndNextCommand.Execute(null);
         Assert.Equal("すべての章を読みました。", vm.StatusMessage);
 
         vm.IsFileOrder = true;
@@ -82,7 +81,7 @@ public sealed class DiffChapterFlowTests : IDisposable
         var vm = Open(Chapter("e の話", "e.txt"), Chapter("ほか", "b.txt", "c.txt", "d.txt"));
         Assert.Equal(["+まだコミットしていない"], Bodies(vm));
         Assert.Equal("なし", vm.Chapters[2].Stats);
-        vm.NextChapterCommand.Execute(null);
+        vm.MarkViewedAndNextCommand.Execute(null);
 
         File.WriteAllText(Path.Combine(_repo, "e.txt"), "先頭に足した\nまだコミットしていない");
         var refresh = vm.RefreshAfterRepositoryChangeAsync();

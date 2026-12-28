@@ -737,23 +737,17 @@
             <!-- 変更ファイル一覧 -->
             <DockPanel Grid.Column="0">
                 <!-- Claude が読む順を付けた差分（§15.4.4）だけに出す：説明の順（章）と、ふつうのファイル一覧の切り替え。 -->
-                <WrapPanel DockPanel.Dock="Top" Margin="4,4,4,2"
-                           Visibility="{Binding HasChapters, Converter={StaticResource BoolToVis}}">
-                    <Border Style="{StaticResource SegmentGroup}" Margin="0,0,4,2">
-                        <StackPanel Orientation="Horizontal">
-                            <RadioButton Style="{StaticResource SourceToggle}" Content="説明の順" GroupName="DiffReadingOrder"
-                                         ToolTip="Claude が付けた章の順に読む。どの章にも入らない変更は最後に出る"
-                                         IsChecked="{Binding IsChapterOrder}" />
-                            <RadioButton Style="{StaticResource SourceToggle}" Content="ファイル順" GroupName="DiffReadingOrder"
-                                         ToolTip="変更したファイルの一覧で読む"
-                                         IsChecked="{Binding IsFileOrder}" />
-                        </StackPanel>
-                    </Border>
-                    <Button Style="{StaticResource PaneHeaderToolButton}" Content="{Binding NextChapterLabel}" Margin="0,0,0,2"
-                            ToolTip="いまの章を読んだことにして、次の章へ（Alt+V）"
-                            Command="{Binding NextChapterCommand}"
-                            Visibility="{Binding IsChapterView, Converter={StaticResource BoolToVis}}" />
-                </WrapPanel>
+                <Border DockPanel.Dock="Top" Style="{StaticResource SegmentGroup}" Margin="4,4,4,4" HorizontalAlignment="Left"
+                        Visibility="{Binding HasChapters, Converter={StaticResource BoolToVis}}">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton Style="{StaticResource SourceToggle}" Content="説明の順" GroupName="DiffReadingOrder"
+                                     ToolTip="Claude が付けた章の順に読む（Alt+V で次の章へ）。どの章にも入らない変更は最後に出る"
+                                     IsChecked="{Binding IsChapterOrder}" />
+                        <RadioButton Style="{StaticResource SourceToggle}" Content="ファイル順" GroupName="DiffReadingOrder"
+                                     ToolTip="変更したファイルの一覧で読む"
+                                     IsChecked="{Binding IsFileOrder}" />
+                    </StackPanel>
+                </Border>
                 <!-- 見出し。見た印（§24.107）があれば「見た 3/12」を添え、右に「次の未読」を出す。 -->
                 <DockPanel DockPanel.Dock="Top" Margin="4,2,4,2"
                            Visibility="{Binding IsFileOrder, Converter={StaticResource BoolToVis}}">

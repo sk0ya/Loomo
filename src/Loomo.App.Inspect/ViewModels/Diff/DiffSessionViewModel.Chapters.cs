@@ -23,7 +23,7 @@ public sealed partial class DiffChapterRow(string title, string note) : Observab
     /// <summary>指している変更がいまの差分に見つからない場所の数の知らせ。無ければ空。</summary>
     [ObservableProperty] private string _missingLabel = "";
 
-    /// <summary>読んだ（「次の章」で進んだ）。読んだあとに中身が変わったら外れる。</summary>
+    /// <summary>読んだ（この章からほかの章へ移った）。読んだあとに中身が変わったら外れる。</summary>
     [ObservableProperty] private bool _isRead;
 
     /// <summary>読んだときの中身。</summary>
@@ -87,10 +87,6 @@ public sealed partial class DiffSessionViewModel
 
     /// <summary>左右／統合…の選び口を出すか（章は通しの形で固定なので出さない）。</summary>
     public bool CanChooseLayout => CanChooseTextLayout && !IsChapterView;
-
-    /// <summary>「次の章」のボタンの文字。最後の章では次が無い。</summary>
-    public string NextChapterLabel
-        => SelectedChapter is { } chapter && Chapters.IndexOf(chapter) == Chapters.Count - 1 ? "読了" : "次の章";
 
     private void SetChapters(IReadOnlyList<DiffChapter> chapters, string root)
     {
@@ -158,34 +154,39 @@ public sealed partial class DiffSessionViewModel
         OnPropertyChanged(nameof(FileListHeader));
     }
 
-    partial void OnSelectedChapterChanged(DiffChapterRow? value)
+    partial void OnSelectedChapterChanged(DiffChapterRow? oldValue, DiffChapterRow? newValue)
     {
-        OnPropertyChanged(nameof(NextChapterLabel));
-        if (!IsChapterView || value is null) return;
+        if (!IsChapterView || newValue is null) return;
+        MarkRead(oldValue);   // 一覧・矢印・∧∨・Alt+V のどれで移っても、見ていた章に印を付ける
         ResetChangeCursor();
         ShowSelectedChapter(chosen: true);
         AutoJumpRequested?.Invoke();
     }
 
-    /// <summary>いまの章を読んだことにして次の章へ（Alt+V）。最後の章なら、読んだ印だけを付けて残りを言う。</summary>
-    [RelayCommand]
+    private void MarkRead(DiffChapterRow? chapter)
+    {
+        var index = chapter is null ? -1 : Chapters.IndexOf(chapter);
+        if (index < 0 || index >= _chapterContents.Count) return;
+        chapter!.ReadContent = ContentKey(_chapterContents[index]);
+        chapter.IsRead = true;
+    }
+
+    /// <summary>次の章へ（Alt+V）。最後の章では移る先が無いので、その章に読んだ印を付けて残りを言う。</summary>
     private void NextChapter()
     {
         if (SelectedChapter is not { } chapter) return;
         var index = Chapters.IndexOf(chapter);
-        if (index < 0 || index >= _chapterContents.Count) return;
-        chapter.ReadContent = ContentKey(_chapterContents[index]);
-        chapter.IsRead = true;
         if (index + 1 < Chapters.Count)
         {
             SelectedChapter = Chapters[index + 1];
             return;
         }
+        MarkRead(chapter);
         var unread = Chapters.Count(c => !c.IsRead);
         SetStatus(unread == 0 ? "すべての章を読みました。" : $"最後の章です。まだ読んでいない章が {unread} つあります。", isError: false);
     }
 
-    /// <summary>∧∨ で章の端を越えた：隣の章へ（読んだ印は付けない）。</summary>
+    /// <summary>∧∨ で章の端を越えた：隣の章へ。</summary>
     private void MoveToAdjacentChapter(bool forward)
     {
         var index = SelectedChapter is { } chapter ? Chapters.IndexOf(chapter) + (forward ? 1 : -1) : -1;
