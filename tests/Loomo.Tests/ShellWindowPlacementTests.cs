@@ -49,6 +49,27 @@ public class ShellWindowPlacementTests
     }
 
     [Fact]
+    public void Store_remembers_a_placement_for_each_set_of_monitors()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"loomo-window-{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new ShellWindowPlacementStore(path);
+            var laptop = new ShellWindowPlacement(new ScreenRect(0, 0, 1200, 800), ShellWindowShape.Maximized);
+            var desk = new ShellWindowPlacement(new ScreenRect(2000, 100, 4000, 1300), ShellWindowShape.Normal);
+            store.Save(desk, "desk");
+            store.Save(laptop, "laptop");
+            Assert.Equal(desk, store.Load("desk"));
+            Assert.Equal(laptop, store.Load("laptop"));
+            Assert.Equal(laptop, store.Load("初めての組み合わせ"));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void Store_ignores_broken_or_degenerate_files()
     {
         var path = Path.Combine(Path.GetTempPath(), $"loomo-window-{Guid.NewGuid():N}.json");

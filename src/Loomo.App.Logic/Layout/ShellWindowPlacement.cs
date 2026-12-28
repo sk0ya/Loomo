@@ -22,6 +22,11 @@ public sealed record ShellWindowPlacement(ScreenRect Bounds, ShellWindowShape Sh
 /// <summary>保存した置き場所を、いまのモニタ構成で使ってよいかの判定（UI 非依存）。</summary>
 public static class ShellWindowPlacementPolicy
 {
+    /// <summary>モニタの組み合わせの名前（作業領域の並び）。同じモニタを同じ並びで繋げば同じ名前になる（§24.138）。</summary>
+    public static string MonitorKey(IEnumerable<ScreenRect> workAreas)
+        => string.Join(' ', workAreas.OrderBy(a => a.Left).ThenBy(a => a.Top)
+            .Select(a => $"{a.Left},{a.Top},{a.Right},{a.Bottom}"));
+
     /// <summary>掴んで動かせるだけ見えていると見なす、作業領域との重なりの最小幅・最小高さ（物理ピクセル）。</summary>
     public const int MinVisibleWidth = 120;
     public const int MinVisibleHeight = 40;
@@ -64,15 +69,19 @@ public sealed class ShellWindowPlacementStore
     public static string DefaultPath() => Path.Combine(
         LoomoDataPaths.Roaming, "window.json");
 
-    /// <summary>無い・壊れている・寸法がおかしいときは null（既定の大きさで中央に開く）。</summary>
-    public ShellWindowPlacement? Load()
+    /// <summary>覚えておくモニタの組み合わせの数。古いものから忘れる。</summary>
+    private const int MaxMonitorSets = 12;
+
+    /// <summary>無い・壊れている・寸法がおかしいときは null（既定の大きさで中央に開く）。<paramref name="monitors"/>
+    /// （<see cref="ShellWindowPlacementPolicy.MonitorKey"/>）の組み合わせで閉じたことがあればそのときの、無ければ最後の置き場所。</summary>
+    public ShellWindowPlacement? Load(string monitors = "")
     {
         try
         {
-            if (!File.Exists(_filePath))
+            if (Read() is not { } file)
                 return null;
-            var dto = JsonSerializer.Deserialize<Persisted>(File.ReadAllText(_filePath), JsonOpts);
-            if (dto is null || dto.Right <= dto.Left || dto.Bottom <= dto.Top)
+            var dto = file.Monitors?.LastOrDefault(m => m.Key == monitors) ?? file;
+            if (dto.Right <= dto.Left || dto.Bottom <= dto.Top)
                 return null;
             var shape = Enum.IsDefined(dto.Shape) ? dto.Shape : ShellWindowShape.Normal;
             return new ShellWindowPlacement(new ScreenRect(dto.Left, dto.Top, dto.Right, dto.Bottom), shape);
@@ -83,13 +92,22 @@ public sealed class ShellWindowPlacementStore
         }
     }
 
-    public void Save(ShellWindowPlacement placement)
+    private Persisted? Read()
+        => File.Exists(_filePath) ? JsonSerializer.Deserialize<Persisted>(File.ReadAllText(_filePath), JsonOpts) : null;
+
+    public void Save(ShellWindowPlacement placement, string monitors = "")
     {
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
             var b = placement.Bounds;
             var dto = new Persisted { Left = b.Left, Top = b.Top, Right = b.Right, Bottom = b.Bottom, Shape = placement.Shape };
+            List<Persisted> others;
+            try { others = Read()?.Monitors ?? []; }
+            catch (JsonException) { others = []; }
+            others.RemoveAll(m => m.Key == monitors);
+            others.Add(new Persisted { Key = monitors, Left = b.Left, Top = b.Top, Right = b.Right, Bottom = b.Bottom, Shape = placement.Shape });
+            dto.Monitors = others.TakeLast(MaxMonitorSets).ToList();
             File.WriteAllText(_filePath, JsonSerializer.Serialize(dto, JsonOpts));
         }
         catch
@@ -105,5 +123,11 @@ public sealed class ShellWindowPlacementStore
         public int Right { get; set; }
         public int Bottom { get; set; }
         public ShellWindowShape Shape { get; set; }
+
+        /// <summary>モニタの組み合わせごとの置き場所の名前（中の要素だけ）。</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Key { get; set; }
+
+        /// <summary>モニタの組み合わせごとの置き場所。最後に使ったものが末尾。</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<Persisted>? Monitors { get; set; }
     }
 }

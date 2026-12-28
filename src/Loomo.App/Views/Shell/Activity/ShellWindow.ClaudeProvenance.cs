@@ -11,6 +11,10 @@ public partial class ShellWindow {
         (path, line, tabId) => _terminalSupport.ShowRecordAsync(path, line, tabId), ClaudeHooks.ResumeSession,
         _paneActivity.TabOfRunningSession);
 
+    private ClaudeConversationSearchFeature? _claudeConversationSearch;
+    private ClaudeConversationSearchFeature ClaudeConversations => _claudeConversationSearch ??= new ClaudeConversationSearchFeature(
+        _workspace, this, this, Provenance.OpenRecord, ClaudeHooks.ResumeSession, ClaudeHooks.ForkSession);
+
     /// <summary>行を書いた頼みごとの索引（エディタの blame・動きの記録・MCP も引く）。</summary>
     private sk0ya.Loomo.Services.ClaudeCode.ClaudeProvenanceIndex ClaudeProvenance => Provenance.Index;
 

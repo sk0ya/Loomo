@@ -14,10 +14,11 @@ public partial class ShellWindow {
 
     /// <summary>コンストラクタ（Show の前）から。位置を戻すなら WPF の中央寄せを止める。</summary>
     private void InitializeWindowPlacement() {
-        if (_placementStore.Load() is { } placement) {
+        var monitors = AllMonitorWorkAreas();
+        if (_placementStore.Load(ShellWindowPlacementPolicy.MonitorKey(monitors)) is { } placement) {
             _startupShape = placement.Shape;
             // 外したモニタ・解像度を下げたモニタの上に残った位置では開かない（大きさも捨てて既定で中央へ）。
-            if (ShellWindowPlacementPolicy.IsReachable(placement.Bounds, AllMonitorWorkAreas())) {
+            if (ShellWindowPlacementPolicy.IsReachable(placement.Bounds, monitors)) {
                 _startupBounds = placement.Bounds;
                 WindowStartupLocation = WindowStartupLocation.Manual;
             }
@@ -69,7 +70,7 @@ public partial class ShellWindow {
 
     private void SaveWindowPlacement() {
         if (CaptureWindowPlacement() is { } placement)
-            _placementStore.Save(placement);
+            _placementStore.Save(placement, ShellWindowPlacementPolicy.MonitorKey(AllMonitorWorkAreas()));
     }
 
     private ShellWindowPlacement? CaptureWindowPlacement() {

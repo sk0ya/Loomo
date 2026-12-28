@@ -100,6 +100,8 @@ public sealed partial class DiffSessionViewModel
         /// <summary>移動したブロックの印（§24.70）。行内差分は移動の行から外してある。</summary>
         public IReadOnlyList<DiffMove?> Moves { get; init; } = DiffMoveHighlighter.None;
 
+        public string LineEndingNotice { get; init; } = "";
+
         /// <summary>移動の印を付け、移動の行の行内差分を外した組（同じかたまりの無関係な行と対になった範囲を出さない）。</summary>
         public UnifiedContent WithMoves()
         {
@@ -109,7 +111,13 @@ public sealed partial class DiffSessionViewModel
     }
 
     /// <summary>左右並び表示の組み立て結果。構文の色はエディタ自身が付ける。</summary>
-    private sealed record SideContent(List<DiffSideRowVm> Rows);
+    private sealed record SideContent(List<DiffSideRowVm> Rows)
+    {
+        public string LineEndingNotice { get; init; } = "";
+    }
+
+    private static string LineEndingNoticeOf(PatchLineEndings endings)
+        => endings.Direction;
 
     /// <summary>
     /// 差分本体を読み込む。全行を組み立ててから、現在の表示と異なるときだけ差し替える
@@ -121,6 +129,7 @@ public sealed partial class DiffSessionViewModel
         var version = ++_diffLoadVersion;
         if (IsContinuous)
         {
+            LineEndingNotice = "";
             // 通しで読む（§24.50）：一覧の全ファイルを 1 本に。選んでいるファイルに関わらず同じ中身。
             var continuous = await BuildContinuousContentAsync();
             if (version != _diffLoadVersion)
@@ -166,6 +175,7 @@ public sealed partial class DiffSessionViewModel
                 return; // より新しい読込が始まっている
             SetSideRowsItem(item);
             SetSideShown(DiffShownSidesRule.For(content.Rows));
+            LineEndingNotice = content.LineEndingNotice;
             ReplaceIfChanged(SideRows, content.Rows);
         }
         else
@@ -177,6 +187,7 @@ public sealed partial class DiffSessionViewModel
             UnifiedSyntax = content.Syntax;
             UnifiedInline = content.Inline;
             UnifiedMoves = content.Moves;
+            LineEndingNotice = content.LineEndingNotice;
             ReplaceIfChanged(DiffRows, content.Rows);
         }
     }
@@ -265,7 +276,7 @@ public sealed partial class DiffSessionViewModel
         }
 
         var text = await GetPatchTextAsync(item, context, options);
-        if (text.Length == 0) return UnifiedMessage(NoDiffMessage);
+        if (text.Length == 0) return await ExplainEmptyDiffAsync(item, context, options);
         return await Task.Run(() =>
         {
             var hidden = HiddenPatchRows(text, context);
@@ -275,7 +286,10 @@ public sealed partial class DiffSessionViewModel
             if (stageMap is not null) rows = MarkStaged(rows, text, context, stageMap);
             return new UnifiedContent(
                 rows, DiffSyntaxHighlighter.ForUnified(path, hasPatchPrefix: true, rows),
-                DiffInlineHighlighter.ForUnified(rows, hasPatchPrefix: true)).WithMoves();
+                DiffInlineHighlighter.ForUnified(rows, hasPatchPrefix: true))
+            {
+                LineEndingNotice = LineEndingNoticeOf(PatchLineEndings.Read(text)),
+            }.WithMoves();
         });
     }
 
@@ -332,8 +346,26 @@ public sealed partial class DiffSessionViewModel
             var rows = SideBySideDiff.FromUnifiedPatch(text, hideChrome: true);
             if (!options.IsPlain) rows = SideBySideDiff.Rediff(rows, options);
             var sideRows = ToSideRows(rows);
-            return new SideContent(stageMap is null ? sideRows : MarkStaged(sideRows, stageMap));
+            return new SideContent(stageMap is null ? sideRows : MarkStaged(sideRows, stageMap))
+            {
+                LineEndingNotice = LineEndingNoticeOf(PatchLineEndings.Read(text)),
+            };
         });
+    }
+
+    /// <summary>
+    /// 比べ方のせいで差分が空のとき、何が違うのかを言う（§24.137）。既定の <c>-b</c> は行末の CR も空白と見なすので、改行コードだけ
+    /// 変わったファイルは一覧に「変更あり」で並ぶのに、本文は「差分はありません」になっていた。
+    /// </summary>
+    private async Task<UnifiedContent> ExplainEmptyDiffAsync(DiffFileItem item, int context, DiffOptions options)
+    {
+        if (options.IsPlain) return UnifiedMessage(NoDiffMessage);
+        var plain = await GetPatchTextAsync(item, context, new DiffOptions());
+        if (plain.Length == 0) return UnifiedMessage(NoDiffMessage);
+        var endings = PatchLineEndings.Read(plain);
+        return UnifiedMessage(endings.Any && !endings.HasOtherChanges
+            ? $"（改行コードだけの変更です：{endings.Direction}）"
+            : "（空白だけの変更です。空白を「比べる」にすると出ます）") with { LineEndingNotice = LineEndingNoticeOf(endings) };
     }
 
     private static UnifiedContent UnifiedMessage(string message)

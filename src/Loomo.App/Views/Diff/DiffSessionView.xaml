@@ -1176,6 +1176,10 @@
                                 </Border>
                             </Popup>
                         </Grid>
+                        <!-- 改行コードが変わった（§24.137）。差分の行は改行を揃えて見せるので、ここで言わないと分からない。 -->
+                        <TextBlock Text="{Binding LineEndingNotice}" ToolTip="改行コードが変わった行がある" Margin="0,0,8,0" VerticalAlignment="Center"
+                                   FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource FgDim}"
+                                   Visibility="{Binding LineEndingNotice, Converter={StaticResource NonEmptyToVis}}" />
                         <!-- 行の詳細（左右並びの下の2段）を出す・畳む。左右並びのときだけ効くので、そのときだけ出す。 -->
                         <ToggleButton Style="{StaticResource PaneHeaderGhostToggle}" Content="行の詳細" Margin="0,0,8,0"
                                       ToolTip="キャレットの行を、旧・新の2段に折り返して本文の下に出す（長い行の違いを横スクロールせずに読む）"

@@ -93,8 +93,9 @@ internal sealed class DetachedWindowManager
         {
             var win = NewWindow();
             // 閉じた別ウィンドウを開き直したら前回の位置・大きさで（外したモニタの上に残った位置は使わない）。
-            if (_placementStore.Load() is { } placement
-                && ShellWindowPlacementPolicy.IsReachable(placement.Bounds, MonitorWorkAreas()))
+            var monitors = MonitorWorkAreas();
+            if (_placementStore.Load(ShellWindowPlacementPolicy.MonitorKey(monitors)) is { } placement
+                && ShellWindowPlacementPolicy.IsReachable(placement.Bounds, monitors))
                 win.PlaceAtStartup(placement);
             win.AddItem(item);
             win.Window.ShowActivated = activate;
@@ -158,14 +159,14 @@ internal sealed class DetachedWindowManager
         _activationOrder.Insert(0, window);
     }
 
-    /// <summary>別ウィンドウの置き場所。モニタ構成に付く状態なのでワークスペースごとでなくアプリ全体で 1 つ。</summary>
+    /// <summary>別ウィンドウの置き場所。モニタの組み合わせごとに覚える（ワークスペースごとではない）。</summary>
     private readonly ShellWindowPlacementStore _placementStore;
 
     /// <summary>窓が閉じるときに置き場所を書く（最後に閉じた窓の位置が次の新しい窓の位置になる）。</summary>
     internal void RememberPlacement(IDetachedPaneWindow window)
     {
         if (window.CapturePlacement() is { } placement)
-            _placementStore.Save(placement);
+            _placementStore.Save(placement, ShellWindowPlacementPolicy.MonitorKey(MonitorWorkAreas()));
     }
 
     private static List<ScreenRect> MonitorWorkAreas()

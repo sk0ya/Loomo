@@ -183,6 +183,9 @@ public partial class ShellWindow {
         list.Add(new("Claude Code", "動いている Claude Code の一覧（承認待ち・入力待ちを先に）", ClaudeAgents.Open, Sc("claude.agents"), "claude.agents"));
         list.Add(new("Claude Code", "待っている Claude Code へ移る（承認待ち → 入力待ち）", ClaudeAgents.GoToNextWaiting, Sc("claude.nextWaiting"), "claude.nextWaiting"));
         list.Add(new("Claude Code", "Claude Code のセッションを再開…", ClaudeHooks.OpenSessions, Sc("claude.resumeSession"), "claude.resumeSession"));
+        list.Add(new("Claude Code", "Claude Code のセッションを枝分かれさせて開く…（元の会話は残る）", ClaudeHooks.OpenSessionsToFork,
+            Sc("claude.forkSession"), "claude.forkSession"));
+        list.Add(new("Claude Code", "Claude Code の会話を中身で探す…", ClaudeConversations.Open, Sc("claude.searchConversations"), "claude.searchConversations"));
         list.Add(new("Claude Code", "Claude の変更を Diff で見る…（この会話で触った場所を選ぶ）", ClaudeChanges.OpenPalette,
             Sc("claude.showChanges"), "claude.showChanges"));
         list.Add(new("Claude Code", "Claude Code のフックを設定（承認待ち・セッションを Loomo へ知らせる）", ClaudeHooks.Install,

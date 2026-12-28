@@ -245,6 +245,8 @@ public static class CommandCatalog
         new CommandDescriptor("claude.agents", CatClaude, "動いている Claude Code の一覧（承認待ち・入力待ちを先に）", null),
         new CommandDescriptor("claude.nextWaiting", CatClaude, "待っている Claude Code へ移る（承認待ち → 入力待ち）", "Ctrl+Shift+J"),
         new CommandDescriptor("claude.resumeSession", CatClaude, "Claude Code のセッションを再開…", null),
+        new CommandDescriptor("claude.forkSession", CatClaude, "Claude Code のセッションを枝分かれさせて開く…（元の会話は残る）", null),
+        new CommandDescriptor("claude.searchConversations", CatClaude, "Claude Code の会話を中身で探す…", null),
         new CommandDescriptor("claude.showChanges", CatClaude, "Claude の変更を Diff で見る…（この会話で触った場所を選ぶ）", null),
         new CommandDescriptor("claude.sendLocation", CatClaude, "エディタの場所を Claude Code へ渡す（@参照・送信はしない）", "Alt+K"),
         new CommandDescriptor("claude.browserScreen", CatClaude, "ブラウザの画面に印を付けて Claude Code へ渡す（@参照・送信はしない）", null),

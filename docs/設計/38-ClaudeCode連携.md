@@ -166,3 +166,12 @@ Loomo では出ていなかった。
   分からず残り続けるので、タブを見たら流す。
 - 実装: `PaneActivityTracker`（`MarkTabSeen`）・`PaneActivityMonitor.MarkShownTabsSeen`・`PaneSplitView.Rebuilt`・`TabEntryViewModel.AgentLabel`／
   `RowSummary`／`RowTitle`・`ClaudeAgentsFeature.GoToNextWaiting`。テスト: `ClaudeWaitingTabsTests`。
+
+## §38.11 会話を中身で探す・枝分かれさせる（2026-12-28）
+
+- **探す**：パレット「Claude Code の会話を中身で探す…」（`claude.searchConversations`）。言葉を聞き、このワークスペースの記録の頼みごとと返事から
+  当たったターンを、新しい会話から順に並べる（60 件まで）。選ぶと「このターンを読む」（ターミナルサポートに記録を留める・§43.6 A4）・「再開」・「枝分かれさせて開く」。
+  道具の呼び出しと出力は探さない（読んだファイルの中身で埋まる）。記録は 4 本ずつ並行で読む：973MB・122 本で 1.3〜2.6 秒。
+- **枝分かれ**：「Claude Code のセッションを枝分かれさせて開く…」（`claude.forkSession`）。再開と同じ一覧から選び、新しいタブで
+  `claude --resume <id> --fork-session` を打つ。Claude Code の `/branch` は同じ端末の中で移るので、並べて見比べる（§24.131）ときに使う。
+- 実装: `ClaudeConversationSearch`・`ClaudeConversationSearchFeature`・`ClaudeHooksFeature.ForkSession`。テスト: `ClaudeConversationSearchTests`。

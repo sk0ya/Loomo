@@ -127,6 +127,9 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
     /// <summary>改行コード（CRLF／LF）の違いを無視する（<c>--ignore-cr-at-eol</c>）。改行コードを付け替えただけの行を消す。</summary>
     [ObservableProperty] private bool _ignoreLineEndings;
 
+    /// <summary>改行コードが変わった行があるときの知らせ（「LF → CRLF」・§24.137）。無ければ空。</summary>
+    [ObservableProperty] private string _lineEndingNotice = "";
+
     /// <summary>いまの比べ方。行を取り直す計算・git の差分はすべてこれで比べる。</summary>
     public DiffOptions DiffOptions => new(Whitespace, IgnoreLineEndings);
 

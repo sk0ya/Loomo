@@ -175,13 +175,19 @@ internal sealed class ClaudeHooksFeature(
 
     /// <summary>「Claude Code のセッションを再開…」：このワークスペースのセッションを新しい順に並べ、選んだものを
     /// 新しいターミナルタブで <c>claude --resume</c> する。常駐セッション（§34）が切れたあとでも会話へ戻れる。</summary>
-    public async void OpenSessions()
+    public void OpenSessions() => ListSessions("Claude セッション", ResumeSession);
+
+    /// <summary>「Claude Code のセッションを枝分かれさせて開く…」（§38.11）：同じ一覧から選び、元の会話を残したまま続きを別の会話にする。
+    /// タイル表示（§24.131）で元のタブと並べて見比べられる。</summary>
+    public void OpenSessionsToFork() => ListSessions("枝分かれさせて開く", ForkSession);
+
+    private async void ListSessions(string category, Action<string> open)
     {
         var sessions = await Task.Run(() => ClaudeSessionCatalog.List(workspace));
         var now = DateTime.UtcNow;
-        var items = sessions.Select(session => new PaletteCommand("Claude セッション",
+        var items = sessions.Select(session => new PaletteCommand(category,
             session.Title is { Length: > 0 } title ? title : session.LastPrompt ?? session.SessionId,
-            () => ResumeSession(session.SessionId))
+            () => open(session.SessionId))
         {
             Badge = session.ContextTokens is { } tokens ? ClaudeSessionCatalog.FormatTokens(tokens) : null,
             Detail = string.Join(Environment.NewLine, new[]
@@ -192,17 +198,25 @@ internal sealed class ClaudeHooksFeature(
             }.Where(line => line is not null)),
         }).ToList();
         if (items.Count == 0)
-            items.Add(new PaletteCommand("Claude セッション", "このワークスペースの Claude Code セッションは見つかりませんでした", () => { }));
+            items.Add(new PaletteCommand(category, "このワークスペースの Claude Code セッションは見つかりませんでした", () => { }));
         palette.ShowList(items);
     }
 
     /// <summary>新しいターミナルタブで <c>claude --resume</c> する（人が選んだ操作なので、新しいタブに 1 行だけ打つ）。</summary>
-    public void ResumeSession(string sessionId)
+    public void ResumeSession(string sessionId) => RunInNewTab(sessionId, "");
+
+    /// <summary>元の会話を残したまま、写しを新しいターミナルタブで続ける。</summary>
+    public void ForkSession(string sessionId) => RunInNewTab(sessionId, " --fork-session");
+
+    private void RunInNewTab(string sessionId, string options)
     {
+        // 記録のファイル名から来る文字列なので、シェルに打つ前に形を確かめる（UUID の文字だけ）。
+        if (sessionId.Length is 0 or > 64 || !sessionId.All(c => char.IsAsciiLetterOrDigit(c) || c == '-'))
+            return;
         terminals.NewTab();
         if (terminals.ActiveTab is not { } tab)
             return;
-        RunWhenShellReady(tab, $"claude --resume {sessionId}");
+        RunWhenShellReady(tab, $"claude --resume {sessionId}{options}");
         panes.Focus(PaneKind.Terminal);
     }
 

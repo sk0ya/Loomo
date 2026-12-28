@@ -157,7 +157,7 @@ internal sealed class ClaudeProvenanceFeature(
 
     /// <summary>行 → 頼みごと → そのときの Claude の返事（§43.6 A4）。ターミナルサポートに記録を留めて、そのターンを開く。
     /// 再開（<c>--resume</c>）と違って何も動かさない——読むだけ。</summary>
-    private async void OpenRecord(string transcriptPath, int promptLine)
+    public async void OpenRecord(string transcriptPath, int promptLine)
     {
         panes.EnsureVisible(PaneKind.TerminalSupport);
         try
