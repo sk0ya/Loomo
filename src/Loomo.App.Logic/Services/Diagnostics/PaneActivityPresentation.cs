@@ -14,7 +14,7 @@ internal readonly record struct TerminalProgress(TerminalProgressKind Kind, int 
 internal enum PaneActivityBadgeTone { Hidden, Accent, Failed, Succeeded }
 
 /// <summary>袖のバッジへ集約する 1 タブぶんの材料。<see cref="AgentQuestion"/> は待っているのが質問の答え、
-/// <see cref="AsksReply"/> は最後の返事の末尾が質問に見える（§38.12）。</summary>
+/// <see cref="AsksReply"/> は最後の返事が人の答えを待っている（§38.12）。</summary>
 internal readonly record struct TerminalActivitySource(
     bool Running, int? UnseenExitCode, ClaudeCodeStatus? Agent, bool AgentUnseenTurn, bool AgentApproval,
     bool AgentQuestion, bool AsksReply, TerminalProgress Progress, bool UnseenBell);

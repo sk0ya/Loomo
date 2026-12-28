@@ -67,7 +67,7 @@ internal static class RunningEntries
             if (t.Agent is { } agent)
             {
                 var attention = ClaudeAgentTab.IsHumanTurn(agent);
-                // ターンが終わっていれば最後の返事の書き出しを、質問に見えるならその質問を添える：何を聞かれているかが、開かずに分かる。
+                // ターンが終わっていれば最後の返事の書き出しを、答えを待っているならその問いを添える：何を聞かれているかが、開かずに分かる。
                 var reply = agent is ClaudeAgentState.MaybeReply or ClaudeAgentState.TurnEnded or ClaudeAgentState.Waiting ? t.Reply : null;
                 var detail = TerminalTabSummary.Detail(t.Status, DateTime.UtcNow);
                 entries.Add(new RunningEntry(

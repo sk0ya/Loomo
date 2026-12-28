@@ -18,6 +18,8 @@ public sealed class SecretRedactorTests
     [Theory]
     [InlineData("$env:GITHUB_TOKEN = \"" + GitHubToken + "\"")]
     [InlineData("gh auth login --with-token " + GitHubToken)]
+    [InlineData("トークンは" + GitHubToken + "です")]
+    [InlineData("鍵はAKIAABCDEFGHIJKLMNOPを使う")]
     [InlineData("github_pat_11ABCDEFG0123456789_abcdefghijklmnopqrstuvwxyz")]
     [InlineData("curl -H \"Authorization: Bearer abc.def.ghi\" https://api.example.com")]
     [InlineData("export OPENAI_API_KEY=sk-proj-abcdefghijklmnopqrstuvwx")]

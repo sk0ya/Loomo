@@ -283,7 +283,7 @@ internal sealed class PaneActivityTracker
     public Loomo.Services.ClaudeCode.ClaudeReplyPreview? AgentReplyOf(Guid tabId)
         => _agentReplies.TryGetValue(tabId, out var reply) ? reply : null;
 
-    /// <summary>最後の返事の末尾が質問に見えるか。見ても消えず、次の頼みごと（返事を消す）まで残る。</summary>
+    /// <summary>最後の返事が人の答えを待っているか。見ても消えず、次の頼みごと（返事を消す）まで残る。</summary>
     private bool AsksReply(Guid tabId) => AgentReplyOf(tabId)?.Question is not null;
 
     /// <summary>コマンドが進捗を知らせてきた（OSC 9;4・§24.35）。表示が変わるなら true

@@ -72,6 +72,13 @@ public static class GrabbleClaude
             prompt = system + "\n\n" + prompt;
             system = null;
         }
+        return await RunProcessAsync(exe, prompt, ArgumentsFor(tier, system), model, workDir, Timeout, cancel).ConfigureAwait(false);
+    }
+
+    /// <summary>裏で <c>claude</c> を 1 回呼び、答えを読む（返事の判定 <see cref="ClaudeCode.ClaudeReplyJudge"/> も同じ口を使う）。</summary>
+    internal static async Task<GrabbleClaudeResult> RunProcessAsync(
+        string exe, string prompt, IEnumerable<string> arguments, string model, string workDir, TimeSpan timeout, CancellationToken cancel)
+    {
         var info = new ProcessStartInfo(exe)
         {
             WorkingDirectory = workDir,
@@ -84,9 +91,9 @@ public static class GrabbleClaude
             StandardErrorEncoding = Encoding.UTF8,
             StandardInputEncoding = new UTF8Encoding(false),
         };
-        foreach (var arg in ArgumentsFor(tier, system))
+        foreach (var arg in arguments)
             info.ArgumentList.Add(arg);
-        foreach (var name in new[] { "LOOMO_TERMINAL_TAB", "CLAUDE_CODE_SSE_PORT", "ENABLE_IDE_INTEGRATION" })
+        foreach (var name in new[] { "LOOMO_TERMINAL_TAB", "CLAUDE_CODE_SSE_PORT", "ENABLE_IDE_INTEGRATION", "CLAUDECODE" })
             info.Environment.Remove(name);
 
         Process? process;
@@ -111,7 +118,7 @@ public static class GrabbleClaude
                 process.StandardInput.Close();
             }
             catch (IOException) { }
-            using var limit = new CancellationTokenSource(Timeout);
+            using var limit = new CancellationTokenSource(timeout);
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancel, limit.Token);
             try
             {
@@ -120,7 +127,7 @@ public static class GrabbleClaude
             catch (OperationCanceledException)
             {
                 try { process.Kill(entireProcessTree: true); } catch { }
-                return GrabbleClaudeResult.Fail($"{Timeout.TotalMinutes:0} 分待っても claude が答えなかったので打ち切りました");
+                return GrabbleClaudeResult.Fail($"{timeout.TotalSeconds:0} 秒待っても claude が答えなかったので打ち切りました");
             }
             return Parse(await output.ConfigureAwait(false), await error.ConfigureAwait(false), process.ExitCode, model);
         }

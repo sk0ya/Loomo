@@ -9,7 +9,7 @@ using sk0ya.Loomo.Core.Safety;
 namespace sk0ya.Loomo.Services.ClaudeCode;
 
 /// <summary>Claude の最後の返事の書き出し（<see cref="Line"/>：1 行に畳んだもの）と、ツールチップ用の少し長い抜き書き（<see cref="Excerpt"/>）。
-/// <see cref="Question"/> は返事の末尾が質問に見えるときのその行（見えなければ null・<see cref="ClaudeReplyQuestion"/>）。</summary>
+/// <see cref="Question"/> は人が答えないと先へ進まない返事のときの、その問い（要らない・まだ読んでいないなら null・<see cref="ClaudeReplyJudge"/>）。</summary>
 public sealed record ClaudeReplyPreview(string Line, string Excerpt, string? Question = null);
 
 /// <summary>
@@ -28,14 +28,18 @@ public static class ClaudeLastReply
 
     /// <summary>Stop フックの入力に本文が載っていればそれを、無ければ記録の末尾から読む。読めなければ null。</summary>
     public static ClaudeReplyPreview? Read(string? lastAssistantMessage, string? transcriptPath)
+        => FromText(ReadText(lastAssistantMessage, transcriptPath));
+
+    /// <summary>最後の返事の全文（畳む前・秘密もそのまま）。読めなければ null。</summary>
+    public static string? ReadText(string? lastAssistantMessage, string? transcriptPath)
     {
-        if (FromText(lastAssistantMessage) is { } fromHook)
-            return fromHook;
+        if (!string.IsNullOrWhiteSpace(lastAssistantMessage))
+            return lastAssistantMessage;
         if (string.IsNullOrEmpty(transcriptPath) || !File.Exists(transcriptPath))
             return null;
         try
         {
-            return FromTranscript(ReadTailLines(transcriptPath));
+            return TextFromTranscript(ReadTailLines(transcriptPath));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -44,7 +48,9 @@ public static class ClaudeLastReply
     }
 
     /// <summary>記録の行（JSONL）から、最後の assistant の文章を探す。ツール呼び出しだけの assistant の行は飛ばす。</summary>
-    public static ClaudeReplyPreview? FromTranscript(IEnumerable<string> lines)
+    public static ClaudeReplyPreview? FromTranscript(IEnumerable<string> lines) => FromText(TextFromTranscript(lines));
+
+    private static string? TextFromTranscript(IEnumerable<string> lines)
     {
         string? last = null;
         foreach (var line in lines)
@@ -69,7 +75,7 @@ public static class ClaudeLastReply
                 // 書きかけの最後の行・途中から読み始めた最初の行
             }
         }
-        return FromText(last);
+        return last;
     }
 
     /// <summary>文章を 1 行と抜き書きに畳む。空なら null。</summary>
@@ -83,8 +89,7 @@ public static class ClaudeLastReply
             return null;
         var line = Cut(lines[0], LineChars);
         var excerpt = Cut(string.Join("\n", lines), ExcerptChars);
-        var question = ClaudeReplyQuestion.Find(redacted) is { } asked ? Cut(StripMarkdown(asked), LineChars) : null;
-        return new ClaudeReplyPreview(line, excerpt, question);
+        return new ClaudeReplyPreview(line, excerpt);
     }
 
     private static bool IsSidechain(JsonElement root)

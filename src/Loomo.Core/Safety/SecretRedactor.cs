@@ -17,21 +17,22 @@ public static class SecretRedactor
 
     private const RegexOptions Options = RegexOptions.CultureInvariant | RegexOptions.Compiled;
 
-    /// <summary>それ自体が秘密の形（丸ごと伏せる）。</summary>
+    /// <summary>それ自体が秘密の形（丸ごと伏せる）。境目は英数字だけで見る：<c>\b</c> は日本語も単語の文字に数え、
+    /// 「トークンはghp_…」のように続けて書いたものを見落とす。</summary>
     private static readonly Regex[] WholeTokens =
     [
         // PEM の秘密鍵（BEGIN〜END を丸ごと。END が無ければ BEGIN の行から末尾まで）
         new(@"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|\z)", Options),
-        new(@"\bgh[pousr]_[A-Za-z0-9]{30,}", Options),                       // GitHub
-        new(@"\bgithub_pat_[A-Za-z0-9_]{22,}", Options),                     // GitHub（細かい権限）
-        new(@"\bglpat-[A-Za-z0-9_\-]{20,}", Options),                        // GitLab
-        new(@"\bsk-(?:ant-|proj-)?[A-Za-z0-9_\-]{20,}", Options),             // OpenAI / Anthropic
-        new(@"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b", Options),                      // AWS のアクセスキー
-        new(@"\bxox[abprs]-[A-Za-z0-9\-]{10,}", Options),                    // Slack
-        new(@"\bhv[sb]\.[A-Za-z0-9_\-]{20,}", Options),                      // HashiCorp Vault
-        new(@"\bAIza[0-9A-Za-z_\-]{35}", Options),                           // Google API キー
-        new(@"\bnpm_[A-Za-z0-9]{36}\b", Options),                            // npm
-        new(@"\beyJ[A-Za-z0-9_\-]{10,}\.eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}", Options), // JWT
+        new(@"(?<![A-Za-z0-9_])gh[pousr]_[A-Za-z0-9]{30,}", Options),                       // GitHub
+        new(@"(?<![A-Za-z0-9_])github_pat_[A-Za-z0-9_]{22,}", Options),                     // GitHub（細かい権限）
+        new(@"(?<![A-Za-z0-9_])glpat-[A-Za-z0-9_\-]{20,}", Options),                        // GitLab
+        new(@"(?<![A-Za-z0-9_])sk-(?:ant-|proj-)?[A-Za-z0-9_\-]{20,}", Options),             // OpenAI / Anthropic
+        new(@"(?<![A-Za-z0-9_])(?:AKIA|ASIA)[0-9A-Z]{16}(?![A-Za-z0-9_])", Options),                      // AWS のアクセスキー
+        new(@"(?<![A-Za-z0-9_])xox[abprs]-[A-Za-z0-9\-]{10,}", Options),                    // Slack
+        new(@"(?<![A-Za-z0-9_])hv[sb]\.[A-Za-z0-9_\-]{20,}", Options),                      // HashiCorp Vault
+        new(@"(?<![A-Za-z0-9_])AIza[0-9A-Za-z_\-]{35}", Options),                           // Google API キー
+        new(@"(?<![A-Za-z0-9_])npm_[A-Za-z0-9]{36}(?![A-Za-z0-9_])", Options),                            // npm
+        new(@"(?<![A-Za-z0-9_])eyJ[A-Za-z0-9_\-]{10,}\.eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}", Options), // JWT
     ];
 
     /// <summary>名前の後ろの値だけを伏せる形。グループ <c>name</c> は残し、<c>value</c> を伏せる。</summary>

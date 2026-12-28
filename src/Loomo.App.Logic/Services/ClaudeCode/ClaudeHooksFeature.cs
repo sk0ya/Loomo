@@ -41,7 +41,14 @@ internal sealed class ClaudeHooksFeature(
 
     /// <summary>そのタブの Claude の最後の返事の書き出しが変わった（ターンの終わりに読んだ・次の頼みごとで消えた）。
     /// 「返事待ちかも」（§38.12）と動いているもの面（§24.54）を引き直す合図。</summary>
-    public event Action<Guid>? ReplyChanged;
+    public event Action<Guid>? ReplyChanged
+    {
+        add => _replies.Changed += value;
+        remove => _replies.Changed -= value;
+    }
+
+    private readonly ClaudeReplyReader _replies = new(
+        paneActivity, tabId => terminals.AllTabs.Any(tab => tab.Id == tabId), ClaudeReplyJudge.AskAsync);
 
     public void Start()
     {
@@ -58,7 +65,11 @@ internal sealed class ClaudeHooksFeature(
         }
     }
 
-    public void Dispose() => _bridge?.Dispose();
+    public void Dispose()
+    {
+        _replies.Dispose();
+        _bridge?.Dispose();
+    }
 
     /// <summary>フックを 1 件受ける（UI スレッドで）。パイプ（前の版のスクリプト）と MCP の橋（§45.3 P0a）の両方から来る。</summary>
     public void Receive(Guid tabId, JsonObject hookEvent)
@@ -70,16 +81,16 @@ internal sealed class ClaudeHooksFeature(
             case "SessionStart" when (string?)hookEvent["session_id"] is { Length: > 0 } sessionId:
                 paneActivity.TerminalAgentSessionStarted(tabId, sessionId, (string?)hookEvent["transcript_path"]);
                 if ((string?)hookEvent["source"] != "compact")
-                    ForgetReply(tabId);   // /clear・別の会話の再開：前の会話の返事は出さない（compact は同じ会話の続き）
+                    _replies.Forget(tabId);   // /clear・別の会話の再開：前の会話の返事は出さない（compact は同じ会話の続き）
                 RefreshContext();
                 SessionStarted?.Invoke(tabId);
                 break;
             case "UserPromptSubmit":
-                ForgetReply(tabId);   // 前のターンの返事は、新しい頼みごとの間は出さない
+                _replies.Forget(tabId);   // 前のターンの返事は、新しい頼みごとの間は出さない
                 PromptSubmitted?.Invoke(tabId, hookEvent);
                 break;
             case "Stop":
-                ReadReply(tabId, hookEvent);
+                _ = _replies.ReadAsync(tabId, (string?)hookEvent["last_assistant_message"], (string?)hookEvent["transcript_path"]);
                 Stopped?.Invoke(tabId, hookEvent);
                 break;
             case "Notification" when ClaudeHookBridge.IsPermissionRequest(hookEvent):
@@ -92,34 +103,6 @@ internal sealed class ClaudeHooksFeature(
                 break;
         }
     }
-
-    /// <summary>覚えている返事を消す。読みかけの前の返事も捨てる。</summary>
-    private void ForgetReply(Guid tabId)
-    {
-        _replyGeneration[tabId] = _replyGeneration.GetValueOrDefault(tabId) + 1;
-        if (paneActivity.SetAgentReply(tabId, null))
-            ReplyChanged?.Invoke(tabId);
-    }
-
-    /// <summary>ターンの最後の返事の書き出しを裏で読み、覚える（Claude Code 2.1.353 の通知と同じ「返事の書き出し」）。
-    /// Stop の入力に本文（<c>last_assistant_message</c>）が載っていればそれを、無ければ記録の末尾を読む。</summary>
-    private void ReadReply(Guid tabId, JsonObject hookEvent)
-    {
-        var generation = _replyGeneration[tabId] = _replyGeneration.GetValueOrDefault(tabId) + 1;
-        var message = (string?)hookEvent["last_assistant_message"];
-        var transcript = (string?)hookEvent["transcript_path"];
-        _ = Task.Run(() => ClaudeLastReply.Read(message, transcript)).ContinueWith(task =>
-        {
-            if (!task.IsCompletedSuccessfully || terminals.AllTabs.All(tab => tab.Id != tabId)
-                || _replyGeneration.GetValueOrDefault(tabId) != generation)
-                return;
-            if (paneActivity.SetAgentReply(tabId, task.Result))
-                ReplyChanged?.Invoke(tabId);
-        }, TaskScheduler.FromCurrentSynchronizationContext());
-    }
-
-    /// <summary>タブ → 返事の読み取りの世代（読み終わる前に次の頼みごと・次のターンが来たら、古い読みを捨てる）。</summary>
-    private readonly Dictionary<Guid, int> _replyGeneration = new();
 
     // ── ターミナル見出しのコンテキスト量（statusline 相当） ───────────────
 

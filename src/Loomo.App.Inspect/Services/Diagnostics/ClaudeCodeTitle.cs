@@ -9,7 +9,7 @@ internal enum ClaudeAgentState
     NeedsApproval,
     /// <summary>選択肢で質問して、答えを待って止まっている（本人の申告）。</summary>
     Asking,
-    /// <summary>ターンは終わったが、最後の返事の末尾が質問に見える（文面からの推測）。</summary>
+    /// <summary>ターンは終わったが、最後の返事が人の答えを待っている（返事を小さいモデルに読ませた判定）。</summary>
     MaybeReply,
     /// <summary>ターンが終わり、まだ見ていない。</summary>
     TurnEnded,
