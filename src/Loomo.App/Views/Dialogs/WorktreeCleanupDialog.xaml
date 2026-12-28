@@ -18,7 +18,7 @@
         <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{DynamicResource FgDim}" Margin="0,0,0,10"
                    Text="既定ブランチへ取り込み済み・14日以上触っていない・フォルダーが消えたものを候補に出します。消すとフォルダーとそのワークツリーの部屋が片付きます（ブランチは残ります）。" />
         <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False">
-            <CheckBox DockPanel.Dock="Left" Content="未コミットの変更があるものも消す（復元できません）"
+            <CheckBox DockPanel.Dock="Left" Content="未コミットの変更があるものも消す（30 日は戻せます）"
                       IsChecked="{Binding DiscardChanges}" Foreground="{DynamicResource Fg}" VerticalAlignment="Center" />
             <Button DockPanel.Dock="Right" Content="閉じる" IsCancel="True" MinWidth="80" Margin="8,0,0,0"
                     Style="{StaticResource SecondaryButton}" Padding="12,5" />

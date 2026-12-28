@@ -18,6 +18,8 @@ public enum GitBranchCleanupReason
     /// <summary>このブランチの PR が GitHub でマージ済み（スカッシュ・リベースマージは <c>--merged</c> に載らず、
     /// リモートのブランチを消さない運用だと上流も消えない——これでしか拾えない。GitLens 19.8 と同じ判断）。</summary>
     PullRequestMerged = 8,
+    /// <summary>コミットは違うが、変更の中身が既定ブランチに入っている（スカッシュマージ・§24.136）。</summary>
+    ContentMerged = 16,
 }
 
 /// <summary>
@@ -41,13 +43,16 @@ public static class GitBranchCleanup
             : worktreeBranches.Contains(branch.Name) ? "ワークツリーで使用中"
             : null;
 
-    public static GitBranchCleanupReason Reasons(GitBranchInfo branch, bool isMerged, DateTime nowUtc, bool pullRequestMerged = false)
+    public static GitBranchCleanupReason Reasons(GitBranchInfo branch, bool isMerged, DateTime nowUtc, bool pullRequestMerged = false,
+        bool contentMerged = false)
     {
         var reasons = GitBranchCleanupReason.None;
         if (isMerged)
             reasons |= GitBranchCleanupReason.Merged;
         if (pullRequestMerged)
             reasons |= GitBranchCleanupReason.PullRequestMerged;
+        if (contentMerged)
+            reasons |= GitBranchCleanupReason.ContentMerged;
         if (branch.UpstreamGone)
             reasons |= GitBranchCleanupReason.UpstreamGone;
         if (branch.LastCommit is { } last && nowUtc - last.UtcDateTime > StaleAfter)
@@ -62,6 +67,8 @@ public static class GitBranchCleanup
         var parts = new List<string>(4);
         if (reasons.HasFlag(GitBranchCleanupReason.Merged))
             parts.Add(mergedInto is { Length: > 0 } into ? $"{into} に取り込み済み" : "取り込み済み");
+        if (reasons.HasFlag(GitBranchCleanupReason.ContentMerged))
+            parts.Add($"同じ変更が {mergedInto} にある");
         if (reasons.HasFlag(GitBranchCleanupReason.PullRequestMerged) && pullRequest is { } pr)
             parts.Add(pr.Landed ? $"PR #{pr.Number} はマージ済み" : $"PR #{pr.Number} はマージ済み（その後にコミットあり）");
         if (reasons.HasFlag(GitBranchCleanupReason.UpstreamGone))
@@ -78,6 +85,8 @@ public static class GitBranchCleanup
         var lines = new List<string>();
         if (reasons.HasFlag(GitBranchCleanupReason.Merged))
             lines.Add($"取り込み済み: git branch --merged {mergedInto} に載り、reflog に作業の跡がある（作っただけのブランチは数えない）");
+        if (reasons.HasFlag(GitBranchCleanupReason.ContentMerged))
+            lines.Add($"同じ変更がある: このブランチの変更を 1 つにまとめたものと同じ変更のコミットが {mergedInto} にある（スカッシュマージ。git cherry で比べた）");
         if (reasons.HasFlag(GitBranchCleanupReason.PullRequestMerged) && pullRequest is { } pr)
             lines.Add(pr.Landed
                 ? $"PR がマージ済み: GitHub で PR #{pr.Number}（→ {pr.BaseRef}）がマージされ、このブランチの先頭はその PR の最後のコミットと同じ（スカッシュ・リベースマージでも作業は取り込まれている）"

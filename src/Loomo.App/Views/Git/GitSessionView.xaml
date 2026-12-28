@@ -563,6 +563,7 @@
                                         <!-- 終わったブランチ／ワークツリーを理由・大きさつきで並べて、選んで消す（§24.69／§24.55）。 -->
                                         <MenuItem Header="ブランチの片付け…" Click="OnBranchesCleanup" />
                                         <MenuItem Header="ワークツリーの片付け…" Click="OnWorktreesCleanup" />
+                                        <MenuItem Header="消したワークツリーを戻す…" Click="OnWorktreesRestore" />
                                         <MenuItem Header="フォルダーが消えたワークツリーを一覧から外す（掃除）" Click="OnWorktreesPrune" />
                                         <Separator />
                                         <MenuItem Header="すべてのタグをプッシュ" Click="OnTagsPushAll" />

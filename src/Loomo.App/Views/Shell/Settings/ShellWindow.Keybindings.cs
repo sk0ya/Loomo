@@ -31,6 +31,8 @@ public partial class ShellWindow {
             ["terminal.quickSelect"] = EnterTerminalQuickSelect,
             ["git.toggleCaretLineBlame"] = ToggleCaretLineBlame,
             ["git.findDeletedFiles"] = DeletedFiles.Open,
+            ["git.restoreWorktree"] = RemovedWorktrees.Open,
+            ["workspace.restoreRemoved"] = RemovedWorkspaces.Open,
             ["terminal.compareOutput"] = TerminalOutputs.OpenComparisons,
             ["terminal.openOutput"] = TerminalOutputs.OpenOutputs,
             ["terminal.openArchive"] = TerminalArchiveView.Open,

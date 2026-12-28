@@ -103,11 +103,97 @@ public sealed class GitWorktreeService
 
     public async Task<GitCommandResult> RemoveAsync(string path, bool force)
     {
+        var worktrees = await ListAsync(includeChangeCounts: false).ConfigureAwait(false);
+        if (GitWorktreeArgs.NestedProblem(GitWorktreeArgs.NestedIn(worktrees, path)) is { } nested)
+            return new GitCommandResult(-1, "", nested);
         // 引き継いだジャンクション（§24.48）は先に外す——残したまま消すと、リンクの先（元のワークツリーの
         // node_modules など）の中身まで消しかねない。外せなくても git の判断はそのまま仰ぐ。
         if (Directory.Exists(path))
             GitWorktreeCarryOver.Unlink(path, await CarryRecordFileAsync(path).ConfigureAwait(false));
-        return await _mutations.ExecuteAsync(GitWorktreeArgs.RemoveArgs(path, force)).ConfigureAwait(false);
+
+        // 戻せるように退避してから消す（§24.134）。退避できなければ消さない。変更が無く枝もあるものは、枝が残るので要らない。
+        string? backup = null;
+        var target = worktrees.FirstOrDefault(w => w.IsSamePath(path));
+        if (Directory.Exists(path) && (force || target is { Branch: null }))
+        {
+            var (name, error) = await BackupAsync(path, target?.Branch).ConfigureAwait(false);
+            if (name is null)
+                return new GitCommandResult(-1, "", $"未コミットの変更を退避できなかったので、削除しませんでした: {error}");
+            backup = name;
+        }
+        var result = await _mutations.ExecuteAsync(GitWorktreeArgs.RemoveArgs(path, force)).ConfigureAwait(false);
+        // 途中まで消えて失敗することがある（使用中のファイル）ので、フォルダーが無傷と言えない強制削除の退避は残す。
+        if (!result.Success && !force && backup is not null)
+            await _runner.RunAsync("update-ref", "-d", backup).ConfigureAwait(false);
+        return result;
+    }
+
+    /// <summary><paramref name="path"/> の中に置かれた別のワークツリー（§24.134）。</summary>
+    public async Task<IReadOnlyList<GitWorktreeInfo>> FindNestedAsync(string path)
+        => GitWorktreeArgs.NestedIn(await ListAsync(includeChangeCounts: false).ConfigureAwait(false), path);
+
+    /// <summary>いまの状態（未追跡を含み、無視されたものは除く）を退避の参照に留める。期限の切れた退避はここで捨てる。</summary>
+    private async Task<(string? RefName, string? Error)> BackupAsync(string path, string? branch)
+    {
+        var snapshot = await SnapshotAsync(path).ConfigureAwait(false);
+        if (snapshot.Tree is not { } tree)
+            return (null, snapshot.Error);
+        if (await ResolveCommitAsync("HEAD", path).ConfigureAwait(false) is not { } head)
+            return (null, "コミットがまだありません。");
+        var commit = await _runner.RunInAsync(path, GitWorktreeBackups.Identity, null, CancellationToken.None,
+            "commit-tree", tree, "-p", head, "-m", GitWorktreeBackups.Subject(Path.GetFullPath(path), branch)).ConfigureAwait(false);
+        if (!commit.Success)
+            return (null, commit.Message);
+        var now = DateTimeOffset.UtcNow;
+        foreach (var old in await ListBackupsAsync().ConfigureAwait(false))
+            if (now - old.RemovedAt > GitWorktreeBackups.KeepFor)
+                await _runner.RunAsync("update-ref", "-d", old.RefName).ConfigureAwait(false);
+        var name = GitWorktreeBackups.NewRefName(now);
+        var update = await _runner.RunAsync("update-ref", name, commit.Output.Trim()).ConfigureAwait(false);
+        return update.Success ? (name, null) : (null, update.Message);
+    }
+
+    /// <summary>退避してあるワークツリー。新しい順。</summary>
+    public async Task<IReadOnlyList<GitWorktreeBackup>> ListBackupsAsync()
+    {
+        var result = await _runner.RunAsync(GitWorktreeBackups.ListArgs()).ConfigureAwait(false);
+        return result.Success ? GitWorktreeBackups.Parse(result.Output) : [];
+    }
+
+    /// <summary>
+    /// 消したワークツリーを元の場所に作り直し、退避した状態を未コミットの変更として戻す（§24.134）。
+    /// ブランチが無くなった・先へ進んだ・ほかで使われているときは、消したときのコミットへデタッチで作る
+    /// ——進んだブランチの上に古い中身を置くと、進んだ分を取り消す変更に見えるため。戻せたら退避を捨てる。
+    /// </summary>
+    public async Task<GitCommandResult> RestoreBackupAsync(GitWorktreeBackup backup)
+    {
+        if (Directory.Exists(backup.Path) && Directory.EnumerateFileSystemEntries(backup.Path).Any())
+            return new GitCommandResult(-1, "", $"同じ場所にフォルダーがあります: {backup.Path}");
+        if (await ResolveCommitAsync(backup.RefName + "^").ConfigureAwait(false) is not { } head)
+            return new GitCommandResult(-1, "", "退避したときのコミットが見つかりません。");
+
+        await _runner.RunAsync(GitWorktreeArgs.PruneArgs()).ConfigureAwait(false);
+        var inUse = (await ListAsync(includeChangeCounts: false).ConfigureAwait(false)).Any(w => w.Branch == backup.Branch);
+        var onBranch = backup.Branch is { } branch && !inUse
+            && await ResolveCommitAsync("refs/heads/" + branch).ConfigureAwait(false) == head;
+        var add = await _mutations.ExecuteAsync(onBranch
+            ? ["worktree", "add", backup.Path, backup.Branch!]
+            : ["worktree", "add", "--detach", backup.Path, head]).ConfigureAwait(false);
+        if (!add.Success)
+            return add;
+
+        var read = await _runner.RunInAsync(backup.Path, null, null, CancellationToken.None,
+            "read-tree", "-m", "-u", "HEAD", backup.RefName).ConfigureAwait(false);
+        if (!read.Success)
+            return read;
+        // 中身は作業ツリーに置いたまま、ステージだけ HEAD へ戻す（ステージの別までは退避していない）。
+        var reset = await _runner.RunInAsync(backup.Path, null, null, CancellationToken.None,
+            "reset", "--quiet").ConfigureAwait(false);
+        if (!reset.Success)
+            return reset;
+        await _runner.RunAsync("update-ref", "-d", backup.RefName).ConfigureAwait(false);
+        _mutations.NotifyRepositoryChanged();
+        return add;
     }
 
     /// <summary>ワークツリーへ引き継ぐもの（§24.48）。リポジトリ共通の設定に覚えたもの。</summary>
@@ -261,7 +347,9 @@ public sealed class GitWorktreeService
             bool? isMerged = worktree.Branch is not { } branch || defaultBranch is null
                     || string.Equals(branch, defaultLocal, StringComparison.Ordinal)
                 ? null
-                : merged.Contains(branch) && await HasOwnWorkAsync(branch, defaultBranch, cancellationToken).ConfigureAwait(false);
+                : merged.Contains(branch)
+                    ? await HasOwnWorkAsync(branch, defaultBranch, cancellationToken).ConfigureAwait(false)
+                    : await IsContentMergedAsync(branch, defaultBranch, cancellationToken).ConfigureAwait(false);
             var usage = new GitWorktreeUsage(worktree.Path, size, lastCommit, isMerged, defaultBranch);
             usages.Add(usage);
             progress?.Report(usage);
@@ -291,6 +379,47 @@ public sealed class GitWorktreeService
                 merged.Add(branch);
         }
         return merged;
+    }
+
+    /// <summary>
+    /// <c>--merged</c> に載らないブランチのうち、変更の中身が既定ブランチに入っているもの（スカッシュマージ・§24.136）。
+    /// ホスティングには聞かないので、Azure DevOps や gh の無い環境でも効く。
+    /// </summary>
+    public async Task<IReadOnlySet<string>> GetContentMergedBranchesAsync(
+        IEnumerable<string> branches, string defaultBranch, CancellationToken cancellationToken)
+    {
+        var merged = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var branch in branches)
+            if (!string.Equals(branch, GitBranchCleanup.LocalName(defaultBranch), StringComparison.Ordinal)
+                && await IsContentMergedAsync(branch, defaultBranch, cancellationToken).ConfigureAwait(false))
+                merged.Add(branch);
+        return merged;
+    }
+
+    /// <summary>ブランチの変更全体を分岐点からの 1 コミットに畳み、同じ変更が既定ブランチにあるかを <c>git cherry</c> で見る。
+    /// 取り込むときに中身を直していると当たらない（そのときは取り込み済みと言わない）。</summary>
+    private async Task<bool> IsContentMergedAsync(string branch, string defaultBranch, CancellationToken cancellationToken)
+    {
+        var reference = "refs/heads/" + branch;
+        var fork = await _runner.RunAsync(cancellationToken, "merge-base", defaultBranch, reference).ConfigureAwait(false);
+        if (!fork.Success || fork.Output.Trim() is not { Length: > 0 } forkHash) return false;
+        var trees = await _runner.RunAsync(cancellationToken,
+            "rev-parse", forkHash + "^{tree}", reference + "^{tree}").ConfigureAwait(false);
+        var hashes = trees.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        // 差し引きの変更が無いブランチは比べるものが無い。
+        if (!trees.Success || hashes.Length != 2 || hashes[0] == hashes[1]) return false;
+        // 日時を固定する——調べるたびに別のオブジェクトを増やさない。
+        var environment = new Dictionary<string, string>(GitWorktreeBackups.Identity)
+        {
+            ["GIT_AUTHOR_DATE"] = "2000-01-01T00:00:00Z", ["GIT_COMMITTER_DATE"] = "2000-01-01T00:00:00Z",
+        };
+        var root = _rootState.CurrentRoot;
+        if (string.IsNullOrEmpty(root)) return false;
+        var squashed = await _runner.RunInAsync(root, environment, null, cancellationToken,
+            "commit-tree", hashes[1], "-p", forkHash, "-m", "squash").ConfigureAwait(false);
+        if (!squashed.Success) return false;
+        var cherry = await _runner.RunAsync(cancellationToken, "cherry", defaultBranch, squashed.Output.Trim()).ConfigureAwait(false);
+        return cherry.Success && cherry.Output.TrimStart().StartsWith('-');
     }
 
     /// <summary>

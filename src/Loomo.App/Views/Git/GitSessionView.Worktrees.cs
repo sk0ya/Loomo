@@ -141,7 +141,8 @@ public partial class GitSessionView
         var removed = 0;
         var failed = new List<string>();
         var vanished = false;
-        foreach (var worktree in result.Worktrees)
+        // 入れ子は内側から消す（中に残っていると外側を消さない）。
+        foreach (var worktree in result.Worktrees.OrderByDescending(w => w.Path.Length))
         {
             if (worktree.IsPrunable)
             {
@@ -161,6 +162,8 @@ public partial class GitSessionView
                 "ワークツリーの片付け", MessageBoxButton.OK, MessageBoxImage.Warning);
         await vm.RefreshWorktreesAsync();
     }
+
+    private void OnWorktreesRestore(object sender, RoutedEventArgs e) => Vm?.RequestWorktreeRestore();
 
     private async void OnWorktreesPrune(object sender, RoutedEventArgs e)
     {
@@ -220,11 +223,17 @@ public partial class GitSessionView
             return;
         }
 
+        if (await vm.NestedWorktreeProblemAsync(worktree) is { } nested)
+        {
+            LoomoMessageBox.Show(Window.GetWindow(this), nested, "ワークツリーの削除", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
         var branchNote = worktree.Branch is { } branch ? $"\nブランチ「{branch}」は残ります。" : "";
         var dirty = worktree.IsDirty;
         var message = dirty
             ? $"{worktree.DisplayName} には未コミットの変更が {worktree.ChangeCount} 件あります。\n" +
-              $"削除するとそれらは失われます（復元できません）。\n\n{worktree.Path}{branchNote}\n\n削除しますか？"
+              $"30 日のあいだは「消したワークツリーを戻す…」で変更ごと戻せます（無視されたファイルは戻りません）。\n\n{worktree.Path}{branchNote}\n\n削除しますか？"
             : $"{worktree.DisplayName} を削除しますか？\nフォルダーごと消えます。\n\n{worktree.Path}{branchNote}";
         if (!ConfirmGitOperation(new GitOperationConfirmation("ワークツリーの削除", message,
                 dirty ? GitConfirmationSeverity.Warning : GitConfirmationSeverity.Question)))
@@ -235,7 +244,7 @@ public partial class GitSessionView
         if (result is { Success: false } && !dirty && GitWorktreeArgs.RemoveNeedsForce(result.Message)
             && ConfirmGitOperation(new GitOperationConfirmation("ワークツリーの削除",
                 $"{worktree.DisplayName} に未コミットの変更か未追跡のファイルがあります。\n" +
-                "それらごと削除しますか？（復元できません）", GitConfirmationSeverity.Warning)))
+                "それらごと削除しますか？（30 日のあいだは「消したワークツリーを戻す…」で戻せます）", GitConfirmationSeverity.Warning)))
             await vm.RemoveWorktreeAsync(worktree, force: true);
     }
 

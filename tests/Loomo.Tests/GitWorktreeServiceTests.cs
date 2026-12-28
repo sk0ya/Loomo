@@ -316,6 +316,85 @@ public sealed class GitWorktreeServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task 中に別のワークツリーがあると消さない()
+    {
+        await CommitAsync(".gitignore", "nested/\n", "ignore");
+        var outer = await AddFeatureWorktreeAsync("outer");
+        var inner = Path.Combine(outer, "nested", "inner");
+        await MustRunAsync("worktree", "add", "-b", "inner", inner, "main");
+        await File.WriteAllTextAsync(Path.Combine(inner, "wip.txt"), "wip\n");
+
+        var refused = await _git.RemoveWorktreeAsync(outer, force: false);
+        Assert.False(refused.Success);
+        Assert.Contains("inner", refused.Message);
+        Assert.False((await _git.RemoveWorktreeAsync(outer, force: true)).Success);
+        Assert.True(File.Exists(Path.Combine(inner, "wip.txt")));
+
+        Assert.True((await _git.RemoveWorktreeAsync(inner, force: true)).Success);
+        var removed = await _git.RemoveWorktreeAsync(outer, force: false);
+        Assert.True(removed.Success, removed.Message);
+    }
+
+    [Fact]
+    public async Task 変更ごと消したワークツリーを戻せる()
+    {
+        var path = await AddFeatureWorktreeAsync();
+        await File.WriteAllTextAsync(Path.Combine(path, "a.txt"), "直した\n");
+        await File.WriteAllTextAsync(Path.Combine(path, "新しい.txt"), "未追跡\n");
+        Assert.True((await _git.RemoveWorktreeAsync(path, force: true)).Success);
+
+        var backup = Assert.Single(await _git.GetWorktreeBackupsAsync());
+        Assert.Equal("feature", backup.Branch);
+        Assert.Equal(Path.GetFullPath(path), backup.Path);
+        // 退避のコミットは、コミット一覧に出さない。
+        Assert.DoesNotContain(await _git.GetLogAsync(new GitLogQuery { Limit = 50 }), r => r.Subject.Contains("feature "));
+
+        var restored = await _git.RestoreWorktreeAsync(backup);
+        Assert.True(restored.Success, restored.Message);
+        Assert.Equal("直した\n", await File.ReadAllTextAsync(Path.Combine(path, "a.txt")));
+        Assert.Equal("未追跡\n", await File.ReadAllTextAsync(Path.Combine(path, "新しい.txt")));
+        var worktree = Assert.Single(await _git.GetWorktreesAsync(includeChangeCounts: true), w => w.Branch == "feature");
+        Assert.Equal(2, worktree.ChangeCount);
+        Assert.Empty(await _git.GetWorktreeBackupsAsync());
+    }
+
+    [Fact]
+    public async Task ブランチが先へ進んでいたら消したときのコミットへ戻す()
+    {
+        var path = await AddFeatureWorktreeAsync();
+        await File.WriteAllTextAsync(Path.Combine(path, "a.txt"), "直した\n");
+        Assert.True((await _git.RemoveWorktreeAsync(path, force: true)).Success);
+        await CommitAsync("b.txt", "b\n", "second");
+        await MustRunAsync("branch", "-f", "feature", "main");
+
+        var restored = await _git.RestoreWorktreeAsync(Assert.Single(await _git.GetWorktreeBackupsAsync()));
+        Assert.True(restored.Success, restored.Message);
+        var worktree = Assert.Single(await _git.GetWorktreesAsync(includeChangeCounts: true), w => w.IsSamePath(path));
+        Assert.Null(worktree.Branch);
+        Assert.Equal(1, worktree.ChangeCount);
+    }
+
+    [Fact]
+    public async Task スカッシュで取り込んだブランチを中身で見分ける()
+    {
+        foreach (var name in new[] { "squashed", "open" })
+        {
+            await MustRunAsync("checkout", "-b", name, "main");
+            await CommitAsync(name + ".txt", "1\n", name + " 1");
+            await CommitAsync(name + ".txt", "1\n2\n", name + " 2");
+        }
+        await MustRunAsync("branch", "same", "main");
+        await MustRunAsync("checkout", "main");
+        await CommitAsync("other.txt", "x\n", "other");
+        await MustRunAsync("merge", "--squash", "squashed");
+        await MustRunAsync("commit", "-m", "squashed (#1)");
+
+        var merged = await _git.InspectContentMergesAsync(["squashed", "open", "same", "main"], "main", default);
+
+        Assert.Equal(["squashed"], merged);
+    }
+
+    [Fact]
     public async Task フォルダーを消されたワークツリーは掃除で一覧から外れる()
     {
         var path = await AddFeatureWorktreeAsync();

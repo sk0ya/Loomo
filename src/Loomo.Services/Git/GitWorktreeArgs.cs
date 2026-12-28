@@ -53,6 +53,18 @@ public static class GitWorktreeArgs
             ? new[] { "worktree", "remove", "--force", path }
             : new[] { "worktree", "remove", path };
 
+    /// <summary><paramref name="path"/> の中に置かれた別のワークツリー（§24.134）。git は、中のワークツリーが無視されたフォルダーに
+    /// あると変更なしと見なし、<c>--force</c> なしでも未コミットのファイルごと消す。</summary>
+    public static IReadOnlyList<GitWorktreeInfo> NestedIn(IEnumerable<GitWorktreeInfo> worktrees, string path)
+        => worktrees.Where(w => !w.IsBare && !w.IsSamePath(path) && w.Exists
+            && Core.Files.WorkspacePaths.IsWithin(path, w.Path)).ToList();
+
+    /// <summary>中に別のワークツリーがあるので消さない、という説明。無ければ null。</summary>
+    public static string? NestedProblem(IReadOnlyList<GitWorktreeInfo> nested)
+        => nested.Count == 0 ? null
+            : "この中に別のワークツリーがあるので削除しません。先にそちらを片付けてください：\n"
+              + string.Join("\n", nested.Select(w => $"{w.DisplayName}（{w.Path}）"));
+
     /// <summary>削除の失敗が「変更・未追跡があるので <c>--force</c> が要る」によるものか
     /// （<c>fatal: '…' contains modified or untracked files, use --force to delete it</c>）。</summary>
     public static bool RemoveNeedsForce(string? message)

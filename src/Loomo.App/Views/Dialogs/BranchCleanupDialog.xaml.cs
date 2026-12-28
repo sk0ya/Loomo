@@ -47,6 +47,13 @@ public partial class BranchCleanupDialog : Window
             var (defaultBranch, merged) = await git.InspectBranchMergesAsync(names, _cts.Token);
             foreach (var row in _model.Rows)
                 row.ApplyMerged(merged.Contains(row.Name), defaultBranch);
+            if (defaultBranch is not null)
+            {
+                var contentMerged = await git.InspectContentMergesAsync(
+                    names.Where(name => !merged.Contains(name)).ToList(), defaultBranch, _cts.Token);
+                foreach (var row in _model.Rows)
+                    row.ApplyContentMerged(contentMerged.Contains(row.Name));
+            }
             var mergedPullRequests = await pullRequests;
             if (mergedPullRequests.Count > 0 && !_cts.IsCancellationRequested)
             {

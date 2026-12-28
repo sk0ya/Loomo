@@ -35,9 +35,12 @@ public sealed partial class BranchCleanupRowViewModel : ObservableObject
     /// <summary>マージ済みの PR が当たったか（GitHub のリポジトリで、調べ終わってから）。</summary>
     public MergedPullRequestMatch? MergedPullRequest { get; private set; }
 
-    /// <summary>PR で作業が全部取り込まれている（ブランチの先頭が PR の最後のコミット）。git の <c>--merged</c> に載らなくても
+    /// <summary>変更の中身が既定ブランチに入っているか（スカッシュマージ・調べ終わるまで false）。</summary>
+    public bool IsContentMerged { get; private set; }
+
+    /// <summary>PR か中身の比較で、作業が全部取り込まれている（ブランチの先頭が PR の最後のコミット）。git の <c>--merged</c> に載らなくても
     /// 消してよいが、git は <c>-d</c> を断るので <c>-D</c> で消す。</summary>
-    public bool IsLanded => !IsMerged && MergedPullRequest is { Landed: true };
+    public bool IsLanded => !IsMerged && (IsContentMerged || MergedPullRequest is { Landed: true });
 
     /// <summary>消すのに <c>-D</c> が要るか（取り込み済みでない）。</summary>
     public bool NeedsForce => !IsMerged;
@@ -58,6 +61,12 @@ public sealed partial class BranchCleanupRowViewModel : ObservableObject
         Recompute();
     }
 
+    internal void ApplyContentMerged(bool merged)
+    {
+        IsContentMerged = merged;
+        Recompute();
+    }
+
     internal void ApplyMergedPullRequest(MergedPullRequestMatch? match)
     {
         MergedPullRequest = match;
@@ -66,7 +75,7 @@ public sealed partial class BranchCleanupRowViewModel : ObservableObject
 
     private void Recompute()
     {
-        Reasons = CanClean ? GitBranchCleanup.Reasons(Branch, IsMerged, _nowUtc, MergedPullRequest is not null) : GitBranchCleanupReason.None;
+        Reasons = CanClean ? GitBranchCleanup.Reasons(Branch, IsMerged, _nowUtc, MergedPullRequest is not null, IsContentMerged) : GitBranchCleanupReason.None;
         IsCandidate = Reasons != GitBranchCleanupReason.None;
         ReasonText = BlockedReason ?? GitBranchCleanup.ReasonText(Reasons, _mergedInto, Branch.Upstream, MergedPullRequest);
         ReasonDetail = BlockedReason ?? GitBranchCleanup.ReasonDetail(Reasons, _mergedInto, Branch.Upstream, MergedPullRequest);

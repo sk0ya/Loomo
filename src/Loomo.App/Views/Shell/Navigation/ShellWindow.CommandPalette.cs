@@ -116,6 +116,9 @@ public partial class ShellWindow {
                 ? "カーソル行の最終更新（blame）を隠す" : "カーソル行の最終更新（blame）を行末に表示する",
             ToggleCaretLineBlame, Sc("git.toggleCaretLineBlame"), "git.toggleCaretLineBlame"));
         list.Add(new("Git", "消えたファイルを探す…", DeletedFiles.Open, Sc("git.findDeletedFiles"), "git.findDeletedFiles"));
+        list.Add(new("Git", "消したワークツリーを戻す…", RemovedWorktrees.Open, Sc("git.restoreWorktree"), "git.restoreWorktree"));
+        list.Add(new("ワークスペース", "削除したワークスペースを戻す…", RemovedWorkspaces.Open,
+            Sc("workspace.restoreRemoved"), "workspace.restoreRemoved"));
         list.Add(new("Git", "クリップボードのパッチを当てる", () => _ = _vm.GitPanel.ApplyPatchFromClipboardCommand.ExecuteAsync(null),
             Id: "git.applyPatchFromClipboard"));
         list.Add(new("Git", "ファイルのパッチを当てる…", () => _ = _vm.GitPanel.ApplyPatchFromFileCommand.ExecuteAsync(null),

@@ -487,6 +487,7 @@ public partial class ShellWindow : Window {
             FocusPane(PaneKind.Git);
         };
         vm.GitPanel.DiffOpenRequested += (_, target) => ShowDiff(target);
+        vm.GitSession.WorktreeRestoreRequested += (_, _) => RemovedWorktrees.Open();
         vm.GitSession.OpenHostingUrlRequested += (_, url) => _ = OpenUrlInBrowserAsync(url, null);
         vm.GitSession.RepositoryChanged += (_, _) =>
             Dispatcher.BeginInvoke(new Action(() => _ = RefreshOpenEditorTabsFromDiskAsync()));

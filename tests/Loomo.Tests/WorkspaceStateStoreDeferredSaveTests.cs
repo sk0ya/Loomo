@@ -161,4 +161,30 @@ public sealed class WorkspaceStateStoreDeferredSaveTests : IDisposable
 
         Assert.False(Directory.Exists(Path.Combine(_dir, "workspaces", id.ToString("N"))));
     }
+
+    [Fact]
+    public void A_removed_workspace_comes_back_with_its_unsaved_text()
+    {
+        using var store = new WorkspaceStateStore(StatePath);
+        var state = StateWith(new EditorTabSnapshot
+        {
+            FilePath = @"C:\work\dirty.cs", Text = "本文", IsModified = true
+        });
+        var workspace = state.Workspaces[0];
+        workspace.CustomName = "名前";
+        store.Save(state);
+
+        store.DeleteWorkspace(workspace.Id, WorkspaceSummary.From(workspace));
+        Assert.Null(store.LoadWorkspace(workspace.Id));
+        var removed = Assert.Single(store.ListRemoved());
+        Assert.Equal("名前", removed.Label);
+
+        Assert.True(store.RestoreRemoved(workspace.Id));
+        Assert.Empty(store.ListRemoved());
+        Assert.Equal("本文", store.LoadWorkspace(workspace.Id)!.EditorTabs[0].LoadText());
+
+        store.DeleteWorkspace(workspace.Id, WorkspaceSummary.From(workspace));
+        store.PurgeRemoved(DateTime.UtcNow + WorkspaceStateStore.KeepRemovedFor + TimeSpan.FromDays(1));
+        Assert.Empty(store.ListRemoved());
+    }
 }

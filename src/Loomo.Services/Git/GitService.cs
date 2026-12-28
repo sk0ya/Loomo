@@ -533,6 +533,14 @@ public sealed class GitService
 
     public Task<GitCommandResult> RemoveWorktreeAsync(string path, bool force) => _worktrees.RemoveAsync(path, force);
 
+    /// <summary>そのフォルダーの中に置かれた別のワークツリー（§24.134）。消す直前の確認なので控えは使わない。</summary>
+    public Task<IReadOnlyList<GitWorktreeInfo>> FindNestedWorktreesAsync(string path) => _worktrees.FindNestedAsync(path);
+
+    /// <summary>消す前に退避したワークツリー。新しい順（§24.134）。</summary>
+    public Task<IReadOnlyList<GitWorktreeBackup>> GetWorktreeBackupsAsync() => _worktrees.ListBackupsAsync();
+
+    public Task<GitCommandResult> RestoreWorktreeAsync(GitWorktreeBackup backup) => _worktrees.RestoreBackupAsync(backup);
+
     public Task<IReadOnlyList<string>> GetWorktreeCarryEntriesAsync() => _worktrees.GetCarryEntriesAsync();
 
     public Task<GitWorktreeCarryResult> CarryOverToWorktreeAsync(string path, IReadOnlyList<string> entries)
@@ -558,6 +566,14 @@ public sealed class GitService
             return (null, new HashSet<string>(StringComparer.Ordinal));
         return (defaultBranch, await _worktrees.GetMergedBranchesAsync(branches, defaultBranch, cancellationToken).ConfigureAwait(false));
     }
+
+    /// <summary>
+    /// 変更の中身が既定ブランチに入っているローカルブランチ（スカッシュマージ・§24.136）。1 本ずつ比べるので、
+    /// <see cref="InspectBranchMergesAsync"/> で取り込み済みと分かったものは渡さない。
+    /// </summary>
+    public Task<IReadOnlySet<string>> InspectContentMergesAsync(
+        IEnumerable<string> branches, string defaultBranch, System.Threading.CancellationToken cancellationToken)
+        => _worktrees.GetContentMergedBranchesAsync(branches, defaultBranch, cancellationToken);
 
     /// <summary>
     /// 未コミットの変更（<paramref name="paths"/>。ステージ済みも作業ツリーも）が直している HEAD の行を、どのコミットが書いたか（§24.123）。

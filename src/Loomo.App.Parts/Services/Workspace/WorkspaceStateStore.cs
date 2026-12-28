@@ -19,12 +19,14 @@ namespace sk0ya.Loomo.App.Services;
 [JsonSourceGenerationOptions(WriteIndented = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(WorkspaceState))]
 [JsonSerializable(typeof(WorkspaceIndex))]
+[JsonSerializable(typeof(WorkspaceSummary))]
 internal partial class WorkspaceStateJsonContext : JsonSerializerContext;
 
 public sealed class WorkspaceStateStore : IDisposable
 {
     private readonly string _filePath;
     private readonly string _workspaceDirectory;
+    private readonly string _removedDirectory;
     private readonly DeferredWriteQueue _writes = new("LoomoWorkspaceSave");
 
     public WorkspaceStateStore() : this(DefaultPath()) { }
@@ -33,6 +35,7 @@ public sealed class WorkspaceStateStore : IDisposable
     {
         _filePath = filePath;
         _workspaceDirectory = Path.Combine(Path.GetDirectoryName(filePath)!, "workspaces");
+        _removedDirectory = Path.Combine(Path.GetDirectoryName(filePath)!, "workspaces-removed");
     }
 
     /// <summary>積んである書き出しを待ってから終わる（終了時に下書きを落とさない）。</summary>
@@ -209,12 +212,83 @@ public sealed class WorkspaceStateStore : IDisposable
             JsonSerializer.Serialize(index, WorkspaceStateJsonContext.Default.WorkspaceIndex));
     }
 
-    public void DeleteWorkspace(Guid id)
+    /// <summary>削除したワークスペースを戻せる期間（§24.135）。</summary>
+    public static readonly TimeSpan KeepRemovedFor = TimeSpan.FromDays(30);
+
+    private const string RemovedSummaryFile = "removed.json";
+
+    /// <summary>保存先から外す。<paramref name="summary"/> を渡すと、消さずに脇へ移して <see cref="KeepRemovedFor"/> の
+    /// あいだ戻せるようにする（配置・タブ・未保存の編集ごと・§24.135）。</summary>
+    public void DeleteWorkspace(Guid id, WorkspaceSummary? summary = null)
     {
         _writes.Flush();   // 消した先を、積んである計画に書き戻させない
+        PurgeRemoved(DateTime.UtcNow);
         var dir = WorkspacePath(id);
-        if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        if (!Directory.Exists(dir)) return;
+        if (summary is not null)
+        {
+            try
+            {
+                File.WriteAllText(Path.Combine(dir, RemovedSummaryFile),
+                    JsonSerializer.Serialize(summary, WorkspaceStateJsonContext.Default.WorkspaceSummary));
+                Directory.CreateDirectory(_removedDirectory);
+                var target = RemovedPath(id);
+                if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
+                Directory.Move(dir, target);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // 移せなければ残しておく。一覧からは外れているので開かれないが、未保存の編集を消すよりよい。
+            }
+            return;
+        }
+        Directory.Delete(dir, recursive: true);
     }
+
+    /// <summary>戻せるワークスペース。新しく削除した順。</summary>
+    public IReadOnlyList<RemovedWorkspace> ListRemoved()
+    {
+        if (!Directory.Exists(_removedDirectory)) return [];
+        var list = new List<RemovedWorkspace>();
+        foreach (var dir in Directory.EnumerateDirectories(_removedDirectory))
+        {
+            try
+            {
+                var file = Path.Combine(dir, RemovedSummaryFile);
+                if (JsonSerializer.Deserialize(File.ReadAllText(file), WorkspaceStateJsonContext.Default.WorkspaceSummary) is { } summary)
+                    list.Add(new RemovedWorkspace(summary, File.GetLastWriteTimeUtc(file)));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
+        }
+        return list.OrderByDescending(r => r.RemovedUtc).ToList();
+    }
+
+    /// <summary>脇へ移した保存を元の場所へ戻す。戻せたら true。</summary>
+    public bool RestoreRemoved(Guid id)
+    {
+        _writes.Flush();
+        var dir = WorkspacePath(id);
+        if (!Directory.Exists(RemovedPath(id)) || Directory.Exists(dir)) return false;
+        try
+        {
+            Directory.CreateDirectory(_workspaceDirectory);
+            Directory.Move(RemovedPath(id), dir);
+            File.Delete(Path.Combine(dir, RemovedSummaryFile));
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return Directory.Exists(dir); }
+    }
+
+    internal void PurgeRemoved(DateTime nowUtc)
+    {
+        foreach (var removed in ListRemoved().Where(r => nowUtc - r.RemovedUtc > KeepRemovedFor))
+        {
+            try { Directory.Delete(RemovedPath(removed.Summary.Id), recursive: true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    private string RemovedPath(Guid id) => Path.Combine(_removedDirectory, id.ToString("N"));
 
     private void PlanWorkspace(FileWritePlan plan, WorkspaceSnapshot workspace)
     {
@@ -294,6 +368,12 @@ public sealed class WorkspaceIndex
     public int Version { get; set; }
     public Guid? ActiveWorkspaceId { get; set; }
     public List<WorkspaceSummary> Workspaces { get; set; } = new();
+}
+
+/// <summary>一覧から削除して、まだ戻せるワークスペース（§24.135）。</summary>
+public sealed record RemovedWorkspace(WorkspaceSummary Summary, DateTime RemovedUtc)
+{
+    public string Label => Summary.CustomName is { Length: > 0 } name ? name : Summary.Name;
 }
 
 public sealed class WorkspaceSummary

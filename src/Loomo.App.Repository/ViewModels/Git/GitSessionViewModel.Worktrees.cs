@@ -191,12 +191,24 @@ public sealed partial class GitSessionViewModel
     public async Task<GitCommandResult?> RemoveWorktreeAsync(GitWorktreeInfo worktree, bool force)
     {
         if (!worktree.CanRemove || worktree.IsCurrent) return null;
+        // ワークスペースから外す前に確かめる——消さないのに、開いているフォルダーだけ外れるのを避ける。
+        if (await NestedWorktreeProblemAsync(worktree) is { } nested)
+            return new GitCommandResult(-1, "", nested);
         WorktreeRemoving?.Invoke(this, worktree.Path);
         var result = await Commands.RemoveWorktreeAsync(worktree, force);
         if (result is { Success: true })
             WorktreeRemoved?.Invoke(this, worktree.Path);
         return result;
     }
+
+    /// <summary>中に別のワークツリーがあるので消せない、という説明（§24.134）。無ければ null。</summary>
+    public async Task<string?> NestedWorktreeProblemAsync(GitWorktreeInfo worktree)
+        => GitWorktreeArgs.NestedProblem(await _git.FindNestedWorktreesAsync(worktree.Path));
+
+    /// <summary>「消したワークツリーを戻す…」が選ばれた（§24.134）。一覧はパレットに出すので ShellWindow が受ける。</summary>
+    public event EventHandler? WorktreeRestoreRequested;
+
+    public void RequestWorktreeRestore() => WorktreeRestoreRequested?.Invoke(this, EventArgs.Empty);
 
     public Task<GitCommandResult?> PruneWorktreesAsync() => Commands.PruneWorktreesAsync();
 

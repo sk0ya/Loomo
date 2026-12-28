@@ -29,6 +29,30 @@ public class WorkspaceListViewModelTests
     }
 
     [Fact]
+    public void Restoring_a_removed_workspace_replaces_the_one_reopened_on_the_same_folder()
+    {
+        var root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"loomo-restore-{Guid.NewGuid():N}")).FullName;
+        var first = Directory.CreateDirectory(Path.Combine(root, "first")).FullName;
+        var second = Directory.CreateDirectory(Path.Combine(root, "second")).FullName;
+        using var store = new WorkspaceStateStore(Path.Combine(root, "data", "workspaces.json"));
+        var sut = new WorkspaceListViewModel(store);
+        sut.ActivateFolder(first);
+        sut.ActivateFolder(second);
+        sut.Persist();
+        var original = sut.Workspaces.Single(w => w.RootPath == first);
+        sut.RemoveWorkspaceCommand.Execute(original);
+        sut.ActivateFolder(first);
+        var reopened = sut.Workspaces.Single(w => w.RootPath == first).Id;
+        sut.Persist();
+        Assert.NotEqual(original.Id, reopened);
+
+        Assert.True(sut.RestoreRemoved(Assert.Single(sut.RemovedWorkspaces())));
+
+        Assert.Equal(original.Id, sut.Workspaces.Single(w => w.RootPath == first).Id);
+        Assert.Equal(reopened, Assert.Single(sut.RemovedWorkspaces()).Summary.Id);
+    }
+
+    [Fact]
     public void Activating_current_workspace_does_not_raise_activation_event()
     {
         var dir = Directory.CreateDirectory(Path.Combine(

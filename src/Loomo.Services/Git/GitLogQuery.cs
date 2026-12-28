@@ -72,6 +72,9 @@ public sealed record GitLogQuery
     /// <summary>コミット一覧から外す参照（git maintenance の prefetch）。</summary>
     public const string ExcludePrefetchRefs = "--exclude=refs/prefetch/*";
 
+    /// <summary>コミット一覧から外す参照（Loomo が消す前に退避したワークツリー・§24.134）。</summary>
+    public const string ExcludeLoomoRefs = "--exclude=refs/loomo/*";
+
     public string[] ToArguments()
     {
         var args = new List<string>
@@ -98,6 +101,7 @@ public sealed record GitLogQuery
             // origin/main がまだ動いていないのに、見慣れない札の付いたコミットがグラフの上に並ぶので外す
             // （GitLens 19.8 の hidden refs と同じ扱い）。--exclude は直後の --all にだけ効くので、この順で渡す。
             args.Add(ExcludePrefetchRefs);
+            args.Add(ExcludeLoomoRefs);
             args.Add("--all");
         }
         args.Add($"-n{Limit}");

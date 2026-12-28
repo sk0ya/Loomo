@@ -388,9 +388,10 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
             return;
         foreach (var entry in entries)
         {
+            var summary = FindSnapshot(entry.Id) is { } snapshot ? WorkspaceSummary.From(snapshot) : null;
             _state.Workspaces.RemoveAll(w => w.Id == entry.Id);
             Workspaces.Remove(entry);
-            _store.DeleteWorkspace(entry.Id);
+            _store.DeleteWorkspace(entry.Id, summary);
         }
         _store.Save(_state);
         RemoveWorkspaceCommand.NotifyCanExecuteChanged();
@@ -398,6 +399,26 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
 
         foreach (var entry in entries)
             WorkspaceRemoved?.Invoke(this, entry.Id);
+    }
+
+    /// <summary>一覧から削除して、まだ戻せるワークスペース（§24.135）。</summary>
+    public IReadOnlyList<RemovedWorkspace> RemovedWorkspaces() => _store.ListRemoved();
+
+    /// <summary>削除したワークスペースを、配置・タブ・未保存の編集ごと一覧へ戻して開く。同じフォルダーを開き直していたら、
+    /// そちらと入れ替える（入れ替えたほうも戻せる側へ回る）。</summary>
+    public bool RestoreRemoved(RemovedWorkspace removed)
+    {
+        if (!_store.RestoreRemoved(removed.Summary.Id))
+            return false;
+        var replaced = FindByRoot(removed.Summary.RootPath)?.Id;
+        var snapshot = removed.Summary.ToSnapshot();
+        _state.Workspaces.Add(snapshot);
+        Workspaces.Insert(0, new WorkspaceEntryViewModel(snapshot));
+        RemoveWorkspaceCommand.NotifyCanExecuteChanged();
+        Activate(snapshot);
+        if (replaced is { } id)
+            Drop(Workspaces.Where(w => w.Id == id).ToList());
+        return true;
     }
 
     /// <summary>
