@@ -100,6 +100,7 @@ public partial class ShellWindow {
     private void UpdatePaneActivityBadge(PaneKind kind) {
         if (kind == PaneKind.Terminal) {
             Worktrees.RefreshAgentMarks();
+            _vm.Tabs.SetAgentStates(_paneActivity.AgentTabs());   // TABS の行の「承認待ち」「入力待ち」（§38.10）
             RequestTerminalSupportRefresh();   // Claude の状態・前面のコマンドの変化はターミナルサポートにも効く（§39）
         }
         Running.RequestRefresh();   // Claude の状態の変化は、動いているもの面にも効く（§24.54）

@@ -6,5 +6,5 @@ public partial class ShellWindow
     private ClaudeAgentsFeature? _claudeAgents;
 
     private ClaudeAgentsFeature ClaudeAgents => _claudeAgents ??= new ClaudeAgentsFeature(
-        _paneActivity, this, this, this, id => _keybindings.For(id)?.Format(), ClaudeHooks.OpenSessions);
+        _paneActivity, this, this, this, this, id => _keybindings.For(id)?.Format(), ClaudeHooks.OpenSessions);
 }

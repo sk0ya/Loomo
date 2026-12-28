@@ -74,6 +74,10 @@ public partial class ShellWindow : IWorkspaceRoomView {
     private async void OnSidebarTabCloseRequested(object? sender, TabEntryViewModel tab) {
         await CloseSidebarTabsAsync(tab, WorkspaceTabCloseScope.Selected);
     }
+    private async void OnSidebarTabCloseSelectedRequested(object? sender, IReadOnlyList<TabEntryViewModel> tabs) {
+        foreach (var tab in tabs)
+            await CloseSidebarTabsAsync(tab, WorkspaceTabCloseScope.Selected);
+    }
     private async void OnSidebarTabCloseOthersRequested(object? sender, TabEntryViewModel tab) {
         await CloseSidebarTabsAsync(tab, WorkspaceTabCloseScope.Others);
     }

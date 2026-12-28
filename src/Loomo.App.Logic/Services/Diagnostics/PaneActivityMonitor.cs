@@ -34,6 +34,9 @@ internal sealed class PaneActivityMonitor(
 
     private bool IsTerminalWatched => isPaneWatched(PaneKind.Terminal);
 
+    /// <summary>そのタブ自体が見えているか（ペインが出ていて、分割のどれかに立っている・§38.10）。</summary>
+    private bool IsTabWatched(Guid tabId) => IsTerminalWatched && terminals.IsShown(tabId);
+
     /// <summary>可視ターミナルへ cd やインストールを打ち込む経路（TerminalService）に、前面が埋まっているかを教える。
     /// Claude Code が居るタブへ cd を打てば、それが Claude への頼みごととして送信される。</summary>
     public void WireForegroundBusy(TerminalService terminal)
@@ -45,7 +48,7 @@ internal sealed class PaneActivityMonitor(
     {
         tab.View.ShellCommandActivity += (_, e) => OnShellActivity(tab.Id, e);
         // 見出し（HeaderTitleChanged）ではなく生のタイトル：見出しは / \ を含む部分を捨てるので「◐ Fix src/foo.cs」が読めなくなる（§38.6）。
-        tab.View.WindowTitleChanged += (_, title) => ApplyClaudeTransition(tab.Id, tracker.TerminalTitleChanged(tab.Id, title, IsTerminalWatched));
+        tab.View.WindowTitleChanged += (_, title) => ApplyClaudeTransition(tab.Id, tracker.TerminalTitleChanged(tab.Id, title, IsTerminalWatched, IsTabWatched(tab.Id)));
         // コマンドが出す進捗（OSC 9;4）とベル（BEL）も袖へ（§24.35）。
         tab.View.TaskbarProgressChanged += (_, e) => OnProgressChanged(tab.Id, e);
         tab.View.BellRang += (_, _) => OnBellRang(tab.Id);
@@ -70,6 +73,21 @@ internal sealed class PaneActivityMonitor(
     {
         if (tracker.MarkSeen(kind))
             BadgeChanged?.Invoke(kind);
+        if (kind == PaneKind.Terminal)
+            MarkShownTabsSeen();
+    }
+
+    /// <summary>いま見えているタブの「入力待ち」を流す（タブを切り替えた・分割が変わった・ペインが出た・§38.10）。</summary>
+    public void MarkShownTabsSeen()
+    {
+        var changed = false;
+        foreach (var tab in terminals.Tabs)
+        {
+            if (IsTabWatched(tab.Id))
+                changed |= tracker.MarkTabSeen(tab.Id);
+        }
+        if (changed)
+            BadgeChanged?.Invoke(PaneKind.Terminal);
     }
 
     /// <summary>Claude Code のセッションを見つけた・状態が変わった（フック・記録から）。</summary>
@@ -90,7 +108,7 @@ internal sealed class PaneActivityMonitor(
     /// <summary>Claude Code が承認を待ち始めた（フック）。見ていなければ印を残す。</summary>
     public void AgentNeedsApproval(Guid tabId)
     {
-        if (tracker.TerminalAgentNeedsApproval(tabId, IsTerminalWatched))
+        if (tracker.TerminalAgentNeedsApproval(tabId, IsTerminalWatched, IsTabWatched(tabId)))
             BadgeChanged?.Invoke(PaneKind.Terminal);
     }
 
@@ -136,7 +154,7 @@ internal sealed class PaneActivityMonitor(
     /// Claude 以外のプログラムが見ていない間に人を待ち始めたら、ベルと同じく袖に印を残す。</summary>
     private void OnProgramStatusChanged(Guid tabId, IReadOnlyList<ProgramStatusRecord> records)
     {
-        var transition = tracker.TerminalProgramStatusChanged(tabId, records, IsTerminalWatched);
+        var transition = tracker.TerminalProgramStatusChanged(tabId, records, IsTerminalWatched, IsTabWatched(tabId));
         if (transition.ProgramsChanged)
             ProgramsChanged?.Invoke();
         if (transition.HumanTurnStarted)

@@ -9,6 +9,9 @@ internal interface IRoomTerminals
     /// <summary>前に出ているタブ。</summary>
     TerminalTab? ActiveTab { get; }
 
+    /// <summary>そのタブがターミナルペインの中に立っているか（分割していれば複数・ペイン自体が出ているかは問わない）。</summary>
+    bool IsShown(Guid tabId);
+
     /// <summary>新しいタブを開いて前に出す（<see cref="ActiveTab"/> がそのタブになる）。</summary>
     void NewTab();
 

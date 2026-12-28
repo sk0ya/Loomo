@@ -11,7 +11,7 @@ namespace sk0ya.Loomo.App.Services;
 /// <param name="shortcutFor">コマンドの ID からいまのショートカットの表記（無ければ null）。</param>
 /// <param name="openSessions">「Claude Code のセッションを再開…」（<see cref="ClaudeHooksFeature.OpenSessions"/>）。</param>
 internal sealed class ClaudeAgentsFeature(
-    PaneActivityTracker paneActivity, IRoomTerminals terminals, IRoomPanes panes, IRoomPalette palette,
+    PaneActivityTracker paneActivity, IRoomTerminals terminals, IRoomPanes panes, IRoomPalette palette, IRoomStatus status,
     Func<string, string?> shortcutFor, Action openSessions)
 {
     /// <summary>動いている Claude Code の数（接続の状態の一覧に出す）。</summary>
@@ -62,6 +62,33 @@ internal sealed class ClaudeAgentsFeature(
             };
         }).ToList();
         palette.ShowList(items);
+    }
+
+    /// <summary>自分の番のタブへ 1 打で移る（§38.10）：承認待ち → 入力待ちの順。答えずに押し続ければ次へ巡る。</summary>
+    public void GoToNextWaiting()
+    {
+        var waiting = paneActivity.AgentTabs()
+            .Where(agent => terminals.Tabs.Any(tab => tab.Id == agent.TabId))
+            .ToList();
+        // ターミナルに居ないとき（ブラウザ・エディタを見ている）は、選ばれているだけのタブを「もう居る」と数えない。
+        var here = panes.Focused == PaneKind.Terminal ? terminals.ActiveTab?.Id : null;
+        if (NextWaiting(waiting, here) is { } next)
+            GoTo(next);
+        else
+            status.Show("承認待ち・入力待ちの Claude Code は、ほかにありません");
+    }
+
+    /// <summary>次に移る先。<paramref name="agents"/> は人の番が先の並び。今のタブが待ちの中に居ればその次（端で先頭へ戻る）、
+    /// 居なければ先頭。今のタブのほかに待ちが無ければ null。</summary>
+    internal static Guid? NextWaiting(IReadOnlyList<ClaudeAgentTab> agents, Guid? activeTabId)
+    {
+        var waiting = agents.Where(a => a.State is ClaudeAgentState.NeedsApproval or ClaudeAgentState.TurnEnded)
+            .Select(a => a.TabId).ToList();
+        if (waiting.Count == 0)
+            return null;
+        var current = activeTabId is { } active ? waiting.IndexOf(active) : -1;
+        var next = waiting[(current + 1) % waiting.Count];
+        return next == activeTabId ? null : next;
     }
 
     private static ClaudeSessionSummary? TryReadSession(string transcriptPath)

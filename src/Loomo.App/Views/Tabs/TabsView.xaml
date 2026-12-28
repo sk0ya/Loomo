@@ -129,7 +129,9 @@
 
         <DataTemplate x:Key="TabEntryTemplate">
             <Border x:Name="TabBorder" MinHeight="30" Margin="0" CornerRadius="4"
-                    Background="Transparent" MouseDown="OnTabMiddleClick">
+                    Background="Transparent" MouseDown="OnTabMiddleClick"
+                    PreviewMouseLeftButtonDown="OnTabRowMouseDown" PreviewMouseRightButtonDown="OnTabRowRightMouseDown"
+                    PreviewKeyDown="OnTabRowKeyDown">
                 <!-- 右クリック：ContextMenu は視覚ツリーから切り離されるため、Tag へ
                      TabsViewModel（UserControl の DataContext）を積んで PlacementTarget.Tag 経由で参照する -->
                 <Border.Tag>
@@ -246,6 +248,10 @@
                         <!-- 閉じる系は子へまとめる。前後は並び（番号の並び・§24.47）で閉じる（§24.89）。縦の一覧でも横の帯でも同じ意味になるよう「左右」とは言わない。 -->
                         <Separator />
                         <MenuItem Header="閉じる">
+                            <!-- Ctrl／Shift＋クリックで 2 つ以上選んでいるときだけ（§24.130）。 -->
+                            <MenuItem Header="{Binding PlacementTarget.Tag.CloseSelectedHeader, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                      Visibility="{Binding PlacementTarget.Tag.HasSelection, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource BoolToVis}}"
+                                      Command="{Binding PlacementTarget.Tag.CloseSelectedTabsCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                             <MenuItem Header="このタブ"
                                       Command="{Binding PlacementTarget.Tag.CloseTabCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                       CommandParameter="{Binding}" />
@@ -293,16 +299,17 @@
                                     <Ellipse DockPanel.Dock="Left" Width="8" Height="8" Margin="0,0,5,0"
                                              VerticalAlignment="Center" Fill="{Binding ColorBrush}"
                                              Visibility="{Binding HasColor, Converter={StaticResource BoolToVis}}" />
-                                    <TextBlock x:Name="EntryTitle" Text="{Binding Title}" FontSize="{DynamicResource Fs12_5}"
+                                    <TextBlock x:Name="EntryTitle" Text="{Binding RowTitle}" FontSize="{DynamicResource Fs12_5}"
                                                TextTrimming="CharacterEllipsis" />
                                 </DockPanel>
                                 <!-- ターミナルの行だけの 2 行目（§24.53）：場所 (ブランチ) · 最後のコマンド ✓ · 3分前。
                                      見出しが同じシェル名で並んでも、どのタブで何を終えたかが一覧で分かる。 -->
-                                <TextBlock x:Name="EntrySummary" Text="{Binding TerminalSummary}"
+                                <!-- Claude Code が居る行は、先頭にその状態（承認待ち・入力待ち・待機・作業中）を出す（§38.10）。 -->
+                                <TextBlock x:Name="EntrySummary"
                                            ToolTip="{Binding TerminalSummaryToolTip}"
                                            FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource FgDim}"
                                            Margin="0,0,0,3" TextTrimming="CharacterEllipsis"
-                                           Visibility="{Binding HasTerminalSummary, Converter={StaticResource BoolToVis}}" />
+                                           Visibility="{Binding HasTerminalSummary, Converter={StaticResource BoolToVis}}"><Run x:Name="AgentRun" Text="{Binding AgentLabel, Mode=OneWay}" /><Run Text="{Binding RowSummary, Mode=OneWay}" /></TextBlock>
                                 <!-- 人が付けたメモ（ターミナルだけ・§24.73）。1 行目だけ出し、全文はツールチップ。 -->
                                 <TextBlock Text="{Binding NoteFirstLine, StringFormat={}📝 {0}}" ToolTip="{Binding Note}"
                                            FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource Accent}"
@@ -356,6 +363,10 @@
                     <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource Bg}" />
                     <Setter TargetName="CloseButton" Property="Visibility" Value="Visible" />
                 </Trigger>
+                <!-- まとめて選んでいる行（§24.130）。見ているタブの印（行頭のバーと名前の色）はそのまま重なる。 -->
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource SelectionBg}" />
+                </DataTrigger>
                 <Trigger SourceName="CloseButton" Property="IsMouseOver" Value="True">
                     <Setter TargetName="CloseButton" Property="Opacity" Value="1" />
                     <Setter TargetName="CloseButton" Property="Foreground" Value="{DynamicResource Fg}" />
@@ -370,16 +381,42 @@
                          「いま見ているタブ」を探す目が端まで往復する——文字そのもので言い切る）。
                          画面のアクセントは焦点のペインの印と主の操作に絞ったが、TABS の見ているタブは例外として残す
                          （利用者の指定, 2026-12-23）。地を SelectionBg にすると暗いアクセント（臙脂）の文字が沈むので Bg。 -->
-                    <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource Bg}" />
                     <Setter TargetName="ActiveBar" Property="Background" Value="{DynamicResource Accent}" />
                     <Setter TargetName="EntryTitle" Property="Foreground" Value="{DynamicResource Accent}" />
                     <Setter TargetName="CloseButton" Property="Visibility" Value="Visible" />
                 </DataTrigger>
+                <!-- 選んだ行の地（SelectionBg）を消さないよう、見ているタブの地は選んでいないときだけ。 -->
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsActive}" Value="True" />
+                        <Condition Binding="{Binding IsSelected}" Value="False" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource Bg}" />
+                </MultiDataTrigger>
+                <!-- 見ているタブを選んだとき：アクセントの名前は SelectionBg の上で沈むので、名前だけ通常の色に（行頭のバーは残る）。 -->
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsActive}" Value="True" />
+                        <Condition Binding="{Binding IsSelected}" Value="True" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter TargetName="EntryTitle" Property="Foreground" Value="{DynamicResource Fg}" />
+                </MultiDataTrigger>
                 <DataTrigger Binding="{Binding IsTerminalLastFailed}" Value="True">
                     <Setter TargetName="EntrySummary" Property="Foreground" Value="#E57373" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsTerminalRunning}" Value="True">
                     <Setter TargetName="EntrySummary" Property="Foreground" Value="{DynamicResource Accent}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding HasAgent}" Value="True">
+                    <Setter TargetName="EntrySummary" Property="Foreground" Value="{DynamicResource FgDim}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsAgentApproval}" Value="True">
+                    <Setter TargetName="AgentRun" Property="Foreground" Value="{DynamicResource Error}" />
+                    <Setter TargetName="AgentRun" Property="FontWeight" Value="SemiBold" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsAgentTurnEnded}" Value="True">
+                    <Setter TargetName="AgentRun" Property="Foreground" Value="{DynamicResource Success}" />
+                    <Setter TargetName="AgentRun" Property="FontWeight" Value="SemiBold" />
                 </DataTrigger>
                 <!-- プレビュータブ（編集するまで確定しない）は VS Code 同様に斜体で示す -->
                 <DataTrigger Binding="{Binding IsPreview}" Value="True">

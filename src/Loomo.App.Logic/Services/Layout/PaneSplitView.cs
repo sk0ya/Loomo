@@ -59,6 +59,9 @@ internal sealed class PaneSplitView
             _onChanged = onChanged;
         }
 
+        /// <summary>立っているタブが変わりうる組み直しのあと（切り替え・分割・畳む・復元）。</summary>
+        public event Action? Rebuilt;
+
         public int LeafCount => Leaves().Count();
         public Guid? FocusedTabId => _focused?.TabId;
         public Guid? FocusedViewportId => _focused?.Id;
@@ -505,6 +508,7 @@ internal sealed class PaneSplitView
             }
 
             UpdateFocusBorders();
+            Rebuilt?.Invoke();
         }
 
         private FrameworkElement Build(ViewNode node)

@@ -175,6 +175,7 @@ public partial class ShellWindow {
         list.Add(new("Azure DevOps", "Azure DevOps: プルリクエスト（読む・差分・ワークツリー）", AzurePullRequests.OpenPullRequests,
             Sc("azure.pullRequests"), "azure.pullRequests"));
         list.Add(new("Claude Code", "動いている Claude Code の一覧（承認待ち・入力待ちを先に）", ClaudeAgents.Open, Sc("claude.agents"), "claude.agents"));
+        list.Add(new("Claude Code", "待っている Claude Code へ移る（承認待ち → 入力待ち）", ClaudeAgents.GoToNextWaiting, Sc("claude.nextWaiting"), "claude.nextWaiting"));
         list.Add(new("Claude Code", "Claude Code のセッションを再開…", ClaudeHooks.OpenSessions, Sc("claude.resumeSession"), "claude.resumeSession"));
         list.Add(new("Claude Code", "Claude の変更を Diff で見る…（この会話で触った場所を選ぶ）", ClaudeChanges.OpenPalette,
             Sc("claude.showChanges"), "claude.showChanges"));

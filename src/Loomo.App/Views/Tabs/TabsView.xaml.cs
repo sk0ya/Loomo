@@ -178,6 +178,44 @@ public partial class TabsView : UserControl
             ToastService.Error("他の Loomo に渡せませんでした（終了したか、応答がありません）");
     }
 
+    // ===== 複数選択（§24.130）：Ctrl＋クリックで足し引き・Shift＋クリックで範囲・ふつうに押すか Esc で外す =====
+
+    private void OnTabRowMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: TabEntryViewModel tab } row || DataContext is not TabsViewModel vm)
+            return;
+        switch (Keyboard.Modifiers)
+        {
+            case ModifierKeys.Control: vm.ToggleSelection(tab); break;
+            case ModifierKeys.Shift: vm.SelectRange(tab); break;
+            default: return;
+        }
+        e.Handled = true;   // 切り替え（行のボタン）へは渡さない
+        FocusRow(row);      // 続けて Esc・Ctrl+Space が効くように
+    }
+
+    // 選んでいない行の右クリックは、その行だけを相手にする（選択の外を押したのに選んだ分が閉じないように）。
+    private void OnTabRowRightMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: TabEntryViewModel { IsSelected: false } tab } && DataContext is TabsViewModel vm)
+            vm.ClearSelection(tab);
+    }
+
+    private void OnTabRowKeyDown(object sender, KeyEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: TabEntryViewModel tab } || DataContext is not TabsViewModel vm)
+            return;
+        switch (e.Key, Keyboard.Modifiers)
+        {
+            case (Key.Space, ModifierKeys.Control): vm.ToggleSelection(tab); e.Handled = true; break;
+            case (Key.Space, ModifierKeys.Shift): vm.SelectRange(tab); e.Handled = true; break;
+            case (Key.Escape, ModifierKeys.None): e.Handled = vm.ClearSelection(); break;
+        }
+    }
+
+    private static void FocusRow(DependencyObject row)
+        => (row as UIElement)?.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+
     // タブ行を中ボタンクリックで閉じる
     private void OnTabMiddleClick(object sender, MouseButtonEventArgs e)
     {

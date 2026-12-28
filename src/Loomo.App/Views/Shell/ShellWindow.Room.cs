@@ -68,6 +68,7 @@ public partial class ShellWindow : IRoomEditorViews, IRoomDiff, IRoomViewers, IR
 
     IReadOnlyList<TerminalTab> IRoomTerminals.Tabs => _terminalTabs;
     TerminalTab? IRoomTerminals.ActiveTab => _activeTerminalTab;
+    bool IRoomTerminals.IsShown(Guid tabId) => _terminalViews?.IsShown(tabId) == true;
     void IRoomTerminals.NewTab() => OnTerminalNewTab(this, new RoutedEventArgs());
     void IRoomTerminals.Activate(Guid tabId, bool focus) => ActivateTerminalTab(tabId, focusView: focus);
     Task IRoomTerminals.CloseAsync(Guid tabId) => CloseTerminalTabAsync(tabId);

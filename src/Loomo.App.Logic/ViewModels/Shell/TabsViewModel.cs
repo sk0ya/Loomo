@@ -44,7 +44,9 @@ public sealed partial class TabEntryViewModel : ObservableObject
     public Guid Id { get; }
     public TabEntryKind Kind { get; }
 
-    [ObservableProperty] private string _title;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RowTitle))]
+    private string _title;
     [ObservableProperty] private bool _isActive;
     [ObservableProperty] private ImageSource? _icon;
 
@@ -127,7 +129,46 @@ public sealed partial class TabEntryViewModel : ObservableObject
     /// 「▶ コマンド · 経過」。ターミナル以外と、まだ何も分かっていないタブは null（1 行の行のまま）。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasTerminalSummary))]
+    [NotifyPropertyChangedFor(nameof(RowSummary))]
     private string? _terminalSummary;
+
+    /// <summary>場所 (ブランチ) だけ（Claude Code が居る行の 2 行目に使う・§38.10）。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RowSummary))]
+    private string? _terminalPlace;
+
+    /// <summary>そのタブで動いている Claude Code の状態（居なければ null・§38.10）。</summary>
+    internal ClaudeAgentState? AgentState
+    {
+        get => _agentState;
+        set
+        {
+            if (_agentState == value)
+                return;
+            _agentState = value;
+            OnPropertyChanged(nameof(AgentLabel));
+            OnPropertyChanged(nameof(HasAgent));
+            OnPropertyChanged(nameof(IsAgentApproval));
+            OnPropertyChanged(nameof(IsAgentTurnEnded));
+            OnPropertyChanged(nameof(RowSummary));
+            OnPropertyChanged(nameof(RowTitle));
+            OnPropertyChanged(nameof(HasTerminalSummary));
+        }
+    }
+    private ClaudeAgentState? _agentState;
+
+    /// <summary>2 行目の先頭に出す Claude の状態（「● 承認待ち」など。一覧・動いているもの面と同じ語）。</summary>
+    public string? AgentLabel => AgentState is { } state ? ClaudeAgentTab.Label(state) : null;
+    public bool HasAgent => AgentState is not null;
+    public bool IsAgentApproval => AgentState == ClaudeAgentState.NeedsApproval;
+    public bool IsAgentTurnEnded => AgentState == ClaudeAgentState.TurnEnded;
+
+    /// <summary>2 行目の残り。Claude が居る行は場所だけ（「▶ claude · 12分」は状態の言い直しなので出さない）。</summary>
+    public string? RowSummary => !HasAgent ? TerminalSummary
+        : string.IsNullOrEmpty(TerminalPlace) ? null : " · " + TerminalPlace;
+
+    /// <summary>行の見出し。状態を 2 行目に言葉で出すので、Claude のタイトルの印（◐ ✳）は外す。</summary>
+    public string RowTitle => HasAgent ? ClaudeCodeTitle.Subject(Title) ?? Title : Title;
 
     /// <summary>2 行目のツールチップ（省略しない場所・ブランチ・コマンド・終了コード）。</summary>
     [ObservableProperty] private string? _terminalSummaryToolTip;
@@ -138,7 +179,7 @@ public sealed partial class TabEntryViewModel : ObservableObject
     /// <summary>最後に終わったコマンドが失敗した（2 行目の印を赤にする）。</summary>
     [ObservableProperty] private bool _isTerminalLastFailed;
 
-    public bool HasTerminalSummary => !string.IsNullOrEmpty(TerminalSummary);
+    public bool HasTerminalSummary => HasAgent || !string.IsNullOrEmpty(TerminalSummary);
 
     /// <summary>名前を付けられる種別か（右クリックの「名前を付ける…」の表示可否）。</summary>
     public bool CanRename => Kind == TabEntryKind.Terminal;
@@ -151,6 +192,9 @@ public sealed partial class TabEntryViewModel : ObservableObject
 
     /// <summary>ピン留め（§24.29）。上限の枚数に数えず、自動では棚へ下げない。棚を持つ種別だけ。</summary>
     [ObservableProperty] private bool _isPinned;
+
+    /// <summary>まとめて扱うために選んでいる（Ctrl／Shift＋クリック・§24.130）。前に出ているタブ（IsActive）とは別。</summary>
+    [ObservableProperty] private bool _isSelected;
 
     /// <summary>TABS の種別表示設定を GroupStyle の中身へ反映する。</summary>
     [ObservableProperty] private bool _isGroupShown = true;
@@ -587,6 +631,7 @@ public sealed partial class TabsViewModel : ObservableObject
     private void OnTabCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         AllTabs.Clear();
+        NotifySelection();   // 選んでいたタブが閉じられたとき
         foreach (var tab in EditorTabs) AllTabs.Add(tab);
         foreach (var tab in BrowserTabs) AllTabs.Add(tab);
         foreach (var tab in TerminalTabs) AllTabs.Add(tab);
@@ -781,6 +826,7 @@ public sealed partial class TabsViewModel : ObservableObject
             CustomName = name,
             ColorKey = TerminalTabColors.Normalize(colorKey),
             Note = NormalizeNote(note),
+            AgentState = AgentStateOf(id),
         };
         tab.IsGroupShown = ShowTerminalTabs;
         WatchGroupState(tab);
@@ -859,10 +905,24 @@ public sealed partial class TabsViewModel : ObservableObject
 
         var line = TerminalTabSummary.Line(status, folders, nowUtc);
         tab.TerminalSummary = line.Length == 0 ? null : line;
+        tab.TerminalPlace = TerminalTabSummary.Place(status, folders);
         tab.TerminalSummaryToolTip = line.Length == 0 ? null : TerminalTabSummary.Detail(status, nowUtc);
         tab.IsTerminalRunning = status.IsRunning;
         tab.IsTerminalLastFailed = !status.IsRunning && status.LastRun?.ExitCode is { } code && code != 0;
     }
+
+    /// <summary>Claude Code の状態（§38.10）。ワークスペースを切り替えると行は作り直されるので、覚えておいて新しい行にも入れる。</summary>
+    private Dictionary<Guid, ClaudeAgentState> _agentStates = new();
+
+    /// <summary>ターミナルの行に Claude Code の状態を入れる（居ない行は外す）。</summary>
+    internal void SetAgentStates(IReadOnlyList<ClaudeAgentTab> agents)
+    {
+        _agentStates = agents.ToDictionary(agent => agent.TabId, agent => agent.State);
+        foreach (var tab in TerminalTabs)
+            tab.AgentState = AgentStateOf(tab.Id);
+    }
+
+    private ClaudeAgentState? AgentStateOf(Guid id) => _agentStates.TryGetValue(id, out var state) ? state : null;
 
     public void ActivateTerminalTab(Guid id)
     {
@@ -1130,8 +1190,10 @@ public sealed partial class TabsViewModel : ObservableObject
     [RelayCommand]
     private void ActivateTab(TabEntryViewModel? tab)
     {
-        if (tab is not null)
-            TabActivated?.Invoke(this, tab);
+        if (tab is null)
+            return;
+        ClearSelection(tab);
+        TabActivated?.Invoke(this, tab);
     }
 
     [RelayCommand]
@@ -1139,6 +1201,91 @@ public sealed partial class TabsViewModel : ObservableObject
     {
         if (tab is not null)
             TabCloseRequested?.Invoke(this, tab);
+    }
+
+    // ===== 複数選択（§24.130） =====
+
+    /// <summary>Shift＋クリックの起点。最後に押した行。</summary>
+    private Guid? _selectionAnchor;
+
+    /// <summary>選んだタブを一覧の並びで。</summary>
+    public IReadOnlyList<TabEntryViewModel> SelectedTabs => RowsInOrder(shownOnly: false).Where(tab => tab.IsSelected).ToList();
+
+    public int SelectedCount => SelectedTabs.Count;
+
+    /// <summary>まとめて扱える（2 つ以上選んでいる）。</summary>
+    public bool HasSelection => SelectedCount > 1;
+
+    /// <summary>右クリック「閉じる」の「選んだ N 個」。</summary>
+    public string CloseSelectedHeader => $"選んだ {SelectedCount} 個";
+
+    /// <summary>「選んだ N 個」を閉じる。1 つずつ順に閉じる（確認や後始末が重ならないように）ので、まとめて渡す。</summary>
+    public event EventHandler<IReadOnlyList<TabEntryViewModel>>? TabCloseSelectedRequested;
+
+    /// <summary>一覧に出ている順の行（種別 → ブラウザはドメインごと）。</summary>
+    private IEnumerable<TabEntryViewModel> RowsInOrder(bool shownOnly)
+        => Kinds.Where(kind => !shownOnly || kind.IsShown)
+            .SelectMany(kind => kind.DomainGroups.Where(group => !shownOnly || group.IsExpanded)
+                .SelectMany(group => group.Tabs).Concat(kind.DirectTabs));
+
+    /// <summary>Ctrl＋クリック：選ぶ・外す。何も選んでいなければ、同じ種別で前に出ているタブも一緒に選ぶ
+    /// （見ているタブに足していく操作なので、2 つ目を押した時点で 2 つになる）。</summary>
+    public void ToggleSelection(TabEntryViewModel tab)
+    {
+        if (SelectedCount == 0
+            && RowsInOrder(shownOnly: true).FirstOrDefault(row => row.Kind == tab.Kind && row.IsActive) is { } active && active != tab)
+            active.IsSelected = true;
+        tab.IsSelected = !tab.IsSelected;
+        _selectionAnchor = tab.Id;
+        NotifySelection();
+    }
+
+    /// <summary>Shift＋クリック：起点（無ければ同じ種別で前に出ているタブ）からここまでを選び直す。</summary>
+    public void SelectRange(TabEntryViewModel tab)
+    {
+        var rows = RowsInOrder(shownOnly: true).ToList();
+        var to = rows.IndexOf(tab);
+        if (to < 0)
+            return;
+        var from = rows.FindIndex(row => row.Id == _selectionAnchor);
+        if (from < 0)
+            from = rows.FindIndex(row => row.Kind == tab.Kind && row.IsActive);
+        if (from < 0)
+            from = to;
+        _selectionAnchor = rows[from].Id;
+        foreach (var row in RowsInOrder(shownOnly: false))
+            row.IsSelected = false;
+        for (var i = Math.Min(from, to); i <= Math.Max(from, to); i++)
+            rows[i].IsSelected = true;
+        NotifySelection();
+    }
+
+    /// <summary>選択を外す（Esc・ふつうのクリック・選んでいない行の右クリック）。外すものがあれば true。</summary>
+    public bool ClearSelection(TabEntryViewModel? anchor = null)
+    {
+        _selectionAnchor = anchor?.Id;
+        var selected = SelectedTabs;
+        foreach (var tab in selected)
+            tab.IsSelected = false;
+        if (selected.Count > 0)
+            NotifySelection();
+        return selected.Count > 0;
+    }
+
+    private void NotifySelection()
+    {
+        OnPropertyChanged(nameof(SelectedCount));
+        OnPropertyChanged(nameof(HasSelection));
+        OnPropertyChanged(nameof(CloseSelectedHeader));
+    }
+
+    [RelayCommand]
+    private void CloseSelectedTabs()
+    {
+        var selected = SelectedTabs;
+        ClearSelection();
+        if (selected.Count > 0)
+            TabCloseSelectedRequested?.Invoke(this, selected);
     }
 
     [RelayCommand]

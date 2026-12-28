@@ -18,6 +18,11 @@ internal sealed class PaneActivityTracker
         public bool AgentUnseenTurn;
         public long AgentStamp;
         public bool AgentApproval;
+        /// <summary>そのタブを見ていない間に終わったターン（タブ単位・§38.10）。<see cref="AgentUnseenTurn"/> は袖のバッジ用でペイン単位——
+        /// ペインを見ていても、裏のタブで終わったことには気づけない。</summary>
+        public bool TabUnseenTurn;
+        /// <summary>そのタブが承認を待っている（タブ単位・§38.10）。申告（OSC 7501）があれば、見ても答えるまで残す。</summary>
+        public bool TabApproval;
         public string? SessionId;
         public string? TranscriptPath;
         /// <summary>Claude Code が付けた題（印を外したタイトル）。一覧に出す。</summary>
@@ -56,6 +61,8 @@ internal sealed class PaneActivityTracker
             state.Agent = null;
             state.AgentUnseenTurn = false;
             state.AgentApproval = false;
+            state.TabUnseenTurn = false;
+            state.TabApproval = false;
             state.AgentTitle = null;
             state.AgentReportsStatus = false;
             state.LastCommandDoneAt = DateTimeOffset.Now;
@@ -65,7 +72,8 @@ internal sealed class PaneActivityTracker
 
     /// <summary>タイトル変化を Claude Code の状態として取り込む。戻り値の <c>TurnEnded</c> は
     /// 作業中→待機の遷移（ウィンドウが裏にあるときの呼び戻しに使う）。</summary>
-    public ClaudeCodeTitleTransition TerminalTitleChanged(Guid tabId, string? title, bool paneWatched)
+    /// <param name="tabWatched">そのタブ自体が見えているか（省くとペインと同じ）。一覧・TABS の印はこちらで決める。</param>
+    public ClaudeCodeTitleTransition TerminalTitleChanged(Guid tabId, string? title, bool paneWatched, bool? tabWatched = null)
     {
         var status = ClaudeCodeTitle.Parse(title);
         // 申告（OSC 7501）がある間は、状態は申告から決める。タイトルからは題だけ拾う（§24.61）。申告できる端末だと
@@ -89,6 +97,7 @@ internal sealed class PaneActivityTracker
             return default;
         var next = PaneActivityPresentation.ClaudeTitleChanged(
             state.Agent, state.AgentUnseenTurn, status, paneWatched);
+        var tabChanged = ApplyTabTurn(state, next, tabWatched ?? paneWatched);
         state.Agent = next.Agent;
         state.AgentUnseenTurn = next.AgentUnseenTurn;
         if (status is not null)
@@ -96,12 +105,13 @@ internal sealed class PaneActivityTracker
         if (next.Agent is not null)
             state.AgentStamp = ++_agentClock;
         // 承認したら作業が再開する（印が回り出す）。終了したら当然いらない。
-        if (next.Agent is not ClaudeCodeStatus.Idle && state.AgentApproval)
+        if (next.Agent is not ClaudeCodeStatus.Idle && (state.AgentApproval || state.TabApproval))
         {
             state.AgentApproval = false;
+            state.TabApproval = false;
             return next with { ShouldRefresh = true };
         }
-        return next;
+        return tabChanged ? next with { ShouldRefresh = true } : next;
     }
 
     /// <summary>
@@ -110,7 +120,7 @@ internal sealed class PaneActivityTracker
     /// 承認待ちは、フックと同じく見ているペインでは残さない（ダイアログが目の前にある）。
     /// </summary>
     public ProgramStatusTransition TerminalProgramStatusChanged(
-        Guid tabId, IReadOnlyList<ProgramStatusRecord> records, bool paneWatched)
+        Guid tabId, IReadOnlyList<ProgramStatusRecord> records, bool paneWatched, bool? tabWatched = null)
     {
         _terminals.TryGetValue(tabId, out var state);
         var claude = ProgramStatusPresentation.Claude(records, state?.LastCommandDoneAt ?? default);
@@ -132,13 +142,17 @@ internal sealed class PaneActivityTracker
         {
             state.AgentReportsStatus = true;
             var next = PaneActivityPresentation.ClaudeTitleChanged(state.Agent, state.AgentUnseenTurn, c.Status, paneWatched);
+            var tabChanged = ApplyTabTurn(state, next, tabWatched ?? paneWatched);
             state.Agent = next.Agent;
             state.AgentUnseenTurn = next.AgentUnseenTurn;
             if (next.ShouldRefresh)
                 state.AgentStamp = ++_agentClock;   // 同じ申告の繰り返しでは並びを動かさない
             if (c.Title is { } subject)
                 state.AgentTitle = subject;
-            var refresh = next.ShouldRefresh;
+            var refresh = next.ShouldRefresh || tabChanged;
+            // 申告は正確なので、タブ単位の印は見ていても残し、答えたら解く（答えずに離れたタブを見失わない）。
+            if (state.TabApproval != c.Blocked)
+                (state.TabApproval, refresh) = (c.Blocked, true);
             if (c.Blocked && !paneWatched && !state.AgentApproval)
                 (state.AgentApproval, refresh) = (true, true);
             else if (!c.Blocked && state.AgentApproval)
@@ -152,6 +166,8 @@ internal sealed class PaneActivityTracker
             state.Agent = null;
             state.AgentUnseenTurn = false;
             state.AgentApproval = false;
+            state.TabUnseenTurn = false;
+            state.TabApproval = false;
             state.AgentTitle = null;
             transition = new ClaudeCodeTitleTransition(null, false, true, false);
         }
@@ -169,15 +185,17 @@ internal sealed class PaneActivityTracker
 
     /// <summary>Claude Code のフックが「承認を待っている」と知らせてきた（§24.1.1）。見ているなら残さない。
     /// 状態が変わったら true。</summary>
-    public bool TerminalAgentNeedsApproval(Guid tabId, bool paneWatched)
+    public bool TerminalAgentNeedsApproval(Guid tabId, bool paneWatched, bool? tabWatched = null)
     {
-        if (paneWatched)
+        var markTab = !(tabWatched ?? paneWatched);
+        if (paneWatched && !markTab)
             return false;
         if (!_terminals.TryGetValue(tabId, out var state))
             _terminals[tabId] = state = new TerminalState();
-        if (state.AgentApproval)
+        if ((paneWatched || state.AgentApproval) && (!markTab || state.TabApproval))
             return false;
-        state.AgentApproval = true;
+        state.AgentApproval |= !paneWatched;
+        state.TabApproval |= markTab;
         state.Agent ??= ClaudeCodeStatus.Idle;
         return true;
     }
@@ -291,7 +309,7 @@ internal sealed class PaneActivityTracker
         => _terminals
             .Where(pair => pair.Value.Agent is not null)
             .Select(pair => new ClaudeAgentTab(
-                pair.Key, ClaudeAgentTab.StateOf(pair.Value.Agent!.Value, pair.Value.AgentApproval, pair.Value.AgentUnseenTurn),
+                pair.Key, ClaudeAgentTab.StateOf(pair.Value.Agent!.Value, pair.Value.TabApproval, pair.Value.TabUnseenTurn),
                 pair.Value.AgentTitle, pair.Value.SessionId, pair.Value.TranscriptPath, pair.Value.AgentStamp))
             .OrderBy(tab => tab.State)
             .ThenByDescending(tab => tab.Stamp)
@@ -318,6 +336,32 @@ internal sealed class PaneActivityTracker
         return best;
     }
 
+    /// <summary>ターンの終わりをタブ単位の印に写す。変わったら true。</summary>
+    private static bool ApplyTabTurn(TerminalState state, ClaudeCodeTitleTransition next, bool tabWatched)
+    {
+        var unseen = next.Agent == ClaudeCodeStatus.Idle && (next.TurnEnded ? !tabWatched : state.TabUnseenTurn);
+        if (unseen == state.TabUnseenTurn)
+            return false;
+        state.TabUnseenTurn = unseen;
+        return true;
+    }
+
+    /// <summary>そのタブが目に入った（§38.10）：終わったターンの印を流す。承認待ちは、申告があれば答えるまで残す
+    /// （フックだけだと断ったことが分からず残り続けるので、見たら流す）。変わったら true。</summary>
+    public bool MarkTabSeen(Guid tabId)
+    {
+        if (!_terminals.TryGetValue(tabId, out var state))
+            return false;
+        var clearApproval = state.TabApproval && !state.AgentReportsStatus;
+        if (!state.TabUnseenTurn && !clearApproval)
+            return false;
+        state.TabUnseenTurn = false;
+        if (clearApproval)
+            state.TabApproval = false;
+        return true;
+    }
+
+    /// <summary>そのペインが目に入った：袖のバッジの印を流す。タブ単位の印は <see cref="MarkTabSeen"/>。</summary>
     public bool MarkSeen(PaneKind kind)
     {
         if (kind == PaneKind.Terminal)
