@@ -365,14 +365,25 @@ internal sealed class DetachedWindowManager
             CloseAll();
             foreach (var snapshot in snapshots)
             {
-                var items = snapshot.Items.Select(createItem).Where(i => i is not null).Cast<DetachedItem>().ToList();
+                var items = new List<DetachedItem>();
+                foreach (var saved in snapshot.Items)
+                {
+                    if (createItem(saved) is not { } item)
+                        continue;
+                    if (saved.Id != Guid.Empty)
+                        item.Id = saved.Id;
+                    items.Add(item);
+                }
                 if (items.Count == 0) continue;
                 var win = NewWindow(snapshot.Left, snapshot.Top);
                 win.Window.Width = Math.Max(win.Window.MinWidth, snapshot.Width);
                 win.Window.Height = Math.Max(win.Window.MinHeight, snapshot.Height);
                 foreach (var item in items) win.AddItem(item);
-                win.Window.Show();
+                // 映すタブと並びは窓を出す前に決める。出した後だと、ターミナルが隠れたまま仮の大きさでシェルへ繋がり、
+                // 直後の大きさの変更で画面が空になる。
                 win.RestoreActiveIndex(snapshot.ActiveItemIndex);
+                win.RestoreTiles(snapshot.TileLayout);
+                win.Window.Show();
                 if (snapshot.IsMaximized) win.Window.WindowState = WindowState.Maximized;
                 if (snapshot.IsTopmost) win.SetTopmost(true);
             }

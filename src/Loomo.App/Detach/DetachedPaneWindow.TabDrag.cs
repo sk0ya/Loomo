@@ -37,6 +37,8 @@ public partial class DetachedPaneWindow
 
     private void OnTabPreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
+        if (TrySelectByClick(e))
+            return;
         _dragStart = e.GetPosition(this);
         _pressedItem = ResolveItem(e.OriginalSource);
         _grabOffsetX = _pressedItem is not null && ContainerFor(_pressedItem) is { } container
@@ -82,6 +84,12 @@ public partial class DetachedPaneWindow
     private void OnTabPreviewMouseUp(object sender, MouseButtonEventArgs e)
     {
         _pressedItem = null;
+        if (_selectingByClick)
+        {
+            _selectingByClick = false;
+            e.Handled = true;   // 選んだだけ：タブは切り替えない
+            return;
+        }
         if (_reorderItem is null)
             return;
         EndReorder();

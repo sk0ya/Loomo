@@ -641,10 +641,14 @@ public sealed class DetachedWindowSnapshot
     public bool IsTopmost { get; set; }
     public int ActiveItemIndex { get; set; }
     public List<DetachedItemSnapshot> Items { get; set; } = new();
+    /// <summary>タイル表示（§24.132）の分け方。葉は <see cref="DetachedItemSnapshot.Id"/> を指す。並べていなければ null。</summary>
+    public ViewportNodeSnapshot? TileLayout { get; set; }
 }
 
 public sealed class DetachedItemSnapshot
 {
+    /// <summary>窓の中でのタブの印（<see cref="DetachedWindowSnapshot.TileLayout"/> が指す）。</summary>
+    public Guid Id { get; set; }
     public string Kind { get; set; } = "";
     public string? FilePath { get; set; }
     public string? Text { get; set; }

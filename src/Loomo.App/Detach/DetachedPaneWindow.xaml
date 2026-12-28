@@ -108,8 +108,18 @@
                                     <Trigger SourceName="TabBorder" Property="IsMouseOver" Value="True">
                                         <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource Bg}" />
                                     </Trigger>
-                                    <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                        <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource SelectionBg}" />
+                                        <Setter TargetName="TabTitle" Property="Foreground" Value="{DynamicResource Fg}" />
+                                    </DataTrigger>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsActive}" Value="True" />
+                                            <Condition Binding="{Binding IsSelected}" Value="False" />
+                                        </MultiDataTrigger.Conditions>
                                         <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource Panel}" />
+                                    </MultiDataTrigger>
+                                    <DataTrigger Binding="{Binding IsActive}" Value="True">
                                         <!-- 名前は本文の色の太字で言い切る（TABS と同じく、アクセントは焦点のあるペインだけに使う）。 -->
                                         <Setter TargetName="TabTitle" Property="Foreground" Value="{DynamicResource Fg}" />
                                         <Setter TargetName="TabTitle" Property="FontWeight" Value="SemiBold" />
@@ -201,7 +211,11 @@
              左・右・下はリサイズ枠（WindowChrome.ResizeBorderThickness）のぶん内側へ寄せる（コード側で設定）。
              枠の上は WM_NCHITTEST が非クライアントと答えるので WPF にマウスが届かない——中身を窓の縁まで
              敷くと、縁に貼り付くエディタのスクロールバー（幅 6px＝枠と同じ）が見えているのに一切掴めない。 -->
-        <Grid x:Name="ContentHost" />
+        <Grid>
+            <Grid x:Name="ContentHost" />
+            <!-- 並べる見本（§24.132）を重ねる器。中身は使うときに作る。 -->
+            <Grid x:Name="TabTileHost" />
+        </Grid>
         </DockPanel>
 
         <!-- タイトルバー移動中、カーソルが別の切り離し窓に入ったことを明示する。ドラッグ元にも表示して、

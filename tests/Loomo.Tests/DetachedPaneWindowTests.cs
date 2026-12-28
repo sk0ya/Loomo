@@ -5,6 +5,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using sk0ya.Loomo.App.Detach;
+using sk0ya.Loomo.App.Layout;
+using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.App.ViewModels;
 using sk0ya.Loomo.App.Views;
 using Xunit;
@@ -267,6 +269,95 @@ public class DetachedPaneWindowTests
             Assert.False(window.Contains(item));
             Assert.True(window.Contains(keep));
         });
+    }
+
+    [Fact]
+    public void 種類の違うタブも一つの並びに並び_閉じるとその区画だけ畳み_保存した分け方が戻る()
+    {
+        RunSta(() =>
+        {
+            var manager = NewManager(new Window());
+            var window = new DetachedPaneWindow(manager);
+            var editor = NewItem("a.cs");
+            var terminal = new DetachedItem(DetachKind.TerminalMove, "pwsh", new Border());
+            var diff = new DetachedItem(DetachKind.EditorMirror, "差分", new Border());
+            foreach (var item in new[] { editor, terminal, diff })
+                window.AddItem(item);
+            Assert.Equal(1, Shown());
+
+            Tile(window, [editor, terminal, diff]);
+            Assert.Equal(3, Shown());
+            Assert.True(editor.IsActive);   // 1 番のタブが選ばれる
+
+            var saved = window.Capture(item => new DetachedItemSnapshot { Kind = item.Kind.ToString() });
+            Assert.NotNull(saved.TileLayout);
+
+            window.RemoveItem(terminal, dispose: true);
+            Assert.Equal(2, Shown());
+            Assert.True(editor.IsActive);
+
+            var restored = new List<DetachedItem>();
+            manager.Restore([saved], _ => { var item = NewItem("戻した"); restored.Add(item); return item; });
+            Assert.Equal(saved.Items.Select(item => item.Id), restored.Select(item => item.Id));
+            Assert.All(restored, item => Assert.Equal(Visibility.Visible, item.Content.Visibility));
+            manager.CloseAll();
+
+            int Shown() => new[] { editor, terminal, diff }.Count(item => item.Content.Visibility == Visibility.Visible && item.Content.Parent is not null);
+        });
+    }
+
+    [Fact]
+    public void 並べている最中に映っていないタブを選ぶと_選んでいる区画だけが替わる()
+    {
+        RunSta(() =>
+        {
+            var window = NewWindow();
+            var items = new[] { NewItem("1"), NewItem("2"), NewItem("3") };
+            foreach (var item in items)
+                window.AddItem(item);
+            Tile(window, [items[0], items[1]]);
+
+            window.SetActive(items[2]);
+
+            Assert.Equal([Visibility.Collapsed, Visibility.Visible, Visibility.Visible], items.Select(item => item.Content.Visibility));
+            Assert.Contains("タイル表示をやめる", Headers(window.BuildTabMenu(items[2])));
+            Assert.DoesNotContain("タイル表示をやめる", Headers(window.BuildTabMenu(items[0])));
+            window.BuildTabMenu(items[2]).Items.OfType<MenuItem>().Single(entry => (string)entry.Header == "タイル表示をやめる")
+                .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Assert.Equal([Visibility.Collapsed, Visibility.Collapsed, Visibility.Visible], items.Select(item => item.Content.Visibility));
+        });
+    }
+
+    [Fact]
+    public void 五枚以上なら選ぶまで並べられず_選んだ分だけを相手にする()
+    {
+        RunSta(() =>
+        {
+            var window = NewWindow();
+            var items = Enumerable.Range(1, 5).Select(n => NewItem(n.ToString())).ToList();
+            foreach (var item in items)
+                window.AddItem(item);
+
+            var entry = TileEntry();
+            Assert.False(entry.IsEnabled);
+            Assert.Equal("タイル表示（Ctrl＋クリックで 4 個まで選ぶ）", entry.Header);
+
+            window.SelectTab(items[0], range: false);   // 見ている 5 枚目と一緒に選ばれる
+            Assert.Equal(["1", "5"], items.Where(item => item.IsSelected).Select(item => item.Title));
+            Assert.True(TileEntry().IsEnabled);
+
+            window.SelectTab(items[0], range: true);    // 5 枚目からここまで
+            Assert.False(TileEntry().IsEnabled);
+            Assert.Equal("タイル表示（4 個まで）", TileEntry().Header);
+
+            MenuItem TileEntry() => window.BuildTabMenu(items[0]).Items.OfType<MenuItem>().Single(it => ((string)it.Header).StartsWith("タイル表示"));
+        });
+    }
+
+    private static void Tile(DetachedPaneWindow window, IReadOnlyList<DetachedItem> items)
+    {
+        var tabs = items.Select(item => new TabTileTab(item.Id, PaneKind.Editor, item.Title)).ToList();
+        ((ITabTileRoomView)window).Apply(TabTilePlan.Choices(tabs)[0], tabs);
     }
 
     private static IEnumerable<object?> Headers(ContextMenu menu) => menu.Items.OfType<MenuItem>().Select(entry => entry.Header);

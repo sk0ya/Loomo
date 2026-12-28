@@ -19,8 +19,8 @@ namespace sk0ya.Loomo.App.Views;
 
 /// <summary>
 /// 切り離した項目（<see cref="DetachedItem"/>）をタブとして表示するフローティングウィンドウ。
-/// アクティブ項目の実コントロールだけを <c>ContentHost</c> に載せ、他は <see cref="Visibility.Collapsed"/> で
-/// 退避する（ブラウザタブと同じ流儀）。タブはウィンドウ間をドラッグ&ドロップで移動でき、ウィンドウ外へ
+/// 中身は <see cref="PaneSplitView"/> が <c>ContentHost</c> に載せる——ふだんはアクティブな 1 枚、タイル表示
+/// （§24.132・<c>DetachedPaneWindow.Tile.cs</c>）では並べたタブ。ほかは退避する。タブはウィンドウ間をドラッグ&ドロップで移動でき、ウィンドウ外へ
 /// 落とすと新しいウィンドウへ分離する（調停は <see cref="DetachedWindowManager"/>）。
 /// </summary>
 public partial class DetachedPaneWindow : Window, IDetachedPaneWindow
@@ -35,7 +35,8 @@ public partial class DetachedPaneWindow : Window, IDetachedPaneWindow
     {
         _manager = manager;
         InitializeComponent();
-        ContentHost.Margin = ContentInsetForResizeBorder(WindowChrome.GetWindowChrome(this));
+        ContentHost.Margin = TabTileHost.Margin = ContentInsetForResizeBorder(WindowChrome.GetWindowChrome(this));
+        _views = CreateViews();
         SetResourceReference(FrameActiveBrushProperty, "Accent");
         SetResourceReference(FrameInactiveBrushProperty, "Border");
         Activated += (_, _) => ApplyFrameColor();
@@ -373,9 +374,6 @@ public partial class DetachedPaneWindow : Window, IDetachedPaneWindow
     {
         _items.Add(item);
         ViewportTree.Detach(item.Content);
-        item.Content.Visibility = Visibility.Collapsed;
-        if (!ContentHost.Children.Contains(item.Content))
-            ContentHost.Children.Add(item.Content);
         SetActive(item);
         _manager.NotifyChanged();
     }
@@ -387,8 +385,9 @@ public partial class DetachedPaneWindow : Window, IDetachedPaneWindow
         if (!_items.Remove(item))
             return;
 
-        var wasActive = item.IsActive;
-        ContentHost.Children.Remove(item.Content);
+        var wasShown = _views.IsShown(item.Id);
+        item.IsSelected = false;
+        _views.RemoveTab(item.Id);   // 並べていたなら、その区画を畳む
         ViewportTree.Detach(item.Content);
         if (dispose)
             item.Dispose();
@@ -398,19 +397,21 @@ public partial class DetachedPaneWindow : Window, IDetachedPaneWindow
             Close();
             return;
         }
-        if (wasActive)
-            SetActive(_items[^1]);
+        if (wasShown)
+            SetActive(_items.FirstOrDefault(it => it.Id == _views.FocusedTabId) ?? _items[^1]);
     }
 
-    /// <summary>指定項目をアクティブにする（他は退避）。</summary>
+    /// <summary>指定項目をアクティブにする。並べているときは、もう映っている区画ならそこを選び、映っていなければ選んでいる区画の中身を替える。</summary>
     internal void SetActive(DetachedItem item)
     {
+        _views.Activate(item.Id, focusControl: false);
+        MarkActive(item);
+    }
+
+    private void MarkActive(DetachedItem item)
+    {
         foreach (var it in _items)
-        {
-            var on = ReferenceEquals(it, item);
-            it.IsActive = on;
-            it.Content.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-        }
+            it.IsActive = ReferenceEquals(it, item);
         Title = $"{item.Title} — Loomo";
         QueueActiveTabIntoView();
         _manager.NotifyChanged();
@@ -425,8 +426,17 @@ public partial class DetachedPaneWindow : Window, IDetachedPaneWindow
             IsMaximized = WindowState == WindowState.Maximized,
             IsTopmost = Topmost,
             ActiveItemIndex = Math.Max(0, _items.ToList().FindIndex(i => i.IsActive)),
-            Items = _items.Select(captureItem).Where(i => i is not null).Cast<DetachedItemSnapshot>().ToList()
+            Items = _items.Select(CaptureItem).Where(i => i is not null).Cast<DetachedItemSnapshot>().ToList(),
+            TileLayout = _views.LeafCount > 1 ? _views.Capture() : null
         };
+
+        DetachedItemSnapshot? CaptureItem(DetachedItem item)
+        {
+            var saved = captureItem(item);
+            if (saved is not null)
+                saved.Id = item.Id;
+            return saved;
+        }
     }
 
     internal void RestoreActiveIndex(int index)
@@ -439,7 +449,6 @@ public partial class DetachedPaneWindow : Window, IDetachedPaneWindow
     {
         foreach (var item in _items.ToList())
         {
-            ContentHost.Children.Remove(item.Content);
             ViewportTree.Detach(item.Content);
             item.Release();
         }
@@ -456,6 +465,7 @@ public partial class DetachedPaneWindow : Window, IDetachedPaneWindow
     void IDetachedPaneWindow.RemoveItem(DetachedItem item, bool dispose) => RemoveItem(item, dispose);
     void IDetachedPaneWindow.SetActive(DetachedItem item) => SetActive(item);
     void IDetachedPaneWindow.RestoreActiveIndex(int index) => RestoreActiveIndex(index);
+    void IDetachedPaneWindow.RestoreTiles(ViewportNodeSnapshot? layout) => RestoreTiles(layout);
     void IDetachedPaneWindow.SetTopmost(bool topmost) => SetTopmost(topmost);
     void IDetachedPaneWindow.SetMergeTarget(bool enabled) => SetMergeTarget(enabled);
     void IDetachedPaneWindow.SetMergeSourceHint(bool enabled) => SetMergeSourceHint(enabled);
@@ -471,7 +481,6 @@ public partial class DetachedPaneWindow : Window, IDetachedPaneWindow
         // ユーザーが × で閉じたときも残項目を破棄する（CloseAndDisposeItems 経由なら既に空）。
         foreach (var item in _items.ToList())
         {
-            ContentHost.Children.Remove(item.Content);
             ViewportTree.Detach(item.Content);
             item.Dispose();
         }
@@ -484,8 +493,12 @@ public partial class DetachedPaneWindow : Window, IDetachedPaneWindow
     private void OnTabClick(object sender, MouseButtonEventArgs e)
     {
         // 閉じるボタン経由で既に外れた項目は無視する（全項目が退避＝空表示になるのを防ぐ）。
-        if (ResolveItem(e.OriginalSource) is { } item && _items.Contains(item))
-            SetActive(item);
+        if (ResolveItem(e.OriginalSource) is not { } item || !_items.Contains(item))
+            return;
+        ClearSelection();
+        SetActive(item);
+        if (_views.LeafCount > 1)
+            _views.FocusFocused();   // 枠の付いた区画と、打った字の行き先を揃える
     }
 
     /// <summary>タブの右クリック（§21.4.1）。</summary>
@@ -494,6 +507,8 @@ public partial class DetachedPaneWindow : Window, IDetachedPaneWindow
         if (sender is not FrameworkElement { DataContext: DetachedItem item } target || !_items.Contains(item))
             return;
         e.Handled = true;
+        if (!item.IsSelected)
+            ClearSelection();   // 選択の外を押したら、そのタブだけを相手にする
         var menu = BuildTabMenu(item);
         menu.PlacementTarget = target;
         menu.IsOpen = true;
@@ -508,12 +523,19 @@ public partial class DetachedPaneWindow : Window, IDetachedPaneWindow
             Add("メインウィンドウへ戻す", () => _manager.ReturnToMain(this, item));
             menu.Items.Add(new Separator());
         }
+        if (_items.Count > 1)
+        {
+            Add(TileMenuHeader, StartTabTile, TileTargets.Count is >= TabTilePlan.MinTabs and <= TabTilePlan.MaxTabs);
+            if (_views.LeafCount > 1 && _views.IsShown(item.Id))
+                Add("タイル表示をやめる", () => Untile(item));
+            menu.Items.Add(new Separator());
+        }
         Add("閉じる", () => RemoveItem(item, dispose: true));
         return menu;
 
-        void Add(string header, Action run)
+        void Add(string header, Action run, bool enabled = true)
         {
-            var entry = new MenuItem { Header = header };
+            var entry = new MenuItem { Header = header, IsEnabled = enabled };
             entry.Click += (_, _) => run();
             menu.Items.Add(entry);
         }

@@ -32,6 +32,9 @@ internal interface IDetachedPaneWindow
 
     void RestoreActiveIndex(int index);
 
+    /// <summary>保存しておいたタイル表示（§24.132）を戻す。並べていなければ null。</summary>
+    void RestoreTiles(ViewportNodeSnapshot? layout);
+
     /// <summary>常に手前（タイトルバーのピン・§24.36）。</summary>
     void SetTopmost(bool topmost);
 

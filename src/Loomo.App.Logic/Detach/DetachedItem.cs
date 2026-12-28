@@ -18,7 +18,8 @@ internal sealed record DetachReturn(TabEntryKind Kind, Action Apply);
 /// タブはウィンドウ間を移動できる（<see cref="DetachedWindowManager"/> が再ペアレントする）。</summary>
 internal sealed partial class DetachedItem : ObservableObject
 {
-    public Guid Id { get; } = Guid.NewGuid();
+    /// <summary>窓の中でのタブの印。並べた分け方（§24.132）が指すので、保存した窓を戻すときは元の値に戻す。</summary>
+    public Guid Id { get; internal set; } = Guid.NewGuid();
     public DetachKind Kind { get; }
 
     /// <summary>ウィンドウの <c>ContentHost</c> に載せる実コントロール（1インスタンス）。</summary>
@@ -28,6 +29,8 @@ internal sealed partial class DetachedItem : ObservableObject
     [ObservableProperty] private ImageSource? _icon;
     /// <summary>所属ウィンドウ内でアクティブ表示中か（タブ強調・可視制御に使う）。</summary>
     [ObservableProperty] private bool _isActive;
+    /// <summary>Ctrl・Shift＋クリックで選んでいるか（タイル表示の対象・§24.132）。</summary>
+    [ObservableProperty] private bool _isSelected;
 
     /// <summary>メイン窓のタブ帯へ戻せるならその戻し方（null＝戻せない。Diff・EditorSupport は
     /// 対応するタブ帯がメインに無い）。</summary>
