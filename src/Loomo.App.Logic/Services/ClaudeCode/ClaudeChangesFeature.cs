@@ -123,7 +123,7 @@ internal sealed class ClaudeChangesFeature(
                 var (places, counts, _) = await ReadClaudeWorkAsync(ClaudeSessionWorkReader.Read(transcript), hookCwd);
                 return new { Places = places, Counts = counts };
             });
-            if (read is null || !IsCurrent(tabId, generation) || terminals.Tabs.All(tab => tab.Id != tabId))
+            if (read is null || !IsCurrent(tabId, generation) || terminals.AllTabs.All(tab => tab.Id != tabId))
                 return;
             _transcripts[tabId] = transcript;
             vm.ClaudeChanges.Post(tabId, read.Places, read.Counts);

@@ -166,7 +166,7 @@
                         <MenuItem Header="切り替えずに覗く"
                                   Visibility="{Binding CanRename, Converter={StaticResource BoolToVis}}"
                                   Click="OnPeekMenuClick" />
-                        <MenuItem Header="別ウィンドウで開く"
+                        <MenuItem Header="{Binding DetachHeader}"
                                   Command="{Binding PlacementTarget.Tag.DetachTabCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                   CommandParameter="{Binding}" />
                         <!-- エディタ（ファイル）・ブラウザ（URL）：起動中の別の Loomo へ渡す。相手は開いたときに

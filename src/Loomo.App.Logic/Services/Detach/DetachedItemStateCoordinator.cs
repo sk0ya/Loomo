@@ -49,7 +49,7 @@ internal static class DetachedItemStateCoordinator
         Func<Guid, DetachedItem?> createEditorMirror,
         Func<DetachedItemSnapshot, DetachedItem?> createEditorMove,
         Func<string, DetachedItem?> createEditorSupportMirror,
-        Func<string?, DetachedItem> createTerminalSpinoff,
+        Func<DetachedItemSnapshot, DetachedItem> createTerminal,
         Func<string?, DetachedItem> createBrowserSpinoff,
         Func<string?, DetachedItem?>? createViewer = null)
     {
@@ -67,7 +67,7 @@ internal static class DetachedItemStateCoordinator
             return createEditorSupportMirror(snapshot.FilePath);
 
         if (kind is DetachKind.TerminalSpinoff or DetachKind.TerminalMove)
-            return createTerminalSpinoff(snapshot.WorkingDirectory);
+            return createTerminal(snapshot);
 
         if (kind == DetachKind.BrowserSpinoff)
             return createBrowserSpinoff(snapshot.Url);

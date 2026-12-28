@@ -270,11 +270,13 @@ public sealed class ViewerTests : IDisposable
     [Fact]
     public async Task 回せるのは書いてあるコマンドだけ_行は固定で_渡した値は環境変数と変数に入る()
     {
+        // 期限は長め：コマンドは低い優先度で走るので、ほかのテストが CPU を埋めていると、PowerShell の起動だけで
+        // 30 秒を超えることがあった（2026-12-28）。
         var viewer = Place("runner", """
             {
               "api": ["run"],
               "commands": {
-                "echo": { "command": "Write-Output \"arg=$env:LOOMO_ARG_1 n=$env:LOOMO_ARGC\"; Write-Output \"in=$LoomoInput\"; exit 3", "timeoutSeconds": 30 },
+                "echo": { "command": "Write-Output \"arg=$env:LOOMO_ARG_1 n=$env:LOOMO_ARGC\"; Write-Output \"in=$LoomoInput\"; exit 3", "timeoutSeconds": 120 },
                 "where": { "command": "(Get-Location).Path", "cwd": "viewer" }
               }
             }

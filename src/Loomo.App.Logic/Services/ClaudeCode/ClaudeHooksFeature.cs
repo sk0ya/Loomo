@@ -63,7 +63,7 @@ internal sealed class ClaudeHooksFeature(
     /// <summary>フックを 1 件受ける（UI スレッドで）。パイプ（前の版のスクリプト）と MCP の橋（§45.3 P0a）の両方から来る。</summary>
     public void Receive(Guid tabId, JsonObject hookEvent)
     {
-        if (terminals.Tabs.All(tab => tab.Id != tabId))
+        if (terminals.AllTabs.All(tab => tab.Id != tabId))
             return;   // 別の Loomo のタブ（パイプ名はユーザーで共有）か、閉じたタブ
         switch ((string?)hookEvent["hook_event_name"])
         {
@@ -102,7 +102,7 @@ internal sealed class ClaudeHooksFeature(
         var transcript = (string?)hookEvent["transcript_path"];
         _ = Task.Run(() => ClaudeLastReply.Read(message, transcript)).ContinueWith(task =>
         {
-            if (!task.IsCompletedSuccessfully || terminals.Tabs.All(tab => tab.Id != tabId)
+            if (!task.IsCompletedSuccessfully || terminals.AllTabs.All(tab => tab.Id != tabId)
                 || _replyGeneration.GetValueOrDefault(tabId) != generation)
                 return;
             if (paneActivity.SetAgentReply(tabId, task.Result))

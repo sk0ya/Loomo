@@ -6,6 +6,6 @@ public partial class ShellWindow {
     private WorktreeRoomFeature Worktrees => _worktrees ??= new WorktreeRoomFeature(
         _vm, _workspace,
         () => _paneActivity.AgentTabs().Select(agent => new WorktreeAgentSighting(agent.State, agent.TranscriptPath,
-            _terminalTabs.FirstOrDefault(t => t.Id == agent.TabId)?.View.WorkingDirectory)),
+            CurrentTerminalWorkspace.AllTabs.FirstOrDefault(t => t.Id == agent.TabId)?.View.WorkingDirectory)),
         this, this, this, this, this, this);
 }

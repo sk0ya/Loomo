@@ -142,7 +142,7 @@ internal sealed class TerminalSupportFeature(
             await model.RefreshClaudeAsync(hooked, unresolvedReason: null);
             return;
         }
-        var claimed = terminals.Tabs
+        var claimed = terminals.AllTabs
             .Where(t => t.Id != subject.TabId)
             .Select(t => activity.AgentSessionOf(t.Id)?.SessionId)
             .OfType<string>()

@@ -2,10 +2,13 @@
 using sk0ya.Loomo.Core.Files;
 
 namespace sk0ya.Loomo.App.Views;
-/// <summary>ShellWindow: ペイン項目の別ウィンドウ切り離し。Editor は同一ファイルの複製＋双方向テキスト同期、 Terminal/Browser は同期なしの新規スピンオフ。ウィンドウ管理・タブ結合は <see cref="DetachedWindowManager"/>。 状態はワークスペースのスナップショットへ保存し、切替・再起動時に復元する。</summary>
+/// <summary>ShellWindow: ペイン項目の別ウィンドウ切り離し。Editor は同一ファイルの複製＋双方向テキスト同期、 Terminal は移動（同じシェル）、Browser は同期なしの新規スピンオフ。ウィンドウ管理・タブ結合は <see cref="DetachedWindowManager"/>。 状態はワークスペースのスナップショットへ保存し、切替・再起動時に復元する。</summary>
 public partial class ShellWindow {
     private DetachedWindowManager? _detached;
-    private DetachedWindowManager Detached => _detached ??= new DetachedWindowManager(this, manager => new DetachedPaneWindow(manager), () => SaveActiveWorkspaceSnapshot());
+    private DetachedWindowManager Detached => _detached ??= new DetachedWindowManager(this, manager => new DetachedPaneWindow(manager), () => {
+        SaveActiveWorkspaceSnapshot();
+        PaneActivity.MarkShownTabsSeen();   // 別ウィンドウで見えるようになったタブの「入力待ち」も流す
+    });
     private PaneTabOverflowPresenter? _paneTabOverflowPresenter;
     private PaneTabOverflowPresenter PaneTabOverflow
         => _paneTabOverflowPresenter ??= new PaneTabOverflowPresenter(
@@ -15,8 +18,12 @@ public partial class ShellWindow {
         => _detachedBrowserLifecycle ??= new DetachedBrowserLifecycleController(
             Dispatcher, () => BrowserRoom.CreateBrowserView(), item => _detached?.AllItems.Contains(item) == true,
             OpenUrlInDetachedWindow, DefaultBrowserUrl);
-    private DetachedItemSnapshot? CaptureDetachedItem(DetachedItem item)
-        => DetachedItemStateCoordinator.Capture(item);
+    private DetachedItemSnapshot? CaptureDetachedItem(DetachedItem item) {
+        var snapshot = DetachedItemStateCoordinator.Capture(item);
+        if (snapshot is not null && item.Terminal is { } tab)
+            snapshot.Terminal = TerminalSessions.CaptureTab(tab);
+        return snapshot;
+    }
 
     private DetachedItem? RestoreDetachedItem(DetachedItemSnapshot snapshot) {
         return DetachedItemStateCoordinator.Restore(
@@ -26,7 +33,7 @@ public partial class ShellWindow {
             TryCreateEditorMirrorItem,
             CreateRestoredEditorMove,
             CreateRestoredEditorSupportMirror,
-            CreateTerminalSpinoffItem,
+            saved => CreateTerminalItem(TerminalSessions.RestoreDetachedTab(saved.Terminal, saved.WorkingDirectory)),
             CreateBrowserSpinoffItem,
             CreateRestoredViewerItem);
     }
@@ -56,8 +63,12 @@ public partial class ShellWindow {
         return item;
     }
     private void OnSidebarTabDetachRequested(object? sender, TabEntryViewModel tab) {
+        if (tab.Kind == TabEntryKind.Terminal) {
+            MoveTerminalToWindow(tab.Id);
+            return;
+        }
         DetachedItem? item = tab.Kind switch {
-            TabEntryKind.Editor => TryCreateEditorMirrorItem(tab.Id), TabEntryKind.Terminal => CreateTerminalSpinoffItem(_terminalTabs.FirstOrDefault(t => t.Id == tab.Id)), TabEntryKind.Browser => CreateBrowserSpinoffItem(_browserTabs.FirstOrDefault(t => t.Id == tab.Id)),
+            TabEntryKind.Editor => TryCreateEditorMirrorItem(tab.Id), TabEntryKind.Browser => CreateBrowserSpinoffItem(_browserTabs.FirstOrDefault(t => t.Id == tab.Id)),
             TabEntryKind.Viewer => RealizedViewerPane()?.Take(tab.Id) is { } viewer ? CreateViewerDetachedItem(viewer) : null,
             _ => null
         };
@@ -70,10 +81,8 @@ public partial class ShellWindow {
             Detached.Detach(item);
     }
     private void OnDetachTerminalPane(object sender, RoutedEventArgs e) {
-        var src = _terminalViews?.FocusedTabId is { } id
-            ? _terminalTabs.FirstOrDefault(t => t.Id == id)
-            : _activeTerminalTab;
-        Detached.Detach(CreateTerminalSpinoffItem(src));
+        if ((_terminalViews?.FocusedTabId ?? _activeTerminalTab?.Id) is { } id)
+            MoveTerminalToWindow(id);
     }
     private void OnDetachBrowserPane(object sender, RoutedEventArgs e)
         => Detached.Detach(CreateBrowserSpinoffItem(_activeBrowserTab));
@@ -144,19 +153,76 @@ public partial class ShellWindow {
         => DetachedEditorMirrorCoordinator.TryCreate(
             _editorTabs, sourceTabId, () => CreateEditorTab(),
             (editor, path) => LoadEditorFile(editor, path),
-            path => _tabIcons.GetFileIcon(path), AdoptEditorTab, _editorDocumentEvents);
-    private DetachedItem CreateTerminalSpinoffItem(TerminalTab? sourceTab)
-        => CreateTerminalSpinoffItem(sourceTab?.View.WorkingDirectory);
-    private DetachedItem CreateTerminalSpinoffItem(string? sourceDirectory) {
-        var cwd = DetachedLaunchTargetPolicy.ResolveTerminalWorkingDirectory(
-            sourceDirectory, _activeWorkspace?.RootPath, _terminal.CurrentDirectory);
-        var view = new TerminalTabView("pwsh.exe", cwd) { AutoFocusOnStart = false };
-        _appearance.ApplyTerminalAppearance(view);
-        // メインの帯へ戻すときはここで張った見出し追従を外し、メインのタブとしての配線を張り直す
-        // （タブの実体＝生きたセッションはそのまま運ぶ）。
-        return DetachedTerminalLifecycleController.CreateItem(
-            DetachKind.TerminalSpinoff, view, _tabIcons.GetTerminalIcon(),
-            () => HookTerminalTab(new TerminalTab(Guid.NewGuid(), view)), AdoptTerminalTab);
+            path => _tabIcons.GetFileIcon(path), AdoptEditorTab,
+            id => {
+                EnsurePaneVisibleOrSwapTopLeft(PaneKind.Editor);
+                ActivateEditorTab(id);
+                FocusPane(PaneKind.Editor);
+            },
+            _editorDocumentEvents);
+    /// <summary>ターミナルのタブを、シェルごと別ウィンドウへ移す（§21.4.1）。複製は作らない——同じ画面を 2 つ映せないうえ、
+    /// 新しいシェルを立てると、見ていた画面も動いているもの（Claude Code など）も元の窓に置き去りになる。</summary>
+    private void MoveTerminalToWindow(Guid id) {
+        var index = _terminalTabs.FindIndex(t => t.Id == id);
+        if (index < 0)
+            return;
+        var tab = _terminalTabs[index];
+        var wasActive = _activeTerminalTab?.Id == id;
+        ViewportTree.Detach(tab.View);
+        _terminalTabs.RemoveAt(index);
+        CurrentTerminalWorkspace.Detached.Add(tab);
+        _vm.Tabs.RemoveTerminalTab(id);
+        _terminalViews?.RemoveTab(id);
+        CompleteTerminalRemoval(index, wasActive, focus: false);
+        Detached.Detach(CreateTerminalItem(tab));
+        FocusDetachedTerminal(tab);
+    }
+    private DetachedItem CreateTerminalItem(TerminalTab tab) {
+        var workspace = CurrentTerminalWorkspace;
+        return new DetachedItem(DetachKind.TerminalMove,
+            TabsViewModel.TerminalTitle(tab.CustomName, TerminalHeaderWithAgentMark(tab.Id, tab.View.HeaderTitle)),
+            tab.View, _tabIcons.GetTerminalIcon(),
+            dispose: () => {
+                workspace.Detached.Remove(tab);
+                _ = CloseDetachedTerminalAsync(tab);
+            }) {
+            Terminal = tab,
+            Suspend = static () => { },   // 窓だけ無くなる：タブとシェルは workspace.Detached に残る
+            Return = new DetachReturn(TabEntryKind.Terminal, () => {
+                workspace.Detached.Remove(tab);
+                AdoptTerminalTab(tab);
+            })
+        };
+    }
+    /// <summary>窓の × で閉じた：ペインのタブを閉じたときと同じ（しばらくは開き直せる・§24.41）。</summary>
+    private async Task CloseDetachedTerminalAsync(TerminalTab tab) {
+        await EndTerminalAsync(tab);
+        ForgetTerminal(tab.Id);
+    }
+    private DetachedItem? DetachedTerminalItem(Guid tabId)
+        => _detached?.AllItems.FirstOrDefault(item => item.Terminal?.Id == tabId);
+    private bool RevealDetachedTerminal(Guid tabId) {
+        if (DetachedTerminalItem(tabId) is not { Terminal: { } tab } item || !Detached.Reveal(item))
+            return false;
+        FocusDetachedTerminal(tab);
+        return true;
+    }
+    // 載せ替えた直後はまだ焦点を受け取れないので、読み込みの後で。
+    private void FocusDetachedTerminal(TerminalTab tab)
+        => Dispatcher.BeginInvoke(DispatcherPriority.Input, () => {
+            if (DetachedTerminalItem(tab.Id) is not null)
+                tab.View.FocusTerminal();
+        });
+    private bool IsDetachedTerminalShown(Guid tabId, bool windowActive)
+        => DetachedTerminalItem(tabId) is { } item && item.Content.IsVisible
+           && Detached.WindowOf(item)?.Window is { } window && window.WindowState != WindowState.Minimized
+           && (!windowActive || window.IsActive);
+    /// <summary>窓を戻せなかったタブ（保存した窓が壊れていた等）は、見えないまま残さずペインへ戻す。</summary>
+    private void AdoptStrayDetachedTerminals() {
+        foreach (var tab in CurrentTerminalWorkspace.Detached.Where(tab => DetachedTerminalItem(tab.Id) is null).ToList()) {
+            CurrentTerminalWorkspace.Detached.Remove(tab);
+            AddTerminalRow(tab);
+        }
     }
     private DetachedItem CreateBrowserSpinoffItem(BrowserTab? sourceTab)
         => CreateBrowserSpinoffItem(BrowserPaneController.BrowserUrlOf(sourceTab));
@@ -180,6 +246,7 @@ public partial class ShellWindow {
             Return = new DetachReturn(TabEntryKind.Browser, () => {
                 address.Note(DetachedBrowserLifecycleController.CurrentUrl(host));   // 行き先は手放す前に控える（捨てた器から読まない）
                 DetachedBrowserLifecycleController.DisposeContent(host);
+                EnsurePaneVisibleOrSwapTopLeft(PaneKind.Browser);
                 _ = BrowserRoom.CreateBrowserTabAsync(address.Value);
                 FocusPane(PaneKind.Browser);
             })
@@ -301,7 +368,6 @@ public partial class ShellWindow {
             return;
         e.Handled = true;
         Detached.ReturnDraggedToMain();
-        Activate();   // 戻した先はメイン窓＝前へ出す（掴んでいた切り離し窓が前面のままだと戻り先が見えない）
     }
     private bool CanReturnDetachedTab(object sender, DragEventArgs e)
         => e.Data.GetDataPresent(DetachedPaneWindow.DetachDragFormat)
@@ -312,6 +378,7 @@ public partial class ShellWindow {
     /// 切り離したときの同じ <see cref="EditorTab"/> なので、
     /// タブ ID・コントロールに張った配線・未保存の本文・カーソル位置が切り離す前のまま続く。</summary>
     private void AdoptEditorTab(EditorTab tab) {
+        EnsurePaneVisibleOrSwapTopLeft(PaneKind.Editor);
         _editorTabs.Add(tab);
         _vm.Tabs.AddEditorTab(tab.Id, tab.PeekFilePath, tab.PeekIsModified, false);
         ActivateEditorTab(tab.Id);
@@ -321,10 +388,14 @@ public partial class ShellWindow {
     }
     /// <summary>切り離しウィンドウから戻ってきたターミナルタブを帯へ迎える（生きたセッションのまま）。</summary>
     private void AdoptTerminalTab(TerminalTab tab) {
-        _terminalTabs.Add(tab);
-        _vm.Tabs.AddTerminalTab(tab.Id, tab.View.HeaderTitle, false, tab.CustomName, tab.ColorKey, tab.Note);
+        EnsurePaneVisibleOrSwapTopLeft(PaneKind.Terminal);
+        AddTerminalRow(tab);
         ActivateTerminalTab(tab.Id);
         FocusPane(PaneKind.Terminal);
         SaveActiveWorkspaceSnapshot();
+    }
+    private void AddTerminalRow(TerminalTab tab) {
+        _terminalTabs.Add(tab);
+        _vm.Tabs.AddTerminalTab(tab.Id, TerminalHeaderWithAgentMark(tab.Id, tab.View.HeaderTitle), false, tab.CustomName, tab.ColorKey, tab.Note);
     }
 }

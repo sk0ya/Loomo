@@ -16,6 +16,7 @@ internal static class DetachedEditorMirrorCoordinator
         Action<VimEditorControl, string> loadFile,
         Func<string?, ImageSource?> getFileIcon,
         Action<EditorTab> adoptEditorTab,
+        Action<Guid> activateEditorTab,
         EditorDocumentEvents events)
     {
         var sourceTab = editorTabs.FirstOrDefault(tab => tab.Id == sourceTabId);
@@ -52,10 +53,16 @@ internal static class DetachedEditorMirrorCoordinator
             mirror.Dispose();
         })
         {
-            // 帯へ戻すときは追従を解除して、独立したタブとして迎える。
+            // 元のタブがまだあれば、同じ中身の 2 枚目を増やさずにそこへ戻る。閉じてあれば、追従を解除してタブとして迎える。
             Return = new DetachReturn(TabEntryKind.Editor, () =>
             {
                 Unsync();
+                if (editorTabs.Contains(sourceTab))
+                {
+                    mirror.Dispose();
+                    activateEditorTab(sourceTabId);
+                    return;
+                }
                 adoptEditorTab(mirrorTab);
             })
         };

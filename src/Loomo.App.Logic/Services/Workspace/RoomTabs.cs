@@ -90,7 +90,7 @@ internal sealed class RoomTabs
 
     /// <summary>そのタブを持っているワークスペース（どこにも属さなければ <see cref="Guid.Empty"/>）。</summary>
     public Guid OwnerOfTerminal(Guid tabId)
-        => TerminalWorkspaces.FirstOrDefault(pair => pair.Value.Tabs.Any(t => t.Id == tabId)).Key;
+        => TerminalWorkspaces.FirstOrDefault(pair => pair.Value.AllTabs.Any(t => t.Id == tabId)).Key;
 
     public TerminalTab? FindTerminal(Guid id) => Terminals.FirstOrDefault(t => t.Id == id);
     public EditorTab? FindEditor(Guid id) => Editors.FirstOrDefault(t => t.Id == id);

@@ -387,7 +387,7 @@ public partial class ShellWindow {
         foreach (var tab in _editorTabs)
             if (tab.IsRealized)
                 _appearance.ApplyEditorAppearance(tab.Control);
-        foreach (var tab in _terminalTabs)
+        foreach (var tab in CurrentTerminalWorkspace.AllTabs)
             _appearance.ApplyTerminalAppearance(tab.View);
         if (_editorSupport.Source is not null)
             SupportPane.ScheduleEditorSupportUpdate();

@@ -289,7 +289,7 @@ internal sealed partial class SelectionActions
             SelectionActionMenuBuilder.BuildDiffSendMenu(
                 CompareEntries(control: null, "ターミナルの選択", e.SelectedText, e.HasSelection)),
             text => _ = SearchSelectionInBrowserAsync(text,
-                _terminalTabs.FirstOrDefault(t => ReferenceEquals(t.View, sender)) is { } tab
+                _tabs.CurrentTerminalWorkspace.AllTabs.FirstOrDefault(t => ReferenceEquals(t.View, sender)) is { } tab
                     ? new BrowserSearchOrigin.Terminal(text, tab.Id) : null),
             leadingItems: ClaudeInput.BuildTerminalMenuItem(e.SelectedText, e.HasSelection, _terminalSupport.ReportNotice) is { } claude ? [claude] : null,
             trailingItems: [

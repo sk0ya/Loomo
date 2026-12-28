@@ -27,7 +27,7 @@ public static class WorkspaceSessionCoordinator
         Dictionary<Guid, BrowserWorkspaceTabs> browserWorkspaces)
     {
         if (terminalWorkspaces.Remove(workspaceId, out var terminal))
-            foreach (var tab in terminal.Tabs)
+            foreach (var tab in terminal.AllTabs)
                 await tab.View.CloseAsync();
         if (browserWorkspaces.Remove(workspaceId, out var browser))
             foreach (var tab in browser.Tabs)

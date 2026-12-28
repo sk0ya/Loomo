@@ -27,7 +27,7 @@ internal sealed class HarnessClaude(Func<WorkStartFeature> workStart, IRoomTermi
 
     public bool HasStopped(Guid tabId)
     {
-        if (terminals.Tabs.Any(t => t.Id == tabId))
+        if (terminals.AllTabs.Any(t => t.Id == tabId))
         {
             if (!isBusy(tabId))
                 return _seenBusy.Contains(tabId);

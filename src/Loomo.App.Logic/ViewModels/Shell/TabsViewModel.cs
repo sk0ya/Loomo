@@ -185,6 +185,9 @@ public sealed partial class TabEntryViewModel : ObservableObject
     /// <summary>名前を付けられる種別か（右クリックの「名前を付ける…」の表示可否）。</summary>
     public bool CanRename => Kind == TabEntryKind.Terminal;
 
+    /// <summary>別ウィンドウへ出す項目の名前。ターミナルだけは複製ではなく移動（§21.4.1）。</summary>
+    public string DetachHeader => Kind == TabEntryKind.Terminal ? "別ウィンドウへ移す" : "別ウィンドウで開く";
+
     /// <summary>棚へ下げられる種別か（§24.29）。ターミナルは帯から外すとシェルが死ぬので下げない。</summary>
     public bool CanShelve => Kind is TabEntryKind.Editor or TabEntryKind.Browser;
 
@@ -413,7 +416,7 @@ public sealed partial class TabsViewModel : ObservableObject
     public event EventHandler<TabEntryViewModel>? TabCloseAfterRequested;
     /// <summary>「これより前のタブを閉じる」：同じ Kind の並びで、このタブより前を閉じる（§24.89）。</summary>
     public event EventHandler<TabEntryViewModel>? TabCloseBeforeRequested;
-    /// <summary>「別ウィンドウで開く」：このタブをフローティングウィンドウへ切り離す（複製／スピンオフ）。</summary>
+    /// <summary>「別ウィンドウで開く」：このタブをフローティングウィンドウへ切り離す（ターミナルは移動、ほかは複製）。</summary>
     public event EventHandler<TabEntryViewModel>? TabDetachRequested;
     /// <summary>「名前を付ける…」：タブに人が付けた名前を設定・解除する（Terminal のみ）。</summary>
     public event EventHandler<TabEntryViewModel>? TabRenameRequested;
@@ -1177,7 +1180,7 @@ public sealed partial class TabsViewModel : ObservableObject
     private static string BrowserTitle(string? title)
         => title?.Trim() ?? string.Empty;
 
-    private static string TerminalTitle(string? customName, string? title)
+    internal static string TerminalTitle(string? customName, string? title)
     {
         var shellTitle = TerminalShellTitle(title);
         return customName is null ? shellTitle : $"{customName} · {shellTitle}";

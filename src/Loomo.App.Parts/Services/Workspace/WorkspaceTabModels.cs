@@ -172,6 +172,11 @@ internal sealed class TerminalWorkspaceTabs
         /// <summary>持ち主のワークスペース。null はワークスペースを開く前の仮の集合（常駐させない）。</summary>
         public Guid? WorkspaceId { get; init; }
         public List<TerminalTab> Tabs { get; } = new();
+        /// <summary>別ウィンドウへ移したタブ（§21.4.1）。ペインの並びには居ないが、この部屋の持ち物のまま——ワークスペースを
+        /// 切り替えて窓が閉じても、シェルごとここに残り、戻ってきたときに同じ窓へ載る。</summary>
+        public List<TerminalTab> Detached { get; } = new();
+        /// <summary>ペインの並びと別ウィンドウの両方。</summary>
+        public IEnumerable<TerminalTab> AllTabs => Tabs.Concat(Detached);
         public Guid? ActiveTabId { get; set; }
         public int NextTabNumber { get; set; } = 1;
         public bool IsInitialized { get; set; }

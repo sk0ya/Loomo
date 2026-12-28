@@ -12,7 +12,7 @@ internal sealed class ClaudeInputSender(PaneActivityTracker paneActivity, IRoomT
 {
     /// <summary>Claude Code が動いているターミナルのタブ（前面のタブを先に）。無ければ null。</summary>
     public TerminalTab? ClaudeTab()
-        => paneActivity.AgentTabFor(terminals.ActiveTab?.Id) is { } tabId ? terminals.Tabs.FirstOrDefault(t => t.Id == tabId) : null;
+        => paneActivity.AgentTabFor(terminals.ActiveTab?.Id) is { } tabId ? terminals.AllTabs.FirstOrDefault(t => t.Id == tabId) : null;
 
     /// <summary>エディタの右クリック「ペインへ送る」の先頭に入れる「Claude Code（…）」。Claude Code のタブが無ければ null。</summary>
     public MenuItem? BuildEditorMenuItem(VimEditorControl? control)
@@ -124,7 +124,7 @@ internal sealed class ClaudeInputSender(PaneActivityTracker paneActivity, IRoomT
         }
         // その差分を見せた会話（Diff のファイル一覧から）に Claude が居ればそこへ、居なければいつもの宛先へ。
         var tab = request.TargetTabId is { } preferred && TargetFor(preferred) is { } target
-            ? terminals.Tabs.FirstOrDefault(t => t.Id == target.TabId)
+            ? terminals.AllTabs.FirstOrDefault(t => t.Id == target.TabId)
             : null;
         if ((tab ?? ClaudeTab()) is not { } destination)
         {
@@ -141,7 +141,7 @@ internal sealed class ClaudeInputSender(PaneActivityTracker paneActivity, IRoomT
     public ClaudeHandoffTarget? TargetFor(Guid? preferredTab)
     {
         var tabId = preferredTab ?? paneActivity.AgentTabFor(terminals.ActiveTab?.Id);
-        if (tabId is not { } id || AgentOf(id) is not { } agent || terminals.Tabs.FirstOrDefault(t => t.Id == id) is not { } tab)
+        if (tabId is not { } id || AgentOf(id) is not { } agent || terminals.AllTabs.FirstOrDefault(t => t.Id == id) is not { } tab)
             return null;
         var name = tab.CustomName is { Length: > 0 } custom ? custom
             : agent.Title is { Length: > 0 } title ? title
@@ -215,7 +215,7 @@ internal sealed class ClaudeInputSender(PaneActivityTracker paneActivity, IRoomT
             }
             if (IsAwaitingApproval(tabId)
                 || (_lastSent.TryGetValue(tabId, out var sent) && DateTime.UtcNow - sent < TimeSpan.FromSeconds(3))
-                || terminals.Tabs.FirstOrDefault(t => t.Id == tabId) is not { } tab)   // 別のワークスペースのタブ：戻ってきたら送る
+                || terminals.AllTabs.FirstOrDefault(t => t.Id == tabId) is not { } tab)   // 別のワークスペースのタブ：戻ってきたら送る
                 continue;
             _pending.Remove(instruction);
             _lastSent[tabId] = DateTime.UtcNow;
@@ -269,7 +269,7 @@ internal sealed class ClaudeInputSender(PaneActivityTracker paneActivity, IRoomT
             return;
         }
         await Task.Delay(SubmitDelay);
-        if (terminals.Tabs.Any(t => t.Id == tab.Id))
+        if (terminals.AllTabs.Any(t => t.Id == tab.Id))
             tab.View.SendTerminalInput("\r");
         if (draftKept)
             ToastService.Warning($"{Describe(instruction.Target)}へ送りました。入力欄の書きかけが持ってきたときと変わっていたので、消さずに一緒に送りました");
@@ -291,11 +291,9 @@ internal sealed class ClaudeInputSender(PaneActivityTracker paneActivity, IRoomT
 
     private void Send(TerminalTab tab, string input)
     {
-        if (terminals.Tabs.All(t => t.Id != tab.Id))
+        if (terminals.AllTabs.All(t => t.Id != tab.Id))
             return;   // メニューを開いている間に閉じられた
-        panes.EnsureVisible(PaneKind.Terminal);
-        terminals.Activate(tab.Id);
+        terminals.GoTo(tab.Id);
         tab.View.SendTerminalInput(input);
-        panes.Focus(PaneKind.Terminal);
     }
 }

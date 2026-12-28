@@ -35,7 +35,12 @@ internal sealed class PaneActivityMonitor(
     private bool IsTerminalWatched => isPaneWatched(PaneKind.Terminal);
 
     /// <summary>そのタブ自体が見えているか（ペインが出ていて、分割のどれかに立っている・§38.10）。</summary>
-    private bool IsTabWatched(Guid tabId) => IsTerminalWatched && terminals.IsShown(tabId);
+    private bool IsTabWatched(Guid tabId)
+        => terminals.IsDetached(tabId) ? terminals.IsDetachedShown(tabId) : IsTerminalWatched && terminals.IsShown(tabId);
+
+    /// <summary>そのタブの置き場が目に入っているか（ペインに居るならペイン、別ウィンドウに居るならその窓・§21.4.1）。</summary>
+    private bool IsPlaceWatched(Guid tabId)
+        => terminals.IsDetached(tabId) ? terminals.IsDetachedShown(tabId) : IsTerminalWatched;
 
     /// <summary>可視ターミナルへ cd やインストールを打ち込む経路（TerminalService）に、前面が埋まっているかを教える。
     /// Claude Code が居るタブへ cd を打てば、それが Claude への頼みごととして送信される。</summary>
@@ -48,7 +53,7 @@ internal sealed class PaneActivityMonitor(
     {
         tab.View.ShellCommandActivity += (_, e) => OnShellActivity(tab.Id, e);
         // 見出し（HeaderTitleChanged）ではなく生のタイトル：見出しは / \ を含む部分を捨てるので「◐ Fix src/foo.cs」が読めなくなる（§38.6）。
-        tab.View.WindowTitleChanged += (_, title) => ApplyClaudeTransition(tab.Id, tracker.TerminalTitleChanged(tab.Id, title, IsTerminalWatched, IsTabWatched(tab.Id)));
+        tab.View.WindowTitleChanged += (_, title) => ApplyClaudeTransition(tab.Id, tracker.TerminalTitleChanged(tab.Id, title, IsPlaceWatched(tab.Id), IsTabWatched(tab.Id)));
         // コマンドが出す進捗（OSC 9;4）とベル（BEL）も袖へ（§24.35）。
         tab.View.TaskbarProgressChanged += (_, e) => OnProgressChanged(tab.Id, e);
         tab.View.BellRang += (_, _) => OnBellRang(tab.Id);
@@ -81,7 +86,7 @@ internal sealed class PaneActivityMonitor(
     public void MarkShownTabsSeen()
     {
         var changed = false;
-        foreach (var tab in terminals.Tabs)
+        foreach (var tab in terminals.AllTabs)
         {
             if (IsTabWatched(tab.Id))
                 changed |= tracker.MarkTabSeen(tab.Id);
@@ -108,7 +113,7 @@ internal sealed class PaneActivityMonitor(
     /// <summary>Claude Code が承認を待ち始めた（フック）。見ていなければ印を残す。</summary>
     public void AgentNeedsApproval(Guid tabId)
     {
-        if (tracker.TerminalAgentNeedsApproval(tabId, IsTerminalWatched, IsTabWatched(tabId)))
+        if (tracker.TerminalAgentNeedsApproval(tabId, IsPlaceWatched(tabId), IsTabWatched(tabId)))
             BadgeChanged?.Invoke(PaneKind.Terminal);
     }
 
@@ -142,7 +147,7 @@ internal sealed class PaneActivityMonitor(
     /// タスクバーを点滅させる——ペインが見えていても、人がほかのアプリにいるなら誰も見ていない。</summary>
     private void OnBellRang(Guid tabId)
     {
-        var watched = IsTerminalWatched;
+        var watched = IsPlaceWatched(tabId);
         var marked = tracker.TerminalBellRang(tabId, watched);
         if (marked)
             BadgeChanged?.Invoke(PaneKind.Terminal);
@@ -154,7 +159,7 @@ internal sealed class PaneActivityMonitor(
     /// Claude 以外のプログラムが見ていない間に人を待ち始めたら、ベルと同じく袖に印を残す。</summary>
     private void OnProgramStatusChanged(Guid tabId, IReadOnlyList<ProgramStatusRecord> records)
     {
-        var transition = tracker.TerminalProgramStatusChanged(tabId, records, IsTerminalWatched, IsTabWatched(tabId));
+        var transition = tracker.TerminalProgramStatusChanged(tabId, records, IsPlaceWatched(tabId), IsTabWatched(tabId));
         if (transition.ProgramsChanged)
             ProgramsChanged?.Invoke();
         if (transition.HumanTurnStarted)
@@ -171,14 +176,15 @@ internal sealed class PaneActivityMonitor(
                 LastTerminalCommand = (e.CommandLine.Trim(), e.ExitCode);   // bisect の判定に使う（§24.100）
         }
         if (tracker.TerminalCommandChanged(tabId,
-                e.Phase == ShellCommandPhase.CommandExecuted, e.Phase == ShellCommandPhase.CommandDone, e.ExitCode, IsTerminalWatched))
+                e.Phase == ShellCommandPhase.CommandExecuted, e.Phase == ShellCommandPhase.CommandDone, e.ExitCode, IsPlaceWatched(tabId)))
             BadgeChanged?.Invoke(PaneKind.Terminal);   // PromptStart / CommandStart と実行中でない CommandDone は表示に影響しない
     }
 
     /// <summary>時間のかかったコマンドが見ていない間に終わったら、通知欄へ（「そのタブへ」付き）。Loomo が裏ならタスクバーも点滅させる（§24.97）。</summary>
     private void NotifyLongCommandIfUnwatched(Guid tabId, ShellCommandActivityEventArgs e)
     {
-        var watched = window.IsActive && IsTerminalWatched && terminals.ActiveTab?.Id == tabId;
+        var watched = terminals.IsDetached(tabId) ? terminals.IsDetachedShown(tabId, windowActive: true)
+            : window.IsActive && IsTerminalWatched && terminals.ActiveTab?.Id == tabId;
         if (!LongCommandNotice.ShouldNotify(settings.NotifyLongTerminalCommands, e.Duration, watched))
             return;
         NotificationService.Post(

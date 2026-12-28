@@ -67,7 +67,7 @@ internal sealed partial class BrowserSupportFeature
     }
 
     private Dispatcher Dispatcher => window.Window.Dispatcher;
-    private IReadOnlyList<TerminalTab> _terminalTabs => terminals.Tabs;
+    private IEnumerable<TerminalTab> _terminalTabs => terminals.AllTabs;
     private EditorTab? _activeEditorTab => editors.ActiveTab;
     private BrowserTab? _activeBrowserTab => browser.ActiveTab;
     private ClaudeInputSender ClaudeInput => claudeInput;

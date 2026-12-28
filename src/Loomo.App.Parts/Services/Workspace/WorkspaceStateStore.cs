@@ -651,6 +651,8 @@ public sealed class DetachedItemSnapshot
     public bool IsModified { get; set; }
     public string? WorkingDirectory { get; set; }
     public string? Url { get; set; }
+    /// <summary>ターミナルのタブ（ID・名前・色・メモ）。ID が常駐ホストのシェルの鍵なので、同じシェルへ繋ぎ直せる（§34）。</summary>
+    public TerminalTabSnapshot? Terminal { get; set; }
 }
 
 /// <summary>検索ペインのタブに残した検索結果1枚ぶん（<see cref="WorkspaceSnapshot.SearchTabs"/>）。</summary>

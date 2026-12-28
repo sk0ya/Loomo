@@ -21,7 +21,7 @@ internal sealed class ClaudeAgentsFeature(
     public async void Open()
     {
         var agents = paneActivity.AgentTabs()
-            .Select(agent => (Agent: agent, Tab: terminals.Tabs.FirstOrDefault(t => t.Id == agent.TabId)))
+            .Select(agent => (Agent: agent, Tab: terminals.AllTabs.FirstOrDefault(t => t.Id == agent.TabId)))
             .Where(pair => pair.Tab is not null)
             .ToList();
         if (agents.Count == 0)
@@ -68,7 +68,7 @@ internal sealed class ClaudeAgentsFeature(
     public void GoToNextWaiting()
     {
         var waiting = paneActivity.AgentTabs()
-            .Where(agent => terminals.Tabs.Any(tab => tab.Id == agent.TabId))
+            .Where(agent => terminals.AllTabs.Any(tab => tab.Id == agent.TabId))
             .ToList();
         // ターミナルに居ないとき（ブラウザ・エディタを見ている）は、選ばれているだけのタブを「もう居る」と数えない。
         var here = panes.Focused == PaneKind.Terminal ? terminals.ActiveTab?.Id : null;
@@ -97,11 +97,5 @@ internal sealed class ClaudeAgentsFeature(
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 
-    private void GoTo(Guid tabId)
-    {
-        if (terminals.Tabs.All(tab => tab.Id != tabId))
-            return;
-        panes.Focus(PaneKind.Terminal);
-        terminals.Activate(tabId);
-    }
+    private void GoTo(Guid tabId) => terminals.GoTo(tabId);
 }

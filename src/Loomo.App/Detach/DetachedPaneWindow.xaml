@@ -77,7 +77,7 @@
                         <DataTemplate>
                                 <Border x:Name="TabBorder" Height="30" Margin="3,4,0,0"
                                         CornerRadius="4,4,0,0" Background="Transparent"
-                                        MouseLeftButtonUp="OnTabClick">
+                                        MouseLeftButtonUp="OnTabClick" MouseRightButtonUp="OnTabRightClick">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />

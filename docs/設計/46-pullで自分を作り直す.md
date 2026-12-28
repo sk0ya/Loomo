@@ -16,7 +16,7 @@ Loomo は自分のリポジトリを `git pull` しても、ビルドして exe 
   チェックアウト・リセットでは作らない——このリポジトリでは Claude がしょっちゅうコミットしており、そのたびに裏でビルドを
   走らせない（手元の変更を普段使いへ入れるのは `publish-stable`・§AGENTS.md）。
 - **入れ替えは手が空いたとき自動で**：新しい版ができたら、システム全体で 5 分入力が無く（`LastUserInput`）、部屋に止める理由が
-  無いとき（`ShellWindow.StableSwitchBlocker`：Claude Code が作業中・承認待ち／切り離した窓にターミナルがある／ほかの窓
+  無いとき（`ShellWindow.StableSwitchBlocker`：Claude Code が作業中・承認待ち／切り離した窓以外のほかの窓
   （ダイアログ・設定）が開いている）に乗り換える。通知の「今すぐ入れ替える」でも入れ替えられる。
 - **動いている置き場所ごとに形を決める**（`SelfUpdatePolicy.KindOf`）。
   - **リポジトリの `src\Loomo.App\bin\Debug`**（別の PC の使い方）：4 つ上が `.git` とソリューションのあるリポジトリ。

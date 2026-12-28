@@ -23,18 +23,17 @@ public partial class ShellWindow {
         }
     }
     /// <summary>普段使いの安定版を新しい版へ入れ替えてはいけない理由（§46。無ければ null）。乗り換えはシェルを残すが、
-    /// 作業中の Claude Code は IDE の接続が切れ、切り離した窓のターミナルはふつうに閉じたときと同じく終わり、
-    /// 開いているダイアログは答えを待ったまま閉じられる。</summary>
+    /// 作業中の Claude Code は IDE の接続が切れ、開いているダイアログは答えを待ったまま閉じられる。</summary>
     internal string? StableSwitchBlocker() {
         if (_paneActivity.AgentTabs().Any(t => t.State is ClaudeAgentState.Working or ClaudeAgentState.NeedsApproval))
             return "Claude Code が作業中";
-        if (_detached?.AllItems.Any(i => i.Kind is global::sk0ya.Loomo.App.Detach.DetachKind.TerminalSpinoff or global::sk0ya.Loomo.App.Detach.DetachKind.TerminalMove) == true)
-            return "切り離した窓にターミナルがある";
         if (Application.Current.Windows.OfType<Window>().Any(w => w != this && w.IsVisible && w is not DetachedPaneWindow))
             return "ほかの窓が開いている";
         return null;
     }
     private void GoToTerminalTab(Guid tabId) {
+        if (RevealDetachedTerminal(tabId))
+            return;
         if (_terminalTabs.All(t => t.Id != tabId))
             return;   // 知らせを見るまでの間に閉じられた
         EnsurePaneVisibleOrSwapTopLeft(PaneKind.Terminal);
@@ -45,7 +44,7 @@ public partial class ShellWindow {
     /// 印を付け直すにはこちらから組み直す（§24.61）。</summary>
     private void OnClaudeStateChanged(Guid tabId) {
         BrowserSupport.UpdateBrowserSupportClaude();
-        if (_terminalTabs.FirstOrDefault(t => t.Id == tabId) is { } tab)
+        if (CurrentTerminalWorkspace.AllTabs.FirstOrDefault(t => t.Id == tabId) is { } tab)
             UpdateTerminalTab(tab, tab.View.HeaderTitle);
     }
     /// <summary>Claude Code のターンが終わった。Claude が書き換えたファイルを開いたままだと、古い本文のまま保存して Claude の変更を消しうる。

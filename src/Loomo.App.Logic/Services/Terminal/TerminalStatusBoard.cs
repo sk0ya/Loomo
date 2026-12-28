@@ -23,7 +23,8 @@ internal sealed class TerminalStatusBoard(TabsViewModel tabs, IWorkspaceService 
     /// <summary>タブの見出し（TABS に出ている名前。人が付けた名前があればそれを含む）。閉じたタブは null。</summary>
     public string? Title(Guid tabId)
         => tabs.TerminalTabs.FirstOrDefault(t => t.Id == tabId)?.Title
-           ?? terminals.Tabs.FirstOrDefault(t => t.Id == tabId)?.View.HeaderTitle;
+           ?? (terminals.AllTabs.FirstOrDefault(t => t.Id == tabId) is { } tab
+               ? TabsViewModel.TerminalTitle(tab.CustomName, tab.View.HeaderTitle) : null);
 
     /// <summary>タブを作ったら、そのシェル統合の合図を聞き始める。</summary>
     public void Hook(TerminalTab tab)

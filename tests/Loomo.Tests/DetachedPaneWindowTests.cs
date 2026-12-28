@@ -243,6 +243,59 @@ public class DetachedPaneWindowTests
     }
 
     [Fact]
+    public void 右クリックからメインウィンドウへ戻せる()
+    {
+        RunSta(() =>
+        {
+            var window = new DetachedPaneWindow(NewManager(new Window()));
+            var returned = 0;
+            var keep = NewItem("Diff");                       // 戻り先を持たない＝戻す項目を出さない
+            var item = new DetachedItem(
+                DetachKind.TerminalMove, "pwsh", new Border(), icon: null, dispose: () => Assert.Fail("戻すときは破棄しない"))
+            {
+                Return = new DetachReturn(TabEntryKind.Terminal, () => returned++),
+            };
+            window.AddItem(keep);
+            window.AddItem(item);
+
+            Assert.DoesNotContain("メインウィンドウへ戻す", Headers(window.BuildTabMenu(keep)));
+            var entry = window.BuildTabMenu(item).Items.OfType<MenuItem>().First();
+            Assert.Equal("メインウィンドウへ戻す", entry.Header);
+            entry.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+
+            Assert.Equal(1, returned);
+            Assert.False(window.Contains(item));
+            Assert.True(window.Contains(keep));
+        });
+    }
+
+    private static IEnumerable<object?> Headers(ContextMenu menu) => menu.Items.OfType<MenuItem>().Select(entry => entry.Header);
+
+    [Fact]
+    public void 窓だけが無くなるときは移したターミナルを終わらせず_人が閉じたときだけ終わらせる()
+    {
+        RunSta(() =>
+        {
+            int closed = 0, suspended = 0;
+            DetachedItem Terminal() => new(DetachKind.TerminalMove, "pwsh", new Border(), icon: null, dispose: () => closed++)
+            {
+                Suspend = () => suspended++,
+            };
+            var window = new DetachedPaneWindow(NewManager(new Window()));
+            window.AddItem(Terminal());
+            window.CloseAndDisposeItems();       // ワークスペースの切り替え・Loomo の終了
+            Assert.Equal((0, 1), (closed, suspended));
+
+            window = new DetachedPaneWindow(NewManager(new Window()));
+            window.AddItem(NewItem("keep"));
+            var item = Terminal();
+            window.AddItem(item);
+            window.RemoveItem(item, dispose: true);   // タブの ×
+            Assert.Equal((1, 1), (closed, suspended));
+        });
+    }
+
+    [Fact]
     public void Escでやめたドラッグはタブを動かさない()
     {
         RunSta(() =>

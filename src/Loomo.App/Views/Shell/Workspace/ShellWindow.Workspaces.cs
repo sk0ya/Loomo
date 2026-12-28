@@ -101,8 +101,13 @@ public partial class ShellWindow : IWorkspaceRoomView {
             plan, CloseTerminalTabAsync, CloseEditorTab, BrowserRoom.CloseBrowserTabAsync, CloseViewerTabAsync);
     }
     // 見出しはコマンドのたびに変わるが、端末は保存しないのでスナップショットは書かない（表示だけ更新）。
-    private void UpdateTerminalTab(TerminalTab tab, string? title)
-        => _vm.Tabs.UpdateTerminalTab(tab.Id, TerminalHeaderWithAgentMark(tab.Id, title));
+    private void UpdateTerminalTab(TerminalTab tab, string? title) {
+        var header = TerminalHeaderWithAgentMark(tab.Id, title);
+        if (DetachedTerminalItem(tab.Id) is { } item)
+            item.Title = TabsViewModel.TerminalTitle(tab.CustomName, header);
+        else
+            _vm.Tabs.UpdateTerminalTab(tab.Id, header);
+    }
     /// <summary>OSC 7501 で状態を申告している Claude Code はタイトルに ◐／✳ を付けないので、見出しには申告から付け直す（§24.61）。</summary>
     private string? TerminalHeaderWithAgentMark(Guid tabId, string? title)
         => _paneActivity.TerminalAgentHeaderStatus(tabId) is { } status ? ClaudeCodeTitle.WithMark(title, status) : title;
@@ -206,6 +211,7 @@ public partial class ShellWindow : IWorkspaceRoomView {
         RestoreActivePane(workspace);
         if (workspace.DetachedWindows.Count > 0)
             Detached.Restore(workspace.DetachedWindows, RestoreDetachedItem);
+        AdoptStrayDetachedTerminals();
         StartupProfiler.Mark("  復元:CompleteDockSnapshotRestore");
         TabShelf.PurgeExpiredShelf();
     }

@@ -365,7 +365,7 @@ public partial class ShellWindow : Window {
         vm.SearchPanel.TerminalSearchProvider = (query, caseSensitive) => {
             if (string.IsNullOrWhiteSpace(query))
                 return Array.Empty<TerminalSearchHit>();
-            var tabs = _terminalTabs.OrderBy(t => t == _activeTerminalTab ? 0 : 1).ToList();
+            var tabs = CurrentTerminalWorkspace.AllTabs.OrderBy(t => t == _activeTerminalTab ? 0 : 1).ToList();
             return tabs.SelectMany(tab => tab.View.FindMatches(query, caseSensitive)
                     .Select(m => new TerminalSearchHit(m.LineIndex, m.Column, m.Length, m.LineText,
                         tab.Id, TerminalStatus.Title(tab.Id))))
@@ -375,7 +375,7 @@ public partial class ShellWindow : Window {
         vm.SearchPanel.TerminalHostSearchProvider = async query => {
             if (!TerminalSessions.PersistentTerminalsEnabled)
                 return Array.Empty<TerminalSearchHit>();
-            var unseen = _terminalTabs.Where(t => !TerminalSessions.IsAttached(t.Id)).ToList();
+            var unseen = CurrentTerminalWorkspace.AllTabs.Where(t => !TerminalSessions.IsAttached(t.Id)).ToList();
             if (unseen.Count == 0)
                 return Array.Empty<TerminalSearchHit>();
             var matches = await _ptyHost.SearchAsync(query, unseen.Select(t => t.Id).ToList());
@@ -384,12 +384,14 @@ public partial class ShellWindow : Window {
                 .ToList();
         };
         vm.SearchPanel.TerminalRevealRequested += async (_, h) => {
-            var tab = _terminalTabs.FirstOrDefault(t => t.Id == h.TabId) ?? _activeTerminalTab;
+            var tab = CurrentTerminalWorkspace.AllTabs.FirstOrDefault(t => t.Id == h.TabId) ?? _activeTerminalTab;
             if (tab is null)
                 return;
-            EnsurePaneVisibleOrSwapTopLeft(PaneKind.Terminal);
-            if (tab != _activeTerminalTab)
-                ActivateTerminalTab(tab.Id);
+            if (!RevealDetachedTerminal(tab.Id)) {
+                EnsurePaneVisibleOrSwapTopLeft(PaneKind.Terminal);
+                if (tab != _activeTerminalTab)
+                    ActivateTerminalTab(tab.Id);
+            }
             if (h.LineIndex == TerminalSearchHits.UnseenLine) {
                 // ホストの画面での行番号は端末とは揃わない。表示して繋ぎ直した画面（再生）が届くのを待って、同じ行の文字で探し直す。
                 await RevealUnseenTerminalHitAsync(tab, h);

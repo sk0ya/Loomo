@@ -50,7 +50,7 @@ internal sealed class RunningFeature(
     /// </summary>
     private TerminalPeekViewModel? CreateTerminalPeek(Guid tabId)
     {
-        if (terminals.Tabs.FirstOrDefault(t => t.Id == tabId) is not { } tab)
+        if (terminals.AllTabs.FirstOrDefault(t => t.Id == tabId) is not { } tab)
             return null;
         var view = tab.View;
         return new TerminalPeekViewModel(
@@ -59,7 +59,7 @@ internal sealed class RunningFeature(
             fetch: () => persistentTerminals()
                 ? ptyHost.TailAsync(tabId, TerminalPeekViewModel.Lines)
                 : Task.FromResult<string?>(null),
-            send: text => terminals.Tabs.Any(t => t.Id == tabId) && view.SendTerminalInput(text));
+            send: text => terminals.AllTabs.Any(t => t.Id == tabId) && view.SendTerminalInput(text));
     }
 
     /// <summary>動いているもの面の行の鍵（terminal:／claude:／program:）からタブの ID を引く。</summary>
@@ -85,7 +85,7 @@ internal sealed class RunningFeature(
 
         var agents = paneActivity.AgentTabs().ToDictionary(a => a.TabId, a => a.State);
         var terminalSources = new List<RunningTerminalSource>();
-        foreach (var tab in terminals.Tabs)
+        foreach (var tab in terminals.AllTabs)
         {
             var id = tab.Id;
             var agent = agents.TryGetValue(id, out var state) ? state : (ClaudeAgentState?)null;
@@ -120,14 +120,7 @@ internal sealed class RunningFeature(
         panes.Focus(kind);
     }
 
-    private void GoToTerminalTab(Guid tabId)
-    {
-        if (terminals.Tabs.All(t => t.Id != tabId))
-            return;   // 押すまでの間に閉じられた
-        panes.EnsureVisible(PaneKind.Terminal);
-        terminals.Activate(tabId);
-        panes.Focus(PaneKind.Terminal);
-    }
+    private void GoToTerminalTab(Guid tabId) => terminals.GoTo(tabId);
 
     private void OpenLspSettings()
     {

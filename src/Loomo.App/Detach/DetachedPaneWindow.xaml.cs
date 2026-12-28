@@ -434,14 +434,14 @@ public partial class DetachedPaneWindow : Window, IDetachedPaneWindow
         if (_items.Count > 0) SetActive(_items[Math.Clamp(index, 0, _items.Count - 1)]);
     }
 
-    /// <summary>ウィンドウを閉じ、残っている全項目を破棄する（アプリ終了時の一括破棄用）。</summary>
+    /// <summary>ウィンドウを閉じ、残っている全項目を手放す（アプリ終了・ワークスペースの切り替え）。</summary>
     internal void CloseAndDisposeItems()
     {
         foreach (var item in _items.ToList())
         {
             ContentHost.Children.Remove(item.Content);
             ViewportTree.Detach(item.Content);
-            item.Dispose();
+            item.Release();
         }
         _items.Clear();
         Close();
@@ -486,6 +486,37 @@ public partial class DetachedPaneWindow : Window, IDetachedPaneWindow
         // 閉じるボタン経由で既に外れた項目は無視する（全項目が退避＝空表示になるのを防ぐ）。
         if (ResolveItem(e.OriginalSource) is { } item && _items.Contains(item))
             SetActive(item);
+    }
+
+    /// <summary>タブの右クリック（§21.4.1）。</summary>
+    private void OnTabRightClick(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: DetachedItem item } target || !_items.Contains(item))
+            return;
+        e.Handled = true;
+        var menu = BuildTabMenu(item);
+        menu.PlacementTarget = target;
+        menu.IsOpen = true;
+    }
+
+    internal ContextMenu BuildTabMenu(DetachedItem item)
+    {
+        var menu = new ContextMenu();
+        // 差分やプレビューの複製は、メインウィンドウに戻る場所が無いので出さない。
+        if (item.Return is not null)
+        {
+            Add("メインウィンドウへ戻す", () => _manager.ReturnToMain(this, item));
+            menu.Items.Add(new Separator());
+        }
+        Add("閉じる", () => RemoveItem(item, dispose: true));
+        return menu;
+
+        void Add(string header, Action run)
+        {
+            var entry = new MenuItem { Header = header };
+            entry.Click += (_, _) => run();
+            menu.Items.Add(entry);
+        }
     }
 
     private void OnTabCloseClick(object sender, RoutedEventArgs e)

@@ -2,6 +2,7 @@
 using System.Windows;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
+using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.App.ViewModels;
 
 namespace sk0ya.Loomo.App.Detach;
@@ -31,6 +32,27 @@ internal sealed partial class DetachedItem : ObservableObject
     /// <summary>メイン窓のタブ帯へ戻せるならその戻し方（null＝戻せない。Diff・EditorSupport は
     /// 対応するタブ帯がメインに無い）。</summary>
     public DetachReturn? Return { get; init; }
+
+    /// <summary>別ウィンドウへ移したターミナルのタブ（ターミナルのときだけ）。</summary>
+    public TerminalTab? Terminal { get; init; }
+
+    /// <summary>窓だけが無くなるとき（ワークスペースの切り替え・Loomo の終了）の片付け。null なら <see cref="Dispose"/> と同じ。
+    /// ターミナルはここでシェルを終わらせない——部屋が持ち続け、窓を戻したときに載せ直す。</summary>
+    public Action? Suspend { get; init; }
+
+    /// <summary>窓が無くなる：人が閉じたのではないので、<see cref="Suspend"/> があれば中身は生かしておく。</summary>
+    public void Release()
+    {
+        if (Suspend is null)
+        {
+            Dispose();
+            return;
+        }
+        if (_disposed)
+            return;
+        _disposed = true;
+        Suspend();
+    }
 
     private readonly Action? _dispose;
     private bool _disposed;

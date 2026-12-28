@@ -400,14 +400,37 @@ internal sealed class DetachedWindowManager
     /// 先にメインへ載せると切り離し窓の後片付けが<b>載せ替えた先から</b>外してしまう。</summary>
     internal void ReturnDraggedToMain()
     {
-        if (_dragCancelled || _dragItem is not { } item || _dragSource is not { } source)
-            return;
-        if (item.Return is not { } ret)
+        if (_dragCancelled || _dragItem is not { Return: not null } item || _dragSource is not { } source)
             return;
         _dropConsumed = true;
+        ReturnToMain(source, item);
+    }
+
+    /// <summary>タブをメイン窓へ戻す（タブの右クリック・ペインのヘッダーへのドロップ）。</summary>
+    internal void ReturnToMain(IDetachedPaneWindow source, DetachedItem item)
+    {
+        if (item.Return is not { } ret || !source.Contains(item))
+            return;
         source.RemoveItem(item, dispose: false);   // 実体はメインで生き続ける（Apply が要否を決める）
         ret.Apply();
+        if (_owner.WindowState == WindowState.Minimized)
+            _owner.WindowState = WindowState.Normal;
+        _owner.Activate();   // 戻した先を見せる（切り離し窓が前面のままだと戻り先が見えない）
     }
+
+    /// <summary>その項目の窓を前へ出し、タブを選ぶ。もう窓に居なければ false。</summary>
+    internal bool Reveal(DetachedItem item)
+    {
+        if (WindowOf(item) is not { } window)
+            return false;
+        window.SetActive(item);
+        if (window.Window.WindowState == WindowState.Minimized)
+            window.Window.WindowState = WindowState.Normal;
+        BringForward(window, activate: true);
+        return true;
+    }
+
+    internal IDetachedPaneWindow? WindowOf(DetachedItem item) => _windows.FirstOrDefault(w => w.Contains(item));
 
     /// <summary>いま運んでいるタブの出どころがこの窓か（自分の窓の中身の上で離したときは受けない
     /// ＝従来どおり新しい窓へ分かれる）。</summary>
@@ -549,7 +572,7 @@ internal sealed class DetachedWindowManager
         win.Window.Activate();
     }
 
-    /// <summary>アプリ終了時：全フローティングウィンドウを閉じ、全項目を破棄する。</summary>
+    /// <summary>アプリ終了・ワークスペースの切り替え：全フローティングウィンドウを閉じ、全項目を手放す（<see cref="DetachedItem.Release"/>）。</summary>
     public void CloseAll()
     {
         StopHoverTracking();

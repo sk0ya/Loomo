@@ -154,7 +154,7 @@ internal sealed partial class TerminalSessions
             };
             var transcript = ClaudeLiveSessions.TranscriptPath(session);
             await Dispatcher.InvokeAsync(() => {
-                if (_terminalTabs.All(tab => tab.Id != tabId))
+                if (_tabs.CurrentTerminalWorkspace.AllTabs.All(tab => tab.Id != tabId))
                     return;
                 PaneActivity.ApplyClaudeTransition(tabId, _paneActivity.TerminalAgentDiscovered(tabId, session.SessionId, transcript, status));
                 if (_activeTerminalTab?.Id == tabId)
@@ -232,19 +232,48 @@ internal sealed partial class TerminalSessions
     public void CaptureTerminalTabs(WorkspaceSnapshot snapshot) {
         if (CurrentTerminalWorkspace.WorkspaceId != snapshot.Id)
             return;
-        snapshot.TerminalTabs = _terminalTabs.Select(tab => new TerminalTabSnapshot {
-            Id = tab.Id, CustomName = tab.CustomName, WorkingDirectory = tab.View.WorkingDirectory, ColorKey = tab.ColorKey,
-            Note = tab.Note, ResumeClaudeSessionId = _paneActivity.RunningAgentSessionOf(tab.Id),
-        }).ToList();
+        snapshot.TerminalTabs = _terminalTabs.Select(CaptureTab).ToList();
         snapshot.ActiveTerminalTabId = _activeTerminalTab?.Id;
         snapshot.TerminalViewLayout = _terminalViews?.Capture();
+    }
+
+    public TerminalTabSnapshot CaptureTab(TerminalTab tab) => new() {
+        Id = tab.Id, CustomName = tab.CustomName, WorkingDirectory = tab.View.WorkingDirectory, ColorKey = tab.ColorKey,
+        Note = tab.Note, ResumeClaudeSessionId = _paneActivity.RunningAgentSessionOf(tab.Id),
+    };
+
+    /// <summary>復元のときに常駐ホストが持っていたシェル（聞けていなければ null）。別ウィンドウのタブは窓を戻すときに立てるので覚えておく。</summary>
+    private IReadOnlyCollection<Guid>? _hostSessionsAtRestore;
+
+    /// <summary>
+    /// 別ウィンドウに居たタブを立て直す（§21.4.1）。ワークスペースを切り替えて戻っただけなら同じ実体、Loomo を起こし直したなら
+    /// 同じ ID のタブ（常駐ホストのシェルへ繋ぎ直る）。シェルが残っていなくても、窓は残すので新しいシェルで立てる。
+    /// </summary>
+    public TerminalTab RestoreDetachedTab(TerminalTabSnapshot? saved, string? directory) {
+        var workspace = CurrentTerminalWorkspace;
+        if (saved is not null && workspace.Detached.FirstOrDefault(t => t.Id == saved.Id) is { } alive)
+            return alive;
+        var cwd = Directory.Exists(directory) ? directory! : _activeWorkspace?.RootPath ?? _terminal.CurrentDirectory;
+        // ID を持たない古い保存と、同じ ID がもうペインに居るときは、新しいタブとして立てる。
+        var reuse = saved is not null && saved.Id != Guid.Empty && workspace.Tabs.All(t => t.Id != saved.Id);
+        var tab = CreateTerminalTab(cwd, reuse ? saved!.Id : Guid.NewGuid());
+        tab.CustomName = saved?.CustomName;
+        tab.ColorKey = TerminalTabColors.Normalize(saved?.ColorKey);
+        tab.Note = TabsViewModel.NormalizeNote(saved?.Note);
+        workspace.Detached.Add(tab);
+        if (reuse && PersistentTerminalsEnabled && WorkspaceSessionCoordinator.ClaudeResumeCommand(saved!, _hostSessionsAtRestore) is { } resume)
+            RunAtFirstPrompt(tab, resume);
+        return tab;
     }
 
     /// <summary>
     /// 復元の前に、常駐ホストに残っているシェルの ID を聞いておく。聞く必要が無い（このワークスペースのタブを
     /// もう立ててある・常駐が切ってある・前回のタブが無い）か、ホストが答えなければ null。
     /// </summary>
-    public async Task<IReadOnlyCollection<Guid>?> QueryRestorableTerminalSessionsAsync(WorkspaceSnapshot workspace) {
+    public async Task<IReadOnlyCollection<Guid>?> QueryRestorableTerminalSessionsAsync(WorkspaceSnapshot workspace)
+        => _hostSessionsAtRestore = await QueryHostSessionsAsync(workspace);
+
+    private async Task<IReadOnlyCollection<Guid>?> QueryHostSessionsAsync(WorkspaceSnapshot workspace) {
         if (!PersistentTerminalsEnabled || workspace.TerminalTabs.Count == 0 ||
             _terminalWorkspaces.TryGetValue(workspace.Id, out var existing) && existing.IsInitialized)
             return null;
@@ -268,7 +297,9 @@ internal sealed partial class TerminalSessions
                 _ = _ptyHost.KillWorkspaceAsync(owner);
             return false;
         }
-        _ = AdoptOrphanTerminalSessionsAsync(terminalWorkspace);
+        // 別ウィンドウに居たタブは、窓を戻すとき（このあと）に立てる。持ち主のいないシェルとして拾わない。
+        var detached = workspace.DetachedWindows.SelectMany(w => w.Items).Select(i => i.Terminal?.Id).OfType<Guid>().ToHashSet();
+        _ = AdoptOrphanTerminalSessionsAsync(terminalWorkspace, detached);
         var savedScreens = sk0ya.Loomo.Core.Pty.TerminalScreenRestore.SavedIds(sk0ya.Loomo.Core.Pty.TerminalScreenRestore.DefaultDirectory);
         var restorable = WorkspaceSessionCoordinator.ResolveRestorableTerminalTabs(workspace.TerminalTabs, hostSessions, savedScreens);
         if (restorable.Count == 0)
@@ -291,7 +322,7 @@ internal sealed partial class TerminalSessions
     /// ホストには生きているのに、スナップショットにタブが無いシェルを拾う。保存の前に Loomo が落ちると
     /// こうなる——タブを閉じたなら殺してあるので、残っているのは失ってはいけないものだけ（§34.6）。
     /// </summary>
-    private async Task AdoptOrphanTerminalSessionsAsync(TerminalWorkspaceTabs terminalWorkspace) {
+    private async Task AdoptOrphanTerminalSessionsAsync(TerminalWorkspaceTabs terminalWorkspace, IReadOnlySet<Guid> detached) {
         if (terminalWorkspace.WorkspaceId is not { } workspaceId)
             return;
         IReadOnlyList<sk0ya.Loomo.Core.Pty.PtyProtocol.SessionInfo> sessions;
@@ -306,7 +337,8 @@ internal sealed partial class TerminalSessions
         var orphans = sessions
             // 閉じたタブとして預かっているシェル（§24.41）は持ち主のいないシェルではない——拾うと閉じたタブが勝手に戻る。
             .Where(s => s.WorkspaceId == workspaceId && !s.Attached && s.ParkedUntilUtc is null
-                && terminalWorkspace.Tabs.All(t => t.Id != s.SessionId))
+                && !detached.Contains(s.SessionId)
+                && terminalWorkspace.AllTabs.All(t => t.Id != s.SessionId))
             .OrderBy(s => s.CreatedUtc)
             .ToList();
         if (orphans.Count == 0)

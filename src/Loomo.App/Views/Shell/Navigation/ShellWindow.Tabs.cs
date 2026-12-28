@@ -85,29 +85,43 @@ public partial class ShellWindow {
         _vm.Tabs.ActivateTerminalTab(tab.Id);
     }
     private async Task CloseTerminalTabAsync(Guid id) {
+        if (DetachedTerminalItem(id) is { } detached) {
+            Detached.WindowOf(detached)?.RemoveItem(detached, dispose: true);   // 後片付けは窓の × と同じ道
+            return;
+        }
         var index = _terminalTabs.FindIndex(t => t.Id == id);
         if (index < 0)
             return;
         var wasActive = _activeTerminalTab?.Id == id;
-        var tab = _terminalTabs[index];
-        // 殺さずにしばらく預ける（§24.41）。預けられなかったら（常駐でない・繋いでいない）従来どおり殺す。
+        await EndTerminalAsync(_terminalTabs[index]);
+        _terminalTabs.RemoveAt(index);
+        _vm.Tabs.RemoveTerminalTab(id);
+        _terminalViews?.RemoveTab(id);
+        ForgetTerminal(id);
+        CompleteTerminalRemoval(index, wasActive);
+    }
+    /// <summary>閉じるタブのシェルを、殺さずにしばらく預ける（§24.41）。預けられなかったら（常駐でない・繋いでいない）従来どおり殺す。</summary>
+    private async Task EndTerminalAsync(TerminalTab tab) {
         var parked = await TerminalSessions.TryParkTerminalAsync(tab);
         ViewportTree.Detach(tab.View);
         await tab.View.CloseAsync();
         if (!parked)
-            TerminalSessions.KillPersistentTerminal(id);
-        _terminalTabs.RemoveAt(index);
-        _vm.Tabs.RemoveTerminalTab(id);
-        _terminalViews?.RemoveTab(id);
+            TerminalSessions.KillPersistentTerminal(tab.Id);
+    }
+    /// <summary>閉じたタブの記憶（状態・最近のコマンド・Claude の変更の札）を捨てる。</summary>
+    private void ForgetTerminal(Guid id) {
         PaneActivity.Forget(id);
         TerminalRecentCommands.ForgetTerminalRecentCommands(id);
         TerminalStatus.Forget(id);
         _vm.ClaudeChanges.Dismiss(id);
         ClaudeChanges.Forget(id);
         TerminalSessions.ForgetShell(id);
-        PaneTabTransferCoordinator.CompleteRemoval(
+    }
+    /// <summary>並びから抜けたあと（閉じた・別ウィンドウへ移した）、次のタブを前に出す。最後の 1 枚だったら新しいタブを立てる。</summary>
+    private void CompleteTerminalRemoval(int index, bool wasActive, bool focus = true)
+        => PaneTabTransferCoordinator.CompleteRemoval(
             _terminalTabs, t => t.Id, _terminalViews, index, wasActive,
-            id => ActivateTerminalTab(id),
+            id => ActivateTerminalTab(id, focusView: focus),
             focusedId => {
                 if (_terminalTabs.FirstOrDefault(t => t.Id == focusedId) is { } focused)
                     SetActiveTerminalTab(focused);
@@ -117,10 +131,9 @@ public partial class ShellWindow {
                 var newTab = CreateTerminalTab(startDir);
                 _terminalTabs.Add(newTab);
                 _vm.Tabs.AddTerminalTab(newTab.Id, "Terminal", false);
-                ActivateTerminalTab(newTab.Id);
+                ActivateTerminalTab(newTab.Id, focusView: focus);
             },
             t => t.LastSeenUtc);
-    }
     private void ActivateEditorTab(
         Guid id, WorkspaceSwitchProfiler? profile = null, bool focusView = true) {
         var tab = _editorTabs.FirstOrDefault(t => t.Id == id);

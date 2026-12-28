@@ -67,6 +67,9 @@ public partial class ShellWindow : IRoomEditorViews, IRoomDiff, IRoomViewers, IR
     void IRoomStatus.Show(string message) => ShowRefactorStatus(message);
 
     IReadOnlyList<TerminalTab> IRoomTerminals.Tabs => _terminalTabs;
+    IEnumerable<TerminalTab> IRoomTerminals.AllTabs => CurrentTerminalWorkspace.AllTabs;
+    bool IRoomTerminals.IsDetached(Guid tabId) => DetachedTerminalItem(tabId) is not null;
+    bool IRoomTerminals.IsDetachedShown(Guid tabId, bool windowActive) => IsDetachedTerminalShown(tabId, windowActive);
     TerminalTab? IRoomTerminals.ActiveTab => _activeTerminalTab;
     bool IRoomTerminals.IsShown(Guid tabId) => _terminalViews?.IsShown(tabId) == true;
     void IRoomTerminals.NewTab() => OnTerminalNewTab(this, new RoutedEventArgs());
