@@ -2,6 +2,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="urn:sk0ya-loomo-app:ViewModels"
+    xmlns:views="urn:sk0ya-loomo-app:Views"
     xmlns:local="clr-namespace:sk0ya.Loomo.App.Views"
     Background="{DynamicResource BgAlt}">
 
@@ -131,7 +132,8 @@
             <Border x:Name="TabBorder" MinHeight="30" Margin="0" CornerRadius="4"
                     Background="Transparent" MouseDown="OnTabMiddleClick"
                     PreviewMouseLeftButtonDown="OnTabRowMouseDown" PreviewMouseRightButtonDown="OnTabRowRightMouseDown"
-                    PreviewKeyDown="OnTabRowKeyDown" ContextMenuOpening="OnTabContextMenuOpening">
+                    PreviewKeyDown="OnTabRowKeyDown" ContextMenuOpening="OnTabContextMenuOpening"
+                    MouseEnter="OnTabRowMouseEnter" MouseLeave="OnTabRowMouseLeave">
                 <!-- 右クリック：ContextMenu は視覚ツリーから切り離されるため、Tag へ
                      TabsViewModel（UserControl の DataContext）を積んで PlacementTarget.Tag 経由で参照する -->
                 <Border.Tag>
@@ -296,6 +298,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <!-- フォルダーツリー・検索結果と同じ FileIcons の線画を同じ 16x16 で描く。 -->
                             <Image Grid.Column="0" Source="{Binding Icon}"
@@ -341,8 +344,13 @@
                                     </Style>
                                 </TextBlock.Style>
                             </TextBlock>
+                            <!-- タイル表示の組（§24.131）：並びの縮図で、塗りがこのタブの場所。映している組はアクセント。 -->
+                            <views:TabTileMarkIcon x:Name="TileMark" Grid.Column="3" Mark="{Binding TileMark}"
+                                                   Brush="{DynamicResource FgDim}" Margin="6,0,0,0"
+                                                   VerticalAlignment="Center" UseLayoutRounding="True"
+                                                   ToolTip="タイル表示の組" AutomationProperties.Name="タイル表示の組" />
                             <!-- ピン留め中の印（上限に数えない・自動では棚へ下がらない）。 -->
-                            <TextBlock Grid.Column="3" Text="&#xE840;" FontFamily="Segoe MDL2 Assets"
+                            <TextBlock Grid.Column="4" Text="&#xE840;" FontFamily="Segoe MDL2 Assets"
                                        FontSize="{DynamicResource Fs11}" Margin="4,0,0,0"
                                        Foreground="{DynamicResource Accent}" VerticalAlignment="Center"
                                        ToolTip="ピン留め中（上限に数えず、自動では棚へ下げません）"
@@ -371,6 +379,20 @@
                     <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource Bg}" />
                     <Setter TargetName="CloseButton" Property="Visibility" Value="Visible" />
                 </Trigger>
+                <DataTrigger Binding="{Binding TileMark}" Value="{x:Null}">
+                    <Setter TargetName="TileMark" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding TileMark.IsShown}" Value="True">
+                    <Setter TargetName="TileMark" Property="Brush" Value="{DynamicResource Accent}" />
+                </DataTrigger>
+                <!-- 選んだ行の地（SelectionBg）では、アクセントも薄い色も沈む。 -->
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter TargetName="TileMark" Property="Brush" Value="{DynamicResource Fg}" />
+                </DataTrigger>
+                <!-- カーソルの下の行と同じ組。形の同じ組が 2 つあっても、どれとどれが仲間か分かる。 -->
+                <DataTrigger Binding="{Binding IsTileLit}" Value="True">
+                    <Setter TargetName="TileMark" Property="Brush" Value="{DynamicResource Fg}" />
+                </DataTrigger>
                 <!-- まとめて選んでいる行（§24.130）。見ているタブの印（行頭のバーと名前の色）はそのまま重なる。 -->
                 <DataTrigger Binding="{Binding IsSelected}" Value="True">
                     <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource SelectionBg}" />

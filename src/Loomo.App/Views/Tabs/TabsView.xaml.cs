@@ -201,6 +201,10 @@ public partial class TabsView : UserControl
             vm.ClearSelection(tab);
     }
 
+    private void OnTabRowMouseEnter(object sender, MouseEventArgs e)
+        => (DataContext as TabsViewModel)?.LightTileOf((sender as FrameworkElement)?.DataContext as TabEntryViewModel);
+    private void OnTabRowMouseLeave(object sender, MouseEventArgs e) => (DataContext as TabsViewModel)?.LightTileOf(null);
+
     /// <summary>「タイル表示をやめる」を出すかは、開くときに部屋へ聞く（§24.131）。</summary>
     private void OnTabContextMenuOpening(object sender, ContextMenuEventArgs e)
     {

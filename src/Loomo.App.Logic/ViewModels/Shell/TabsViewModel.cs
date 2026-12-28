@@ -203,6 +203,12 @@ public sealed partial class TabEntryViewModel : ObservableObject
     /// <summary>ほかのタブと並べて映している（§24.131）。右クリックを開くときに確かめる。</summary>
     [ObservableProperty] private bool _isTiled;
 
+    /// <summary>タイル表示の組の印（§24.131）。組に入っていなければ null。</summary>
+    [ObservableProperty] private TabTileMark? _tileMark;
+
+    /// <summary>同じ組のどれかの行にカーソルがある（どれとどれが組かを見せる）。</summary>
+    [ObservableProperty] private bool _isTileLit;
+
     /// <summary>TABS の種別表示設定を GroupStyle の中身へ反映する。</summary>
     [ObservableProperty] private bool _isGroupShown = true;
 
@@ -643,6 +649,7 @@ public sealed partial class TabsViewModel : ObservableObject
         foreach (var tab in BrowserTabs) AllTabs.Add(tab);
         foreach (var tab in TerminalTabs) AllTabs.Add(tab);
         foreach (var tab in ViewerTabs) AllTabs.Add(tab);
+        ApplyTileMarks();
         RefreshTabGroupProviders();
         TabsView.Refresh();
         NotifyCounts();
@@ -1298,6 +1305,33 @@ public sealed partial class TabsViewModel : ObservableObject
 
     /// <summary>そのタブをほかのタブと並べて映しているか（部屋に聞く）。</summary>
     public Func<TabEntryViewModel, bool>? TiledProbe { get; set; }
+
+    private IReadOnlyDictionary<Guid, TabTileMark> _tileMarks = new Dictionary<Guid, TabTileMark>();
+
+    /// <summary>組の印を行へ配る。行が作り直されても付け直せるよう、覚えておく。</summary>
+    public void SetTileMarks(IReadOnlyDictionary<Guid, TabTileMark> marks)
+    {
+        _tileMarks = marks;
+        ApplyTileMarks();
+    }
+
+    private void ApplyTileMarks()
+    {
+        foreach (var tab in AllTabs)
+        {
+            tab.TileMark = _tileMarks.GetValueOrDefault(tab.Id);
+            if (tab.TileMark is null)
+                tab.IsTileLit = false;
+        }
+    }
+
+    /// <summary>カーソルの下の行と同じ組の印を明るくする（null＝行から離れた）。</summary>
+    public void LightTileOf(TabEntryViewModel? hovered)
+    {
+        var tile = hovered?.TileMark?.Tile;
+        foreach (var tab in AllTabs)
+            tab.IsTileLit = tile is not null && tab.TileMark?.Tile == tile;
+    }
 
     /// <summary>右クリックの項目名。並べられないときは、理由を名前に添える（薄いだけだと直し方が分からない）。</summary>
     public string TileSelectedHeader

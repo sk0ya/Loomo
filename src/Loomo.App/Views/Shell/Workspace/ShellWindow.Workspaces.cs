@@ -257,6 +257,7 @@ public partial class ShellWindow : IWorkspaceRoomView {
         if (_workspaceTransition.IsSwitching)
             return;
         CaptureInto(_activeWorkspace);
+        _vm.Tabs.SetTileMarks(TabTileMark.From(_activeWorkspace, IsPaneMaterialized));   // 組を変える操作は必ず保存を予約するので、ここで足りる
         _vm.Workspaces.SaveSnapshot(_activeWorkspace, immediate);
         RoomTrail.RefreshLatestTrailPaneLayout();
     }

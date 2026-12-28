@@ -1,4 +1,5 @@
 using System.Windows;
+using sk0ya.Loomo.App.Layout;
 using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.App.ViewModels;
 using sk0ya.Loomo.App.Views;
@@ -12,9 +13,11 @@ public sealed class TabsScene : IScene
     private TabsViewModel _vm = new();
     private readonly Guid[] _ids = Enumerable.Range(0, 6).Select(_ => Guid.NewGuid()).ToArray();
 
+    private readonly Guid _editor = Guid.NewGuid();
+
     public string Name => "tabs";
-    public string Description => "TABS（Claude の承認待ち・入力待ち・待機・作業中、長い名前、複数選択）";
-    public Size Size => new(340, 420);
+    public string Description => "TABS（Claude の承認待ち・入力待ち・待機・作業中、長い名前、タイル表示の組、複数選択）";
+    public Size Size => new(340, 470);
 
     public FrameworkElement Build()
     {
@@ -33,6 +36,16 @@ public sealed class TabsScene : IScene
         [
             Agent(0, ClaudeAgentState.Working), Agent(1, ClaudeAgentState.NeedsApproval), Agent(2, ClaudeAgentState.TurnEnded), Agent(3, ClaudeAgentState.Waiting),
         ]);
+        // タイル表示の組（§24.131）：映している 2 枚と、映していない 3 枚。
+        _vm.AddEditorTab(_editor, @"C:\Projects\Loomo\README.md", isModified: false, isActive: true);
+        var pair = Guid.NewGuid();
+        var three = Guid.NewGuid();
+        Rect[] halves = [new(0, 0, 8, 11), new(9, 0, 8, 11)], big = [new(0, 0, 10, 11), new(11, 0, 6, 5), new(11, 6, 6, 5)];
+        _vm.SetTileMarks(new Dictionary<Guid, TabTileMark>
+        {
+            [_editor] = new(pair, halves, 0, true), [_ids[0]] = new(pair, halves, 1, true),
+            [_ids[2]] = new(three, big, 0, false), [_ids[3]] = new(three, big, 1, false), [_ids[5]] = new(three, big, 2, false),
+        });
         return new TabsView { DataContext = _vm };
     }
 
@@ -40,6 +53,7 @@ public sealed class TabsScene : IScene
 
     public IEnumerable<SceneStep> Steps(FrameworkElement root) =>
     [
+        new SceneStep("tile-lit", () => _vm.LightTileOf(_vm.TerminalTabs[3])),
         new SceneStep("selected", () => _vm.SelectRange(_vm.TerminalTabs[2])),
     ];
 }
