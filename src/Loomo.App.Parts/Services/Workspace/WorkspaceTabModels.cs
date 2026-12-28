@@ -190,5 +190,6 @@ internal sealed class BrowserWorkspaceTabs
         public List<BrowserTab> Tabs { get; } = new();
         public Guid? ActiveTabId { get; set; }
         public bool IsInitialized { get; set; }
+        public ViewportNodeSnapshot? ViewLayout { get; set; }
 }
 

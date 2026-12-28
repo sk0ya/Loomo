@@ -1617,6 +1617,10 @@
                     </Canvas>
                 </Grid>
 
+                <!-- 選んだタブを並べる見本（§24.131）を重ねる器。中央・右・下の全部。中身は使うときに作る（TabTilePreviewView）。
+                     地を持たないので、見本を出していない間は下の操作を遮らない。 -->
+                <Grid x:Name="TabTileHost" Grid.Column="2" Grid.ColumnSpan="5" Grid.RowSpan="3" Panel.ZIndex="98" />
+
                 <!-- ペインドラッグ中のスナップ風プレビュー用オーバーレイ（PaneHost と同じセルへ重ねる）。
                      Popup は1モニタへクリップされ、跨ぎ最大化中に隣のモニタでプレビューが見えないため
                      ウィンドウ内のレイヤとして被せる。

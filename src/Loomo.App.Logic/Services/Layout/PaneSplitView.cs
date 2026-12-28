@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using sk0ya.Loomo.App.Layout;
 
 namespace sk0ya.Loomo.App.Services;
@@ -17,7 +18,9 @@ namespace sk0ya.Loomo.App.Services;
     /// </summary>
 internal sealed class PaneSplitView
     {
-        private const double SplitterThickness = 6;
+        internal const double SplitterThickness = 6;
+        internal const double MinViewportWidth = 160;
+        internal const double MinViewportHeight = 80;
         private readonly Grid _host;
         private readonly Func<Guid, FrameworkElement?> _resolve;        // タブID → コントロール
         private readonly Func<IEnumerable<FrameworkElement>> _allControls;
@@ -28,6 +31,8 @@ internal sealed class PaneSplitView
         private readonly Grid _parking = new() { Visibility = Visibility.Collapsed };
 
         private ViewNode? _root;
+        private bool _treeChanged;   // 木を変えたが、まだ組み直していない（差し替えだけでは画面が追いつかない）
+        private bool _returningFocus;
         private ViewLeaf? _focusedLeaf;
         private ViewLeaf? _previousLeaf;   // Ctrl+W p（:wincmd p）の戻り先
         private ViewLeaf? _focused
@@ -130,9 +135,78 @@ internal sealed class PaneSplitView
                     _focused.TabId = tabId;
                 }
             }
-            Rebuild();
+            if (!TryShowInPlace())
+                Rebuild();
             if (focusControl)
                 FocusFocused();
+        }
+
+        /// <summary>選んでいるビューポートの中身だけを差し替える。隣のビューポートは載せ直さない——載せ直すとエディタが
+        /// <c>Loaded</c> で自分に焦点を取り、押したタブではなく隣が選ばれてしまう（§24.131）。</summary>
+        private bool TryShowInPlace()
+        {
+            if (_treeChanged || _focused is not { } leaf || leaf.Container.Parent is null
+                || !ReferenceEquals(_parking.Parent, _host) || _resolve(leaf.TabId) is not { } control)
+                return false;
+            if (!ReferenceEquals(leaf.Container.Child, control))
+            {
+                ViewportTree.Detach(control);
+                leaf.Container.Child = null;
+                control.Visibility = Visibility.Visible;
+                leaf.Container.Child = control;
+                ParkHidden();
+            }
+            UpdateFocusBorders();
+            Rebuilt?.Invoke();
+            return true;
+        }
+
+        /// <summary>もう映っているタブなら、組み直さずにそのビューポートを現在地にする（ページや端末を付け替えない）。</summary>
+        public bool MarkFocused(Guid tabId)
+        {
+            if (_treeChanged || FindLeafByTab(tabId) is not { } leaf || leaf.Container.Child is null || leaf.Container.Parent is null
+                || !ReferenceEquals(leaf.Container.Child, _resolve(tabId)))
+                return false;
+            _focused = leaf;
+            UpdateFocusBorders();
+            return true;
+        }
+
+        /// <summary>いまの分け方を捨て、<paramref name="spec"/> の形に <paramref name="tabIds"/> を並べる（タイル表示・§24.131）。
+        /// 焦点は動かさず、最初のビューポートを現在地にする。</summary>
+        public void Arrange(TileSpec spec, IReadOnlyList<Guid> tabIds)
+        {
+            _root = BuildSpec(spec);
+            _previousLeaf = null;
+            _focusedLeaf = Leaves().FirstOrDefault();
+            Rebuild();
+
+            ViewNode BuildSpec(TileSpec node)
+            {
+                if (node is TileSpec.Leaf leaf)
+                    return new ViewLeaf { TabId = tabIds[leaf.Index] };
+                var source = (TileSpec.Split)node;
+                var split = new ViewSplit { Orientation = source.Orientation };
+                foreach (var (weight, child) in source.Children)
+                {
+                    var built = BuildSpec(child);
+                    built.Weight = weight;
+                    split.Children.Add(built);
+                }
+                return split;
+            }
+        }
+
+        /// <summary>まだ映していないコントロールを、見えないまま器の中に置く（窓に載っていないと WebView2 は動き出せない）。</summary>
+        public void Park(FrameworkElement control)
+        {
+            if (!ReferenceEquals(_parking.Parent, _host))
+            {
+                ViewportTree.Detach(_parking);
+                _host.Children.Add(_parking);
+            }
+            control.Visibility = Visibility.Collapsed;
+            _parking.Children.Add(control);
         }
 
         /// <summary>フォーカス中ビューポートの隣へ新しいビューポート（newTabId 表示）を挿入し、そこへフォーカスする。</summary>
@@ -317,6 +391,7 @@ internal sealed class PaneSplitView
             {
                 _root = ViewportTree.Remove(_root, leaf);
                 _root = ViewportTree.Normalize(_root);
+                _treeChanged = true;
                 if (_focused == leaf)
                     _focused = Leaves().FirstOrDefault();
             }
@@ -325,6 +400,7 @@ internal sealed class PaneSplitView
         /// <summary>表示中タブが有効IDの集合に無いビューポートを、未使用の有効タブへ振り直す。</summary>
         public void RepairTabs(IEnumerable<Guid> validTabIds)
         {
+            _treeChanged = true;
             var valid = validTabIds.ToHashSet();
             var used = new HashSet<Guid>();
             foreach (var leaf in Leaves())
@@ -351,7 +427,9 @@ internal sealed class PaneSplitView
         }
 
         /// <summary>キーボードフォーカスを得た要素から、それを内包するビューポートをフォーカス扱いにする（再フォーカスはしない）。</summary>
-        public Guid? SetFocusedFromElement(DependencyObject element)
+        /// <param name="byPointer">人が押して移った焦点か。違うなら、選んでいるビューポートを変えずに焦点を戻す——
+        /// 載せ直したエディタは <c>Loaded</c> で自分に焦点を取るので、それを「移った」と数えない。</param>
+        public Guid? SetFocusedFromElement(DependencyObject element, bool byPointer = true)
         {
             foreach (var leaf in Leaves())
             {
@@ -359,6 +437,11 @@ internal sealed class PaneSplitView
                 {
                     if (ReferenceEquals(cur, leaf.Container))
                     {
+                        if (!byPointer && _focused is { } chosen && !ReferenceEquals(chosen, leaf) && Leaves().Contains(chosen))
+                        {
+                            ReturnFocus();
+                            return chosen.Id;
+                        }
                         _focused = leaf;
                         UpdateFocusBorders();
                         return leaf.Id;
@@ -366,6 +449,29 @@ internal sealed class PaneSplitView
                 }
             }
             return null;
+        }
+
+        private void ReturnFocus()
+        {
+            if (_returningFocus)
+                return;
+            _returningFocus = true;
+            _host.Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+            {
+                _returningFocus = false;
+                // まだこのペインの別のビューポートに居るときだけ。ほかの所へ移っていたら追わない。
+                if (_focused is { } chosen && Keyboard.FocusedElement is DependencyObject now
+                    && Leaves().Any(leaf => !ReferenceEquals(leaf, chosen) && IsWithin(now, leaf.Container)))
+                    FocusFocused();
+            });
+        }
+
+        private static bool IsWithin(DependencyObject element, DependencyObject ancestor)
+        {
+            for (DependencyObject? cur = element; cur is Visual; cur = VisualTreeHelper.GetParent(cur))
+                if (ReferenceEquals(cur, ancestor))
+                    return true;
+            return false;
         }
 
         /// <summary>フォーカス中ビューポートのコントロールへキーボードフォーカスを移す。</summary>
@@ -449,6 +555,7 @@ internal sealed class PaneSplitView
                 return;
             }
             _root = ViewportTree.Normalize(_root);
+            _treeChanged = false;
 
             // 組み直すのは見せるコントロールとビューポートの枠だけ。退避中のコントロールは parking に置いたまま動かさない：
             // 外して付け直すと全タブに Unloaded / Loaded が走り（ターミナルならプロファイル探しと描画キャッシュの作り直し）、
@@ -486,6 +593,21 @@ internal sealed class PaneSplitView
                     leaf.Container.Child = control;
                 }
             }
+            ParkHidden();
+            if (!ReferenceEquals(_parking.Parent, _host))
+            {
+                ViewportTree.Detach(_parking);
+                _host.Children.Add(_parking);
+            }
+
+            UpdateFocusBorders();
+            Rebuilt?.Invoke();
+        }
+
+        /// <summary>映していないコントロールで、まだ退避していないものを退避する。閉じたタブのものは降ろす。</summary>
+        private void ParkHidden()
+        {
+            var shown = Leaves().Select(leaf => leaf.Container.Child).ToHashSet();
             var all = _allControls().ToHashSet();
             for (var i = _parking.Children.Count - 1; i >= 0; i--)
             {
@@ -501,14 +623,6 @@ internal sealed class PaneSplitView
                 el.Visibility = Visibility.Collapsed;
                 _parking.Children.Add(el);
             }
-            if (!ReferenceEquals(_parking.Parent, _host))
-            {
-                ViewportTree.Detach(_parking);
-                _host.Children.Add(_parking);
-            }
-
-            UpdateFocusBorders();
-            Rebuilt?.Invoke();
         }
 
         private FrameworkElement Build(ViewNode node)
@@ -526,7 +640,7 @@ internal sealed class PaneSplitView
             var grid = new Grid();
             split.Host = grid;
             var cols = split.Orientation == SplitKind.Columns;
-            var min = cols ? 160.0 : 80.0;
+            var min = cols ? MinViewportWidth : MinViewportHeight;
 
             for (var i = 0; i < split.Children.Count; i++)
             {

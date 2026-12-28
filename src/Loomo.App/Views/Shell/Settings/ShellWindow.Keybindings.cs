@@ -84,6 +84,7 @@ public partial class ShellWindow {
             ["editor.selection.expand"] = SemanticSelection.ExpandSemanticSelection, ["editor.selection.shrink"] = SemanticSelection.ShrinkSemanticSelection, ["http.sendAtCaret"] = HttpRequests.SendAtCaret,
             ["stage.cycle"] = () => CycleInActiveMode(1), ["mode.toggle"] = ToggleDisplayMode,
             ["tab.switchRecent"] = () => TabSwitcher.Cycle(+1), ["tab.switchRecentBack"] = () => TabSwitcher.Cycle(-1),
+            ["tab.tile"] = TileSelectedTabs, ["tab.untile"] = UntileFocusedTabs,
             ["tab.moveLeft"] = () => MoveFocusedTab(-1), ["tab.moveRight"] = () => MoveFocusedTab(+1),
             ["tab.newTerminal"] = () => OnTerminalNewTab(this, new RoutedEventArgs()), ["tab.newEditor"] = () => OnEditorNewTab(this, new RoutedEventArgs()), ["tab.newBrowser"] = () => BrowserRoom.OnBrowserNewTab(this, new RoutedEventArgs()),
             ["browser.copyLink"] = BrowserRoom.CopyActiveBrowserLink, ["browser.copyUrl"] = BrowserRoom.CopyActiveBrowserUrl,

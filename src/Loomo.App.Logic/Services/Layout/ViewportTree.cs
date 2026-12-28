@@ -105,6 +105,24 @@ internal static class ViewportTree
         }
     }
 
+    /// <summary>作り直したコントロールを、前のものが居た場所へそのまま入れる。居場所が無ければ false。</summary>
+    public static bool Replace(FrameworkElement old, FrameworkElement replacement)
+    {
+        switch (old.Parent)
+        {
+            case Panel panel:
+                var index = panel.Children.IndexOf(old);
+                panel.Children.RemoveAt(index);
+                panel.Children.Insert(index, replacement);
+                return true;
+            case Decorator decorator:
+                decorator.Child = replacement;
+                return true;
+            default:
+                return false;
+        }
+    }
+
     private static ViewSplit? FindParent(ViewNode? root, ViewNode target)
     {
         if (root is not ViewSplit split)

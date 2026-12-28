@@ -25,6 +25,8 @@ internal sealed partial class BrowserPaneController
     {
         if (_activeBrowserTab is { } active)
             active.LastShownUtc = nowUtc;
+        foreach (var shown in _browserTabs.Where(t => Views.IsShown(t.Id)))
+            shown.LastShownUtc = nowUtc;   // 並べて映しているタブ（§24.131）
         var minutes = _settings.BrowserTabSleepMinutes;
         if (minutes <= 0)
             return;
@@ -36,7 +38,7 @@ internal sealed partial class BrowserPaneController
             var facts = new BrowserTabSleepFacts(
                 IsRealized: tab.View.TryCore() is not null,
                 IsSleeping: tab.IsSleeping,
-                IsActive: ReferenceEquals(tab, _activeBrowserTab),
+                IsActive: IsTabShown(tab),
                 IsPinned: tab.IsPinned,
                 IsLoading: tab.IsLoading,
                 IsPlayingAudio: playing,
@@ -66,11 +68,9 @@ internal sealed partial class BrowserPaneController
         if (old.TryCore() is { } core)
             core.FaviconChanged -= OnBrowserFaviconChanged;
         old.NavigationCompleted -= OnBrowserNavigationCompleted;
-        var index = BrowserContentHost.Children.IndexOf(old);
-        if (index >= 0)
-            BrowserContentHost.Children.Remove(old);
-        try { old.Dispose(); } catch { }
         var replacement = CreateBrowserView();
+        ViewportTree.Replace(old, replacement);
+        try { old.Dispose(); } catch { }
         if (Math.Abs(zoom - 1.0) > 0.001)
             replacement.ZoomFactor = zoom;   // 拡大はタブごと。読み直しても同じ大きさで出す
         tab.View = replacement;
@@ -79,8 +79,6 @@ internal sealed partial class BrowserPaneController
         tab.IsLoading = false;
         tab.IsSleeping = true;
         AttachBrowserView(tab, replacement);
-        if (index >= 0)
-            BrowserContentHost.Children.Insert(index, replacement);
         _vm.Tabs.SetBrowserTabSleeping(tab.Id, true);
     }
 

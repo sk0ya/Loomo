@@ -281,6 +281,7 @@ public partial class ShellWindow {
     private bool IsCatalogCommandAvailable(string id) => id switch {
         _ when id.StartsWith("browser.", StringComparison.Ordinal) => _activeBrowserTab is not null,
         "tab.moveLeft" or "tab.moveRight" => FocusedTabPane() is not null,
+        "tab.untile" => TiledPane() is not null,
         "claude.sendLocation" => _activeEditorTab is { IsRealized: true } tab && tab.Control.FilePath is { Length: > 0 },
         "editor.pasteFromHistory" => _activeEditorTab is { IsRealized: true },
         _ when EditorCommandCatalog.Contains(id) => EditorCommands.IsAvailable(id),

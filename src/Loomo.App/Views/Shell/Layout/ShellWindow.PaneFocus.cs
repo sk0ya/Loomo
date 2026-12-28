@@ -20,8 +20,12 @@ public partial class ShellWindow {
             if (PaneFocusNavigationPolicy.ShouldRememberPaneFocus(
                     kind, e.NewFocus is System.Windows.Controls.Primitives.ButtonBase))
                 _lastPaneFocus[kind] = new WeakReference<IInputElement>(e.NewFocus);
-            if (ViewsFor(kind) is { } views && views.SetFocusedFromElement(d) is { } viewId)
+            if (ViewsFor(kind) is { } views && views.SetFocusedFromElement(d, IsPointerPressed()) is { } viewId) {
                 _focusedRegion = PaneFocusTarget.Viewport(kind, viewId);
+                // 並べて映しているほかの 1 枚を押した：選んでいるタブ（ブラウザならアドレス欄も）をそこへ合わせる。
+                if (views.LeafCount > 1 && views.FocusedTabId != ActiveTabIdOf(kind))
+                    SyncActiveFromViewport(kind);
+            }
             else
                 _focusedRegion = PaneFocusTarget.Of(kind);
             _lastInnerFocus = (_focusedRegion.Value, new WeakReference<IInputElement>(e.NewFocus));
@@ -35,6 +39,10 @@ public partial class ShellWindow {
             _paneFocusHistory.Record(PaneFocusTarget.Sidebar, e.NewFocus);
         }
     }
+
+    /// <summary>マウス（タッチ・ペンもマウスに読み替わる）で押している最中か。</summary>
+    private static bool IsPointerPressed()
+        => Mouse.LeftButton == MouseButtonState.Pressed || Mouse.RightButton == MouseButtonState.Pressed || Mouse.MiddleButton == MouseButtonState.Pressed;
 
     /// <summary>直前に居たペイン（分割ならそのビューポート、またはサイドバー）へ戻る（<c>pane.focus.previous</c>・§24.58）。
     /// 戻った先から押せば元へ戻る。戻り先が閉じられていれば、設定ウィンドウからの復帰と同じ規則で
@@ -89,6 +97,9 @@ public partial class ShellWindow {
 
         var decision = FocusReturnPolicy.Decide(origin, target is not null, paneAvailable, viewportAlive, sidebarVisible);
         if (decision.Kind == FocusReturnKind.Element) {
+            // 並べているときは先に区画を選ぶ（押したのではない焦点は、選んでいる区画へ戻されるため・§24.131）。
+            if (viewportAlive && target is DependencyObject inside)
+                ViewsFor(origin.Pane!.Value)!.SetFocusedFromElement(inside);
             if (target!.Focus()) {
                 if (origin.Pane is { } focusedPane)
                     SyncActiveFromViewport(focusedPane);
@@ -139,7 +150,10 @@ public partial class ShellWindow {
             yield return new PaneFocusCandidate(PaneFocusTarget.Sidebar, sidebarBounds);
     }
     private PaneSplitView? ViewsFor(PaneKind kind) => kind switch {
-        PaneKind.Editor => _editorViews, PaneKind.Terminal => _terminalViews, _ => null
+        PaneKind.Editor => _editorViews, PaneKind.Terminal => _terminalViews, PaneKind.Browser => BrowserRoom.Views, _ => null
+    };
+    private Guid? ActiveTabIdOf(PaneKind kind) => kind switch {
+        PaneKind.Editor => _activeEditorTab?.Id, PaneKind.Terminal => _activeTerminalTab?.Id, PaneKind.Browser => _activeBrowserTab?.Id, _ => null
     };
     private void ApplyFocusTarget(PaneFocusTarget target) {
         if (target.IsSidebar) {
@@ -162,6 +176,8 @@ public partial class ShellWindow {
         else if (kind == PaneKind.Terminal && _terminalViews?.FocusedTabId is { } tid
             && _terminalTabs.FirstOrDefault(t => t.Id == tid) is { } tt)
             SetActiveTerminalTab(tt);
+        else if (kind == PaneKind.Browser && BrowserRoom.Views.FocusedTabId is { } bid && bid != _activeBrowserTab?.Id)
+            BrowserRoom.ActivateBrowserTab(bid, focusView: false);
     }
     /// <summary>サイドバーへフォーカスを移す。行き先は段（上段／中段）ごとの区画で、
     /// 指定の段が畳まれていればもう一方へ回す——2区画あるので「サイドバーへ」だけでは決まらない。</summary>

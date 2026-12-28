@@ -145,6 +145,7 @@ public partial class ShellWindow {
     private void SetActiveEditorTab(EditorTab tab) {
         FlushDeferredEditorActivation();
         _tabs.MarkActive(tab);
+        _editorViews?.MarkFocused(tab.Id);   // 並べて映しているなら、その区画を選ぶ（§24.131）
         _editor.Attach(tab.Control);
         _vm.Tabs.ActivateEditorTab(tab.Id);
         EditorTabActivationUi.OnActivated(tab);

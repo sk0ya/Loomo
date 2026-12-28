@@ -60,6 +60,50 @@ public class PaneSplitViewParkingTests
         });
     }
 
+    [Fact]
+    public void 並べているとき_一枚を替えても隣は載せ直さず_畳んだ後は組み直す()
+    {
+        RunSta(() =>
+        {
+            var (view, controls, ids) = Create(4, out var live);
+            view.Activate(ids[0], focusControl: false);
+            view.SplitFocused(SplitKind.Columns, ids[1]);
+            foreach (var c in controls) c.ParentChanges = 0;
+
+            view.Activate(ids[0], focusControl: false);   // もう映っているタブ
+            Assert.All(controls, c => Assert.Equal(0, c.ParentChanges));
+
+            view.Activate(ids[2], focusControl: false);   // 選んでいる区画の中身だけ替わる
+            Assert.Equal(0, controls[1].ParentChanges);
+            Assert.Equal([true, false], new[] { view.IsShown(ids[2]), view.IsShown(ids[0]) });
+            Assert.Equal(Visibility.Collapsed, controls[0].Visibility);
+            Assert.Same(controls[3].Parent, controls[0].Parent);
+
+            // 閉じて畳んだ直後は、差し替えだけだと穴が残るので組み直す。
+            live.Remove(controls[2]);
+            view.RemoveTab(ids[2]);
+            view.Activate(ids[1], focusControl: false);
+            Assert.Equal(1, view.LeafCount);
+            Assert.Single(((Grid)((Border)controls[1].Parent).Parent).Children.OfType<Border>());
+        });
+    }
+
+    [Fact]
+    public void 押したのでない焦点では選んでいる区画は変わらない()
+    {
+        RunSta(() =>
+        {
+            var (view, controls, ids) = Create(2);
+            view.Activate(ids[0], focusControl: false);
+            view.SplitFocused(SplitKind.Columns, ids[1]);
+
+            view.SetFocusedFromElement(controls[0], byPointer: false);
+            Assert.Equal(ids[1], view.FocusedTabId);
+            view.SetFocusedFromElement(controls[0], byPointer: true);
+            Assert.Equal(ids[0], view.FocusedTabId);
+        });
+    }
+
     private static (PaneSplitView, List<CountingBorder>, List<Guid>) Create(int count)
         => Create(count, out _);
 

@@ -22,7 +22,8 @@ internal sealed partial class BrowserPaneController
     private Popup BrowserExtensionsPopup => Chrome.ExtensionsPopup;
     private Popup BrowserPasswordsPopup => Chrome.PasswordsPopup;
     private readonly TextBox BrowserFindBox;
-    private readonly Grid BrowserContentHost;
+    /// <summary>ペインの中の分け方（§24.131）。タブの WebView2 はどれもこの中に居る（映っていないものは退避）。</summary>
+    public PaneSplitView Views { get; }
     private readonly RoomTabs _tabs;
     private readonly ShellViewModel _vm;
     private readonly LoomoSettings _settings;
@@ -67,7 +68,11 @@ internal sealed partial class BrowserPaneController
         BrowserPane = browserPane;
         _realizeChrome = realizeChrome;
         BrowserFindBox = browserFindBox;
-        BrowserContentHost = browserContentHost;
+        Views = new PaneSplitView(browserContentHost,
+            id => _browserTabs.FirstOrDefault(t => t.Id == id)?.View,
+            () => _browserTabs.Select(t => (FrameworkElement)t.View),
+            () => (Brush)browserContentHost.FindResource("Border"), () => (Brush)browserContentHost.FindResource("Accent"),
+            el => el.Focus(), () => SaveActiveWorkspaceSnapshot());
         _tabs = tabs;
         _vm = vm;
         _settings = settings;
@@ -234,8 +239,8 @@ internal sealed partial class BrowserPaneController
             PendingUrl = navigateSelf ? WorkspaceSessionCoordinator.NormalizeBrowserAddress(url, DefaultBrowserUrl) : null
         };
         AttachBrowserView(tab, view);
+        Views.Park(view);
         _browserTabs.Add(tab);
-        BrowserContentHost.Children.Add(view);
         tab.Title = requestedTitle;
         _vm.Tabs.AddBrowserTab(
             id,
@@ -296,25 +301,20 @@ internal sealed partial class BrowserPaneController
             return;   // 落ちた直後に閉じられたタブ
         var url = BrowserDisplayMapper.CurrentUrl(tab.View.TryUrl(), tab.PendingUrl) ?? DefaultBrowserUrl;
         var dead = tab.View;
-        var index = BrowserContentHost.Children.IndexOf(dead);
-        var wasVisible = dead.Visibility == Visibility.Visible;
-        if (index >= 0)
-            BrowserContentHost.Children.Remove(dead);
-        try { dead.Dispose(); } catch { }
         var view = CreateBrowserView();
-        view.Visibility = wasVisible ? Visibility.Visible : Visibility.Collapsed;
+        view.Visibility = dead.Visibility;
+        // 表示中のワークスペースのタブだけ器に居る（裏のワークスペースのタブは切替時に載せ直される）。
+        ViewportTree.Replace(dead, view);
+        try { dead.Dispose(); } catch { }
         tab.View = view;
         tab.PendingUrl = url;
         tab.RealizationStarted = false;
         tab.IsLoading = false;
         AttachBrowserView(tab, view);
-        // 表示中のワークスペースのタブだけ器へ戻す（裏のワークスペースのタブは切替時に AttachBrowserTabsAsync が載せる）。
-        if (index >= 0)
-            BrowserContentHost.Children.Insert(index, view);
-        if (ReferenceEquals(_activeBrowserTab, tab)) {
+        if (ReferenceEquals(_activeBrowserTab, tab))
             _browser.SetActiveView(view);
+        if (IsTabShown(tab))
             await EnsureBrowserRealizedAsync(tab);
-        }
     }
     /// <summary>タブの CoreWebView2 に、このペインとしての振る舞いを結ぶ。
     /// <b>ここで結ばないと素の WebView2 の既定に落ちる</b>——とくに <c>NewWindowRequested</c> を
@@ -374,13 +374,18 @@ internal sealed partial class BrowserPaneController
         BrowserConsoleWatch.LogFor(core).Changed += () => UpdatePageErrors(tab);
     }
     public void ScheduleBrowserRealize(BrowserTab? tab) {
-        if (tab is null || tab.RealizationStarted || !IsPaneMaterialized(PaneKind.Browser))
+        if (!IsPaneMaterialized(PaneKind.Browser))
             return;
-        Dispatcher.BeginInvoke( DispatcherPriority.Background, new Action(() => {
-                if (ReferenceEquals(_activeBrowserTab, tab) && IsPaneMaterialized(PaneKind.Browser))
-                    _ = EnsureBrowserRealizedAsync(tab);
-            }));
+        // 並べて映しているタブ（§24.131）は、選んでいなくても開く。
+        foreach (var target in _browserTabs.Where(t => ReferenceEquals(t, tab) || Views.IsShown(t.Id)).Where(t => !t.RealizationStarted).ToList())
+            Dispatcher.BeginInvoke( DispatcherPriority.Background, new Action(() => {
+                    if (!target.RealizationStarted && IsTabShown(target) && IsPaneMaterialized(PaneKind.Browser))
+                        _ = EnsureBrowserRealizedAsync(target);
+                }));
     }
+    /// <summary>いま画面に映すタブか（選んでいるタブか、並べて映しているタブ）。</summary>
+    private bool IsTabShown(BrowserTab tab)
+        => ReferenceEquals(_activeBrowserTab, tab) || (_browserTabs.Contains(tab) && Views.IsShown(tab.Id));
     public async Task CloseBrowserTabAsync(Guid id) {
         var index = _browserTabs.FindIndex(t => t.Id == id);
         if (index < 0)
@@ -389,26 +394,37 @@ internal sealed partial class BrowserPaneController
         var tab = _browserTabs[index];
         if (tab.View.TryCore() is { } closing)
             closing.FaviconChanged -= OnBrowserFaviconChanged;
-        BrowserContentHost.Children.Remove(tab.View);
+        var wasShown = Views.IsShown(id);
+        ViewportTree.Detach(tab.View);
         tab.View.NavigationCompleted -= OnBrowserNavigationCompleted;
         tab.View.Dispose();
         _browserTabs.RemoveAt(index);
         _vm.Tabs.RemoveBrowserTab(id);
-        if (!wasActive)
+        Views.RemoveTab(id);
+        if (!wasActive) {
+            if (wasShown)
+                Views.Rebuild();   // 並べていた 1 枚が抜けたので、残りで詰める
             return;
+        }
         if (_browserTabs.Count == 0) {
             await CreateBrowserTabAsync(DefaultBrowserUrl);
+            return;
+        }
+        // 並べて映していたなら、残って見えている 1 枚へ。
+        if (Views.FocusedTabId is { } remaining && _browserTabs.Any(t => t.Id == remaining)) {
+            Views.Rebuild();
+            ActivateBrowserTab(remaining);
             return;
         }
         // 隣ではなく直前に見ていたタブへ（§24.44）
         ActivateBrowserTab(_browserTabs[TabCloseSuccessor.Pick(_browserTabs, index, t => t.LastSeenUtc)].Id);
     }
-    public void ActivateBrowserTab(Guid id) {
+    public void ActivateBrowserTab(Guid id, bool focusView = true) {
         var tab = _browserTabs.FirstOrDefault(t => t.Id == id);
         if (tab is null)
             return;
-        foreach (var browserTab in _browserTabs)
-            browserTab.View.Visibility = browserTab.Id == id ? Visibility.Visible : Visibility.Collapsed;
+        if (!Views.MarkFocused(id))
+            Views.Activate(id, focusControl: false);
         if (_activeBrowserTab is { } leaving && !ReferenceEquals(leaving, tab))
             leaving.LastShownUtc = DateTime.UtcNow;   // ここから裏に回る
         _tabs.MarkActive(tab);   // 見た時刻・選んでいるタブ・Ctrl+Tab の並び・棚（§24.29・§24.65）
@@ -426,7 +442,8 @@ internal sealed partial class BrowserPaneController
         // 促しバーは「いま見ているタブ」のもの（裏のタブがストアでも出さない）。
         EvaluateBrowserExtensionPrompt(tab);
         UpdateBrowserToolbar(tab);
-        tab.View.Focus();
+        if (focusView)
+            tab.View.Focus();
         ScheduleBrowserRealize(tab);
         WatchActiveLocalPage();
         SaveActiveWorkspaceSnapshot();

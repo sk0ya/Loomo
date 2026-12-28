@@ -64,6 +64,7 @@ public partial class ShellWindow
             return true;
         }
         e.Handled = true;
+        _editorViews?.SetFocusedFromElement(editor);   // 並べているときは落とした区画を選んでから（§24.131）
         editor.Focus();
         return true;
     }

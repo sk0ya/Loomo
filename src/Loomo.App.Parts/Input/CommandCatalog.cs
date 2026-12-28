@@ -298,6 +298,9 @@ public static class CommandCatalog
         new CommandDescriptor("browser.forward", CatBrowser, "進む", null),
         new CommandDescriptor("browser.reload", CatBrowser, "再読み込み", null),
         new CommandDescriptor("browser.closeTab", CatBrowser, "ブラウザのタブを閉じる", null),
+        // 選んだタブを並べて映す（§24.131）。
+        new CommandDescriptor("tab.tile", CatTab, "TABS で選んだタブをタイル表示…", null),
+        new CommandDescriptor("tab.untile", CatTab, "タイル表示をやめる（見ているタブだけにする）", null),
         // 部屋のタブを最近使った順に巡る（§24.65）。Ctrl を押したまま進み、離したらそのタブへ。
         new CommandDescriptor("tab.switchRecent", CatTab, "最近使ったタブへ（押したまま巡る）", "Ctrl+Tab"),
         new CommandDescriptor("tab.switchRecentBack", CatTab, "最近使ったタブへ（逆順に巡る）", "Ctrl+Shift+Tab"),

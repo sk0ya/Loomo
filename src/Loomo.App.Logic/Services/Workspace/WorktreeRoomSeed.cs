@@ -114,8 +114,10 @@ public static class WorktreeRoomSeed
         RemapTabIds(seed.TerminalViewLayout, terminalIds);
 
         // ===== ブラウザ：中身（URL）は同じで、タブの実体は別 =====
+        var browserIds = seed.BrowserTabs.Where(t => t.Id != Guid.Empty).Select(t => t.Id).Distinct().ToDictionary(id => id, _ => Guid.NewGuid());
         foreach (var tab in seed.BrowserTabs)
-            tab.Id = Guid.NewGuid();
+            tab.Id = browserIds.TryGetValue(tab.Id, out var browserId) ? browserId : Guid.NewGuid();
+        RemapTabIds(seed.BrowserViewLayout, browserIds);
 
         // ===== ツリー・ファイル一覧 =====
         seed.TreeExpandedPaths = seed.TreeExpandedPaths.Select(map.Rebase).Where(exists).ToList();

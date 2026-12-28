@@ -201,6 +201,13 @@ public partial class TabsView : UserControl
             vm.ClearSelection(tab);
     }
 
+    /// <summary>「タイル表示をやめる」を出すかは、開くときに部屋へ聞く（§24.131）。</summary>
+    private void OnTabContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: TabEntryViewModel tab } && DataContext is TabsViewModel vm)
+            tab.IsTiled = vm.TiledProbe?.Invoke(tab) == true;
+    }
+
     private void OnTabRowKeyDown(object sender, KeyEventArgs e)
     {
         if (sender is not FrameworkElement { DataContext: TabEntryViewModel tab } || DataContext is not TabsViewModel vm)

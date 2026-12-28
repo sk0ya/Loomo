@@ -266,6 +266,9 @@ public partial class ShellWindow : Window {
         vm.Appearance.OpenFileRequested += path => _ = OpenFileInNewEditorTabAsync(path);
         vm.Tabs.TabActivated += OnSidebarTabActivated;
         vm.Tabs.TabCloseRequested += OnSidebarTabCloseRequested;
+        vm.Tabs.TabTileRequested += OnSidebarTabTileRequested;
+        vm.Tabs.TabUntileRequested += OnSidebarTabUntileRequested;
+        vm.Tabs.TiledProbe = IsTabTiled;
         vm.Tabs.TabCloseSelectedRequested += OnSidebarTabCloseSelectedRequested;
         vm.Tabs.TabCloseOthersRequested += OnSidebarTabCloseOthersRequested;
         vm.Tabs.TabCloseAllRequested += OnSidebarTabCloseAllRequested;

@@ -129,6 +129,7 @@ public partial class ShellWindow {
         if (browserWorkspace.IsInitialized && _browserTabs.Count > 0) {
             await AttachBrowserTabsAsync();
             BrowserRoom.ActivateBrowserTab(browserWorkspace.ActiveTabId ?? _browserTabs[0].Id);
+            RestoreBrowserViews(browserWorkspace.ViewLayout);
             return;
         }
         browserWorkspace.IsInitialized = true;
@@ -143,20 +144,27 @@ public partial class ShellWindow {
             _vm.Tabs.SetTabPinned(tab.Id, tab.IsPinned);
         }
         BrowserRoom.ActivateBrowserTab(_browserTabs[restore.ActiveIndex].Id);
+        RestoreBrowserViews(workspace.BrowserViewLayout);
+    }
+    /// <summary>並べて映していたタブ（§24.131）を戻す。1 枚だけなら、選んだタブがもう映っている。</summary>
+    private void RestoreBrowserViews(ViewportNodeSnapshot? layout) {
+        if (layout is not { Children.Count: > 1 } || !BrowserRoom.Views.Restore(layout, _browserTabs.Select(t => t.Id)))
+            return;
+        SyncActiveFromViewport(PaneKind.Browser);
+        BrowserRoom.ScheduleBrowserRealize(_activeBrowserTab);
     }
     private void DetachBrowserTabs() {
         BrowserRoom.CurrentBrowserWorkspace.ActiveTabId = _activeBrowserTab?.Id;
-        BrowserContentHost.Children.Clear();
+        BrowserRoom.CurrentBrowserWorkspace.ViewLayout = BrowserRoom.Views.Capture();
+        BrowserRoom.Views.Reset();
         _vm.Tabs.BrowserTabs.Clear();
         _activeBrowserTab = null;
         _browser.SetActiveView(null);
     }
     private async Task AttachBrowserTabsAsync() {
-        BrowserContentHost.Children.Clear();
+        BrowserRoom.Views.Reset();
         _vm.Tabs.BrowserTabs.Clear();
         foreach (var tab in _browserTabs) {
-            if (!BrowserContentHost.Children.Contains(tab.View))
-                BrowserContentHost.Children.Add(tab.View);
             _vm.Tabs.AddBrowserTab(
                 tab.Id,
                 tab.CurrentTitle,

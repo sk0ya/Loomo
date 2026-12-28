@@ -131,7 +131,7 @@
             <Border x:Name="TabBorder" MinHeight="30" Margin="0" CornerRadius="4"
                     Background="Transparent" MouseDown="OnTabMiddleClick"
                     PreviewMouseLeftButtonDown="OnTabRowMouseDown" PreviewMouseRightButtonDown="OnTabRowRightMouseDown"
-                    PreviewKeyDown="OnTabRowKeyDown">
+                    PreviewKeyDown="OnTabRowKeyDown" ContextMenuOpening="OnTabContextMenuOpening">
                 <!-- 右クリック：ContextMenu は視覚ツリーから切り離されるため、Tag へ
                      TabsViewModel（UserControl の DataContext）を積んで PlacementTarget.Tag 経由で参照する -->
                 <Border.Tag>
@@ -154,6 +154,14 @@
                                   Command="{Binding PlacementTarget.Tag.StartClaudeInNewTabCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                   CommandParameter="{Binding}" />
                         <Separator />
+                        <!-- 並べて映す（§24.131）。選んでいるときと、並べている最中だけ。 -->
+                        <MenuItem Header="{Binding PlacementTarget.Tag.TileSelectedHeader, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                  Visibility="{Binding PlacementTarget.Tag.HasSelection, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource BoolToVis}}"
+                                  Command="{Binding PlacementTarget.Tag.TileSelectedTabsCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                        <MenuItem Header="タイル表示をやめる"
+                                  Visibility="{Binding IsTiled, Converter={StaticResource BoolToVis}}"
+                                  Command="{Binding PlacementTarget.Tag.UntileTabCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                  CommandParameter="{Binding}" />
                         <!-- ターミナルだけ：前に出さずに画面の末尾を見て 1 行送る（§24.108） -->
                         <MenuItem Header="切り替えずに覗く"
                                   Visibility="{Binding CanRename, Converter={StaticResource BoolToVis}}"

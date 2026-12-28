@@ -164,6 +164,25 @@ public sealed class DockModeController(DockLayoutCoordinator dock, IDockRoomView
             Toggle(target);   // 出す側に回るので、焦点もそこで当たる
     }
 
+    /// <summary>選んだタブを並べる（§24.131）：渡した面をそれぞれの領域に立て、右と下の大きさを決める。焦点は動かさない。</summary>
+    public void Arrange(IReadOnlyList<(PaneKind Pane, DockRegion Region)> panes, double? rightWidth, double? bottomHeight)
+    {
+        if (!dock.Active)
+            return;
+        view.BeginLayoutChange();
+        foreach (var (pane, region) in panes)
+            if (!dock.Place(pane, region))
+                dock.Open(pane);
+        if (rightWidth is { } width)
+            dock.SetRightWidth(width);
+        if (bottomHeight is { } height)
+            dock.SetBottomHeight(height);
+        view.RebuildDock();
+        foreach (var (pane, _) in panes)
+            view.MarkSeen(pane);
+        view.Save();
+    }
+
     /// <summary>ペインの住む領域を変える（帯とビュー・スイッチャーの右クリックから）。</summary>
     public void Place(PaneKind kind, DockRegion region)
     {

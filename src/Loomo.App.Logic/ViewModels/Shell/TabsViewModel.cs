@@ -9,6 +9,7 @@ using CommunityToolkit.Mvvm.Input;
 using System.Windows;
 using System.Windows.Data;
 using System.Windows.Media;
+using sk0ya.Loomo.App.Layout;
 using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.Core.Abstractions;
 using sk0ya.Loomo.Core.Settings;
@@ -195,6 +196,9 @@ public sealed partial class TabEntryViewModel : ObservableObject
 
     /// <summary>まとめて扱うために選んでいる（Ctrl／Shift＋クリック・§24.130）。前に出ているタブ（IsActive）とは別。</summary>
     [ObservableProperty] private bool _isSelected;
+
+    /// <summary>ほかのタブと並べて映している（§24.131）。右クリックを開くときに確かめる。</summary>
+    [ObservableProperty] private bool _isTiled;
 
     /// <summary>TABS の種別表示設定を GroupStyle の中身へ反映する。</summary>
     [ObservableProperty] private bool _isGroupShown = true;
@@ -1277,6 +1281,39 @@ public sealed partial class TabsViewModel : ObservableObject
         OnPropertyChanged(nameof(SelectedCount));
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(CloseSelectedHeader));
+        OnPropertyChanged(nameof(TileSelectedHeader));
+        TileSelectedTabsCommand.NotifyCanExecuteChanged();
+    }
+
+    // ===== タイル表示（§24.131） =====
+
+    /// <summary>選んだタブを並べる見本を出す。</summary>
+    public event EventHandler<IReadOnlyList<TabEntryViewModel>>? TabTileRequested;
+
+    /// <summary>並べて映すのをやめ、このタブだけにする。</summary>
+    public event EventHandler<TabEntryViewModel>? TabUntileRequested;
+
+    /// <summary>そのタブをほかのタブと並べて映しているか（部屋に聞く）。</summary>
+    public Func<TabEntryViewModel, bool>? TiledProbe { get; set; }
+
+    /// <summary>右クリックの項目名。並べられないときは、理由を名前に添える（薄いだけだと直し方が分からない）。</summary>
+    public string TileSelectedHeader
+        => SelectedTabs.Any(tab => tab.Kind == TabEntryKind.Viewer) ? "タイル表示（Viewer は並べられません）"
+            : SelectedCount > TabTilePlan.MaxTabs ? $"タイル表示（{TabTilePlan.MaxTabs} 個まで）"
+            : "タイル表示…";
+
+    private bool CanTileSelectedTabs()
+        => SelectedTabs is { Count: >= TabTilePlan.MinTabs and <= TabTilePlan.MaxTabs } tabs
+           && tabs.All(tab => tab.Kind != TabEntryKind.Viewer);
+
+    [RelayCommand(CanExecute = nameof(CanTileSelectedTabs))]
+    private void TileSelectedTabs() => TabTileRequested?.Invoke(this, SelectedTabs);
+
+    [RelayCommand]
+    private void UntileTab(TabEntryViewModel? tab)
+    {
+        if (tab is not null)
+            TabUntileRequested?.Invoke(this, tab);
     }
 
     [RelayCommand]

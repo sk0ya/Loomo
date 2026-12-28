@@ -430,6 +430,9 @@ public sealed class WorkspaceSnapshot
     /// ターミナルの分割木は <see cref="TerminalViewLayout"/>。</summary>
     public ViewportNodeSnapshot? EditorViewLayout { get; set; }
 
+    /// <summary>Browser ペイン内部の分割木（§24.131）。<see cref="BrowserTabs"/> の ID を指す。</summary>
+    public ViewportNodeSnapshot? BrowserViewLayout { get; set; }
+
     /// <summary>レイアウトモードで最後に操作していたメインペイン。</summary>
     public PaneKind? ActivePane { get; set; }
 

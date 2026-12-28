@@ -255,6 +255,7 @@ public partial class ShellWindow : IWorkspaceRoomView {
         WorkspaceSessionCoordinator.CaptureEditorTabs(snapshot, _editorTabs, _activeEditorTab?.Id, ExcerptTabs.CaptureExcerptTab);
         snapshot.BrowserTabs = WorkspaceSessionCoordinator.CaptureBrowserTabs(
             _browserTabs, _activeBrowserTab?.Id);
+        snapshot.BrowserViewLayout = BrowserRoom.Views.Capture();
         TerminalSessions.CaptureTerminalTabs(snapshot);
         snapshot.DetachedWindows = _detached?.Capture(CaptureDetachedItem) ?? new();
         snapshot.PinnedFolders = _vm.FolderTree.PinnedFolders.ToList();
