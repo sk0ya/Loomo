@@ -106,9 +106,12 @@ public partial class ShellWindow {
         if (TerminalSessions.ClosedTerminalCount() is var closedTerminals and > 0)
             list.Add(new("ターミナル", $"閉じたターミナルを開き直す（{closedTerminals}）", TerminalSessions.ReopenClosedTerminalTab,
                 Sc("terminal.reopenClosed"), "terminal.reopenClosed"));
-        if (_activeTerminalTab is not null)
+        if (_activeTerminalTab is not null) {
             list.Add(new("ターミナル", "コピーモード：ターミナルの出力をキーボードで選んでコピー（Ctrl+Shift+X）", EnterTerminalCopyMode,
                 Sc("terminal.copyMode"), "terminal.copyMode"));
+            list.Add(new("ターミナル", "画面のパス・URL を札の文字で選ぶ（Ctrl+Shift+Space）", EnterTerminalQuickSelect,
+                Sc("terminal.quickSelect"), "terminal.quickSelect"));
+        }
         list.Add(new("Git", _settings.Editor.ShowCaretLineBlame
                 ? "カーソル行の最終更新（blame）を隠す" : "カーソル行の最終更新（blame）を行末に表示する",
             ToggleCaretLineBlame, Sc("git.toggleCaretLineBlame"), "git.toggleCaretLineBlame"));

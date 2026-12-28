@@ -206,6 +206,11 @@ public partial class ShellWindow {
         FocusPane(PaneKind.Terminal);
         _activeTerminalTab?.View.EnterCopyMode();
     }
+    /// <summary>見ているターミナルの画面にあるパスや URL に札を出す（§24.133）。札とキーは Terminal が持つ。</summary>
+    private void EnterTerminalQuickSelect() {
+        FocusPane(PaneKind.Terminal);
+        _activeTerminalTab?.View.EnterHintMode();
+    }
     private void FocusPane(PaneKind kind) {
         // ドックに置かない面（Diff 等）は出せないので、現在地も動かさない。動かすと軌跡の点や
         // パレットを閉じた後の「元へ戻す」が、画面に居ない面へフォーカスを当てて何も起きない。

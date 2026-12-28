@@ -28,6 +28,7 @@ public partial class ShellWindow {
             ["terminal.recentCommands"] = TerminalRecentCommands.OpenRecentTerminalCommands,
             ["terminal.reopenClosed"] = TerminalSessions.ReopenClosedTerminalTab,
             ["terminal.copyMode"] = EnterTerminalCopyMode,
+            ["terminal.quickSelect"] = EnterTerminalQuickSelect,
             ["git.toggleCaretLineBlame"] = ToggleCaretLineBlame,
             ["git.findDeletedFiles"] = DeletedFiles.Open,
             ["terminal.compareOutput"] = TerminalOutputs.OpenComparisons,
