@@ -127,6 +127,11 @@ public sealed partial class DiffSessionViewModel
     private async Task LoadDiffAsync(DiffFileItem? item)
     {
         var version = ++_diffLoadVersion;
+        if (IsChapterView)
+        {
+            await LoadChaptersAsync(version);
+            return;
+        }
         if (IsContinuous)
         {
             LineEndingNotice = "";

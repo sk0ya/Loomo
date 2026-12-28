@@ -159,6 +159,11 @@ public sealed partial class DiffSessionViewModel
     [RelayCommand]
     private async Task MarkViewedAndNextAsync()
     {
+        if (IsChapterView)
+        {
+            NextChapter();   // 章で読んでいるときは、読んだことにするのも進むのも章の単位
+            return;
+        }
         if (SelectedFile is not { } item || _viewed is null) return;
         if (_fileNodes.TryGetValue(item, out var node) && node.ViewedState != DiffViewedState.Viewed
             && ViewedScope(item) is { } scope)

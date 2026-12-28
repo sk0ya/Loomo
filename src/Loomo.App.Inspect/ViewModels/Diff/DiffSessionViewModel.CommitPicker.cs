@@ -215,6 +215,7 @@ public sealed partial class DiffSessionViewModel
     private void ResetCommitScope(bool keepShown = false)
     {
         _scope = null;
+        ClearChapters();
         NotifySessionFileFilter();
         _scopeSeed = null;
         _commitRowsGeneration++;
@@ -259,11 +260,16 @@ public sealed partial class DiffSessionViewModel
         if (!_switchingPlace)
             SetOnlySessionFilesQuietly(true);
         NotifySessionFileFilter();
+        SetChapters(target.Chapters, target.RepositoryRoot);
         CommitPickerCaption = caption;
         ReplaceScopeChoices(target.Places.Select(place => new DiffScopeChoice(
             place.PlaceName.Length > 0 ? place.PlaceName : place.Label, place.RepositoryRoot,
             string.Equals(place.RepositoryRoot, target.RepositoryRoot, StringComparison.OrdinalIgnoreCase),
-            place with { Places = target.Places, ClaudeTabId = target.ClaudeTabId })).ToList());   // 場所を移っても宛先の Claude は同じ会話
+            place with
+            {
+                Places = target.Places, ClaudeTabId = target.ClaudeTabId,
+                Chapters = string.Equals(place.RepositoryRoot, target.RepositoryRoot, StringComparison.OrdinalIgnoreCase) ? target.Chapters : [],
+            })).ToList());   // 場所を移っても宛先の Claude は同じ会話
         ApplyWholeScope();
         _ = LoadCommitRowsAsync();
     }

@@ -75,6 +75,7 @@ public sealed partial class DiffSessionViewModel
         OnPropertyChanged(nameof(CanRenderMarkdown));
         OnPropertyChanged(nameof(IsMarkdownRenderActive));
         OnPropertyChanged(nameof(CanChooseTextLayout));
+        OnPropertyChanged(nameof(CanChooseLayout));
         OnPropertyChanged(nameof(ShowUnifiedText));
         OnPropertyChanged(nameof(ShowSideText));
     }

@@ -10,6 +10,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
+using sk0ya.Loomo.Core.Diff;
 
 namespace sk0ya.Loomo.Services.ClaudeCode;
 
@@ -88,7 +89,11 @@ public sealed record LoomoRoomResult(bool Ok, string Message);
 /// <summary><c>show_diff</c> の引数（§15.4）。<see cref="Commit"/> は 1 コミットだけ。<see cref="From"/> から <see cref="To"/>
 /// （null なら作業中の状態まで）。どちらも無ければ、呼んだ Claude の会話でしたこと（最初に作ったコミットの前から作業中まで）。
 /// <see cref="MergeBase"/> なら <see cref="From"/> の代わりにその分岐点から。</summary>
-public sealed record LoomoDiffRequest(string? Folder, string? Commit, string? From, string? To, bool MergeBase);
+public sealed record LoomoDiffRequest(string? Folder, string? Commit, string? From, string? To, bool MergeBase)
+{
+    /// <summary>読む順（§15.4.4）。空ならふつうのファイル一覧。</summary>
+    public IReadOnlyList<DiffChapter> Chapters { get; init; } = [];
+}
 
 /// <summary>
 /// Loomo の MCP サーバー（§43.6 D）。IDE 連携（§38）の口はモデルに見えるツールが 2 つに限られるので、標準の MCP
@@ -545,6 +550,28 @@ public sealed class LoomoMcpTools(ILoomoRoomHost host)
                 ["from"] = new JsonObject { ["type"] = "string", ["description"] = "Start point (exclusive): hash, branch, tag. Optional." },
                 ["to"] = new JsonObject { ["type"] = "string", ["description"] = "End point: hash, branch, tag, or \"working\" for the uncommitted state (default). Optional." },
                 ["merge_base"] = new JsonObject { ["type"] = "boolean", ["description"] = "Start from the merge base of `from` and the end point. Optional." },
+                ["chapters"] = new JsonObject
+                {
+                    ["type"] = "array",
+                    ["description"] = "Reading order for the user, shown in place of the file list. Use when the user asks to be walked through a change. "
+                        + "Changes that no chapter points at are always listed last as unexplained, so cover everything you can. Write title and note in the user's language. Optional.",
+                    ["items"] = new JsonObject
+                    {
+                        ["type"] = "object",
+                        ["properties"] = new JsonObject
+                        {
+                            ["title"] = new JsonObject { ["type"] = "string", ["description"] = "Short heading, one line." },
+                            ["note"] = new JsonObject { ["type"] = "string", ["description"] = "One or two sentences: why this changed, what to look at. Optional." },
+                            ["changes"] = new JsonObject
+                            {
+                                ["type"] = "array",
+                                ["items"] = new JsonObject { ["type"] = "string" },
+                                ["description"] = "Places in reading order: \"src/a.cs\" (whole file) or \"src/a.cs:10-40\" (line numbers in the new version). Relative to the repository root.",
+                            },
+                        },
+                        ["required"] = new JsonArray("title", "changes"),
+                    },
+                },
             }),
         Tool("viewer_guide",
             "Read how to grow a \"viewer\": a small HTML tool that lives in a pane of Loomo and can call the room (open files, read the workspace, "
@@ -675,7 +702,60 @@ public sealed class LoomoMcpTools(ILoomoRoomHost host)
             return Task.FromResult(new LoomoRoomResult(false, "Use either commit, or from/to — not both."));
         if (from is null && (to is not null || mergeBase))
             return Task.FromResult(new LoomoRoomResult(false, "to and merge_base need from."));
-        return host.ShowDiffAsync(caller, new LoomoDiffRequest(Blank(Text(arguments, "folder")), commit, from, to, mergeBase));
+        if (!TryReadChapters(arguments?["chapters"], out var chapters, out var problem))
+            return Task.FromResult(new LoomoRoomResult(false, problem));
+        return host.ShowDiffAsync(caller, new LoomoDiffRequest(Blank(Text(arguments, "folder")), commit, from, to, mergeBase) { Chapters = chapters });
+    }
+
+    private const int MaxChapters = 50;
+    private const int MaxChapterPlaces = 200;
+
+    /// <summary>章を読む。形のおかしいものは黙って捨てず、どこが悪いかを返して書き直させる。</summary>
+    internal static bool TryReadChapters(JsonNode? node, out IReadOnlyList<DiffChapter> chapters, out string problem)
+    {
+        chapters = [];
+        problem = "";
+        if (node is null) return true;
+        if (node is not JsonArray array || array.Count > MaxChapters)
+        {
+            problem = $"chapters must be an array of at most {MaxChapters} chapters.";
+            return false;
+        }
+        var result = new List<DiffChapter>();
+        for (var i = 0; i < array.Count; i++)
+        {
+            var chapter = array[i] as JsonObject;
+            var title = Blank(Text(chapter, "title"));
+            if (title is null || title.Length > 120 || title.Any(char.IsControl))
+            {
+                problem = $"chapters[{i}].title must be a single line of at most 120 characters.";
+                return false;
+            }
+            var note = Blank(Text(chapter, "note")) ?? "";
+            if (note.Length > 1000)
+            {
+                problem = $"chapters[{i}].note must be at most 1000 characters.";
+                return false;
+            }
+            if (chapter!["changes"] is not JsonArray { Count: > 0 and <= MaxChapterPlaces } changes)
+            {
+                problem = $"chapters[{i}].changes must list 1 to {MaxChapterPlaces} places.";
+                return false;
+            }
+            var places = new List<DiffChapterPlace>();
+            foreach (var change in changes)
+            {
+                if (change is not JsonValue value || !value.TryGetValue<string>(out var text) || DiffChapterPlace.Parse(text) is not { } place)
+                {
+                    problem = $"chapters[{i}].changes: write each place as \"path\" or \"path:start-end\" (1-based, start <= end).";
+                    return false;
+                }
+                places.Add(place);
+            }
+            result.Add(new DiffChapter(title, note, places));
+        }
+        chapters = result;
+        return true;
     }
 
     internal static bool IsPlainRef(string reference)

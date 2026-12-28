@@ -1,0 +1,21 @@
+# わざと：章のひとことは、並びを見渡せるように選んでいない間は 1 行に詰める（選ぶと全文・ツールチップにも全文）
+16 | 文字の欠け | DiffSessionView#note | 「…」で省略されている: 「同じモニターを同じ並びで繋げば同じ名前になる。並べ替えている理由だけ見れば十分で…」
+20 | 文字の欠け | DiffSessionView#note | 「…」で省略されている: 「同じモニターを同じ並びで繋げば同じ名前になる。並べ替えている理由だけ見れば十分で…」
+16 | 文字の欠け | DiffSessionView#note | 「…」で省略されている: 「初めての組み合わせでは最後の置き場所を使う。」
+20 | 文字の欠け | DiffSessionView#note | 「…」で省略されている: 「初めての組み合わせでは最後の置き場所を使う。」
+
+# わざと：コードで UiFontManager.Scaled から作っていて、設定の文字サイズに従う
+16 | 生の文字サイズ | DiffSessionView#CenterGutter | FontSize が数値の直書き（DynamicResource Fs* にする。文字サイズ設定に追随しない）: TextBlock 「↶」
+16 | 生の文字サイズ | DiffSessionView#CenterGutter | FontSize が数値の直書き（DynamicResource Fs* にする。文字サイズ設定に追随しない）: TextBlock 「+」
+20 | 生の文字サイズ | DiffSessionView#CenterGutter | FontSize が数値の直書き（DynamicResource Fs* にする。文字サイズ設定に追随しない）: TextBlock 「↶」
+20 | 生の文字サイズ | DiffSessionView#CenterGutter | FontSize が数値の直書き（DynamicResource Fs* にする。文字サイズ設定に追随しない）: TextBlock 「+」
+
+# 未修正：エディタ部品のモード表示。紫の地に暗い文字で読みにくい
+16 | 読みにくい | VimStatusBar#ModeText | 文字と背景のコントラスト 2.4（3.0 未満）: 「NORMAL」
+20 | 読みにくい | VimStatusBar#ModeText | 文字と背景のコントラスト 2.4（3.0 未満）: 「NORMAL」
+
+# 未修正：ハイコントラストで件数の丸の文字が地と近い
+16 | 読みにくい | DiffSessionView#PART_Header | 文字と背景のコントラスト 2.0（3.0 未満）: 「1」
+16 | 読みにくい | DiffSessionView#PART_Header | 文字と背景のコントラスト 2.0（3.0 未満）: 「2」
+20 | 読みにくい | DiffSessionView#PART_Header | 文字と背景のコントラスト 2.0（3.0 未満）: 「1」
+20 | 読みにくい | DiffSessionView#PART_Header | 文字と背景のコントラスト 2.0（3.0 未満）: 「2」

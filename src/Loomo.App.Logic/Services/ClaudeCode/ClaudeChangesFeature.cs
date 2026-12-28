@@ -341,11 +341,15 @@ internal sealed class ClaudeChangesFeature(
             return new LoomoRoomResult(false, resolved.Message);
         // 呼んだ Claude のタブを宛先に持たせる（人がこの差分から「Claude Code に頼む」と、この会話へ届く）。
         var target = resolvedTarget with { ClaudeTabId = caller?.Tab };
+        if (request.Chapters.Count > 0 && target is DiffOpenTarget.CommitScope ordered)
+            target = ordered with { Chapters = request.Chapters };
         await panes.KeepFocusAsync(() => {
             diff.Show(target, takeFocus: false);
             return Task.FromResult(true);
         });
-        return new LoomoRoomResult(true, resolved.Message + " The user can narrow it to single commits from the commit list.");
+        return new LoomoRoomResult(true, resolved.Message + (request.Chapters.Count > 0
+            ? $" It opens on your {request.Chapters.Count} chapter(s); anything they don't point at is listed last as unexplained." : "")
+            + " The user can narrow it to single commits from the commit list.");
     }
 
     private static string Shorten(string reference) => reference.Length >= 40 && reference.All(Uri.IsHexDigit) ? reference[..7] : reference;

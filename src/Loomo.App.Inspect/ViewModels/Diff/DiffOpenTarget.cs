@@ -1,3 +1,4 @@
+using sk0ya.Loomo.Core.Diff;
 using sk0ya.Loomo.Services;
 
 namespace sk0ya.Loomo.App.ViewModels;
@@ -143,6 +144,9 @@ public abstract record DiffOpenTarget
         /// <summary>この会話のファイル（絶対パス・§15.4）。あれば一覧に「この会話のファイル／すべて」の切り替えを出し、この会話のファイルから見せる。
         /// null は切り替えなし（全部を見せる）。</summary>
         public IReadOnlyCollection<string>? SessionFiles { get; init; }
+
+        /// <summary>Claude Code が付けた読む順（§15.4.4）。あればファイル一覧の代わりに章を並べて開く。</summary>
+        public IReadOnlyList<DiffChapter> Chapters { get; init; } = [];
     }
 
     /// <summary>タブ名の上限。日本語混じりでも一目で読める程度に詰める。</summary>

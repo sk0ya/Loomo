@@ -98,8 +98,14 @@ public sealed partial class DiffSessionViewModel
     /// </summary>
     public void JumpToAutoTarget()
     {
+        // 章で読んでいるときは章の頭から（∧ で前の章へ戻ったときだけ最後の変更から）。
+        if (IsChapterView && !_pendingJumpToLast)
+        {
+            ScrollToRowRequested?.Invoke(0);
+            return;
+        }
         // 通しで読んでいるときは、選んでいるファイルの見出しから見せる（§24.50）。
-        if (IsContinuous && TryScrollToContinuousFile(SelectedFile))
+        if (IsContinuous && !IsChapterView && TryScrollToContinuousFile(SelectedFile))
             return;
         // blame からのピンポイントジャンプ：対象ファイルが選択されたままなら該当行へ。
         // 行が見つからないとき（コンテキスト外など）は消費せず通常の自動ジャンプへ落とす
@@ -177,6 +183,11 @@ public sealed partial class DiffSessionViewModel
     /// <summary>隣のファイルを選択し、その差分の最初／最後の変更へ自動ジャンプさせる（端なら何もしない）。</summary>
     private void MoveToAdjacentFile(bool forward)
     {
+        if (IsChapterView)
+        {
+            MoveToAdjacentChapter(forward);
+            return;
+        }
         // 通しで読んでいる間は全ファイルが 1 本に並んでいるので、端はほんとうの端（隣へ移らない）。
         if (SelectedFile is null || IsContinuous) return;
         var idx = Files.IndexOf(SelectedFile);

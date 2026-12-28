@@ -474,6 +474,66 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <!-- 説明の順（§15.4.4）の 1 章：読んだ印・見出し・増減、その下にひとこと。並びを見渡せるよう、ひとことは選んだ章だけ全文を出す。 -->
+        <Style x:Key="ChapterItem" TargetType="ListBoxItem">
+            <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="row" Background="Transparent" BorderThickness="1" BorderBrush="Transparent"
+                                CornerRadius="3" Padding="4,4">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" MinWidth="16" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="✓" FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource Success}"
+                                           Margin="0,1,4,0" ToolTip="読んだ章"
+                                           Visibility="{Binding IsRead, Converter={StaticResource BoolToVis}}" />
+                                <TextBlock x:Name="title" Grid.Column="1" Text="{Binding Title}" TextWrapping="Wrap"
+                                           FontSize="{DynamicResource Fs12}" Foreground="{DynamicResource Fg}" />
+                                <TextBlock Grid.Column="2" Text="{Binding Stats}" Margin="6,1,0,0"
+                                           FontSize="{DynamicResource Fs10}" Foreground="{DynamicResource FgDim}" />
+                                <TextBlock x:Name="note" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Note}"
+                                           Margin="0,2,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Note}"
+                                           FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource FgDim}"
+                                           Visibility="{Binding Note, Converter={StaticResource NonEmptyToVis}}" />
+                                <TextBlock x:Name="missing" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding MissingLabel}"
+                                           Margin="0,2,0,0" TextWrapping="Wrap"
+                                           ToolTip="説明のあとに変わったか、行がずれています。その変更が残っていれば「説明の無い変更」にあります"
+                                           FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource Error}"
+                                           Visibility="{Binding MissingLabel, Converter={StaticResource NonEmptyToVis}}" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsRead}" Value="True">
+                                <Setter TargetName="title" Property="Foreground" Value="{DynamicResource FgDim}" />
+                            </DataTrigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="row" Property="Background" Value="{DynamicResource BgAlt}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="row" Property="Background" Value="{DynamicResource SelectionBg}" />
+                                <Setter TargetName="title" Property="Foreground" Value="{DynamicResource Fg}" />
+                                <Setter TargetName="note" Property="Foreground" Value="{DynamicResource Fg}" />
+                                <Setter TargetName="note" Property="TextWrapping" Value="Wrap" />
+                                <Setter TargetName="missing" Property="Foreground" Value="{DynamicResource Fg}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="row" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
     <!-- 差分ナビゲーションのキー。ペインでも切り離しウィンドウでも同じ手癖で次／前の変更へ飛べる
@@ -676,8 +736,27 @@
 
             <!-- 変更ファイル一覧 -->
             <DockPanel Grid.Column="0">
+                <!-- Claude が読む順を付けた差分（§15.4.4）だけに出す：説明の順（章）と、ふつうのファイル一覧の切り替え。 -->
+                <WrapPanel DockPanel.Dock="Top" Margin="4,4,4,2"
+                           Visibility="{Binding HasChapters, Converter={StaticResource BoolToVis}}">
+                    <Border Style="{StaticResource SegmentGroup}" Margin="0,0,4,2">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource SourceToggle}" Content="説明の順" GroupName="DiffReadingOrder"
+                                         ToolTip="Claude が付けた章の順に読む。どの章にも入らない変更は最後に出る"
+                                         IsChecked="{Binding IsChapterOrder}" />
+                            <RadioButton Style="{StaticResource SourceToggle}" Content="ファイル順" GroupName="DiffReadingOrder"
+                                         ToolTip="変更したファイルの一覧で読む"
+                                         IsChecked="{Binding IsFileOrder}" />
+                        </StackPanel>
+                    </Border>
+                    <Button Style="{StaticResource PaneHeaderToolButton}" Content="{Binding NextChapterLabel}" Margin="0,0,0,2"
+                            ToolTip="いまの章を読んだことにして、次の章へ（Alt+V）"
+                            Command="{Binding NextChapterCommand}"
+                            Visibility="{Binding IsChapterView, Converter={StaticResource BoolToVis}}" />
+                </WrapPanel>
                 <!-- 見出し。見た印（§24.107）があれば「見た 3/12」を添え、右に「次の未読」を出す。 -->
-                <DockPanel DockPanel.Dock="Top" Margin="4,2,4,2">
+                <DockPanel DockPanel.Dock="Top" Margin="4,2,4,2"
+                           Visibility="{Binding IsFileOrder, Converter={StaticResource BoolToVis}}">
                     <Button DockPanel.Dock="Right" Style="{StaticResource PaneHeaderGhostButton}" Content="{Binding NextUnviewedLabel}"
                             AutomationProperties.Name="次の未読"
                             ToolTip="まだ見ていない（見たあとに変わったものを含む）次のファイルへ。Alt+V で、いまのファイルを見たことにして次へ"
@@ -701,7 +780,8 @@
                      空のうちは薄い案内だけ（場所は取るが 1 行・一覧の真上に置いて何を絞るのかを近くで分からせる）。 -->
                 <!-- 一覧をフォルダーの階層で分ける・分けない（既定は分ける・切り替えは設定に残る。切るとファイル名を頭に出し、フォルダーは後ろへ淡く）。
                      見出しの行に置くと狭い列で「ファイル 1/3」が押し潰されるので、絞り込み欄の右に置く。 -->
-                <DockPanel DockPanel.Dock="Top" Margin="6,0,4,4">
+                <DockPanel DockPanel.Dock="Top" Margin="6,0,4,4"
+                           Visibility="{Binding IsFileOrder, Converter={StaticResource BoolToVis}}">
                     <!-- 文字だと絞り込み欄の幅を食うので、フォルダーのアイコンだけで出す。分けていないときは斜線の入った
                          フォルダーにして、地の色だけでなく形でも「いまはフォルダーで分けていない」と分かるようにする。 -->
                     <ToggleButton DockPanel.Dock="Right" Margin="4,0,0,0"
@@ -751,7 +831,15 @@
                          VM 側からの選択（次／前のファイル・ほかのペインから開く）はノードの IsSelected で戻ってくる。
                          スクロールはピクセル単位：項目単位だと根が「src」1 つの木では、ホイール 1 目盛りで端から端へ飛び、
                          途中のファイルに止まれなかった（2026-12-26）。 -->
+                    <ListBox ItemsSource="{Binding Chapters}" SelectedItem="{Binding SelectedChapter}"
+                             AutomationProperties.Name="説明の順"
+                             ItemContainerStyle="{StaticResource ChapterItem}"
+                             Background="Transparent" BorderThickness="0" Padding="2,0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             VirtualizingPanel.ScrollUnit="Pixel"
+                             Visibility="{Binding IsChapterView, Converter={StaticResource BoolToVis}}" />
                     <TreeView x:Name="FileTreeView" ItemsSource="{Binding FileTree}"
+                              Visibility="{Binding IsFileOrder, Converter={StaticResource BoolToVis}}"
                               Background="Transparent" BorderThickness="0" Padding="0"
                               Foreground="{DynamicResource Fg}"
                               ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -1107,7 +1195,7 @@
                              差分の読み直しだけが走る（押せるのに何も起きない・§24.7）。 -->
                         <Grid x:Name="LayoutPicker" Margin="0,0,8,0" VerticalAlignment="Center"
                               MouseEnter="Picker_MouseEnter" MouseLeave="Picker_MouseLeave"
-                              Visibility="{Binding CanChooseTextLayout, Converter={StaticResource BoolToVis}}">
+                              Visibility="{Binding CanChooseLayout, Converter={StaticResource BoolToVis}}">
                             <Button x:Name="LayoutPickerButton" Style="{StaticResource PaneHeaderGhostButton}"
                                     Content="{Binding LayoutLabel}" Margin="0"
                                     AutomationProperties.Name="差分の表示形式"

@@ -488,6 +488,8 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
         }
         SyncTreeSelection(value);
         UpdateCanDiscard();
+        // 章で読んでいる間の本文は章のもの（選んでいるファイルでは変わらない・§15.4.4）。
+        if (IsChapterView) return;
         // 通しで読んでいる間は、組み上がった 1 本の中でそのファイルの見出しへ移るだけ（§24.50）。
         if (IsContinuous && !_reselectingSameFile && TryScrollToContinuousFile(value))
             return;
@@ -577,7 +579,8 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
         // 判定は GitCompareCapabilities 一箇所（Git パネル側のゲートと同じもの）。
         var capabilities = CompareBase.Capabilities;
         var gitWorkingTree = IsGitMode && !HasGitTarget;
-        CanDiscardSelected = gitWorkingTree && capabilities.CanDiscard && SelectedFile?.Entry is not null;
+        CanDiscardSelected = gitWorkingTree && capabilities.CanDiscard && SelectedFile?.Entry is not null
+            && !IsChapterView;   // 章の本文は複数のファイルの一部なので、どのファイルを破棄するのかが見えない
         // 通しで読んでいる間は行が複数のファイルにまたがるので、行単位のステージ・破棄は出さない（§24.50）。
         CanStageLines = gitWorkingTree && capabilities.CanApplyLines && SupportsLineStaging(SelectedFile) && !IsContinuous;
         CanDiscardLines = CanStageLines;
@@ -612,6 +615,11 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
     /// <summary>差分を読み込み、最初の変更への自動ジャンプを要求する。</summary>
     private async Task LoadAndAutoJumpAsync(DiffFileItem? item, bool autoJump = true)
     {
+        if (IsChapterView)
+        {
+            await Conflict.LoadAsync(null, LoadDiffAsync);
+            return;
+        }
         await Conflict.LoadAsync(item, LoadDiffAsync);
         if (item is not null && autoJump)
             AutoJumpRequested?.Invoke();
@@ -830,6 +838,7 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
     {
         get
         {
+            if (IsChapterView) return "";
             // 「変更ファイル」とは書かない（一覧そのものが見えているので言うことが無い）。言うことがあるときだけ並べる。
             var parts = new List<string>(3);
             if (Source == DiffSource.Compare) parts.Add($"比較（{_comparisons.Count}件）");
@@ -1177,6 +1186,7 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
         if (refreshGeneration != Volatile.Read(ref _refreshGeneration)) return;
         if (result.IsCanceled && OnCompareCanceled(result.EmptyMessage))
             return;
+        _chapterFilesReady = _chapterPlan.Count > 0;
         // この会話のファイルだけにする（札から開いた Claude の変更・§15.4）。語で絞る前に。
         result = ApplySessionFileFilter(result);
         // 変更に含む語で絞る（§24.85）。絞る前の件数は見出しに出す（何件から絞ったかが分からないと、無いのか隠れているのかが分からない）。
@@ -1206,7 +1216,9 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
             EmptyMessage = Files.Count > 0 ? "" : emptyMessage;
             // 一覧が同じでも中身は変わり得る（増減の行数が同じ書き換え）。見た印は照らし直す（§24.107）。
             _ = RecheckViewedAsync();
-            if (IsGitMode && _commitRange is null)
+            if (IsChapterView)
+                await LoadAndAutoJumpAsync(null);
+            else if (IsGitMode && _commitRange is null)
                 await Conflict.LoadAsync(SelectedFile, LoadDiffAsync);
             return;
         }
@@ -1221,6 +1233,7 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
             UpdateViewedSummary();
             OnPropertyChanged(nameof(FileListHeader));
             _ = RecheckViewedAsync();
+            if (IsChapterView) await LoadAndAutoJumpAsync(null);
             return;
         }
 
@@ -1253,6 +1266,7 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
             SetSideShown(DiffShownSides.Both);
             SideRows.Clear();
         }
+        if (IsChapterView) await LoadAndAutoJumpAsync(null);
     }
 
     /// <summary>

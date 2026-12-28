@@ -4,6 +4,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using sk0ya.Loomo.Services.ClaudeCode;
 
 namespace sk0ya.Loomo.Tests;
@@ -105,6 +106,14 @@ public sealed class LoomoMcpServerTests : IDisposable
         Assert.False((await tools.CallAsync("show_diff", new() { ["commit"] = "HEAD", ["from"] = "main" })).Ok);
         Assert.False((await tools.CallAsync("show_diff", new() { ["to"] = "HEAD" })).Ok);
         Assert.False((await tools.CallAsync("show_diff", new() { ["merge_base"] = true })).Ok);
+
+        // 読む順（§15.4.4）：形のおかしい章は、どこが悪いかを返す。
+        var bad = await tools.CallAsync("show_diff", new() { ["chapters"] = JsonNode.Parse("""[{"title":"a","changes":["x.cs:9-3"]}]""") });
+        Assert.False(bad.Ok);
+        Assert.Contains("chapters[0].changes", bad.Message);
+        Assert.True(LoomoMcpTools.TryReadChapters(
+            JsonNode.Parse("""[{"title":"土台","note":"型から","changes":["x.cs:3-9","y.cs"]}]"""), out var chapters, out _));
+        Assert.Equal(["x.cs:3-9", "y.cs"], Assert.Single(chapters).Places.Select(p => p.ToString()));
         Assert.Empty(_host.Calls);
     }
 
