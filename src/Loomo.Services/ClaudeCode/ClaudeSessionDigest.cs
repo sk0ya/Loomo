@@ -231,9 +231,9 @@ public sealed record ClaudeSessionDigest(
             .ToList();
 
     /// <summary>サブエージェントの記録の最初の user の行（＝エージェントへの頼みごと）と時刻を読む。</summary>
-    internal static void ReadSubagentStart(string line, ClaudeSubagentText agent)
+    internal static void ReadSubagentStart(ReadOnlyMemory<byte> line, ClaudeSubagentText agent)
     {
-        if (!line.Contains("\"user\"", StringComparison.Ordinal))
+        if (line.Span.IndexOf("\"user\""u8) < 0)
             return;
         try
         {
@@ -282,9 +282,9 @@ public sealed record ClaudeSessionDigest(
 
     /// <summary>user の行に載った画像（頼みごとに貼ったもの・ツールの結果に載ったもの）の在りか。無ければ空。
     /// 画像を持つ行は大きいので、印（<c>"type":"image"</c>）の無い行は開かない。</summary>
-    internal static IReadOnlyList<ClaudeImage> ReadImages(string line, int lineNumber, string transcriptPath)
+    internal static IReadOnlyList<ClaudeImage> ReadImages(ReadOnlyMemory<byte> line, int lineNumber, string transcriptPath)
     {
-        if (!line.Contains("\"type\":\"image\"", StringComparison.Ordinal) || !line.Contains("\"user\"", StringComparison.Ordinal))
+        if (line.Span.IndexOf("\"type\":\"image\""u8) < 0 || line.Span.IndexOf("\"user\""u8) < 0)
             return [];
         try
         {
@@ -330,10 +330,10 @@ public sealed record ClaudeSessionDigest(
     }
 
     /// <summary>assistant の本文（text ブロック）。思考（thinking）とツール呼び出しは含めない。本文を持たない行は null。</summary>
-    internal static ClaudeReplyText? ReadReply(string line, int lineNumber)
+    internal static ClaudeReplyText? ReadReply(ReadOnlyMemory<byte> line, int lineNumber)
     {
         // 全行を JSON として開くと重いので、本文を持ちうる行だけ開く。
-        if (!line.Contains("\"assistant\"", StringComparison.Ordinal) || !line.Contains("\"text\"", StringComparison.Ordinal))
+        if (line.Span.IndexOf("\"assistant\""u8) < 0 || line.Span.IndexOf("\"text\""u8) < 0)
             return null;
         try
         {

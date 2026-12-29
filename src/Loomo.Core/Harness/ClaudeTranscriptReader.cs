@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 
 namespace sk0ya.Loomo.Core.Harness;
 
@@ -17,21 +18,31 @@ public sealed class ClaudeTranscriptReader
 {
     private readonly ClaudeTranscriptParser.ParseState _state = new();
     private readonly List<FileCursor> _files = new();
+    private FileCursor? _current;
 
     /// <summary><paramref name="path"/> に書き足された行を読む。行番号はこのファイルでの続きから数える。</summary>
     public void Feed(string path, IEnumerable<string> lines, bool isSubagent)
     {
-        var file = _files.FirstOrDefault(f => string.Equals(f.Path, path, StringComparison.OrdinalIgnoreCase));
-        if (file is null)
-        {
-            file = new FileCursor(path, isSubagent);
-            _files.Add(file);
-        }
         foreach (var line in lines)
+            Feed(path, Encoding.UTF8.GetBytes(line), isSubagent);
+    }
+
+    /// <summary>1行を UTF-8 のまま読む（<paramref name="line"/> は戻ったあとに書き換えてよい）。</summary>
+    public void Feed(string path, ReadOnlyMemory<byte> line, bool isSubagent)
+    {
+        var file = _current;   // 同じファイルの行が続くので、毎行は探さない
+        if (file is null || !string.Equals(file.Path, path, StringComparison.OrdinalIgnoreCase))
         {
-            file.Lines++;
-            ClaudeTranscriptParser.ReadLine(_state, file.Pending, file.Calls, path, line, file.Lines, isSubagent);
+            file = _files.FirstOrDefault(f => string.Equals(f.Path, path, StringComparison.OrdinalIgnoreCase));
+            if (file is null)
+            {
+                file = new FileCursor(path, isSubagent);
+                _files.Add(file);
+            }
+            _current = file;
         }
+        file.Lines++;
+        ClaudeTranscriptParser.ReadLine(_state, file.Pending, file.Calls, path, line, file.Lines, isSubagent);
     }
 
     /// <summary><paramref name="path"/> をこれまでに何行読んだか（まだなら 0）。</summary>

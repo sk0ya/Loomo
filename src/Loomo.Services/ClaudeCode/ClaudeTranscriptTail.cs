@@ -1,8 +1,7 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Text;
 using System.Threading;
+using sk0ya.Loomo.Core.Files;
 
 namespace sk0ya.Loomo.Services.ClaudeCode;
 
@@ -20,7 +19,6 @@ public sealed class ClaudeTranscriptTail : IDisposable
 
     private readonly string _path;
     private readonly ClaudeWorkLineScanner _scanner = new();
-    private readonly List<byte> _partial = new();
     private readonly Timer _timer;
     private readonly object _gate = new();
     private long _offset;
@@ -52,36 +50,21 @@ public sealed class ClaudeTranscriptTail : IDisposable
             using var stream = new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             if (stream.Length < _offset)
             {
-                // 書き直された（短くなった）：途中の行は捨てて、いまの末尾から見直す。
+                // 書き直された（短くなった）：いまの末尾から見直す。
                 _offset = stream.Length;
-                _partial.Clear();
                 return;
             }
             if (stream.Length == _offset)
                 return;
             stream.Seek(_offset, SeekOrigin.Begin);
-            var buffer = new byte[stream.Length - _offset];
-            var read = 0;
-            while (read < buffer.Length)
+            // 書きかけの最後の行は進めずに残し、次の間隔で頭から読む。
+            var start = _offset;
+            using var reader = new Utf8LineReader(stream);
+            while (reader.TryRead(out var line))
             {
-                var n = stream.Read(buffer, read, buffer.Length - read);
-                if (n == 0)
-                    break;
-                read += n;
-            }
-            _offset += read;
-            var start = 0;
-            for (var i = 0; i < read; i++)
-            {
-                if (buffer[i] != (byte)'\n')
-                    continue;
-                _partial.AddRange(new ArraySegment<byte>(buffer, start, i - start));
-                var line = Encoding.UTF8.GetString(_partial.ToArray()).TrimEnd('\r');
-                _partial.Clear();
                 changed |= _scanner.Feed(line);
-                start = i + 1;
+                _offset = start + reader.Consumed;
             }
-            _partial.AddRange(new ArraySegment<byte>(buffer, start, read - start));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

@@ -96,9 +96,9 @@ public static class ClaudeTranscriptParser
     /// （ファイルごとに持つ。読み手が追記を跨いで持ち越す）。</summary>
     internal static void ReadLine(
         ParseState state, Dictionary<string, CallBuilder> pending, List<CallBuilder> calls,
-        string path, string line, int lineNumber, bool isSubagent)
+        string path, ReadOnlyMemory<byte> line, int lineNumber, bool isSubagent)
     {
-        if (string.IsNullOrWhiteSpace(line))
+        if (line.IsEmpty)
             return;
         JsonDocument doc;
         try { doc = JsonDocument.Parse(line); }

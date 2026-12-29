@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using sk0ya.Loomo.Core.Files;
 using sk0ya.Loomo.Core.Harness;
 
 namespace sk0ya.Loomo.Services.ClaudeCode;
@@ -95,7 +96,10 @@ public sealed class ClaudeSessionFollower
     public void Feed(string path, IEnumerable<string> lines, bool isSubagent)
     {
         lock (_gate)
-            FeedLines(path, lines as IReadOnlyList<string> ?? lines.ToList(), isSubagent);
+        {
+            foreach (var line in lines)
+                FeedLine(path, Encoding.UTF8.GetBytes(line), isSubagent);
+        }
     }
 
     /// <summary>いままで読んだぶんから digest を組む。</summary>
@@ -109,32 +113,26 @@ public sealed class ClaudeSessionFollower
         }
     }
 
-    private void FeedLines(string path, IReadOnlyList<string> lines, bool isSubagent)
+    private void FeedLine(string path, ReadOnlyMemory<byte> line, bool isSubagent)
     {
         if (!isSubagent)
         {
-            var baseLine = _reader.LinesRead(path);
-            for (var i = 0; i < lines.Count; i++)
-            {
-                _summary.Add(lines[i]);
-                if (ClaudeSessionDigest.ReadReply(lines[i], baseLine + i + 1) is { } reply)
-                    _replies.Add(reply);
-                else
-                    _images.AddRange(ClaudeSessionDigest.ReadImages(lines[i], baseLine + i + 1, path));
-            }
+            var number = _reader.LinesRead(path) + 1;
+            _summary.Add(line);
+            if (ClaudeSessionDigest.ReadReply(line, number) is { } reply)
+                _replies.Add(reply);
+            else
+                _images.AddRange(ClaudeSessionDigest.ReadImages(line, number, path));
         }
         else
         {
             var agent = SubagentText(path);
-            foreach (var line in lines)
-            {
-                if (ClaudeSessionDigest.ReadReply(line, 0) is { } reply)
-                    agent.Replies.Add(reply.Text);
-                else if (agent.Prompt is null)
-                    ClaudeSessionDigest.ReadSubagentStart(line, agent);
-            }
+            if (ClaudeSessionDigest.ReadReply(line, 0) is { } reply)
+                agent.Replies.Add(reply.Text);
+            else if (agent.Prompt is null)
+                ClaudeSessionDigest.ReadSubagentStart(line, agent);
         }
-        _reader.Feed(path, lines, isSubagent);
+        _reader.Feed(path, line, isSubagent);
     }
 
     /// <summary>サブエージェントの記録ごとの読みもの。初めて見たときに名前（meta.json）を読む。</summary>
@@ -165,41 +163,13 @@ public sealed class ClaudeSessionFollower
         if (length == offset)
             return true;
         stream.Seek(offset, SeekOrigin.Begin);
-        var buffer = new byte[length - offset];
-        var read = 0;
-        while (read < buffer.Length)
+        using var reader = new Utf8LineReader(stream);
+        while (reader.TryRead(out var line))
         {
-            var n = stream.Read(buffer, read, buffer.Length - read);
-            if (n == 0)
-                break;
-            read += n;
+            FeedLine(path, line, isSubagent);
+            _offsets[path] = offset + reader.Consumed;   // 途中で読めなくなっても、食わせた行を二度食わせない
         }
-        var end = Array.LastIndexOf(buffer, (byte)'\n', read - 1 < 0 ? 0 : read - 1);
-        if (read == 0 || end < 0)
-            return true;   // まだ行が書き終わっていない
-        var start = offset == 0 && read >= 3 && buffer[0] == 0xEF && buffer[1] == 0xBB && buffer[2] == 0xBF ? 3 : 0;
-        var text = Encoding.UTF8.GetString(buffer, start, end + 1 - start);
-        _offsets[path] = offset + end + 1;
-        FeedLines(path, SplitLines(text), isSubagent);
         return true;
-    }
-
-    /// <summary>改行で終わる文字列を行に分ける（<see cref="StreamReader.ReadLine"/> と同じく \r\n も1つの区切り）。</summary>
-    internal static List<string> SplitLines(string text)
-    {
-        var lines = new List<string>();
-        var start = 0;
-        for (var i = 0; i < text.Length; i++)
-        {
-            if (text[i] != '\n')
-                continue;
-            var stop = i > start && text[i - 1] == '\r' ? i - 1 : i;
-            lines.Add(text[start..stop]);
-            start = i + 1;
-        }
-        if (start < text.Length)
-            lines.Add(text[start..].TrimEnd('\r'));
-        return lines;
     }
 
     private (IReadOnlyList<string> Paths, long Stamp) ListSubagents()

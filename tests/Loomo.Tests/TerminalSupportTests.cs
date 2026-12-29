@@ -381,10 +381,6 @@ public sealed class TerminalSupportTests : IDisposable
         Assert.Null(follower.Refresh().Digest);
     }
 
-    [Fact]
-    public void SplitLines_LikeReadLine()
-        => Assert.Equal(["a", "b", "", "c"], ClaudeSessionFollower.SplitLines("a\r\nb\n\nc\n"));
-
     // ===== タブのセッションを確かめる（推量しない） =====
 
     private static ClaudeLiveSession Live(int pid, string id, string cwd = @"C:\ws", int startedMinutesAgo = 10)

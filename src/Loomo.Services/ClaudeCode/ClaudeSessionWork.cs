@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using sk0ya.Loomo.Core.Files;
 
 namespace sk0ya.Loomo.Services.ClaudeCode;
 
@@ -113,7 +114,7 @@ public static class ClaudeSessionWorkReader
         try
         {
             using var stream = new FileStream(transcriptPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            using var reader = new StreamReader(stream, Encoding.UTF8);
+            using var reader = new Utf8LineReader(stream);
             return Parse(ReadLines(reader));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
@@ -147,9 +148,9 @@ public static class ClaudeSessionWorkReader
             ShellRuns = [.. main.ShellRuns, .. sub.ShellRuns],
         };
 
-    private static IEnumerable<string> ReadLines(StreamReader reader)
+    private static IEnumerable<ReadOnlyMemory<byte>> ReadLines(Utf8LineReader reader)
     {
-        while (reader.ReadLine() is { } line)
+        while (reader.TryRead(out var line, includeUnterminated: true))
             yield return line;
     }
 
@@ -160,6 +161,10 @@ public static class ClaudeSessionWorkReader
     private sealed record ToolUse(string Name, bool IsGit, bool Rewrites, string? Directory, string? FilePath, DateTimeOffset? At, string? Command);
 
     public static ClaudeSessionWork Parse(IEnumerable<string> lines)
+        => Parse(lines.Select(line => (ReadOnlyMemory<byte>)Encoding.UTF8.GetBytes(line)));
+
+    /// <summary>UTF-8 の行から読む。各行は次の行を取り出すまで読めればよい。</summary>
+    private static ClaudeSessionWork Parse(IEnumerable<ReadOnlyMemory<byte>> lines)
     {
         var commits = new List<ClaudeCommitMade>();
         var written = new List<string>();
@@ -169,7 +174,7 @@ public static class ClaudeSessionWorkReader
         string? cwd = null;
         foreach (var line in lines)
         {
-            if (line.Length == 0 || line[0] != '{')
+            if (line.IsEmpty || line.Span[0] != (byte)'{')
                 continue;
             JsonDocument document;
             try { document = JsonDocument.Parse(line); }
@@ -393,9 +398,12 @@ public sealed class ClaudeWorkLineScanner
     private readonly Dictionary<string, bool> _pending = new(StringComparer.Ordinal);
 
     /// <summary>1 行読む。この行で、書く道具かコマンドの呼び出しが終わったなら true。</summary>
-    public bool Feed(string line)
+    public bool Feed(string line) => Feed(Encoding.UTF8.GetBytes(line));
+
+    /// <summary>1 行を UTF-8 のまま読む。</summary>
+    public bool Feed(ReadOnlyMemory<byte> line)
     {
-        if (line.Length == 0 || line[0] != '{')
+        if (line.IsEmpty || line.Span[0] != (byte)'{')
             return false;
         JsonDocument document;
         try { document = JsonDocument.Parse(line); }

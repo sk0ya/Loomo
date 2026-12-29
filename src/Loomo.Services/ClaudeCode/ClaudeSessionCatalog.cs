@@ -52,14 +52,18 @@ public static class ClaudeSessionCatalog
         private string? _title, _lastPrompt, _model;
         private long? _context;
 
-        public void Add(string line)
+        public void Add(string line) => Add(System.Text.Encoding.UTF8.GetBytes(line));
+
+        /// <summary>1行を UTF-8 のまま足す。</summary>
+        public void Add(ReadOnlyMemory<byte> line)
         {
+            var text = line.Span;
             // 全行を JSON として開くと重いので、関係する行だけ開く。
-            if (line.Contains("\"ai-title\"", StringComparison.Ordinal))
+            if (text.IndexOf("\"ai-title\""u8) >= 0)
                 _title = ReadString(line, "aiTitle") ?? _title;
-            else if (line.Contains("\"last-prompt\"", StringComparison.Ordinal))
+            else if (text.IndexOf("\"last-prompt\""u8) >= 0)
                 _lastPrompt = ReadString(line, "lastPrompt") ?? _lastPrompt;
-            else if (line.Contains("\"usage\"", StringComparison.Ordinal) && line.Contains("\"assistant\"", StringComparison.Ordinal)
+            else if (text.IndexOf("\"usage\""u8) >= 0 && text.IndexOf("\"assistant\""u8) >= 0
                      && ReadUsage(line) is { } usage)
                 (_context, _model) = (usage.Tokens, usage.Model ?? _model);
         }
@@ -68,7 +72,7 @@ public static class ClaudeSessionCatalog
             => new(sessionId, path, lastWriteUtc, _title, _lastPrompt, _context, _model);
     }
 
-    private static string? ReadString(string line, string property)
+    private static string? ReadString(ReadOnlyMemory<byte> line, string property)
     {
         try
         {
@@ -80,7 +84,7 @@ public static class ClaudeSessionCatalog
         catch (JsonException) { return null; }
     }
 
-    private static (long Tokens, string? Model)? ReadUsage(string line)
+    private static (long Tokens, string? Model)? ReadUsage(ReadOnlyMemory<byte> line)
     {
         try
         {
