@@ -3,7 +3,6 @@ using System.Linq;
 using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.App.ViewModels;
 using sk0ya.Loomo.Core.Safety;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace sk0ya.Loomo.Tests;
 

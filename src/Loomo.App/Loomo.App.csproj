@@ -190,7 +190,6 @@
     <ReadyToRunStartupAssembly Include="Microsoft.Data.Sqlite.dll;SQLitePCLRaw.core.dll;SQLitePCLRaw.batteries_v2.dll;SQLitePCLRaw.provider.e_sqlite3.dll" />
     <ReadyToRunStartupAssembly Include="CommunityToolkit.Mvvm.dll" />
     <ReadyToRunStartupAssembly Include="Microsoft.Extensions.DependencyInjection.dll;Microsoft.Extensions.DependencyInjection.Abstractions.dll" />
-    <ReadyToRunStartupAssembly Include="Microsoft.Extensions.Logging.dll;Microsoft.Extensions.Logging.Abstractions.dll;Microsoft.Extensions.Options.dll" />
   </ItemGroup>
 
   <!-- さらに、dll の中でも起動で JIT されたメソッドだけを事前コンパイルする（部分 ReadyToRun）。プロファイルは計測用の部屋で

@@ -16,7 +16,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.8" />
+    <!-- DI コンテナだけ。汎用ホスト（Microsoft.Extensions.Hosting）は使わない dll を 20 個以上連れてくるので参照しない。 -->
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.8" />
   </ItemGroup>
 
 </Project>

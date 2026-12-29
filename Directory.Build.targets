@@ -1,0 +1,9 @@
+<Project>
+  <!-- WebView2 のパッケージは WinForms 版の dll も必ず参照に足す（外すためのプロパティは無い）。Loomo は WPF 版しか使わないので、
+       参照を解決する前に外し、出力と deps.json に載せない。 -->
+  <Target Name="RemoveWebView2WinForms" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.WinForms'" />
+    </ItemGroup>
+  </Target>
+</Project>

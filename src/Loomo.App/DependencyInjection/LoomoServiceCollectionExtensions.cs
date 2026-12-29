@@ -13,8 +13,6 @@ internal static class LoomoServiceCollectionExtensions
 {
     public static IServiceCollection AddLoomoCore(this IServiceCollection services)
     {
-        services.AddLogging();
-
         // 実行中に変更される設定はアプリ全体で同じ状態を共有する。
         services.AddSingleton<LoomoSettings>();
         services.AddSingleton<SettingsStore>();
