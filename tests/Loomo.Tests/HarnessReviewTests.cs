@@ -146,11 +146,12 @@ public sealed class HarnessReviewTests : IDisposable
             JsonSerializer.Serialize(new { type = "attachment", attachment = new { type = "queued_command", prompt = "割り込み" } }),
         ];
 
-        var talk = HarnessTranscriptExcerpt.Read(lines, 5);
+        IEnumerable<ReadOnlyMemory<byte>> Utf8() => lines.Select(l => (ReadOnlyMemory<byte>)System.Text.Encoding.UTF8.GetBytes(l));
+        var talk = HarnessTranscriptExcerpt.Read(Utf8(), 5);
         Assert.Equal([(HarnessSpeaker.Human, "一つ目"), (HarnessSpeaker.Claude, "返事"), (HarnessSpeaker.Tool, "落ちた"), (HarnessSpeaker.Human, "割り込み")],
             talk.Select(l => (l.Speaker, l.Text)));
         Assert.Equal(5, Assert.Single(talk, l => l.IsTarget).Line);
-        Assert.DoesNotContain(HarnessTranscriptExcerpt.Read(lines, 1), l => l.Speaker == HarnessSpeaker.Tool);
+        Assert.DoesNotContain(HarnessTranscriptExcerpt.Read(Utf8(), 1), l => l.Speaker == HarnessSpeaker.Tool);
     }
 
     [Fact]

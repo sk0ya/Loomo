@@ -118,7 +118,8 @@ public sealed class ClaudeCodeHooksTests
             """{"type":"last-prompt","lastPrompt":"続けて"}""",
             "not json \"ai-title\"",
         ];
-        var summary = ClaudeSessionCatalog.Summarize("s", @"C:\s.jsonl", DateTime.UtcNow, lines);
+        var summary = ClaudeSessionCatalog.Summarize("s", @"C:\s.jsonl", DateTime.UtcNow,
+            lines.Select(line => (ReadOnlyMemory<byte>)System.Text.Encoding.UTF8.GetBytes(line)));
         Assert.Equal("ペグボードのUI改善", summary.Title);
         Assert.Equal("続けて", summary.LastPrompt);
         Assert.Equal(123005, summary.ContextTokens);

@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text;
 using System.Text.RegularExpressions;
 using sk0ya.Loomo.Core.Abstractions;
+using sk0ya.Loomo.Core.Files;
 using sk0ya.Loomo.Core.Harness;
 
 namespace sk0ya.Loomo.Services;
@@ -97,12 +97,13 @@ public static class ClaudeTranscriptLocator
         return result.OrderByDescending(f => f.LastWriteUtc).ToList();
     }
 
-    /// <summary>Claude Code が書き込み中でも読めるように開いて、行を返す。</summary>
-    public static IEnumerable<string> ReadLines(string path)
+    /// <summary>Claude Code が書き込み中でも読めるように開いて、行を UTF-8 のまま返す（§31.21）。
+    /// 各行は<b>次の行を取り出すまで</b>しか読めない——溜める（<c>ToList</c>）なら写すこと。</summary>
+    public static IEnumerable<ReadOnlyMemory<byte>> ReadUtf8Lines(string path)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        using var reader = new StreamReader(stream, Encoding.UTF8);
-        while (reader.ReadLine() is { } line)
+        using var reader = new Utf8LineReader(stream);
+        while (reader.TryRead(out var line, includeUnterminated: true))
             yield return line;
     }
 
@@ -111,7 +112,7 @@ public static class ClaudeTranscriptLocator
         try
         {
             var newest = new DirectoryInfo(dir).GetFiles("*.jsonl").OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault();
-            return newest is null ? null : ClaudeTranscriptParser.ReadCwd(ReadLines(newest.FullName));
+            return newest is null ? null : ClaudeTranscriptParser.ReadCwd(ReadUtf8Lines(newest.FullName));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

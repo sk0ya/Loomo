@@ -28,16 +28,31 @@ public static class ClaudeTranscriptParser
         string transcriptPath,
         IEnumerable<string> lines,
         IEnumerable<(string Path, IEnumerable<string> Lines)>? subagents = null)
+        => Parse(runId, transcriptPath, Utf8(lines), subagents?.Select(sub => (sub.Path, Utf8(sub.Lines))));
+
+    /// <summary>UTF-8 の行から読む。各行は次の行を取り出すまで読めればよい（§31.21）。</summary>
+    public static HarnessRun Parse(
+        string runId,
+        string transcriptPath,
+        IEnumerable<ReadOnlyMemory<byte>> lines,
+        IEnumerable<(string Path, IEnumerable<ReadOnlyMemory<byte>> Lines)>? subagents = null)
     {
         var reader = new ClaudeTranscriptReader();
-        reader.Feed(transcriptPath, lines, isSubagent: false);
+        foreach (var line in lines)
+            reader.Feed(transcriptPath, line, isSubagent: false);
         if (subagents is not null)
         {
             foreach (var (path, subLines) in subagents)
-                reader.Feed(path, subLines, isSubagent: true);
+            {
+                foreach (var line in subLines)
+                    reader.Feed(path, line, isSubagent: true);
+            }
         }
         return reader.Snapshot(runId, transcriptPath);
     }
+
+    private static IEnumerable<ReadOnlyMemory<byte>> Utf8(IEnumerable<string> lines)
+        => lines.Select(line => (ReadOnlyMemory<byte>)Encoding.UTF8.GetBytes(line));
 
     /// <summary><see cref="ClaudeTranscriptReader"/> の読み終わりから Run を組む。</summary>
     internal static HarnessRun Build(string runId, string transcriptPath, ParseState state, IEnumerable<CallBuilder> builders, int subagentCount)
@@ -74,11 +89,11 @@ public static class ClaudeTranscriptParser
     }
 
     /// <summary>記録の先頭から <c>cwd</c> を探す（どのフォルダーのセッションかを確かめるため、§37.2.1）。</summary>
-    public static string? ReadCwd(IEnumerable<string> lines, int maxLines = 40)
+    public static string? ReadCwd(IEnumerable<ReadOnlyMemory<byte>> lines, int maxLines = 40)
     {
         foreach (var line in lines.Take(maxLines))
         {
-            if (line.IndexOf("\"cwd\"", StringComparison.Ordinal) < 0)
+            if (line.Span.IndexOf("\"cwd\""u8) < 0)
                 continue;
             try
             {

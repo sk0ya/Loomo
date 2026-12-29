@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 using sk0ya.Loomo.Core.Harness;
 
@@ -165,11 +166,11 @@ public static class ClaudeRequestDiffBuilder
         try
         {
             var number = 0;
-            foreach (var line in ClaudeTranscriptLocator.ReadLines(origin.TranscriptPath))
+            foreach (var line in ClaudeTranscriptLocator.ReadUtf8Lines(origin.TranscriptPath))
             {
                 number++;
                 var isPrompt = number == origin.PromptLine;
-                if (!isPrompt && !line.Contains("\"file-history-", StringComparison.Ordinal))
+                if (!isPrompt && line.Span.IndexOf("\"file-history-"u8) < 0)
                     continue;
                 try
                 {
@@ -258,10 +259,10 @@ public static class ClaudeRequestDiffBuilder
         try
         {
             var number = 0;
-            foreach (var line in ClaudeTranscriptLocator.ReadLines(path))
+            foreach (var line in ClaudeTranscriptLocator.ReadUtf8Lines(path))
             {
                 if (lineNumbers.Contains(++number))
-                    result[number] = line;
+                    result[number] = Encoding.UTF8.GetString(line.Span);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }

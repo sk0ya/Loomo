@@ -1,7 +1,9 @@
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 using System.Threading;
 using sk0ya.Loomo.Core.Abstractions;
@@ -44,7 +46,7 @@ public static class ClaudeConversationSearch
     {
         var found = new List<(int Line, bool Human, string Snippet)>();
         var number = 0;
-        foreach (var line in ClaudeTranscriptLocator.ReadLines(file.Path))
+        foreach (var line in ClaudeTranscriptLocator.ReadUtf8Lines(file.Path))
         {
             number++;
             if (Match(line, query) is { } match)
@@ -53,7 +55,7 @@ public static class ClaudeConversationSearch
         if (found.Count == 0) return [];
 
         // ターンの区切り（頼みごとの行）は、ターミナルサポートと同じ読み手に決めさせる。
-        var run = ClaudeTranscriptParser.Parse(file.SessionId, file.Path, ClaudeTranscriptLocator.ReadLines(file.Path));
+        var run = ClaudeTranscriptParser.Parse(file.SessionId, file.Path, ClaudeTranscriptLocator.ReadUtf8Lines(file.Path));
         var marks = run.PromptMarks.Select(mark => mark.LineNumber).ToList();
         return found
             .Select(hit => (hit, Prompt: marks.LastOrDefault(mark => mark <= hit.Line)))
@@ -67,10 +69,10 @@ public static class ClaudeConversationSearch
     }
 
     /// <summary>記録の 1 行に、人の頼みごとか Claude の返事の文章としての一致があるか。</summary>
-    internal static (bool Human, string Snippet)? Match(string line, string query)
+    internal static (bool Human, string Snippet)? Match(ReadOnlyMemory<byte> line, string query)
     {
         // 全行を JSON として開くと重いので、生の行で落とす（JSON で書き方の変わる文字を含む言葉だけは開く）。
-        if (query.IndexOfAny(['"', '\\', '\t']) < 0 && !line.Contains(query, StringComparison.OrdinalIgnoreCase))
+        if (query.IndexOfAny(['"', '\\', '\t']) < 0 && !Contains(line.Span, query))
             return null;
         try
         {
@@ -87,6 +89,18 @@ public static class ClaudeConversationSearch
         }
         catch (JsonException) { }
         return null;
+    }
+
+    /// <summary>大文字小文字を分けずに含むか。比べ方は文字列と同じにしたいので、使い回す文字の配列へ戻して見る。</summary>
+    private static bool Contains(ReadOnlySpan<byte> line, string query)
+    {
+        var chars = ArrayPool<char>.Shared.Rent(line.Length);   // UTF-16 の字数は UTF-8 のバイト数を超えない
+        try
+        {
+            var length = Encoding.UTF8.GetChars(line, chars);
+            return chars.AsSpan(0, length).Contains(query, StringComparison.OrdinalIgnoreCase);
+        }
+        finally { ArrayPool<char>.Shared.Return(chars); }
     }
 
     private static IEnumerable<string> Texts(JsonElement content)

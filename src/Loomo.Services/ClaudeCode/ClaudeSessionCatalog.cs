@@ -23,7 +23,7 @@ public static class ClaudeSessionCatalog
             .SelectMany(dir => ClaudeTranscriptLocator.ListSessions(dir, DateTime.MinValue))
             .OrderByDescending(file => file.LastWriteUtc)
             .Take(max)
-            .Select(file => Summarize(file.SessionId, file.Path, file.LastWriteUtc, ClaudeTranscriptLocator.ReadLines(file.Path)))
+            .Select(file => Summarize(file.SessionId, file.Path, file.LastWriteUtc, ClaudeTranscriptLocator.ReadUtf8Lines(file.Path)))
             .ToList();
     }
 
@@ -32,12 +32,12 @@ public static class ClaudeSessionCatalog
         if (!File.Exists(transcriptPath))
             return null;
         return Summarize(System.IO.Path.GetFileNameWithoutExtension(transcriptPath), transcriptPath,
-            File.GetLastWriteTimeUtc(transcriptPath), ClaudeTranscriptLocator.ReadLines(transcriptPath));
+            File.GetLastWriteTimeUtc(transcriptPath), ClaudeTranscriptLocator.ReadUtf8Lines(transcriptPath));
     }
 
     /// <summary>記録の行から要約を作る。題名は <c>ai-title</c>（Claude が付けたもの、最後の1つ）、
     /// 最後の頼みごとは <c>last-prompt</c>、コンテキスト量は最後の <c>assistant</c> の usage。</summary>
-    public static ClaudeSessionSummary Summarize(string sessionId, string path, DateTime lastWriteUtc, IEnumerable<string> lines)
+    public static ClaudeSessionSummary Summarize(string sessionId, string path, DateTime lastWriteUtc, IEnumerable<ReadOnlyMemory<byte>> lines)
     {
         var accumulator = new SummaryAccumulator();
         foreach (var line in lines)
@@ -51,8 +51,6 @@ public static class ClaudeSessionCatalog
     {
         private string? _title, _lastPrompt, _model;
         private long? _context;
-
-        public void Add(string line) => Add(System.Text.Encoding.UTF8.GetBytes(line));
 
         /// <summary>1行を UTF-8 のまま足す。</summary>
         public void Add(ReadOnlyMemory<byte> line)

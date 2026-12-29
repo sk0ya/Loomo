@@ -96,8 +96,8 @@ public sealed class HarnessAnalyzer
         try
         {
             var run = ClaudeTranscriptParser.Parse(
-                file.SessionId, file.Path, ClaudeTranscriptLocator.ReadLines(file.Path),
-                file.SubagentPaths.Select(p => (p, ClaudeTranscriptLocator.ReadLines(p))));
+                file.SessionId, file.Path, ClaudeTranscriptLocator.ReadUtf8Lines(file.Path),
+                file.SubagentPaths.Select(p => (p, ClaudeTranscriptLocator.ReadUtf8Lines(p))));
             _cache[file.Path] = (file.Length, file.LastWriteUtc, file.SubagentStamp, run);
             return run;
         }

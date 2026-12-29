@@ -18,7 +18,7 @@ public static class HarnessTranscriptExcerpt
     private const int TargetMaxChars = 2000;
 
     /// <summary><paramref name="line"/>（1始まり）と、その前後の発言を <see cref="Around"/> 個ずつ。ツールの行は根拠そのもののときだけ出す。</summary>
-    public static IReadOnlyList<HarnessExcerptLine> Read(IEnumerable<string> lines, int line)
+    public static IReadOnlyList<HarnessExcerptLine> Read(IEnumerable<ReadOnlyMemory<byte>> lines, int line)
     {
         var before = new Queue<HarnessExcerptLine>();
         var result = new List<HarnessExcerptLine>();
@@ -31,8 +31,8 @@ public static class HarnessTranscriptExcerpt
                 break;
             var target = number == line;
             // ツールの出力だけの行が大半なので、発言のありそうな行だけを解析する。
-            if (!target && !raw.Contains("\"text\"", StringComparison.Ordinal) && !raw.Contains("\"user\"", StringComparison.Ordinal)
-                && !raw.Contains("queued_command", StringComparison.Ordinal))
+            if (!target && raw.Span.IndexOf("\"text\""u8) < 0 && raw.Span.IndexOf("\"user\""u8) < 0
+                && raw.Span.IndexOf("queued_command"u8) < 0)
                 continue;
             if (Parse(raw, number, target) is not { } entry)
                 continue;
@@ -52,7 +52,7 @@ public static class HarnessTranscriptExcerpt
         return [.. before, .. result];
     }
 
-    private static HarnessExcerptLine? Parse(string raw, int number, bool target)
+    private static HarnessExcerptLine? Parse(ReadOnlyMemory<byte> raw, int number, bool target)
     {
         try
         {

@@ -83,8 +83,8 @@ public sealed class ClaudeDayActivity
         HarnessRun run;
         try
         {
-            run = ClaudeTranscriptParser.Parse(file.SessionId, file.Path, ClaudeTranscriptLocator.ReadLines(file.Path),
-                file.SubagentPaths.Select(path => (path, ClaudeTranscriptLocator.ReadLines(path))));
+            run = ClaudeTranscriptParser.Parse(file.SessionId, file.Path, ClaudeTranscriptLocator.ReadUtf8Lines(file.Path),
+                file.SubagentPaths.Select(path => (path, ClaudeTranscriptLocator.ReadUtf8Lines(path))));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return turns; }
 

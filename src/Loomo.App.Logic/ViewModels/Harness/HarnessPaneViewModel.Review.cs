@@ -211,7 +211,7 @@ public sealed partial class HarnessPaneViewModel
             return known;
         try
         {
-            var run = ClaudeTranscriptParser.Parse(Path.GetFileNameWithoutExtension(path), path, ClaudeTranscriptLocator.ReadLines(path));
+            var run = ClaudeTranscriptParser.Parse(Path.GetFileNameWithoutExtension(path), path, ClaudeTranscriptLocator.ReadUtf8Lines(path));
             return _olderConversations[path] = $"{HarnessFormat.Time(run.StartedAt)}  {run.Title}";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
@@ -543,7 +543,7 @@ public sealed partial class HarnessPaneViewModel
         try
         {
             row.Excerpt = await Task.Run(() => HarnessTranscriptExcerpt
-                .Read(ClaudeTranscriptLocator.ReadLines(row.Evidence.Path), row.Evidence.Line).Select(l => new HarnessExcerptRow(l)).ToList());
+                .Read(ClaudeTranscriptLocator.ReadUtf8Lines(row.Evidence.Path), row.Evidence.Line).Select(l => new HarnessExcerptRow(l)).ToList());
             row.ExcerptProblem = row.Excerpt.Count > 0 ? "" : "この行の前後に発言はありません。";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

@@ -2,8 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text;
+using System.Runtime.InteropServices;
 using System.Text.Json;
+using sk0ya.Loomo.Core.Files;
 using sk0ya.Loomo.Core.Harness;
 
 namespace sk0ya.Loomo.Services.ClaudeCode;
@@ -104,28 +105,29 @@ public static class ClaudeTranscriptLookup
         static byte[]? Decode(JsonElement block)
         {
             if (!block.TryGetProperty("source", out var source) || source.ValueKind != JsonValueKind.Object
-                || Str(source, "type") != "base64" || Str(source, "data") is not { Length: > 0 } data
-                || data.Length / 4 * 3 > MaxImageBytes)
+                || Str(source, "type") != "base64"
+                || !source.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.String
+                || JsonMarshal.GetRawUtf8Value(data).Length / 4 * 3 > MaxImageBytes)
                 return null;
-            try { return Convert.FromBase64String(data); }
-            catch (FormatException) { return null; }
+            // 数 MB の base64 を文字列に取らず、行のバイト列から直に戻す。
+            return data.TryGetBytesFromBase64(out var bytes) && bytes.Length > 0 ? bytes : null;
         }
     }
 
     /// <summary>記録の <paramref name="lineNumber"/> 行目（1始まり）。書き込み中でも読む。</summary>
-    internal static string? ReadLine(string path, int lineNumber)
+    private static byte[]? ReadLine(string path, int lineNumber)
     {
         if (lineNumber <= 0)
             return null;
         try
         {
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            using var reader = new StreamReader(stream, Encoding.UTF8);
+            using var reader = new Utf8LineReader(stream);
             var number = 0;
-            while (reader.ReadLine() is { } line)
+            while (reader.TryRead(out var line, includeUnterminated: true))
             {
                 if (++number == lineNumber)
-                    return line;
+                    return line.ToArray();
             }
             return null;
         }

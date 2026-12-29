@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using sk0ya.Loomo.Core.Abstractions;
 using sk0ya.Loomo.Core.Harness;
 
@@ -201,8 +202,8 @@ public sealed class ClaudeProvenanceIndex
         HarnessRun run;
         try
         {
-            run = ClaudeTranscriptParser.Parse(file.SessionId, file.Path, ClaudeTranscriptLocator.ReadLines(file.Path),
-                file.SubagentPaths.Select(path => (path, ClaudeTranscriptLocator.ReadLines(path))));
+            run = ClaudeTranscriptParser.Parse(file.SessionId, file.Path, ClaudeTranscriptLocator.ReadUtf8Lines(file.Path),
+                file.SubagentPaths.Select(path => (path, ClaudeTranscriptLocator.ReadUtf8Lines(path))));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return result; }
 
@@ -261,10 +262,10 @@ public sealed class ClaudeProvenanceIndex
         try
         {
             var number = 0;
-            foreach (var line in ClaudeTranscriptLocator.ReadLines(path))
+            foreach (var line in ClaudeTranscriptLocator.ReadUtf8Lines(path))
             {
                 if (lineNumbers.Contains(++number))
-                    result[number] = line;
+                    result[number] = Encoding.UTF8.GetString(line.Span);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
