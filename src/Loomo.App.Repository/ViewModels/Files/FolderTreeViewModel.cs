@@ -28,7 +28,7 @@ public sealed partial class FolderTreeViewModel : ObservableObject
     private readonly IShellFileOperations _shellOperations;
     private readonly IQuickAccessService _quickAccess;
     private readonly GitService? _gitService;
-    private IDisposable? _gitLiveTracker;
+    private IDisposable? _gitTracker;
     private GitTreeState _gitState = GitTreeState.Empty;
     // ワークスペースの真のルート（ツール・ターミナルの基準。OpenFolder で確定し、表示切替では変えない）。
     private string? _workspaceRoot;
@@ -232,7 +232,12 @@ public sealed partial class FolderTreeViewModel : ObservableObject
         }
         // ターミナルでのコミット・チェックアウト・fetch は作業ツリーのファイルを変えないことがあるので、
         // git ディレクトリの変化（§40.6）でも読み直す。
-        _query.GitRepositoryChanged += (_, _) => OnGitRepositoryChanged(this, EventArgs.Empty);
+        // 同じ知らせで GitService にも見比べさせる：エディタの変更の印や Git・差分の画面は、そちらの通知で追いつく（§40.6.2）。
+        _query.GitRepositoryChanged += (_, _) =>
+        {
+            OnGitRepositoryChanged(this, EventArgs.Empty);
+            _gitService?.CheckForChanges();
+        };
         _workspace.FoldersChanged += OnWorkspaceFoldersChanged;
         // アプリと同じ寿命の ViewModel なので購読は解除しない。
         FileIcons.PaletteChanged += (_, _) => RefreshIcons();
@@ -262,7 +267,7 @@ public sealed partial class FolderTreeViewModel : ObservableObject
         try { _workspace.OpenFolder(path); }
         finally { _suppressFoldersChangedReaction = false; }
         _workspaceRoot = Path.GetFullPath(path);
-        EnsureGitLiveTracking();
+        EnsureGitBackgroundTracking();
 
         foreach (var state in _multiRootStates.Values)
             state.Watcher?.Dispose();
@@ -287,10 +292,12 @@ public sealed partial class FolderTreeViewModel : ObservableObject
             SelectRootOption(RootOptions[0]);
     }
 
-    private void EnsureGitLiveTracking()
+    /// <summary>ツリー自身はフォルダーと .git の監視で追いつくので、頼むのは長い間隔の安全網だけ。
+    /// 短い間隔の確認は、Git・差分の画面が出ている間だけ各画面が頼む（§40.6.2）。</summary>
+    private void EnsureGitBackgroundTracking()
     {
-        if (_gitLiveTracker is null && _gitService is not null)
-            _gitLiveTracker = _gitService.TrackLiveChanges();
+        if (_gitTracker is null && _gitService is not null)
+            _gitTracker = _gitService.TrackChangesInBackground();
     }
 
     private void OnGitRepositoryChanged(object? sender, EventArgs e)

@@ -154,7 +154,14 @@ public sealed class GitService
         remove => _rootState.Changed -= value;
     }
 
+    /// <summary>Git の画面が出ている間、短い間隔で変化を見る。隠れたら破棄する。</summary>
     public IDisposable TrackLiveChanges() => _monitor.TrackLiveChanges();
+
+    /// <summary>画面が出ていない間も、長い間隔で変化を見る（<see cref="CheckForChanges"/> の取りこぼしへの備え）。</summary>
+    public IDisposable TrackChangesInBackground() => _monitor.TrackInBackground();
+
+    /// <summary>いますぐ 1 回見比べ、変わっていれば <see cref="RepositoryChanged"/> を起こす。</summary>
+    public void CheckForChanges() => _monitor.CheckNow();
 
     // ===== リポジトリを明示する窓口（§40.5） =====
 
