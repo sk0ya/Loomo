@@ -169,7 +169,22 @@ internal sealed class HostSession
         }
     }
 
-    public void Resize(short columns, short rows) => Post(() => ResizeOnThread(columns, rows));
+    /// <summary>
+    /// 大きさを変える。縁を引きずると 1 歩ごとに届くので、画面モデルのスレッドが追いついていない間に次の大きさが来ていたら
+    /// 途中の大きさは飛ばす——ConPTY は大きさが変わるたびに画面を描き直して送るので、もう使わない大きさの描き直しが
+    /// 本体に溜まり、手を止めた後も遅れて流れ続ける。最後に届いた大きさは必ず適用する。
+    /// </summary>
+    public void Resize(short columns, short rows)
+    {
+        int request = Interlocked.Increment(ref _resizeRequest);
+        Post(() =>
+        {
+            if (request == Volatile.Read(ref _resizeRequest))
+                ResizeOnThread(columns, rows);
+        });
+    }
+
+    private int _resizeRequest;
 
     /// <summary>隠しコンソールウィンドウの持ち主を、Loomo でこのタブを映しているウィンドウにする（端末から出たダイアログを手前に）。
     /// HWND はプロセスをまたいで有効。繋ぎ直し・切り離しのたびに本体が送り直す。</summary>

@@ -85,6 +85,23 @@ public sealed class PtyHostSessionTests : IDisposable
         }
     }
 
+    /// <summary>縁を引きずると大きさが続けて届く。途中は飛ばしてよいが、最後の大きさは必ずシェルまで届く。</summary>
+    [Fact]
+    public void 続けて届いた大きさは最後のものがシェルに届く()
+    {
+        using var session = _client.OpenSession(Guid.NewGuid(), Guid.NewGuid(), Request());
+        var output = new Collector(session);
+        session.Start();
+        output.WaitFor(text => text.Contains(">>"), "プロンプト");
+
+        for (short columns = 81; columns <= 133; columns++)
+            session.Resize(columns, (short)(24 + columns % 7));
+        session.Resize(97, 31);
+        session.Write("mode con\r");
+
+        output.WaitFor(text => System.Text.RegularExpressions.Regex.IsMatch(text, @":\s+31\b[\s\S]*:\s+97\b"), "最後の大きさ");
+    }
+
     private static int Count(string text, string value)
     {
         int count = 0;
