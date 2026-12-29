@@ -93,12 +93,17 @@ public partial class ShellWindow {
         if (index < 0)
             return;
         var wasActive = _activeTerminalTab?.Id == id;
-        await EndTerminalAsync(_terminalTabs[index]);
+        var tab = _terminalTabs[index];
+        // シェルの片付けは待ちを挟むので、並びから外すのを先に済ませる。後にすると、待つ間にもう一度閉じられたり
+        // ワークスペースが切り替わったりして index が別のタブ（か範囲の外）を指し、預けたシェルまで殺す。
+        ViewportTree.Detach(tab.View);
         _terminalTabs.RemoveAt(index);
         _vm.Tabs.RemoveTerminalTab(id);
         _terminalViews?.RemoveTab(id);
         ForgetTerminal(id);
+        var ending = EndTerminalAsync(tab);   // 預け先のワークスペースは、ここで（次のタブを前に出す前に）決まる
         CompleteTerminalRemoval(index, wasActive);
+        await ending;
     }
     /// <summary>閉じるタブのシェルを、殺さずにしばらく預ける（§24.41）。預けられなかったら（常駐でない・繋いでいない）従来どおり殺す。</summary>
     private async Task EndTerminalAsync(TerminalTab tab) {
