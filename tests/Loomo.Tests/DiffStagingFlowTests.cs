@@ -95,7 +95,9 @@ public class DiffStagingFlowTests : IDisposable
             new GitCompareBaseViewModel(git));
         var show = vm.ShowWorkingTreeFileAsync(
             new GitChangeEntry("a.txt", null, ' ', 'M', IsUntracked: false, IsConflicted: false));
-        PumpUntil(() => show.IsCompleted && vm.SideRows.Count > 0);
+        // 読み込みが例外で終わったのを「時間切れ」に隠さない。待ち切れなかったときは、どこで止まったかを残す。
+        PumpUntil(() => show.IsCompleted && (show.Exception is null ? vm.SideRows.Count > 0 : throw show.Exception),
+            () => $"読み込み={show.Status}・ファイル={vm.Files.Count}・選択={vm.SelectedFile?.DisplayPath ?? "なし"}・行={vm.SideRows.Count}/{vm.DiffRows.Count}・横並び={vm.IsSideBySide}");
         return vm;
     }
 
@@ -109,12 +111,12 @@ public class DiffStagingFlowTests : IDisposable
         return output;
     }
 
-    private static void PumpUntil(Func<bool> condition)
+    private static void PumpUntil(Func<bool> condition, Func<string>? state = null)
     {
         var deadline = DateTime.UtcNow.AddSeconds(20);
         while (!condition())
         {
-            if (DateTime.UtcNow > deadline) throw new TimeoutException("条件が満たされないまま時間切れ");
+            if (DateTime.UtcNow > deadline) throw new TimeoutException("条件が満たされないまま時間切れ" + (state is null ? "" : $"（{state()}）"));
             var frame = new DispatcherFrame();
             _ = Dispatcher.CurrentDispatcher.BeginInvoke(
                 DispatcherPriority.ApplicationIdle, new Action(() => frame.Continue = false));
@@ -128,6 +130,9 @@ public class DiffStagingFlowTests : IDisposable
         Exception? exception = null;
         var thread = new Thread(() =>
         {
+            // 本番と同じく、await の続きを UI スレッドへ戻す（TestDispatcher と同じ理由）。2026-12-29・30 に最初の読み込みで
+            // 時間切れになった。続きがプールで割り込むせいかは、混んだ状態で 500 回試しても再現せず確かめられていない。
+            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
             try { action(); }
             catch (Exception ex) { exception = ex; }
         });
