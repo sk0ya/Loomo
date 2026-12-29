@@ -135,10 +135,10 @@ public sealed class ClaudeChangesNoticeTests
         Assert.False(vm.IsVisible);
         vm.ToggleCommand.Execute(null);
         Assert.True(vm.IsVisible);
-        vm.ToggleCommand.Execute(null);        // 出ている札は隠す
-        Assert.False(vm.IsVisible);
 
-        // 新しいターンの札は隠していても出る。
+        // 「差分」で隠れただけなら、次の変更でまた出る。
+        vm.ShowChangesCommand.Execute(null);
+        Assert.False(vm.IsVisible);
         vm.Post(tab, new ClaudeWorkPlaces([scope], []), new Dictionary<string, ClaudeFileCounts> { [@"C:\repo"] = new(3, 3) });
         Assert.True(vm.IsVisible);
 
@@ -151,6 +151,46 @@ public sealed class ClaudeChangesNoticeTests
         vm.Dismiss(tab);
         Assert.False(vm.HasNotice);
         Assert.False(vm.IsVisible);
+    }
+
+    [Theory]
+    [InlineData(false)]   // 札の ×
+    [InlineData(true)]    // ヘッダーの「差分」
+    public void 人が隠した札は_出し直すまで新しい変更でも出ない(bool fromHeader)
+    {
+        var vm = new ClaudeChangesNoticeViewModel();
+        var tab = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        vm.ShowFor(tab);
+        var scope = new ClaudeWorkScope(@"C:\repo", "abc", "repo", false, 0);
+        void Post(Guid id, int files) => vm.Post(id, new ClaudeWorkPlaces([scope], []),
+            new Dictionary<string, ClaudeFileCounts> { [@"C:\repo"] = new(files, files) });
+        Post(tab, 1);
+        (fromHeader ? vm.ToggleCommand : vm.CloseCommand).Execute(null);
+
+        Post(tab, 2);
+        Assert.False(vm.IsVisible);
+        Assert.True(vm.HasNotice);
+
+        // 変更がいったん無くなっても、隠したことは忘れない。
+        Post(tab, 0);
+        Assert.False(vm.HasNotice);
+        Post(tab, 3);
+        Assert.False(vm.IsVisible);
+
+        // 隠すのはそのタブだけ。
+        Post(other, 1);
+        vm.ShowFor(other);
+        Assert.True(vm.IsVisible);
+        vm.ShowFor(tab);
+        Assert.False(vm.IsVisible);
+
+        // 出し直すと最新の数で出て、そのあとの変更でもまた出る。
+        vm.ToggleCommand.Execute(null);
+        Assert.Equal("Claude が 3 ファイルを変更しました（repo）", vm.Message);
+        vm.ShowChangesCommand.Execute(null);
+        Post(tab, 4);
+        Assert.True(vm.IsVisible);
     }
 
     [Fact]

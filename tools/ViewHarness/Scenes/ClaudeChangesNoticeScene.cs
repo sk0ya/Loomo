@@ -71,5 +71,9 @@ public sealed class ClaudeChangesNoticeScene : IScene
             Counts((@"C:\Work\harness", 1, 1), (@"C:\Work\product-b", 5, 14), (@"C:\Work\product-b-wt\diff-commit-picker-and-terminal-notice", 12, 12)))),
         new SceneStep("places-viewed", () => _vm.ShowPlaceCommand.Execute(_vm.Places[1])),
         new SceneStep("closed", () => _vm.CloseCommand.Execute(null)),
+        // 人が閉じた札は、続けて変えても出ない。ヘッダーの ± で出し直す（次のテーマ・文字サイズの撮影も出た状態から始まる）。
+        new SceneStep("closed-then-changed", () => _vm.Post(_tab,
+            new ClaudeWorkPlaces([Scope(@"C:\Projects\Loomo", "Loomo", false, 3)], []), Counts((@"C:\Projects\Loomo", 8, 8)))),
+        new SceneStep("reopened", () => _vm.ToggleCommand.Execute(null)),
     ];
 }

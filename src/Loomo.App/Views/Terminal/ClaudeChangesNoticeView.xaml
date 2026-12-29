@@ -82,7 +82,7 @@
                 </Style>
             </Border.Style>
             <Button Style="{StaticResource PaneHeaderGhostButton}" Tag="{StaticResource DiffIcon.Close}"
-                    ToolTip="この知らせを閉じる" AutomationProperties.Name="閉じる"
+                    ToolTip="この知らせを閉じる（ヘッダーの ± で出し直すまで、このタブでは出ない）" AutomationProperties.Name="閉じる"
                     Command="{Binding CloseCommand}" />
         </Border>
     </Grid>
