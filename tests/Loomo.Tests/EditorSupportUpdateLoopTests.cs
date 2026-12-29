@@ -462,7 +462,7 @@ public class EditorSupportUpdateLoopTests
     [Fact]
     public void 期限は古くなった描画だけに付き_最新の要求を描いている描画は急かさない()
     {
-        // 大きな Excel・巨大 CSV の読み込みは長い。誰も待っていない描画を時間で打ち切ると、
+        // 巨大 CSV の読み込みは長い。誰も待っていない描画を時間で打ち切ると、
         // 重いファイルは永久に表示できなくなる。
         var gate = new TaskCompletionSource();
         CancellationToken token = default;
@@ -483,7 +483,7 @@ public class EditorSupportUpdateLoopTests
     [Fact]
     public async Task 上限に達しても見限りが無ければ遅い描画を時間で打ち切らない()
     {
-        // 巨大 CSV・Excel の読み込みは期限を超えうる。追い越しの上限に達しただけで期限を付けると、
+        // 巨大 CSV の読み込みは期限を超えうる。追い越しの上限に達しただけで期限を付けると、
         // 編集を続ける限り毎回打ち切られて永久に表示されない。期限を付けるのは見限りが起きた後だけ。
         var slow = new TaskCompletionSource();
         var tokens = new List<CancellationToken>();

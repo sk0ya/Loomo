@@ -91,11 +91,11 @@ public sealed partial class SearchMatchItem : ObservableObject
     public string LineText { get; }
     public string Preview => LineText.TrimStart();
 
-    /// <summary>文書（PDF・Word・Excel・PowerPoint）の本文の一致か（<see cref="Line"/> は行ではなく、開いたときに
-    /// 移る先の番号＝ページ・シート・スライド・段落）。</summary>
+    /// <summary>文書（PDF）の本文の一致か（<see cref="Line"/> は行ではなく、開いたときに
+    /// 移る先の番号＝ページ）。</summary>
     public bool IsDocumentHit => !IsTerminal && SearchDocuments.IsDocument(FullPath);
 
-    /// <summary>文書の一致の位置の表記（"p.3"・"Sheet1!B3"・"スライド 4"・"¶12"）。テキストファイルは null。</summary>
+    /// <summary>文書の一致の位置の表記（"p.3"・"p.3 (OCR)"）。テキストファイルは null。</summary>
     public string? Location { get; private init; }
 
     /// <summary>一致行の左に出す位置。文書は位置の表記（古いタブの写しで表記が無い PDF はページ）、それ以外は行番号。</summary>
@@ -191,12 +191,11 @@ public sealed partial class SearchFolderNode : ObservableObject
     }
 }
 
-/// <summary>開く一致。文書（PDF・Excel 等）の一致は <paramref name="Line"/> が移る先の番号（ページ・シート等）で、
-/// <paramref name="Location"/> に位置の表記（"Sheet1!B3" など）が入る。</summary>
-public readonly record struct SearchHit(string FullPath, int Line, int Column, string Highlight = "", string? Location = null);
+/// <summary>開く一致。文書（PDF）の一致は <paramref name="Line"/> が移る先のページ。</summary>
+public readonly record struct SearchHit(string FullPath, int Line, int Column, string Highlight = "");
 
-/// <summary>検索結果の文書（PDF・Word・Excel・PowerPoint）の扱い。文書の一致は Line が移る先の番号（ページ等）で、
-/// 置換の対象にしない（本文はバイナリ・zip の中）。</summary>
+/// <summary>検索結果の文書（PDF）の扱い。文書の一致は Line が移る先の番号（ページ）で、
+/// 置換の対象にしない（本文はバイナリの中）。</summary>
 public static class SearchDocuments
 {
     public static bool IsDocument(string? path)

@@ -8,7 +8,7 @@ namespace sk0ya.Loomo.App.Services;
 /// フォントファイル（.ttf / .otf / .woff / .woff2）の字形サンプル（specimen）プレビュー。フォントの
 /// バイト列を base64 化して <c>@font-face</c> の <c>src: url(data:…)</c> へ直接埋め込むことで、外部ホストへ
 /// フォントを配信せず自己完結でその書体を描く。エディタ本文は使わず、ファイルパスから直接読む
-/// （<see cref="UsesEditorText"/> = false）。表示専用。参照実装は <see cref="WordEditorSupport"/>。
+/// （<see cref="UsesEditorText"/> = false）。表示専用。
 /// </summary>
 public sealed class FontEditorSupport : IEditorSupportHtmlProvider
 {
@@ -50,7 +50,7 @@ public sealed class FontEditorSupport : IEditorSupportHtmlProvider
         }
         catch (Exception ex)
         {
-            return OfficePreview.ErrorPage(filePath, ex, theme);
+            return EditorSupportNotice.ErrorPage(filePath, ex, theme);
         }
     }
 
@@ -70,8 +70,8 @@ public sealed class FontEditorSupport : IEditorSupportHtmlProvider
     {
         var name = MarkdownRenderer.Encode(Path.GetFileName(filePath));
         var mb = length / (1024.0 * 1024.0);
-        return OfficePreview.BodyStyle +
-            $"<p class=\"office-empty\">{name}（{mb:0.0} MB）はファイルが大きいためプレビューを省略しました。</p>";
+        return EditorSupportNotice.BodyStyle +
+            $"<p class=\"notice-empty\">{name}（{mb:0.0} MB）はファイルが大きいためプレビューを省略しました。</p>";
     }
 
     // 字形サンプルの本文を組み立てる。specimen のテキストは固定文言なのでエスケープ不要だが、

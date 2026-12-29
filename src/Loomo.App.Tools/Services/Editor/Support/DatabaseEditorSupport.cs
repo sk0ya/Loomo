@@ -11,9 +11,9 @@ namespace sk0ya.Loomo.App.Services;
 
 /// <summary>
 /// テーブル形式（SQLite・Parquet）の読み取り専用プレビューで共有する体裁とテーブル HTML の組み立て。
-/// Office 系（<see cref="OfficePreview"/>）と同じく本文を <see cref="MarkdownPage.BuildPage"/>
+/// 本文を <see cref="MarkdownPage.BuildPage"/>
 /// へ相乗りさせ（テーマ別 CSS・スクロールバーが得られる）、本文側だけに効く小さな <c>&lt;style&gt;</c> を差し込む。
-/// エラーページは <see cref="OfficePreview.ErrorPage"/> をそのまま流用する。
+/// エラーページは <see cref="EditorSupportNotice.ErrorPage"/> をそのまま流用する。
 /// </summary>
 internal static class DatabasePreview
 {
@@ -307,7 +307,7 @@ public sealed class SqliteEditorSupport : IEditorSupportHtmlProvider
         catch (Exception ex)
         {
             // .db は SQLite でないこともある（別形式・破損）。例外は握ってテーマ付きの案内ページを出す。
-            return OfficePreview.ErrorPage(filePath, ex, theme);
+            return EditorSupportNotice.ErrorPage(filePath, ex, theme);
         }
     }
 }
@@ -343,7 +343,7 @@ public sealed class ParquetEditorSupport : IEditorSupportHtmlProvider
         }
         catch (Exception ex)
         {
-            return OfficePreview.ErrorPage(filePath, ex, theme);
+            return EditorSupportNotice.ErrorPage(filePath, ex, theme);
         }
     }
 }

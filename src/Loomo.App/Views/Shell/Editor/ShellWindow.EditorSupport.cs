@@ -5,7 +5,7 @@ namespace sk0ya.Loomo.App.Views;
 /// 下の <see cref="IEditorSupportPaneView"/> の実装、マウスの戻る／進むは部屋全体で受けるのでここ。</summary>
 public partial class ShellWindow : IEditorSupportPaneView {
     private EditorSupportPane? _editorSupportPaneFeature;
-    private EditorSupportPane SupportPane => _editorSupportPaneFeature ??= new EditorSupportPane(this, _editorSupportResolver, _editorSupportNavigation, _codeSupport, PochiBridge, EditorSupportPinToggle, EditorSupportOutlineToggle, EditorSupportSlideToggle, EditorSupportEditButton, EditorSupportOpenInBrowserButton, EditorSupportExportButton, ExportMarkdownMenuItem, EditorSupportSettingsButton, EditorSupportBackButton, EditorSupportTitle, EditorSupportContentHost, _tabs, _vm, _settings, _workspace, _lspWorkspace, _editorSupport, _editorSupports, Locations, _lspManagement, _editorLspNotices, this, this, this, this, this, this);
+    private EditorSupportPane SupportPane => _editorSupportPaneFeature ??= new EditorSupportPane(this, _editorSupportResolver, _editorSupportNavigation, _codeSupport, PochiBridge, EditorSupportPinToggle, EditorSupportOutlineToggle, EditorSupportSlideToggle, EditorSupportEditButton, EditorSupportOpenInBrowserButton, EditorSupportExportButton, EditorSupportSettingsButton, EditorSupportBackButton, EditorSupportTitle, EditorSupportContentHost, _tabs, _vm, _settings, _workspace, _lspWorkspace, _editorSupport, _editorSupports, Locations, _lspManagement, _editorLspNotices, this, this, this, this, this, this);
     private void OnEditorSupportBack(object sender, RoutedEventArgs e) => SupportPane.OnEditorSupportBack(sender, e);
     private void OnToggleEditorSupportPin(object sender, RoutedEventArgs e) => SupportPane.OnToggleEditorSupportPin(sender, e);
     private void OnToggleEditorSupportSlideMode(object sender, RoutedEventArgs e) => SupportPane.OnToggleEditorSupportSlideMode(sender, e);
@@ -17,7 +17,6 @@ public partial class ShellWindow : IEditorSupportPaneView {
     private void OnExportEditorSupportClick(object sender, RoutedEventArgs e) => SupportPane.OnExportEditorSupportClick(sender, e);
     private void OnExportEditorSupportHtml(object sender, RoutedEventArgs e) => SupportPane.OnExportEditorSupportHtml(sender, e);
     private void OnExportEditorSupportPdf(object sender, RoutedEventArgs e) => SupportPane.OnExportEditorSupportPdf(sender, e);
-    private void OnExportEditorSupportMarkdown(object sender, RoutedEventArgs e) => SupportPane.OnExportEditorSupportMarkdown(sender, e);
 
     // ===== マウスの戻る／進む（ポインタ下のペインへ配る・判定は MouseNavigationPolicy） =====
 

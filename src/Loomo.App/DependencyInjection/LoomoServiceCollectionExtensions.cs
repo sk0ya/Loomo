@@ -97,8 +97,6 @@ internal static class LoomoServiceCollectionExtensions
         services.AddSingleton<IEditorSupportProvider, PochiEditorSupport>();
         services.AddSingleton<IEditorSupportProvider, ImageEditorSupport>();
         services.AddSingleton<IEditorSupportProvider, VGridEditorSupport>();
-        services.AddSingleton<IEditorSupportProvider, ExcelEditorSupport>();
-        services.AddSingleton<IEditorSupportProvider, WordEditorSupport>();
         services.AddSingleton<IEditorSupportProvider, SqliteEditorSupport>();
         services.AddSingleton<IEditorSupportProvider, ParquetEditorSupport>();
         services.AddSingleton<IEditorSupportProvider, BrowserEditorSupport>();

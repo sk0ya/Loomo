@@ -27,7 +27,7 @@ public interface IEditorSupportProvider
     /// <summary>
     /// この provider がエディタ本文（<c>text</c>）を使うか。既定は <c>true</c>（Markdown/JSON/CSV の
     /// ように編集中のテキストへ追従する提供者）。<c>false</c> の提供者は <see cref="DescribeTitle"/> と
-    /// 同じくファイルパスだけから内容を組み立てる（画像・Hex・Office のようなバイナリのファイル直読み系）。
+    /// 同じくファイルパスだけから内容を組み立てる（画像・Hex・SQLite のようなバイナリのファイル直読み系）。
     /// このとき ShellWindow はエディタからの本文取得（巨大バイナリでは無駄になる <c>Control.Text</c>）を
     /// 省き、空文字を渡す。
     /// </summary>
@@ -59,18 +59,6 @@ public interface IEditorSupportIncrementalHtmlProvider : IEditorSupportHtmlProvi
     /// （描画モードのように本文から導く要素は含めてよい＝モードが切り替わったら再構築させる）。
     /// </summary>
     string PageContextKey(string filePath, string text);
-}
-
-/// <summary>
-/// プレビューの内容を Markdown テキストとしても書き出せる提供者（Word 等、見出し・表・箇条書きのような
-/// 意味構造を持つ文書）。EditorSupport のエクスポートから「Markdownとして保存」を有効にする。CSV/JSON の
-/// ような表・木構造の羅列にはあまり意味を持たないため、HTML/PDF（すべての <see cref="IEditorSupportHtmlProvider"/>
-/// で常時有効）とは別の任意実装インターフェースにしてある。
-/// </summary>
-public interface IEditorSupportMarkdownExportProvider : IEditorSupportProvider
-{
-    /// <summary>ファイルの内容を Markdown テキストへ変換する。</summary>
-    string RenderMarkdown(string filePath, string text);
 }
 
 /// <summary>
@@ -164,19 +152,6 @@ public interface IEditorSupportSearchHighlightTarget
 {
     /// <summary>塗る条件を設定する（ワードが空なら消す）。UI スレッドで呼ばれる。</summary>
     void ApplySearchHighlight(string term, bool caseSensitive, bool useRegex);
-}
-
-/// <summary>
-/// 検索結果の位置（シート・セルなど）へ表示を合わせられる表示インスタンス（Excel のグリッド等）。
-/// 頼まれたときにまだそのファイルを読み込んでいなければ覚えておき、読み込んだときに合わせること
-/// （検索結果を選ぶ＝ファイルを開くのと同時なので、たいてい読み込みより先に届く）。
-/// </summary>
-public interface IEditorSupportLocationTarget
-{
-    /// <param name="filePath">対象のファイル（違うファイルを出しているなら、読み込むまで待つ）。</param>
-    /// <param name="position">移る先の番号（Excel＝シート、1始まり）。</param>
-    /// <param name="location">位置の表記（Excel＝"シート名!セル"）。無ければ null。</param>
-    void RevealLocation(string filePath, int position, string? location);
 }
 
 /// <summary>登録された <see cref="IEditorSupportProvider"/> からファイルに対応するものを解決する。</summary>

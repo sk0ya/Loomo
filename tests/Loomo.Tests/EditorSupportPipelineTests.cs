@@ -57,18 +57,6 @@ public class EditorSupportPipelineTests
     }
 
     [Fact]
-    public async Task Markdown_export_is_exposed_through_pipeline()
-    {
-        var provider = new MarkdownExportProvider();
-        var pipeline = new EditorSupportPipeline();
-
-        var markdown = await pipeline.RenderMarkdownAsync(provider, Context());
-
-        Assert.True(pipeline.SupportsMarkdownExport(provider));
-        Assert.Equal("markdown:content", markdown);
-    }
-
-    [Fact]
     public async Task Visual_provider_is_returned_without_creating_a_visual()
     {
         var provider = new VisualProvider();
@@ -161,13 +149,6 @@ public class EditorSupportPipelineTests
             ReceivedText = text;
             return "html";
         }
-    }
-
-    private sealed class MarkdownExportProvider : IEditorSupportMarkdownExportProvider
-    {
-        public IReadOnlyCollection<string> SupportedExtensions => [".test"];
-        public string DescribeTitle(string filePath) => "Markdown";
-        public string RenderMarkdown(string filePath, string text) => $"markdown:{text}";
     }
 
     private sealed class VisualProvider : IEditorSupportVisualProvider

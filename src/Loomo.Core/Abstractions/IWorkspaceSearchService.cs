@@ -8,10 +8,10 @@ public interface IWorkspaceSearchService
     Task<IReadOnlyList<AdvancedFileSearchHit>> SearchFilesAsync(AdvancedSearchOptions options, CancellationToken ct, string? searchRoot = null);
 
     /// <summary>
-    /// 文書（PDF・Word・Excel・PowerPoint）の本文を検索する（<see cref="GrepAsync"/> の後追い）。取り出しに時間が
+    /// 文書（PDF）の本文を検索する（<see cref="GrepAsync"/> の後追い）。取り出しに時間が
     /// かかるので、読み終えた文書から順に <see cref="DocumentGrepProgress"/> で流す。ヒットの
-    /// <see cref="ContentSearchHit.Line"/> は<b>開いたときに移る先の番号</b>（PDF＝ページ・Excel＝シート・PowerPoint＝
-    /// スライド・Word＝段落）、<see cref="ContentSearchHit.Location"/> が一覧に出す位置の表記。
+    /// <see cref="ContentSearchHit.Line"/> は<b>開いたときに移る先の番号</b>（ページ）、
+    /// <see cref="ContentSearchHit.Location"/> が一覧に出す位置の表記。
     /// 対象の絞り込み（glob・検索フォルダー・.gitignore）は <see cref="GrepAsync"/> と同じ。
     /// </summary>
     IAsyncEnumerable<DocumentGrepProgress> GrepDocumentsAsync(string query, GrepOptions options, CancellationToken ct, string? searchRoot = null)
@@ -31,7 +31,7 @@ public sealed record DocumentGrepProgress(IReadOnlyList<ContentSearchHit> Hits, 
 /// <summary>ファイル名検索の1ヒット。Score は小さいほど一致が強い。</summary>
 public sealed record FileSearchHit(string FullPath, string RelativePath, int Score);
 /// <summary>grep の1ヒット。Line と Column は1始まり。文書（PDF 等）のヒットは Line が移る先の番号（ページ等）で、
-/// <paramref name="Location"/> に位置の表記（"p.3"・"Sheet1!B3" など）が入る。テキストファイルのヒットは null。</summary>
+/// <paramref name="Location"/> に位置の表記（"p.3" など）が入る。テキストファイルのヒットは null。</summary>
 public sealed record ContentSearchHit(string FullPath, string RelativePath, int Line, int Column, string LineText,
     string? Location = null);
 /// <summary>grep のオプション。</summary>

@@ -32,8 +32,6 @@ public class EditorSupportTests
             new JsonEditorSupport(new LoomoSettings(), new JsonSchemaValidator()),
             new ImageEditorSupport(),
             new VGridEditorSupport(new LoomoSettings()),
-            new ExcelEditorSupport(new LoomoSettings()),
-            new WordEditorSupport(new LoomoSettings()),
             new BrowserEditorSupport(),
             new PochiEditorSupport()
         });

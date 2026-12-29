@@ -17,7 +17,6 @@ internal sealed partial class EditorSupportPane : IEditorSupportRenderHost
     private readonly ToggleButton EditorSupportEditButton;
     private readonly Button EditorSupportOpenInBrowserButton;
     private readonly Button EditorSupportExportButton;
-    private readonly MenuItem ExportMarkdownMenuItem;
     private readonly Button EditorSupportSettingsButton;
     private readonly Button EditorSupportBackButton;
     private readonly TextBlock EditorSupportTitle;
@@ -51,7 +50,7 @@ internal sealed partial class EditorSupportPane : IEditorSupportRenderHost
     private bool _syncingEditorFromSupport;
 
     public EditorSupportPane(IEditorSupportPaneView view, EditorSupportResolver resolver, EditorSupportNavigationService navigation,
-        CodeEditorSupport codeSupport, PochiBridgeFeature pochiBridge, ToggleButton editorSupportPinToggle, ToggleButton editorSupportOutlineToggle, ToggleButton editorSupportSlideToggle, ToggleButton editorSupportEditButton, Button editorSupportOpenInBrowserButton, Button editorSupportExportButton, MenuItem exportMarkdownMenuItem, Button editorSupportSettingsButton, Button editorSupportBackButton, TextBlock editorSupportTitle, Grid editorSupportContentHost, RoomTabs tabs, ShellViewModel vm, LoomoSettings settings, IWorkspaceService workspace, sk0ya.Loomo.Services.Lsp.LspWorkspaceService lspworkspace, EditorSupportController editorsupport, EditorSupportRegistry editorsupports, EditorLocationHistoryFeature locations, sk0ya.Loomo.Services.Lsp.LspManagementService lspmanagement, EditorLspNoticeCoordinator editorlspnotices, IRoomBrowser browser, IRoomEditorSupport editorSupport, IRoomEditors editors, IRoomPanes panes, IRoomWorkspace room, IRoomWindow window)
+        CodeEditorSupport codeSupport, PochiBridgeFeature pochiBridge, ToggleButton editorSupportPinToggle, ToggleButton editorSupportOutlineToggle, ToggleButton editorSupportSlideToggle, ToggleButton editorSupportEditButton, Button editorSupportOpenInBrowserButton, Button editorSupportExportButton, Button editorSupportSettingsButton, Button editorSupportBackButton, TextBlock editorSupportTitle, Grid editorSupportContentHost, RoomTabs tabs, ShellViewModel vm, LoomoSettings settings, IWorkspaceService workspace, sk0ya.Loomo.Services.Lsp.LspWorkspaceService lspworkspace, EditorSupportController editorsupport, EditorSupportRegistry editorsupports, EditorLocationHistoryFeature locations, sk0ya.Loomo.Services.Lsp.LspManagementService lspmanagement, EditorLspNoticeCoordinator editorlspnotices, IRoomBrowser browser, IRoomEditorSupport editorSupport, IRoomEditors editors, IRoomPanes panes, IRoomWorkspace room, IRoomWindow window)
     {
         this.view = view;
         _editorSupportResolver = resolver;
@@ -64,7 +63,6 @@ internal sealed partial class EditorSupportPane : IEditorSupportRenderHost
         EditorSupportEditButton = editorSupportEditButton;
         EditorSupportOpenInBrowserButton = editorSupportOpenInBrowserButton;
         EditorSupportExportButton = editorSupportExportButton;
-        ExportMarkdownMenuItem = exportMarkdownMenuItem;
         EditorSupportSettingsButton = editorSupportSettingsButton;
         EditorSupportBackButton = editorSupportBackButton;
         EditorSupportTitle = editorSupportTitle;
@@ -455,20 +453,16 @@ internal sealed partial class EditorSupportPane : IEditorSupportRenderHost
         foreach (var mirror in view.Mirrors)
             mirror.SetSearchHighlight(term, caseSensitive, useRegex);
     }
-    /// <summary>検索結果の一致へ移る（開いた後に呼ぶ）。文書の一致は Line が行ではない（ページ・シート等）ので、
-    /// エディタではなく EditorSupport をそこへ合わせる——PDF はそのページ（語は <see cref="ApplyEditorSupportSearchHighlight"/>
-    /// の Find が塗る）、Excel はそのシート・セル。Word・PowerPoint は開くだけ（Word のプレビューは語が塗られる）。</summary>
+    /// <summary>検索結果の一致へ移る（開いた後に呼ぶ）。PDF の一致は Line が行ではなくページなので、
+    /// エディタではなく EditorSupport をそのページへ合わせる（語は <see cref="ApplyEditorSupportSearchHighlight"/>
+    /// の Find が塗る）。</summary>
     public void RevealSearchHit(SearchHit hit) {
-        if (SearchDocuments.IsDocument(hit.FullPath)) {
-            if (SearchDocuments.IsPdf(hit.FullPath)) {
-                if (_editorSupportResolver.Resolve(hit.FullPath).Provider is IEditorSupportUriProvider uriProvider)
-                    _editorSupport.WebView.ShowPdfPage(uriProvider.ResolveNavigationUri(hit.FullPath), hit.Line);
-            } else {
-                _editorSupport.Visuals.RevealLocation(hit.FullPath, hit.Line, hit.Location);
-            }
-            // 切り離した複製も、そのファイルを出していれば同じ位置へ合わせる。
+        if (SearchDocuments.IsPdf(hit.FullPath)) {
+            if (_editorSupportResolver.Resolve(hit.FullPath).Provider is IEditorSupportUriProvider uriProvider)
+                _editorSupport.WebView.ShowPdfPage(uriProvider.ResolveNavigationUri(hit.FullPath), hit.Line);
+            // 切り離した複製も、そのファイルを出していれば同じページへ合わせる。
             foreach (var mirror in view.Mirrors)
-                mirror.RevealDocumentLocation(hit.FullPath, hit.Line, hit.Location);
+                mirror.RevealPdfPage(hit.FullPath, hit.Line);
             return;
         }
         _activeEditorTab?.Control.NavigateTo(hit.Line - 1, Math.Max(0, hit.Column - 1));
@@ -643,9 +637,6 @@ internal sealed partial class EditorSupportPane : IEditorSupportRenderHost
     /// <summary>EditorSupport ペインの「エクスポート」（HTML/PDF 保存）。ヘッダーのエクスポート ボタン → ドロップダウンから、現在のプレビューをファイルへ書き出す。HTML は仮想ホスト依存を外して 単体で開ける形へ（<see cref="PortableHtml"/>）、PDF はペインの WebView2 の表示内容をそのまま （WYSIWYG・プレビューのテーマ反映）<c>PrintToPdfAsync</c> で出力する。</summary>
     public void OnExportEditorSupportClick(object sender, RoutedEventArgs e) {
         if (sender is Button { ContextMenu: { } menu } button) {
-            var filePath = _editorSupport.Source?.Control.FilePath;
-            ExportMarkdownMenuItem.IsEnabled = filePath is not null
-                && _editorSupport.Pipeline.SupportsMarkdownExport(_editorSupports.Resolve(filePath));
             menu.PlacementTarget = button;
             menu.Placement = PlacementMode.Bottom;
             menu.IsOpen = true;
@@ -698,30 +689,6 @@ internal sealed partial class EditorSupportPane : IEditorSupportRenderHost
                 ReportEditorSupportExportError("PDF", "WebView2 が書き出しに失敗しました。");
         } catch (Exception ex) {
             ReportEditorSupportExportError("PDF", ex.Message);
-        }
-    }
-    public async void OnExportEditorSupportMarkdown(object sender, RoutedEventArgs e) {
-        var source = _editorSupport.Source;
-        var filePath = source?.Control.FilePath;
-        if (source is null || filePath is null)
-            return;
-        var provider = _editorSupports.Resolve(filePath);
-        if (!_editorSupport.Pipeline.SupportsMarkdownExport(provider))
-            return;
-        var dialog = new Microsoft.Win32.SaveFileDialog {
-            Title = "Markdownとして保存", Filter = "Markdown ファイル (*.md)|*.md", FileName = Path.GetFileNameWithoutExtension(filePath) + ".md", };
-        if (dialog.ShowDialog(window.Window) != true)
-            return;
-        var text = source.Control.Text;
-        try {
-            var markdown = await _editorSupport.Pipeline.RenderMarkdownAsync(provider,
-                EditorSupportContext.For(_workspace, filePath, text, null,
-                    _settings.Appearance.MarkdownPreviewTheme));
-            if (markdown is null)
-                return;
-            await File.WriteAllTextAsync(dialog.FileName, markdown, System.Text.Encoding.UTF8);
-        } catch (Exception ex) {
-            ReportEditorSupportExportError("Markdown", ex.Message);
         }
     }
     private void ReportEditorSupportExportError(string kind, string message)

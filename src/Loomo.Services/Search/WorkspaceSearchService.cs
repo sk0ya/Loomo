@@ -430,7 +430,7 @@ public sealed class WorkspaceSearchService : IWorkspaceSearchService
     private static string WithPrefix(string relativePath, string? prefix)
         => prefix is null ? relativePath : prefix + "/" + relativePath;
 
-    // ===== 文書（PDF・Word・Excel・PowerPoint）の本文 =====
+    // ===== 文書（PDF）の本文 =====
 
     /// <summary>
     /// 文書の本文を検索する。対象の列挙は <see cref="GrepAsync"/> と同じ絞り込み（rg があれば .gitignore 尊重）で、

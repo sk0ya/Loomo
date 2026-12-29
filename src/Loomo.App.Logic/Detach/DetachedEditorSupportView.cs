@@ -123,21 +123,16 @@ internal sealed class DetachedEditorSupportView : Grid, IDisposable
     }
 
     /// <summary>
-    /// 検索結果の位置へ合わせる（本体の <c>ShellWindow.RevealSearchHit</c> と同じ依頼）。この複製の追従元が
-    /// そのファイルを出しているときだけ効く。PDF はそのページで開き直し（本体と同じく、載せている PDF へ
-    /// <c>#page=N</c> だけ足しても動かないのでクエリに通し番号を付ける）、Excel 等のビジュアル表示はシート・セルへ。
+    /// 検索結果の PDF のページへ合わせる（本体の <c>ShellWindow.RevealSearchHit</c> と同じ依頼）。この複製の追従元が
+    /// そのファイルを出しているときだけ効く。そのページで開き直す（本体と同じく、載せている PDF へ
+    /// <c>#page=N</c> だけ足しても動かないのでクエリに通し番号を付ける）。
     /// </summary>
-    internal void RevealDocumentLocation(string filePath, int position, string? location)
+    internal void RevealPdfPage(string filePath, int page)
     {
         if (!string.Equals(_source.FilePath, filePath, StringComparison.OrdinalIgnoreCase))
             return;
-        if (SearchDocuments.IsPdf(filePath))
-        {
-            _pdfPage = (filePath, position);
-            Refresh();
-        }
-        else
-            _visuals.RevealLocation(filePath, position, location);
+        _pdfPage = (filePath, page);
+        Refresh();
     }
 
     /// <summary>

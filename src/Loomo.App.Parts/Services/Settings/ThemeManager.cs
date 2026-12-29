@@ -25,7 +25,7 @@ public sealed class ThemeManager
     private string? _accent;
 
     /// <summary>いま当たっている配色が明色か。テーマ切替に追随しない外部コントロール（TSV グリッド・
-    /// Excel・Markdown 表の編集窓など）へ明暗どちらの配色を渡すかはこれで決める。同梱テーマなら
+    /// Markdown 表の編集窓など）へ明暗どちらの配色を渡すかはこれで決める。同梱テーマなら
     /// <see cref="AppThemeExtensions.IsLight"/>、自分のテーマならその背景の明るさ。</summary>
     public static bool IsLightActive { get; private set; }
 

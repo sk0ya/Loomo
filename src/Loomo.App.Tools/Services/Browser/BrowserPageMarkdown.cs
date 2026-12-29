@@ -5,9 +5,8 @@ namespace sk0ya.Loomo.App.Services;
 
 /// <summary>表示中の Web ページを Markdown にしてエディタへ渡す（「ページをエディタへ送る」）ための変換。
 ///
-/// <para>変換はページの中（JavaScript）で行う。<see cref="HtmlToMarkdownConverter"/> は Mammoth が出す
-/// 整形済み XHTML 専用（<c>XElement.Parse</c> でパースする）で、実世界の HTML には通らないため使えない。
-/// DOM を歩けるのはブラウザ自身なので、そこで見出し・箇条書き・表・リンク・コードだけを拾う。</para>
+/// <para>変換はページの中（JavaScript）で行う。実世界の HTML は XML として
+/// パースできず、DOM を歩けるのはブラウザ自身なので、そこで見出し・箇条書き・表・リンク・コードだけを拾う。</para>
 /// </summary>
 public static class BrowserPageMarkdown
 {

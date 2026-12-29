@@ -774,7 +774,7 @@ public sealed partial class SearchPanelViewModel : ObservableObject
     }
 
     /// <summary>
-    /// テキストの結果を出したあとで文書（PDF・Word・Excel・PowerPoint）の本文を検索し、読み終えた文書の一致から
+    /// テキストの結果を出したあとで文書（PDF）の本文を検索し、読み終えた文書の一致から
     /// 順に結果ツリーの末尾（<see cref="SearchDocuments.SectionName"/> の見出し）へ足していく。文書は取り出しに
     /// 時間がかかるので、テキストの結果を待たせない。足すたびに組み直すのはこの見出しの中だけで、間隔は
     /// <see cref="DocumentFlushInterval"/> 以上空ける（打鍵のような頻度で木を作り直さない）。
@@ -1093,7 +1093,7 @@ public sealed partial class SearchPanelViewModel : ObservableObject
             TerminalRevealRequested?.Invoke(this, match.TerminalHit);
             return;
         }
-        PreviewRequested?.Invoke(this, new SearchHit(match.FullPath, match.Line, match.Column, HighlightTerm, match.Location));
+        PreviewRequested?.Invoke(this, new SearchHit(match.FullPath, match.Line, match.Column, HighlightTerm));
     }
 
     public void Activate(SearchMatchItem match)
@@ -1103,7 +1103,7 @@ public sealed partial class SearchPanelViewModel : ObservableObject
             TerminalRevealRequested?.Invoke(this, match.TerminalHit);
             return;
         }
-        ActivateRequested?.Invoke(this, new SearchHit(match.FullPath, match.Line, match.Column, HighlightTerm, match.Location));
+        ActivateRequested?.Invoke(this, new SearchHit(match.FullPath, match.Line, match.Column, HighlightTerm));
     }
 
     /// <summary>ファイル名ヒット（グループ見出し自体）を開く。先頭（1,1）へジャンプする。</summary>

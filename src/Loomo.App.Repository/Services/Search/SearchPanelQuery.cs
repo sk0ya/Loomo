@@ -259,7 +259,7 @@ public sealed class SearchPanelQuery
         return new SearchPanelResult(roots, status);
     }
 
-    /// <summary>文書（PDF・Word・Excel・PowerPoint）の本文の検索（<see cref="GrepAsync"/> の後追い）。
+    /// <summary>文書（PDF）の本文の検索（<see cref="GrepAsync"/> の後追い）。
     /// 読み終えた文書から順に流れてくる。</summary>
     public IAsyncEnumerable<DocumentGrepProgress> GrepDocumentsAsync(string query, bool caseSensitive, bool useRegex,
         string? includeGlob, string? excludeGlob, string? searchRoot, CancellationToken cancellationToken)

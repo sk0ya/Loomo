@@ -3,7 +3,7 @@ using System.Text;
 namespace sk0ya.Loomo.App.Services;
 
 /// <summary>
-/// パスから開いた、EditorSupport が見せられる形式（PDF・画像・Markdown・CSV・Excel…）のタブ（§44.2「パスから開く」）。
+/// パスから開いた、EditorSupport が見せられる形式（PDF・画像・Markdown・CSV…）のタブ（§44.2「パスから開く」）。
 /// 表示は EditorSupport と同じ部品（<see cref="EditorSupportResolver"/>・<see cref="EditorSupportPipeline"/>・
 /// <see cref="EditorSupportVisualHost"/>）で、エディタではなくディスクの中身を描く。<b>読むだけ</b>——表の編集などは
 /// ファイルへ書き戻さない（書き換えたいときはエディタで開く）。ファイルが書き換わったら描き直す。

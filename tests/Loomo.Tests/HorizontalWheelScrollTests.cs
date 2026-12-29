@@ -14,7 +14,7 @@ public class HorizontalWheelScrollTests
     [Fact]
     public void DataGridの内部ScrollViewerを横スクロールできる()
     {
-        // Excel プレビューは VGrid（内部は WPF DataGrid）で表示する。カーソル直下から辿った
+        // CSV/TSV のプレビューは VGrid（内部は WPF DataGrid）で表示する。カーソル直下から辿った
         // DataGrid 内部の ScrollViewer を、既存の WM_MOUSEHWHEEL フックが横スクロールできることを固定する。
         RunSta(() =>
         {

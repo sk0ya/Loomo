@@ -11,10 +11,10 @@ using System.Threading;
 namespace sk0ya.Loomo.Services.Search;
 
 /// <summary>
-/// 文書（PDF・Word・Excel・PowerPoint）から取り出した1行。
+/// 文書（PDF）から取り出した1行。
 /// </summary>
-/// <param name="Position">開いたときに移る先の番号（PDF＝ページ、Excel＝シート、PowerPoint＝スライド、Word＝段落。1始まり）。</param>
-/// <param name="Location">一覧に出す位置の表記（"p.3"・"Sheet1!B3"・"スライド 4"・"¶12"）。</param>
+/// <param name="Position">開いたときに移る先の番号（ページ。1始まり）。</param>
+/// <param name="Location">一覧に出す位置の表記（"p.3"・"p.3 (OCR)"）。</param>
 /// <param name="Text">本文の1行（改行を含まない）。</param>
 public sealed record DocumentLine(int Position, string Location, string Text);
 
@@ -73,7 +73,7 @@ public sealed class DocumentTextCache
 
     private static readonly HashSet<string> DocumentKinds = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".pdf", ".docx", ".xlsx", ".xlsm", ".pptx",
+        ".pdf",
     };
 
     /// <summary>
@@ -108,9 +108,6 @@ public sealed class DocumentTextCache
         => Path.GetExtension(path).ToLowerInvariant() switch
         {
             ".pdf" => PdfTextExtractor.ExtractLines(path, ocr, ct),
-            ".docx" => OfficeTextExtractor.ExtractWord(path, ct),
-            ".xlsx" or ".xlsm" => OfficeTextExtractor.ExtractExcel(path, ct),
-            ".pptx" => OfficeTextExtractor.ExtractPowerPoint(path, ct),
             _ => Array.Empty<DocumentLine>(),
         };
 
