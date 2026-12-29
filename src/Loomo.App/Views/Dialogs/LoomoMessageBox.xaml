@@ -51,12 +51,20 @@
                            FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource Fs15}" />
             </Grid>
 
-            <ScrollViewer Grid.Column="1" MaxHeight="360" VerticalScrollBarVisibility="Auto"
-                          Padding="0,0,6,0">
-                <TextBlock x:Name="MessageText" TextWrapping="Wrap" MaxWidth="460"
-                           FontSize="{DynamicResource Fs14}" LineHeight="21"
-                           Foreground="{DynamicResource Fg}" />
-            </ScrollViewer>
+            <!-- 本文は選んでコピーできるように、枠の無い読み取り専用の欄にする（Enter は既定のボタンへ抜ける）。 -->
+            <TextBox x:Name="MessageText" Grid.Column="1" MaxHeight="360" MaxWidth="466"
+                     IsReadOnly="True" IsReadOnlyCaretVisible="False"
+                     TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                     BorderThickness="0" Background="Transparent" Padding="0,0,6,0"
+                     VerticalContentAlignment="Top"
+                     FontSize="{DynamicResource Fs14}" TextBlock.LineHeight="21"
+                     Foreground="{DynamicResource Fg}" />
+
+            <!-- 誤りの通知だけに出す：人に見せる・調べるために本文を丸ごと持ち出す。 -->
+            <Button x:Name="CopyButton" Grid.Row="1" Grid.ColumnSpan="2" Content="コピー"
+                    Style="{DynamicResource SecondaryButton}" MinWidth="96"
+                    HorizontalAlignment="Left" Margin="0,20,0,0" Visibility="Collapsed"
+                    ToolTip="本文をすべてコピー（Ctrl+C）" Click="OnCopyClicked" />
 
             <!-- ボタンは右寄せ。主の操作（OK／はい）が右端、従の操作（キャンセル／いいえ）がその左。 -->
             <StackPanel x:Name="ButtonRow" Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal"

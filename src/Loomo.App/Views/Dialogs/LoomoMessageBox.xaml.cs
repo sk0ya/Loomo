@@ -27,6 +27,8 @@ public partial class LoomoMessageBox : Window
         CaptionText.Text = caption;
         MessageText.Text = text;
         ApplyIcon(icon);
+        if (icon == MessageBoxImage.Error)
+            CopyButton.Visibility = Visibility.Visible;
 
         var hasCancel = buttons is MessageBoxButton.OKCancel or MessageBoxButton.YesNoCancel;
         // 閉じる（×・Esc）の結果：やめる側があればそれ、OK だけなら OK。
@@ -181,8 +183,31 @@ public partial class LoomoMessageBox : Window
         Close();
     }
 
+    private void OnCopyClicked(object sender, RoutedEventArgs e) => CopyAll();
+
+    /// <summary>本文をすべてコピーし、できたかどうかをボタンに出す（ほかのアプリがクリップボードを掴んでいると失敗する）。</summary>
+    private void CopyAll()
+    {
+        try
+        {
+            Clipboard.SetText(MessageText.Text);
+            CopyButton.Content = "コピーしました";
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            CopyButton.Content = "コピーできませんでした";
+        }
+    }
+
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        // 範囲を選んでいればその範囲（欄の既定の動き）、選んでいなければ本文すべて。
+        if (e.Key == Key.C && Keyboard.Modifiers == ModifierKeys.Control && MessageText.SelectionLength == 0)
+        {
+            CopyAll();
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.Escape)
         {
             _result = _closeResult;
