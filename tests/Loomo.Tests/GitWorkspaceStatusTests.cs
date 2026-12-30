@@ -129,22 +129,31 @@ public sealed class GitWorkspaceStatusTests : IDisposable
     }
 
     [Fact]
-    public async Task 同じリポジトリへの同時の読み込みは1回にまとまり_freshでなければ読み込み済みを返す()
+    public void 同じリポジトリへの同時の読み込みは1回にまとまり_freshでなければ読み込み済みを返す()
     {
         var repo = Repo("repo", "a.txt");
         var loads = 0;
+        GitRepositoryFileState? firstState = null, secondState = null;
+        using var loading = new ManualResetEventSlim();
+        using var finish = new ManualResetEventSlim();
         using var status = NewStatus(new[] { repo }, (root, token) =>
         {
             Interlocked.Increment(ref loads);
-            Thread.Sleep(200);
+            loading.Set();
+            finish.Wait(TimeSpan.FromSeconds(30), token);
             return GitRepositoryFileState.Load(root, token);
         });
 
-        var first = Task.Run(() => status.Load(repo, fresh: true, CancellationToken.None));
-        await Task.Delay(50);
-        var second = Task.Run(() => status.Load(repo, fresh: true, CancellationToken.None));
-        var firstState = await first;
-        var secondState = await second;
+        // 時間（Sleep）で重ねると、混んでいるときに 2 本目が 1 本目の後から始まる。2 本目が待ちに入ったのを見てから 1 本目を終える。
+        var first = new Thread(() => firstState = status.Load(repo, fresh: true, CancellationToken.None)) { IsBackground = true };
+        var second = new Thread(() => secondState = status.Load(repo, fresh: true, CancellationToken.None)) { IsBackground = true };
+        first.Start();
+        Assert.True(loading.Wait(TimeSpan.FromSeconds(30)));
+        second.Start();
+        Assert.True(SpinWait.SpinUntil(() => (second.ThreadState & System.Threading.ThreadState.WaitSleepJoin) != 0, TimeSpan.FromSeconds(30)));
+        finish.Set();
+        Assert.True(first.Join(TimeSpan.FromSeconds(30)));
+        Assert.True(second.Join(TimeSpan.FromSeconds(30)));
 
         // 2 本目は 1 本目の読み込み中に頼まれた（＝頼んだ時刻より後に読み終えた状態がある）ので読まない。
         Assert.Equal(1, loads);

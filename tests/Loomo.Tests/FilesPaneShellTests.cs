@@ -25,7 +25,8 @@ public sealed class FilesPaneShellTests : IDisposable
     private readonly RecordingShellOperations _shell = new();
     // 履歴は DI で 1 個（シングルトン）。ツリーとファイル一覧はこれを共有する。
     private readonly FileOperationHistory _history = new();
-    private readonly FolderTreeViewModel _tree;
+    // CreateColumn が UI スレッド（TestDispatcher）の上で作る。
+    private FolderTreeViewModel _tree = null!;
 
     public FilesPaneShellTests()
     {
@@ -35,11 +36,6 @@ public sealed class FilesPaneShellTests : IDisposable
         File.WriteAllText(Path.Combine(_root, "a.txt"), "a");
         File.WriteAllText(Path.Combine(_root, "b.txt"), "b");
         _workspace.OpenFolder(_root);
-
-        _tree = new FolderTreeViewModel(_workspace,
-            new FolderTreeCommandHandler(_workspace, _history), new FolderTreeQuery(),
-            shellOperations: _shell, quickAccess: _quickAccess);
-        _tree.LoadRoot(_root);
     }
 
     public void Dispose()
@@ -48,8 +44,15 @@ public sealed class FilesPaneShellTests : IDisposable
         try { Directory.Delete(_base, recursive: true); } catch { /* 一時フォルダの削除失敗は無視 */ }
     }
 
+    /// <summary>ツリーと一覧は、読み込みの続きが UI スレッドへ順に戻る前提で書かれている。<see cref="TestDispatcher"/> の中で
+    /// 呼ぶこと——外だと続きがプールで割り込み、読み直しの Cancel と前の読み込みの Dispose がぶつかって落ちる（2026-12-30）。</summary>
     private FilesColumnViewModel CreateColumn()
     {
+        Assert.NotNull(SynchronizationContext.Current);
+        _tree = new FolderTreeViewModel(_workspace,
+            new FolderTreeCommandHandler(_workspace, _history), new FolderTreeQuery(),
+            shellOperations: _shell, quickAccess: _quickAccess);
+        _tree.LoadRoot(_root);
         var column = new FilesColumnViewModel(
             _workspace,
             FolderTreeCommandHandler.Unconfined(_workspace, _history),
@@ -67,17 +70,18 @@ public sealed class FilesPaneShellTests : IDisposable
         => new(Path.Combine(_root, name), isDirectory, 0, DateTime.Now);
 
     [Fact]
-    public void シェル操作の実体はツリーと同じインスタンスを使う()
+    public void シェル操作の実体はツリーと同じインスタンスを使う() => TestDispatcher.Run(() =>
     {
         var column = CreateColumn();
 
         // 別インスタンスを new すると、クイックアクセスの状態がツリーと一覧で割れる。
         Assert.Same(_tree.ShellOperations, column.ShellOperations);
         Assert.Same(_tree.QuickAccess, column.QuickAccess);
-    }
+        return Task.CompletedTask;
+    });
 
     [Fact]
-    public void アプリで開くを選択パスへ渡す()
+    public void アプリで開くを選択パスへ渡す() => TestDispatcher.Run(() =>
     {
         var column = CreateColumn();
         var paths = new[] { Path.Combine(_root, "a.txt"), Path.Combine(_root, "b.txt") };
@@ -86,10 +90,11 @@ public sealed class FilesPaneShellTests : IDisposable
 
         Assert.Equal(new[] { ShellFileAction.OpenWith }, _shell.Calls.Select(call => call.Action));
         Assert.All(_shell.Calls, call => Assert.Equal(paths, call.Paths));
-    }
+        return Task.CompletedTask;
+    });
 
     [Fact]
-    public async Task 選択項目をZIPにまとめて履歴から取り消せる()
+    public void 選択項目をZIPにまとめて履歴から取り消せる() => TestDispatcher.Run(async () =>
     {
         var column = CreateColumn();
         var entries = new[] { Entry("a.txt"), Entry("b.txt") };
@@ -102,10 +107,10 @@ public sealed class FilesPaneShellTests : IDisposable
         // 履歴はツリーと共有しているので、ツリー側の Undo でも生成物が消える。
         _tree.UndoFileOperation();
         Assert.False(File.Exists(archive));
-    }
+    });
 
     [Fact]
-    public void クイックアクセスへのピン留めはフォルダーだけを対象にする()
+    public void クイックアクセスへのピン留めはフォルダーだけを対象にする() => TestDispatcher.Run(() =>
     {
         var column = CreateColumn();
         var folder = Entry("docs", isDirectory: true);
@@ -126,7 +131,8 @@ public sealed class FilesPaneShellTests : IDisposable
         var unpinned = column.UnpinFromQuickAccess(new[] { folder });
         Assert.Equal(1, unpinned.SucceededCount);
         Assert.Empty(_quickAccess.Pinned);
-    }
+        return Task.CompletedTask;
+    });
 
     [Fact]
     public void 右クリックとキー操作の入口がファイル一覧側にもある()
