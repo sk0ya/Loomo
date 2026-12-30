@@ -11,7 +11,7 @@ namespace sk0ya.Loomo.App.Services;
 /// UI スレッドが止まった時刻・長さ・そのとき走っていた処理の名前を <see cref="TerminalTraceLog"/> へ残す（設計 §34.14）。
 /// 普段使いの版でいつも動く。詳しく測る <see cref="UiJankProfiler"/>（開発時だけ・24ms から）と違い、人が「固まった」と感じる長さだけを拾う。
 /// <para>裏のスレッドが 0.1 秒おきに UI スレッドへ合図を送り、返らなければ、いま走っている Dispatcher の処理の名前（メソッド名）を控える。
-/// クリックなど窓のメッセージから直に走る処理には名前が無いので、直前の節目（<see cref="Note"/>）も添える。</para>
+/// クリックなど窓のメッセージから直に走る処理には名前が無いので、最後に受け取った窓メッセージの番号（<see cref="UiMessageMarks"/>）と直前の節目（<see cref="Note"/>）も添える。</para>
 /// </summary>
 internal sealed class UiStallTrace
 {
@@ -25,6 +25,7 @@ internal sealed class UiStallTrace
 
     private readonly Dispatcher _dispatcher;
     private readonly TerminalTraceLog _log;
+    private readonly UiMessageMarks _messages = new();
     private volatile DispatcherOperation? _running;
     private volatile bool _stopped;
 
@@ -51,6 +52,7 @@ internal sealed class UiStallTrace
     internal void Stop()
     {
         _stopped = true;
+        _messages.Dispose();
         _dispatcher.Hooks.OperationStarted -= OnStarted;
         _dispatcher.Hooks.OperationCompleted -= OnCompleted;
     }
@@ -88,6 +90,8 @@ internal sealed class UiStallTrace
                 // この待ち自体が延びていたら、Loomo でなく PC 全体（スリープ・過負荷）が止まっていた。
                 var overshoot = clock.ElapsedMilliseconds - StallMs;
                 var work = _running is { } operation ? Describe(operation) : "";
+                var posted = _messages.LastPosted;   // 止まっている間に読む（解けたあとでは次のメッセージに替わる）
+                var sent = _messages.LastSent;
                 (string Name, long At)? note;
                 lock (s_noteGate) note = s_note;
                 while (!answered.Wait(1000))
@@ -96,7 +100,8 @@ internal sealed class UiStallTrace
                 }
                 var ago = note is { } n ? began - n.At : long.MaxValue;
                 _log.UiStall(clock.ElapsedMilliseconds, work, ago <= NoteNearMs ? note!.Value.Name : "",
-                    ago <= NoteNearMs ? ago : 0, overshoot, GC.CollectionCount(2) - gc);
+                    ago <= NoteNearMs ? ago : 0, overshoot, GC.CollectionCount(2) - gc,
+                    posted.Message, posted.AgoMs, sent.Message, sent.AgoMs);
             }
             Thread.Sleep(IntervalMs);
         }

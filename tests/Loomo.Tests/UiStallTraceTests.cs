@@ -1,5 +1,7 @@
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text.Json;
+using System.Windows.Interop;
 using System.Windows.Threading;
 using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.Services.Terminal;
@@ -57,6 +59,60 @@ public sealed class UiStallTraceTests
         operation.Abort();
         Assert.EndsWith("Target.Run", name);
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void 名前の無い停止には_そのとき処理していた窓メッセージの番号を残す(bool sent)
+    {
+        const int message = 0x8000 + 77;   // WM_APP の範囲
+        var path = Path.Combine(Path.GetTempPath(), $"loomo-stall-{Guid.NewGuid():N}.jsonl");
+        try
+        {
+            var log = new TerminalTraceLog(path);
+            var thread = new Thread(() =>
+            {
+                var dispatcher = Dispatcher.CurrentDispatcher;
+                var trace = UiStallTrace.Start(dispatcher, log)!;
+                using var window = new HwndSource(new HwndSourceParameters("stall") { ParentWindow = new IntPtr(-3), WindowStyle = 0 });   // メッセージ専用の窓
+                window.AddHook((IntPtr _, int msg, IntPtr _, IntPtr _, ref bool handled) =>
+                {
+                    if (msg != message) return IntPtr.Zero;
+                    handled = true;
+                    // 処理の途中で WPF が自分の合図を列から取り除いても、番号は元のまま残る。
+                    dispatcher.BeginInvoke(DispatcherPriority.Background, () => { trace.Stop(); dispatcher.InvokeShutdown(); });
+                    BlockForTest();
+                    return IntPtr.Zero;
+                });
+                var handle = window.Handle;
+                new Thread(() =>
+                {
+                    Thread.Sleep(300);
+                    if (sent) SendMessage(handle, message, IntPtr.Zero, IntPtr.Zero);
+                    else PostMessage(handle, message, IntPtr.Zero, IntPtr.Zero);
+                }) { IsBackground = true }.Start();
+                Dispatcher.Run();
+            }) { IsBackground = true };
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+            Assert.True(thread.Join(TimeSpan.FromSeconds(30)));
+
+            // 重い並列実行では前後に別の停止も拾いうるので、狙った番号の行を探す。
+            var key = sent ? "sent" : "msg";
+            JsonElement? Line() => !File.Exists(path) ? null : File.ReadAllLines(path).Select(l => (JsonElement?)JsonDocument.Parse(l).RootElement)
+                .FirstOrDefault(l => l!.Value.GetProperty(key).GetInt32() == message);
+            Assert.True(SpinWait.SpinUntil(() => { log.Flush(); return Line() is not null; }, TimeSpan.FromSeconds(10)));
+            var line = Line()!.Value;
+            Assert.InRange(line.GetProperty(key + "Ago").GetInt64(), 150, 20_000);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
 
     private sealed class Target
     {

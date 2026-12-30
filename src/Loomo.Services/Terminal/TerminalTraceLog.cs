@@ -45,9 +45,11 @@ public sealed class TerminalTraceLog
     };
 
     /// <summary>UI スレッドの停止。<paramref name="ms"/> は長さ、<paramref name="work"/> は走っていた処理のメソッド名、<paramref name="note"/> は
-    /// 直前の節目とそこからの ms、<paramref name="overshoot"/> は見張り役のスレッド自身の遅れ（大きければ PC 全体が止まっていた）。</summary>
-    public void UiStall(long ms, string work, string note, long noteAgo, long overshoot, int gen2)
-        => Append(JsonSerializer.Serialize(new { t = DateTime.UtcNow, kind = "ui-stall", ms, work, note, noteAgo, overshoot, gen2 }));
+    /// 直前の節目とそこからの ms、<paramref name="overshoot"/> は見張り役のスレッド自身の遅れ（大きければ PC 全体が止まっていた）。
+    /// <paramref name="msg"/>／<paramref name="sent"/> は最後に列から取り出した／直に送られてきた窓メッセージの種類の番号と、止まりに気づいた時点での経過 ms。</summary>
+    public void UiStall(long ms, string work, string note, long noteAgo, long overshoot, int gen2,
+        int msg = 0, long msgAgo = 0, int sent = 0, long sentAgo = 0)
+        => Append(JsonSerializer.Serialize(new { t = DateTime.UtcNow, kind = "ui-stall", ms, work, note, noteAgo, overshoot, gen2, msg, msgAgo, sent, sentAgo }));
 
     /// <summary>積んだぶんを書き終えるまで待つ（テスト用）。</summary>
     internal void Flush()
