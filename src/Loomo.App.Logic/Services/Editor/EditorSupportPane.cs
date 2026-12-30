@@ -449,18 +449,11 @@ internal sealed partial class EditorSupportPane : IEditorSupportRenderHost
         foreach (var mirror in view.Mirrors)
             mirror.SetSearchHighlight(term, caseSensitive, useRegex);
     }
-    /// <summary>検索結果の一致へ移る（開いた後に呼ぶ）。PDF の一致は Line が行ではなくページなので、
-    /// エディタではなく EditorSupport をそのページへ合わせる（語は <see cref="ApplyEditorSupportSearchHighlight"/>
-    /// の Find が塗る）。</summary>
+    /// <summary>検索結果の一致へ移る（開いた後に呼ぶ）。PDF は EditorSupport に出るだけで、移る行が無い
+    /// （昔のタブに残した PDF の一致は <see cref="SearchHit.Line"/> がページなので、行として使わない）。</summary>
     public void RevealSearchHit(SearchHit hit) {
-        if (SearchDocuments.IsPdf(hit.FullPath)) {
-            if (_editorSupportResolver.Resolve(hit.FullPath).Provider is IEditorSupportUriProvider uriProvider)
-                _editorSupport.WebView.ShowPdfPage(uriProvider.ResolveNavigationUri(hit.FullPath), hit.Line);
-            // 切り離した複製も、そのファイルを出していれば同じページへ合わせる。
-            foreach (var mirror in view.Mirrors)
-                mirror.RevealPdfPage(hit.FullPath, hit.Line);
+        if (SearchPdf.IsPdf(hit.FullPath))
             return;
-        }
         _activeEditorTab?.Control.NavigateTo(hit.Line - 1, Math.Max(0, hit.Column - 1));
         _activeEditorTab?.Control.HighlightSearch(hit.Highlight);
     }

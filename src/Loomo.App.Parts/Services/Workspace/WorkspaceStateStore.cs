@@ -784,7 +784,7 @@ public sealed class SearchTabHitSnapshot
     /// <summary>残した時点の行テキスト（以後ファイルが変わっても書き換えない＝スナップショット）。</summary>
     public string? Text { get; set; }
 
-    /// <summary>文書（PDF）の一致の位置の表記（"p.3" など）。テキストは null。</summary>
+    /// <summary>PDF の一致の位置の表記（"p.3" など。PDF の本文検索をやめる前に残したタブだけが持つ）。それ以外は null。</summary>
     public string? Location { get; set; }
 }
 

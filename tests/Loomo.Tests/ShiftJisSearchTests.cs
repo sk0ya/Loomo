@@ -179,7 +179,7 @@ public class ShiftJisSearchTests
     {
         var ws = new FakeWorkspaceService();
         ws.OpenFolder(root);
-        return new WorkspaceSearchService(ws, new DocumentTextCache(Path.Combine(root, ".doc-cache")));
+        return new WorkspaceSearchService(ws);
     }
 
     private static SearchPanelQuery NewQuery(string root)

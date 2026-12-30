@@ -49,7 +49,6 @@ public sealed partial class SearchMatchItem : ObservableObject
         Line = hit.Line;
         Column = hit.Column;
         LineText = hit.LineText.TrimEnd();
-        Location = hit.Location;
     }
 
     private SearchMatchItem(TerminalSearchHit hit)
@@ -91,16 +90,16 @@ public sealed partial class SearchMatchItem : ObservableObject
     public string LineText { get; }
     public string Preview => LineText.TrimStart();
 
-    /// <summary>文書（PDF）の本文の一致か（<see cref="Line"/> は行ではなく、開いたときに
-    /// 移る先の番号＝ページ）。</summary>
-    public bool IsDocumentHit => !IsTerminal && SearchDocuments.IsDocument(FullPath);
+    /// <summary>PDF の一致か。PDF の本文検索はやめたので、当時タブに残した写しにだけある
+    /// （<see cref="Line"/> は行ではなくページ）。</summary>
+    public bool IsPdfHit => !IsTerminal && SearchPdf.IsPdf(FullPath);
 
-    /// <summary>文書の一致の位置の表記（"p.3"・"p.3 (OCR)"）。テキストファイルは null。</summary>
+    /// <summary>PDF の一致の位置の表記（"p.3"・"p.3 (OCR)"。残したタブの写しから戻す）。それ以外は null。</summary>
     public string? Location { get; private init; }
 
-    /// <summary>一致行の左に出す位置。文書は位置の表記（古いタブの写しで表記が無い PDF はページ）、それ以外は行番号。</summary>
+    /// <summary>一致行の左に出す位置。PDF はページ、それ以外は行番号。</summary>
     public string LineLabel => Location
-        ?? (IsDocumentHit && SearchDocuments.IsPdf(FullPath) ? $"p.{Line}" : Line.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        ?? (IsPdfHit ? $"p.{Line}" : Line.ToString(System.Globalization.CultureInfo.InvariantCulture));
     public bool IsExpanded { get; set; }
 
     /// <summary>この場でもう置換した（1件だけ置換・置換して次へ）。一覧からは消さず取り消し線で示す
@@ -191,19 +190,13 @@ public sealed partial class SearchFolderNode : ObservableObject
     }
 }
 
-/// <summary>開く一致。文書（PDF）の一致は <paramref name="Line"/> が移る先のページ。</summary>
+/// <summary>開く一致。</summary>
 public readonly record struct SearchHit(string FullPath, int Line, int Column, string Highlight = "");
 
-/// <summary>検索結果の文書（PDF）の扱い。文書の一致は Line が移る先の番号（ページ）で、
-/// 置換の対象にしない（本文はバイナリの中）。</summary>
-public static class SearchDocuments
+/// <summary>検索結果の PDF の扱い。本文は検索しない（名前・サイズ・日付では見つかる）。行へ移らず、置換の対象にもしない
+/// （中身はバイナリで、書き換えると壊れる）。</summary>
+public static class SearchPdf
 {
-    public static bool IsDocument(string? path)
-        => path is not null && sk0ya.Loomo.Services.Search.DocumentTextCache.IsDocument(path);
-
     public static bool IsPdf(string? path)
         => path is not null && path.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>文書の本文の一致をまとめる見出し（結果ツリーの末尾に置く）。</summary>
-    public const string SectionName = "文書の本文";
 }

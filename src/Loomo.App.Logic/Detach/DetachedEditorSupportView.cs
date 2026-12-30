@@ -56,9 +56,6 @@ internal sealed class DetachedEditorSupportView : Grid, IDisposable
     private string _searchTerm = "";
     private bool _searchCaseSensitive;
     private bool _searchUseRegex;
-    /// <summary>検索結果から頼まれた、この PDF で出すページ（同じ PDF を描き直す間は保つ）。</summary>
-    private (string FilePath, int Page)? _pdfPage;
-    private int _pdfJumpCount;
     private string? _shownUri;   // いま載せている file:// の URI（PDF の語の塗り分けに使う）
     private readonly PdfFindHighlighter _pdfFind = new();
 
@@ -123,25 +120,12 @@ internal sealed class DetachedEditorSupportView : Grid, IDisposable
     }
 
     /// <summary>
-    /// 検索結果の PDF のページへ合わせる（本体の <c>ShellWindow.RevealSearchHit</c> と同じ依頼）。この複製の追従元が
-    /// そのファイルを出しているときだけ効く。そのページで開き直す（本体と同じく、載せている PDF へ
-    /// <c>#page=N</c> だけ足しても動かないのでクエリに通し番号を付ける）。
-    /// </summary>
-    internal void RevealPdfPage(string filePath, int page)
-    {
-        if (!string.Equals(_source.FilePath, filePath, StringComparison.OrdinalIgnoreCase))
-            return;
-        _pdfPage = (filePath, page);
-        Refresh();
-    }
-
-    /// <summary>
     /// 検索ハイライトを今のページへ送る。PDF は Chromium 内蔵ビューアの中身でスクリプトが届かないので、
     /// 本体と同じく WebView2 の Find API で塗る（リテラル検索なので正規表現のときは塗らない）。
     /// </summary>
     private void PushSearchHighlight(CoreWebView2 core)
     {
-        if (_shownUri is { } uri && SearchDocuments.IsPdf(uri))
+        if (_shownUri is { } uri && SearchPdf.IsPdf(uri))
         {
             _ = _pdfFind.ApplyAsync(core, _searchUseRegex ? "" : _searchTerm, _searchCaseSensitive);
             return;
@@ -246,15 +230,7 @@ internal sealed class DetachedEditorSupportView : Grid, IDisposable
         if (result.Uri is { } uri)
         {
             _shownUri = uri;
-            var target = uri;
-            if (_pdfPage is { } page)
-            {
-                if (string.Equals(page.FilePath, filePath, StringComparison.OrdinalIgnoreCase))
-                    target = $"{uri}?loomo-jump={++_pdfJumpCount}#page={page.Page}";
-                else
-                    _pdfPage = null;   // 別のファイルへ移った：頼まれたページは忘れる
-            }
-            try { core.Navigate(target); }
+            try { core.Navigate(uri); }
             catch { /* 無効 URI は無視 */ }
             return;
         }

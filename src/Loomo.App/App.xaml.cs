@@ -92,9 +92,8 @@ public partial class App : Application
             _ = Task.Run(ptyHost.EnsureHostStarted);
         }
 
-        // 文書の本文検索の一時キャッシュ：ほかに Loomo がいなければ、前回落ちて消し損ねたぶんを捨てる。
-        // プロセス列挙を伴うので起動の臨界パスには載せない。
-        _ = Task.Run(sk0ya.Loomo.Services.Search.DocumentTextCache.CleanupIfLastInstance);
+        // やめた機能（PDF の本文検索）が残したキャッシュを捨てる。無ければ何もしない。
+        _ = Task.Run(sk0ya.Loomo.Services.Search.RetiredSearchCaches.Delete);
         _ = Task.Run(TrailStore.PrewarmDriver);   // 軌跡の最初の読み込み（UI スレッド）より先に SQLite を読み込んでおく
 
         // 取り込み待ちのログイン情報を流し込む（設計書 §21.5.4）。ここでしかできない——
@@ -329,8 +328,6 @@ public partial class App : Application
         // 新しい版への乗り換えのときは伝えない（シェルを次の版へ渡す）。
         if (!_handoff)
             try { _services?.GetService<sk0ya.Loomo.Services.Terminal.PtyHostClient>()?.Leave(); } catch { }
-        // 文書の本文検索の一時キャッシュは、最後の Loomo が終わるときに捨てる（ほかが動いていれば残す）。
-        try { sk0ya.Loomo.Services.Search.DocumentTextCache.CleanupIfLastInstance(); } catch { }
         if (_handoffTo is { } next)
             StartHandoffTarget(next);
         _relay?.Dispose();

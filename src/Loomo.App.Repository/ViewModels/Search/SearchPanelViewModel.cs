@@ -408,9 +408,9 @@ public sealed partial class SearchPanelViewModel : ObservableObject
         return list;
     }
 
-    /// <summary>置換の対象になるファイルグループ（文書の本文の一致は除く——本文はバイナリ・zip の中で、書き換えると壊れる）。</summary>
+    /// <summary>置換の対象になるファイルグループ（PDF は除く——中身はバイナリで、書き換えると壊れる）。</summary>
     public IReadOnlyList<SearchFileGroup> ReplaceableFileGroups()
-        => AllFileGroups().Where(group => !SearchDocuments.IsDocument(group.FullPath)).ToList();
+        => AllFileGroups().Where(group => !SearchPdf.IsPdf(group.FullPath)).ToList();
 
     /// <summary>置換でディスク上の内容を書き換えたファイル（複数可）。開いているエディタタブがあれば
     /// 読み直させ、検索ハイライトを新しい内容に合わせて更新させるため（置換した箇所の下線が消えたことを
@@ -421,7 +421,7 @@ public sealed partial class SearchPanelViewModel : ObservableObject
     /// 実際に置換できた件数を返す（クエリが空なら何もせず0）。</summary>
     public int ReplaceInFile(SearchFileGroup group)
     {
-        if (string.IsNullOrEmpty(Query) || ActiveTab is not null || SearchDocuments.IsDocument(group.FullPath)) return 0;
+        if (string.IsNullOrEmpty(Query) || ActiveTab is not null || SearchPdf.IsPdf(group.FullPath)) return 0;
         var count = _searchQuery.ReplaceInFile(group.FullPath, Query, ReplaceText, CaseSensitive, UseRegex);
         if (count > 0)
         {
@@ -438,7 +438,7 @@ public sealed partial class SearchPanelViewModel : ObservableObject
     public bool ReplaceOne(SearchMatchItem match)
     {
         // 残したタブの一致は残した時点の写し。いまのファイルとずれうるので置換の対象にしない。
-        if (string.IsNullOrEmpty(Query) || match.IsTerminal || match.IsDocumentHit || ActiveTab is not null) return false;
+        if (string.IsNullOrEmpty(Query) || match.IsTerminal || match.IsPdfHit || ActiveTab is not null) return false;
         var ok = _searchQuery.ReplaceOneInFile(match.FullPath, Query, ReplaceText, CaseSensitive, UseRegex,
             match.Line, match.Column);
         if (ok)
@@ -481,7 +481,7 @@ public sealed partial class SearchPanelViewModel : ObservableObject
         {
             var first = true;
             foreach (var match in group.Matches
-                         .Where(m => !m.IsTerminal && !m.IsDocumentHit && !m.IsReplaced)
+                         .Where(m => !m.IsTerminal && !m.IsPdfHit && !m.IsReplaced)
                          .GroupBy(m => m.Line).Select(g => g.First()).OrderBy(m => m.Line))
             {
                 if (++count > MaxEditableLines)
@@ -770,66 +770,6 @@ public sealed partial class SearchPanelViewModel : ObservableObject
         if (ct.IsCancellationRequested) return;
         ReplaceResults(result.Roots);
         StatusMessage = result.StatusMessage;
-        await AppendDocumentMatchesAsync(result, include, exclude, root, ct);
-    }
-
-    /// <summary>
-    /// テキストの結果を出したあとで文書（PDF）の本文を検索し、読み終えた文書の一致から
-    /// 順に結果ツリーの末尾（<see cref="SearchDocuments.SectionName"/> の見出し）へ足していく。文書は取り出しに
-    /// 時間がかかるので、テキストの結果を待たせない。足すたびに組み直すのはこの見出しの中だけで、間隔は
-    /// <see cref="DocumentFlushInterval"/> 以上空ける（打鍵のような頻度で木を作り直さない）。
-    /// </summary>
-    private async Task AppendDocumentMatchesAsync(SearchPanelResult textResult,
-        string? include, string? exclude, string? root, CancellationToken ct)
-    {
-        var hits = new List<ContentSearchHit>();
-        SearchFolderNode? section = null;
-        var pending = false;
-        var lastFlush = System.Diagnostics.Stopwatch.StartNew();
-
-        void Flush()
-        {
-            var next = _searchQuery.BuildDocumentSection(hits);
-            if (section is not null && Results.IndexOf(section) is var index and >= 0)
-            {
-                next.IsExpanded = section.IsExpanded;
-                Results[index] = next;
-            }
-            else
-                Results.Add(next);
-            section = next;
-            pending = false;
-            lastFlush.Restart();
-        }
-
-        await foreach (var progress in _searchQuery.GrepDocumentsAsync(Query, CaseSensitive, UseRegex,
-                           include, exclude, root, ct).WithCancellation(ct))
-        {
-            if (ct.IsCancellationRequested) return;
-            if (progress.Hits.Count > 0)
-            {
-                hits.AddRange(progress.Hits);
-                pending = true;
-            }
-            if (pending && lastFlush.Elapsed >= DocumentFlushInterval)
-                Flush();
-            StatusMessage = $"{textResult.StatusMessage} ・ 文書を検索中 {progress.Done}/{progress.Total}";
-        }
-        if (ct.IsCancellationRequested) return;
-        if (pending)
-            Flush();
-        StatusMessage = FormatStatusWithDocuments(textResult.StatusMessage, hits);
-    }
-
-    private static readonly TimeSpan DocumentFlushInterval = TimeSpan.FromMilliseconds(300);
-
-    private static string FormatStatusWithDocuments(string textStatus, IReadOnlyList<ContentSearchHit> documentHits)
-    {
-        if (documentHits.Count == 0)
-            return textStatus;
-        var files = documentHits.Select(hit => hit.FullPath).Distinct(StringComparer.OrdinalIgnoreCase).Count();
-        var documents = $"文書 {documentHits.Count} 件 / {files} ファイル";
-        return textStatus == "一致なし" ? documents : $"{textStatus} ＋ {documents}";
     }
 
     /// <summary>ファイル名を曖昧検索し、1ファイル1行（一致行なし）の結果として反映する。</summary>
