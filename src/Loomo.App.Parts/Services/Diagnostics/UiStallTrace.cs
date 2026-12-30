@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Reflection;
 using System.Threading;
 using System.Windows.Threading;
 using sk0ya.Loomo.Services.Terminal;
@@ -57,6 +58,22 @@ internal sealed class UiStallTrace
     private void OnStarted(object? sender, DispatcherHookEventArgs e) => _running = e.Operation;
     private void OnCompleted(object? sender, DispatcherHookEventArgs e) => _running = null;
 
+    private static readonly FieldInfo? s_method = typeof(DispatcherOperation).GetField("_method", BindingFlags.Instance | BindingFlags.NonPublic);
+
+    /// <summary>
+    /// 走っている処理そのもののメソッド名。中身を辿る <see cref="UiJankProfiler.DescribeOperation"/> は、相手の画面を購読しているだけの
+    /// 処理の名前まで拾うので、本体が .NET の包み（await の続き・タイマー）で分からないときだけ使い、推測の印「~」を付ける。
+    /// </summary>
+    internal static string Describe(DispatcherOperation operation)
+    {
+        if (s_method?.GetValue(operation) is not Delegate { Method: var method })
+            return "~" + UiJankProfiler.DescribeOperation(operation);
+        var name = $"{method.DeclaringType?.FullName}.{method.Name}";
+        return name.StartsWith("System.", StringComparison.Ordinal)
+            ? $"{name} ~{UiJankProfiler.DescribeOperation(operation)}"
+            : name;
+    }
+
     private void Watch()
     {
         while (!_stopped && !_dispatcher.HasShutdownStarted)
@@ -70,7 +87,7 @@ internal sealed class UiStallTrace
             {
                 // この待ち自体が延びていたら、Loomo でなく PC 全体（スリープ・過負荷）が止まっていた。
                 var overshoot = clock.ElapsedMilliseconds - StallMs;
-                var work = _running is { } operation ? UiJankProfiler.DescribeOperation(operation) : "";
+                var work = _running is { } operation ? Describe(operation) : "";
                 (string Name, long At)? note;
                 lock (s_noteGate) note = s_note;
                 while (!answered.Wait(1000))

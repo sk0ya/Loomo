@@ -44,5 +44,25 @@ public sealed class UiStallTraceTests
         }
     }
 
+    [Fact]
+    public void 相手を購読しているだけの処理の名前は_走っている処理として出さない()
+    {
+        var target = new Target();
+        target.Changed += BlockForTest;
+        // ディスパッチャーは回さないので、処理は積まれたまま。
+        var operation = Dispatcher.CurrentDispatcher.BeginInvoke(new Action(target.Run));
+
+        var name = UiStallTrace.Describe(operation);
+
+        operation.Abort();
+        Assert.EndsWith("Target.Run", name);
+    }
+
+    private sealed class Target
+    {
+        public event Action? Changed;
+        public void Run() => Changed?.Invoke();
+    }
+
     private static void BlockForTest() => Thread.Sleep(900);
 }
