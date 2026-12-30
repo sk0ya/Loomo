@@ -169,8 +169,9 @@ public sealed class GitPaneBranchFilterTests : IAsyncLifetime
     private static async Task WaitAsync(Func<bool> condition)
     {
         // 読み込みは fire-and-forget（EnsureLoaded）なので待つしかない。
+        // git を何本も起こすので、複数のテスト実行が重なると 10 秒では足りなかった（2026-12-30）。
         var elapsed = System.Diagnostics.Stopwatch.StartNew();
-        while (!condition() && elapsed.Elapsed < TimeSpan.FromSeconds(10))
+        while (!condition() && elapsed.Elapsed < TimeSpan.FromSeconds(60))
             await Task.Delay(20);
         Assert.True(condition(), $"条件が満たされませんでした（{elapsed.Elapsed.TotalSeconds:F1}秒待機）。");
     }
