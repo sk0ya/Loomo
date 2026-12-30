@@ -85,8 +85,19 @@
                 <ItemsControl ItemsSource="{Binding Items}" Focusable="False" HorizontalAlignment="Left">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border Margin="0,0,0,6" Padding="10,6" CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource Border}" Background="{DynamicResource Bg}"
+                            <Border Margin="0,0,0,6" Padding="10,6" CornerRadius="4" BorderThickness="1" Background="{DynamicResource Bg}"
                                     Cursor="Hand" PreviewMouseLeftButtonDown="OnChipPressed" MouseLeftButtonUp="OnChipEdgeClicked">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+                                        <Style.Triggers>
+                                            <!-- ← → で動く項目が分かるように。 -->
+                                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                                <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
                                 <CheckBox IsChecked="{Binding IsShown}" AutomationProperties.Name="{Binding Label}" PreviewKeyDown="OnChipKeyDown"
                                           Content="{Binding}" ContentTemplate="{StaticResource ItemFace}" />
                             </Border>

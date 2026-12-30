@@ -13,10 +13,10 @@ public partial class TitleBarFieldView : UserControl
     private FrameworkElement? _source;
     private Point _start;
     private bool _fromBar;
-    private Drop? _drop;
+    private Landing? _drop;
 
     /// <summary>離したらどうなるか：その側の <paramref name="Before"/> の手前（null なら末尾）へ置く。<paramref name="Remove"/> なら帯から外す。</summary>
-    private sealed record Drop(bool Right, string? Before, bool Remove = false);
+    private sealed record Landing(bool Right, string? Before, bool Remove = false);
 
     public TitleBarFieldView() => InitializeComponent();
 
@@ -34,8 +34,10 @@ public partial class TitleBarFieldView : UserControl
     /// <summary>チェックの外側（囲みの余白）を押しても、チェックを押したのと同じにする。チェックの上の押下はここまで来ない。</summary>
     private void OnChipEdgeClicked(object sender, MouseButtonEventArgs e)
     {
-        if (!IsDragging && ReferenceEquals(sender, _source) && _item is { } item)
-            item.IsShown = !item.IsShown;
+        if (IsDragging || !ReferenceEquals(sender, _source) || _item is not { } item)
+            return;
+        item.IsShown = !item.IsShown;
+        ((Border)sender).Child.Focus();   // 続けて ← → で動かせるように
     }
 
     protected override void OnPreviewMouseMove(MouseEventArgs e)
@@ -83,14 +85,14 @@ public partial class TitleBarFieldView : UserControl
         InsertMark.Height = Math.Max(0, bar.Height - 10);
     }
 
-    private Drop? Hit(Point at, out double mark)
+    private Landing? Hit(Point at, out double mark)
     {
         mark = 0;
         var bar = Bounds(Bar);
         var near = bar;
         near.Inflate(0, 10);
         if (!near.Contains(at))
-            return _fromBar && Bounds(Tray).Contains(at) ? new Drop(false, null, Remove: true) : null;
+            return _fromBar && Bounds(Tray).Contains(at) ? new Landing(false, null, Remove: true) : null;
 
         // タブの区画の真ん中で、左の並びと右の並びを分ける。
         var left = Bounds(LeftCells);
@@ -106,9 +108,9 @@ public partial class TitleBarFieldView : UserControl
             if (at.X >= bounds.Left + bounds.Width / 2 || item == _item)
                 continue;
             mark = bounds.Left;
-            return new Drop(right, item.Id);
+            return new Landing(right, item.Id);
         }
-        return new Drop(right, null);
+        return new Landing(right, null);
     }
 
     private Rect Bounds(FrameworkElement element) => element.TransformToAncestor(this).TransformBounds(new Rect(element.RenderSize));
