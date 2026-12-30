@@ -324,7 +324,8 @@ internal sealed class PaneActivityTracker
             .Select(pair => new ClaudeAgentTab(
                 pair.Key, ClaudeAgentTab.StateOf(pair.Value.Agent!.Value, pair.Value.TabApproval, pair.Value.AgentQuestion,
                     pair.Value.TabUnseenTurn, AsksReply(pair.Key)),
-                pair.Value.AgentTitle, pair.Value.SessionId, pair.Value.TranscriptPath, pair.Value.AgentStamp))
+                pair.Value.AgentTitle, pair.Value.SessionId, pair.Value.TranscriptPath, pair.Value.AgentStamp,
+                pair.Value.TabUnseenTurn))
             .OrderBy(tab => tab.State)
             .ThenByDescending(tab => tab.Stamp)
             .ToList();

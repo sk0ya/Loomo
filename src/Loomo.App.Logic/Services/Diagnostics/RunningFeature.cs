@@ -83,18 +83,18 @@ internal sealed class RunningFeature(
         _refreshQueued = false;
         _actions.Clear();
 
-        var agents = paneActivity.AgentTabs().ToDictionary(a => a.TabId, a => a.State);
+        var agents = paneActivity.AgentTabs().ToDictionary(a => a.TabId);
         var terminalSources = new List<RunningTerminalSource>();
         foreach (var tab in terminals.AllTabs)
         {
             var id = tab.Id;
-            var agent = agents.TryGetValue(id, out var state) ? state : (ClaudeAgentState?)null;
+            var agent = agents.GetValueOrDefault(id);
             var status = terminalStatus.StatusOf(id);
             var programs = paneActivity.ProgramsOf(id);
             if (agent is null && !status.IsRunning && programs.Count == 0)
                 continue;
-            terminalSources.Add(new RunningTerminalSource(id, terminalStatus.Title(id) ?? "Terminal", status, agent, programs,
-                paneActivity.AgentReplyOf(id)));
+            terminalSources.Add(new RunningTerminalSource(id, terminalStatus.Title(id) ?? "Terminal", status, agent?.State, programs,
+                paneActivity.AgentReplyOf(id), agent?.Unseen == true));
             var view = tab.View;
             Action go = () => GoToTerminalTab(id);
             Action stop = () => view.SendTerminalInput("\u0003");

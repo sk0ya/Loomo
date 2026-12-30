@@ -49,7 +49,8 @@
                     </ContextMenu>
                 </Border.ContextMenu>
                 <Grid>
-                    <Button x:Name="Name" MinHeight="26" MinWidth="48" Padding="8,0" Style="{StaticResource BranchMenuItem}"
+                    <!-- 最小幅は、重ねて出す × が短い名前のタブを覆い、選ぶつもりで閉じてしまわないため。 -->
+                    <Button x:Name="Name" MinHeight="26" MinWidth="76" Padding="8,0" Style="{StaticResource BranchMenuItem}"
                             Foreground="{DynamicResource FgDim}" Click="OnTabClick"
                             AutomationProperties.Name="{Binding SpokenName}">
                         <StackPanel Orientation="Horizontal">

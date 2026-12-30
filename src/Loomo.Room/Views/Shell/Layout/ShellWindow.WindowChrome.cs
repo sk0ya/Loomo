@@ -18,6 +18,9 @@ public partial class ShellWindow {
     }
     private const int WM_SYSCOMMAND = 0x0112;
     private const int SC_MAXIMIZE = 0xF030;
+    private const int WM_WINDOWPOSCHANGED = 0x0047;
+    private const int WindowPosFlagsOffset = 32;   // WINDOWPOS.flags（x64）
+    private const int SWP_SHOWWINDOW = 0x0040;
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled) {
         if (msg == HorizontalWheelScroll.WM_MOUSEHWHEEL) {
             var delta = (short)(((long)wParam >> 16) & 0xFFFF);
@@ -29,6 +32,8 @@ public partial class ShellWindow {
             }
         } else if (msg == WM_SYSCOMMAND && ForwardToBox((int)(wParam.ToInt64() & 0xFFF0))) {
             handled = true;
+        } else if (msg == WM_WINDOWPOSCHANGED && (Marshal.ReadInt32(lParam, WindowPosFlagsOffset) & SWP_SHOWWINDOW) != 0) {
+            _ = Dispatcher.BeginInvoke(OnRoomShown);
         }
         return IntPtr.Zero;
     }

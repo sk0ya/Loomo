@@ -10,7 +10,8 @@ public enum RunningEntryKind { Terminal, Claude, LanguageServer }
 public enum RunningEntryTone { Normal, Attention, Failed, Quiet }
 
 /// <summary>動いているもの 1 つ。<see cref="Key"/> は種類＋出所の ID で、引き直しても同じものは同じ鍵になる
-/// （行のインスタンスを使い回して、選択やスクロールを壊さない）。</summary>
+/// （行のインスタンスを使い回して、選択やスクロールを壊さない）。
+/// <see cref="IsSeen"/> は、人がもう見た「返事待ちかも」。一覧には残すが、箱のタブの数（§21.6.1）には入れない。</summary>
 public sealed record RunningEntry(
     string Key,
     RunningEntryKind Kind,
@@ -20,7 +21,8 @@ public sealed record RunningEntry(
     RunningEntryTone Tone,
     bool CanStop,
     string Group,
-    string? ToolTip = null);
+    string? ToolTip = null,
+    bool IsSeen = false);
 
 /// <summary>ターミナルタブ 1 つの材料。<paramref name="Agent"/> は Claude Code が居るタブだけ。
 /// <paramref name="Programs"/> は Claude 以外のプログラムが OSC 7501 で申告している、いま動いているもの（§24.61）。
@@ -28,7 +30,8 @@ public sealed record RunningEntry(
 internal sealed record RunningTerminalSource(
     Guid TabId, string TabTitle, TerminalTabStatus Status, ClaudeAgentState? Agent,
     IReadOnlyList<Terminal.Tabs.ProgramStatusRecord>? Programs = null,
-    Loomo.Services.ClaudeCode.ClaudeReplyPreview? Reply = null);
+    Loomo.Services.ClaudeCode.ClaudeReplyPreview? Reply = null,
+    bool Unseen = false);
 
 /// <summary>
 /// 部屋の中で動いているものを 1 列に並べる（純ロジック・テスト対象・§24.54）。
@@ -78,7 +81,8 @@ internal static class RunningEntries
                     attention ? RunningEntryTone.Attention : RunningEntryTone.Normal,
                     CanStop: agent == ClaudeAgentState.Working,
                     attention ? AttentionGroup : RunningGroup,
-                    reply is null ? detail : $"最後の返事:{Environment.NewLine}{reply.Excerpt}{Environment.NewLine}{Environment.NewLine}{detail}"));
+                    reply is null ? detail : $"最後の返事:{Environment.NewLine}{reply.Excerpt}{Environment.NewLine}{Environment.NewLine}{detail}",
+                    IsSeen: agent == ClaudeAgentState.MaybeReply && !t.Unseen));
                 continue;
             }
             if (!t.Status.IsRunning)

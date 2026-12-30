@@ -105,6 +105,36 @@ public sealed class ClaudeWaitingTabsTests
     }
 
     [Fact]
+    public void 返事待ちかもは_見たら箱のタブの数から外れ_一覧には残る()
+    {
+        var asks = new sk0ya.Loomo.Services.ClaudeCode.ClaudeReplyPreview("案は 2 つです。", "案は 2 つです。", "どちらにしますか？");
+        var sut = new PaneActivityTracker();
+        var running = new RunningViewModel();
+        void Refresh()
+        {
+            var agent = sut.AgentTabs().Single();
+            running.Apply(RunningEntries.Build(
+                [new RunningTerminalSource(Tab, "claude", TerminalTabStatus.Empty, agent.State, Reply: sut.AgentReplyOf(Tab), Unseen: agent.Unseen)], []),
+                DateTime.UtcNow);
+        }
+        sut.TerminalTitleChanged(Tab, "◐ Fix", paneWatched: false);
+        sut.SetAgentReply(Tab, asks);
+        sut.TerminalTitleChanged(Tab, "✳ Fix", paneWatched: false);
+        Refresh();
+        Assert.Equal((1, 1), (running.AttentionCount, running.TabAttentionCount));
+
+        Assert.True(sut.MarkTabSeen(Tab));
+        Refresh();
+        Assert.Equal((1, 0), (running.AttentionCount, running.TabAttentionCount));
+
+        // 承認待ちは、見ても答えるまで数える
+        sut.TerminalProgramStatusChanged(Tab, [Claude(ProgramStatusState.Blocked)], paneWatched: true, tabWatched: true);
+        sut.MarkTabSeen(Tab);
+        Refresh();
+        Assert.Equal((1, 1), (running.AttentionCount, running.TabAttentionCount));
+    }
+
+    [Fact]
     public void 待ちを順に巡り端で先頭へ戻る()
     {
         Guid approval = Guid.NewGuid(), ended = Guid.NewGuid(), idle = Guid.NewGuid();

@@ -81,7 +81,7 @@ internal sealed record RoomReport
     public string? Label { get; init; }
     public string[] Folders { get; init; } = [];
 
-    /// <summary>人の番の数（部屋の「動いているもの」の印と同じ）。</summary>
+    /// <summary>人の番の数（もう見た「返事待ちかも」は除く）。</summary>
     public int Attention { get; init; }
     /// <summary>作業中の Claude Code が居る。</summary>
     public bool IsWorking { get; init; }

@@ -99,9 +99,15 @@ public partial class ShellWindow {
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
     private static extern bool FlashWindowEx(ref FlashWindowInfo info);
+    /// <summary>そのペインが目に入っているか。別の部屋を選んでいる間は、箱がこの部屋の窓ごと隠すので、どのペインも見えていない
+    /// （箱は別プロセスから隠すので、WPF の IsVisible には出ない）。</summary>
     private bool IsPaneWatched(PaneKind kind)
-        => _dockActive ? IsDockPaneShown(kind)
-        : IsPaneVisible(kind);
+        => BoxNative.IsWindowVisible(new WindowInteropHelper(this).Handle) && (_dockActive ? IsDockPaneShown(kind) : IsPaneVisible(kind));
+    /// <summary>隠れていた部屋が前に出た：見えるようになったターミナルの印を流す。</summary>
+    private void OnRoomShown() {
+        if (IsPaneWatched(PaneKind.Terminal))
+            PaneActivity.MarkSeen(PaneKind.Terminal);
+    }
     private void UpdatePaneActivityBadge(PaneKind kind) {
         if (kind == PaneKind.Terminal) {
             Worktrees.RefreshAgentMarks();

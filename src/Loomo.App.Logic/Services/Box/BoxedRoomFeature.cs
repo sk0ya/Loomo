@@ -85,7 +85,7 @@ internal sealed class BoxedRoomFeature : IDisposable
 
     private void OnRunningChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(RunningViewModel.AttentionCount) or nameof(RunningViewModel.IsClaudeWorking))
+        if (e.PropertyName is nameof(RunningViewModel.TabAttentionCount) or nameof(RunningViewModel.IsClaudeWorking))
             QueueReport();
     }
 
@@ -118,7 +118,7 @@ internal sealed class BoxedRoomFeature : IDisposable
             Folder = active?.RootPath,
             Label = active?.Label,
             Folders = [.. _workspace.Folders],
-            Attention = _vm.Running.AttentionCount,
+            Attention = _vm.Running.TabAttentionCount,
             IsWorking = _vm.Running.IsClaudeWorking,
         });
     }
