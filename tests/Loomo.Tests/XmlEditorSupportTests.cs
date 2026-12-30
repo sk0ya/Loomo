@@ -17,8 +17,6 @@ public class XmlEditorSupportTests
         {
             new MarkdownEditorSupport(settings, workspace),
             new JsonEditorSupport(settings, new JsonSchemaValidator()),
-            new YamlEditorSupport(settings),
-            new TomlEditorSupport(settings),
             new XmlEditorSupport(settings),
         });
     }

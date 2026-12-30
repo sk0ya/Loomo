@@ -88,8 +88,6 @@ internal static class LoomoServiceCollectionExtensions
         services.AddSingleton<IEditorSupportProvider, MarkdownEditorSupport>();
         services.AddSingleton<IEditorSupportProvider, JsonEditorSupport>();
         services.AddSingleton<IEditorSupportProvider, NdjsonEditorSupport>();
-        services.AddSingleton<IEditorSupportProvider, YamlEditorSupport>();
-        services.AddSingleton<IEditorSupportProvider, TomlEditorSupport>();
         services.AddSingleton<IEditorSupportProvider, XmlEditorSupport>();
         services.AddSingleton<IEditorSupportProvider, MermaidEditorSupport>();
         services.AddSingleton<IEditorSupportProvider, PochiEditorSupport>();
