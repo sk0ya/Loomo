@@ -191,17 +191,19 @@ public sealed class MotionAndOrderTests : IDisposable
         var store = new MotionStore(Path.Combine(_temp, "motion"));
         var probes = MotionProbes.Parse("""
             { "probes": [
-              { "id": "count", "command": "(Get-Content a.txt).Count" },
-              { "id": "tests", "kind": "tests", "command": "Set-Content -Path (Join-Path $env:LOOMO_OUT 'r.xml') -Value ('<testsuite><testcase name=\"lines\">' + $(if ((Get-Content a.txt).Count -gt 2) { '<failure/>' } else { '' }) + '</testcase></testsuite>')" }
+              { "id": "count", "command": "(Get-Content a.txt).Count", "timeoutSeconds": 600 },
+              { "id": "tests", "kind": "tests", "timeoutSeconds": 600, "command": "Set-Content -Path (Join-Path $env:LOOMO_OUT 'r.xml') -Value ('<testsuite><testcase name=\"lines\">' + $(if ((Get-Content a.txt).Count -gt 2) { '<failure/>' } else { '' }) + '</testcase></testsuite>')" }
             ] }
             """, out var error)!;
         Assert.Null(error);
+        // 見どころは低い優先度で走る。ほかの仕事で混んでいると既定の 120 秒では起動しきれないことがあるので、期限を長く取る。
         var recorder = new MotionRecorder(store);
         var origin = new MotionOrigin("s1", 7, "頼みごと", MotionSnapshot.TriggerTurn);
 
         var first = await recorder.RecordAsync(_repo, probes, origin, CancellationToken.None);
         Assert.NotNull(first);
-        Assert.Equal("2", first!.Samples[0].Output.Trim());
+        Assert.All(first!.Samples, sample => Assert.False(sample.TimedOut));
+        Assert.Equal("2", first.Samples[0].Output.Trim());
         Assert.Equal([("lines", "passed")], first.Samples[1].Tests.Select(t => (t.Name, t.Outcome)));
         Assert.Null(await recorder.RecordAsync(_repo, probes, origin, CancellationToken.None, skipIfStamp: first.Stamp));
 
