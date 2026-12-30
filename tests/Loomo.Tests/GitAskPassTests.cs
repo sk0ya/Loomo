@@ -220,16 +220,17 @@ public sealed class GitAskPassGitTests : IAsyncLifetime
     [Fact, Trait("Category", "Slow")]
     public async Task 人が答えていた時間はgitの時間制限に数えない()
     {
-        // 制限 2 秒の git に、入力欄で 4 秒かけて答える。数えていれば答える前に git ごと刈られる。
+        // 制限 6 秒の git に、入力欄で 7 秒かけて答える。数えていれば答える前に git ごと刈られる。
+        // 制限は git 自身の起動と通信に足りる長さにする（2 秒では、CPU が埋まっていると時間切れになった。2026-12-30）。
         var slow = new FakePrompter(async (request, cancellationToken) =>
         {
-            await Task.Delay(TimeSpan.FromSeconds(4), cancellationToken);
+            await Task.Delay(TimeSpan.FromSeconds(7), cancellationToken);
             return request.Prompt.StartsWith("Username", StringComparison.Ordinal) ? "alice" : "s3cret pass";
         });
         using var askPass = new GitAskPassServer(slow, Path.Combine(AppContext.BaseDirectory, GitAskPass.ExecutableName));
         var workspace = new FakeWorkspaceService();
         workspace.OpenFolder(_root);
-        var runner = new GitCommandRunner(new GitRootState(workspace), TimeSpan.FromSeconds(2), askPass);
+        var runner = new GitCommandRunner(new GitRootState(workspace), TimeSpan.FromSeconds(6), askPass);
 
         var result = await runner.RunAsync("fetch", "origin");
 

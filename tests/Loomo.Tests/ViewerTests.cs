@@ -267,17 +267,17 @@ public sealed class ViewerTests : IDisposable
         Assert.Equal([("toast", "できた", 0)], _room.Calls);
     }
 
-    [Fact]
+    [Fact, Trait("Category", "Slow")]
     public async Task 回せるのは書いてあるコマンドだけ_行は固定で_渡した値は環境変数と変数に入る()
     {
         // 期限は長め：コマンドは低い優先度で走るので、ほかのテストが CPU を埋めていると、PowerShell の起動だけで
-        // 30 秒を超えることがあった（2026-12-28）。
+        // 30 秒（2026-12-28）、複数のテスト実行が重なると 120 秒（2026-12-30）を超えることがあった。
         var viewer = Place("runner", """
             {
               "api": ["run"],
               "commands": {
-                "echo": { "command": "Write-Output \"arg=$env:LOOMO_ARG_1 n=$env:LOOMO_ARGC\"; Write-Output \"in=$LoomoInput\"; exit 3", "timeoutSeconds": 120 },
-                "where": { "command": "(Get-Location).Path", "cwd": "viewer", "timeoutSeconds": 120 }
+                "echo": { "command": "Write-Output \"arg=$env:LOOMO_ARG_1 n=$env:LOOMO_ARGC\"; Write-Output \"in=$LoomoInput\"; exit 3", "timeoutSeconds": 600 },
+                "where": { "command": "(Get-Location).Path", "cwd": "viewer", "timeoutSeconds": 600 }
               }
             }
             """);
@@ -298,14 +298,15 @@ public sealed class ViewerTests : IDisposable
                 lines.Add((string)data["line"]!);
         });
 
-        Assert.Equal(3, (int)result!["exitCode"]!);
-        Assert.False((bool)result["timedOut"]!);
+        Assert.False((bool)result!["timedOut"]!);
+        Assert.Equal(3, (int)result["exitCode"]!);
         Assert.Contains("arg=a; Remove-Item x n=1", lines);
         Assert.Contains("in=こんにちは", lines);
         Assert.Contains("arg=a; Remove-Item x n=1", (string)result["output"]!);
 
         var where = await Call(api, viewer, "run", new JsonObject { ["name"] = "where" });
-        Assert.Contains(Path.Combine(_root, "runner"), (string)where!["output"]!, StringComparison.OrdinalIgnoreCase);
+        Assert.False((bool)where!["timedOut"]!);
+        Assert.Contains(Path.Combine(_root, "runner"), (string)where["output"]!, StringComparison.OrdinalIgnoreCase);
 
         await Assert.ThrowsAsync<ViewerApiException>(() => Call(api, viewer, "run", new JsonObject { ["name"] = "format-disk" }));
         await Assert.ThrowsAsync<ViewerApiException>(() => Call(api, viewer, "run", new JsonObject { ["name"] = "Write-Output hi" }));
