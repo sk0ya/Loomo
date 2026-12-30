@@ -13,6 +13,8 @@ internal static class BoxOps
     public const string Report = "box.report";
     /// <summary>設定を開く。中身はカテゴリの名前か、<see cref="Keyboard"/>（続けて「:コマンドの題」で行まで）。</summary>
     public const string Settings = "box.settings";
+    /// <summary>この部屋で動いているもの（<see cref="RoomRunning"/>）が変わった。</summary>
+    public const string Running = "box.running";
     /// <summary>箱の窓と部屋の並びへの操作（<see cref="BoxCommand"/>）。</summary>
     public const string Command = "box.command";
     /// <summary>ペインの全画面（F11）を始めた・終えた（部屋の PID:on / PID:off）。そのあいだ箱はその部屋を動かさない。</summary>
@@ -51,6 +53,12 @@ internal static class BoxOps
     public const string Notify = "room.notify";
     /// <summary>帯の検索欄に打たれた語で、ファイルの中身を探す（検索の面を開く）。</summary>
     public const string Search = "room.search";
+    /// <summary>箱の「動いているもの」の行への操作（<see cref="RunningOrder"/>）。</summary>
+    public const string RunningDo = "room.runningDo";
+    /// <summary>ターミナルのタブ（ID）の画面の末尾を見せる。取れなければ <c>Payload</c> は null。</summary>
+    public const string Peek = "room.peek";
+    /// <summary>そのタブへ 1 行送る（<see cref="PeekInput"/>）。自分の箱からの頼みだけを受ける。</summary>
+    public const string PeekSend = "room.peekSend";
 
     public const string Keyboard = "Keyboard";
 
@@ -66,11 +74,23 @@ internal static class BoxCommand
     public const string Move = "move", ToggleMaximize = "maximize", Minimize = "minimize", CloseBox = "closeAll";
     public const string NewRoom = "new", NextRoom = "next", PreviousRoom = "previous", TileRoom = "tile", CloseRoom = "close";
     public const string MoveRoomLeft = "moveLeft", MoveRoomRight = "moveRight", RoomToNewWindow = "newWindow";
+    public const string ShowRunning = "running";
 }
 
 /// <summary>部屋の窓を置く場所（物理ピクセル）。</summary>
 /// <param name="Shown">いま前に出す部屋か。false なら、焦点を奪わずに画面の外で支度だけする。</param>
 internal sealed record RoomPlace(int Left, int Top, int Width, int Height, bool Shown);
+
+/// <summary>部屋で動いているものの一覧（並べ終えたもの）。</summary>
+internal sealed record RoomRunning(int ProcessId, RunningEntry[] Entries);
+
+/// <summary>箱の一覧の行（<see cref="RunningEntry.Key"/>）への操作。</summary>
+internal sealed record RunningOrder(string Action, string Key)
+{
+    public const string Go = "go", Stop = "stop", Snooze = "snooze", Unsnooze = "unsnooze";
+}
+
+internal sealed record PeekInput(Guid Tab, string Text);
 
 /// <summary>箱の帯に出す、部屋のいまの様子。変わるたびに部屋が送る。</summary>
 internal sealed record RoomReport

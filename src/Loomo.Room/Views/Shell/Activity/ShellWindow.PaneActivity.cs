@@ -114,7 +114,7 @@ public partial class ShellWindow {
             _vm.Tabs.SetAgentStates(_paneActivity.AgentTabs());   // TABS の行の Claude の状態（§38.10・§38.12）
             RequestTerminalSupportRefresh();   // Claude の状態・前面のコマンドの変化はターミナルサポートにも効く（§39）
         }
-        Running.RequestRefresh();   // Claude の状態の変化は、動いているもの面にも効く（§24.54）
+        Running.RequestRefresh();   // Claude の状態の変化は、動いているものにも効く（§24.54）
         var exitCode = 0;
         TerminalProgress progress = default;
         var activity = kind switch {

@@ -114,24 +114,24 @@ public sealed class ClaudeWaitingTabsTests
         {
             var agent = sut.AgentTabs().Single();
             running.Apply(RunningEntries.Build(
-                [new RunningTerminalSource(Tab, "claude", TerminalTabStatus.Empty, agent.State, Reply: sut.AgentReplyOf(Tab), Unseen: agent.Unseen)], []),
+                [new RunningTerminalSource(Tab, "claude", TerminalTabStatus.Empty, agent.State, Reply: sut.AgentReplyOf(Tab), Unseen: agent.Unseen)]),
                 DateTime.UtcNow);
         }
         sut.TerminalTitleChanged(Tab, "◐ Fix", paneWatched: false);
         sut.SetAgentReply(Tab, asks);
         sut.TerminalTitleChanged(Tab, "✳ Fix", paneWatched: false);
         Refresh();
-        Assert.Equal((1, 1), (running.AttentionCount, running.TabAttentionCount));
+        Assert.Equal((1, 1), (running.Entries.Count(e => e.Tone == RunningEntryTone.Attention), running.TabAttentionCount));
 
         Assert.True(sut.MarkTabSeen(Tab));
         Refresh();
-        Assert.Equal((1, 0), (running.AttentionCount, running.TabAttentionCount));
+        Assert.Equal((1, 0), (running.Entries.Count(e => e.Tone == RunningEntryTone.Attention), running.TabAttentionCount));
 
         // 承認待ちは、見ても答えるまで数える
         sut.TerminalProgramStatusChanged(Tab, [Claude(ProgramStatusState.Blocked)], paneWatched: true, tabWatched: true);
         sut.MarkTabSeen(Tab);
         Refresh();
-        Assert.Equal((1, 1), (running.AttentionCount, running.TabAttentionCount));
+        Assert.Equal((1, 1), (running.Entries.Count(e => e.Tone == RunningEntryTone.Attention), running.TabAttentionCount));
     }
 
     [Fact]

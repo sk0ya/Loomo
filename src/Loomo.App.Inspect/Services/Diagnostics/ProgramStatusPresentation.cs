@@ -11,7 +11,7 @@ internal readonly record struct ClaudeProgramStatus(ClaudeCodeStatus Status, boo
 /// <summary>
 /// ターミナルの中のプログラムが OSC 7501（Program Status Protocol）で申告した状態を、部屋の言葉に直す（純ロジック・§24.61）。
 /// <para>画面（タイトルの印）を読んで推すのではなく本人の申告なので、申告があるうちは Claude Code の状態の正本にする
-/// （タイトルの印・フックはフォールバック）。Claude 以外のプログラムも同じ口で拾い、「人の番」を動いているもの面と袖に出す。</para>
+/// （タイトルの印・フックはフォールバック）。Claude 以外のプログラムも同じ口で拾い、「人の番」を動いているものと袖に出す。</para>
 /// </summary>
 internal static class ProgramStatusPresentation
 {
@@ -37,7 +37,7 @@ internal static class ProgramStatusPresentation
             false, ProgramStatusKind.None, title);
     }
 
-    /// <summary>Claude 以外で、いま動いている（作業中・人を待っている）申告。動いているもの面に出す。</summary>
+    /// <summary>Claude 以外で、いま動いている（作業中・人を待っている）申告。動いているものに出す。</summary>
     public static IReadOnlyList<ProgramStatusRecord> Others(IReadOnlyList<ProgramStatusRecord> records)
         => records
             .Where(r => r.App != ClaudeApp && r.State is ProgramStatusState.Working or ProgramStatusState.Blocked)

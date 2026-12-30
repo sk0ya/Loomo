@@ -266,13 +266,6 @@
                     PreviewMouseLeftButtonDown="OnActivityItemMouseDown"
                     PreviewMouseLeftButtonUp="OnActivityItemMouseUp"
                     PreviewMouseMove="OnActivityItemMouseMove" />
-            <!-- 人の番の数（承認待ち・停止中・§24.54）。押下はアイコンへ通す。 -->
-            <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,3,3,0" MinWidth="14" Height="14"
-                    CornerRadius="7" Padding="3,0" Background="{DynamicResource Accent}" IsHitTestVisible="False"
-                    Visibility="{Binding Badge, Converter={StaticResource NonEmptyToVis}}">
-                <TextBlock Text="{Binding Badge}" Foreground="{DynamicResource AccentFg}" FontSize="9"
-                           FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
             </Grid>
         </DataTemplate>
 
@@ -448,10 +441,9 @@
                     <GridSplitter x:Name="SidebarSectionSplitter" Grid.Row="1"
                                   Style="{StaticResource RoomRowSplitter}" ResizeBehavior="PreviousAndNext" />
 
-                    <!-- 中段区画。既定ではタブ一覧と動いているものが住む。 -->
+                    <!-- 中段区画。既定ではタブ一覧が住む。 -->
                     <Grid x:Name="SecondarySidebarHost" Grid.Row="2" Background="{DynamicResource Panel}">
                         <views:TabsView x:Name="SidebarTabs" DataContext="{Binding Tabs}" />
-                        <views:RunningView x:Name="SidebarRunning" DataContext="{Binding Running}" Visibility="Collapsed" />
                     </Grid>
 
                     <!-- パネルの見出しを掴んで運んでいる間だけ出す、上段／中段の受け皿

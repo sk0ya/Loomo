@@ -113,6 +113,7 @@ public static class CommandCatalog
         new CommandDescriptor("room.new", CatRoom, "ワークスペースを新しいタブで開く", "Ctrl+W O"),
         new CommandDescriptor("room.next", CatRoom, "次のワークスペースのタブへ", "Ctrl+W Tab"),
         new CommandDescriptor("room.previous", CatRoom, "前のワークスペースのタブへ", "Ctrl+W Shift+Tab"),
+        new CommandDescriptor("sidebar.running", CatRoom, "動いているものを開く", null),   // 名前はサイドバーにあった頃のまま（人の割り当てを残す）
         new CommandDescriptor("room.tile", CatRoom, "ワークスペースを左右に並べる／並べるのをやめる", null),
         new CommandDescriptor("room.moveLeft", CatRoom, "このワークスペースのタブを左へ動かす", null),
         new CommandDescriptor("room.moveRight", CatRoom, "このワークスペースのタブを右へ動かす", null),
@@ -296,7 +297,6 @@ public static class CommandCatalog
         new CommandDescriptor("sidebar.explorer", CatSidebar, "エクスプローラを開く", null),
         new CommandDescriptor("sidebar.tabs", CatSidebar, "タブセクションを開閉", null),
         new CommandDescriptor("sidebar.git", CatSidebar, "Git を開く", null),
-        new CommandDescriptor("sidebar.running", CatSidebar, "動いているものを開く", null),
         new CommandDescriptor("sidebar.settings", CatSidebar, "設定を開く", null),
         new CommandDescriptor("sidebar.appearance", CatSidebar, "外観（テーマ）を開く", null),
         new CommandDescriptor("appearance.pickTheme", CatSidebar, "カラーテーマを選ぶ", null),

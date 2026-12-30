@@ -20,8 +20,7 @@ public enum SidebarPanel
     Todo,
     /// <summary>Azure DevOps の自分の Work Items。既定では上段バーの Git の下に住む。</summary>
     WorkItems,
-    /// <summary>部屋の中でいま動いているもの（ターミナルのコマンド・Claude Code・言語サーバー・§24.54）。
-    /// 既定では中段バーのタブ一覧の下に住む。</summary>
+    /// <summary>動いているもの（§24.54）。2026-12-30 に箱のタイトルバーへ移した。軌跡が記録しているので値だけ残す。</summary>
     Running
 }
 
@@ -106,7 +105,7 @@ public sealed partial class ShellViewModel : ObservableObject, IUserThemeOwner
     /// <summary>Azure DevOps の Work Items（サイドバーの面 <see cref="SidebarPanel.WorkItems"/>）。テストの組み立てでは無いことがある。</summary>
     public WorkItemsViewModel? WorkItems { get; }
 
-    /// <summary>動いているもの面（§24.54）。材料は ShellWindow が集めて流し込む。</summary>
+    /// <summary>この部屋で動いているもの（§24.54）。</summary>
     public RunningViewModel Running { get; } = new();
 
     /// <summary>Terminal ペインのヘッダーに出す Claude Code の使用量（5時間枠）。テストの組み立てでは無いことがある。</summary>
@@ -413,15 +412,11 @@ public sealed partial class ShellViewModel : ObservableObject, IUserThemeOwner
     [RelayCommand]
     private void CloseSettingsOverlay() => IsSettingsOverlayOpen = false;
 
-    /// <summary>ActivityBar の「動いているもの」アイコン（§24.54）。</summary>
-    [RelayCommand]
-    private void ShowRunning() => Activate(SidebarPanel.Running);
-
-    /// <summary>軌跡（§27）から過去のパネルへ戻る。もう出せないパネル（撤去したソリューションと TODO の一覧）は開かない。
+    /// <summary>軌跡（§27）から過去のパネルへ戻る。もう出せないパネル——撤去したソリューションと TODO の一覧、箱へ移した動いているもの——は開かない。
     /// ActivityBar のアイコンが無いので、開いてしまうと中身の無い列が残り、閉じる導線が無くなる。</summary>
     public bool RestorePanel(SidebarPanel panel)
     {
-        if (panel is SidebarPanel.Solution or SidebarPanel.Todo) return false;
+        if (panel is SidebarPanel.Solution or SidebarPanel.Todo or SidebarPanel.Running) return false;
         Reveal(panel);
         return true;
     }

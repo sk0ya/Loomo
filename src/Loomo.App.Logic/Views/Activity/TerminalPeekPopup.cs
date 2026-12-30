@@ -5,7 +5,7 @@ using sk0ya.Loomo.App.ViewModels;
 namespace sk0ya.Loomo.App.Views;
 
 /// <summary>
-/// 覗き窓（§24.108）の出し入れ。動いているもの面と TABS のターミナル行が同じものを使う。押した行の右に出し、
+/// 覗き窓（§24.108）の出し入れ。TABS のターミナル行が使う。押した行の右に出し、
 /// 外を押すか Esc で閉じる。閉じたら、開く前にフォーカスを持っていたもの（読んでいたエディタ等）へ返す。
 /// </summary>
 internal sealed class TerminalPeekPopup

@@ -21,6 +21,8 @@ internal interface IBoxView
     void KeepToolWindowsInFront(bool on);
     void OpenSettings(string page);
     void OpenNewRoomMenu();
+    /// <summary>「動いているもの」の一覧を開く（開いていれば閉じる）。</summary>
+    void ToggleRunning();
     void ShowError(string message);
     void Restore();
     void Minimize();
@@ -78,6 +80,7 @@ internal sealed class BoxController : IDisposable
     public BoxController(BoxStateStore store, bool remembers)
     {
         (_store, _remembers) = (store, remembers);
+        Running = new RunningBoardViewModel(Rooms, Select);
         _onForeground = (_, _, window, _, _, _, _) => OnForeground(window);
         _onCloak = (_, _, window, id, _, _, _) => OnCloak(window, id);
         _relay = new InstanceRelayServer(InstanceRelay.PipeName(Environment.ProcessId), m => OnUi(() => FromOutsideAsync(m)))
@@ -88,6 +91,10 @@ internal sealed class BoxController : IDisposable
     }
 
     public ObservableCollection<BoxRoom> Rooms { get; } = [];
+    /// <summary>開いている部屋ぜんぶで動いているもの。</summary>
+    public RunningBoardViewModel Running { get; }
+    /// <summary>箱か部屋の窓が前面にある。</summary>
+    public bool IsInFront => BoxNative.GetForegroundWindow() is var front && (BoxNative.ProcessOf(front) == Environment.ProcessId || RoomAt(front) is not null);
     /// <summary>何も開いていない：部屋は起こさず、箱が開始画面（ワークスペースの一覧）を出す。</summary>
     public bool AtStart { get; private set; }
     /// <summary>窓を出す場所の指定（別の窓から部屋を移してきたとき）。</summary>
@@ -408,7 +415,7 @@ internal sealed class BoxController : IDisposable
             return;
         var code = process.ExitCode;
         process.Dispose();
-        (room.Process, room.Window, room.Visible, room.Fullscreen) = (null, IntPtr.Zero, false, false);
+        (room.Process, room.Window, room.Visible, room.Fullscreen, room.Running) = (null, IntPtr.Zero, false, false, []);
         _firstUp.TrySetResult();
         if (_lead == room)
             _lead = null;
@@ -588,6 +595,7 @@ internal sealed class BoxController : IDisposable
             case BoxCommand.Minimize: _view?.Minimize(); break;
             case BoxCommand.CloseBox: _view?.Close(); break;
             case BoxCommand.NewRoom: _view?.OpenNewRoomMenu(); break;
+            case BoxCommand.ShowRunning: _view?.ToggleRunning(); break;
             case BoxCommand.NextRoom when _layout.Neighbour(1) is { } next: Select(next); break;
             case BoxCommand.PreviousRoom when _layout.Neighbour(-1) is { } previous: Select(previous); break;
             case BoxCommand.TileRoom when _layout.Shown.Count == 2: Untile(); break;
@@ -619,6 +627,7 @@ internal sealed class BoxController : IDisposable
     {
         UpdateRooms();
         RefreshLabels();
+        Running.Refresh();
         _workspaces?.SetShown(Active?.Report.WorkspaceId);
         SendOthers();
         _view?.Refresh();
@@ -714,6 +723,13 @@ internal sealed class BoxController : IDisposable
                     ? new InstanceRelay.Reply(true, Payload: BoxOps.Write(place)) : null;
             case BoxOps.Report when BoxOps.Read<RoomReport>(text) is { } report:
                 OnReport(report);
+                break;
+            case BoxOps.Running when BoxOps.Read<RoomRunning>(text) is { } running:
+                if (_layout.Rooms.FirstOrDefault(r => r.ProcessId == running.ProcessId) is { } sender)
+                {
+                    sender.Running = running.Entries;
+                    Running.Refresh();
+                }
                 break;
             case BoxOps.Settings when text is not null:
                 _view?.OpenSettings(text);

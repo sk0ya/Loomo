@@ -31,6 +31,7 @@ internal sealed class BoxedRoomFeature : IDisposable
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
     private HashSet<Guid> _others = [];
     private RoomReport? _sent;
+    private IReadOnlyList<RunningEntry> _sentRunning = [];
     private Process? _box;
     private bool _queued, _left;
 
@@ -67,6 +68,9 @@ internal sealed class BoxedRoomFeature : IDisposable
     /// <summary>入れ替えを止める理由（部屋の側で決める）。</summary>
     public Func<string?> Blocker { get; set; } = () => null;
 
+    /// <summary>箱の「動いているもの」からの頼みを受ける相手。</summary>
+    public Func<RunningFeature>? Running { get; set; }
+
     /// <summary>ソースの更新を見る役を任された。</summary>
     public Action? Lead { get; set; }
 
@@ -87,7 +91,7 @@ internal sealed class BoxedRoomFeature : IDisposable
 
     private void OnRunningChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(RunningViewModel.TabAttentionCount) or nameof(RunningViewModel.IsClaudeWorking))
+        if (e.PropertyName is nameof(RunningViewModel.Entries))
             QueueReport();
     }
 
@@ -102,6 +106,11 @@ internal sealed class BoxedRoomFeature : IDisposable
             _queued = false;
             if (_left)
                 return;
+            if (!ReferenceEquals(_sentRunning, _vm.Running.Entries))
+            {
+                _sentRunning = _vm.Running.Entries;
+                _link.Tell(BoxOps.Running, BoxOps.Write(new RoomRunning(Environment.ProcessId, [.. _sentRunning])));
+            }
             var report = Describe();
             if (report.Equals(_sent))
                 return;
@@ -152,6 +161,14 @@ internal sealed class BoxedRoomFeature : IDisposable
                 return new InstanceRelay.Reply(IsKnownInstall(text) && _terminal.TryRunInVisibleTerminal(text!));
             case BoxOps.LspStatus:
                 return new InstanceRelay.Reply(true, Payload: BoxOps.Write(_lsp.ServerStatuses));
+            case BoxOps.RunningDo when BoxOps.Read<RunningOrder>(text) is { } order:
+                Running?.Invoke().Do(order);
+                break;
+            case BoxOps.Peek when Guid.TryParse(text, out var tab) && Running is { } running:
+                return new InstanceRelay.Reply(true, Payload: await running().PeekAsync(tab));
+            // 中継を、よそのプログラムがターミナルへ打ち込む口にはしない：人が箱の入力欄で確定したものだけ。
+            case BoxOps.PeekSend when BoxOps.Read<PeekInput>(text) is { } input:
+                return new InstanceRelay.Reply(message.Sender == _link.ProcessId && Running?.Invoke().Send(input.Tab, input.Text) == true);
             case BoxOps.LspRestart when text is not null:
                 return new InstanceRelay.Reply(_lsp.RestartServer(text));
             case BoxOps.RoomBlocker:

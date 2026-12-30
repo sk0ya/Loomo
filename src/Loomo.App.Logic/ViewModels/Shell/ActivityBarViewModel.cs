@@ -56,9 +56,6 @@ public sealed partial class ActivityBarItemViewModel : ObservableObject
     /// <summary>いまの部屋で出せる面か。出せないものはアイコンごと消す
     /// （Azure DevOps の無い部屋の Work Items など）。</summary>
     [ObservableProperty] private bool _isAvailable = true;
-
-    /// <summary>アイコンの右上に添える小さな数（動いているもの面の「あなたの番」の数・§24.54）。null は出さない。</summary>
-    [ObservableProperty] private string? _badge;
 }
 
 /// <summary>項目が動いたときの通知。段をまたいだのか、同じ段での並べ替えだけなのかを分けて伝える
@@ -78,8 +75,8 @@ public sealed partial class ActivityBarViewModel : ObservableObject
     /// <summary>既定で上段に並ぶ項目 Id（上から順）。</summary>
     public static readonly string[] DefaultPrimaryIds = ["explorer", "git", "workitems"];
 
-    /// <summary>既定で中段に並ぶ項目 Id。タブ一覧の下に動いているものを並べる。</summary>
-    public static readonly string[] DefaultSecondaryIds = ["tabs", "running"];
+    /// <summary>既定で中段に並ぶ項目 Id。</summary>
+    public static readonly string[] DefaultSecondaryIds = ["tabs"];
 
     public ActivityBarViewModel(LoomoSettings? settings = null, SettingsStore? settingsStore = null)
     {
@@ -90,8 +87,6 @@ public sealed partial class ActivityBarViewModel : ObservableObject
             new("explorer", SidebarPanel.Explorer, "🗂", "エクスプローラ", "ExplorerPanelButton"),
             new("git", SidebarPanel.Git, "⎇", "Git", "GitPanelButton"),
             new("tabs", SidebarPanel.Tabs, "▤", "タブ一覧", "TabsPanelButton"),
-            new("running", SidebarPanel.Running, "▶", "動いているもの（コマンド・Claude Code・言語サーバー）",
-                "RunningPanelButton"),
             new("workitems", SidebarPanel.WorkItems, "📋", "自分の Work Items（Azure DevOps）", "WorkItemsPanelButton"),
         ];
 

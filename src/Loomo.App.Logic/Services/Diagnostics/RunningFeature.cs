@@ -1,46 +1,26 @@
 using System.IO;
 using System.Windows.Threading;
-using sk0ya.Loomo.Services.Lsp;
 using sk0ya.Loomo.Services.Terminal;
 
 namespace sk0ya.Loomo.App.Services;
 
 /// <summary>
-/// 動いているもの面（§24.54）。部屋の中でいま走っているもの——ターミナルの前面のコマンド、Claude Code、言語サーバー——を 1 か所に集め、行を押せばその出所へ行き、■ で止める。材料は袖のバッジ（§24.1）と
+/// 動いているもの（§24.54）の部屋の側。いま走っているもの——ターミナルの前面のコマンド、Claude Code——を集め、箱の一覧からの頼み（その出所へ行く・止める・画面を見る・1 行送る）を受ける。材料は袖のバッジ（§24.1）と
 /// TABS の要約（§24.53・<see cref="TerminalStatusBoard"/>）と同じもので、新しく見張るものは無い。引き直しはまとめて 1 回にする
 /// （合図は短い間に何度も来る）。
 /// </summary>
 /// <param name="persistentTerminals">ターミナルを常駐ホストで動かしているか（覗き窓の画面は常駐ホストの画面モデルから取る）。</param>
 internal sealed class RunningFeature(
     ShellViewModel vm, TerminalStatusBoard terminalStatus, PaneActivityTracker paneActivity,
-    PtyHostClient ptyHost, Func<bool> persistentTerminals, LspWorkspaceService lsp,
+    PtyHostClient ptyHost, Func<bool> persistentTerminals,
     IRoomTerminals terminals, IRoomPanes panes, Dispatcher dispatcher)
 {
-    private readonly Dictionary<string, (Action Activate, Action? Stop)> _actions = new(StringComparer.Ordinal);
     private bool _refreshQueued;
 
     public void Start()
     {
-        vm.Running.ActivateRequested += (_, item) =>
-        {
-            if (_actions.TryGetValue(item.Key, out var actions)) actions.Activate();
-        };
-        vm.Running.StopRequested += (_, item) =>
-        {
-            if (_actions.TryGetValue(item.Key, out var actions)) actions.Stop?.Invoke();
-        };
-        vm.Running.PeekRequested += (_, item) =>
-        {
-            if (TerminalTabIdOf(item.Key) is { } tabId)
-                vm.Running.Peek = CreateTerminalPeek(tabId);
-        };
         vm.Tabs.TerminalPeekRequested += (_, entry) => vm.Tabs.Peek = CreateTerminalPeek(entry.Id);
-        // 「あとで」（§24.71）で人の番の数が変わったら、ActivityBar の印も付け直す。
-        vm.Running.AttentionChanged += (_, _) => UpdateActivityMark();
         terminalStatus.Changed += RequestRefresh;
-        terminalStatus.Ticked += now => vm.Running.Tick(now);
-        // 言語サーバーの状態は裏のスレッドから届く。
-        lsp.ServerStateChanged += () => dispatcher.BeginInvoke(RequestRefresh);
         RequestRefresh();
     }
 
@@ -50,19 +30,41 @@ internal sealed class RunningFeature(
     /// </summary>
     private TerminalPeekViewModel? CreateTerminalPeek(Guid tabId)
     {
-        if (terminals.AllTabs.FirstOrDefault(t => t.Id == tabId) is not { } tab)
+        if (terminals.AllTabs.All(t => t.Id != tabId))
             return null;
-        var view = tab.View;
         return new TerminalPeekViewModel(
             tabId,
             terminalStatus.Title(tabId) ?? "Terminal",
-            fetch: () => persistentTerminals()
-                ? ptyHost.TailAsync(tabId, TerminalPeekViewModel.Lines)
-                : Task.FromResult<string?>(null),
-            send: text => terminals.AllTabs.Any(t => t.Id == tabId) && view.SendTerminalInput(text));
+            fetch: () => PeekAsync(tabId),
+            send: text => Task.FromResult(Send(tabId, text)));
     }
 
-    /// <summary>動いているもの面の行の鍵（terminal:／claude:／program:）からタブの ID を引く。</summary>
+    /// <summary>そのタブの画面の末尾。取れなければ null。</summary>
+    public Task<string?> PeekAsync(Guid tabId)
+        => persistentTerminals() ? ptyHost.TailAsync(tabId, TerminalPeekViewModel.Lines) : Task.FromResult<string?>(null);
+
+    /// <summary>そのタブへ文字列か Enter を送る。制御文字（Ctrl+C など）は送らない。</summary>
+    public bool Send(Guid tabId, string text)
+        => IsSendable(text) && terminals.AllTabs.FirstOrDefault(t => t.Id == tabId) is { } tab && tab.View.SendTerminalInput(text);
+
+    internal static bool IsSendable(string text) => text == "\r" || text.Length > 0 && !text.Any(c => char.IsControl(c) && c != '\t');
+
+    /// <summary>箱の一覧の行への操作。</summary>
+    public void Do(RunningOrder order)
+    {
+        if (order.Action == RunningOrder.Snooze)
+            vm.Running.Snooze(order.Key);
+        else if (order.Action == RunningOrder.Unsnooze)
+            vm.Running.Unsnooze(order.Key);
+        else if (TerminalTabIdOf(order.Key) is not { } tabId)
+            return;
+        else if (order.Action == RunningOrder.Go)
+            terminals.GoTo(tabId);
+        else if (order.Action == RunningOrder.Stop && vm.Running.Entries.Any(e => e.Key == order.Key && e.CanStop))
+            terminals.AllTabs.FirstOrDefault(t => t.Id == tabId)?.View.SendTerminalInput("\u0003");
+    }
+
+    /// <summary>動いているものの行の鍵（terminal:／claude:／program:）からタブの ID を引く。</summary>
     internal static Guid? TerminalTabIdOf(string key)
     {
         var parts = key.Split(':');
@@ -81,7 +83,6 @@ internal sealed class RunningFeature(
     private void Refresh()
     {
         _refreshQueued = false;
-        _actions.Clear();
 
         var agents = paneActivity.AgentTabs().ToDictionary(a => a.TabId);
         var terminalSources = new List<RunningTerminalSource>();
@@ -95,22 +96,8 @@ internal sealed class RunningFeature(
                 continue;
             terminalSources.Add(new RunningTerminalSource(id, terminalStatus.Title(id) ?? "Terminal", status, agent?.State, programs,
                 paneActivity.AgentReplyOf(id), agent?.Unseen == true));
-            var view = tab.View;
-            Action go = () => GoToTerminalTab(id);
-            Action stop = () => view.SendTerminalInput("\u0003");
-            _actions[$"terminal:{id}"] = (go, stop);
-            _actions[$"claude:{id}"] = (go, stop);
-            foreach (var program in programs)
-                _actions[$"program:{id}:{program.Id}"] = (go, stop);
         }
-
-        var servers = lsp.ServerStatuses;
-        foreach (var server in servers)
-            _actions[$"lsp:{server.Executable}|{server.Root}"] = (OpenLspSettings, null);
-
-        var entries = RunningEntries.Build(terminalSources, servers);
-        vm.Running.Apply(entries, DateTime.UtcNow);
-        UpdateActivityMark();
+        vm.Running.Apply(RunningEntries.Build(terminalSources), DateTime.UtcNow);
     }
 
     /// <summary>そのペインを見えるようにして焦点を移す。</summary>
@@ -118,16 +105,5 @@ internal sealed class RunningFeature(
     {
         panes.EnsureVisible(kind);
         panes.Focus(kind);
-    }
-
-    private void GoToTerminalTab(Guid tabId) => terminals.GoTo(tabId);
-
-    private void OpenLspSettings() => vm.OpenSettings(SettingsCategory.Lsp);
-
-    /// <summary>ActivityBar のアイコンに、人の番の数を添える（面を開いていなくても気づけるように）。</summary>
-    private void UpdateActivityMark()
-    {
-        if (vm.ActivityBar.ItemFor(SidebarPanel.Running) is { } item)
-            item.Badge = vm.Running.AttentionCount > 0 ? vm.Running.AttentionCount.ToString() : null;
     }
 }

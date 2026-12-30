@@ -159,7 +159,7 @@ public sealed partial class TabEntryViewModel : ObservableObject
     }
     private ClaudeAgentState? _agentState;
 
-    /// <summary>2 行目の先頭に出す Claude の状態（「● 承認待ち」など。一覧・動いているもの面と同じ語）。</summary>
+    /// <summary>2 行目の先頭に出す Claude の状態（「● 承認待ち」など。一覧・動いているものと同じ語）。</summary>
     public string? AgentLabel => AgentState is { } state ? ClaudeAgentTab.Label(state) : null;
     public bool HasAgent => AgentState is not null;
     /// <summary>承認か質問の答えを待って止まっている。</summary>

@@ -119,7 +119,7 @@ internal sealed class PaneActivityTracker
 
     /// <summary>
     /// ターミナルの中のプログラムが OSC 7501 で状態を申告した（§24.61）。Claude Code の申告は承認待ち・作業中・ターンの終わりの
-    /// 正本にし（タイトルの印・フックより正確）、Claude 以外の申告は動いているもの面のために持つ。
+    /// 正本にし（タイトルの印・フックより正確）、Claude 以外の申告は動いているもののために持つ。
     /// 承認待ちは、フックと同じく見ているペインでは残さない（ダイアログが目の前にある）。
     /// </summary>
     public ProgramStatusTransition TerminalProgramStatusChanged(

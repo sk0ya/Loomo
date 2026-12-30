@@ -5,7 +5,7 @@ namespace sk0ya.Loomo.App.Services;
 
 /// <summary>
 /// ターミナルタブごとのいまの様子（§24.53）。場所・ブランチ・前面のコマンド・最後に終わったコマンドをタブ ID ごとに持ち、
-/// TABS の行の 2 行目へ流す。動いているもの面（§24.54）も同じ表を読む。
+/// TABS の行の 2 行目へ流す。動いているもの（§24.54）も同じ表を読む。
 /// <para>材料はシェル統合の合図だけ：OSC 133 の A（プロンプト＝cwd が確定した）・C（走り始め）・D（終わり）と、
 /// OSC 633;E（コマンド行）。ブランチは cwd から <c>.git/HEAD</c> を裏で読む（git は起こさない）。</para>
 /// </summary>
@@ -14,7 +14,7 @@ internal sealed class TerminalStatusBoard(TabsViewModel tabs, IWorkspaceService 
     private readonly Dictionary<Guid, TerminalTabStatus> _status = new();
     private DispatcherTimer? _timer;
 
-    /// <summary>あるタブの様子が変わった（動いているもの面が引き直す合図）。</summary>
+    /// <summary>あるタブの様子が変わった（動いているものが引き直す合図）。</summary>
     public event Action? Changed;
 
     /// <summary>時計が進んだ（経過時間だけを引き直す合図）。</summary>

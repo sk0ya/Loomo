@@ -26,7 +26,6 @@ public partial class ShellWindow {
             [SidebarPanel.Git] = SidebarGitPanel,
             [SidebarPanel.Tabs] = SidebarTabs,
             [SidebarPanel.WorkItems] = SidebarWorkItems,
-            [SidebarPanel.Running] = SidebarRunning,
         };
     private IReadOnlyDictionary<SidebarPanel, FrameworkElement>? _sidebarPanelViews;
 

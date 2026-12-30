@@ -29,7 +29,12 @@ internal static class InstanceRelay
         string[]? Urls = null,
         Location[]? Locations = null,
         string? Executable = null,
-        string? Payload = null);
+        string? Payload = null)
+    {
+        /// <summary>頼んできたプロセス。受け口が書き入れる（本文の申告は信じない）。</summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int Sender { get; init; }
+    }
 
     /// <summary>行付きの場所（<c>loomo://</c>・§24.59）。古い受け手は知らない項目として読み飛ばす。</summary>
     internal sealed record Location(string File, int Line, int Column, string? Folder = null, string? Commit = null);
@@ -188,7 +193,7 @@ internal sealed class InstanceRelayServer : IDisposable
                 "open" => Accept(message),
                 "handoff" => Handoff(message.Executable),
                 not null when Operations is { } operations
-                    => await operations(message).ConfigureAwait(false) ?? new InstanceRelay.Reply(false),
+                    => await operations(message with { Sender = SenderOf(pipe) }).ConfigureAwait(false) ?? new InstanceRelay.Reply(false),
                 _ => new InstanceRelay.Reply(false),
             };
             await InstanceRelay.WriteLineAsync(pipe,
@@ -200,6 +205,13 @@ internal sealed class InstanceRelayServer : IDisposable
             // 相手が途中で消えた。受け口は次の接続を待ち続ける。
         }
     }
+
+    private static int SenderOf(NamedPipeServerStream pipe)
+        => GetNamedPipeClientProcessId(pipe.SafePipeHandle, out var id) ? (int)id : 0;
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetNamedPipeClientProcessId(Microsoft.Win32.SafeHandles.SafePipeHandle pipe, out uint processId);
 
     internal static ExternalOpenRequest ToRequest(InstanceRelay.Message message)
         => new(message.Folder, message.Files ?? [], message.Urls ?? [],

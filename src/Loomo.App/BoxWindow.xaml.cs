@@ -45,6 +45,7 @@ internal sealed partial class BoxWindow : Window, IBoxView
         WorkspaceSwitcher.CloseRequested += (_, _) => WorkspacePopup.IsOpen = false;
         WorkspaceSwitcher.RemoveRequested += OnRemoveWorkspace;
         PopupReopenGuard.Track(WorkspacePopup);
+        InitializeRunning();
         WorkspacePopup.Closed += (_, _) => _box.GiveForegroundSoon();
         Deactivated += (_, _) =>
         {
@@ -252,7 +253,7 @@ internal sealed partial class BoxWindow : Window, IBoxView
     IntPtr IBoxView.Handle => _handle;
     bool IBoxView.IsMinimized => WindowState == WindowState.Minimized;
     bool IBoxView.IsSpanned => _spanRestore is not null;
-    bool IBoxView.HoldsForeground => WorkspacePopup.IsOpen || _openMenus > 0 || _searching || !IsWindowEnabled(_handle);
+    bool IBoxView.HoldsForeground => WorkspacePopup.IsOpen || _runningPinned || _openMenus > 0 || _searching || !IsWindowEnabled(_handle);
     bool IBoxView.HasOpenWindows => _tools.Count > 0;
 
     ScreenRect? IBoxView.Slot(int index)
@@ -276,6 +277,7 @@ internal sealed partial class BoxWindow : Window, IBoxView
         RightSlot.Child = Cover(_box.Shown.ElementAtOrDefault(1));
         ShowStart(_box.AtStart);
         SearchBox.IsEnabled = SearchButton.IsEnabled = _box.CanSearch;
+        RunningButton.Visibility = _box.AtStart ? Visibility.Collapsed : Visibility.Visible;
         TileButton.Visibility = _box.Rooms.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
         TileButton.ToolTip = pair ? "並べるのをやめる" : "左右に並べる";
         System.Windows.Automation.AutomationProperties.SetName(TileButton, (string)TileButton.ToolTip);
@@ -352,6 +354,10 @@ internal sealed partial class BoxWindow : Window, IBoxView
             else
                 BoxNative.PutBelow(handle, front);   // よそのアプリへ移った：その上に残らない
         }
+        if (on)
+            RaiseRunning();
+        else
+            RunningPopup.IsOpen = false;
     }
 
     void IBoxView.ShowError(string message) => Dialogs.Message(this, message, "Loomo", MessageBoxButton.OK, MessageBoxImage.Error);
@@ -480,7 +486,7 @@ internal sealed partial class BoxWindow : Window, IBoxView
     private void FitTabs()
     {
         var search = SearchBox.IsVisible ? SearchBox.ActualWidth + SearchBox.Margin.Right : SearchButton.IsVisible ? SearchButton.ActualWidth : 0;
-        var free = Bar.ActualWidth - (RightButtons.ActualWidth - search) - MenuButton.ActualWidth - NewButton.ActualWidth - 60;
+        var free = Bar.ActualWidth - (RightButtons.ActualWidth - search) - MenuButton.ActualWidth - RunningButton.ActualWidth - NewButton.ActualWidth - 60;
         var box = SearchBox.Width + SearchBox.Margin.Right;
         var open = _searching || TabScroll.ExtentWidth <= free - box;
         SearchBox.Visibility = open && !_box.AtStart ? Visibility.Visible : Visibility.Collapsed;

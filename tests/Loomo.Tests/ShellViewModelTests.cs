@@ -279,9 +279,9 @@ public class ShellViewModelTests
         var primary = sut.ActivePanel;
         var secondary = sut.SecondaryPanel;
 
-        sut.ActivityBar.Move(sut.ActivityBar.ItemFor(SidebarPanel.Running)!, ActivityBarSlot.Primary, 0);
+        sut.ActivityBar.Move(sut.ActivityBar.ItemFor(SidebarPanel.Git)!, ActivityBarSlot.Secondary, 0);
 
-        Assert.False(sut.IsPanelShowing(SidebarPanel.Running));
+        Assert.False(sut.IsPanelShowing(SidebarPanel.Git));
         Assert.Equal(primary, sut.ActivePanel);
         Assert.Equal(secondary, sut.SecondaryPanel);
         Assert.True(sut.IsSidebarVisible);
@@ -298,7 +298,7 @@ public class ShellViewModelTests
         settings.ActivityBar.SecondarySelection = "todo";
         var sut = CreateSut(activityBar: new ActivityBarViewModel(settings));
 
-        Assert.Equal(["tabs", "running"], sut.ActivityBar.SecondaryItems.Select(i => i.Id));
+        Assert.Equal(["tabs"], sut.ActivityBar.SecondaryItems.Select(i => i.Id));
         Assert.Equal(SidebarPanel.Tabs, sut.SecondaryPanel);
         Assert.False(sut.RestorePanel(SidebarPanel.Todo));
         Assert.Equal(SidebarPanel.Tabs, sut.SecondaryPanel);
@@ -309,8 +309,6 @@ public class ShellViewModelTests
     {
         var sut = CreateSut();
 
-        sut.ActivityBar.Move(sut.ActivityBar.ItemFor(SidebarPanel.Running)!, ActivityBarSlot.Primary, 0);
-
         sut.ActivityBar.Move(sut.ActivityBar.ItemFor(SidebarPanel.Tabs)!, ActivityBarSlot.Primary, 0);
 
         Assert.Equal(SidebarPanel.Tabs, sut.ActivePanel);
@@ -319,14 +317,12 @@ public class ShellViewModelTests
     }
 
     [Fact]
-    public void ShowRunning_switches_panel_and_keeps_open()
+    public void 箱へ移した動いているものは_軌跡から戻っても空の面を開かない()
     {
         var sut = CreateSut();
 
-        sut.ShowRunningCommand.Execute(null);
-        // 既定では動いているものは中段（タブ一覧の下）に住むので、中段の区画で開く。
-        Assert.True(sut.IsSecondarySidebarVisible);
-        Assert.Equal(SidebarPanel.Running, sut.SecondaryPanel);
+        Assert.False(sut.RestorePanel(SidebarPanel.Running));
+        Assert.NotEqual(SidebarPanel.Running, sut.SecondaryPanel);
     }
 
     [Fact]

@@ -43,6 +43,8 @@ public sealed partial class BoxRoom : ObservableObject
     internal Process? Process { get; set; }
     internal IntPtr Window { get; set; }
     internal RoomReport Report { get; set; } = new();
+    /// <summary>この部屋で動いているもの（部屋が送ってきたまま）。</summary>
+    internal IReadOnlyList<RunningEntry> Running { get; set; } = [];
     internal DateTime LastActiveUtc { get; set; }
     /// <summary>部屋の窓が画面に出ているか（箱が出した・隠した記録）。</summary>
     internal bool Visible { get; set; }

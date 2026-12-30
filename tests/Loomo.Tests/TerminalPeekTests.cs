@@ -47,7 +47,7 @@ public sealed class TerminalPeekTests : IDisposable
     public async Task 送るときは文字列とEnterを分け_空ならEnterだけ_送ったら入力欄を空にする()
     {
         var sent = new List<string>();
-        var vm = new TerminalPeekViewModel(Guid.NewGuid(), "pwsh", () => Task.FromResult<string?>("PS>"), text => { sent.Add(text); return true; });
+        var vm = new TerminalPeekViewModel(Guid.NewGuid(), "pwsh", () => Task.FromResult<string?>("PS>"), text => { sent.Add(text); return Task.FromResult(true); });
 
         vm.Input = "1";
         await vm.SendCommand.ExecuteAsync(null);
@@ -59,10 +59,18 @@ public sealed class TerminalPeekTests : IDisposable
         vm.Dispose();
     }
 
+    [Theory]
+    [InlineData("dotnet test", true)]
+    [InlineData("\r", true)]
+    [InlineData("\u0003", false)]
+    [InlineData("a\rb", false)]
+    [InlineData("", false)]
+    public void 部屋が受けるのは確定した1行とEnterだけ(string text, bool expected) => Assert.Equal(expected, RunningFeature.IsSendable(text));
+
     [Fact]
     public async Task 画面を取れなければ理由を出して入力を止める()
     {
-        var vm = new TerminalPeekViewModel(Guid.NewGuid(), "pwsh", () => Task.FromResult<string?>(null), _ => true);
+        var vm = new TerminalPeekViewModel(Guid.NewGuid(), "pwsh", () => Task.FromResult<string?>(null), _ => Task.FromResult(true));
 
         await vm.RefreshAsync();
 

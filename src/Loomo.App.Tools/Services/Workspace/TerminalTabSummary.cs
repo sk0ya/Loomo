@@ -8,7 +8,7 @@ using sk0ya.Loomo.Services;
 namespace sk0ya.Loomo.App.Services;
 
 /// <summary>
-/// 1 つのターミナルタブのいまの様子（§24.53）。TABS の行の 2 行目と、動いているもの面（§24.54）の行が同じものを読む。
+/// 1 つのターミナルタブのいまの様子（§24.53）。TABS の行の 2 行目と、動いているもの（§24.54）の行が同じものを読む。
 /// <para>前面のコマンドは OSC 133 の C〜D の間（<see cref="RunningCommand"/>）、最後に終わったものは E→C→D で揃った 1 回分
 /// （<see cref="LastRun"/>・§24.20 と同じ組み立て）。cwd はシェル統合が知らせる値、ブランチは cwd から <c>.git/HEAD</c> を読む。</para>
 /// </summary>

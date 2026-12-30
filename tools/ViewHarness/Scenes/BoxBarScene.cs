@@ -7,7 +7,7 @@ using sk0ya.Loomo.App.Views;
 
 namespace ViewHarness.Scenes;
 
-/// <summary>箱の窓の上の帯（Loomo のメニュー・部屋のタブ・＋・検索・左右に並べる・窓のボタン）。実物の <see cref="BoxWindow"/> の中身を外して描く。
+/// <summary>箱の窓の上の帯（Loomo のメニュー・動いているもの・部屋のタブ・＋・検索・左右に並べる・窓のボタン）。実物の <see cref="BoxWindow"/> の中身を外して描く。
 /// 部屋は起こさない（見本のタブを入れるだけ）。保存は一時フォルダーへ向ける。</summary>
 public sealed class BoxBarScene : IScene
 {
@@ -67,6 +67,19 @@ public sealed class BoxBarScene : IScene
             Add("Grabble", active: false, paired: true, attention: 12);
             Add("a", active: false, paired: true, working: true);
             Refresh();
+        }),
+        new SceneStep("running", () =>
+        {
+            Show(("Loomo", true, false, false));
+            _box!.Rooms[0].Running = [new RunningEntry("terminal:" + Guid.NewGuid(), RunningEntryKind.Terminal, "make", "", null, RunningEntryTone.Normal, true, RunningEntries.RunningGroup)];
+            _box.Running.Refresh();
+        }),
+        new SceneStep("attention", () =>
+        {
+            _box!.Rooms.Clear();
+            Add("Loomo", active: true, attention: 12);
+            _box.Running.Refresh();
+            ((IBoxView)_window).Refresh();
         }),
         new SceneStep("pair", () =>
         {

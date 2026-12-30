@@ -26,7 +26,7 @@ internal sealed class PaneActivityMonitor(
     public event Action<Guid>? ClaudeStateChanged;
     /// <summary>そのタブの Claude Code のターンが終わった（開いたままのタブを読み直す・動きを録る・§44.3）。</summary>
     public event Action<Guid>? ClaudeTurnEnded;
-    /// <summary>ターミナルで動いているプログラムが変わった（動いているもの面・§24.54）。</summary>
+    /// <summary>ターミナルで動いているプログラムが変わった（動いているもの・§24.54）。</summary>
     public event Action? ProgramsChanged;
 
     /// <summary>ターミナルのどれかで最後に終わったコマンド（コマンド行・終了コード）。Git ペインの bisect が判定に使う（§24.100）。</summary>

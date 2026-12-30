@@ -43,7 +43,7 @@ internal sealed record ClaudeAgentTab(
     /// <summary>止まって人を待っている（承認・質問のダイアログが開いている）。この間に文字と Enter を送ると選択肢を選んでしまう。</summary>
     public static bool IsBlocked(ClaudeAgentState state) => state is ClaudeAgentState.NeedsApproval or ClaudeAgentState.Asking;
 
-    /// <summary>人の番（<c>Ctrl+Shift+J</c> の行き先・動いているもの面の「あなたの番」）。</summary>
+    /// <summary>人の番（<c>Ctrl+Shift+J</c> の行き先・動いているものの「あなたの番」）。</summary>
     public static bool IsHumanTurn(ClaudeAgentState state)
         => IsBlocked(state) || state is ClaudeAgentState.MaybeReply or ClaudeAgentState.TurnEnded;
 }

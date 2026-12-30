@@ -13,6 +13,7 @@ public partial class ShellWindow : IBoxedRoomView {
     internal BoxedRoomFeature EnterBox(BoxLink link, InstanceRelayServer relay, RoomPlace place) {
         var box = _boxed = new BoxedRoomFeature(link, relay, this, _vm, _lspWorkspace, _terminal, _workspace) {
             Blocker = StableSwitchBlocker,
+            Running = () => Running,
         };
         _boxPlace = place;
         ShowActivated = place.Shown;

@@ -110,7 +110,7 @@
     </Window.Resources>
 
     <DockPanel>
-        <!-- ===== 帯：Loomo のメニュー・部屋のタブ・＋ …… 検索・左右に並べる・窓のボタン ===== -->
+        <!-- ===== 帯：Loomo のメニュー・動いているもの・部屋のタブ・＋ …… 検索・左右に並べる・窓のボタン ===== -->
         <Grid x:Name="Bar" DockPanel.Dock="Top" Height="36" Background="{DynamicResource ActivityBarBg}">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
                 <!-- 左端まで詰める：最大化中に画面の角を押しても届く。 -->
@@ -128,6 +128,52 @@
                         <Path Style="{StaticResource BarIcon}" VerticalAlignment="Center" Margin="6,1,0,0" Data="M0,0 L3.5,3.5 L7,0" />
                     </StackPanel>
                 </Button>
+                <!-- ToolTip は付けない：載せると一覧そのものが直下に出る。 -->
+                <Button x:Name="RunningButton" Style="{StaticResource BarIconButton}" Width="Auto" MinWidth="36"
+                        AutomationProperties.Name="{Binding SpokenName}" Click="OnRunningClick" WindowChrome.IsHitTestVisibleInChrome="True">
+                    <StackPanel Orientation="Horizontal" Margin="8,0">
+                        <Path VerticalAlignment="Center" Data="M0,0 L9,5.5 L0,11 Z"
+                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                        <!-- 人の番があればその数を面で塗り、無ければ動いている数だけを出す。 -->
+                        <Border x:Name="RunningBadge" CornerRadius="9" Padding="5,1" Margin="4,0,0,0" VerticalAlignment="Center">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="{DynamicResource Accent}" />
+                                    <Setter Property="TextElement.Foreground" Value="{DynamicResource AccentFg}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Attention}" Value="0">
+                                            <Setter Property="Background" Value="Transparent" />
+                                            <Setter Property="TextElement.Foreground" Value="{DynamicResource FgDim}" />
+                                        </DataTrigger>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding Attention}" Value="0" />
+                                                <Condition Binding="{Binding Count}" Value="0" />
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </MultiDataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <TextBlock FontSize="{DynamicResource Fs11}" FontWeight="Bold"
+                                       Foreground="{Binding (TextElement.Foreground), ElementName=RunningBadge}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="{Binding Attention}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Attention}" Value="0">
+                                                <Setter Property="Text" Value="{Binding Count}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Border>
+                    </StackPanel>
+                </Button>
+                <Popup x:Name="RunningPopup" Placement="Bottom" PlacementTarget="{Binding ElementName=RunningButton}" AllowsTransparency="True">
+                    <views:RunningBoardView x:Name="RunningBoard" />
+                </Popup>
                 <ScrollViewer x:Name="TabScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
                               Focusable="False" PreviewMouseWheel="OnTabWheel" WindowChrome.IsHitTestVisibleInChrome="True">
                     <ItemsControl x:Name="Tabs" ItemTemplate="{StaticResource RoomTab}">

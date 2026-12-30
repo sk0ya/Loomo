@@ -20,14 +20,14 @@ public sealed partial class TerminalPeekViewModel : ObservableObject, IDisposabl
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(900);
 
     private readonly Func<Task<string?>> _fetch;
-    private readonly Func<string, bool> _send;
+    private readonly Func<string, Task<bool>> _send;
     private readonly DispatcherTimer _timer;
     private bool _fetching;
     private bool _disposed;
 
     /// <param name="fetch">画面の末尾を取る。取れなければ null。</param>
     /// <param name="send">そのタブへ文字列を送る（送れたら true）。</param>
-    public TerminalPeekViewModel(Guid tabId, string title, Func<Task<string?>> fetch, Func<string, bool> send)
+    public TerminalPeekViewModel(Guid tabId, string title, Func<Task<string?>> fetch, Func<string, Task<bool>> send)
     {
         TabId = tabId;
         Title = title;
@@ -88,14 +88,14 @@ public sealed partial class TerminalPeekViewModel : ObservableObject, IDisposabl
     {
         var text = Input;
         // 文字列と Enter を分けて送る。続けて一度に送ると、貼り付けとみなして Enter を改行として受け取るプログラム（Claude Code 等）がある。
-        if (text.Length > 0 && !_send(text))
+        if (text.Length > 0 && !await _send(text))
         {
             Status = "送れませんでした（タブが閉じられたかもしれません）。";
             return;
         }
         if (text.Length > 0)
             await Task.Delay(60);
-        if (!_send("\r"))
+        if (!await _send("\r"))
         {
             Status = "送れませんでした（タブが閉じられたかもしれません）。";
             return;

@@ -40,7 +40,7 @@ internal sealed class ClaudeHooksFeature(
     public event Action<Guid>? IdlePrompted;
 
     /// <summary>そのタブの Claude の最後の返事の書き出しが変わった（ターンの終わりに読んだ・次の頼みごとで消えた）。
-    /// 「返事待ちかも」（§38.12）と動いているもの面（§24.54）を引き直す合図。</summary>
+    /// 「返事待ちかも」（§38.12）と動いているもの（§24.54）を引き直す合図。</summary>
     public event Action<Guid>? ReplyChanged
     {
         add => _replies.Changed += value;

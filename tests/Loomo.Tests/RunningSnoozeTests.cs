@@ -7,7 +7,7 @@ using Xunit;
 
 namespace sk0ya.Loomo.Tests;
 
-/// <summary>§24.71 動いているもの面の行を「あとで」に回す——下へ退けて人の番から外し、状態が変わったら戻す。</summary>
+/// <summary>§24.71 動いているものの行を「あとで」に回す——下へ退けて人の番から外し、状態が変わったら戻す。</summary>
 public sealed class RunningSnoozeTests
 {
     private static readonly DateTime Now = new(2026, 10, 25, 3, 0, 0, DateTimeKind.Utc);
@@ -17,26 +17,18 @@ public sealed class RunningSnoozeTests
             attention ? RunningEntryTone.Attention : RunningEntryTone.Normal, CanStop: !attention,
             attention ? RunningEntries.AttentionGroup : RunningEntries.RunningGroup);
 
-    private static RunningEntry Server()
-        => new("lsp:x", RunningEntryKind.LanguageServer, "roslyn", "app · 準備完了", null,
-            RunningEntryTone.Quiet, false, RunningEntries.ResidentGroup);
-
     [Fact]
     public void Snoozed_row_moves_below_everything_and_leaves_the_attention_count()
     {
         var model = new RunningViewModel();
-        model.Apply([Claude("a", "入力待ち", true), Claude("b", "入力待ち", true), Server()], Now);
-        Assert.Equal(2, model.AttentionCount);
-        var raised = 0;
-        model.AttentionChanged += (_, _) => raised++;
+        model.Apply([Claude("a", "入力待ち", true), Claude("b", "入力待ち", true), Claude("c", "作業中", false)], Now);
+        Assert.Equal(2, model.TabAttentionCount);
 
-        model.SnoozeCommand.Execute(model.Items.First(i => i.Key == "claude:a"));
+        model.Snooze("claude:a");
 
-        Assert.Equal(1, model.AttentionCount);
-        Assert.Equal(1, raised);
-        var last = model.Items.Last();
+        Assert.Equal(1, model.TabAttentionCount);
+        var last = model.Entries.Last();
         Assert.Equal("claude:a", last.Key);
-        Assert.True(last.IsSnoozed);
         Assert.Equal(RunningEntries.SnoozedGroup, last.Group);
     }
 
@@ -44,7 +36,7 @@ public sealed class RunningSnoozeTests
     public void 作業中とみなすのは_動いている_Claude_だけ()
     {
         var model = new RunningViewModel();
-        model.Apply([Claude("a", "待機", false) with { CanStop = false }, Server()], Now);
+        model.Apply([Claude("a", "待機", false) with { CanStop = false }], Now);
         Assert.False(model.IsClaudeWorking);
         model.Apply([Claude("a", "作業中", false)], Now);
         Assert.True(model.IsClaudeWorking);
@@ -57,17 +49,17 @@ public sealed class RunningSnoozeTests
     {
         var model = new RunningViewModel();
         model.Apply([Claude("a", "入力待ち", true)], Now);
-        model.SnoozeCommand.Execute(model.Items.Single());
+        model.Snooze("claude:a");
 
         model.Apply([Claude("a", "入力待ち", true)], Now.AddMinutes(5));   // 同じ状態のまま（時間だけ経った）
-        Assert.True(model.Items.Single().IsSnoozed);
+        Assert.Equal(RunningEntries.SnoozedGroup, model.Entries.Single().Group);
 
         model.Apply([Claude("a", "作業中", false)], Now.AddMinutes(6));    // 動き出した
-        Assert.False(model.Items.Single().IsSnoozed);
+        Assert.NotEqual(RunningEntries.SnoozedGroup, model.Entries.Single().Group);
 
         model.Apply([Claude("a", "入力待ち", true)], Now.AddMinutes(9));   // また待っている＝新しい知らせ
-        Assert.False(model.Items.Single().IsSnoozed);
-        Assert.Equal(1, model.AttentionCount);
+        Assert.NotEqual(RunningEntries.SnoozedGroup, model.Entries.Single().Group);
+        Assert.Equal(1, model.TabAttentionCount);
     }
 
     [Fact]
@@ -77,34 +69,17 @@ public sealed class RunningSnoozeTests
         var entry = Claude("a", "入力待ち", true);
         snoozed[entry.Key] = RunningEntries.SnoozeSignature(entry);
 
-        var rows = RunningEntries.ApplySnooze([Server()], snoozed);   // 「あとで」にした行はもう居ない
-        Assert.Equal("lsp:x", Assert.Single(rows).Key);
+        var rows = RunningEntries.ApplySnooze([Claude("b", "作業中", false)], snoozed);   // 「あとで」にした行はもう居ない
+        Assert.Equal("claude:b", Assert.Single(rows).Key);
         Assert.Empty(snoozed);
 
         var model = new RunningViewModel();
         model.Apply([entry], Now);
-        model.SnoozeCommand.Execute(model.Items.Single());
-        model.UnsnoozeCommand.Execute(model.Items.Single());
-        Assert.False(model.Items.Single().IsSnoozed);
-        Assert.Equal(1, model.AttentionCount);
+        model.Snooze("claude:a");
+        model.Unsnooze("claude:a");
+        Assert.NotEqual(RunningEntries.SnoozedGroup, model.Entries.Single().Group);
+        Assert.Equal(1, model.TabAttentionCount);
     }
 
-    private static RunningEntry Row(string key, string group)
-        => new(key, RunningEntryKind.Terminal, key, "", null, RunningEntryTone.Normal, false, group);
 
-    [Fact]
-    public void A_row_that_changes_group_and_moves_does_not_break_the_grouped_view()
-    {
-        // 見出しが変わった行を Move すると、ライブグルーピングでないビューが古い見出しの中で動かそうとして
-        // ArgumentOutOfRangeException で落ちていた（別 PC で発生・2026-12-24）。
-        var model = new RunningViewModel();
-        model.Apply([Row("a", RunningEntries.AttentionGroup), Row("b", RunningEntries.RunningGroup), Row("c", RunningEntries.ResidentGroup)], Now);
-
-        model.Apply([Row("c", RunningEntries.AttentionGroup), Row("a", RunningEntries.RunningGroup), Row("b", RunningEntries.RunningGroup)], Now);
-
-        Assert.Equal(["c", "a", "b"], model.Items.Select(i => i.Key));
-        var groups = model.View.Groups!.Cast<System.Windows.Data.CollectionViewGroup>()
-            .Select(g => $"{g.Name}:{string.Join(",", g.Items.Cast<RunningItemViewModel>().Select(i => i.Key))}");
-        Assert.Equal([$"{RunningEntries.AttentionGroup}:c", $"{RunningEntries.RunningGroup}:a,b"], groups);
-    }
 }
