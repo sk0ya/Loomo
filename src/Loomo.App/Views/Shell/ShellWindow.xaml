@@ -924,28 +924,34 @@
                     <Border DockPanel.Dock="Top" Background="{DynamicResource BgAlt}"
                             BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="10,6"
                             Visibility="{Binding LspPrompt.IsVisible, Converter={StaticResource BoolToVis}}">
+                        <!-- 文と操作は上下に分ける（下の外部変更のバーと同じ。横並びだと狭いエディタ枠で文が1字ずつ折り返す）。 -->
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" VerticalAlignment="Center" TextWrapping="Wrap"
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap"
                                        Foreground="{DynamicResource Fg}" FontSize="{DynamicResource Fs12}"
                                        Text="{Binding LspPrompt.Message}" />
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                            <Button Grid.Column="1" Style="{StaticResource CaptionButton}" Width="Auto" Height="Auto" MinWidth="24" MinHeight="22"
+                                    VerticalAlignment="Top" Margin="8,0,0,0"
+                                    Content="×" ToolTip="閉じる" Command="{Binding LspPrompt.CloseCommand}" />
+                            <WrapPanel Grid.Row="1" Grid.ColumnSpan="2" Margin="0,4,0,0">
                                 <Button Content="インストール" Style="{StaticResource FlatButton}"
-                                        FontSize="{DynamicResource Fs11}" Padding="8,2" Margin="0,0,6,0"
+                                        FontSize="{DynamicResource Fs11}" Padding="8,2" Margin="0,2,6,0"
                                         Command="{Binding LspPrompt.InstallCommand}"
                                         Visibility="{Binding LspPrompt.CanInstall, Converter={StaticResource BoolToVis}}" />
                                 <Button Content="設定を開く" Style="{StaticResource SecondaryButton}"
-                                        FontSize="{DynamicResource Fs11}" Padding="8,2" Margin="0,0,6,0"
+                                        FontSize="{DynamicResource Fs11}" Padding="8,2" Margin="0,2,6,0"
                                         Command="{Binding LspPrompt.OpenSettingsCommand}" />
                                 <Button Content="今後表示しない" Style="{StaticResource SecondaryButton}"
-                                        FontSize="{DynamicResource Fs11}" Padding="8,2" Margin="0,0,6,0"
+                                        FontSize="{DynamicResource Fs11}" Padding="8,2" Margin="0,2,6,0"
                                         Command="{Binding LspPrompt.DismissForeverCommand}" />
-                                <Button Style="{StaticResource CaptionButton}" Width="24" Height="22"
-                                        Content="×" ToolTip="閉じる" Command="{Binding LspPrompt.CloseCommand}" />
-                            </StackPanel>
+                            </WrapPanel>
                         </Grid>
                     </Border>
                     <!-- 外部変更のバー（§24.57）：未保存の編集があるタブのファイルがエディタの外で書き換わった。
