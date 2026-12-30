@@ -73,6 +73,8 @@
                     <StackPanel Margin="8,4,8,8">
                         <RadioButton Style="{StaticResource CategoryNavItem}" Content="🎨  外観"
                                      IsChecked="{Binding SettingsCategory, Converter={StaticResource EnumToBool}, ConverterParameter=Appearance}" />
+                        <RadioButton Style="{StaticResource CategoryNavItem}" Content="▭  タイトルバー"
+                                     IsChecked="{Binding SettingsCategory, Converter={StaticResource EnumToBool}, ConverterParameter=TitleBar}" />
                         <RadioButton Style="{StaticResource CategoryNavItem}" Content="📝  エディタ"
                                      IsChecked="{Binding SettingsCategory, Converter={StaticResource EnumToBool}, ConverterParameter=Editor}" />
                         <RadioButton Style="{StaticResource CategoryNavItem}" Content="🖥  ターミナル"
@@ -324,6 +326,20 @@
 
                                 <TextBlock Text="{Binding Formatter.Status}" TextWrapping="Wrap" Margin="0,12,0,0"
                                            Foreground="{DynamicResource FgDim}" FontSize="{DynamicResource Fs11}" />
+                            </StackPanel>
+
+                            <!-- ===== タイトルバー ===== -->
+                            <StackPanel Visibility="{Binding SettingsCategory, Converter={StaticResource EnumToVis}, ConverterParameter=TitleBar}">
+                                <TextBlock Style="{StaticResource SectionTitle}" Text="タイトルバーに出す項目" Margin="0,0,0,4" />
+                                <ItemsControl ItemsSource="{Binding TitleBar.Items}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <CheckBox IsChecked="{Binding IsShown}" Content="{Binding Label}" Margin="0,8,0,0" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Style="{StaticResource FieldHint}" TextWrapping="Wrap" Margin="0,12,0,0"
+                                           Text="並びは、タイトルバーの項目を右クリックして変えられます。" />
                             </StackPanel>
 
                             <!-- ===== 既定のアプリ（Windows からファイル・フォルダー・Web を Loomo で開く） ===== -->

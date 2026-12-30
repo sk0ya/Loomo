@@ -433,9 +433,6 @@
                              クイックアクセスへ分けてある。 -->
                         <views:FolderTreeView x:Name="SidebarFolderTree" DataContext="{Binding FolderTree}" />
                         <views:GitPanelView x:Name="SidebarGitPanel" DataContext="{Binding GitPanel}" />
-                        <!-- Azure DevOps：自分に割り当たっている Work Item（ShellWindow.WorkItems.cs）。 -->
-                        <views:WorkItemsView x:Name="SidebarWorkItems" DataContext="{Binding WorkItems}"
-                                             Visibility="Collapsed" />
                     </Grid>
 
                     <GridSplitter x:Name="SidebarSectionSplitter" Grid.Row="1"

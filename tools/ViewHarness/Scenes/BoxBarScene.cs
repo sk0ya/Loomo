@@ -4,6 +4,9 @@ using System.Windows.Controls;
 using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.App.ViewModels;
 using sk0ya.Loomo.App.Views;
+using sk0ya.Loomo.Core.Settings;
+using sk0ya.Loomo.Services;
+using sk0ya.Loomo.Services.Settings;
 
 namespace ViewHarness.Scenes;
 
@@ -13,6 +16,7 @@ public sealed class BoxBarScene : IScene
 {
     private BoxController? _box;
     private BoxWindow _window = null!;
+    private TitleBarViewModel _titleBar = null!;
 
     public string Name => "box-bar";
     public string Description => "箱の窓の帯（1 つ・印・並び・落ちた部屋・長い名前・たくさん・報告がまだ）";
@@ -24,8 +28,11 @@ public sealed class BoxBarScene : IScene
         var temp = Path.Combine(Path.GetTempPath(), "loomo-viewharness-box");
         Directory.CreateDirectory(temp);
         var workspaces = new WorkspaceListViewModel(new WorkspaceCatalogStore(Path.Combine(temp, "workspaces.json")), new WorkspaceRoomStore(temp));
+        var settings = new LoomoSettings();
         _box = new BoxController(new BoxStateStore(Path.Combine(temp, "box.json")), remembers: false);
-        _window = new BoxWindow(_box, workspaces, new Lazy<BoxSettingsViewModel>(() => throw new NotSupportedException()), new TaskbarWorkspaceRecentService());
+        _window = new BoxWindow(_box, workspaces, new Lazy<BoxSettingsViewModel>(() => throw new NotSupportedException()), new TaskbarWorkspaceRecentService(),
+            _titleBar = new TitleBarViewModel(settings), new WorkItemsViewModel(settings, new SettingsStore(Path.Combine(temp, "settings.json")), new AzureDevOpsPatStore(),
+                new AzureDevOpsSignIn(Path.Combine(temp, "msal")), new AzureDevOpsWorkItemClient()));
         Show(("Loomo", true, false, false));
         var content = (FrameworkElement)_window.Content;
         _window.Content = null;
@@ -102,6 +109,15 @@ public sealed class BoxBarScene : IScene
         new SceneStep("search-all", () =>
         {
             _box!.SearchIn(BoxSearchPlaces.All);
+            Refresh();
+        }),
+        new SceneStep("arranged", () =>
+        {
+            ((TextBox)_window.FindName("SearchInput")).Clear();
+            Show(("Loomo", true, false, false), ("Editor", false, false, false));
+            _titleBar.Move(TitleBarViewModel.Search, -1, _ => true);
+            _titleBar.Move(TitleBarViewModel.Running, 1, _ => true);
+            _titleBar.Items[1].IsShown = false;
             Refresh();
         }),
         new SceneStep("starting", () =>

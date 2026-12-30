@@ -4,20 +4,13 @@ namespace sk0ya.Loomo.App.Services;
 /// Azure DevOps（Azure Repos）の PR を部屋の中で読む（§24.27.1）。GitHub（§24.27・<see cref="GitHubFeature"/>）と同じ形——
 /// 一覧から選ぶと、その PR でできること（概要と会話を読む・分岐点からの差分・ワークツリーで開く・ブラウザ）を並べる。
 /// <para><b>読むだけ</b>。承認（vote）・コメントは持たない——共有の PAT で Azure DevOps へ書き込む口になるので、
-/// それはブラウザで行う。接続（設定・PAT の候補）は Work Items ペインと同じもの（<see cref="WorkItemsViewModel.ConnectAsync"/>）。</para>
+/// それはブラウザで行う。接続（設定・PAT の候補）は Work Items の一覧と同じもの（<see cref="WorkItemsViewModel.ConnectAsync"/>）。</para>
 /// </summary>
 internal sealed class AzurePullRequestsFeature(
     ShellViewModel vm, GitService git, PullRequestRoom pullRequests,
     IRoomEditors editors, IRoomPalette palette, IRoomBrowser browser, IRoomWindow window)
 {
     private const string Category = "Azure DevOps";
-
-    /// <summary>Work Items ペインの行から PR を選べるようにする。</summary>
-    public void AttachToWorkItems()
-    {
-        if (vm.WorkItems is { } workItems)
-            workItems.PullRequestActionsRequested += pull => OpenActions(pull);
-    }
 
     /// <summary>パレット「Azure DevOps: プルリクエスト」：自分の PR とレビューを頼まれている PR。</summary>
     public async void OpenPullRequests()
@@ -70,7 +63,8 @@ internal sealed class AzurePullRequestsFeature(
         };
     }
 
-    private void OpenActions(AzureDevOpsPullRequest pull)
+    /// <summary>その PR でできることを並べる（一覧・箱の Work Items の行から）。</summary>
+    public void OpenActions(AzureDevOpsPullRequest pull)
     {
         var title = $"PR {pull.Id} {pull.Title}";
         PaletteCommand Act(string label, Action run, string? detail = null)

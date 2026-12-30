@@ -103,13 +103,16 @@ public sealed class LoomoSettings
     /// <summary>ActivityBar（左端の縦帯）の項目配置。上段バーと中段バーのどちらに何を置くかを持つ。</summary>
     public ActivityBarSettings ActivityBar { get; set; } = new();
 
+    /// <summary>タイトルバーの項目の並びと出し入れ。</summary>
+    public TitleBarSettings TitleBar { get; set; } = new();
+
     /// <summary>サイドバーの TABS（タブ一覧）に出す種別。見出しクリックで開く設定ビューから書き戻される。</summary>
     public TabsPanelSettings TabsPanel { get; set; } = new();
 
     /// <summary>エクスプローラー（フォルダーツリー）の表示設定。関連ファイルのまとめ表示など。</summary>
     public ExplorerSettings Explorer { get; set; } = new();
 
-    /// <summary>Azure DevOps 連携（ActivityBar の Work Items）。</summary>
+    /// <summary>Azure DevOps 連携（タイトルバーの Work Items）。</summary>
     public AzureDevOpsSettings AzureDevOps { get; set; } = new();
 
     /// <summary>埋め込み Vim エディタの設定。</summary>
@@ -160,6 +163,15 @@ public enum FileMoveReferenceUpdate
     Always,
     /// <summary>更新しない（言語サーバーへ問い合わせもしない）。</summary>
     Never,
+}
+
+/// <summary>箱のタイトルバーの項目（"running" など）の、ワークスペースのタブの左右の並びと、隠した項目。
+/// 空なら既定の並び。載っていない項目は既定の側の末尾に出る（アプリの更新で項目が増えても消えない）。</summary>
+public sealed class TitleBarSettings
+{
+    public List<string> Left { get; set; } = [];
+    public List<string> Right { get; set; } = [];
+    public List<string> Hidden { get; set; } = [];
 }
 
 /// <summary>ActivityBar（左端の縦帯）の項目配置。Loomo の ActivityBar は上段（画面の上から）と

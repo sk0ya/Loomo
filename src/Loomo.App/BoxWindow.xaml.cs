@@ -35,9 +35,10 @@ internal sealed partial class BoxWindow : Window, IBoxView
     private int _openMenus;
     private DateTime _mainMenuClosedAt;
 
-    public BoxWindow(BoxController box, WorkspaceListViewModel workspaces, Lazy<BoxSettingsViewModel> settings, TaskbarWorkspaceRecentService recent)
+    public BoxWindow(BoxController box, WorkspaceListViewModel workspaces, Lazy<BoxSettingsViewModel> settings, TaskbarWorkspaceRecentService recent,
+        TitleBarViewModel titleBar, WorkItemsViewModel workItems)
     {
-        (_box, _workspaces, _settings, _recent) = (box, workspaces, settings, recent);
+        (_box, _workspaces, _settings, _recent, _titleBar, _workItems) = (box, workspaces, settings, recent, titleBar, workItems);
         InitializeComponent();
         TaskbarItemInfo = new TaskbarItemInfo();
         Tabs.ItemsSource = box.Rooms;
@@ -45,7 +46,7 @@ internal sealed partial class BoxWindow : Window, IBoxView
         WorkspaceSwitcher.CloseRequested += (_, _) => WorkspacePopup.IsOpen = false;
         WorkspaceSwitcher.RemoveRequested += OnRemoveWorkspace;
         PopupReopenGuard.Track(WorkspacePopup);
-        InitializeRunning();
+        InitializeItems();
         WorkspacePopup.Closed += (_, _) => _box.GiveForegroundSoon();
         Deactivated += (_, _) =>
         {
@@ -93,6 +94,8 @@ internal sealed partial class BoxWindow : Window, IBoxView
     {
         if (_settings.IsValueCreated)
             _settings.Value.TakeInSettings(changed);
+        if (changed.Contains("titleBar"))
+            _titleBar.TakeIn();
     }
 
     // ── 窓の場所と大きさ
@@ -198,7 +201,7 @@ internal sealed partial class BoxWindow : Window, IBoxView
             e.Cancel = true;   // 部屋が全部閉じたら、もう一度閉じにくる
     }
 
-    private const int WmSysCommand = 0x0112, WmNcLeftButtonDown = 0x00A1, ScSize = 0xF000, ScMove = 0xF010, ScMaximize = 0xF030, HtCaption = 2;
+    private const int WmSysCommand = 0x0112, WmNcLeftButtonDown = 0x00A1, WmNcRightButtonUp = 0x00A5, ScSize = 0xF000, ScMove = 0xF010, ScMaximize = 0xF030, HtCaption = 2;
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr w, IntPtr l, ref bool handled)
     {
@@ -215,6 +218,10 @@ internal sealed partial class BoxWindow : Window, IBoxView
                 break;
             case WmNcLeftButtonDown:
                 LeaveSearch();   // 帯の空きを押した
+                break;
+            case WmNcRightButtonUp when w.ToInt64() == HtCaption:
+                handled = true;
+                OpenBarMenu();
                 break;
             case BoxNative.WmEnterSizeMove:
                 _box.OnSizing(true);
@@ -253,7 +260,7 @@ internal sealed partial class BoxWindow : Window, IBoxView
     IntPtr IBoxView.Handle => _handle;
     bool IBoxView.IsMinimized => WindowState == WindowState.Minimized;
     bool IBoxView.IsSpanned => _spanRestore is not null;
-    bool IBoxView.HoldsForeground => WorkspacePopup.IsOpen || _runningPinned || _openMenus > 0 || _searching || !IsWindowEnabled(_handle);
+    bool IBoxView.HoldsForeground => WorkspacePopup.IsOpen || _running.IsPinned || _work.IsPinned || _openMenus > 0 || _searching || !IsWindowEnabled(_handle);
     bool IBoxView.HasOpenWindows => _tools.Count > 0;
 
     ScreenRect? IBoxView.Slot(int index)
@@ -279,8 +286,7 @@ internal sealed partial class BoxWindow : Window, IBoxView
         SearchBox.IsEnabled = SearchButton.IsEnabled = _box.CanSearch;
         SearchPlaceText.Text = _box.SearchPlaceLabel;
         SearchPlaceButton.ToolTip = $"探す場所：{SearchPlaceText.Text}";   // 長い名前は欄では切れる
-        RunningButton.Visibility = _box.AtStart ? Visibility.Collapsed : Visibility.Visible;
-        TileButton.Visibility = _box.Rooms.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        ShowItems();
         TileButton.ToolTip = pair ? "並べるのをやめる" : "左右に並べる";
         System.Windows.Automation.AutomationProperties.SetName(TileButton, (string)TileButton.ToolTip);
         if (pair)
@@ -357,9 +363,13 @@ internal sealed partial class BoxWindow : Window, IBoxView
                 BoxNative.PutBelow(handle, front);   // よそのアプリへ移った：その上に残らない
         }
         if (on)
-            RaiseRunning();
+            _running.Raise();
         else
-            RunningPopup.IsOpen = false;
+            _running.Close();
+        if (on)
+            _work.Raise();
+        else
+            _work.Close();
     }
 
     void IBoxView.ShowError(string message) => Dialogs.Message(this, message, "Loomo", MessageBoxButton.OK, MessageBoxImage.Error);
@@ -526,7 +536,13 @@ internal sealed partial class BoxWindow : Window, IBoxView
     private void FitTabs()
     {
         var search = SearchBox.IsVisible ? SearchBox.ActualWidth + SearchBox.Margin.Right : SearchButton.IsVisible ? SearchButton.ActualWidth : 0;
-        var free = Bar.ActualWidth - (RightButtons.ActualWidth - search) - MenuButton.ActualWidth - RunningButton.ActualWidth - NewButton.ActualWidth - 60;
+        var free = Bar.ActualWidth - RightButtons.ActualWidth - LeftItems.ActualWidth + search - MenuButton.ActualWidth - NewButton.ActualWidth - 60;
+        if (SearchItem.Visibility != Visibility.Visible)
+        {
+            TabScroll.MaxWidth = Math.Max(120, free);
+            Resources["TabNameWidth"] = Math.Clamp(TabScroll.MaxWidth - 82, 44, 220);
+            return;
+        }
         var box = SearchBox.Width + SearchBox.Margin.Right;
         var open = _searching || TabScroll.ExtentWidth <= free - box;
         SearchBox.Visibility = open && !_box.AtStart ? Visibility.Visible : Visibility.Collapsed;

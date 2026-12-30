@@ -20,10 +20,10 @@ internal sealed partial class BoxSettingsViewModel : ObservableObject
     [ObservableProperty] private SettingsCategory _settingsCategory = SettingsCategory.Appearance;
 
     public BoxSettingsViewModel(SettingsViewModel settings, AppearanceViewModel appearance, MouseGestureSettingsViewModel mouseGestures,
-        Lazy<KeybindingsViewModel> keyboard, LoomoSettings all, SettingsStore store, LspServerTable servers, FormatterRegistry formatters,
+        Lazy<KeybindingsViewModel> keyboard, TitleBarViewModel titleBar, LoomoSettings all, SettingsStore store, LspServerTable servers, FormatterRegistry formatters,
         Func<string, string?, Task<InstanceRelay.Reply?>> askRoom)
     {
-        (Settings, Appearance, MouseGestures, _keyboard) = (settings, appearance, mouseGestures, keyboard);
+        (Settings, Appearance, MouseGestures, _keyboard, TitleBar) = (settings, appearance, mouseGestures, keyboard, titleBar);
         var terminal = new RemoteTerminal(askRoom);
         _lspRuntime = new RemoteLspRuntime(askRoom);
         Lsp = new LspSettingsViewModel(new LspManagementService(terminal, servers), _lspRuntime, all, store);
@@ -42,6 +42,7 @@ internal sealed partial class BoxSettingsViewModel : ObservableObject
 
     public SettingsViewModel Settings { get; }
     public AppearanceViewModel Appearance { get; }
+    public TitleBarViewModel TitleBar { get; }
     public MouseGestureSettingsViewModel MouseGestures { get; }
     public KeybindingsViewModel Keyboard => _keyboard.Value;
     public LspSettingsViewModel Lsp { get; }

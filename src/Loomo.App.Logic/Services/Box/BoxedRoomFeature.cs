@@ -13,6 +13,8 @@ internal interface IBoxedRoomView
     void ApplyVeil(bool on);
     /// <summary>検索の面を開いて、その語でファイルの中身を探す。</summary>
     void Search(string text, SearchPlace? place);
+    /// <summary>箱の Work Items で選んだ課題・PR を開く。</summary>
+    void OpenWorkItem(WorkItemOrder order);
 }
 
 /// <summary>
@@ -163,12 +165,15 @@ internal sealed class BoxedRoomFeature : IDisposable
             case BoxOps.Search when BoxOps.Read<RoomSearch>(text) is { Text.Length: > 0 } search:
                 _view.Search(search.Text, search.Place);
                 break;
+            case BoxOps.WorkItem when BoxOps.Read<WorkItemOrder>(text) is { } order:
+                _view.OpenWorkItem(order);
+                break;
             case BoxOps.Install:
                 return new InstanceRelay.Reply(IsKnownInstall(text) && _terminal.TryRunInVisibleTerminal(text!));
             case BoxOps.LspStatus:
                 return new InstanceRelay.Reply(true, Payload: BoxOps.Write(_lsp.ServerStatuses));
-            case BoxOps.RunningDo when BoxOps.Read<RunningOrder>(text) is { } order:
-                Running?.Invoke().Do(order);
+            case BoxOps.RunningDo when BoxOps.Read<RunningOrder>(text) is { } todo:
+                Running?.Invoke().Do(todo);
                 break;
             case BoxOps.Peek when Guid.TryParse(text, out var tab) && Running is { } running:
                 return new InstanceRelay.Reply(true, Payload: await running().PeekAsync(tab));

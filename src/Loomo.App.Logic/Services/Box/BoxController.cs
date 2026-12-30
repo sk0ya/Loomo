@@ -23,6 +23,8 @@ internal interface IBoxView
     void OpenNewRoomMenu();
     /// <summary>「動いているもの」の一覧を開く（開いていれば閉じる）。</summary>
     void ToggleRunning();
+    /// <summary>自分の Work Items の一覧を開く（開いていれば閉じる）。</summary>
+    void ToggleWorkItems();
     void ShowError(string message);
     void Restore();
     void Minimize();
@@ -597,6 +599,7 @@ internal sealed class BoxController : IDisposable
             case BoxCommand.CloseBox: _view?.Close(); break;
             case BoxCommand.NewRoom: _view?.OpenNewRoomMenu(); break;
             case BoxCommand.ShowRunning: _view?.ToggleRunning(); break;
+            case BoxCommand.ShowWorkItems: _view?.ToggleWorkItems(); break;
             case BoxCommand.NextRoom when _layout.Neighbour(1) is { } next: Select(next); break;
             case BoxCommand.PreviousRoom when _layout.Neighbour(-1) is { } previous: Select(previous); break;
             case BoxCommand.TileRoom when _layout.Shown.Count == 2: Untile(); break;
@@ -1024,6 +1027,9 @@ internal sealed class BoxController : IDisposable
     public bool CanSearch => Active is { IsUp: true, Folder: not null };
 
     /// <summary>選んでいる部屋の検索の面を開いて探す。部屋が受け取れば true。</summary>
+    public async Task<bool> OpenWorkItemAsync(WorkItemOrder order)
+        => Active is { } room && await room.AskAsync(BoxOps.WorkItem, BoxOps.Write(order)) is { Ok: true };
+
     public async Task<bool> SearchAsync(string text)
         => Active is { } room && await room.AskAsync(BoxOps.Search,
             BoxOps.Write(new RoomSearch(text, BoxSearchPlaces.Resolve(_searchIn, room.Folder, SearchTargets())))) is { Ok: true };

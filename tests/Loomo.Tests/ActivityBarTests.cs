@@ -8,14 +8,14 @@ namespace sk0ya.Loomo.Tests;
 /// （区画への載せ替えは <c>ShellWindow.ActivityBar.cs</c>、開閉は <see cref="ShellViewModelTests"/>）。</summary>
 public sealed class ActivityBarTests
 {
-    private static readonly string[] Known = ["explorer", "git", "workitems", "tabs"];
+    private static readonly string[] Known = ["explorer", "git", "tabs"];
 
     [Fact]
     public void 初回起動は中段にタブ一覧を配置する()
     {
         var sut = new ActivityBarViewModel();
 
-        Assert.Equal(["explorer", "git", "workitems"], sut.PrimaryItems.Select(i => i.Id));
+        Assert.Equal(["explorer", "git"], sut.PrimaryItems.Select(i => i.Id));
         Assert.Equal(["tabs"], sut.SecondaryItems.Select(i => i.Id));
         Assert.Equal(ActivityBarSlot.Secondary, sut.SlotOf(SidebarPanel.Tabs));
         Assert.Equal(ActivityBarSlot.Primary, sut.SlotOf(SidebarPanel.Explorer));
@@ -25,14 +25,14 @@ public sealed class ActivityBarTests
     public void 保存された並びを復元し未知のIdは読み捨てる()
     {
         var (primary, secondary) = ActivityBarViewModel.Arrange(
-            Known, ["tabs", "todo", "running", "git", "からっぽ"], ["explorer"]);
+            Known, ["tabs", "todo", "running", "workitems", "git", "からっぽ"], ["explorer"]);
 
-        // 保存された順がそのまま並びになり、知らない Id（撤去した todo・箱へ移した running を含む）は落ちる。
+        // 保存された順がそのまま並びになり、知らない Id（撤去した todo・箱へ移した running・workitems を含む）は落ちる。
         Assert.Equal("explorer", secondary[0]);
         Assert.Equal(["tabs", "git"], primary.Take(2));
         // 保存に無かった項目は消さずに既定の段（既定が中段なのはタブ一覧）の末尾へ落とす
         // ——アプリ更新で項目が増えても消えない。
-        Assert.Equal(["tabs", "git", "workitems"], primary);
+        Assert.Equal(["tabs", "git"], primary);
         Assert.Equal(["explorer"], secondary);
     }
 
@@ -45,7 +45,7 @@ public sealed class ActivityBarTests
         Assert.Equal("git", secondary[0]);
         Assert.DoesNotContain("tabs", secondary);
         // 保存に無かった残りはそれぞれの既定の段の末尾へ。
-        Assert.Equal(["tabs", "explorer", "workitems"], primary);
+        Assert.Equal(["tabs", "explorer"], primary);
         Assert.Equal(["git"], secondary);
     }
 
@@ -57,16 +57,17 @@ public sealed class ActivityBarTests
         var git = sut.ItemFor(SidebarPanel.Git)!;
 
         Assert.True(sut.Move(tabs, ActivityBarSlot.Primary, 0));
-        Assert.Equal(["tabs", "explorer", "git", "workitems"], sut.PrimaryItems.Select(i => i.Id));
+        Assert.Equal(["tabs", "explorer", "git"], sut.PrimaryItems.Select(i => i.Id));
         Assert.Empty(sut.SecondaryItems);
         Assert.Equal(ActivityBarSlot.Primary, tabs.Slot);
 
         // 同じ段の中での並べ替え（下へ動かすと抜けたぶん詰まる）。
-        Assert.True(sut.Move(git, ActivityBarSlot.Primary, 4));
-        Assert.Equal(["tabs", "explorer", "workitems", "git"], sut.PrimaryItems.Select(i => i.Id));
-        // 自分の前（3）も自分の直後（4＝末尾）も「いまと同じ場所」なので動かさない。
+        Assert.True(sut.Move(git, ActivityBarSlot.Primary, 1));
+        Assert.True(sut.Move(git, ActivityBarSlot.Primary, 3));
+        Assert.Equal(["tabs", "explorer", "git"], sut.PrimaryItems.Select(i => i.Id));
+        // 自分の前（2）も自分の直後（3＝末尾）も「いまと同じ場所」なので動かさない。
+        Assert.False(sut.Move(git, ActivityBarSlot.Primary, 2));
         Assert.False(sut.Move(git, ActivityBarSlot.Primary, 3));
-        Assert.False(sut.Move(git, ActivityBarSlot.Primary, 4));
     }
 
     /// <summary>一番下へ落としたら一番下に入ること。挿入位置（0〜件数）を件数-1へ丸めていた頃は
@@ -79,7 +80,7 @@ public sealed class ActivityBarTests
 
         Assert.True(sut.Move(explorer, ActivityBarSlot.Primary, sut.PrimaryItems.Count));
 
-        Assert.Equal(["git", "workitems", "explorer"], sut.PrimaryItems.Select(i => i.Id));
+        Assert.Equal(["git", "explorer"], sut.PrimaryItems.Select(i => i.Id));
     }
 
     /// <summary>段をまたいだのか並べ替えただけなのかを通知で区別すること
@@ -106,7 +107,7 @@ public sealed class ActivityBarTests
 
         sut.Move(sut.ItemFor(SidebarPanel.Git)!, ActivityBarSlot.Secondary, 0);
 
-        Assert.Equal(["explorer", "workitems"], settings.ActivityBar.Primary);
+        Assert.Equal(["explorer"], settings.ActivityBar.Primary);
         Assert.Equal(["git", "tabs"], settings.ActivityBar.Secondary);
 
         // 保存した並びで起動し直すとそのまま戻る。
@@ -118,11 +119,11 @@ public sealed class ActivityBarTests
     public void 出せない面はその段の既定候補から外す()
     {
         var sut = new ActivityBarViewModel();
-        sut.Move(sut.ItemFor(SidebarPanel.WorkItems)!, ActivityBarSlot.Secondary, 0);
-        sut.SetAvailable(SidebarPanel.WorkItems, false);
+        sut.Move(sut.ItemFor(SidebarPanel.Git)!, ActivityBarSlot.Secondary, 0);
+        sut.SetAvailable(SidebarPanel.Git, false);
 
-        Assert.False(sut.Holds(ActivityBarSlot.Secondary, SidebarPanel.WorkItems));
+        Assert.False(sut.Holds(ActivityBarSlot.Secondary, SidebarPanel.Git));
         Assert.Equal(SidebarPanel.Tabs, sut.FirstAvailablePanel(ActivityBarSlot.Secondary));
-        Assert.Equal(SidebarPanel.Git, sut.FirstAvailablePanel(ActivityBarSlot.Primary, excluding: SidebarPanel.Explorer));
+        Assert.Null(sut.FirstAvailablePanel(ActivityBarSlot.Primary, excluding: SidebarPanel.Explorer));
     }
 }

@@ -73,7 +73,7 @@ public sealed partial class ActivityBarViewModel : ObservableObject
     private readonly List<ActivityBarItemViewModel> _items;
 
     /// <summary>既定で上段に並ぶ項目 Id（上から順）。</summary>
-    public static readonly string[] DefaultPrimaryIds = ["explorer", "git", "workitems"];
+    public static readonly string[] DefaultPrimaryIds = ["explorer", "git"];
 
     /// <summary>既定で中段に並ぶ項目 Id。</summary>
     public static readonly string[] DefaultSecondaryIds = ["tabs"];
@@ -87,7 +87,6 @@ public sealed partial class ActivityBarViewModel : ObservableObject
             new("explorer", SidebarPanel.Explorer, "🗂", "エクスプローラ", "ExplorerPanelButton"),
             new("git", SidebarPanel.Git, "⎇", "Git", "GitPanelButton"),
             new("tabs", SidebarPanel.Tabs, "▤", "タブ一覧", "TabsPanelButton"),
-            new("workitems", SidebarPanel.WorkItems, "📋", "自分の Work Items（Azure DevOps）", "WorkItemsPanelButton"),
         ];
 
         var layout = Arrange(

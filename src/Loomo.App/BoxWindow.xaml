@@ -110,8 +110,18 @@
     </Window.Resources>
 
     <DockPanel>
-        <!-- ===== 帯：Loomo のメニュー・動いているもの・部屋のタブ・＋ …… 検索・左右に並べる・窓のボタン ===== -->
-        <Grid x:Name="Bar" DockPanel.Dock="Top" Height="36" Background="{DynamicResource ActivityBarBg}">
+        <!-- ===== 帯：Loomo のメニュー・項目・部屋のタブ・＋ …… 項目・窓のボタン。項目の並びと出し入れは人が決める（BoxWindow.Items.cs） ===== -->
+        <Grid x:Name="Bar" DockPanel.Dock="Top" Height="36" Background="{DynamicResource ActivityBarBg}"
+              ContextMenuOpening="OnBarMenuOpening">
+            <Grid.ContextMenu>
+                <ContextMenu x:Name="BarMenu" Style="{StaticResource FileContextMenu}" Opened="OnMainMenuOpened" Closed="OnMenuClosed" />
+            </Grid.ContextMenu>
+            <Popup x:Name="RunningPopup" Placement="Bottom" AllowsTransparency="True">
+                <views:RunningBoardView x:Name="RunningBoard" />
+            </Popup>
+            <Popup x:Name="WorkItemsPopup" Placement="Bottom" AllowsTransparency="True">
+                <views:WorkItemsView x:Name="WorkItemsBoard" />
+            </Popup>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
                 <!-- 左端まで詰める：最大化中に画面の角を押しても届く。 -->
                 <Button x:Name="MenuButton" Style="{StaticResource BarIconButton}" Width="48" ToolTip="Loomo のメニュー"
@@ -128,52 +138,56 @@
                         <Path Style="{StaticResource BarIcon}" VerticalAlignment="Center" Margin="6,1,0,0" Data="M0,0 L3.5,3.5 L7,0" />
                     </StackPanel>
                 </Button>
-                <!-- ToolTip は付けない：載せると一覧そのものが直下に出る。 -->
-                <Button x:Name="RunningButton" Style="{StaticResource BarIconButton}" Width="Auto" MinWidth="36"
-                        AutomationProperties.Name="{Binding SpokenName}" Click="OnRunningClick" WindowChrome.IsHitTestVisibleInChrome="True">
-                    <StackPanel Orientation="Horizontal" Margin="8,0">
-                        <Path VerticalAlignment="Center" Data="M0,0 L9,5.5 L0,11 Z"
-                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                        <!-- 人の番があればその数を面で塗り、無ければ動いている数だけを出す。 -->
-                        <Border x:Name="RunningBadge" CornerRadius="9" Padding="5,1" Margin="4,0,0,0" VerticalAlignment="Center">
-                            <Border.Style>
-                                <Style TargetType="Border">
-                                    <Setter Property="Background" Value="{DynamicResource Accent}" />
-                                    <Setter Property="TextElement.Foreground" Value="{DynamicResource AccentFg}" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Attention}" Value="0">
-                                            <Setter Property="Background" Value="Transparent" />
-                                            <Setter Property="TextElement.Foreground" Value="{DynamicResource FgDim}" />
-                                        </DataTrigger>
-                                        <MultiDataTrigger>
-                                            <MultiDataTrigger.Conditions>
-                                                <Condition Binding="{Binding Attention}" Value="0" />
-                                                <Condition Binding="{Binding Count}" Value="0" />
-                                            </MultiDataTrigger.Conditions>
-                                            <Setter Property="Visibility" Value="Collapsed" />
-                                        </MultiDataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Border.Style>
-                            <TextBlock FontSize="{DynamicResource Fs11}" FontWeight="Bold"
-                                       Foreground="{Binding (TextElement.Foreground), ElementName=RunningBadge}">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Text" Value="{Binding Attention}" />
+                <StackPanel x:Name="LeftItems" Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True">
+                    <!-- ToolTip は付けない：載せると一覧そのものが直下に出る。 -->
+                    <Button x:Name="RunningButton" Style="{StaticResource BarIconButton}" Width="Auto" MinWidth="36"
+                            AutomationProperties.Name="{Binding SpokenName}" Click="OnRunningClick">
+                        <StackPanel Orientation="Horizontal" Margin="8,0">
+                            <Path VerticalAlignment="Center" Data="M0,0 L9,5.5 L0,11 Z"
+                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                            <!-- 人の番があればその数を面で塗り、無ければ動いている数だけを出す。 -->
+                            <Border x:Name="RunningBadge" CornerRadius="9" Padding="5,1" Margin="4,0,0,0" VerticalAlignment="Center">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background" Value="{DynamicResource Accent}" />
+                                        <Setter Property="TextElement.Foreground" Value="{DynamicResource AccentFg}" />
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Attention}" Value="0">
-                                                <Setter Property="Text" Value="{Binding Count}" />
+                                                <Setter Property="Background" Value="Transparent" />
+                                                <Setter Property="TextElement.Foreground" Value="{DynamicResource FgDim}" />
                                             </DataTrigger>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding Attention}" Value="0" />
+                                                    <Condition Binding="{Binding Count}" Value="0" />
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </MultiDataTrigger>
                                         </Style.Triggers>
                                     </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                        </Border>
-                    </StackPanel>
-                </Button>
-                <Popup x:Name="RunningPopup" Placement="Bottom" PlacementTarget="{Binding ElementName=RunningButton}" AllowsTransparency="True">
-                    <views:RunningBoardView x:Name="RunningBoard" />
-                </Popup>
+                                </Border.Style>
+                                <TextBlock FontSize="{DynamicResource Fs11}" FontWeight="Bold"
+                                           Foreground="{Binding (TextElement.Foreground), ElementName=RunningBadge}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="{Binding Attention}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Attention}" Value="0">
+                                                    <Setter Property="Text" Value="{Binding Count}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Border>
+                        </StackPanel>
+                    </Button>
+                    <!-- ToolTip は付けない：載せると一覧が直下に出て、重なる。 -->
+                    <Button x:Name="WorkItemsButton" Style="{StaticResource BarIconButton}" AutomationProperties.Name="自分の Work Items"
+                            Click="OnWorkItemsClick">
+                        <Path Style="{StaticResource BarIcon}" Data="M0.5,1.5 H11.5 V13.5 H0.5 Z M3.5,0.5 H8.5 V3 H3.5 Z M3,6.5 H9 M3,9 H9 M3,11.5 H7" />
+                    </Button>
+                </StackPanel>
                 <ScrollViewer x:Name="TabScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
                               Focusable="False" PreviewMouseWheel="OnTabWheel" WindowChrome.IsHitTestVisibleInChrome="True">
                     <ItemsControl x:Name="Tabs" ItemTemplate="{StaticResource RoomTab}">
@@ -196,76 +210,80 @@
 
             <StackPanel x:Name="RightButtons" Orientation="Horizontal" HorizontalAlignment="Right"
                         Background="{DynamicResource ActivityBarBg}" WindowChrome.IsHitTestVisibleInChrome="True">
-                <!-- 選んでいる部屋のファイルの中身を探す。タブで帯が埋まったら虫眼鏡だけにし、押すと欄になる（FitTabs）。 -->
-                <Border x:Name="SearchBox" Width="350" MinHeight="26" Margin="0,0,8,0" VerticalAlignment="Center" CornerRadius="4"
-                        BorderThickness="1" Background="{DynamicResource Bg}" Cursor="IBeam"
-                        ToolTip="ファイルの中身を検索（Enter）" MouseLeftButtonDown="OnSearchBoxMouseDown"
-                        KeyboardNavigation.TabNavigation="Cycle" GotKeyboardFocus="OnSearchFocused" LostKeyboardFocus="OnSearchUnfocused" PreviewKeyDown="OnSearchKeyDown">
-                    <Border.Style>
-                        <Style TargetType="Border">
-                            <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
-                            <Style.Triggers>
-                                <Trigger Property="IsKeyboardFocusWithin" Value="True">
-                                    <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
-                                </Trigger>
-                                <Trigger Property="IsEnabled" Value="False">
-                                    <Setter Property="Opacity" Value="0.5" />
-                                </Trigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Border.Style>
-                    <DockPanel>
-                        <Path DockPanel.Dock="Left" Width="12" Height="12" Stretch="Uniform" Margin="8,0,2,0" VerticalAlignment="Center"
-                              Stroke="{DynamicResource FgDim}" StrokeThickness="1.2" Data="{StaticResource SearchGlyph}" />
-                        <!-- 探す場所。項目は開くたびに作る。 -->
-                        <Button x:Name="SearchPlaceButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="Auto" Height="Auto"
-                                Cursor="Arrow" ToolTip="探す場所" AutomationProperties.Name="探す場所" Click="OnSearchPlaceClick">
-                            <Button.ContextMenu>
-                                <ContextMenu x:Name="SearchPlaceMenu" Style="{StaticResource FileContextMenu}" MaxHeight="520" Opened="OnMainMenuOpened" Closed="OnSearchPlaceMenuClosed" />
-                            </Button.ContextMenu>
-                            <StackPanel Orientation="Horizontal" Margin="8,0">
-                                <TextBlock x:Name="SearchPlaceText" Text="このワークスペース" MaxWidth="165" TextTrimming="CharacterEllipsis"
-                                           Foreground="{DynamicResource FgDim}" FontSize="{DynamicResource Fs12}" VerticalAlignment="Center" />
-                                <Path Style="{StaticResource BarIcon}" VerticalAlignment="Center" Margin="6,1,0,0" Data="M0,0 L3.5,3.5 L7,0" />
-                            </StackPanel>
+                <StackPanel x:Name="RightItems" Orientation="Horizontal">
+                    <StackPanel x:Name="SearchItem" Orientation="Horizontal">
+                        <!-- 選んでいる部屋のファイルの中身を探す。タブで帯が埋まったら虫眼鏡だけにし、押すと欄になる（FitTabs）。 -->
+                        <Border x:Name="SearchBox" Width="350" MinHeight="26" Margin="0,0,8,0" VerticalAlignment="Center" CornerRadius="4"
+                                BorderThickness="1" Background="{DynamicResource Bg}" Cursor="IBeam"
+                                ToolTip="ファイルの中身を検索（Enter）" MouseLeftButtonDown="OnSearchBoxMouseDown"
+                                KeyboardNavigation.TabNavigation="Cycle" GotKeyboardFocus="OnSearchFocused" LostKeyboardFocus="OnSearchUnfocused" PreviewKeyDown="OnSearchKeyDown">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+                                    <Style.Triggers>
+                                        <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+                                        </Trigger>
+                                        <Trigger Property="IsEnabled" Value="False">
+                                            <Setter Property="Opacity" Value="0.5" />
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <DockPanel>
+                                <Path DockPanel.Dock="Left" Width="12" Height="12" Stretch="Uniform" Margin="8,0,2,0" VerticalAlignment="Center"
+                                      Stroke="{DynamicResource FgDim}" StrokeThickness="1.2" Data="{StaticResource SearchGlyph}" />
+                                <!-- 探す場所。項目は開くたびに作る。 -->
+                                <Button x:Name="SearchPlaceButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="Auto" Height="Auto"
+                                        Cursor="Arrow" ToolTip="探す場所" AutomationProperties.Name="探す場所" Click="OnSearchPlaceClick">
+                                    <Button.ContextMenu>
+                                        <ContextMenu x:Name="SearchPlaceMenu" Style="{StaticResource FileContextMenu}" MaxHeight="520" Opened="OnMainMenuOpened" Closed="OnSearchPlaceMenuClosed" />
+                                    </Button.ContextMenu>
+                                    <StackPanel Orientation="Horizontal" Margin="8,0">
+                                        <TextBlock x:Name="SearchPlaceText" Text="このワークスペース" MaxWidth="165" TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource FgDim}" FontSize="{DynamicResource Fs12}" VerticalAlignment="Center" />
+                                        <Path Style="{StaticResource BarIcon}" VerticalAlignment="Center" Margin="6,1,0,0" Data="M0,0 L3.5,3.5 L7,0" />
+                                    </StackPanel>
+                                </Button>
+                                <Border DockPanel.Dock="Right" Width="1" Margin="0,5" Background="{DynamicResource Border}" />
+                                <Grid>
+                                    <TextBox x:Name="SearchInput" Background="Transparent" BorderThickness="0" Padding="4,2" MaxLength="500"
+                                             VerticalContentAlignment="Center" AutomationProperties.Name="ファイルの中身を検索">
+                                        <TextBox.ContextMenu>
+                                            <ContextMenu>
+                                                <MenuItem Header="切り取り" Command="Cut" />
+                                                <MenuItem Header="コピー" Command="Copy" />
+                                                <MenuItem Header="貼り付け" Command="Paste" />
+                                            </ContextMenu>
+                                        </TextBox.ContextMenu>
+                                    </TextBox>
+                                    <TextBlock Text="検索" IsHitTestVisible="False" Margin="6,0,0,0" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource FgDim}" FontSize="{DynamicResource Fs13}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Text, ElementName=SearchInput}" Value="">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Grid>
+                            </DockPanel>
+                        </Border>
+                        <Button x:Name="SearchButton" Style="{StaticResource BarIconButton}" ToolTip="ファイルの中身を検索"
+                                AutomationProperties.Name="ファイルの中身を検索" Click="OnSearchButtonClick" Visibility="Collapsed">
+                            <Path Style="{StaticResource BarIcon}" Width="13" Height="13" Stretch="Uniform" Data="{StaticResource SearchGlyph}" />
                         </Button>
-                        <Border DockPanel.Dock="Right" Width="1" Margin="0,5" Background="{DynamicResource Border}" />
-                        <Grid>
-                            <TextBox x:Name="SearchInput" Background="Transparent" BorderThickness="0" Padding="4,2" MaxLength="500"
-                                     VerticalContentAlignment="Center" AutomationProperties.Name="ファイルの中身を検索">
-                                <TextBox.ContextMenu>
-                                    <ContextMenu>
-                                        <MenuItem Header="切り取り" Command="Cut" />
-                                        <MenuItem Header="コピー" Command="Copy" />
-                                        <MenuItem Header="貼り付け" Command="Paste" />
-                                    </ContextMenu>
-                                </TextBox.ContextMenu>
-                            </TextBox>
-                            <TextBlock Text="検索" IsHitTestVisible="False" Margin="6,0,0,0" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource FgDim}" FontSize="{DynamicResource Fs13}">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Text, ElementName=SearchInput}" Value="">
-                                                <Setter Property="Visibility" Value="Visible" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                        </Grid>
-                    </DockPanel>
-                </Border>
-                <Button x:Name="SearchButton" Style="{StaticResource BarIconButton}" ToolTip="ファイルの中身を検索"
-                        AutomationProperties.Name="ファイルの中身を検索" Click="OnSearchButtonClick" Visibility="Collapsed">
-                    <Path Style="{StaticResource BarIcon}" Width="13" Height="13" Stretch="Uniform" Data="{StaticResource SearchGlyph}" />
-                </Button>
-                <!-- 部屋が 2 つ以上あるときだけ出す。並べている間は面で塗る。 -->
-                <Button x:Name="TileButton" Style="{StaticResource BarIconButton}" ToolTip="左右に並べる"
-                        AutomationProperties.Name="左右に並べる" Click="OnTileClick" Visibility="Collapsed">
-                    <Path Style="{StaticResource BarIcon}" StrokeThickness="1.1" Data="M0.5,0.5 H6 V11.5 H0.5 Z M8,0.5 H13.5 V11.5 H8 Z" />
-                </Button>
+                    </StackPanel>
+                    <!-- 部屋が 2 つ以上あるときだけ出す。並べている間は面で塗る。 -->
+                    <Button x:Name="TileButton" Style="{StaticResource BarIconButton}" ToolTip="左右に並べる"
+                            AutomationProperties.Name="左右に並べる" Click="OnTileClick" Visibility="Collapsed">
+                        <Path Style="{StaticResource BarIcon}" StrokeThickness="1.1" Data="M0.5,0.5 H6 V11.5 H0.5 Z M8,0.5 H13.5 V11.5 H8 Z" />
+                    </Button>
+                </StackPanel>
                 <Border Width="1" Margin="6,8" Background="{DynamicResource Border}" />
                 <Button Style="{StaticResource CaptionButton}" ToolTip="最小化" AutomationProperties.Name="最小化" Click="OnMinimizeClick">
                     <Path Style="{StaticResource BarIcon}" Data="M0,5 H10" />

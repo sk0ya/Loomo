@@ -56,6 +56,8 @@ internal static class BoxOps
     public const string Notify = "room.notify";
     /// <summary>帯の検索欄に打たれた語で、ファイルの中身を探す（検索の面を開く）。中身は <see cref="RoomSearch"/>。</summary>
     public const string Search = "room.search";
+    /// <summary>箱の Work Items の行を、この部屋で開く・始める（<see cref="WorkItemOrder"/>）。</summary>
+    public const string WorkItem = "room.workItem";
     /// <summary>箱の「動いているもの」の行への操作（<see cref="RunningOrder"/>）。</summary>
     public const string RunningDo = "room.runningDo";
     /// <summary>ターミナルのタブ（ID）の画面の末尾を見せる。取れなければ <c>Payload</c> は null。</summary>
@@ -77,7 +79,7 @@ internal static class BoxCommand
     public const string Move = "move", ToggleMaximize = "maximize", Minimize = "minimize", CloseBox = "closeAll";
     public const string NewRoom = "new", NextRoom = "next", PreviousRoom = "previous", TileRoom = "tile", CloseRoom = "close";
     public const string MoveRoomLeft = "moveLeft", MoveRoomRight = "moveRight", RoomToNewWindow = "newWindow";
-    public const string ShowRunning = "running";
+    public const string ShowRunning = "running", ShowWorkItems = "workItems";
 }
 
 /// <summary>帯の検索欄からの頼み。</summary>
@@ -96,6 +98,12 @@ internal sealed record RunningOrder(string Action, string Key)
 {
     public const string Go = "go", Stop = "stop", Snooze = "snooze", Unsnooze = "unsnooze";
 }
+
+/// <summary>箱の Work Items からの頼み。どれか 1 つだけが入る。</summary>
+/// <param name="Url">ブラウザペインで開くページ（<paramref name="Title"/> はタブの名前）。</param>
+/// <param name="Start">この課題で作業を始める（ブランチとワークツリーを作るダイアログを出す）。</param>
+/// <param name="Pull">この PR でできること（読む・差分・ワークツリー）を並べる。</param>
+internal sealed record WorkItemOrder(string? Url = null, string? Title = null, WorkTicket? Start = null, AzureDevOpsPullRequest? Pull = null);
 
 internal sealed record PeekInput(Guid Tab, string Text);
 

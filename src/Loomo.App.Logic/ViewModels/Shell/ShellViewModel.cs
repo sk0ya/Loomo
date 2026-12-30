@@ -18,7 +18,7 @@ public enum SidebarPanel
     Solution,
     /// <summary>ワークスペースの TODO タグ一覧。2026-12-30 撤去した。過去の軌跡に残っているので値だけ残す。</summary>
     Todo,
-    /// <summary>Azure DevOps の自分の Work Items。既定では上段バーの Git の下に住む。</summary>
+    /// <summary>Azure DevOps の自分の Work Items（§24.140）。2026-12-30 に箱のタイトルバーへ移した。軌跡が記録しているので値だけ残す。</summary>
     WorkItems,
     /// <summary>動いているもの（§24.54）。2026-12-30 に箱のタイトルバーへ移した。軌跡が記録しているので値だけ残す。</summary>
     Running
@@ -33,7 +33,8 @@ public enum SettingsCategory
     Browser,
     Lsp,
     Formatter,
-    DefaultApps
+    DefaultApps,
+    TitleBar
 }
 
 /// <summary>ルートウィンドウの ViewModel。各ペインの VM を束ねる。</summary>
@@ -102,7 +103,7 @@ public sealed partial class ShellViewModel : ObservableObject
     /// ドラッグ＆ドロップの結果を settings.json へ持ち越す。</summary>
     public ActivityBarViewModel ActivityBar { get; }
 
-    /// <summary>Azure DevOps の Work Items（サイドバーの面 <see cref="SidebarPanel.WorkItems"/>）。テストの組み立てでは無いことがある。</summary>
+    /// <summary>Azure DevOps の Work Itemsへの接続（PR を読む機能が使う。一覧は箱が持つ・§24.140）。テストの組み立てでは無いことがある。</summary>
     public WorkItemsViewModel? WorkItems { get; }
 
     /// <summary>この部屋で動いているもの（§24.54）。</summary>
@@ -225,7 +226,6 @@ public sealed partial class ShellViewModel : ObservableObject
         ActivityBar = activityBar ?? new ActivityBarViewModel();
         WorkItems = workItems;
         ClaudeUsage = claudeUsage;
-        ActivityBar.SetAvailable(SidebarPanel.WorkItems, WorkItems is not null);
         // 段を移しても「見えているか」は変えない。見えていたパネルは移した先でも見えたまま、閉じていた
         // パネルは閉じたまま移る（以前は移した先で必ず開いていたので、見ていないパネルが勝手に出てきた）。
         // 見えていたパネルが抜けた区画は畳む——代わりのパネルを出すと、それも見ていないものが出てくることになる。
@@ -412,11 +412,11 @@ public sealed partial class ShellViewModel : ObservableObject
     [RelayCommand]
     private void CloseSettingsOverlay() => IsSettingsOverlayOpen = false;
 
-    /// <summary>軌跡（§27）から過去のパネルへ戻る。もう出せないパネル——撤去したソリューションと TODO の一覧、箱へ移した動いているもの——は開かない。
+    /// <summary>軌跡（§27）から過去のパネルへ戻る。もう出せないパネル——撤去したソリューションと TODO の一覧、箱へ移した動いているものと Work Items——は開かない。
     /// ActivityBar のアイコンが無いので、開いてしまうと中身の無い列が残り、閉じる導線が無くなる。</summary>
     public bool RestorePanel(SidebarPanel panel)
     {
-        if (panel is SidebarPanel.Solution or SidebarPanel.Todo or SidebarPanel.Running) return false;
+        if (panel is SidebarPanel.Solution or SidebarPanel.Todo or SidebarPanel.Running or SidebarPanel.WorkItems) return false;
         Reveal(panel);
         return true;
     }

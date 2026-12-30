@@ -180,6 +180,7 @@ public sealed class SettingsStore
         public List<PersistedBrowserScript>? BrowserScripts { get; set; }
         public PersistedLsp? Lsp { get; set; }
         public PersistedActivityBar? ActivityBar { get; set; }
+        public PersistedTitleBar? TitleBar { get; set; }
         public PersistedTabsPanel? TabsPanel { get; set; }
         public PersistedExplorer? Explorer { get; set; }
         public PersistedAzureDevOps? AzureDevOps { get; set; }
@@ -217,6 +218,7 @@ public sealed class SettingsStore
             BrowserScripts = s.BrowserScripts.Select(PersistedBrowserScript.From).ToList(),
             Lsp = PersistedLsp.From(s.Lsp),
             ActivityBar = PersistedActivityBar.From(s.ActivityBar),
+            TitleBar = PersistedTitleBar.From(s.TitleBar),
             TabsPanel = PersistedTabsPanel.From(s.TabsPanel),
             Explorer = PersistedExplorer.From(s.Explorer),
             AzureDevOps = PersistedAzureDevOps.From(s.AzureDevOps),
@@ -261,6 +263,7 @@ public sealed class SettingsStore
             }
             Lsp?.ApplyTo(s.Lsp);                 // 旧設定（null）は空（=促しを抑止しない）を維持
             ActivityBar?.ApplyTo(s.ActivityBar); // 旧設定（null）は空＝既定配置を維持
+            TitleBar?.ApplyTo(s.TitleBar);       // 旧設定（null）は空＝既定の並びを維持
             TabsPanel?.ApplyTo(s.TabsPanel);     // 旧設定（null）は3種とも表示を維持
             Explorer?.ApplyTo(s.Explorer);       // 旧設定（null）は既定（まとめ表示 ON・既定ルール）を維持
             AzureDevOps?.ApplyTo(s.AzureDevOps); // 旧設定（null）は未設定のまま
@@ -394,6 +397,17 @@ public sealed class SettingsStore
                 if (!string.IsNullOrWhiteSpace(key) && !string.IsNullOrWhiteSpace(value))
                     e.FileNestingPatterns.Add(new(key.Trim(), value.Trim()));
         }
+    }
+
+    private sealed class PersistedTitleBar
+    {
+        public List<string>? Left { get; set; }
+        public List<string>? Right { get; set; }
+        public List<string>? Hidden { get; set; }
+
+        public static PersistedTitleBar From(TitleBarSettings t) => new() { Left = [.. t.Left], Right = [.. t.Right], Hidden = [.. t.Hidden] };
+
+        public void ApplyTo(TitleBarSettings t) => (t.Left, t.Right, t.Hidden) = (Left ?? [], Right ?? [], Hidden ?? []);
     }
 
     private sealed class PersistedActivityBar

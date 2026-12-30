@@ -36,6 +36,8 @@ internal sealed partial class BoxApp : Application
         services.AddSingleton<Func<string, string?, Task<InstanceRelay.Reply?>>>(
             (op, payload) => _box.Active?.AskAsync(op, payload) ?? Task.FromResult<InstanceRelay.Reply?>(null));
         services.AddSingleton<BoxSettingsViewModel>();
+        services.AddSingleton<TitleBarViewModel>();
+        services.AddSingleton<WorkItemsViewModel>();
         _services = services.BuildServiceProvider();
         _services.GetRequiredService<AppBootstrapper>().Initialize();
 
@@ -45,7 +47,8 @@ internal sealed partial class BoxApp : Application
 
         var window = new BoxWindow(_box, _services.GetRequiredService<WorkspaceListViewModel>(),
             new Lazy<BoxSettingsViewModel>(() => _services.GetRequiredService<BoxSettingsViewModel>()),
-            _services.GetRequiredService<TaskbarWorkspaceRecentService>());
+            _services.GetRequiredService<TaskbarWorkspaceRecentService>(), _services.GetRequiredService<TitleBarViewModel>(),
+            _services.GetRequiredService<WorkItemsViewModel>());
         MainWindow = window;
         SessionEnding += (_, _) => window.IsSessionEnding = true;   // サインアウト：部屋には Windows がそれぞれ知らせる
         window.ContentRendered += (_, _) =>

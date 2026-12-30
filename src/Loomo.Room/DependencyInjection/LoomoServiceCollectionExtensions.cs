@@ -70,7 +70,7 @@ internal static class LoomoServiceCollectionExtensions
             sp.GetRequiredService<sk0ya.Loomo.Core.Git.IGitCredentialPrompter>(),
             System.IO.Path.Combine(AppContext.BaseDirectory, sk0ya.Loomo.Core.Git.GitAskPass.ExecutableName),
             registrar: sp.GetRequiredService<IGitCredentialRegistrar>()));
-        // Azure DevOps の Work Items（サイドバーの面・ActivityBar の 📋）。職場のアカウントでサインイン（AzureDevOpsSignIn）、していなければ PAT を TaskAzure と同じ場所から読む。
+        // Azure DevOps の Work Items（箱のタイトルバーの 📋）。職場のアカウントでサインイン（AzureDevOpsSignIn）、していなければ PAT を TaskAzure と同じ場所から読む。
         services.AddSingleton<AzureDevOpsPatStore>();
         services.AddSingleton(_ => new AzureDevOpsSignIn());
         services.AddSingleton(_ => new AzureDevOpsWorkItemClient());

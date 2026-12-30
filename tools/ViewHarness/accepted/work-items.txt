@@ -1,13 +1,11 @@
-# わざと：入力欄は長い値を横に送って見る
-20 | 文字の欠け | WorkItemsView | 入力欄の値が欄に収まらない: 「https://example.invalid/org」
-
-# わざと：長い名前・値は幅に合わせて「…」にする
+# わざと：長い名前・値は幅に合わせて「…」にする（題名の全体は右側に出る）
 16 | 文字の欠け | WorkItemsView | 「…」で省略されている: 「someone.with.a.long.name@contoso-enginee…」
 20 | 文字の欠け | WorkItemsView | 「…」で省略されている: 「someone.with.a.long.name@contoso-enginee…」
-20 | 文字の欠け | WorkItemsView | 「…」で省略されている: 「自分の Work Items  Sample」
+16 | 文字の欠け | WorkItemsView#Row | 「…」で省略されている: 「とても長い題名の課題で、一覧の幅に収まりきらないときにどう見えるかを確かめるため…」
+20 | 文字の欠け | WorkItemsView#Row | 「…」で省略されている: 「とても長い題名の課題で、一覧の幅に収まりきらないときにどう見えるかを確かめるため…」
 
-# 未修正：20px で見出しのボタンの記号に高さが足りない（形は見える）
-20 | 文字の欠け | WorkItemsView#b | 置かれた枠に上下を切られている: 「⊞」
-20 | 文字の欠け | WorkItemsView#b | 置かれた枠に上下を切られている: 「⊟」
-20 | 文字の欠け | WorkItemsView#b | 置かれた枠に上下を切られている: 「⚙」
-20 | 文字の欠け | WorkItemsView#b | 置かれた枠に上下を切られている: 「⟳」
+# わざと：長い本文は右側だけを送って読む
+16 | 文字の欠け | WorkItemsView#DetailScroll | 枠の外にあって見えない: 「コメント」
+16 | 文字の欠け | WorkItemsView#DetailScroll | 枠の外にあって見えない: 「受け入れ条件」
+20 | 文字の欠け | WorkItemsView#DetailScroll | 枠の外にあって見えない: 「コメント」
+20 | 文字の欠け | WorkItemsView#DetailScroll | 枠の外にあって見えない: 「受け入れ条件」

@@ -43,7 +43,7 @@ internal sealed partial class WorkStartFeature
     private void ActivateTerminalTab(Guid id, bool focusView = true) => terminals.Activate(id, focusView);
 
     /// <summary>
-    /// 課題から作業を始める（§24.56）。Work Items 面の行・GitHub の Issue から、課題の番号入りのブランチと
+    /// 課題から作業を始める（§24.56）。Work Items の行・GitHub の Issue から、課題の番号入りのブランチと
     /// ワークツリーを作り（§24.17 の作成ダイアログに初期値を入れて開く）、部屋として開き、望めばその部屋の新しいターミナルで
     /// Claude Code を課題の文面つきで起動する。GitKraken Desktop 12.4 の「Issue からエージェントのセッションを始める」の流れ。
     /// </summary>

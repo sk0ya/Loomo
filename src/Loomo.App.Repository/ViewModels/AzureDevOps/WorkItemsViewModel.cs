@@ -21,8 +21,14 @@ public sealed record AzureDevOpsConnection(
     string OrganizationUrl, IReadOnlyList<AzureDevOpsPrTarget> Targets,
     System.Net.Http.Headers.AuthenticationHeaderValue Auth);
 
-public sealed class WorkItemListRowViewModel(WorkItemListEntry entry, bool hasChildren = false, bool isCollapsed = false)
+public sealed partial class WorkItemListRowViewModel(WorkItemListEntry entry, bool hasChildren = false, bool isCollapsed = false) : ObservableObject
 {
+    /// <summary>右側に中身を出している行。</summary>
+    [ObservableProperty] private bool _isSelected;
+
+    /// <summary>一覧を作り直しても同じ課題・PR だと分かる鍵。</summary>
+    internal string Key => entry.PullRequest is { } pr ? $"P{pr.Project}/{pr.Repository}/{pr.Id}" : $"W{entry.WorkItem?.Id}";
+
     /// <summary>PR の色（Azure DevOps の PR アイコンの青）。</summary>
     private const string PullRequestColor = "#0078D4";
 
@@ -114,7 +120,7 @@ public sealed partial class WorkItemFilterOption(string value, bool isChecked, A
 }
 
 /// <summary>
-/// サイドバーの Work Items（ActivityBar の 📋）。<b>TaskAzure と同じ方式</b>：設定の組織 URL・プロジェクトで
+/// 自分の Work Items（箱の帯の 📋、§24.140）。部屋では PR を読む機能の接続（<see cref="ConnectAsync"/>）にだけ使う。<b>TaskAzure と同じ方式</b>：設定の組織 URL・プロジェクトで
 /// 自分に割り当たっている未完了の Work Item を引き、設定した PR 対象（プロジェクト/リポジトリ）から自分の進行中の PR を引いて
 /// 紐づく Work Item の下に添える。
 /// <para>認証は<b>職場のアカウントでのサインイン</b>（<see cref="AzureDevOpsSignIn"/>：Azure DevOps MCP サーバーと同じ MSAL）が先。
@@ -285,7 +291,7 @@ public sealed partial class WorkItemsViewModel : ObservableObject
 
     [ObservableProperty] private bool _isTypeFilterOpen;
 
-    /// <summary>サイドバーで一覧が見えているか（ホストが面の表示に合わせて立てる）。見えたときに古ければ取り直す。</summary>
+    /// <summary>一覧を見せているか（箱の窓が立てる）。見せたときに古ければ取り直す。</summary>
     [ObservableProperty] private bool _isShown;
 
     [ObservableProperty] private bool _isLoading;
@@ -354,12 +360,12 @@ public sealed partial class WorkItemsViewModel : ObservableObject
         var settings = _settings.AzureDevOps;
         var organizationUrl = AzureDevOpsWorkItemClient.NormalizeOrganizationUrl(settings.OrganizationUrl);
         if (organizationUrl.Length == 0)
-            throw new AzureDevOpsException("組織 URL が設定されていません（Work Items ペインの設定、または TaskAzure の設定）。");
+            throw new AzureDevOpsException("組織 URL が設定されていません（タイトルバーの Work Items の設定、または TaskAzure の設定）。");
         var targets = settings.PrTargets
             .Where(t => t.Project.Trim().Length > 0 && t.Repository.Trim().Length > 0)
             .Select(t => new AzureDevOpsPrTarget(t.Project.Trim(), t.Repository.Trim())).ToList();
         if (targets.Count == 0)
-            throw new AzureDevOpsException("PR を引くリポジトリ（PR 対象）が設定されていません。Work Items ペインの設定で足してください。");
+            throw new AzureDevOpsException("PR を引くリポジトリ（PR 対象）が設定されていません。タイトルバーの Work Items の設定で足してください。");
         var candidates = await AuthCandidatesAsync(organizationUrl, taskAzure, cancellationToken);
         if (candidates.Count == 0)
             throw new AzureDevOpsException(NoCredentialMessage(taskAzure));
@@ -381,7 +387,10 @@ public sealed partial class WorkItemsViewModel : ObservableObject
 
     partial void OnIsShownChanged(bool value)
     {
-        if (value && !IsLoading && DateTime.UtcNow - _loadedAt > StaleAfter)
+        if (!value)
+            return;
+        Reselect();
+        if (!IsLoading && DateTime.UtcNow - _loadedAt > StaleAfter)
             _ = RefreshAsync();
     }
 
@@ -590,8 +599,7 @@ public sealed partial class WorkItemsViewModel : ObservableObject
             var (prs, prError) = await prsTask;
             if (token.IsCancellationRequested) return;
 
-            _loadedAt = DateTime.UtcNow;
-            SetEntries(WorkItemList.Build(WorkItemTree.Arrange(workItems, parents), prs));
+            TakeIn(organizationUrl, header, WorkItemList.Build(WorkItemTree.Arrange(workItems, parents), prs));
             var prPart = targets.Count > 0 ? $" ・ PR {prs.Count} 件" : "";
             StatusText = $"{workItems.Count} 件{prPart} ・ 更新 {DateTime.Now:HH:mm}";
             if (prError is not null)
@@ -672,6 +680,15 @@ public sealed partial class WorkItemsViewModel : ObservableObject
         }
     }
 
+    /// <summary>読めた一覧を出す。</summary>
+    internal void TakeIn(string organizationUrl, System.Net.Http.Headers.AuthenticationHeaderValue auth, IReadOnlyList<WorkItemListEntry> entries)
+    {
+        _loadedAt = DateTime.UtcNow;
+        _reading = (organizationUrl, auth);
+        SetEntries(entries);
+        ForgetDetails();
+    }
+
     private void SetEntries(IReadOnlyList<WorkItemListEntry> entries)
     {
         _entries = entries;
@@ -720,6 +737,7 @@ public sealed partial class WorkItemsViewModel : ObservableObject
         for (var i = 0; i < _entries.Count; i++)
             if (shown[i])
                 Items.Add(new WorkItemListRowViewModel(_entries[i], hasChildren[i], hasChildren[i] && IsCollapsed(i)));
+        Reselect();
         OnPropertyChanged(nameof(StateFilterLabel));
         OnPropertyChanged(nameof(TypeFilterLabel));
         OnPropertyChanged(nameof(IsStateFiltered));

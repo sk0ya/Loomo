@@ -219,7 +219,7 @@ public static class AzureDevOpsPullRequestJson
         return text.ToString();
     }
 
-    private static string StatusLabel(string status, bool isDraft) => (status.ToLowerInvariant(), isDraft) switch
+    internal static string StatusLabel(string status, bool isDraft) => (status.ToLowerInvariant(), isDraft) switch
     {
         ("active", true) => "下書き",
         ("active", false) => "進行中",
@@ -228,7 +228,7 @@ public static class AzureDevOpsPullRequestJson
         _ => status,
     };
 
-    private static string? MergeLabel(string mergeStatus) => mergeStatus switch
+    internal static string? MergeLabel(string mergeStatus) => mergeStatus switch
     {
         "succeeded" => "競合なし",
         "conflicts" => "競合あり",

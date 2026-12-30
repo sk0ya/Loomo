@@ -74,6 +74,15 @@ public partial class ShellWindow : IBoxedRoomView {
         OpenSearch(SearchScope.Text);
     }
 
+    void IBoxedRoomView.OpenWorkItem(WorkItemOrder order) {
+        if (order.Start is { } ticket)
+            _ = WorkStart.StartWorkOnTicketAsync(ticket);
+        else if (order.Pull is { } pull)
+            AzurePullRequests.OpenActions(pull);
+        else if (Uri.TryCreate(order.Url, UriKind.Absolute, out var url) && url.Scheme is "http" or "https")
+            _ = OpenUrlInBrowserAsync(order.Url!, order.Title);
+    }
+
     void IBoxedRoomView.ApplySpan(bool on) {
         if (on == _isSpanMaximized)
             return;

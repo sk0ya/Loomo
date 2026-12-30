@@ -132,6 +132,38 @@ public sealed class AzureDevOpsWorkItemClient
         return result;
     }
 
+    /// <summary>読むために出すコメントの数（新しいものから）。</summary>
+    public const int CommentLimit = 5;
+
+    /// <summary>課題 1 件の中身（説明・受け入れ条件・見積もり・最近のコメントなど）。読むだけ。
+    /// コメントの口は組織やサーバーの版で使えないことがあるので、取れなければそのことだけを書いて、残りは出す。</summary>
+    public async Task<AzureDevOpsItemDetail> GetWorkItemDetailAsync(
+        string organizationUrl, string project, int id, AuthenticationHeaderValue auth, CancellationToken cancellationToken)
+    {
+        var comments = ReadCommentsAsync();
+        using var item = await SendAsync(HttpMethod.Get, $"{organizationUrl}/_apis/wit/workitems/{id}?api-version={ApiVersion}",
+            null, auth, cancellationToken).ConfigureAwait(false);
+        var latest = await comments.ConfigureAwait(false);
+        var detail = AzureDevOpsItemDetailReader.WorkItem(item.RootElement, latest ?? []);
+        return latest is not null ? detail
+            : detail with { Sections = [.. detail.Sections, new(AzureDevOpsItemDetailReader.Comments, "コメントを読めませんでした。ブラウザで開くと読めます。")] };
+
+        async Task<IReadOnlyList<AzureDevOpsComment>?> ReadCommentsAsync()
+        {
+            try
+            {
+                using var doc = await SendAsync(HttpMethod.Get,
+                    $"{organizationUrl}/{Uri.EscapeDataString(project)}/_apis/wit/workItems/{id}/comments?$top={CommentLimit}&order=desc&api-version={ApiVersion}-preview",
+                    null, auth, cancellationToken).ConfigureAwait(false);
+                return AzureDevOpsItemDetailReader.ReadComments(doc.RootElement);
+            }
+            catch (Exception ex) when (ex is AzureDevOpsException or HttpRequestException or TaskCanceledException)
+            {
+                return null;
+            }
+        }
+    }
+
     /// <summary>自分が作成した進行中の PR（設定したリポジトリごと）。リポジトリ名誤りなどで取れない先は黙って飛ばす。</summary>
     public async Task<IReadOnlyList<AzureDevOpsPullRequest>> GetMyPullRequestsAsync(
         string organizationUrl, IReadOnlyList<AzureDevOpsPrTarget> targets, AuthenticationHeaderValue auth,
