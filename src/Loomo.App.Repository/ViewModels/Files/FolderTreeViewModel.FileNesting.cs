@@ -63,6 +63,15 @@ public sealed partial class FolderTreeViewModel
     private void ResetFileNestingPatterns()
         => FileNestingPatternsText = FileNesting.FormatText(FileNesting.DefaultPatterns);
 
+    /// <summary>設定が外（別のプロセスの設定画面）で変わった：まとめ方を読み直して組み直す。</summary>
+    public void TakeInFileNesting()
+    {
+        _fileNesting = null;
+        OnPropertyChanged(nameof(FileNestingEnabled));
+        OnPropertyChanged(nameof(FileNestingPatternsText));
+        RefreshWorkspace();
+    }
+
     private void ApplyFileNestingChange()
     {
         _fileNesting = null;

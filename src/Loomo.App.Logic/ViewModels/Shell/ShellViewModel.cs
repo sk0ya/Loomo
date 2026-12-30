@@ -328,6 +328,17 @@ public sealed partial class ShellViewModel : ObservableObject
         NormalizeSections();
     }
 
+    /// <summary>設定が外（別のプロセスの設定画面・別の部屋）で変わった：この部屋の持ち物へ当てる（全体の画面は <c>SettingsSync</c> が当て終わっている）。</summary>
+    public void TakeInSettings(IReadOnlySet<string> changed, bool trailVisible)
+    {
+        if (changed.Contains("explorer"))
+            FolderTree.TakeInFileNesting();
+        if (changed.Contains("trailVisible"))
+            Trail.Visible = trailVisible;
+        if (changed.Contains("lsp"))
+            Lsp.SyncFileMoveReferenceUpdate();
+    }
+
     /// <summary>ActivityBar の設定（歯車）アイコン。中央オーバーレイの設定画面を外観カテゴリで開く
     /// （同じカテゴリで開いていれば閉じる＝トグル）。開くときにローカルのモデル一覧を取得する。</summary>
     [RelayCommand]

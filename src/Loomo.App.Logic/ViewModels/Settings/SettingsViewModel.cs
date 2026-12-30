@@ -71,6 +71,13 @@ public sealed partial class SettingsViewModel : ObservableObject
         LoadLocalFields();
     }
 
+    /// <summary>設定が外（別のプロセスの設定画面）で変わった：欄へ写して、開いているエディタへ当てさせる。</summary>
+    public void TakeInOutsideChange()
+    {
+        LoadLocalFields();
+        Saved?.Invoke();
+    }
+
     private void LoadLocalFields()
     {
         // 初期ロード中の代入で自動保存が走らないよう抑止する。

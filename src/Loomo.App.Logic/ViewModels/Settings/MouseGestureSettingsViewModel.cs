@@ -214,6 +214,9 @@ public sealed partial class MouseGestureSettingsViewModel : ObservableObject
     private string? ExistingKey(string gesture)
         => _settings.MouseGestures.Bindings.Keys.FirstOrDefault(k => BrowserMouseGesture.Normalize(k) == gesture);
 
+    /// <summary>設定が外で変わった：欄へ写し直す。</summary>
+    public void TakeInOutsideChange() => Load();
+
     private void Load()
     {
         _loading = true;

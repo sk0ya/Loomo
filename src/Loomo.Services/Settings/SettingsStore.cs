@@ -68,6 +68,22 @@ public sealed class SettingsStore
         _known = mine;
     }
 
+    /// <summary>別の Loomo が書いた設定を取り込む。返すのは中身の変わった項目（<c>settings.json</c> のいちばん外の名前）。
+    /// 自分がまだ書いていない変更は残す。</summary>
+    public IReadOnlySet<string> Reload(LoomoSettings settings)
+    {
+        JsonObject? file;
+        try { file = Parse(ExclusiveFile.Read(_filePath)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or TimeoutException) { return new HashSet<string>(); }
+        var mine = ToJson(settings);
+        if (file is null || JsonNode.DeepEquals(file, _known))
+            return new HashSet<string>();
+        try { JsonThreeWay.Merge(_known, mine, file).Deserialize<PersistedSettings>(JsonOpts)?.ApplyTo(settings); }
+        catch (JsonException) { return new HashSet<string>(); }   // 手で書き換えている途中など。次の変更で読み直す
+        _known = file;
+        return ToJson(settings).Where(item => !JsonNode.DeepEquals(item.Value, mine[item.Key])).Select(item => item.Key).ToHashSet();
+    }
+
     private static JsonObject ToJson(LoomoSettings settings)
         => (JsonObject)JsonSerializer.SerializeToNode(PersistedSettings.From(settings), JsonOpts)!;
 

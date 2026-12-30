@@ -136,6 +136,23 @@ public sealed class LspServerTable : ILspServerAdmin
         return changed;
     }
 
+    /// <summary>別の Loomo（設定画面）が書いた割り当てを取り込む。変わった拡張子ごとに <see cref="Changed"/> を出す。</summary>
+    public void Reload()
+    {
+        var before = List().ToDictionary(e => e.Extension, StringComparer.OrdinalIgnoreCase);
+        Load();
+        var after = List().ToDictionary(e => e.Extension, StringComparer.OrdinalIgnoreCase);
+        foreach (var ext in before.Keys.Union(after.Keys, StringComparer.OrdinalIgnoreCase))
+        {
+            before.TryGetValue(ext, out var was);
+            after.TryGetValue(ext, out var now);
+            if (was?.Origin != now?.Origin || was?.Server.Executable != now?.Server.Executable
+                || was?.Server.LanguageId != now?.Server.LanguageId
+                || !(was?.Server.Args ?? []).SequenceEqual(now?.Server.Args ?? []))
+                Changed?.Invoke(ext);
+        }
+    }
+
     /// <summary>表は全体の情報なので、別の Loomo が書いた割り当てを読み直してから 1 つだけ変える（丸ごと上書きしない）。</summary>
     private bool Change(Func<bool> apply)
     {

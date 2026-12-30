@@ -436,7 +436,28 @@ public sealed partial class AppearanceViewModel : ObservableObject
         // 同梱の選択肢を控え、自分のテーマ（themes/*.json）を後ろに足す。保存し直すと並べ直す。
         InitUserThemes();
 
-        // 初期選択は背面フィールドへ直接代入（プロパティ setter を介さず OnXxxChanged を発火させない）。
+        ReadSelections();
+    }
+
+    /// <summary>設定が外（別のプロセスの設定画面）で変わった：選択へ写し、配色と文字サイズを当て直して、開いているタブへ反映させる。</summary>
+    public void TakeInOutsideChange()
+    {
+        ReadSelections();
+        OnPropertyChanged(string.Empty);
+        var userTheme = _settings.UserTheme is { } id ? UserThemes.TryGet(CustomThemeKind.App, CustomTheme.KeyPrefix + id) : null;
+        _themeManager.Apply(userTheme, _settings.Theme, _settings.AccentColor);
+        _UiFontManager.Apply(UiFontManager.Effective(_settings.Appearance.UiFontSize));
+        AppearanceChanged?.Invoke();
+    }
+
+#pragma warning disable MVVMTK0034 // 生成プロパティを避けて背面フィールドへ直接書くのが目的
+    /// <summary>設定の値を選択へ写す。背面フィールドへ直接代入する（プロパティ setter を介さず OnXxxChanged を発火させない）。</summary>
+    [System.Diagnostics.CodeAnalysis.MemberNotNull(nameof(_selectedTheme), nameof(_selectedEditorTheme), nameof(_selectedPreviewTheme),
+        nameof(_selectedTerminalTheme), nameof(_selectedPaneOpenBehavior), nameof(_selectedPaneSubDirection), nameof(_selectedWingColumns),
+        nameof(_selectedFontSize))]
+    private void ReadSelections()
+    {
+        var settings = _settings;
         var ap = settings.Appearance;
         _accentColor = settings.AccentColor ?? "";
         _selectedTheme = CurrentThemeChoice();
@@ -467,6 +488,7 @@ public sealed partial class AppearanceViewModel : ObservableObject
         _claudeContinueOnBrokenMotion = _settings.ClaudeContinueOnBrokenMotion;
         _claudeReadsTerminalOutput = _settings.ClaudeReadsTerminalOutput;
     }
+#pragma warning restore MVVMTK0034
 
     /// <summary>Key が保存値と一致する選択肢を返す。無ければ <paramref name="fallbackIndex"/> 番目（既定）。</summary>
     private static PresetSwatch Match(IReadOnlyList<PresetSwatch> choices, string? key, int fallbackIndex) =>

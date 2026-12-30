@@ -145,6 +145,14 @@ internal sealed partial class RoomApp : Application
                 _services.GetRequiredService<LoomoSettings>(), shell.StableSwitchBlocker, RequestHandoff);
             _selfUpdate?.Start();
         };
+        shell.ContentRendered += (_, _) =>
+        {
+            var sync = _services.GetRequiredService<SettingsSync>();
+            var vm = room.GetRequiredService<ShellViewModel>();
+            var settings = _services.GetRequiredService<LoomoSettings>();
+            sync.Changed += changed => vm.TakeInSettings(changed, settings.TrailVisible);
+            sync.Start();
+        };
         shell.ContentRendered += (_, _) => StartupProfiler.Mark("ContentRendered（初フレーム）");
         // ここからは UI スレッドの未処理例外を落とさずに続ける（部屋が出来上がっている）。
         shell.ContentRendered += (_, _) => _roomReady = true;

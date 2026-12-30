@@ -62,8 +62,8 @@ public sealed partial class TrailViewModel : ObservableObject
 
     partial void OnVisibleChanged(bool value)
     {
-        if (_settings is null)
-            return;
+        if (_settings is null || _settings.TrailVisible == value)
+            return;   // 同じ値なら、設定が外で変わったのを写しただけ
         _settings.TrailVisible = value;
         try { _settingsStore?.Save(_settings); }
         catch { /* 永続化失敗でも表示切替自体は効かせる */ }
