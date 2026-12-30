@@ -132,6 +132,40 @@ public sealed class FolderTreeRepositoryTests : IDisposable
         Assert.False(tree.Nodes.Single(n => n.FullPath == clean).IsExpanded);
     });
 
+    /// <summary>開いているフォルダーの無視対象は、裏の読み込みで調べ終えておく。反映のたびに UI スレッドで git を待つと、
+    /// 開いているフォルダーの数だけ画面が止まる（2026-12-30 の記録で 1 回 0.2〜0.4 秒）。</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void 読み直しの反映でUIスレッドはgitを待たない(bool multiRoot) => TestDispatcher.Run(async () =>
+    {
+        var app = Repo("app", "a.txt");
+        File.WriteAllText(Path.Combine(app, ".gitignore"), "*.log\n");
+        foreach (var folder in new[] { "one", "two" })
+        {
+            Directory.CreateDirectory(Path.Combine(app, folder));
+            File.WriteAllText(Path.Combine(app, folder, "keep.txt"), "");
+            File.WriteAllText(Path.Combine(app, folder, "skip.log"), "");
+        }
+        var (tree, _) = multiRoot ? NewTree(app, Dir("work")) : NewTree(app);
+        await tree.WhenTreeLoadedAsync();
+        IEnumerable<FileNodeViewModel> Top() => multiRoot ? tree.Nodes.Single(n => n.FullPath == app).Children : tree.Nodes;
+        FileNodeViewModel Folder(string name) => Top().Single(n => n.Name == name);
+        Folder("one").IsExpanded = true;
+        Folder("two").IsExpanded = true;
+        File.WriteAllText(Path.Combine(app, "one", "new.txt"), "");
+        File.WriteAllText(Path.Combine(app, "one", "new.log"), "");
+
+        var before = GitProcess.RunsOnThisThread;
+        Assert.True(before > 0);   // 開いた操作そのものは UI スレッドで調べる＝数え方が効いている
+        tree.RefreshCommand.Execute(null);
+        await tree.WhenTreeLoadedAsync();
+
+        Assert.Equal(before, GitProcess.RunsOnThisThread);
+        Assert.Equal(["keep.txt", "new.txt"], Folder("one").Children.Select(n => n.Name));
+        Assert.Equal(["keep.txt"], Folder("two").Children.Select(n => n.Name));
+    });
+
     private (FolderTreeViewModel Tree, WorkspaceService Workspace) NewTree(string primary, params string[] more)
         => NewTree(primary, GitRepositoryFileState.Load, more);
 

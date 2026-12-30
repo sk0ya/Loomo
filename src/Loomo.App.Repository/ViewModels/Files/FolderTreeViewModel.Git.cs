@@ -47,6 +47,8 @@ public sealed partial class FolderTreeViewModel
     private async Task LoadGitStateAndReloadAsync(string root, CancellationTokenSource cts)
     {
         var token = cts.Token;
+        var expanded = ExpandedFolders(root, Nodes);
+        var withIgnored = !ShowChangedOnly;
         try
         {
             // 反映は<b>必ず次の順番</b>で（§40.6）。Git 管理外の表示ルートは git を起こさず一瞬で読み終わるので、
@@ -55,15 +57,16 @@ public sealed partial class FolderTreeViewModel
             await Task.Yield();
             // git を何本も起こして待つ仕事。プールのワーカーを git の寿命ぶん占有しないよう、
             // 専用スレッドで待つ（子プロセスの読み取りと同じ考え方＝ChildProcessIo）。
-            var state = await ChildProcessIo.RunOffPoolAsync(
-                "gitツリー読込", () => _query.LoadGitState(root, token));
+            // 反映に要る一覧と無視対象も、ここで一緒に読む（反映のときに読むと、開いているフォルダーの数だけ git が UI スレッドを塞ぐ）。
+            var snapshot = await ChildProcessIo.RunOffPoolAsync(
+                "gitツリー読込", () => _query.LoadSnapshot(root, expanded, withIgnored, token));
             token.ThrowIfCancellationRequested();
             if (!ReferenceEquals(_gitLoadCts, cts) || _currentRoot is null || !PathsEqual(_currentRoot, root))
                 return;
-            _gitState = state;
+            _gitState = snapshot.State;
             RootRepository = RepositoryChipFor(root, "", isHeader: true);
-            ApplyFilterStatus(state);
-            ReloadNodes();
+            ApplyFilterStatus(snapshot.State);
+            Reflect(snapshot, ReloadNodes);
             GitStatusChanged?.Invoke(this, EventArgs.Empty);
         }
         catch (OperationCanceledException) { }
@@ -105,18 +108,20 @@ public sealed partial class FolderTreeViewModel
     private async Task LoadRootStateAndReconcileAsync(FolderTreeRootState state, CancellationTokenSource cts)
     {
         var token = cts.Token;
+        var expanded = ExpandedFolders(state.DisplayedPath, state.HeaderNode?.Children ?? []);
+        var withIgnored = !ShowChangedOnly;
         try
         {
             await Task.Yield(); // 同期的に反映しない（上の LoadGitStateAndReloadAsync と同じ理由）
-            var loaded = await ChildProcessIo.RunOffPoolAsync(
-                "gitツリー読込", () => _query.LoadGitState(state.DisplayedPath, token));
+            var snapshot = await ChildProcessIo.RunOffPoolAsync(
+                "gitツリー読込", () => _query.LoadSnapshot(state.DisplayedPath, expanded, withIgnored, token));
             token.ThrowIfCancellationRequested();
             if (!ReferenceEquals(state.GitLoadCts, cts))
                 return;
-            state.GitState = loaded;
+            state.GitState = snapshot.State;
             RootRepository = null; // 複数フォルダーでは見出し行ごとに出す
             state.HeaderNode?.RefreshGitStatus();
-            ReconcileRootStateChildren(state);
+            Reflect(snapshot, () => ReconcileRootStateChildren(state));
             GitStatusChanged?.Invoke(this, EventArgs.Empty);
         }
         catch (OperationCanceledException) { }

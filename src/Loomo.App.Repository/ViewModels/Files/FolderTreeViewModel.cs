@@ -474,10 +474,40 @@ public sealed partial class FolderTreeViewModel : ObservableObject
         return -1;
     }
 
+    // 読み直しの反映のあいだだけ置く、裏で読み終えた中身（UI スレッドだけが触る）。
+    private FolderTreeSnapshot? _reflecting;
+
+    private void Reflect(FolderTreeSnapshot snapshot, Action reflect)
+    {
+        _reflecting = snapshot;
+        try { reflect(); }
+        finally { _reflecting = null; }
+    }
+
+    /// <summary>表示ルートと、その下で開いているフォルダー（反映で一覧を読み直すもの）。</summary>
+    private static List<string> ExpandedFolders(string root, IEnumerable<FileNodeViewModel> nodes)
+    {
+        var folders = new List<string> { root };
+        var stack = new Stack<FileNodeViewModel>(nodes);
+        while (stack.Count > 0)
+        {
+            var node = stack.Pop();
+            if (!node.IsDirectory || !node.IsExpanded || !WorkspacePaths.IsWithin(root, node.FullPath)) continue;
+            folders.Add(node.FullPath);
+            foreach (var child in node.Children)
+                stack.Push(child);
+        }
+        return folders;
+    }
+
     private IEnumerable<FileNodeViewModel> EnumerateChildren(string path, string rootKey)
     {
         var state = ResolveGitState(rootKey);
-        var entries = _query.EnumerateChildren(path);
+        // 読み直しの反映中は、裏で読んでおいた一覧と無視対象を使う（その後に開かれたフォルダーだけ、ここで読む）。
+        var prepared = _reflecting;
+        FolderTreeEntries? listed = null;
+        prepared?.Folders.TryGetValue(path, out listed);
+        var entries = listed ?? _query.EnumerateChildren(path);
         var directories = entries.Directories;
         var files = entries.Files;
         var isShell = FolderTreeShellNamespaces.IsShellPath(path);
@@ -488,9 +518,11 @@ public sealed partial class FolderTreeViewModel : ObservableObject
         // 無視対象を隠す場合だけでなく、表示する場合も同じ一括照会の結果を
         // ノードの「I」バッジへ使う。ShowChangedOnly では Git が返した変更集合だけを
         // 通すため check-ignore を省き、変更ノードを無視扱いにしない。
-        var ignoredPaths = (!ShowChangedOnly && state.IsGitRepository)
-            ? state.GetIgnoredPaths(directories.Concat(files))
-            : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        IReadOnlySet<string> ignoredPaths = ShowChangedOnly || !state.IsGitRepository
+            ? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            : listed is not null && prepared!.Ignored is { } known
+                ? known
+                : state.GetIgnoredPaths(directories.Concat(files));
 
         var visibleDirectories = directories
             .OrderBy(d => FolderTreeShellNamespaces.Name(d), StringComparer.OrdinalIgnoreCase)
@@ -548,7 +580,7 @@ public sealed partial class FolderTreeViewModel : ObservableObject
 
     public IEnumerable<FileNodeViewModel> Children(string dirPath, string rootKey) => EnumerateChildren(dirPath, rootKey);
 
-    private bool ShouldShow(string path, bool isDirectory, HashSet<string> ignoredPaths, GitTreeState state)
+    private bool ShouldShow(string path, bool isDirectory, IReadOnlySet<string> ignoredPaths, GitTreeState state)
     {
         if (FolderTreeShellNamespaces.IsShellPath(path))
             return true;

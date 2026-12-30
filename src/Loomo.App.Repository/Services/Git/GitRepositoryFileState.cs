@@ -177,6 +177,14 @@ public sealed class GitRepositoryFileState
                 foreach (var relative in result.Output.Split('\0', StringSplitOptions.RemoveEmptyEntries))
                     ignored.Add(WorkspacePaths.Normalize(Path.Combine(Root, relative)));
             }
+            else if (candidates.GroupBy(ParentOf).ToArray() is { Length: > 1 } folders)
+            {
+                // 調べられないパスが 1 つでもあると（シンボリックリンクの先など）git は全体を断る。ほかのフォルダーの分まで失わない。
+                foreach (var folder in folders)
+                    ignored.UnionWith(GetIgnoredPaths(folder.Select(relative => Path.Combine(Root, relative))));
+            }
+
+            static string ParentOf(string relative) => relative[..(relative.LastIndexOf('/') + 1)];
         }
 
         lock (_ignoredGate)
@@ -379,6 +387,9 @@ internal static class GitProcess
 {
     internal readonly record struct Result(int ExitCode, string Output);
 
+    /// <summary>テスト用：このスレッドが git を起こして待った回数（UI スレッドで待っていないかを見る）。</summary>
+    [ThreadStatic] internal static int RunsOnThisThread;
+
     // 注意: stdin 版の args は params にしない。params にすると
     // Run(wd, "status", "--porcelain", ...) のような呼び出しで "status" が
     // standardInput に解決され（git のサブコマンドが渡らず exit 129 になる）。
@@ -389,6 +400,7 @@ internal static class GitProcess
             // 打ち切りは「読み取りに渡したトークン」任せにしない——読み取りが専用スレッドの
             // ブロッキング読みになった以上、打ち切りはここで明示的に見る（起こす前と、待ったあと）。
             token.ThrowIfCancellationRequested();
+            RunsOnThisThread++;
             using var process = new Process();
             process.StartInfo = new ProcessStartInfo
             {

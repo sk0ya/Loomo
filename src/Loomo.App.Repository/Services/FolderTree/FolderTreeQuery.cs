@@ -2,6 +2,11 @@ namespace sk0ya.Loomo.App.Services;
 
 public sealed record FolderTreeEntries(IReadOnlyList<string> Directories, IReadOnlyList<string> Files);
 
+/// <summary>裏のスレッドで読み終えた、ツリーへ反映する中身。<see cref="Folders"/> は開いていたフォルダーの一覧、
+/// <see cref="Ignored"/> はその中の無視対象（調べていなければ null）。</summary>
+internal sealed record FolderTreeSnapshot(
+    GitTreeState State, IReadOnlyDictionary<string, FolderTreeEntries> Folders, IReadOnlySet<string>? Ignored);
+
 /// <summary>フォルダーツリーが表示するファイルシステム情報を読み取る。</summary>
 public sealed class FolderTreeQuery
 {
@@ -54,4 +59,24 @@ public sealed class FolderTreeQuery
     /// かかる他の表示ルート・面と git を1回にまとめる。</summary>
     internal GitTreeState LoadGitState(string rootPath, CancellationToken token)
         => _gitStatus?.TreeStateFor(rootPath, fresh: true, token) ?? GitTreeState.Load(rootPath, token);
+
+    /// <summary>ツリーへ反映する前に、開いているフォルダーの一覧と無視対象をまとめて読んでおく（同期・UI スレッドから呼ばない）。
+    /// 無視対象は git を 1 回だけ起こして調べる。</summary>
+    internal FolderTreeSnapshot LoadSnapshot(
+        string rootPath, IReadOnlyList<string> expandedFolders, bool withIgnored, CancellationToken token)
+    {
+        var state = LoadGitState(rootPath, token);
+        var folders = new Dictionary<string, FolderTreeEntries>(StringComparer.OrdinalIgnoreCase);
+        foreach (var folder in expandedFolders)
+        {
+            token.ThrowIfCancellationRequested();
+            // Shell の仮想フォルダーは STA が要るので、反映のときに読む。
+            if (!FolderTreeShellNamespaces.IsShellPath(folder))
+                folders[folder] = EnumerateChildren(folder);
+        }
+        var ignored = withIgnored && state.IsGitRepository
+            ? state.GetIgnoredPaths(folders.Values.SelectMany(f => f.Directories.Concat(f.Files)))
+            : null;
+        return new FolderTreeSnapshot(state, folders, ignored);
+    }
 }
