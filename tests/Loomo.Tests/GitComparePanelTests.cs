@@ -99,8 +99,7 @@ public sealed class GitComparePanelTests : IAsyncLifetime
         diff.EnsureLoaded();
         // 一覧（Files）が埋まってから先頭のファイルを選ぶまでの間がある（テストはディスパッチャ無しで走るので
         // その途中が見える）。確かめたいのは選んだ後の状態なので、選ばれるまで待つ。
-        await WaitAsync(() => diff.Files.Count > 0 && diff.SelectedFile is not null);
-        Assert.True(diff.CanDiscardSelected);   // 作業ツリー基準では破棄できる
+        await WaitAsync(() => diff.Files.Count > 0 && diff.SelectedFile is not null && diff.CanDiscardSelected);   // 作業ツリー基準では破棄できる
 
         SelectBase(GitCompareBaseKind.MergeBase, "main");
         // 新しい基準の一覧が埋まった後に選び直しと破棄可否の更新が続く（上と同じ途中が見える）。選び直されるまで待つ。

@@ -90,7 +90,10 @@ public sealed class TerminalPeekTests : IDisposable
         await WaitAsync(() => { lock (output) return output.ToString().Split("peek-tail-42").Length >= 3; }, "echo の結果");
 
         // 表示中のタブ（繋いだまま）でも、ホストの画面から取れる
-        var tail = await client.TailAsync(id, 3);
+        // （答えが 2 秒より遅いと null を返す約束なので、計算機が混んでいるときのために返るまで聞き直す）
+        string? tail = null;
+        for (var i = 0; tail is null && i < 10; i++)
+            tail = await client.TailAsync(id, 3);
 
         Assert.NotNull(tail);
         Assert.Contains("peek-tail-42", tail);

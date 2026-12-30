@@ -278,12 +278,15 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
         _onRepositoryChanged = (_, _) =>
         {
             if (_loaded)
-                UiDispatch.Post(() => _ = RefreshAfterRepositoryChangeAsync());
+                UiDispatch.Post(_owner, () => _ = RefreshAfterRepositoryChangeAsync());
         };
         _git.RepositoryChanged += _onRepositoryChanged;
-        _onCompareProgress = (_, message) => UiDispatch.Post(() => _busyStep = message);
+        _onCompareProgress = (_, message) => UiDispatch.Post(_owner, () => _busyStep = message);
         _git.CompareProgress += _onCompareProgress;
     }
+
+    /// <summary>作られたスレッド。読み直しはここへ寄せる（<see cref="UiDispatch.Post(System.Windows.Threading.Dispatcher?, Action)"/>）。</summary>
+    private readonly System.Windows.Threading.Dispatcher? _owner = UiDispatch.CurrentOwner();
 
     private readonly EventHandler _onCompareBaseChanged;
     private readonly EventHandler _onRepositoryChanged;
@@ -445,7 +448,7 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
     private void DispatchRefresh(bool quiet = false)
     {
         if (!_loaded) return;
-        UiDispatch.Post(() => _ = RefreshAsync(quiet: quiet));
+        UiDispatch.Post(_owner, () => _ = RefreshAsync(quiet: quiet));
     }
 
     partial void OnSourceChanged(DiffSource value)

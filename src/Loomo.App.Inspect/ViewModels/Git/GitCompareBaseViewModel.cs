@@ -75,6 +75,9 @@ public sealed partial class GitCompareBaseViewModel : ObservableObject
         };
     }
 
+    /// <summary>作られたスレッド。読み直しはここへ寄せる（<see cref="UiDispatch.Post(System.Windows.Threading.Dispatcher?, Action)"/>）。</summary>
+    private readonly System.Windows.Threading.Dispatcher? _owner = UiDispatch.CurrentOwner();
+
     /// <summary>比較基準が切り替わった（種別・対象のどちらでも）。購読側は一覧と差分を読み直す。</summary>
     public event EventHandler? Changed;
 
@@ -322,7 +325,7 @@ public sealed partial class GitCompareBaseViewModel : ObservableObject
         // 作業ツリー基準へ戻すと、復元したばかりの枝が失われる。
         if (previous.Length == 0)
             return false;
-        UiDispatch.Post(() =>
+        UiDispatch.Post(_owner, () =>
         {
             if (previous.Length > 0)
                 _byRepository[previous] = Capture();
@@ -470,9 +473,9 @@ public sealed partial class GitCompareBaseViewModel : ObservableObject
             && string.Equals(pair.First.DisplayName, pair.Second.DisplayName, StringComparison.Ordinal));
 
     // GitService の通知はポーリングのタイマースレッドから来るので、UI スレッドへ寄せてから読み込む。
-    private void DispatchReloadBranches() => UiDispatch.Post(() => _ = ReloadBranchesAsync());
+    private void DispatchReloadBranches() => UiDispatch.Post(_owner, () => _ = ReloadBranchesAsync());
 
-    private void DispatchReloadWorktrees() => UiDispatch.Post(() => _ = ReloadWorktreesAsync());
+    private void DispatchReloadWorktrees() => UiDispatch.Post(_owner, () => _ = ReloadWorktreesAsync());
 
     private void RaiseChanged()
     {

@@ -130,8 +130,8 @@ public class DiffStagingFlowTests : IDisposable
         Exception? exception = null;
         var thread = new Thread(() =>
         {
-            // 本番と同じく、await の続きを UI スレッドへ戻す（TestDispatcher と同じ理由）。2026-12-29・30 に最初の読み込みで
-            // 時間切れになった。続きがプールで割り込むせいかは、混んだ状態で 500 回試しても再現せず確かめられていない。
+            // 本番と同じく、await の続きを UI スレッドへ戻す（TestDispatcher と同じ理由）。読み直しも作られたスレッドへ寄る
+            // （別のテストの Application のスレッドへ送っていたときは、そちらが畳まれると読み直しが消えて時間切れになった）。
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
             try { action(); }
             catch (Exception ex) { exception = ex; }
