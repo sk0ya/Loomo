@@ -145,6 +145,25 @@ public sealed class TerminalScreenRestoreTests : IDisposable
     }
 
     [Fact]
+    public async Task Leaving_reaches_a_host_that_is_slow_to_accept()
+    {
+        // 混んでいて受け口がまだ無いホスト。届かないと、画面を残さないまま止められる。
+        var pipe = "loomo-restore-test-" + Guid.NewGuid().ToString("N");
+        using var mutex = new Mutex(initiallyOwned: false, PtyProtocol.HostMutexName(pipe));
+        var left = new TaskCompletionSource();
+        var server = new PtyHostServer(pipe, idleExit: null, lastClientLeft: left.SetResult, restoreDirectory: Dir, otherLoomoAlive: () => false);
+        new Thread(() =>
+        {
+            Thread.Sleep(1500);
+            server.Run();
+        }) { IsBackground = true, Name = "PtyHostServerUnderTest" }.Start();
+
+        await Task.Run(new PtyHostClient(pipe, Path.Combine(_root, "bundled"), Path.Combine(_root, "installed")).Leave);
+
+        await WaitAsync(() => left.Task.IsCompleted, "終わりの知らせ");
+    }
+
+    [Fact]
     public async Task Shells_left_with_no_Loomo_running_are_put_away_like_a_normal_exit()
     {
         // 版の入れ替えで新しい版が起きなかった・落ちた Loomo を開き直さなかった：誰にも見えないシェル（中の Claude Code ごと）を

@@ -107,7 +107,8 @@ public sealed class PtyHostClient
 
         // ホストの PID は先に聞いておく（Leave の後は、ホストが終わればもう繋げない）。
         int? hostProcessId = HostProcessId();
-        Ask(new PtyProtocol.Request(PtyProtocol.Operation.Leave), TimeSpan.FromSeconds(3));
+        // 届かないと、ホストは画面を残さないまま下で止められる（§34.13）。混んでいるときに取りこぼさないよう、繋がるまで長めに待つ。
+        Ask(new PtyProtocol.Request(PtyProtocol.Operation.Leave), TimeSpan.FromSeconds(3), connectTimeout: TimeSpan.FromSeconds(3));
 
         // 「最後の Loomo の正常終了でホストが終わる」はホストの判断だけに任せない。ホストが「ほかの Loomo が生きている」と
         // 取り違えて残ると（落ちた Loomo の PID を別のプロセスが再利用していた——実際に4日間居座った、2026-11-06）、
@@ -214,11 +215,11 @@ public sealed class PtyHostClient
     public Task KillWorkspaceAsync(Guid workspaceId) =>
         Task.Run(() => Ask(new PtyProtocol.Request(PtyProtocol.Operation.KillWorkspace, WorkspaceId: workspaceId)));
 
-    private PtyProtocol.Response? Ask(PtyProtocol.Request request, TimeSpan? responseTimeout = null)
+    private PtyProtocol.Response? Ask(PtyProtocol.Request request, TimeSpan? responseTimeout = null, TimeSpan? connectTimeout = null)
     {
         try
         {
-            using var pipe = Connect(launchIfMissing: false, TimeSpan.FromMilliseconds(500));
+            using var pipe = Connect(launchIfMissing: false, connectTimeout ?? TimeSpan.FromMilliseconds(500));
             if (pipe is null)
                 return null;
             PtyProtocol.WriteJson(pipe, PtyProtocol.FrameType.Request, request with { ClientProcessId = Environment.ProcessId });
@@ -280,7 +281,16 @@ public sealed class PtyHostClient
         if (IsHostRunning() && TryConnect(TimeSpan.FromMilliseconds(300)) is { } first)
             return first;
         if (!launchIfMissing)
+        {
+            // 居るのに繋がらないのは、前の接続を受けた直後で次の受け口がまだ無いとき。待ち時間いっぱいまで試す。
+            while (DateTime.UtcNow < deadline && IsHostRunning())
+            {
+                if (TryConnect(TimeSpan.FromMilliseconds(100)) is { } late)
+                    return late;
+                Thread.Sleep(20);
+            }
             return null;
+        }
 
         lock (_launchGate)
         {
