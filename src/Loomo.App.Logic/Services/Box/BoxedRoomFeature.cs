@@ -51,6 +51,7 @@ internal sealed class BoxedRoomFeature : IDisposable
             return true;
         };
         vm.Workspaces.PropertyChanged += OnChanged;
+        vm.Running.PropertyChanged += OnRunningChanged;
         workspace.FoldersChanged += (_, _) => QueueReport();
         WatchBox(link.ProcessId);
     }
@@ -82,6 +83,12 @@ internal sealed class BoxedRoomFeature : IDisposable
 
     private void OnChanged(object? sender, PropertyChangedEventArgs e) => QueueReport();
 
+    private void OnRunningChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(RunningViewModel.AttentionCount) or nameof(RunningViewModel.IsClaudeWorking))
+            QueueReport();
+    }
+
     /// <summary>帯に出すことが変わったかもしれない。続けて変わるぶんはまとめ、同じなら送らない。</summary>
     public void QueueReport()
     {
@@ -111,6 +118,8 @@ internal sealed class BoxedRoomFeature : IDisposable
             Folder = active?.RootPath,
             Label = active?.Label,
             Folders = [.. _workspace.Folders],
+            Attention = _vm.Running.AttentionCount,
+            IsWorking = _vm.Running.IsClaudeWorking,
         });
     }
 
@@ -201,6 +210,7 @@ internal sealed class BoxedRoomFeature : IDisposable
         _vm.OpenSettingsInBox = null;
         _vm.Workspaces.OpenElsewhere = null;
         _vm.Workspaces.PropertyChanged -= OnChanged;
+        _vm.Running.PropertyChanged -= OnRunningChanged;
         _box?.Dispose();
         _box = null;
     }

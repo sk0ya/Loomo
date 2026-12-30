@@ -32,6 +32,12 @@ internal sealed partial class BoxSettingsViewModel : ObservableObject, IUserThem
         Trail = new TrailSettingsViewModel(all, store);
     }
 
+    /// <summary>キーボードショートカットの窓を開く（箱の窓が入れる）。</summary>
+    public Action? OpenKeyboard { get; set; }
+
+    [RelayCommand]
+    private void ShowKeyboardSettings() => OpenKeyboard?.Invoke();
+
     private readonly Lazy<KeybindingsViewModel> _keyboard;
 
     public SettingsViewModel Settings { get; }

@@ -610,9 +610,8 @@ internal sealed class BoxController : IDisposable
         foreach (var room in Rooms)
         {
             var entry = room.Report.WorkspaceId is { } id ? _workspaces?.Workspaces.FirstOrDefault(w => w.Id == id) : null;
-            room.Label = entry?.Label ?? room.Report.Label
-                ?? (room.Folder is { } folder ? WorkspaceListViewModel.DisplayName(folder) : "フォルダーを開く");
-            room.ToolTip = room.Folder;
+            room.Describe(entry?.Label ?? room.Report.Label
+                ?? (room.Folder is { } folder ? WorkspaceListViewModel.DisplayName(folder) : "フォルダーを開く"));
         }
     }
 

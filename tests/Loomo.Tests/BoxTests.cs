@@ -218,6 +218,28 @@ public sealed class BoxTests : IDisposable
     }
 
     [Fact]
+    public void タブの印は_人の番を作業中より先に出し_終わった部屋には出さない()
+    {
+        var room = new BoxRoom { Folder = @"C:\仕事" };
+        room.Describe("仕事");
+        Assert.Equal((0, false, @"C:\仕事", "仕事"), (room.Attention, room.ShowsWorking, room.ToolTip, room.SpokenName));
+
+        room.Report = new RoomReport { IsWorking = true };
+        room.Describe("仕事");
+        Assert.True(room.ShowsWorking);
+        Assert.Equal("仕事、Claude Code が作業中", room.SpokenName);
+
+        room.Report = new RoomReport { IsWorking = true, Attention = 2 };
+        room.Describe("仕事");
+        Assert.Equal((2, false, "仕事、あなたの番 2 件"), (room.Attention, room.ShowsWorking, room.SpokenName));
+        Assert.Contains("あなたの番 2 件", room.ToolTip);
+
+        room.HasEnded = true;
+        room.Describe("仕事");
+        Assert.Equal((0, false, "仕事"), (room.Attention, room.ShowsWorking, room.SpokenName));
+    }
+
+    [Fact]
     public void ターミナルで走らせるのは案内している導入コマンドだけ()
     {
         var known = sk0ya.Loomo.Services.Lsp.LspServerCatalog.Servers.First(s => !string.IsNullOrWhiteSpace(s.InstallCommand)).InstallCommand;

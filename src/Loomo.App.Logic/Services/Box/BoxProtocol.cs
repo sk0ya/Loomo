@@ -81,6 +81,11 @@ internal sealed record RoomReport
     public string? Label { get; init; }
     public string[] Folders { get; init; } = [];
 
+    /// <summary>人の番の数（部屋の「動いているもの」の印と同じ）。</summary>
+    public int Attention { get; init; }
+    /// <summary>作業中の Claude Code が居る。</summary>
+    public bool IsWorking { get; init; }
+
     /// <summary>ターミナルの進捗（<c>TaskbarItemProgressState</c> の名前と 0〜1）。</summary>
     public string Progress { get; init; } = "None";
     public double ProgressValue { get; init; }

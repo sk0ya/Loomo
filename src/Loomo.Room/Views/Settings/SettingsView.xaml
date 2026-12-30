@@ -135,6 +135,12 @@
                                      IsChecked="{Binding SettingsCategory, Converter={StaticResource EnumToBool}, ConverterParameter=Formatter}" />
                         <RadioButton Style="{StaticResource CategoryNavItem}" Content="🗂  既定のアプリ"
                                      IsChecked="{Binding SettingsCategory, Converter={StaticResource EnumToBool}, ConverterParameter=DefaultApps}" />
+                        <!-- 別の窓で開くので、カテゴリではなくボタン。 -->
+                        <Border Height="1" Margin="4,8" Background="{DynamicResource Border}" />
+                        <Button Style="{StaticResource BranchMenuItem}" Content="⌨  キーボード…" Padding="12,8"
+                                Foreground="{DynamicResource FgDim}" FontSize="{DynamicResource Fs13}"
+                                ToolTip="キーボードショートカットの窓を開く" AutomationProperties.Name="キーボードショートカット"
+                                Command="{Binding ShowKeyboardSettingsCommand}" />
                     </StackPanel>
                 </DockPanel>
 

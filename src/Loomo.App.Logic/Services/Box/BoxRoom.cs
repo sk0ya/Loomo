@@ -15,6 +15,29 @@ public sealed partial class BoxRoom : ObservableObject
     /// <summary>部屋のプロセスが、閉じていないのに終わった。</summary>
     [ObservableProperty] private bool _hasEnded;
 
+    /// <summary>人の番の数。無ければ 0。</summary>
+    [ObservableProperty] private int _attention;
+    /// <summary>作業中の印を出すか。人の番があれば、そちらだけを出す。</summary>
+    [ObservableProperty] private bool _showsWorking;
+    /// <summary>読み上げの名前（名前と、印の意味）。</summary>
+    [ObservableProperty] private string _spokenName = "";
+
+    /// <summary>名前と印を部屋の報告に合わせる。</summary>
+    internal void Describe(string label)
+    {
+        Label = label;
+        Attention = HasEnded ? 0 : Report.Attention;
+        ShowsWorking = !HasEnded && Report.IsWorking && Attention == 0;
+        var state = Attention > 0 ? $"あなたの番 {Attention} 件" : ShowsWorking ? "Claude Code が作業中" : null;
+        SpokenName = state is null ? label : $"{label}、{state}";
+        ToolTip = (Folder, state) switch
+        {
+            (null, _) => state,
+            (_, null) => Folder,
+            _ => $"{Folder}{Environment.NewLine}{state}",
+        };
+    }
+
     /// <summary>開いた（開いている）ワークスペースのプライマリフォルダー。まだ無ければ null。</summary>
     internal string? Folder { get; set; }
     internal Process? Process { get; set; }

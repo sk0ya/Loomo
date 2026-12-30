@@ -41,6 +41,18 @@ public sealed class RunningSnoozeTests
     }
 
     [Fact]
+    public void 作業中とみなすのは_動いている_Claude_だけ()
+    {
+        var model = new RunningViewModel();
+        model.Apply([Claude("a", "待機", false) with { CanStop = false }, Server()], Now);
+        Assert.False(model.IsClaudeWorking);
+        model.Apply([Claude("a", "作業中", false)], Now);
+        Assert.True(model.IsClaudeWorking);
+        model.Apply([Claude("a", "入力待ち", true)], Now);
+        Assert.False(model.IsClaudeWorking);
+    }
+
+    [Fact]
     public void A_changed_state_brings_the_row_back()
     {
         var model = new RunningViewModel();

@@ -90,6 +90,9 @@ public sealed partial class RunningViewModel : ObservableObject
     /// <summary>言語サーバーを除いた、走っているものの数。</summary>
     [ObservableProperty] private int _runningCount;
 
+    /// <summary>作業中の Claude Code が居る（箱のタブの印・§21.6.1）。</summary>
+    [ObservableProperty] private bool _isClaudeWorking;
+
     public bool IsEmpty => Items.Count == 0;
 
     public event EventHandler<RunningItemViewModel>? ActivateRequested;
@@ -165,6 +168,7 @@ public sealed partial class RunningViewModel : ObservableObject
         var changed = attention != AttentionCount;
         AttentionCount = attention;
         RunningCount = Items.Count(i => i.Entry.Kind != RunningEntryKind.LanguageServer);
+        IsClaudeWorking = Items.Any(i => i.Entry is { Kind: RunningEntryKind.Claude, CanStop: true, Tone: RunningEntryTone.Normal });
         OnPropertyChanged(nameof(IsEmpty));
         if (changed)
             AttentionChanged?.Invoke(this, EventArgs.Empty);

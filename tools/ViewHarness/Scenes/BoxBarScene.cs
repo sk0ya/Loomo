@@ -7,7 +7,7 @@ using sk0ya.Loomo.App.Views;
 
 namespace ViewHarness.Scenes;
 
-/// <summary>箱の窓の上の帯（部屋のタブ・＋・分割・⌨・⚙・窓のボタン）。実物の <see cref="BoxWindow"/> の中身を外して描く。
+/// <summary>箱の窓の上の帯（部屋のタブ・＋・左右に並べる・⚙・窓のボタン）。実物の <see cref="BoxWindow"/> の中身を外して描く。
 /// 部屋は起こさない（見本のタブを入れるだけ）。保存は一時フォルダーへ向ける。</summary>
 public sealed class BoxBarScene : IScene
 {
@@ -15,7 +15,7 @@ public sealed class BoxBarScene : IScene
     private BoxWindow _window = null!;
 
     public string Name => "box-bar";
-    public string Description => "箱の窓の帯（1 つ・並び・落ちた部屋・長い名前・たくさん・報告がまだ）";
+    public string Description => "箱の窓の帯（1 つ・印・並び・落ちた部屋・長い名前・たくさん・報告がまだ）";
     public Size Size => new(980, 120);
 
     public FrameworkElement Build()
@@ -38,11 +38,29 @@ public sealed class BoxBarScene : IScene
     {
         _box!.Rooms.Clear();
         foreach (var room in rooms)
-            _box.Rooms.Add(new BoxRoom { Label = room.Label, IsActive = room.Active, IsPaired = room.Paired, HasEnded = room.Ended });
+            Add(room.Label, room.Active, room.Paired, room.Ended);
+        ((IBoxView)_window).Refresh();
+    }
+
+    private void Add(string label, bool active, bool paired = false, bool ended = false, int attention = 0, bool working = false)
+    {
+        var room = new BoxRoom { IsActive = active, IsPaired = paired, HasEnded = ended, Report = new RoomReport { Attention = attention, IsWorking = working } };
+        room.Describe(label);
+        _box!.Rooms.Add(room);
     }
 
     public IEnumerable<SceneStep> Steps(FrameworkElement root) =>
     [
+        new SceneStep("marks", () =>
+        {
+            _box!.Rooms.Clear();
+            Add("Loomo", active: true, working: true);
+            Add("Editor", active: false, attention: 2);
+            Add("Terminal", active: false);
+            Add("Grabble", active: false, paired: true, attention: 12);
+            Add("a", active: false, paired: true, working: true);
+            ((IBoxView)_window).Refresh();
+        }),
         new SceneStep("pair", () =>
         {
             Show(("Loomo", true, true, false), ("Editor", false, true, false), ("Terminal", false, false, false));

@@ -262,6 +262,13 @@ internal sealed partial class BoxWindow : Window, IBoxView
         LeftSlot.Child = Cover(_box.Shown.ElementAtOrDefault(0));
         RightSlot.Child = Cover(_box.Shown.ElementAtOrDefault(1));
         ShowStart(_box.AtStart);
+        TileButton.Visibility = _box.Rooms.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        TileButton.ToolTip = pair ? "並べるのをやめる" : "左右に並べる";
+        System.Windows.Automation.AutomationProperties.SetName(TileButton, (string)TileButton.ToolTip);
+        if (pair)
+            TileButton.SetResourceReference(BackgroundProperty, "SelectionBg");
+        else
+            TileButton.ClearValue(BackgroundProperty);
         Title = _box.Active is { } active ? $"{active.Label} - Loomo" : "Loomo";
         UpdateLayout();
         FitTabs();
@@ -376,7 +383,7 @@ internal sealed partial class BoxWindow : Window, IBoxView
     {
         var others = RightButtons.ActualWidth + NewButton.ActualWidth;
         TabScroll.MaxWidth = Math.Max(120, Bar.ActualWidth - others - 8 - 60);
-        Resources["TabNameWidth"] = Math.Clamp(TabScroll.MaxWidth - 63, 44, 220);   // 63：印・× と余白
+        Resources["TabNameWidth"] = Math.Clamp(TabScroll.MaxWidth - 82, 44, 220);   // 82：印・× と余白
     }
 
     private void OnTabWheel(object sender, MouseWheelEventArgs e)
@@ -512,6 +519,9 @@ internal sealed partial class BoxWindow : Window, IBoxView
 
     // ── 帯：窓のボタン
 
+    /// <summary>選んでいる部屋を右に、もう 1 つを左に並べる。並べていれば、やめる。</summary>
+    private void OnTileClick(object sender, RoutedEventArgs e) => _box.Command(BoxCommand.TileRoom);
+
     private void OnMinimizeClick(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
 
     private void OnMaximizeClick(object sender, RoutedEventArgs e)
@@ -545,7 +555,6 @@ internal sealed partial class BoxWindow : Window, IBoxView
     // ── 設定の窓
 
     private void OnSettingsClick(object sender, RoutedEventArgs e) => ShowSettings();
-    private void OnKeyboardClick(object sender, RoutedEventArgs e) => ShowKeyboard();
 
     void IBoxView.OpenSettings(string page)
     {
@@ -565,6 +574,7 @@ internal sealed partial class BoxWindow : Window, IBoxView
     {
         if (_settingsWindow is null)
         {
+            _settings.Value.OpenKeyboard = ShowKeyboard;
             _settingsWindow = ShowTool(new SettingsWindow(new SettingsView(), "設定") { DataContext = _settings.Value });
             _settingsPoll.Start();
             _settingsWindow.Closed += (_, _) =>
