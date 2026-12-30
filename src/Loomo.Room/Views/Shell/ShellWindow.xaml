@@ -118,8 +118,6 @@
         <StreamGeometry x:Key="PaneIcon.Files">M2,4 H6 L7.5,5.8 H14 V12.5 H2 Z M4.5,8.2 H11.5 M4.5,10.4 H11.5</StreamGeometry>
         <!-- ターミナルサポートの切り替え（Terminal ヘッダー）：右側に面が付いたペイン -->
         <StreamGeometry x:Key="PaneIcon.TerminalSupport">M2,3.5 H14 V13 H2 Z M9,3.5 V13 M4,6.5 L6,8.2 L4,10 M11,6.5 H12.2 M11,9.5 H12.2</StreamGeometry>
-        <!-- ブラウザサポート：地球（ページ）の脇に道具の行 -->
-        <StreamGeometry x:Key="PaneIcon.BrowserSupport">M6,2.5 A5,5 0 1 0 6,12.5 A5,5 0 1 0 6,2.5 M1,7.5 H11 M6,2.5 C4,5 4,10 6,12.5 M6,2.5 C8,5 8,10 6,12.5 M12.5,4 H15 M12.5,7.5 H15 M12.5,11 H15</StreamGeometry>
         <!-- Viewer：土から生えた芽（頼むと生える道具・§44.2） -->
         <!-- Grabble：掴む手（思いつきを掴んで話題へ運ぶ） -->
         <StreamGeometry x:Key="PaneIcon.Grabble">M5,14 V7.5 M5,8 V3.5 C5,2.3 7,2.3 7,3.5 V7.5 M7,7 V2.5 C7,1.3 9,1.3 9,2.5 V7.5 M9,7.5 V3.5 C9,2.3 11,2.3 11,3.5 V8 M11,8 V6 C11,4.8 13,4.8 13,6 V10 C13,12.5 11.5,14 9,14 H5 C4,14 2.5,12 2.5,10.5</StreamGeometry>
@@ -128,47 +126,6 @@
              アイコンの無いペインが1つでもあると無地のボタンになる。 -->
         <StreamGeometry x:Key="WingIcon.Expanded">M10.5,2.5 L5,8 L10.5,13.5</StreamGeometry>
         <StreamGeometry x:Key="WingIcon.Collapsed">M5.5,2.5 L11,8 L5.5,13.5</StreamGeometry>
-
-        <!-- タイトルバーのペイン表示トグル：表示中＝アクセント色／非表示＝グレーの線画アイコン。
-             IsChecked とツールチップは code-behind の UpdatePaneToggleStates が実状態へ同期する。 -->
-        <Style x:Key="PaneToggle" TargetType="ToggleButton">
-            <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Cursor" Value="Arrow" />
-            <Setter Property="Width" Value="40" />
-            <Setter Property="Height" Value="36" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ToggleButton">
-                        <Border x:Name="b" Background="{TemplateBinding Background}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="b" Property="Background" Value="{DynamicResource BgAlt}" />
-                                <Setter Property="Foreground" Value="{DynamicResource Fg}" />
-                            </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter Property="Foreground" Value="{DynamicResource Accent}" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- PaneToggle 内に置く線画アイコンの共通設定（16x16・親の Foreground で描く） -->
-        <Style x:Key="PaneToggleIcon" TargetType="Path">
-            <Setter Property="Width" Value="16" />
-            <Setter Property="Height" Value="16" />
-            <Setter Property="Stretch" Value="None" />
-            <Setter Property="StrokeThickness" Value="1.3" />
-            <Setter Property="StrokeStartLineCap" Value="Round" />
-            <Setter Property="StrokeEndLineCap" Value="Round" />
-            <Setter Property="StrokeLineJoin" Value="Round" />
-            <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
-        </Style>
 
         <!-- PaneToggle と同じ見た目の、状態を持たない単発アクションボタン（例: EditorSupport の「ブラウザで開く」）。 -->
         <Style x:Key="PaneActionButton" TargetType="Button">
@@ -587,7 +544,7 @@
                         <views:ClaudeChangesNoticeView DataContext="{Binding ClaudeChanges}"
                                                        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,18,0" />
                         <!-- ターミナルサポート（§39.6）：前に出ているタブの会話・出力と、ハーネスの分析・構成（§37）。
-                             割合と開閉は TerminalSideLayout が当てる。DataContext は ShellWindow.TerminalSupport.cs が与える。 -->
+                             割合と開閉は PaneSideLayout が当てる。DataContext は ShellWindow.TerminalSupport.cs が与える。 -->
                         <Border Grid.Column="1" Width="1" HorizontalAlignment="Center" Background="{DynamicResource Border}"
                                 Visibility="{Binding Visibility, ElementName=TerminalSideSplitter}" />
                         <GridSplitter x:Name="TerminalSideSplitter" Grid.Column="1" Style="{StaticResource RoomColumnSplitter}"
@@ -860,7 +817,23 @@
                         </DockPanel>
                     </Border>
 
-                    <Grid x:Name="BrowserContentHost" />
+                    <Grid x:Name="BrowserSideGrid">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="0" />
+                        </Grid.ColumnDefinitions>
+                        <Grid x:Name="BrowserContentHost" />
+                        <!-- ブラウザサポート（§41）：前に出ているタブのページに合った道具。割合と開閉は PaneSideLayout が当てる。
+                             DataContext は ShellWindow.BrowserSupport.cs が与える。 -->
+                        <Border Grid.Column="1" Width="1" HorizontalAlignment="Center" Background="{DynamicResource Border}"
+                                Visibility="{Binding Visibility, ElementName=BrowserSideSplitter}" />
+                        <GridSplitter x:Name="BrowserSideSplitter" Grid.Column="1" Style="{StaticResource RoomColumnSplitter}"
+                                      ResizeBehavior="PreviousAndNext" Visibility="Collapsed"
+                                      ToolTip="ドラッグで幅を変える（ダブルクリックで半分）" />
+                        <ContentControl x:Name="BrowserSide" Grid.Column="2" Visibility="Collapsed" Focusable="False"
+                                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                    </Grid>
                 </DockPanel>
 
                 <!-- Git : セッションペイン（コミットグラフ・ブランチ・rebase 等の複雑操作） -->
@@ -932,21 +905,6 @@
                     <Border Style="{StaticResource PaneHeaderRule}" />
 
                     <ContentControl x:Name="GitSessionHost" DataContext="{Binding GitSession}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Focusable="False" />
-                </DockPanel>
-
-                <!-- ブラウザサポート : 前に出ているブラウザのタブのページ（サイト）に合った道具を出す（§41）。Azure DevOps の
-                     PR → Diff ペイン・ファイル → 手元のクローン。DataContext は ShellWindow.BrowserSupport.cs がコードで与える。 -->
-                <DockPanel x:Name="BrowserSupportPane" Visibility="Collapsed" Background="{DynamicResource Panel}">
-                    <DockPanel Style="{StaticResource PaneHeaderBar}" LastChildFill="False"
-                               Tag="BrowserSupport" Cursor="SizeAll"
-                               PreviewMouseLeftButtonDown="OnPaneTitleMouseDown" PreviewMouseMove="OnPaneTitleMouseMove">
-                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="Browser Support" />
-                        <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
-                                Content="—" FontSize="{DynamicResource Fs13}" ToolTip="このペインを隠す"
-                                Tag="BrowserSupport" Click="OnHidePane" />
-                    </DockPanel>
-                    <Border Style="{StaticResource PaneHeaderRule}" />
-                    <ContentControl x:Name="BrowserSupportPaneHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Focusable="False" />
                 </DockPanel>
 
                 <!-- Viewer : 頼むと Claude が書く小さな HTML の道具をタブで出す（§44.2）。中身（タブ・許しのカード・WebView2）は

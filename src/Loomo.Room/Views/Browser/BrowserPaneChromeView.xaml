@@ -248,6 +248,15 @@
             </Button>
             <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
                     Content="+" FontSize="{DynamicResource Fs15}" ToolTip="新しいタブ" Click="OnBrowserNewTab" />
+            <!-- ブラウザサポート（§41）を右側に出す／隠す。開閉はワークスペースごとに覚える。DataContext は ShellWindow が与える -->
+            <ToggleButton x:Name="BrowserSideToggle" DockPanel.Dock="Right"
+                          Style="{StaticResource PaneToggle}" Width="30" Height="24"
+                          IsChecked="{Binding IsOpen, Mode=TwoWay}"
+                          ToolTip="ブラウザサポート（ページに合った道具）を右側に表示"
+                          AutomationProperties.Name="ブラウザサポートを右側に表示">
+                <Path Style="{StaticResource PaneToggleIcon}"
+                      Data="M2,3.5 H14 V13 H2 Z M9,3.5 V13 M5.5,6.2 A2,2 0 1 0 5.5,10.2 A2,2 0 1 0 5.5,6.2 M3.5,8.2 H7.5 M11,6.5 H12.2 M11,9.5 H12.2" />
+            </ToggleButton>
             <!-- タブ一覧。ヘッダーにタブ帯は置かない（タブはサイドバーの TABS で見る）が、TABS を畳んでいる／
                  ステージ・切り離し中でも、このペインのタブへ直接飛べる口として残す -->
             <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="24" Height="24"

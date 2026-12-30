@@ -59,7 +59,7 @@ public partial class ShellWindow {
             ["pane.terminalSupport"] = () => ShowTerminalSide(harness: false),
             ["pane.viewer"] = () => { EnsurePaneVisibleOrSwapTopLeft(PaneKind.Viewer); FocusPane(PaneKind.Viewer); },
             ["pane.grabble"] = OpenGrabble,
-            ["pane.browserSupport"] = () => { EnsurePaneVisibleOrSwapTopLeft(PaneKind.BrowserSupport); FocusPane(PaneKind.BrowserSupport); },
+            ["pane.browserSupport"] = () => ShowPaneSide(PaneKind.Browser),
             ["search.nextScope"] = () => CycleSearchScope(+1),
             ["search.previousScope"] = () => CycleSearchScope(-1),
             ["search.scope.text"] = () => OpenSearch(SearchScope.Text),

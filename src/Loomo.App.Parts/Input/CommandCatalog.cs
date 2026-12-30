@@ -171,7 +171,7 @@ public static class CommandCatalog
         new CommandDescriptor("pane.harness", CatPane, "ハーネスを開く", null),
         // ターミナルサポートも既定キーなし（ターミナルの脇に出しておく面で、呼びに行く起点ではない。§39）。
         new CommandDescriptor("pane.terminalSupport", CatPane, "ターミナルサポートを開く", null),
-        // ブラウザサポートも既定キーなし（ブラウザの脇に出しておく面。§41）。
+        // ブラウザサポートも既定キーなし（Browser ペインの右側に出しておく面。§41.1.1）。
         new CommandDescriptor("pane.browserSupport", CatPane, "ブラウザサポートを開く", null),
         // Viewer（頼むと生える道具・§44.2）も既定キーなし。
         new CommandDescriptor("pane.viewer", CatPane, "Viewerを開く", null),

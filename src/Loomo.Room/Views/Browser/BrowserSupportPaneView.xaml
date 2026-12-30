@@ -245,7 +245,7 @@
                         <DataTemplate>
                             <Button Style="{StaticResource ActionButton}" Command="{Binding RunCommand}" ToolTip="{Binding Detail}">
                                 <StackPanel>
-                                    <TextBlock Text="{Binding Label}" FontSize="{DynamicResource Fs13}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Label}" FontSize="{DynamicResource Fs13}" TextWrapping="Wrap" />
                                     <TextBlock Text="{Binding Detail}" Style="{StaticResource Dim}" Margin="0,2,0,0" />
                                 </StackPanel>
                             </Button>

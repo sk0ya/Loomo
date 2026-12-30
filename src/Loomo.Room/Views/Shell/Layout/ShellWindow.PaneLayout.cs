@@ -10,7 +10,6 @@ public partial class ShellWindow {
         _paneElements[PaneKind.Browser] = BrowserPane;
         _paneElements[PaneKind.Git] = GitPane;
         _paneElements[PaneKind.Diff] = DiffPane;
-        _paneElements[PaneKind.BrowserSupport] = BrowserSupportPane;
         _paneElements[PaneKind.Viewer] = ViewerPane;
         _paneElements[PaneKind.Grabble] = GrabblePane;
         // 板の見え方（角丸・縁）。サイドバーの区画も同じ板。

@@ -4,7 +4,7 @@ using sk0ya.Loomo.App.ViewModels;
 
 namespace sk0ya.Loomo.App.Views;
 
-/// <summary>ブラウザサポートペイン（§41）。ロジックは <see cref="ViewModels.BrowserSupportViewModel"/> と ShellWindow にある。
+/// <summary>ブラウザサポート（Browser ペインの右側、§41）。ロジックは <see cref="ViewModels.BrowserSupportViewModel"/> と ShellWindow にある。
 /// 節は1つの並び（<see cref="BrowserSupportViewModel.Sections"/>）を、道具の上に出すもの（<see cref="BrowserSupportSection.Leads"/>）と
 /// 下に出すものの2つの見え方に分けて見せる——並びの正本は1つのまま。</summary>
 public partial class BrowserSupportPaneView : UserControl

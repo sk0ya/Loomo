@@ -9,9 +9,9 @@ using sk0ya.Loomo.App.ViewModels;
 namespace sk0ya.Loomo.App.Services;
 
 /// <summary>
-/// ブラウザサポートペイン（§41）。前に出ているブラウザのタブのページを追従元にして、そのサイトに合った道具（<see cref="BrowserSupportCatalog"/>）と、
+/// ブラウザサポート（Browser ペインの右側、§41）。前に出ているブラウザのタブのページを追従元にして、そのサイトに合った道具（<see cref="BrowserSupportCatalog"/>）と、
 /// ページから読み出した行の節を出す。道具は<b>ページを部屋の中へつなぐ</b>もの——PR の指摘を手元の行で、ファイルを手元のクローンのその行で、
-/// CI のエラーを手元のファイルで、PR・Issue を Claude Code へ。引き直しは合図をまとめて 1 回にし、<b>ペインが見えていないときは何もしない</b>
+/// CI のエラーを手元のファイルで、PR・Issue を Claude Code へ。引き直しは合図をまとめて 1 回にし、<b>右側が見えていないときは何もしない</b>
 /// （見えた瞬間に追いつく。§39.2 と同じ）。
 /// <para>サイトごとの中身（Azure DevOps・GitHub・CI・パッケージ）・PR の未解決の指摘（§42）・ページの指摘スレッドの右クリック（手元で開く）もここ。
 /// 部屋には窓口（<c>IRoom*</c>）からだけ触れる。</para>
@@ -85,9 +85,17 @@ internal sealed partial class BrowserSupportFeature
     private Task<(AzureDevOpsWorkItemClient Client, System.Net.Http.Headers.AuthenticationHeaderValue Auth)?> ConnectAzureForCommentsAsync(CancellationToken ct)
         => AzureCommentConnection.ConnectAsync(_vm.WorkItems, ct);
 
-    /// <summary>ページの中身（PR・Issue・CI のログ）を Claude Code へ渡す。知らせはこのペインに出す。</summary>
+    /// <summary>ページの中身（PR・Issue・CI のログ）を Claude Code へ渡す。知らせはブラウザサポートの欄に出す。</summary>
     private Task HandToClaudeAsync(string fileName, string markdown, Action<string>? report = null)
-        => claudeInput.HandTextAsync(fileName, markdown, report ?? _browserSupport.ReportStatus);
+        => claudeInput.HandTextAsync(fileName, markdown, report ?? ReportNotice);
+
+    /// <summary>うまくいかなかった理由・進み具合を知らせる。面が隠れていれば、その欄に書いても誰も見ないのでトーストで。</summary>
+    private void ReportNotice(string message) {
+        if (pane.IsVisible)
+            _browserSupport.ReportStatus(message);
+        else if (message.Length > 0)
+            ToastService.Info(message);
+    }
 
     /// <summary>ブラウザサポートの中身（DataContext）。</summary>
     public BrowserSupportViewModel Model => _browserSupport;
@@ -369,7 +377,7 @@ internal sealed partial class BrowserSupportFeature
                 new AzureDevOpsPrTarget(ado.Project, ado.Repository), ado.PullRequestId, connection.Auth, CancellationToken.None);
         }
         catch (Exception ex) when (ex is AzureDevOpsException or System.Net.Http.HttpRequestException or TaskCanceledException) {
-            _browserSupport.ReportStatus($"PR {ado.PullRequestId} を読めませんでした: {ex.Message}");
+            ReportNotice($"PR {ado.PullRequestId} を読めませんでした: {ex.Message}");
             return null;
         }
     }
@@ -413,7 +421,7 @@ internal sealed partial class BrowserSupportFeature
         if (kind is BrowserSupportActionKind.PullRequestDiff or BrowserSupportActionKind.PullRequestToClaude
                 or BrowserSupportActionKind.IssueToClaude
             && !GitHubCli.IsInstalled) {
-            _browserSupport.ReportStatus($"gh（GitHub CLI）が要ります。ターミナルで {GitHubCli.InstallCommand} を実行し、gh auth login でログインしてください。");
+            ReportNotice($"gh（GitHub CLI）が要ります。ターミナルで {GitHubCli.InstallCommand} を実行し、gh auth login でログインしてください。");
             return;
         }
         var folder = GhFolder(root);
@@ -442,7 +450,7 @@ internal sealed partial class BrowserSupportFeature
             }
         }
         catch (Exception ex) when (ex is GitHubCliException or JsonException) {
-            _browserSupport.ReportStatus($"gh で読めませんでした: {ex.Message}");
+            ReportNotice($"gh で読めませんでした: {ex.Message}");
         }
     }
 
@@ -501,7 +509,7 @@ internal sealed partial class BrowserSupportFeature
 
     private async Task OpenBrowserSupportLocalFileAsync(string? path, string pagePath, int line, string? pageBranch) {
         if (path is null || !File.Exists(path)) {
-            _browserSupport.ReportStatus(pageBranch is { } branch
+            ReportNotice(pageBranch is { } branch
                 ? $"手元に {pagePath} がありません（ページはブランチ {branch} のもの。手元のブランチには無いのかもしれません）。"
                 : $"手元に {pagePath} がありません（手元のブランチには無いのかもしれません）。");
             return;
@@ -554,10 +562,10 @@ internal sealed partial class BrowserSupportFeature
     private void RunPackageCommand(string command) {
         if (_terminal.TryRunInVisibleTerminal(command)) {
             SetPaneVisible(PaneKind.Terminal, true);
-            _browserSupport.ReportStatus($"ターミナルで実行しました: {command}");
+            ReportNotice($"ターミナルで実行しました: {command}");
         }
         else {
-            _browserSupport.ReportStatus($"ターミナルが使えないか、何か動いています。手で実行してください: {command}");
+            ReportNotice($"ターミナルが使えないか、何か動いています。手で実行してください: {command}");
         }
     }
 
@@ -629,11 +637,11 @@ internal sealed partial class BrowserSupportFeature
     private async Task CreateReviewWorktreeAsync(BrowserSupportPage page, string root, string remote, AzureDevOpsPullRequestDetail detail) {
         var id = detail.Summary.Id;
         var git = _git.For(root);
-        _browserSupport.ReportStatus($"PR {id} の先頭を {remote} から取ってきています…");
+        ReportNotice($"PR {id} の先頭を {remote} から取ってきています…");
         var fetch = await git.RunAsync("fetch", "--no-tags", remote, detail.Summary.SourceRefName);
         var head = fetch.Success ? await git.RunAsync("rev-parse", "FETCH_HEAD") : fetch;
         if (!head.Success) {
-            _browserSupport.ReportStatus($"PR {id} を取ってこられませんでした: {head.Message}");
+            ReportNotice($"PR {id} を取ってこられませんでした: {head.Message}");
             return;
         }
         var branch = $"pr/{id}";
@@ -642,12 +650,12 @@ internal sealed partial class BrowserSupportFeature
             // どこにも置かれていない古い pr/<番号>（置かれていれば指摘の節がそこを選んでいる）：PR の今の先頭へ合わせ直す。
             // ただし PR に無いコミット（手元で直したもの）を持っていれば動かさない——動かすと reflog にしか残らない。
             if (await PullRequestRoom.BranchBlockerAsync(git, branch, head.Output.Trim()) is { } blocked) {
-                _browserSupport.ReportStatus(blocked);
+                ReportNotice(blocked);
                 return;
             }
             var moved = await git.RunAsync("branch", "-f", branch, head.Output.Trim());
             if (!moved.Success) {
-                _browserSupport.ReportStatus($"ブランチ {branch} を更新できませんでした: {moved.Message}");
+                ReportNotice($"ブランチ {branch} を更新できませんでした: {moved.Message}");
                 return;
             }
         }
@@ -656,10 +664,10 @@ internal sealed partial class BrowserSupportFeature
         var added = await git.AddWorktreeAsync(new GitWorktreeAddRequest(
             exists ? GitWorktreeAddMode.ExistingBranch : GitWorktreeAddMode.NewBranch, path, branch, exists ? null : head.Output.Trim()));
         if (!added.Success) {
-            _browserSupport.ReportStatus($"ワークツリーを作れませんでした: {added.Message}");
+            ReportNotice($"ワークツリーを作れませんでした: {added.Message}");
             return;
         }
-        _browserSupport.ReportStatus($"ワークツリー {path}（{branch}）を作りました。");
+        ReportNotice($"ワークツリー {path}（{branch}）を作りました。");
         if (ReferenceEquals(_browserSupport.Page, page))
             await LoadPullRequestReviewAsync(page, root, remote);
     }

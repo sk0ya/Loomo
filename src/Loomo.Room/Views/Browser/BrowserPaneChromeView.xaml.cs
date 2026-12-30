@@ -14,6 +14,9 @@ public partial class BrowserPaneChromeView : UserControl, IBrowserPaneChrome
         InitializeComponent();
     }
 
+    /// <summary>右側のブラウザサポートの開閉（結ぶのは ShellWindow）。</summary>
+    internal ToggleButton SideToggle => BrowserSideToggle;
+
     TextBox IBrowserPaneChrome.AddressBox => BrowserAddressBox;
     ListBox IBrowserPaneChrome.SuggestList => BrowserSuggestList;
     Popup IBrowserPaneChrome.DownloadsPopup => BrowserDownloadsPopup;

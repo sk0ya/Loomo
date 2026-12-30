@@ -1,0 +1,7 @@
+# わざと：長いファイル名は 1 行に収めて「…」にする（ツールチップの戻り先で全部読める）
+16 | 文字の欠け | BrowserSupportPaneView#RowTitle | 「…」で省略されている: 「SampleDocumentRepositoryService.cs:128」
+20 | 文字の欠け | BrowserSupportPaneView#RowTitle | 「…」で省略されている: 「SampleDocumentRepositoryService.cs:128」
+
+# 見間違い：スクロールの続きにある
+20 | 文字の欠け | BrowserSupportPaneView#b | 枠の外にあって見えない: 「状態・チェック・変わったファイル・会話（gh）を @参照 でプロンプトへ（送信は…」
+20 | 文字の欠け | BrowserSupportPaneView#b | 置かれた枠に上下を切られている: 「この PR を Claude Code へ渡す」

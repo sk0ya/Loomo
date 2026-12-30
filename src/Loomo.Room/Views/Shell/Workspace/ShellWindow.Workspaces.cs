@@ -173,6 +173,7 @@ public partial class ShellWindow : IWorkspaceRoomView {
         // ハーネスは記録の出どころがフォルダー集合で決まるので、これも LoadRoot のあと（§37.7）。
         _vm.Harness.Restore(workspace.Harness);
         TerminalSideModel.Restore(workspace.TerminalSide);
+        _browserSideModel.Restore(workspace.BrowserSide);
         StartupProfiler.Mark("  復元:FolderTree.LoadRoot");
     }
     void IWorkspaceRoomView.RestorePanels(WorkspaceSnapshot workspace) {
@@ -278,6 +279,7 @@ public partial class ShellWindow : IWorkspaceRoomView {
         snapshot.AdditionalFolders = _vm.FolderTree.CaptureAdditionalFolders().ToList();
         snapshot.Harness = _vm.Harness.Capture();
         snapshot.TerminalSide = TerminalSideModel.Capture();
+        snapshot.BrowserSide = _browserSideModel.Capture();
         snapshot.GitCompare = _vm.GitPanel.CompareBase.Capture();
         snapshot.GitCompareByRepository = _vm.GitPanel.CompareBase.CaptureAll();
         snapshot.GitRepository = _git.RootPath;

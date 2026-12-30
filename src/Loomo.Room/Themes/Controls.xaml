@@ -983,6 +983,46 @@
         </Style.Triggers>
     </Style>
 
+    <!-- ペインのヘッダーの切り替え：入っている間はアクセント色／切れている間はグレーの線画アイコン。 -->
+    <Style x:Key="PaneToggle" TargetType="ToggleButton">
+        <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Cursor" Value="Arrow" />
+        <Setter Property="Width" Value="40" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="b" Background="{TemplateBinding Background}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="b" Property="Background" Value="{DynamicResource BgAlt}" />
+                            <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- PaneToggle 内に置く線画アイコンの共通設定（16x16・親の Foreground で描く） -->
+    <Style x:Key="PaneToggleIcon" TargetType="Path">
+        <Setter Property="Width" Value="16" />
+        <Setter Property="Height" Value="16" />
+        <Setter Property="Stretch" Value="None" />
+        <Setter Property="StrokeThickness" Value="1.3" />
+        <Setter Property="StrokeStartLineCap" Value="Round" />
+        <Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+        <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
+    </Style>
+
     <!-- 部屋のペイン（タイル・サイドバー）どうしの GridSplitter。PaneResizeThumb と同じ見え方：
          普段は透明（すき間 8px＝地の色。板は角を丸めて縁を引く→ RoomBoard）、乗せた・掴んだときだけ中央に Accent の 4px 線（2px では細すぎた）。
          コードで組むタイルの区切り（ShellWindow.PaneLayout.cs）もこれを当てる。 -->

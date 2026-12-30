@@ -74,7 +74,7 @@ public sealed partial class BrowserSupportSection(string key, string title, int 
 }
 
 /// <summary>
-/// ブラウザサポートペイン（<see cref="PaneKind.BrowserSupport"/>、§41）。前に出ているブラウザのタブのページに合った
+/// ブラウザサポート（Browser ペインの右側、§41）。前に出ているブラウザのタブのページに合った
 /// 道具を出す。どのページにどの道具かは <see cref="BrowserSupportCatalog"/>、手元のクローンを探すのと押したときの中身・
 /// 節の中身を読むのは ShellWindow（部屋のペインを動かし、ネットワーク・ディスク・ページへ問い合わせるので）。
 /// </summary>

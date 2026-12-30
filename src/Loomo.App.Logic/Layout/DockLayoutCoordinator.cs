@@ -27,7 +27,7 @@ public sealed class DockLayoutCoordinator
     public static readonly PaneKind[] DockOrder =
     [
         PaneKind.Editor, PaneKind.Terminal, PaneKind.Browser, PaneKind.EditorSupport, PaneKind.Git,
-        PaneKind.BrowserSupport, PaneKind.Viewer, PaneKind.Grabble,
+        PaneKind.Viewer, PaneKind.Grabble,
     ];
 
     /// <summary>ドックに出せる面か（＝<see cref="DockOrder"/> に居るか）。
@@ -51,8 +51,6 @@ public sealed class DockLayoutCoordinator
             [PaneKind.Browser] = DockRegion.Center,
             [PaneKind.EditorSupport] = DockRegion.Right,
             [PaneKind.Git] = DockRegion.Bottom,
-            // ブラウザの脇に添える面（§41）。
-            [PaneKind.BrowserSupport] = DockRegion.Right,
             // Viewerは脇に出しておく小さな道具（§44.2）。
             [PaneKind.Viewer] = DockRegion.Right,
             // Grabble は作業の脇に出しておいて、思いついたら打つ面（Viewer と同じ右）。

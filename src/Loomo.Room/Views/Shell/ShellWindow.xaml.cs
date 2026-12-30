@@ -175,11 +175,12 @@ public partial class ShellWindow : Window {
             support.PageLinkClicked += (_, href) => TerminalSupport.OnConversationLink(href);
             return support;
         });
-        DeferPaneContent(BrowserSupportPaneHost, () => new BrowserSupportPaneView());
+        DeferPaneContent(BrowserSide, () => new BrowserSupportPaneView());
         // ブラウザのペインは上の帯だけ（タブの WebView2 を載せる BrowserContentHost は復元で使うので XAML に残す）。
         DeferPaneContent(BrowserChromeHost, () => {
             var chrome = new BrowserPaneChromeView(this);
             BrowserRoom.AttachChrome(chrome);
+            WirePaneSideToggle(SideOf(PaneKind.Browser)!, chrome.SideToggle);
             return chrome;
         });
         _viewerGitStatus = gitWorkspaceStatus;

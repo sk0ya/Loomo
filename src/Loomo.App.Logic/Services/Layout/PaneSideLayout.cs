@@ -5,21 +5,21 @@ using sk0ya.Loomo.App.ViewModels;
 namespace sk0ya.Loomo.App.Services;
 
 /// <summary>
-/// Terminal ペインの中を、ターミナル｜境目｜ターミナルサポートの 3 列に割る（§39.6）。幅は割合で持つので、
+/// ペインの中を、本体｜境目｜右側に添える面の 3 列に割る（§39.6.1・§41.1.1）。幅は割合で持つので、
 /// ペインの幅が変わっても比率のまま。境目のドラッグは終わったところで割合へ写す。
 /// </summary>
-internal sealed class TerminalSideLayout
+internal sealed class PaneSideLayout
 {
-    private const double MinTerminalWidth = 160;
+    private const double MinMainWidth = 160;
     private const double MinSideWidth = 240;
 
-    private readonly TerminalSideViewModel _side;
+    private readonly PaneSideViewModel _side;
     private readonly Grid _grid;
     private readonly GridSplitter _splitter;
     private readonly FrameworkElement _host;
 
-    /// <param name="grid">列が 3 つ（ターミナル・境目・右側）の Grid。</param>
-    public TerminalSideLayout(TerminalSideViewModel side, Grid grid, GridSplitter splitter, FrameworkElement host)
+    /// <param name="grid">列が 3 つ（本体・境目・右側）の Grid。</param>
+    public PaneSideLayout(PaneSideViewModel side, Grid grid, GridSplitter splitter, FrameworkElement host)
     {
         _side = side;
         _grid = grid;
@@ -27,7 +27,7 @@ internal sealed class TerminalSideLayout
         _host = host;
         side.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(TerminalSideViewModel.IsOpen) or nameof(TerminalSideViewModel.Ratio))
+            if (e.PropertyName is nameof(PaneSideViewModel.IsOpen) or nameof(PaneSideViewModel.Ratio))
                 Apply();
         };
         grid.SizeChanged += (_, e) =>
@@ -38,7 +38,7 @@ internal sealed class TerminalSideLayout
         splitter.DragCompleted += OnDragCompleted;
         splitter.MouseDoubleClick += (_, e) =>
         {
-            side.Ratio = TerminalSideViewModel.DefaultRatio;
+            side.Ratio = PaneSideViewModel.DefaultRatio;
             Apply();   // 割合がもう半分のままでも、引きずった途中の幅を戻す
             e.Handled = true;
         };
@@ -46,11 +46,11 @@ internal sealed class TerminalSideLayout
     }
 
     /// <summary>両側の最小幅。ペインが狭くて両方は入らないときは、同じ割合で縮めてどちらも残す。</summary>
-    public static (double Terminal, double Side) MinWidths(double available)
+    public static (double Main, double Side) MinWidths(double available)
     {
-        const double wanted = MinTerminalWidth + MinSideWidth;
+        const double wanted = MinMainWidth + MinSideWidth;
         var scale = available >= wanted ? 1 : Math.Max(0, available) / wanted;
-        return (MinTerminalWidth * scale, MinSideWidth * scale);
+        return (MinMainWidth * scale, MinSideWidth * scale);
     }
 
     private void Apply()
@@ -65,8 +65,8 @@ internal sealed class TerminalSideLayout
 
     private void ApplyMinWidths()
     {
-        var (terminal, side) = _side.IsOpen ? MinWidths(_grid.ActualWidth - _splitter.Width) : (0, 0);
-        _grid.ColumnDefinitions[0].MinWidth = terminal;
+        var (main, side) = _side.IsOpen ? MinWidths(_grid.ActualWidth - _splitter.Width) : (0, 0);
+        _grid.ColumnDefinitions[0].MinWidth = main;
         _grid.ColumnDefinitions[2].MinWidth = side;
     }
 

@@ -13,7 +13,7 @@ using Xunit;
 namespace sk0ya.Loomo.Tests;
 
 /// <summary>Terminal ペインの右側に出すターミナルサポート（§39.6）：開閉・幅・タブの覚え方、狭いときの最小幅、
-/// 方向キーでの行き来、廃止した 2 ペインがドックと袖に並ばないこと。</summary>
+/// 方向キーでの行き来、廃止したペインがドックと袖に並ばないこと。</summary>
 [Collection(WpfViewTests.Name)]
 public class TerminalSideTests(WpfViewHost host)
 {
@@ -116,6 +116,24 @@ public class TerminalSideTests(WpfViewHost host)
         Assert.Equal(1, saves);
     }
 
+    /// <summary>ブラウザサポート（§41.1.1）も同じ覚え方。前の版の保存データには無く、閉じた状態から始まる。</summary>
+    [Fact]
+    public void Browser_side_round_trips_and_old_data_starts_closed()
+    {
+        var side = new PaneSideViewModel { IsOpen = true, Ratio = 0.3 };
+        var json = JsonSerializer.Serialize(new WorkspaceSnapshot { BrowserSide = side.Capture() });
+
+        var restored = new PaneSideViewModel();
+        var saves = 0;
+        restored.StateChanged += (_, _) => saves++;
+        restored.Restore(JsonSerializer.Deserialize<WorkspaceSnapshot>(json)!.BrowserSide);
+        Assert.Equal((true, 0.3), (restored.IsOpen, restored.Ratio));
+
+        restored.Restore(JsonSerializer.Deserialize<WorkspaceSnapshot>("{}")!.BrowserSide);
+        Assert.Equal((false, 0.5), (restored.IsOpen, restored.Ratio));
+        Assert.Equal(0, saves);
+    }
+
     [Theory]
     [InlineData(0.0, 0.1)]
     [InlineData(1.0, 0.9)]
@@ -133,7 +151,7 @@ public class TerminalSideTests(WpfViewHost host)
     [InlineData(0)]
     public void Minimum_widths_always_fit_in_the_pane(double available)
     {
-        var (terminal, side) = TerminalSideLayout.MinWidths(available);
+        var (terminal, side) = PaneSideLayout.MinWidths(available);
         Assert.True(terminal + side <= available);
         Assert.True(terminal >= 0 && side >= 0);
         if (available > 0)
@@ -161,6 +179,7 @@ public class TerminalSideTests(WpfViewHost host)
     [Theory]
     [InlineData(PaneKind.Harness)]
     [InlineData(PaneKind.TerminalSupport)]
+    [InlineData(PaneKind.BrowserSupport)]
     public void Retired_panes_are_not_offered(PaneKind kind)
     {
         Assert.False(DockLayoutCoordinator.IsDockable(kind));

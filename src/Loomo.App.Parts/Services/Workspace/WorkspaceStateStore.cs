@@ -264,14 +264,22 @@ public sealed class WorkspaceSnapshot
 
     /// <summary>Terminal ペインの右側に出すターミナルサポート（§39.6）の開閉・幅・タブ。null の旧データは閉じた状態。</summary>
     public TerminalSideSnapshot? TerminalSide { get; set; }
+
+    /// <summary>Browser ペインの右側に出すブラウザサポート（§41.1.1）の開閉・幅。null の旧データは閉じた状態。</summary>
+    public PaneSideSnapshot? BrowserSide { get; set; }
 }
 
-/// <summary>ターミナルサポート（Terminal ペインの右側）の復元状態。</summary>
-public sealed class TerminalSideSnapshot
+/// <summary>ペインの右側に添える面の復元状態。</summary>
+public class PaneSideSnapshot
 {
     public bool IsOpen { get; set; }
     /// <summary>ペインの幅のうち右側が占める割合。</summary>
     public double Ratio { get; set; } = 0.5;
+}
+
+/// <summary>ターミナルサポート（Terminal ペインの右側）の復元状態。</summary>
+public sealed class TerminalSideSnapshot : PaneSideSnapshot
+{
     /// <summary>「分析」「構成」を見ていたか（どちらかは <see cref="HarnessPaneSnapshot.SelectedTab"/>）。</summary>
     public bool ShowsHarness { get; set; }
 }
@@ -502,8 +510,7 @@ public enum PaneKind
     Harness,
     /// <summary>2026-12-31 に廃止（Terminal ペインの右側へ・§39.6）。数値で保存しているので値だけ残す。</summary>
     TerminalSupport,
-    /// <summary>ブラウザサポートペイン。前に出ているブラウザのタブのページ（サイト）に合った道具を出す（§41）。
-    /// Azure DevOps の PR → Diff ペイン・ファイル → 手元のクローンのように、ページを部屋の中へつなぐ。</summary>
+    /// <summary>2026-12-31 に廃止（Browser ペインの右側へ・§41.1.1）。数値で保存しているので値だけ残す。</summary>
     BrowserSupport,
     /// <summary>Viewerのペイン。頼むと Claude が書く小さな HTML の道具（Viewer）をタブで出す（§44.2）。
     /// Viewerの実体は <c>%APPDATA%/Loomo/viewers/</c> にあり、開いているViewerは部屋ではなく PC ごとに覚える。</summary>

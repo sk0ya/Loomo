@@ -7,14 +7,8 @@ namespace sk0ya.Loomo.App.ViewModels;
 /// Terminal ペインの右側に出すターミナルサポート（§39.6）の開閉・幅・選んでいるタブ。タブは「会話・出力」（§39）と、
 /// ハーネスの「分析」「構成」（§37）。どれもワークスペースごとに覚える。
 /// </summary>
-public sealed partial class TerminalSideViewModel : ObservableObject
+public sealed partial class TerminalSideViewModel : PaneSideViewModel
 {
-    public const double DefaultRatio = 0.5;
-    private const double MinRatio = 0.1;
-    private const double MaxRatio = 0.9;
-
-    private bool _restoring;
-
     public TerminalSideViewModel(HarnessPaneViewModel harness)
     {
         Harness = harness;
@@ -28,18 +22,10 @@ public sealed partial class TerminalSideViewModel : ObservableObject
     /// <summary>「分析」「構成」の中身。どちらを見ているかは <see cref="HarnessPaneViewModel.SelectedTab"/> が持つ。</summary>
     public HarnessPaneViewModel Harness { get; }
 
-    [ObservableProperty] private bool _isOpen;
-
-    /// <summary>ペインの幅のうち右側が占める割合。</summary>
-    [ObservableProperty] private double _ratio = DefaultRatio;
-
     /// <summary>「分析」か「構成」を見ているか。false なら「会話・出力」。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsLive), nameof(IsAnalysis), nameof(IsConfig))]
     private bool _showsHarness;
-
-    /// <summary>開閉・幅・タブが変わった（ワークスペースへ保存する合図）。</summary>
-    public event EventHandler? StateChanged;
 
     // タブ（RadioButton）が双方向で結ぶ。外れる側の false は、選ばれた側の true が片付けるので読み捨てる。
 
@@ -81,44 +67,14 @@ public sealed partial class TerminalSideViewModel : ObservableObject
         IsOpen = true;
     }
 
-    /// <summary>右側の割合を足し引きする（キーボードでの幅の変更）。</summary>
-    public void Resize(double delta) => Ratio += delta;
+    public override TerminalSideSnapshot Capture() => new() { IsOpen = IsOpen, Ratio = Ratio, ShowsHarness = ShowsHarness };
 
-    public TerminalSideSnapshot Capture() => new() { IsOpen = IsOpen, Ratio = Ratio, ShowsHarness = ShowsHarness };
-
-    /// <summary>ハーネスの側の復元（<see cref="HarnessPaneViewModel.Restore"/>）のあとに呼ぶ。</summary>
-    public void Restore(TerminalSideSnapshot? snapshot)
+    /// <summary>ハーネスの側の復元（<see cref="HarnessPaneViewModel.Restore"/>）のあとに呼ばれること。</summary>
+    protected override void RestoreCore(PaneSideSnapshot? snapshot)
     {
-        _restoring = true;
-        try
-        {
-            Ratio = snapshot?.Ratio ?? DefaultRatio;
-            ShowsHarness = snapshot?.ShowsHarness ?? false;
-            IsOpen = snapshot?.IsOpen ?? false;
-        }
-        finally
-        {
-            _restoring = false;
-        }
+        ShowsHarness = snapshot is TerminalSideSnapshot { ShowsHarness: true };
+        base.RestoreCore(snapshot);
     }
 
-    partial void OnIsOpenChanged(bool value) => NotifyState();
     partial void OnShowsHarnessChanged(bool value) => NotifyState();
-
-    partial void OnRatioChanged(double value)
-    {
-        var fixedRatio = double.IsFinite(value) ? Math.Clamp(value, MinRatio, MaxRatio) : DefaultRatio;
-        if (fixedRatio != value)
-        {
-            Ratio = fixedRatio;
-            return;
-        }
-        NotifyState();
-    }
-
-    private void NotifyState()
-    {
-        if (!_restoring)
-            StateChanged?.Invoke(this, EventArgs.Empty);
-    }
 }

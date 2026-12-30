@@ -20,8 +20,8 @@ public partial class ShellWindow {
             if (PaneFocusNavigationPolicy.ShouldRememberPaneFocus(
                     kind, e.NewFocus is System.Windows.Controls.Primitives.ButtonBase))
                 _lastPaneFocus[kind] = new WeakReference<IInputElement>(e.NewFocus);
-            if (kind == PaneKind.Terminal && IsWithin(d, TerminalSide))
-                _focusedRegion = TerminalSideFocus;
+            if (SideOf(kind) is { } side && IsWithin(d, side.View))
+                _focusedRegion = side.Focus;
             else if (ViewsFor(kind) is { } views && views.SetFocusedFromElement(d, IsPointerPressed()) is { } viewId) {
                 _focusedRegion = PaneFocusTarget.Viewport(kind, viewId);
                 // 並べて映しているほかの 1 枚を押した：選んでいるタブ（ブラウザならアドレス欄も）をそこへ合わせる。
@@ -138,18 +138,19 @@ public partial class ShellWindow {
         foreach (var leaf in AllLeaves()) {
             if (leaf.Hidden)
                 continue;
+            var side = SideOf(leaf.Kind);
             if (ViewsFor(leaf.Kind) is { LeafCount: > 1 } views) {
                 foreach (var (id, rect) in views.ViewportRects(PaneHost))
                     yield return PaneFocusElementResolver.CreateCandidate(
                         PaneFocusTarget.Viewport(leaf.Kind, id), rect);
-            } else if ((leaf.Kind == PaneKind.Terminal ? TerminalContentHost : _paneElements.GetValueOrDefault(leaf.Kind)) is { } element
+            } else if ((side?.Main ?? _paneElements.GetValueOrDefault(leaf.Kind)) is { } element
                 && PaneFocusElementResolver.TryGetVisibleBounds(element, PaneHost, out var bounds)) {
                 yield return new PaneFocusCandidate(PaneFocusTarget.Of(leaf.Kind), bounds);
             }
-            // Terminal の右側（§39.6）も方向キーで行き来できる。並びはターミナル本体の後ろ（同じペインの既定は本体）。
-            if (leaf.Kind == PaneKind.Terminal
-                && PaneFocusElementResolver.TryGetVisibleBounds(TerminalSide, PaneHost, out var sideBounds))
-                yield return new PaneFocusCandidate(TerminalSideFocus, sideBounds);
+            // ペインの右側（§39.6.1・§41.1.1）も方向キーで行き来できる。並びは本体の後ろ（同じペインの既定は本体）。
+            if (side is not null
+                && PaneFocusElementResolver.TryGetVisibleBounds(side.View, PaneHost, out var sideBounds))
+                yield return new PaneFocusCandidate(side.Focus, sideBounds);
         }
         if (_vm.IsSidebarColumnVisible && SidebarContainer.IsVisible
             && PaneFocusElementResolver.TryGetVisibleBounds(SidebarContainer, PaneHost, out var sidebarBounds))
@@ -166,11 +167,11 @@ public partial class ShellWindow {
             FocusSidebar();
             return;
         }
-        if (target == TerminalSideFocus) {
-            FocusTerminalSide();
+        var kind = target.Pane!.Value;
+        if (SideOf(kind) is { } side && target == side.Focus) {
+            FocusPaneSide(side);
             return;
         }
-        var kind = target.Pane!.Value;
         if (target.ViewportId != default && ViewsFor(kind) is { } views) {
             views.FocusViewport(target.ViewportId);
             _focusedRegion = target;
@@ -261,9 +262,6 @@ public partial class ShellWindow {
                 break;
             case PaneKind.Diff:
                 PaneContent<DiffSessionView>(DiffSessionHost).Focus();
-                break;
-            case PaneKind.BrowserSupport:
-                PaneFocusElementResolver.FocusFirstFocusable(BrowserSupportPane);
                 break;
             case PaneKind.Viewer:
                 PaneContent<ViewerPaneView>(ViewerPaneHost).FocusActive();
