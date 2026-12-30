@@ -47,8 +47,8 @@ pwsh tools/dev/Test-Loomo.ps1 -All      # full run, before commit
   from `bin/Debug`, never the stable build) and rebuild.
 - Daily-use Loomo runs from `%LOCALAPPDATA%\Loomo\stable\app\` — a fixed path; the new build waits in `stable\next\` and is copied in on handoff (`StableInstall`; made by `tools/dev/Publish-LoomoStable.ps1`),
   so it never locks `bin/Debug`. After a milestone (committed, tests green, the reported steps or new feature tried in the dev build) refresh it with the project skill
-  `publish-stable` without being asked. Try the dev build with `tools/dev/Start-LoomoDev.ps1`: separate data via
-  `LOOMO_DATA_DIR` (`%APPDATA%\Loomo-dev`). Data paths go through `LoomoDataPaths` (Core) — never hard-code
+  `publish-stable` without being asked. Try the dev build in Windows Sandbox (`tools/ui/LoomoSandbox.psm1`, below); only for what the
+  sandbox can't show, run it on the host with `tools/dev/Start-LoomoDev.ps1`: separate data via `LOOMO_DATA_DIR` (`%APPDATA%\Loomo-dev`). Data paths go through `LoomoDataPaths` (Core) — never hard-code
   `%APPDATA%\Loomo`; things shared by every running Loomo (`mcp-endpoint.json`, bridge, pty host) stay in `%LOCALAPPDATA%\Loomo`.
 - A reported bug you can't reproduce doesn't end with questions alone: also propose a small log at the remaining suspects that
   would narrow the cause next time, and add it once agreed. It must already be on in the daily-use build (not behind an env var)
@@ -62,8 +62,9 @@ point move, or removing/hiding/merging an existing feature, write the user's ste
 its rules (labels say what the thing is, state and an exit are visible, Controls.xaml styles, `Fs*` tokens, palette
 keys, keyboard path); then verify before handing over — `tools/ui/Test-XamlChanges.ps1` (static), `tools/ViewHarness`
 (renders a view in every theme × font size and flags clipped text, unstyled buttons, overflow, low contrast; read
-every PNG), and the real app driven with `tools/ui/LoomoUi.psm1` (SendInput clicks/keys + screenshots) along the
-script. Report what was verified and what the human still needs to look at; "未確認" alone is not a report.
+every PNG), and the real app driven along the script **inside Windows Sandbox** with `tools/ui/LoomoSandbox.psm1`
+(`LoomoUi.psm1` SendInput clicks/keys + screenshots run in the guest, so the human's screen and input are left alone). The same goes for
+checking a bug fix in the real app. What the sandbox can't show (Claude Code link, IME, multi-monitor/DPI, GPU, LSP servers) is listed in the skill. Report what was verified and what the human still needs to look at; "未確認" alone is not a report.
 
 ## Architecture
 

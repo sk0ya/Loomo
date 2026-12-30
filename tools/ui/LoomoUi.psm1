@@ -1,5 +1,7 @@
 ﻿# 起動中の Loomo を「人と同じ入力」で動かして撮る道具（.claude/skills/ui-usability の「本体で確かめる」）。
 #
+# 実機確認はふつう Windows サンドボックスの中でする（LoomoSandbox.psm1 が中でこれを読み込む）。ホストで直に使うのは、中で見られないものだけ。
+#
 #   Import-Module ./tools/ui/LoomoUi.psm1 -Force
 #   Get-LoomoWindow                                   # Loomo の窓の一覧（設定・別窓も）
 #   Save-LoomoShot -Title '設定' -Path shot.png       # 窓を撮る（前面化しない・座標はこの画像の px）

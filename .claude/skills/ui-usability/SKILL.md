@@ -115,31 +115,38 @@ dotnet run --project tools/ViewHarness -c Release --no-build -- --scene <名前>
   言われたら、それだけ消して終わらず、同じ場所に残る同じ種類の文字をまとめて挙げ、一緒に消すかを 1 回で聞く。
 - 緩い XAML の下書きは `--xaml <file>`。
 
-### c. 本体での実操作（手順の台本どおりに）
+### c. 本体での実操作（Windows サンドボックスの中で、手順の台本どおりに）
+実機確認は**サンドボックスの中でする**。人の画面・マウス・キーボードを奪わず、普段使いの Loomo にも触れない。
 ```powershell
-dotnet build sk0ya.Loomo.sln                   # Loomo が bin を掴んでいたら sk0ya.Loomo.App を止めて建て直してよい
-Import-Module ./tools/ui/LoomoUi.psm1 -Force
-Get-LoomoWindow                                # 窓の一覧
-Save-LoomoShot -Title '設定' -Path <scratchpad>/s01.png      # 撮る（前面化しない・画像の px がクリック座標）
-Invoke-LoomoClick -Title '設定' -Name '自分で作る…'           # UIA の名前で探して実クリック（SendInput）
-Invoke-LoomoClick -Title '設定' -X 420 -Y 310                 # 画像から読んだ座標で実クリック
-Send-LoomoKeys -Title '設定' -Keys 'Tab Tab Enter'; Send-LoomoKeys -Title '設定' -Keys 'Esc'
-$w = Get-LoomoWindow -Title 'Loomo' | Select-Object -First 1  # 主窓の題名はタブに合わせて変わる。続けて操作するなら -Window で指す
-Invoke-LoomoClick -Window $w -X 58 -Y 73; Save-LoomoShot -Window $w -Path <scratchpad>/s02.png -Crop 0,0,520,110   # 一部だけ撮る（X,Y,幅,高さ）
-Save-LoomoCrop -Source <scratchpad>/s01.png -Path <scratchpad>/s01c.png -Crop 190,560,510,130   # 既にある PNG の切り出し（PIL は無い）
+Import-Module ./tools/ui/LoomoSandbox.psm1 -Force
+Start-LoomoSandbox                             # ビルドして起こす（起きていればそのまま使う）
+Invoke-LoomoSandbox { Start-LoomoApp }         # 中で Loomo を起こす。-Fresh で設定と見本の部屋を最初の状態へ
+Invoke-LoomoSandbox { $w = Get-LoomoWindow | Select-Object -First 1; Save-LoomoShot -Window $w -Path C:\out\s01.png }   # 画像の px がクリック座標
+Invoke-LoomoSandbox { Invoke-LoomoClick -Window $w -X 125 -Y 192 -Right; Start-Sleep 1; Save-ScreenShot C:\out\s02.png }  # メニュー・ポップアップは画面全体で撮る
+Invoke-LoomoSandbox { Invoke-LoomoClick -Title '設定' -Name '自分で作る…'; Send-LoomoKeys -Title '設定' -Keys 'Tab Tab Enter' }
+Invoke-LoomoSandbox { Get-LoomoLog }           # 例外の記録
+Update-LoomoSandbox                            # 直したら、ビルドして写し直し、中の Loomo を起こし直す
+Stop-LoomoSandbox                              # 終わったら片付ける（中のものは消える。C:\out の画像は残る）
 ```
+- `C:\out` の画像はホストの `Get-LoomoSandboxOut`（`%LOCALAPPDATA%\Loomo\dev\sandbox\out`）に出る。次に Start-LoomoSandbox で起こし直すと消える。
+  一部だけ撮るなら `Save-LoomoShot … -Crop X,Y,幅,高さ`、既にある PNG の切り出しは `Save-LoomoCrop`（PIL は無い）。
+- 渡したスクリプトは中の pwsh で動く。ホストの変数は見えないが、`$w` などは次の呼び出しへ残る。使える関数は
+  `tools/ui/LoomoUi.psm1` と `tools/ui/sandbox/guest.ps1`。見本の部屋は `C:\Loomo\room`（git リポジトリ。壊してよい）。
+- サンドボックスは 1 つしか動かせない。人が自分で開いたものがあれば止まるので、閉じてよいかを聞く。
+- 窓は他の窓の後ろに置かれる。最小化すると中の画面が止まり入力が届かないので、呼び出しのたびに自動で戻す。
+- **サンドボックスで見られないもの**：Claude Code との連携（claude もサインインも中に無い）・日本語 IME の変換・
+  複数モニターや拡大率の違い・GPU を使う描画と性能・人の実データでだけ起きること・LSP サーバー。
+  これらだけは `tools/dev/Start-LoomoDev.ps1` で起こした開発版に、ホストで `LoomoUi.psm1` を直に使って確かめる。
+  人が使っている最中なので、`$env:LOOMO_UI_PID` で開発版に絞り、入力の前に毎回 `Wait-LoomoIdle` で手が止まるのを待つ。
+  時間切れで止まったら、動かしてよいかを人に聞く。報告には、ホストで確かめた理由も書く。
 - §1 の台本の手順を 1 手ずつ実際に操作し、各手のあとに撮って Read で見る。終わり方（保存・取り消し・Esc）と、うまくいかないときの道も通す。
-- キーの割り当ては人が変えている（開発版は人の設定の写し）。効かないときは `settings.json` の `keybindings.overrides` を先に見る。
+- キーの割り当ては人が変えている（開発版は人の設定の写し。サンドボックスの中も同じ）。効かないときは `settings.json` の `keybindings.overrides` を先に見る。
 - **キーボードだけでも 1 回通す**（Tab の順番・フォーカスが見えるか・Enter/Space/Esc）。
 - 各手で認知的ウォークスルーの 4 つを問う：
   1. 人はこの手でやりたいことを、そもそもやろうとするか
   2. 正しい操作がそこにあると気づけるか（見えているか）
   3. その操作が、やりたいことにつながると分かるか（ラベルが合っているか）
   4. 操作したあと、前に進んだと分かるか（状態が見えるか）
-- **人が Loomo を使っている最中**（ユーザーがこの Claude Code を Loomo の端末で動かしているのが普通）は、見送る前に
-  `Wait-LoomoIdle` で手が止まるのを待ってから送る（1 手ごとに呼ぶ。自分が送った入力は数えない）。時間切れで止まったときだけ、
-  いま動かしてよいかを人に聞く。撮るだけなら前面化しないので邪魔にならない。
-  入力は前面が Loomo でなければ送らずに止まる（誤爆を防ぐ）。
 - WebView2（ブラウザ・プレビュー・面）の中や素の ItemsControl の行は UIA に出ない。画像から座標を読んで押す。
 
 ## 4. 渡すとき：報告の型
@@ -151,7 +158,7 @@ Save-LoomoCrop -Source <scratchpad>/s01.png -Path <scratchpad>/s01c.png -Crop 19
 確かめたこと：
 - 静的チェック：指摘なし（または：〇〇は理由があって残した）
 - ハーネス：<シーン> を Dark/Light/HighContrast × 16/20px、状態 <空・長い名前・エラー…> で撮って見た。新しい指摘 0 件
-- 本体：台本の手順 1〜N をマウスで、1〜N をキーボードだけで通した（撮った画像：…）
+- 本体（サンドボックス）：台本の手順 1〜N をマウスで、1〜N をキーボードだけで通した（撮った画像：…）
 見ていないこと（見てほしいこと）：
 - 〇〇は△△のため本体で動かせていない。□□を押して××になるかを見てほしい
 ```
