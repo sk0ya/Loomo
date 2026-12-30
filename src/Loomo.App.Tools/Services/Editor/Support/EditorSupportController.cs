@@ -25,8 +25,6 @@ internal sealed class EditorSupportController
 
     public EditorSupportWebViewController WebView { get; }
 
-    public IEditorSupportSettingsVisual? CurrentSettingsVisual => _mountedVisual as IEditorSupportSettingsVisual;
-
     /// <summary>このペインが持つビジュアル表示インスタンス群（提供者ごとに1つ）。</summary>
     public EditorSupportVisualHost Visuals { get; }
     public EditorSupportPipeline Pipeline { get; } = new();

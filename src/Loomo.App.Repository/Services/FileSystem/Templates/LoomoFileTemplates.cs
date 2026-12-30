@@ -76,7 +76,6 @@ public static class LoomoFileTemplates
             Plain(MarkdownId, "Markdown", ".md", "# {{name}}\n",
                 "見出しだけのメモ。名前に別の拡張子を書けば、その名前の空のファイルになります", acceptsOwnExtension: true),
             Plain("loomo:pochi", "Pochi キャンバス", ".pochi.json", "", "空の .pochi.json"),
-            Plain("loomo:flow", "Flow", ".flow", "", "空の .flow"),
             CSharp(CSharpClassId, "クラス", "class", "public class {{name}}\n{\n}\n"),
             CSharp("loomo:cs-interface", "インターフェース", "interface", "public interface {{name}}\n{\n}\n"),
             CSharp("loomo:cs-record", "レコード", "record", "public record {{name}}();\n"),

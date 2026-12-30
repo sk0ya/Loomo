@@ -5,13 +5,12 @@ namespace sk0ya.Loomo.App.Views;
 /// 下の <see cref="IEditorSupportPaneView"/> の実装、マウスの戻る／進むは部屋全体で受けるのでここ。</summary>
 public partial class ShellWindow : IEditorSupportPaneView {
     private EditorSupportPane? _editorSupportPaneFeature;
-    private EditorSupportPane SupportPane => _editorSupportPaneFeature ??= new EditorSupportPane(this, _editorSupportResolver, _editorSupportNavigation, _codeSupport, PochiBridge, EditorSupportPinToggle, EditorSupportOutlineToggle, EditorSupportSlideToggle, EditorSupportEditButton, EditorSupportOpenInBrowserButton, EditorSupportExportButton, EditorSupportSettingsButton, EditorSupportBackButton, EditorSupportTitle, EditorSupportContentHost, _tabs, _vm, _settings, _workspace, _lspWorkspace, _editorSupport, _editorSupports, Locations, _lspManagement, _editorLspNotices, this, this, this, this, this, this);
+    private EditorSupportPane SupportPane => _editorSupportPaneFeature ??= new EditorSupportPane(this, _editorSupportResolver, _editorSupportNavigation, _codeSupport, PochiBridge, EditorSupportPinToggle, EditorSupportOutlineToggle, EditorSupportSlideToggle, EditorSupportEditButton, EditorSupportOpenInBrowserButton, EditorSupportExportButton, EditorSupportBackButton, EditorSupportTitle, EditorSupportContentHost, _tabs, _vm, _settings, _workspace, _lspWorkspace, _editorSupport, _editorSupports, Locations, _lspManagement, _editorLspNotices, this, this, this, this, this, this);
     private void OnEditorSupportBack(object sender, RoutedEventArgs e) => SupportPane.OnEditorSupportBack(sender, e);
     private void OnToggleEditorSupportPin(object sender, RoutedEventArgs e) => SupportPane.OnToggleEditorSupportPin(sender, e);
     private void OnToggleEditorSupportSlideMode(object sender, RoutedEventArgs e) => SupportPane.OnToggleEditorSupportSlideMode(sender, e);
     private void OnToggleEditorSupportOutline(object sender, RoutedEventArgs e) => SupportPane.OnToggleEditorSupportOutline(sender, e);
     private void OnOpenEditorSupportInBrowser(object sender, RoutedEventArgs e) => SupportPane.OnOpenEditorSupportInBrowser(sender, e);
-    private void OnEditorSupportSettingsClick(object sender, RoutedEventArgs e) => SupportPane.OnEditorSupportSettingsClick(sender, e);
     private void OnRebuildEditorSupport(object sender, RoutedEventArgs e) => SupportPane.OnRebuildEditorSupport(sender, e);
     private void OnToggleEditorSupportEdit(object sender, RoutedEventArgs e) => SupportPane.OnToggleEditorSupportEdit(sender, e);
     private void OnExportEditorSupportClick(object sender, RoutedEventArgs e) => SupportPane.OnExportEditorSupportClick(sender, e);

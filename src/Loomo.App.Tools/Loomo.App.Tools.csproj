@@ -10,8 +10,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Flow の埋め込みタイムライン／インスペクターを .flow EditorSupport で利用する。 -->
-    <PackageReference Include="Flow.Editor" Version="0.1.5" />
     <!-- JSON プレビューのスキーマ検証（$schema 解決＋検証、Services/Editor/Support/JsonSchemaValidation.cs）。MIT。 -->
     <PackageReference Include="JsonSchema.Net" Version="9.2.2" />
     <!-- CSV/TSV の EditorSupport 表示（Vim キーバインド付きグリッド）は VGrid.Editor（参照は Loomo.App.Parts）。名前空間は VGrid.*

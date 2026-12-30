@@ -9,7 +9,6 @@ internal sealed class EditorSupportFramePresenter
     private readonly EditorSupportController _controller;
     private readonly EditorSupportWebViewController _webView;
     private readonly Panel _contentHost;
-    private readonly FrameworkElement _settingsButton;
     private readonly ToggleButton _slideToggle;
     private readonly ToggleButton _outlineToggle;
     private readonly ToggleButton _editButton;
@@ -28,7 +27,6 @@ internal sealed class EditorSupportFramePresenter
         EditorSupportController controller,
         EditorSupportWebViewController webView,
         Panel contentHost,
-        FrameworkElement settingsButton,
         ToggleButton slideToggle,
         ToggleButton outlineToggle,
         ToggleButton editButton,
@@ -46,7 +44,6 @@ internal sealed class EditorSupportFramePresenter
         _controller = controller;
         _webView = webView;
         _contentHost = contentHost;
-        _settingsButton = settingsButton;
         _slideToggle = slideToggle;
         _outlineToggle = outlineToggle;
         _editButton = editButton;
@@ -97,7 +94,6 @@ internal sealed class EditorSupportFramePresenter
             return false;
         }
 
-        _settingsButton.Visibility = Visibility.Collapsed;
         if (!frame.ShowEdit)
             _webView.SetMarkdownEditMode(false);
         UpdateHeader(frame.ShowSlide, frame.ShowOutline, frame.ShowEdit,
@@ -108,9 +104,6 @@ internal sealed class EditorSupportFramePresenter
         {
             case EditorSupportFrameContent.VisualContent visual:
                 _controller.MountVisual(_contentHost, visual.Visual);
-                _settingsButton.Visibility = visual.Visual is IEditorSupportSettingsVisual
-                    ? Visibility.Visible
-                    : Visibility.Collapsed;
                 visual.Apply();
                 break;
             case EditorSupportFrameContent.OutlineContent outline:

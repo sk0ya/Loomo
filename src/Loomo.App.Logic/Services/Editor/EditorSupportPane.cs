@@ -17,7 +17,6 @@ internal sealed partial class EditorSupportPane : IEditorSupportRenderHost
     private readonly ToggleButton EditorSupportEditButton;
     private readonly Button EditorSupportOpenInBrowserButton;
     private readonly Button EditorSupportExportButton;
-    private readonly Button EditorSupportSettingsButton;
     private readonly Button EditorSupportBackButton;
     private readonly TextBlock EditorSupportTitle;
     private readonly Grid EditorSupportContentHost;
@@ -50,7 +49,7 @@ internal sealed partial class EditorSupportPane : IEditorSupportRenderHost
     private bool _syncingEditorFromSupport;
 
     public EditorSupportPane(IEditorSupportPaneView view, EditorSupportResolver resolver, EditorSupportNavigationService navigation,
-        CodeEditorSupport codeSupport, PochiBridgeFeature pochiBridge, ToggleButton editorSupportPinToggle, ToggleButton editorSupportOutlineToggle, ToggleButton editorSupportSlideToggle, ToggleButton editorSupportEditButton, Button editorSupportOpenInBrowserButton, Button editorSupportExportButton, Button editorSupportSettingsButton, Button editorSupportBackButton, TextBlock editorSupportTitle, Grid editorSupportContentHost, RoomTabs tabs, ShellViewModel vm, LoomoSettings settings, IWorkspaceService workspace, sk0ya.Loomo.Services.Lsp.LspWorkspaceService lspworkspace, EditorSupportController editorsupport, EditorSupportRegistry editorsupports, EditorLocationHistoryFeature locations, sk0ya.Loomo.Services.Lsp.LspManagementService lspmanagement, EditorLspNoticeCoordinator editorlspnotices, IRoomBrowser browser, IRoomEditorSupport editorSupport, IRoomEditors editors, IRoomPanes panes, IRoomWorkspace room, IRoomWindow window)
+        CodeEditorSupport codeSupport, PochiBridgeFeature pochiBridge, ToggleButton editorSupportPinToggle, ToggleButton editorSupportOutlineToggle, ToggleButton editorSupportSlideToggle, ToggleButton editorSupportEditButton, Button editorSupportOpenInBrowserButton, Button editorSupportExportButton, Button editorSupportBackButton, TextBlock editorSupportTitle, Grid editorSupportContentHost, RoomTabs tabs, ShellViewModel vm, LoomoSettings settings, IWorkspaceService workspace, sk0ya.Loomo.Services.Lsp.LspWorkspaceService lspworkspace, EditorSupportController editorsupport, EditorSupportRegistry editorsupports, EditorLocationHistoryFeature locations, sk0ya.Loomo.Services.Lsp.LspManagementService lspmanagement, EditorLspNoticeCoordinator editorlspnotices, IRoomBrowser browser, IRoomEditorSupport editorSupport, IRoomEditors editors, IRoomPanes panes, IRoomWorkspace room, IRoomWindow window)
     {
         this.view = view;
         _editorSupportResolver = resolver;
@@ -63,7 +62,6 @@ internal sealed partial class EditorSupportPane : IEditorSupportRenderHost
         EditorSupportEditButton = editorSupportEditButton;
         EditorSupportOpenInBrowserButton = editorSupportOpenInBrowserButton;
         EditorSupportExportButton = editorSupportExportButton;
-        EditorSupportSettingsButton = editorSupportSettingsButton;
         EditorSupportBackButton = editorSupportBackButton;
         EditorSupportTitle = editorSupportTitle;
         EditorSupportContentHost = editorSupportContentHost;
@@ -134,7 +132,7 @@ internal sealed partial class EditorSupportPane : IEditorSupportRenderHost
     private EditorSupportFramePresenter EditorSupportFramePresenter
         => _editorSupportFramePresenter ??= new EditorSupportFramePresenter(
             _editorSupport, _editorSupport.WebView, EditorSupportContentHost,
-            EditorSupportSettingsButton, EditorSupportSlideToggle, EditorSupportOutlineToggle,
+            EditorSupportSlideToggle, EditorSupportOutlineToggle,
             EditorSupportEditButton, EditorSupportOpenInBrowserButton, EditorSupportExportButton,
             EditorSupportTitle,
             () => _settings.Appearance.MarkdownSlideMode,
@@ -238,8 +236,6 @@ internal sealed partial class EditorSupportPane : IEditorSupportRenderHost
             _editorSupport.Source, _editorSupportResolver, _editorSupport.Pipeline,
             _workspace, _settings.Appearance.MarkdownPreviewTheme,
             OpenUrlInBrowserAsync, OpenEditorSupportSnapshotInBrowserAsync);
-    public void OnEditorSupportSettingsClick(object sender, RoutedEventArgs e)
-        => _editorSupport.CurrentSettingsVisual?.OpenSettings();
     public void UpdateEditorSupportPinToggle() {
         EditorSupportPinToggle.IsChecked = _editorSupport.IsPinned;
         EditorSupportPinToggle.ToolTip = _editorSupport.IsPinned
