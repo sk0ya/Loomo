@@ -1,4 +1,6 @@
+using System.Threading;
 using System.Windows;
+using System.Windows.Threading;
 
 namespace sk0ya.Loomo.App.Services;
 
@@ -23,5 +25,22 @@ public static class UiDispatch
             return;
         }
         dispatcher.BeginInvoke(action);
+    }
+
+    /// <summary>いまのスレッドで始めた <c>await</c> の続きが戻ってくるディスパッチャ（無ければ null）。
+    /// 作った側のスレッドへ戻したい ViewModel が、作られたときに控えて <see cref="Post(Dispatcher?, Action)"/> へ渡す。</summary>
+    public static Dispatcher? CurrentOwner()
+        => SynchronizationContext.Current is DispatcherSynchronizationContext
+            ? Dispatcher.FromThread(Thread.CurrentThread)
+            : null;
+
+    /// <summary>持ち主のスレッドへ寄せてから実行する。非同期の読み込みを始める処理はこちらを使う——
+    /// <see cref="Application.Current"/> のスレッドは（テストでは）持ち主と違うことがあり、読み込みの途中でそちらが
+    /// 先に畳まれると、続きが消えて待っている側が永久に終わらない。持ち主が畳まれた後は、見せる相手も居ないので走らせない。</summary>
+    public static void Post(Dispatcher? owner, Action action)
+    {
+        if (owner is null) Post(action);
+        else if (owner.CheckAccess()) action();
+        else owner.BeginInvoke(action);
     }
 }

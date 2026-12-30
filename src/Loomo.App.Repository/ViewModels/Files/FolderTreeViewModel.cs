@@ -206,6 +206,9 @@ public sealed partial class FolderTreeViewModel : ObservableObject
     /// WorkspaceStateStore には複製せず、Explorer を正本として扱う。</summary>
     public IQuickAccessService QuickAccess => _quickAccess;
 
+    // 作られた UI スレッド。背景からの知らせはここへ渡す（UiDispatch.Post の owner）。
+    private readonly System.Windows.Threading.Dispatcher? _owner = UiDispatch.CurrentOwner();
+
     public FolderTreeViewModel(IWorkspaceService workspace,
         FolderTreeCommandHandler fileCommands, FolderTreeQuery query,
         IShellFileOperations? shellOperations = null,
@@ -301,7 +304,7 @@ public sealed partial class FolderTreeViewModel : ObservableObject
     }
 
     private void OnGitRepositoryChanged(object? sender, EventArgs e)
-        => UiDispatch.Post(RefreshWorkspace);
+        => UiDispatch.Post(_owner, RefreshWorkspace);
 
     /// <summary>保存・復元でプライマリフォルダーの正本になる状態。複数フォルダー時はフォルダーごとの
     /// 状態（<see cref="_multiRootStates"/>）が正本で、単一フォルダー時のフィールド

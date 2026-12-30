@@ -105,6 +105,9 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
 
     public ObservableCollection<FileEntryViewModel> Entries { get; } = new();
 
+    // 作られた UI スレッド。背景からの知らせはここへ渡す（UiDispatch.Post の owner）。
+    private readonly System.Windows.Threading.Dispatcher? _owner = UiDispatch.CurrentOwner();
+
     private readonly GitWorkspaceStatus? _gitStatus;
     private readonly GitRepositoryChips? _repositoryChips;
 
@@ -135,7 +138,7 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
                  || sk0ya.Loomo.Core.Files.WorkspacePaths.IsWithin(folder, repositoryRoot)))
             return;
         if (Interlocked.Exchange(ref _statusRefreshQueued, 1) == 1) return;
-        UiDispatch.Post(() =>
+        UiDispatch.Post(_owner, () =>
         {
             Interlocked.Exchange(ref _statusRefreshQueued, 0);
             if (CurrentFolder.Length > 0)
