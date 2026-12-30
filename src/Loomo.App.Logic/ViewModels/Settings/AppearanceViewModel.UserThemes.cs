@@ -192,7 +192,7 @@ public sealed partial class AppearanceViewModel
                 // 絶対 pack URI で引く（Application の無いテストからも同じ関数を呼べるように）。
                 var palette = new ResourceDictionary
                 {
-                    Source = new Uri($"pack://application:,,,/sk0ya.Loomo.App;component/Themes/Palette.{theme}.xaml", UriKind.Absolute)
+                    Source = new Uri($"pack://application:,,,/sk0ya.Loomo.Room;component/Themes/Palette.{theme}.xaml", UriKind.Absolute)
                 };
                 Color Ui(string k) => palette[k] is SolidColorBrush b ? Opaque(b.Color) : Colors.Magenta;
                 return new()

@@ -9,8 +9,23 @@ using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.App;
 
-public partial class App : Application
+/// <summary>
+/// 部屋（ワークスペース 1 つ）のアプリ。画面・テーマ・部屋の組み立てはすべてこの exe（Loomo.Room）にあり、入口の Loomo.App は
+/// 「開くか・既にある Loomo へ渡すか」を決めてからここを呼ぶ。いまは同じプロセスの中で動かす。
+/// </summary>
+internal sealed partial class RoomApp : Application
 {
+    private readonly ExternalOpenRequest _request;
+
+    public RoomApp(ExternalOpenRequest request)
+    {
+        _request = request;
+        InitializeComponent();
+    }
+
+    /// <summary>新しい版へ乗り換えるために閉じた：呼んだ側が起こす実行ファイル。ふつうに閉じたら null。</summary>
+    public string? HandoffTo { get; private set; }
+
     /// <summary>全体の系統（設定・ワークスペースの一覧など）。</summary>
     private ServiceProvider? _services;
 
@@ -19,44 +34,12 @@ public partial class App : Application
     private InstanceRelayServer? _relay;
     /// <summary>新しい版へ乗り換えるために閉じている（ターミナルのシェルを常駐ホストに残す）。</summary>
     private bool _handoff;
-    /// <summary>乗り換えで閉じたあとに起こす新しい版の実行ファイル。</summary>
-    private string? _handoffTo;
     /// <summary>ソースの更新での作り直し（§46）。安定版か bin\Debug で動いているときだけ。</summary>
     private SelfUpdateFeature? _selfUpdate;
 
     protected override void OnStartup(StartupEventArgs e)
     {
-        // データのフォルダーの指定（LOOMO_DATA_DIR）を読んで、子のプロセスへは渡さない（LoomoDataPaths.Capture）。
-        LoomoDataPaths.Capture();
         StartupProfiler.Mark("OnStartup 開始");
-
-        // 乗り換えで前の Loomo に起こされた：前の Loomo が常駐ホストのシェルを放すまで待つ（同じシェルは先勝ち・§34.5）。
-        if (StartupArguments.TryGetHandoffFrom(e.Args) is { } previous)
-            WaitForPreviousLoomo(previous);
-
-        // 普段使いの安定版の置き場（stable\next）から起きた：前の版が閉じたので固定のフォルダーへ写し、そこから起こし直す。
-        if (StableInstall.TryInstallAndRelaunch(e.Args))
-        {
-            Shutdown();
-            return;
-        }
-
-        // 前回ソースの更新から作った新しい版が入れ替えを待っている（§46）：そちらを起こして終わる。
-        if (SelfUpdateLayout.TryStartPendingVersion(e.Args))
-        {
-            Shutdown();
-            return;
-        }
-
-        // 既定のアプリとして起こされた（ファイル・URL・フォルダーが渡された）なら、まず起動中の部屋へ渡す。
-        // 全部渡せたらこのプロセスは何も開かずに終わる——部屋を増やさない（ExternalOpenRouting）。
-        // 何も渡されていない普通の起動は問い合わせすらしない（起動を遅くしない）。
-        var startupRequest = ExternalOpenStartup.Dispatch(StartupArguments.Parse(e.Args));
-        if (startupRequest is null)
-        {
-            Shutdown();
-            return;
-        }
 
         // 未処理例外：crash.log に残し、何が起きたかをダイアログで出す。UI スレッドの例外は落とさずに続ける。
         RegisterUnhandledExceptionHandlers();
@@ -127,11 +110,11 @@ public partial class App : Application
         _relay.SetFolders(workspace.Folders);
         ExternalOpenStartup.ReleaseElection();
 
-        if (startupRequest.WorkspaceFolder is { } startupFolder)
+        if (_request.WorkspaceFolder is { } startupFolder)
             room.GetRequiredService<WorkspaceListViewModel>().ActivateFolder(startupFolder);
 
         var shell = room.GetRequiredService<ShellWindow>();
-        shell.AttachExternalOpen(_relay, startupRequest);
+        shell.AttachExternalOpen(_relay, _request);
         shell.AttachFileMoveParticipant(room.GetRequiredService<LspFileMoveParticipant>());
         StartupProfiler.Mark("ShellWindow 解決完了");
         // 新しい版への乗り換え（普段使いの安定版の入れ替え）：ふつうに閉じるがホストへ「終わる」とは言わない。
@@ -144,10 +127,10 @@ public partial class App : Application
             if (shellClosed)
                 return;
             _handoff = true;
-            _handoffTo = executable;
+            HandoffTo = executable;
             shell.Close();   // Closed は Close の中で同期に飛ぶ
             if (!shellClosed)
-                (_handoff, _handoffTo) = (false, null);   // 閉じられなかった。次のふつうの終了ではシェルを片づける
+                (_handoff, HandoffTo) = (false, null);   // 閉じられなかった。次のふつうの終了ではシェルを片づける
         }
         _relay.HandoffRequested += executable => Dispatcher.BeginInvoke(() => Handoff(executable));
         // ソースが pull されたら作り直して、手が空いたときに同じ乗り換えで入れ替える（§46）。安定版か bin\Debug で動いているときだけ。
@@ -342,55 +325,10 @@ public partial class App : Application
         // 新しい版への乗り換えのときは伝えない（シェルを次の版へ渡す）。
         if (!_handoff)
             try { _services?.GetService<sk0ya.Loomo.Services.Terminal.PtyHostClient>()?.Leave(); } catch { }
-        if (_handoffTo is { } next)
-            StartHandoffTarget(next);
         _relay?.Dispose();
         _room?.Dispose();
         _services?.Dispose();
         AppendCrashLog(_exceptionRuns.Flush());
         base.OnExit(e);
-    }
-
-    /// <summary>乗り換えで閉じた：新しい版を起こす（<c>--handoff-from</c> でこのプロセスの終わりを待たせる）。
-    /// 起こすのはこのプロセス——頼んできたターミナルの中から起こすと、新しい版がそのタブと一緒に終わるため。</summary>
-    private static void StartHandoffTarget(string executable)
-    {
-        try
-        {
-            var start = new System.Diagnostics.ProcessStartInfo(executable)
-            {
-                UseShellExecute = false,
-                WorkingDirectory = System.IO.Path.GetDirectoryName(executable)!,
-            };
-            start.ArgumentList.Add(StartupArguments.HandoffFromOption);
-            start.ArgumentList.Add(Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            // 同じデータのまま乗り換える。データの置き場所の指定は起動時にこのプロセスの環境から消してあるので
-            // （LoomoDataPaths.Capture）、明示して渡さないと開発版の乗り換えが普段使いのデータで立ち上がる。
-            if (LoomoDataPaths.IsOverridden)
-                start.Environment[LoomoDataPaths.DataDirectoryVariable] = LoomoDataPaths.Roaming;
-            System.Diagnostics.Process.Start(start)?.Dispose();
-        }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or System.IO.IOException)
-        {
-            // 起こせなかった。シェルはホストに残っているので、人がスタートメニューから開けば繋ぎ直す。
-            System.Diagnostics.Trace.WriteLine($"新しい版を起こせませんでした: {ex.Message}");
-        }
-    }
-
-    /// <summary>前の Loomo が終わるまで待つ（長くても 30 秒。それを過ぎたら待たずに立ち上がる）。</summary>
-    private static void WaitForPreviousLoomo(int processId)
-    {
-        try
-        {
-            using var previous = System.Diagnostics.Process.GetProcessById(processId);
-            using var self = System.Diagnostics.Process.GetCurrentProcess();
-            // 前の Loomo がもう終わって PID が別のプロセスに使い回されていたら、待つ相手ではない。
-            if (string.Equals(previous.ProcessName, self.ProcessName, StringComparison.OrdinalIgnoreCase))
-                previous.WaitForExit(TimeSpan.FromSeconds(30));
-        }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
-        {
-            // もう居ない。
-        }
     }
 }

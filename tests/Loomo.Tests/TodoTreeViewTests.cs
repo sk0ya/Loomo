@@ -37,7 +37,7 @@ public sealed class TodoTreeViewTests(WpfViewHost host)
                 foreach (var theme in Enum.GetValues<AppTheme>())
                 {
                     var palette = new ResourceDictionary { Source = new Uri(
-                        $"pack://application:,,,/sk0ya.Loomo.App;component/Themes/Palette.{theme}.xaml") };
+                        $"pack://application:,,,/sk0ya.Loomo.Room;component/Themes/Palette.{theme}.xaml") };
                     view.Resources.MergedDictionaries.Clear();
                     view.Resources.MergedDictionaries.Add(palette);
                     Layout(view);
@@ -97,7 +97,7 @@ public sealed class TodoTreeViewTests(WpfViewHost host)
             foreach (var theme in Enum.GetValues<AppTheme>())
             {
                 var palette = new ResourceDictionary { Source = new Uri(
-                    $"pack://application:,,,/sk0ya.Loomo.App;component/Themes/Palette.{theme}.xaml") };
+                    $"pack://application:,,,/sk0ya.Loomo.Room;component/Themes/Palette.{theme}.xaml") };
                 view.Resources.MergedDictionaries.Clear();
                 view.Resources.MergedDictionaries.Add(palette);
                 Layout(content);

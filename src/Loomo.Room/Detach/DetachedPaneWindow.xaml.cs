@@ -59,7 +59,7 @@ public partial class DetachedPaneWindow : Window, IDetachedPaneWindow
         try
         {
             Icon = System.Windows.Media.Imaging.BitmapFrame.Create(
-                new Uri("pack://application:,,,/sk0ya.Loomo.App;component/Assets/Loomo.ico"));
+                new Uri("pack://application:,,,/sk0ya.Loomo.Room;component/Assets/Loomo.ico"));
         }
         catch { /* アイコン無しで続行 */ }
     }

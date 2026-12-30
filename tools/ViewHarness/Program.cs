@@ -116,7 +116,7 @@ public static class Program
 
     private static ResourceDictionary Pack(string part) => new()
     {
-        Source = new Uri($"pack://application:,,,/sk0ya.Loomo.App;component/{part}", UriKind.Absolute),
+        Source = new Uri($"pack://application:,,,/sk0ya.Loomo.Room;component/{part}", UriKind.Absolute),
     };
 
     private static Window Host(FrameworkElement root, Size size)

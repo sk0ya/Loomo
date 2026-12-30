@@ -11,7 +11,7 @@ public sealed class ExplorerLayoutTests
     [Fact]
     public void サイドバーは上段と中段の2区画でどちらにもパネルを載せられる()
     {
-        var xaml = Read("src", "Loomo.App", "Views", "Shell", "ShellWindow.xaml");
+        var xaml = Read("src", "Loomo.Room", "Views", "Shell", "ShellWindow.xaml");
         var start = xaml.IndexOf("<Grid x:Name=\"SidebarContainer\"", StringComparison.Ordinal);
         var end = xaml.IndexOf("<GridSplitter x:Name=\"SidebarSplitter\"", start, StringComparison.Ordinal);
         Assert.True(start >= 0 && end > start);
@@ -46,7 +46,7 @@ public sealed class ExplorerLayoutTests
     [Fact]
     public void ActivityBarは2本ありどちらの段もドロップを受ける()
     {
-        var xaml = Read("src", "Loomo.App", "Views", "Shell", "ShellWindow.xaml");
+        var xaml = Read("src", "Loomo.Room", "Views", "Shell", "ShellWindow.xaml");
         foreach (var group in new[] { "PrimaryActivityGroup", "SecondaryActivityGroup" })
         {
             var start = xaml.IndexOf($"<Grid x:Name=\"{group}\"", StringComparison.Ordinal);
@@ -64,11 +64,11 @@ public sealed class ExplorerLayoutTests
     [Fact]
     public void 場所Expanderはファイル一覧のフォルダーアイコンで開閉する()
     {
-        var xaml = Read("src", "Loomo.App", "Views", "Files", "FilesPaneView.xaml");
+        var xaml = Read("src", "Loomo.Room", "Views", "Files", "FilesPaneView.xaml");
         Assert.DoesNotContain("RecentItemsView", xaml);
         Assert.Contains("<Grid x:Name=\"ColumnHost\" />", xaml);
 
-        var column = Read("src", "Loomo.App", "Views", "Files", "FilesColumnView.xaml");
+        var column = Read("src", "Loomo.Room", "Views", "Files", "FilesColumnView.xaml");
         Assert.Contains("x:Name=\"PlacesButton\"", column);
         Assert.Contains("IsChecked=\"{Binding IsExpanded, ElementName=PlacesExpander, Mode=TwoWay}\"", column);
         Assert.Contains("<Expander x:Name=\"PlacesExpander\" Grid.Column=\"0\" ExpandDirection=\"Right\"", column);
@@ -94,12 +94,12 @@ public sealed class ExplorerLayoutTests
     {
         // 住所は「いま見ている場所」なので、その場所を持っているファイル一覧の道具にする。
         // ツリーに置いていたときは、打ったパスがワークスペース切替へ流れて部屋ごと入れ替わった。
-        var files = Read("src", "Loomo.App", "Views", "Files", "FilesColumnView.xaml");
+        var files = Read("src", "Loomo.Room", "Views", "Files", "FilesColumnView.xaml");
         Assert.Contains("x:Name=\"AddressBox\"", files);
         Assert.Contains("Text=\"{Binding AddressText, UpdateSourceTrigger=PropertyChanged}\"", files);
         Assert.Contains("PreviewKeyDown=\"OnAddressKeyDown\"", files);
 
-        var tree = Read("src", "Loomo.App", "Views", "Files", "FolderTreeView.xaml");
+        var tree = Read("src", "Loomo.Room", "Views", "Files", "FolderTreeView.xaml");
         Assert.DoesNotContain("AddressComboBox", tree);
         Assert.DoesNotContain("AddressText", tree);
     }
@@ -111,7 +111,7 @@ public sealed class ExplorerLayoutTests
         // (1) 候補一覧へ降りたあとは入力欄の LostKeyboardFocus がもう鳴らない、
         // (2) フォーカスを取れない要素（余白・見出し・他ペインの地）を押しても
         //     キーボードフォーカスは動かないので何も鳴らない。
-        var xaml = Read("src", "Loomo.App", "Views", "Files", "FilesColumnView.xaml");
+        var xaml = Read("src", "Loomo.Room", "Views", "Files", "FilesColumnView.xaml");
         var box = xaml.IndexOf("x:Name=\"AddressBox\"", StringComparison.Ordinal);
         var list = xaml.IndexOf("x:Name=\"AddressSuggestionList\"", StringComparison.Ordinal);
         Assert.True(box >= 0 && list > box);
@@ -123,7 +123,7 @@ public sealed class ExplorerLayoutTests
         Assert.Contains("handledEventsToo: true", code);
         // 見張りは入力中だけ。畳んだら（＝カラムを閉じたら）ウィンドウから外す。
         Assert.Contains("RemoveHandler(UIElement.PreviewMouseDownEvent", code);
-        var view = Read("src", "Loomo.App", "Views", "Files", "FilesColumnView.xaml.cs");
+        var view = Read("src", "Loomo.Room", "Views", "Files", "FilesColumnView.xaml.cs");
         Assert.Contains("Vm?.CancelAddressEdit();", view);
     }
 

@@ -229,7 +229,7 @@ public class PaletteResourceTests
         return new ResourceDictionary
         {
             Source = new Uri(
-                $"pack://application:,,,/sk0ya.Loomo.App;component/Themes/Palette.{theme}.xaml", UriKind.Absolute)
+                $"pack://application:,,,/sk0ya.Loomo.Room;component/Themes/Palette.{theme}.xaml", UriKind.Absolute)
         };
     }
 

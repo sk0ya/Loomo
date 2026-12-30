@@ -15,7 +15,7 @@
 拡大縮小なしでそのまま 16x16 に置ける。
 
 出典: https://github.com/catppuccin/vscode-icons (MIT)
-ライセンス本文は src/Loomo.App/Assets/Icons/LICENSE-catppuccin-vscode-icons.txt。
+ライセンス本文は src/Loomo.Room/Assets/Icons/LICENSE-catppuccin-vscode-icons.txt。
 """
 import os, re, math, tarfile, urllib.request
 import xml.etree.ElementTree as ET

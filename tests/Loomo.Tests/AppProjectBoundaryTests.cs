@@ -5,12 +5,12 @@ using System.Text.RegularExpressions;
 namespace sk0ya.Loomo.Tests;
 
 /// <summary>
-/// Loomo.App に置くのは XAML・その code-behind（x:Class の partial）・起動と DI の組み立てだけ。
+/// Loomo.Room に置くのは XAML・その code-behind（x:Class の partial）・起動と DI の組み立てだけ。
 /// それ以外（サービス・ViewModel・XAML の無いコントロール）は XAML の無い側（Loomo.App.Logic・領域ごとのプロジェクト・Loomo.App.Parts。
 /// 分け方は eng/AppLayer.props）に置く。
-/// WPF は XAML が自プロジェクトの型を参照していると仮アセンブリで二度コンパイルするので、App に足した分だけ
+/// WPF は XAML が自プロジェクトの型を参照していると仮アセンブリで二度コンパイルするので、Room に足した分だけ
 /// 再ビルドが遅くなる。ロジックがビューの型に触れたくなったら、Logic 側に契約（インターフェース・生成関数）を置き、
-/// ビューに実装させて App から渡す（ICodeOutlineView・IDetachedPaneWindow・Dialogs などと同じ形）。
+/// ビューに実装させて Room から渡す（ICodeOutlineView・IDetachedPaneWindow・Dialogs などと同じ形）。
 /// </summary>
 public sealed class AppProjectBoundaryTests
 {
@@ -22,17 +22,19 @@ public sealed class AppProjectBoundaryTests
         @"(?:class|struct|interface|enum|record(?:\s+struct|\s+class)?|delegate\s+[\w<>\[\],.? ]+?)\s+(?<name>\w+)",
         RegexOptions.Compiled);
 
-    [Fact]
-    public void Appに置くcsはXAMLのクラスのpartialと起動の組み立てだけ()
+    [Theory]
+    [InlineData("Loomo.App", false)]
+    [InlineData("Loomo.Room", true)]
+    public void Appに置くcsはXAMLのクラスのpartialと起動の組み立てだけ(string project, bool hasViews)
     {
-        var app = Path.Combine(RepoRoot(), "src", "Loomo.App");
+        var app = Path.Combine(RepoRoot(), "src", project);
         var xamlClasses = Directory.EnumerateFiles(app, "*.xaml", SearchOption.AllDirectories)
             .Where(path => !IsBuildOutput(app, path))
             .Select(path => XClass.Match(File.ReadAllText(path)))
             .Where(match => match.Success)
             .Select(match => match.Groups["name"].Value.Split('.')[^1])
             .ToHashSet(StringComparer.Ordinal);
-        Assert.NotEmpty(xamlClasses);
+        Assert.Equal(hasViews, xamlClasses.Count > 0);
 
         var strays = new List<string>();
         foreach (var path in Directory.EnumerateFiles(app, "*.cs", SearchOption.AllDirectories))
@@ -49,12 +51,12 @@ public sealed class AppProjectBoundaryTests
         }
 
         Assert.True(strays.Count == 0,
-            "XAML のクラスではない型が Loomo.App にある（Loomo.App.Logic か領域のプロジェクトへ移す）:\n" + string.Join("\n", strays));
+            $"XAML のクラスではない型が {project} にある（Loomo.App.Logic か領域のプロジェクトへ移す）:\n" + string.Join("\n", strays));
     }
 
     /// <summary>起動と DI の組み立て（ビューを知っていてよい唯一の場所）と、アセンブリの設定。</summary>
     private static bool IsCompositionRoot(string relative)
-        => relative is "App.xaml.cs" or "AssemblyInfo.cs" or "GlobalUsings.cs"
+        => relative is "Program.cs" or "AssemblyInfo.cs" or "GlobalUsings.cs"
            || relative.StartsWith("DependencyInjection" + Path.DirectorySeparatorChar, StringComparison.Ordinal);
 
     private static bool IsBuildOutput(string app, string path)

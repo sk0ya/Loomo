@@ -889,8 +889,8 @@ public class TaskRunnerTests
         Assert.NotNull(descriptor);
         Assert.Null(descriptor!.DefaultBinding);   // Ctrl+Shift+B は型定義へ移動が使っている
 
-        var palette = ReadSource("src", "Loomo.App", "Views", "Shell", "Navigation", "ShellWindow.CommandPalette.cs");
-        var keys = ReadSource("src", "Loomo.App", "Views", "Shell", "Settings", "ShellWindow.Keybindings.cs");
+        var palette = ReadSource("src", "Loomo.Room", "Views", "Shell", "Navigation", "ShellWindow.CommandPalette.cs");
+        var keys = ReadSource("src", "Loomo.Room", "Views", "Shell", "Settings", "ShellWindow.Keybindings.cs");
         Assert.Contains($"Sc(\"{id}\"), \"{id}\"", palette.Replace("\r", "").Replace("\n", "").Replace("            ", " "));
         Assert.Contains($"[\"{id}\"] =", keys);
     }

@@ -44,7 +44,7 @@ public sealed class WpfViewHost : IDisposable
                     app.Resources.MergedDictionaries.Add(new ResourceDictionary
                     {
                         Source = new Uri(
-                            $"pack://application:,,,/sk0ya.Loomo.App;component/Themes/{name}.xaml",
+                            $"pack://application:,,,/sk0ya.Loomo.Room;component/Themes/{name}.xaml",
                             UriKind.Absolute),
                     });
             }

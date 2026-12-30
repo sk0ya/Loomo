@@ -125,7 +125,7 @@ public class UserThemeTests
             _ = Application.ResourceAssembly;
             var dark = new ResourceDictionary
             {
-                Source = new Uri("pack://application:,,,/sk0ya.Loomo.App;component/Themes/Palette.Dark.xaml", UriKind.Absolute)
+                Source = new Uri("pack://application:,,,/sk0ya.Loomo.Room;component/Themes/Palette.Dark.xaml", UriKind.Absolute)
             };
             var built = AppPaletteBuilder.Build(Read(CustomThemeKind.App, """{ "background": "#111111", "foreground": "#EEEEEE" }"""));
             Assert.Equal(dark.Keys.Cast<string>().OrderBy(k => k), built.Keys.OrderBy(k => k));

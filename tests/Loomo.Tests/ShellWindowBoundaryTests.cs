@@ -108,7 +108,7 @@ public sealed class ShellWindowBoundaryTests
     private static IEnumerable<string> ShellPartials()
         => Directory.EnumerateFiles(ShellFolder(), "ShellWindow*.cs", SearchOption.AllDirectories);
 
-    private static string ShellFolder() => Path.Combine(RepoRoot(), "src", "Loomo.App", "Views", "Shell");
+    private static string ShellFolder() => Path.Combine(RepoRoot(), "src", "Loomo.Room", "Views", "Shell");
 
     private static string RepoRoot([CallerFilePath] string sourceFile = "")
     {

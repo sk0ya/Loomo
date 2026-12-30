@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Media;
@@ -130,7 +130,7 @@ public sealed class ThemeManager
         {
             return new ResourceDictionary
             {
-                Source = new Uri($"Themes/Palette.{theme}.xaml", UriKind.Relative)
+                Source = new Uri($"/sk0ya.Loomo.Room;component/Themes/Palette.{theme}.xaml", UriKind.Relative)
             };
         }
         catch

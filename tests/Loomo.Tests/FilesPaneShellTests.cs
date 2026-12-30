@@ -137,7 +137,7 @@ public sealed class FilesPaneShellTests : IDisposable
     [Fact]
     public void 右クリックとキー操作の入口がファイル一覧側にもある()
     {
-        var xaml = Read("src", "Loomo.App", "Views", "Files", "FilesColumnView.xaml");
+        var xaml = Read("src", "Loomo.Room", "Views", "Files", "FilesColumnView.xaml");
         foreach (var header in new[] { "アプリを選ぶ…", "ZIPに圧縮", "Explorer のメニュー…",
                                        "クイックアクセスにピン留め", "クイックアクセスから解除" })
             Assert.Contains($"Header=\"{header}\"", xaml);

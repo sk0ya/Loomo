@@ -27,6 +27,7 @@
   <!-- 上の層・App・テストは下の層の internal を使う。 -->
   <ItemGroup>
     <InternalsVisibleTo Include="sk0ya.Loomo.App" />
+    <InternalsVisibleTo Include="sk0ya.Loomo.Room" />
     <InternalsVisibleTo Include="sk0ya.Loomo.Tests" />
     <InternalsVisibleTo Include="sk0ya.Loomo.App.Logic" />
     <InternalsVisibleTo Include="sk0ya.Loomo.App.Inspect" />

@@ -68,15 +68,16 @@ checking a bug fix in the real app. What the sandbox can't show (Claude Code lin
 
 ## Architecture
 
-One-way dependency **App → App.Logic → App domain projects → App.Parts → Services → Core**. `Loomo.Core` has no WPF: models and service interfaces. Adapters
+One-way dependency **App (the entry exe) → Room (the workspace exe) → App.Logic → App domain projects → App.Parts → Services → Core**. `Loomo.Core` has no WPF: models and service interfaces. Adapters
 live in `Loomo.Services` (sk0ya controls, filesystem, LSP, Git).
 
 The App layer is several projects with the **same namespaces** (`sk0ya.Loomo.App.*`) and mirrored folders.
-`Loomo.App` holds **only** XAML, its code-behind (x:Class partials, incl. the `ShellWindow.*` partials) and the
-composition root (`App.xaml.cs`, `DependencyInjection/`); `AppProjectBoundaryTests` fails on any other type there.
+`Loomo.App` is **only the entry**: `Program.cs` decides what to open (handoff, stable install, passing files to a running Loomo).
+`Loomo.Room` (its own exe, `sk0ya.Loomo.Room.exe`, built into `Loomo.App/bin`) holds **only** XAML, its code-behind (x:Class partials, incl. the `ShellWindow.*` partials) and the
+composition root (`RoomApp.xaml.cs`, `DependencyInjection/`); `AppProjectBoundaryTests` fails on any other type there.
 Reason: WPF compiles a project whose XAML references its own types twice (a `*_wpftmp` temporary assembly, then the
-real one), so code kept out of `Loomo.App` compiles once. Everything else — services, ViewModels, XAML-less controls,
-a dialog's result/row types — is in the XAML-less projects, none of which can see `Loomo.App`, layered bottom-up
+real one), so code kept out of `Loomo.Room` compiles once. Everything else — services, ViewModels, XAML-less controls,
+a dialog's result/row types — is in the XAML-less projects, none of which can see `Loomo.Room`, layered bottom-up
 (the map and shared settings are `eng/AppLayer.props`): **`Loomo.App.Parts`** (the room's ground: the ports
 `Services/Room/IRoom*`, tab models and workspace save state, toasts/dialogs/icons, settings and themes, Markdown,
 WebView plumbing) → domains **`Inspect`** (diff, Problems) → **`Repository`** (Git, file list,
@@ -94,7 +95,7 @@ When Logic needs a view, don't move the code back: put the contract in Logic and
 from the code-behind or the composition root — an interface the view implements (`ICodeOutlineView`,
 `IPalettePreview`, `ITerminalPeekView`, `IDetachedPaneWindow`), a factory (`HttpRequestViewFactory`,
 `Func<Window>` for the settings windows, `GitCredentialAsk`), or for modal confirm/input the static `Dialogs.Message` /
-`Dialogs.Prompt` (wired once in `App.OnStartup`, like `ToastService`). Views themselves may call `LoomoMessageBox` etc.
+`Dialogs.Prompt` (wired once in `RoomApp.OnStartup`, like `ToastService`). Views themselves may call `LoomoMessageBox` etc.
 directly. ShellWindow's partials are code-behind, but a feature living there (Claude IDE link, motion/orders, local
 history, GitHub PRs, …) belongs in Logic as its own class that touches the room only through the **room ports**
 (`Services/Room/IRoom*`: editors, terminals, panes, palette, diff, browser, viewers, window, status, EditorSupport,
@@ -107,12 +108,12 @@ behaviour is `CommandPaletteController`; the key gate is `KeyboardCommandGate`. 
 is the room core that coordinates views: creating/activating/closing tabs, pane layout (tiles, dock, stage, split,
 detach, fullscreen), workspace switching and restore, hosting the browser and EditorSupport views, the window chrome,
 the command table (palette list and key actions) and context-menu composition — each delegating its rules to Logic
-controllers/policies. XAML in `Loomo.App` reaches the XAML-less projects' types via the namespace URIs
+controllers/policies. XAML in `Loomo.Room` reaches the XAML-less projects' types via the namespace URIs
 `urn:sk0ya-loomo-app:<Services|ViewModels|Views|Converters>` (`XmlnsDefinition` in `Loomo.App.Parts/Shared/`, compiled
 into every App-layer project), never `assembly=` — so moving a type between those projects doesn't touch XAML. Such
-types and `x:Static` members must be **public**, since BAML can't resolve another assembly's internals. `UseReferenceAssembliesForMarkupCompile` in `Loomo.App.csproj` hands the markup
+types and `x:Static` members must be **public**, since BAML can't resolve another assembly's internals. `UseReferenceAssembliesForMarkupCompile` in `Loomo.Room.csproj` hands the markup
 compiler reference assemblies so a body-only edit below App doesn't recompile every XAML.
-DI is wired in `src/Loomo.App/App.xaml.cs` + `DependencyInjection/` in **two systems**: `AddLoomoShared` (Singleton: settings,
+DI is wired in `src/Loomo.Room/RoomApp.xaml.cs` + `DependencyInjection/` in **two systems**: `AddLoomoShared` (Singleton: settings,
 workspace catalog, bookmarks, trail — one for everything) and `AddLoomoRoom` (Scoped: folders, tabs, terminals, git, views — one
 scope per workspace room). Shared must not depend on room services (scope validation + a test fail). A file shared by every running
 Loomo is written only through `ExclusiveFile.Update` (read latest under a cross-process lock, apply your one change, swap), never
