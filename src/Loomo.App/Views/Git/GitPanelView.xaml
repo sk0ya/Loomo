@@ -846,7 +846,8 @@
                                              メニューはビジュアルツリーの外なので、パネルの VM は Tag 経由で渡す。 -->
                                         <DockPanel Background="Transparent" Margin="4,1"
                                                    Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
-                                            <DockPanel.ContextMenu>
+                                            <svc:LazyContextMenu.Menu>
+                                                <DataTemplate>
                                                 <ContextMenu>
                                                     <MenuItem Header="差分で見る"
                                                               Command="{Binding PlacementTarget.Tag.OpenStashDiffCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
@@ -865,7 +866,8 @@
                                                               Command="{Binding PlacementTarget.Tag.StashDropCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                                               CommandParameter="{Binding}" />
                                                 </ContextMenu>
-                                            </DockPanel.ContextMenu>
+                                                </DataTemplate>
+                                            </svc:LazyContextMenu.Menu>
                                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                                                 <Button Style="{StaticResource RowActionButton}" Content="↧"
                                                         ToolTip="適用（退避は残す）"

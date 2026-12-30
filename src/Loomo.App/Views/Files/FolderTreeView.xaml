@@ -232,7 +232,8 @@
                       PreviewTextInput="OnTreePreviewTextInput"
                       PreviewMouseRightButtonDown="OnTreeRightButtonDown"
                       Visibility="{Binding HasVisibleNodes, Converter={StaticResource BoolToVis}}">
-                <TreeView.ContextMenu>
+                <svc:LazyContextMenu.Menu>
+                    <DataTemplate>
                     <!-- 空き領域での右クリック。対象は「ツリー全体／表示ルート直下」に限る
                          （項目に効く操作は下の ItemTemplate 側のメニュー）。空き領域で押す目的はたいてい
                          「ここに作る／貼る」なのでそれを先頭に、部屋の外へ出る Explorer は項目のメニューと同じく最下段。 -->
@@ -256,7 +257,8 @@
                         <MenuItem Header="エクスプローラーで開く" Click="OnOpenRootInExplorerClick"
                                   ToolTip="表示中のルートフォルダーを Explorer で開きます" />
                     </ContextMenu>
-                </TreeView.ContextMenu>
+                    </DataTemplate>
+                </svc:LazyContextMenu.Menu>
                 <TreeView.ItemContainerStyle>
                     <Style TargetType="TreeViewItem">
                         <!-- 既定の BringIntoView は深い項目を見せようと水平にもスクロールして
@@ -380,7 +382,8 @@
                         <!-- 名前の右側の空白でも右クリックをこの DockPanel が受けるよう、透明背景で
                              行全幅をヒットテスト対象にする（無いと背後の TreeView の空白用メニューが出る）。 -->
                         <DockPanel LastChildFill="True" Background="Transparent">
-                            <DockPanel.ContextMenu>
+                            <svc:LazyContextMenu.Menu>
+                                <DataTemplate>
                                 <!-- 並びは「開く → 作る（新規・複製・ZIP）→ クリップボード（パスのコピー含む）→ 名前の変更・削除 →
                                      元に戻す → 送る/比較・Git・AI → 枝の開閉 → ワークスペース → Explorer のメニュー」。
                                      削除は「パスをコピー」の隣で誤クリックされないよう名前の変更と組にして区切る
@@ -499,7 +502,8 @@
                                     <!-- 共有・送る・プロパティ・Shell 拡張は Explorer のメニューに任せる（Shell がその場で組み立てる）。 -->
                                     <MenuItem Header="Explorer のメニュー…" Click="OnExplorerMenuClick" />
                                 </ContextMenu>
-                            </DockPanel.ContextMenu>
+                                </DataTemplate>
+                            </svc:LazyContextMenu.Menu>
                             <TextBlock x:Name="GitBadge" DockPanel.Dock="Right"
                                        Margin="6,0,4,0"
                                        FontFamily="Consolas" FontSize="{DynamicResource Fs11}" FontWeight="SemiBold"

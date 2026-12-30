@@ -57,7 +57,7 @@ internal static class WpfTreeTraversal
     /// <summary>Visual treeでContextMenuを持つ最初の要素を深さ優先で探す。</summary>
     public static FrameworkElement? FindContextMenuHost(DependencyObject root)
     {
-        if (root is FrameworkElement { ContextMenu: not null } element)
+        if (root is FrameworkElement element && LazyContextMenu.Has(element))
             return element;
 
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)

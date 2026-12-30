@@ -186,7 +186,7 @@ public partial class FolderTreeView : UserControl
     {
         if (tree.SelectedItem is not FileNodeViewModel node)
         {
-            if (tree.ContextMenu is { } emptyMenu)
+            if (LazyContextMenu.Of(tree) is { } emptyMenu)
                 emptyMenu.IsOpen = true;
             return;
         }
@@ -202,7 +202,7 @@ public partial class FolderTreeView : UserControl
         {
             container.IsSelected = true;
             container.Focus();
-            if (WpfTreeTraversal.FindContextMenuHost(container) is { ContextMenu: { } menu } target)
+            if (WpfTreeTraversal.FindContextMenuHost(container) is { } target && LazyContextMenu.Of(target) is { } menu)
             {
                 menu.PlacementTarget = target;
                 menu.IsOpen = true;

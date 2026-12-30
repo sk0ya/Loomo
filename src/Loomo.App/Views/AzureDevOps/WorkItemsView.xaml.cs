@@ -70,7 +70,7 @@ public partial class WorkItemsView : UserControl
     {
         var row = _pendingRow;
         CancelPendingMenu();
-        if (row is not { IsLoaded: true, ContextMenu: { } menu }) return;
+        if (row is not { IsLoaded: true } || LazyContextMenu.Of(row) is not { } menu) return;
         menu.PlacementTarget = row;
         menu.Placement = PlacementMode.MousePoint;
         menu.IsOpen = true;

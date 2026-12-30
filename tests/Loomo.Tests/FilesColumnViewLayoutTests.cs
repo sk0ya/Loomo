@@ -72,7 +72,8 @@ public sealed class FilesColumnViewLayoutTests
                     var modeButtons = FindDescendants<Button>(displayPopup.Child!).ToList();
                     Assert.Equal(6, modeButtons.Count);
                     Assert.Equal(SelectionMode.Extended, list!.SelectionMode);
-                    Assert.NotNull(list.ContextMenu);
+                    Assert.Null(list.ContextMenu);   // 開くまで作らない
+                    Assert.NotNull(LazyContextMenu.Of(list));
                     list.SelectedIndex = 0;
                     var selected = list.SelectedItem;
                     Assert.NotNull(selected);

@@ -905,7 +905,8 @@
                                                 </Style.Triggers>
                                             </Style>
                                         </DockPanel.Style>
-                                        <DockPanel.ContextMenu>
+                                        <svc:LazyContextMenu.Menu>
+                                            <DataTemplate>
                                             <ContextMenu>
                                                 <MenuItem Header="エディタで開く" Click="OnOpenFileInEditor" />
                                                 <MenuItem Header="クリップボードと比較" Click="OnCompareFileWithClipboard"
@@ -944,7 +945,8 @@
                                                     </MenuItem.Visibility>
                                                 </MenuItem>
                                             </ContextMenu>
-                                        </DockPanel.ContextMenu>
+                                            </DataTemplate>
+                                        </svc:LazyContextMenu.Menu>
                                         <!-- 見た印（§24.107）は確定したもの（✓ 見た／● 見たあとに変わった）だけ行の中に場所を取る。押すと外せる。
      まだの行の「見た」と比較の ✕ は、マウスを載せたときに右端へ重ねて出す（下のオーバーレイ）。 -->
                                         <Button DockPanel.Dock="Right" Content="{Binding ViewedGlyph}" ToolTip="{Binding ViewedToolTip}"

@@ -951,6 +951,23 @@ Claude Code の会話の記録（jsonl）の読み取りだけ。記録は数十
 
 `Utf8LineReaderTests` が、行の切り方と「行ごとに確保しない」ことを守る。
 
+## §31.22 右クリックメニューを開くまで作らない（2026-12-30）
+
+`<DockPanel.ContextMenu>` に直接書いたメニューは、開かなくても要素と一緒に作られる。行テンプレートの中なら行の数だけでき、
+ファイルツリーは1行に46項目、タブ一覧は1行に36項目あった（使っている本体の計測で `MenuItem` が1,137個）。
+
+`LazyContextMenu`（App.Parts）の添付プロパティ `Menu` に `DataTemplate` で包んで置き、初めて開く直前に作る。WPF がどの要素の
+メニューを開くかを決めるのは `UIElement` に登録したクラスハンドラーで、派生型 `FrameworkElement` のハンドラーはその前に呼ばれる。
+そこで作って `ContextMenu` に入れるので、位置・Shift+F10・`ContextMenuOpening` / `Opened` は WPF の標準のまま動く。
+
+- 移したのは行ごとに増えるものと大きいもの：ファイルツリー（行・空き領域）・ファイル一覧・タブ一覧・差分のファイル一覧・
+  Work Items・退避の一覧・ワークスペースの切り替え（行・フォルダー）。
+- **コードから名指しで触る項目（`x:Name`）を持つメニューは移さない**（Git ペインのブランチとコミットなど）。画面に1組だけで、
+  テンプレートに入れると名前がコードビハインドの欄にならない。
+- コードからメニューを開くときは `ContextMenu` を直接読まず `LazyContextMenu.Of` を使う。
+
+`LazyContextMenuTests` が順序を、`LazyContextMenuViewTests` が全項目に `Click` か `Command` が結線されていることを守る。
+
 ## §31.10 非目標
 
 - VS Code/Riderの全機能との同数競争。

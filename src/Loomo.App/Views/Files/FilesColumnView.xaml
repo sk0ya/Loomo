@@ -945,7 +945,8 @@
                             </GroupStyle.HeaderTemplate>
                         </GroupStyle>
                     </ListBox.GroupStyle>
-                    <ListBox.ContextMenu>
+                    <svc:LazyContextMenu.Menu>
+                        <DataTemplate>
                         <!-- よく使う編集操作を直接表示し、開く先・ピン留め・共有は用途別にまとめる。 -->
                         <ContextMenu Style="{StaticResource FileContextMenu}" Opened="OnContextMenuOpened">
                             <MenuItem Header="開く" Tag="Single" Click="OnOpenClick" />
@@ -1027,7 +1028,8 @@
                             <!-- 共有・送る・プロパティ・Shell 拡張は Explorer のメニューに任せる（Shell がその場で組み立てる）。 -->
                             <MenuItem Header="Explorer のメニュー…" Tag="Selection" Click="OnExplorerMenuClick" />
                         </ContextMenu>
-                    </ListBox.ContextMenu>
+                        </DataTemplate>
+                    </svc:LazyContextMenu.Menu>
                     <ListBox.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:FileEntryViewModel}">
                             <Grid Background="Transparent">
