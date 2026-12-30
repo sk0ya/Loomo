@@ -44,7 +44,7 @@ public sealed partial class ClaudeTreeItem(string id) : ObservableObject
 public enum TerminalSupportNowTone { Human, Working, Idle }
 
 /// <summary>
-/// ターミナルサポートペイン（<see cref="PaneKind.TerminalSupport"/>、§39）。いま前に出ているターミナルのタブに
+/// ターミナルサポートの「会話・出力」（Terminal ペインの右側、§39）。いま前に出ているターミナルのタブに
 /// 追従し、そこで動いているものの中身を<b>ターミナルとは別の見せ方</b>で出す横の面——EditorSupport が .md を
 /// プレビューにするのと同じ型。新しい情報を足すのではなく、同じ中身を描き直す。
 /// <list type="bullet">

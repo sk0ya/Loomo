@@ -519,20 +519,20 @@ public class DockLayoutCoordinatorTests
         var dock = new DockLayoutCoordinator();
         dock.Restore(
             active: true,
-            regions: new[] { new KeyValuePair<PaneKind, DockRegion>(PaneKind.Harness, DockRegion.Right) },
+            regions: new[] { new KeyValuePair<PaneKind, DockRegion>(PaneKind.Terminal, DockRegion.Right) },
             centerPane: PaneKind.Browser,
             centerClosed: false,
             bottomPane: PaneKind.Git,
-            rightPane: PaneKind.Harness,
+            rightPane: PaneKind.Terminal,
             bottomHeight: 300,
             rightWidth: 400);
 
         Assert.True(dock.Active);
-        Assert.Equal(DockRegion.Right, dock.RegionOf(PaneKind.Harness));
+        Assert.Equal(DockRegion.Right, dock.RegionOf(PaneKind.Terminal));
         Assert.Equal(DockRegion.Bottom, dock.RegionOf(PaneKind.Git));   // 保存に無い面は既定のまま
         Assert.Equal(PaneKind.Browser, dock.CenterPane);
         Assert.Equal(PaneKind.Git, dock.BottomPane);
-        Assert.Equal(PaneKind.Harness, dock.RightPane);
+        Assert.Equal(PaneKind.Terminal, dock.RightPane);
         Assert.Equal(300, dock.BottomHeight);
         Assert.Equal(400, dock.RightWidth);
     }
@@ -563,7 +563,7 @@ public class DockLayoutCoordinatorTests
             centerPane: PaneKind.Viewer,   // 中央の面ではない
             centerClosed: false,
             bottomPane: PaneKind.Git,      // もう下には居ない
-            rightPane: PaneKind.Harness,    // もともと右ではない
+            rightPane: PaneKind.Browser,    // もともと右ではない
             bottomHeight: null,
             rightWidth: null);
 
@@ -610,12 +610,12 @@ public class DockLayoutCoordinatorTests
     {
         var dock = Active();
         dock.Toggle(PaneKind.Git);
-        dock.Place(PaneKind.Harness, DockRegion.Right);
+        dock.Place(PaneKind.Terminal, DockRegion.Right);
 
         Assert.True(dock.Exit());
         Assert.False(dock.Active);
         Assert.Equal(PaneKind.Git, dock.BottomPane);
-        Assert.Equal(DockRegion.Right, dock.RegionOf(PaneKind.Harness));
+        Assert.Equal(DockRegion.Right, dock.RegionOf(PaneKind.Terminal));
 
         Assert.True(dock.Enter());
         Assert.True(dock.IsOpen(PaneKind.Git));

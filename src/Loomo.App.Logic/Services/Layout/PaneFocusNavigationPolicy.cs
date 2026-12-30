@@ -79,6 +79,10 @@ internal static class PaneFocusNavigationPolicy
         for (var i = 0; i < candidates.Count; i++)
             if (candidates[i].Target == target)
                 return i;
+        // 1 枚だけのビューポートはペインとして並ぶ。ID が合わなくても同じペインを起点にする。
+        for (var i = 0; i < candidates.Count; i++)
+            if (candidates[i].Target.Pane == target.Pane)
+                return i;
         return -1;
     }
 }

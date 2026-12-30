@@ -259,11 +259,24 @@ public sealed class WorkspaceSnapshot
     /// <summary>リポジトリの帯で選んでいたリポジトリ（§40.9）。null の旧データはプライマリフォルダー。</summary>
     public string? GitRepository { get; set; }
 
-    /// <summary>ハーネスペイン（§37.7）の選んでいたタブと期間。</summary>
+    /// <summary>ハーネス（§37.7）の選んでいたタブと期間。</summary>
     public HarnessPaneSnapshot? Harness { get; set; }
+
+    /// <summary>Terminal ペインの右側に出すターミナルサポート（§39.6）の開閉・幅・タブ。null の旧データは閉じた状態。</summary>
+    public TerminalSideSnapshot? TerminalSide { get; set; }
 }
 
-/// <summary>ハーネスペインの復元状態。</summary>
+/// <summary>ターミナルサポート（Terminal ペインの右側）の復元状態。</summary>
+public sealed class TerminalSideSnapshot
+{
+    public bool IsOpen { get; set; }
+    /// <summary>ペインの幅のうち右側が占める割合。</summary>
+    public double Ratio { get; set; } = 0.5;
+    /// <summary>「分析」「構成」を見ていたか（どちらかは <see cref="HarnessPaneSnapshot.SelectedTab"/>）。</summary>
+    public bool ShowsHarness { get; set; }
+}
+
+/// <summary>ハーネスの復元状態。</summary>
 public sealed class HarnessPaneSnapshot
 {
     public int SelectedTab { get; set; }
@@ -485,10 +498,9 @@ public enum PaneKind
     TsIde,
     /// <summary>2026-12-30 に廃止（ファイル一覧は箱のタイトルバーから開く・§26.10）。数値で保存しているので値だけ残す。</summary>
     Files,
-    /// <summary>ハーネスペイン。AI 開発ハーネスの改善箇所を記録から見つけ、根拠を辿り、版を比べる作業台（§37）。</summary>
+    /// <summary>2026-12-31 に廃止（Terminal ペインの右側の「分析」「構成」へ・§39.6）。数値で保存しているので値だけ残す。</summary>
     Harness,
-    /// <summary>ターミナルサポートペイン。前に出ているターミナルのタブに追従し、そこで動いているもの
-    /// （Claude Code・TUI・シェル）に合わせた情報を横に出す（§39）。EditorSupport のターミナル版。</summary>
+    /// <summary>2026-12-31 に廃止（Terminal ペインの右側へ・§39.6）。数値で保存しているので値だけ残す。</summary>
     TerminalSupport,
     /// <summary>ブラウザサポートペイン。前に出ているブラウザのタブのページ（サイト）に合った道具を出す（§41）。
     /// Azure DevOps の PR → Diff ペイン・ファイル → 手元のクローンのように、ページを部屋の中へつなぐ。</summary>

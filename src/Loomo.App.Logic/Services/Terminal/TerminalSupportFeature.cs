@@ -6,14 +6,14 @@ using sk0ya.Loomo.Services.ClaudeCode;
 namespace sk0ya.Loomo.App.Services;
 
 /// <summary>
-/// ターミナルサポートペイン（§39）。前に出ているターミナルのタブを追従元にして、その様子
+/// ターミナルサポートの「会話・出力」（§39）。前に出ているターミナルのタブを追従元にして、その様子
 /// （前面のコマンド・Claude の状態・実行し終えたコマンド）を <see cref="TerminalSupportViewModel"/> へ流す。
 /// <para><b>新しく見張るものは無い</b>——材料はタブの様子の表（§24.53 <see cref="TerminalStatusBoard"/>）・袖の活動
 /// （§24.1.1 <see cref="PaneActivityTracker.AgentTabs"/>）・コマンドの出力の置き場（§24.21）と同じ。
 /// 引き直しは合図をまとめて 1 回にし、<b>ペインが見えていないときは何もしない</b>（見えた瞬間に追いつく）。</para>
 /// <para>Claude の記録は作業中だけ数秒おきに読み直す。長さと更新時刻が変わっていなければ開きもしない。</para>
 /// </summary>
-/// <param name="pane">ペインの見た目（見えているときだけ引き直す）。</param>
+/// <param name="pane">「会話・出力」の置き場（見えているときだけ引き直す）。</param>
 /// <param name="previewFolder">会話・出力の画像を置く一時フォルダー（EditorSupport のページと同じ置き場）。</param>
 internal sealed class TerminalSupportFeature(
     TerminalSupportViewModel model,
@@ -71,7 +71,7 @@ internal sealed class TerminalSupportFeature(
 
         model.FileOpenRequested += (_, path) => _ = editors.OpenAtAsync(path, 0, 0);
         model.OutputOpenRequested += (_, output) => _ = outputs.OpenInEditorAsync(output);
-        model.OutputToClaudeRequested += (_, output) => _ = claudeInput.HandTextAsync(TerminalCommandOutputs.DocumentName(output), output.Text, model.ReportNotice);
+        model.OutputToClaudeRequested += (_, output) => _ = claudeInput.HandTextAsync(TerminalCommandOutputs.DocumentName(output), output.Text, ReportNotice);
         model.OutputCompareRequested += (_, output) => {
             if (outputs.Active?.PreviousOf(output) is { } previous)
                 outputs.Compare(previous, output);
@@ -96,6 +96,14 @@ internal sealed class TerminalSupportFeature(
                 RequestRefresh();
             UpdateClaudeTimer();
         };
+    }
+
+    /// <summary>Claude Code へ渡せなかった理由などを知らせる。面が隠れていれば、その欄に書いても誰も見ないのでトーストで。</summary>
+    public void ReportNotice(string message) {
+        if (pane.IsVisible)
+            model.ReportNotice(message);
+        else if (message.Length > 0)
+            ToastService.Info(message);
     }
 
     /// <summary>引き直しを予約する（すでに予約があれば何もしない）。タブの切り替え・Claude の状態・

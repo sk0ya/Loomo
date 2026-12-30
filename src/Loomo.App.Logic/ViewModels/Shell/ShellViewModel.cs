@@ -41,7 +41,7 @@ public enum SettingsCategory
 public sealed partial class ShellViewModel : ObservableObject
 {
     public FolderTreeViewModel FolderTree { get; }
-    /// <summary>ハーネスペイン（<see cref="Services.PaneKind.Harness"/>、§37）。</summary>
+    /// <summary>ハーネス（Terminal ペインの右側の「分析」「構成」、§37）。</summary>
     public HarnessPaneViewModel Harness { get; }
     public WorkspaceListViewModel Workspaces { get; }
     public TabsViewModel Tabs { get; }

@@ -116,15 +116,14 @@
         <StreamGeometry x:Key="PaneIcon.Search">M6.8,2.5 A4.3,4.3 0 1 0 6.8,11.1 A4.3,4.3 0 1 0 6.8,2.5 M9.9,9.9 L13.5,13.5</StreamGeometry>
         <!-- ファイル一覧：フォルダー＋行（＝中身を並べて見る面） -->
         <StreamGeometry x:Key="PaneIcon.Files">M2,4 H6 L7.5,5.8 H14 V12.5 H2 Z M4.5,8.2 H11.5 M4.5,10.4 H11.5</StreamGeometry>
-        <!-- ターミナルサポート：プロンプト記号の脇に情報の行（ターミナル＋添え書き） -->
-        <StreamGeometry x:Key="PaneIcon.TerminalSupport">M2,4 L5.5,7 L2,10 M6.5,10.5 H9 M10.5,3 V13 M12,5 H14 M12,8 H14 M12,11 H14</StreamGeometry>
+        <!-- ターミナルサポートの切り替え（Terminal ヘッダー）：右側に面が付いたペイン -->
+        <StreamGeometry x:Key="PaneIcon.TerminalSupport">M2,3.5 H14 V13 H2 Z M9,3.5 V13 M4,6.5 L6,8.2 L4,10 M11,6.5 H12.2 M11,9.5 H12.2</StreamGeometry>
         <!-- ブラウザサポート：地球（ページ）の脇に道具の行 -->
         <StreamGeometry x:Key="PaneIcon.BrowserSupport">M6,2.5 A5,5 0 1 0 6,12.5 A5,5 0 1 0 6,2.5 M1,7.5 H11 M6,2.5 C4,5 4,10 6,12.5 M6,2.5 C8,5 8,10 6,12.5 M12.5,4 H15 M12.5,7.5 H15 M12.5,11 H15</StreamGeometry>
         <!-- Viewer：土から生えた芽（頼むと生える道具・§44.2） -->
         <!-- Grabble：掴む手（思いつきを掴んで話題へ運ぶ） -->
         <StreamGeometry x:Key="PaneIcon.Grabble">M5,14 V7.5 M5,8 V3.5 C5,2.3 7,2.3 7,3.5 V7.5 M7,7 V2.5 C7,1.3 9,1.3 9,2.5 V7.5 M9,7.5 V3.5 C9,2.3 11,2.3 11,3.5 V8 M11,8 V6 C11,4.8 13,4.8 13,6 V10 C13,12.5 11.5,14 9,14 H5 C4,14 2.5,12 2.5,10.5</StreamGeometry>
         <StreamGeometry x:Key="PaneIcon.Viewer">M2,13.5 H14 M8,13.5 V7 M8,9 C5.5,9 4,7.5 4,5 C6.5,5 8,6.5 8,9 M8,7 C8,4.5 9.5,3 12,3 C12,5.5 10.5,7 8,7</StreamGeometry>
-        <StreamGeometry x:Key="PaneIcon.Harness">M2.5,4 H13.5 M2.5,8 H13.5 M2.5,12 H13.5 M6,2.3 V5.7 M10.5,6.3 V9.7 M5,10.3 V13.7</StreamGeometry>
         <!-- トレース：時系列の点（＝AI操作の足跡を並べて読む面）。ドックの帯にも並ぶので、
              アイコンの無いペインが1つでもあると無地のボタンになる。 -->
         <StreamGeometry x:Key="WingIcon.Expanded">M10.5,2.5 L5,8 L10.5,13.5</StreamGeometry>
@@ -443,6 +442,14 @@
                         </Button>
                         <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
                                 Content="+" FontSize="{DynamicResource Fs15}" ToolTip="新しいタブ" Click="OnTerminalNewTab" />
+                        <!-- ターミナルサポート（§39.6）を右側に出す／隠す。開閉はワークスペースごとに覚える -->
+                        <ToggleButton x:Name="TerminalSideToggle" DockPanel.Dock="Right"
+                                      Style="{StaticResource PaneToggle}" Width="30" Height="24"
+                                      IsChecked="{Binding IsOpen, Mode=TwoWay}"
+                                      ToolTip="ターミナルサポート（会話・出力・分析・構成）を右側に表示"
+                                      AutomationProperties.Name="ターミナルサポートを右側に表示">
+                            <Path Style="{StaticResource PaneToggleIcon}" Data="{StaticResource PaneIcon.TerminalSupport}" />
+                        </ToggleButton>
                         <!-- タブ一覧。ヘッダーにタブ帯は置かない（タブはサイドバーの TABS で見る）が、TABS を畳んでいる／
                              ステージ・切り離し中でも、このペインのタブへ直接飛べる口として残す -->
                         <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="24" Height="24"
@@ -569,11 +576,24 @@
                             </StackPanel>
                         </Grid>
                     </Border>
-                    <Grid>
+                    <Grid x:Name="TerminalSideGrid">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="0" />
+                        </Grid.ColumnDefinitions>
                         <Grid x:Name="TerminalContentHost" />
                         <!-- Claude がファイルを変えたターンを終えたときの札（§15.4）。前に出ているタブの Claude のものだけ。 -->
                         <views:ClaudeChangesNoticeView DataContext="{Binding ClaudeChanges}"
                                                        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,18,0" />
+                        <!-- ターミナルサポート（§39.6）：前に出ているタブの会話・出力と、ハーネスの分析・構成（§37）。
+                             割合と開閉は TerminalSideLayout が当てる。DataContext は ShellWindow.TerminalSupport.cs が与える。 -->
+                        <Border Grid.Column="1" Width="1" HorizontalAlignment="Center" Background="{DynamicResource Border}"
+                                Visibility="{Binding Visibility, ElementName=TerminalSideSplitter}" />
+                        <GridSplitter x:Name="TerminalSideSplitter" Grid.Column="1" Style="{StaticResource RoomColumnSplitter}"
+                                      ResizeBehavior="PreviousAndNext" Visibility="Collapsed"
+                                      ToolTip="ドラッグで幅を変える（ダブルクリックで半分）" />
+                        <views:TerminalSideView x:Name="TerminalSide" Grid.Column="2" Visibility="Collapsed" />
                     </Grid>
                 </DockPanel>
 
@@ -912,48 +932,6 @@
                     <Border Style="{StaticResource PaneHeaderRule}" />
 
                     <ContentControl x:Name="GitSessionHost" DataContext="{Binding GitSession}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Focusable="False" />
-                </DockPanel>
-
-                <!-- ハーネス（§37）: Claude Code の会話の記録を Claude Code に調べさせ、要改善箇所を直すか見送るか選ぶ。
-                     期間と更新はペイン共通の操作としてここに置く。 -->
-                <DockPanel x:Name="HarnessPane" Visibility="Collapsed" Background="{DynamicResource Panel}">
-                    <DockPanel Style="{StaticResource PaneHeaderBar}" LastChildFill="False"
-                               Tag="Harness" Cursor="SizeAll"
-                               PreviewMouseLeftButtonDown="OnPaneTitleMouseDown" PreviewMouseMove="OnPaneTitleMouseMove">
-                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="Harness" />
-                        <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
-                                Content="—" FontSize="{DynamicResource Fs13}" ToolTip="このペインを隠す"
-                                Tag="Harness" Click="OnHidePane" />
-                        <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
-                                Command="{Binding Harness.RefreshCommand}" ToolTip="会話の記録を読み直す">
-                            <Path Width="13" Height="13" Stretch="Uniform" StrokeThickness="1.5"
-                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
-                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                  Data="M11.5,5.2 A4.8,4.8 0 1 0 10.2,10.4 M11.5,5.2 V1.5 H7.8" />
-                        </Button>
-                        <ComboBox DockPanel.Dock="Right" Margin="0,0,6,0" Width="72" VerticalAlignment="Center"
-                                  FontSize="{DynamicResource Fs11}" ToolTip="分析する会話の期間（構成タブの使用回数もこの期間で数える）"
-                                  ItemsSource="{Binding Harness.PeriodOptions}" DisplayMemberPath="Label"
-                                  SelectedItem="{Binding Harness.SelectedPeriod, Mode=TwoWay}" />
-                    </DockPanel>
-                    <Border Style="{StaticResource PaneHeaderRule}" />
-                    <ContentControl x:Name="HarnessPaneHost" DataContext="{Binding Harness}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Focusable="False" />
-                </DockPanel>
-
-                <!-- ターミナルサポート : 前に出ているターミナルのタブに追従し、そこで動いているもの（Claude Code・TUI・
-                     シェル）に合わせた情報を横に出す（§39）。EditorSupport のターミナル版。DataContext は
-                     ShellWindow.TerminalSupport.cs がコードで与える（ShellViewModel を経由しない）。 -->
-                <DockPanel x:Name="TerminalSupportPane" Visibility="Collapsed" Background="{DynamicResource Panel}">
-                    <DockPanel Style="{StaticResource PaneHeaderBar}" LastChildFill="False"
-                               Tag="TerminalSupport" Cursor="SizeAll"
-                               PreviewMouseLeftButtonDown="OnPaneTitleMouseDown" PreviewMouseMove="OnPaneTitleMouseMove">
-                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="Terminal Support" />
-                        <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
-                                Content="—" FontSize="{DynamicResource Fs13}" ToolTip="このペインを隠す"
-                                Tag="TerminalSupport" Click="OnHidePane" />
-                    </DockPanel>
-                    <Border Style="{StaticResource PaneHeaderRule}" />
-                    <ContentControl x:Name="TerminalSupportPaneHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Focusable="False" />
                 </DockPanel>
 
                 <!-- ブラウザサポート : 前に出ているブラウザのタブのページ（サイト）に合った道具を出す（§41）。Azure DevOps の

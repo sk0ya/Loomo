@@ -1,0 +1,122 @@
+# わざと：長いコマンド・パスは幅に合わせて「…」にする（ツールチップで全部読める）
+16 | 文字の欠け | HarnessPaneView#b | 「…」で省略されている: 「notify.exe — ~/AppData/Local/Temp/loomo-…」
+16 | 文字の欠け | HarnessPaneView#b | 「…」で省略されている: 「pwsh -NoProfile -File tools/hooks/Block-…」
+16 | 文字の欠け | HarnessPaneView#b | 「…」で省略されている: 「~/AppData/Local/Temp/loomo-vh-harness/ho…」
+16 | 文字の欠け | HarnessPaneView#b | 「…」で省略されている: 「プラグインのフック・同じ呼び出しに掛かる複数のフック（開くと最初の跡の記録）」
+20 | 文字の欠け | HarnessPaneView#b | 「…」で省略されている: 「dotnet format --verify-no-changes — .cla…」
+20 | 文字の欠け | HarnessPaneView#b | 「…」で省略されている: 「dotnet test --filter Category!=Slow — .c…」
+20 | 文字の欠け | HarnessPaneView#b | 「…」で省略されている: 「notify.exe — ~/AppData/Local/Temp/loomo-…」
+20 | 文字の欠け | HarnessPaneView#b | 「…」で省略されている: 「pwsh -NoProfile -File tools/hooks/Block-…」
+20 | 文字の欠け | HarnessPaneView#b | 「…」で省略されている: 「~/AppData/Local/Temp/loomo-vh-harness/ho…」
+20 | 文字の欠け | HarnessPaneView#b | 「…」で省略されている: 「プラグインのフック・同じ呼び出しに掛かる複数のフック（開くと最初の跡の記録）」
+
+# 見間違い：スクロールの続きにある（一覧・本文の下）
+16 | 文字の欠け | HarnessPaneView#DetailScroll | 枠の外にあって見えない: 「根拠になった会話」
+16 | 文字の欠け | HarnessPaneView#DetailScroll | 枠の外にあって見えない: 「直し方」
+16 | 文字の欠け | HarnessPaneView#PART_Header | 枠の外にあって見えない: 「このワークスペース」
+16 | 文字の欠け | HarnessPaneView#PART_Header | 枠の外にあって見えない: 「ユーザー全体（~/.claude）— どのワークスペースにも効く」
+16 | 文字の欠け | HarnessPaneView#PART_Header | 枠の外にあって見えない: 「見送り」
+16 | 文字の欠け | HarnessPaneView#PART_Header | 枠の外にあって見えない: 「観点ごとの見立て」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「.claude/settings.json」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「*  ビルドの出力を片付けて、README を直して」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「99999999-aaaa」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「CLAUDE.md」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「Notification」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「hooks: Notification」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「hooks: PreToolUse, PostToolUse, Stop」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「notify.exe — ~/AppData/Local/Temp/loomo-…」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「settings.json」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「~/AppData/Local/Temp/loomo-vh-harness/ho…」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「どの設定か特定できない跡」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「ビルドのロックで止まる」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「フック」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「プラグインのフック・同じ呼び出しに掛かる複数のフック（開くと最初の跡の記録）」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「全体の実行で 2 件落ち、単体では通ったのでそのまま進んだ」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「同じテストがまた落ちた」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「品質」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「指示」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「検証」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「止めた 1」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「毎回読まれる・2 行」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「直した後の確認が、報告された操作そのものではなく近くの部品だけで終わることがある」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「確認の抜け 1：描画の部品テストは通ったが、本体で多数のファイルを開く操作はして…」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「確認の抜け 2：描画の部品テストは通ったが、本体で多数のファイルを開く操作はして…」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「確認の抜け 3：描画の部品テストは通ったが、本体で多数のファイルを開く操作はして…」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「確認の抜け 4：描画の部品テストは通ったが、本体で多数のファイルを開く操作はして…」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「確認の抜け 5：描画の部品テストは通ったが、本体で多数のファイルを開く操作はして…」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「確認の抜け 6：描画の部品テストは通ったが、本体で多数のファイルを開く操作はして…」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「記録ファイルを開く」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「設定」
+16 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「跡なし（効いたときだけ記録に残る）」
+16 | 文字の欠け | HarnessPaneView#line | 枠の外にあって見えない: 「あなた」
+16 | 文字の欠け | HarnessPaneView#line | 枠の外にあって見えない: 「ツール」
+16 | 文字の欠け | HarnessPaneView#meta | 枠の外にあって見えない: 「12会話」
+16 | 文字の欠け | HarnessPaneView#meta | 枠の外にあって見えない: 「再発なし」
+16 | 文字の欠け | HarnessPaneView#meta | 枠の外にあって見えない: 「判断できない」
+16 | 文字の欠け | HarnessPaneView#meta | 枠の外にあって見えない: 「良好」
+20 | 文字の欠け | HarnessPaneView#DetailScroll | 枠の外にあって見えない: 「根拠になった会話」
+20 | 文字の欠け | HarnessPaneView#DetailScroll | 枠の外にあって見えない: 「直し方」
+20 | 文字の欠け | HarnessPaneView#PART_Header | 枠の外にあって見えない: 「このワークスペース」
+20 | 文字の欠け | HarnessPaneView#PART_Header | 枠の外にあって見えない: 「ユーザー全体（~/.claude）— どのワークスペースにも効く」
+20 | 文字の欠け | HarnessPaneView#PART_Header | 枠の外にあって見えない: 「前に頼んだことの確認」
+20 | 文字の欠け | HarnessPaneView#PART_Header | 枠の外にあって見えない: 「見送り」
+20 | 文字の欠け | HarnessPaneView#PART_Header | 枠の外にあって見えない: 「観点ごとの見立て」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「.claude/settings.json:2」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「.claude/settings.json」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「*  ビルドの出力を片付けて、README を直して」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「99999999-aaaa」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「Bash(git commit:*)」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「CLAUDE.md」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「Notification」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「hooks: Notification」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「hooks: PreToolUse, PostToolUse, Stop」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「notify.exe — ~/AppData/Local/Temp/loomo-…」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「settings.json」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「~/AppData/Local/Temp/loomo-vh-harness/ho…」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「ときどき落ちるテストが残っている」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「どの設定か特定できない跡」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「ビルドのロックで止まる」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「フック」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「プラグインのフック・同じ呼び出しに掛かる複数のフック（開くと最初の跡の記録）」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「全体の実行で 2 件落ち、単体では通ったのでそのまま進んだ」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「同じテストがまた落ちた」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「品質」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「指示」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「検証」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「止めた 1」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「毎回読まれる・2 行」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「直した後の確認が、報告された操作そのものではなく近くの部品だけで終わることがある」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「確認の抜け 1：描画の部品テストは通ったが、本体で多数のファイルを開く操作はして…」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「確認の抜け 2：描画の部品テストは通ったが、本体で多数のファイルを開く操作はして…」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「確認の抜け 3：描画の部品テストは通ったが、本体で多数のファイルを開く操作はして…」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「確認の抜け 4：描画の部品テストは通ったが、本体で多数のファイルを開く操作はして…」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「確認の抜け 5：描画の部品テストは通ったが、本体で多数のファイルを開く操作はして…」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「確認の抜け 6：描画の部品テストは通ったが、本体で多数のファイルを開く操作はして…」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「確認（ask）」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「観測なし」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「記録ファイルを開く」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「設定」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「跡なし（効いたときだけ記録に残る）」
+20 | 文字の欠け | HarnessPaneView#b | 枠の外にあって見えない: 「開く」
+20 | 文字の欠け | HarnessPaneView#line | 枠の外にあって見えない: 「あなた」
+20 | 文字の欠け | HarnessPaneView#line | 枠の外にあって見えない: 「ツール」
+20 | 文字の欠け | HarnessPaneView#meta | 枠の外にあって見えない: 「12会話」
+20 | 文字の欠け | HarnessPaneView#meta | 枠の外にあって見えない: 「作業中」
+20 | 文字の欠け | HarnessPaneView#meta | 枠の外にあって見えない: 「再発なし」
+20 | 文字の欠け | HarnessPaneView#meta | 枠の外にあって見えない: 「判断できない」
+20 | 文字の欠け | HarnessPaneView#meta | 枠の外にあって見えない: 「良好」
+
+# 見間違い：スクロールの縁に掛かった行
+16 | 文字の欠け | HarnessPaneView#PART_Header | 置かれた枠に上下を切られている: 「前に頼んだことの確認」
+16 | 文字の欠け | HarnessPaneView#b | 置かれた枠に上下を切られている: 「.claude/settings.json:2」
+16 | 文字の欠け | HarnessPaneView#b | 置かれた枠に上下を切られている: 「ビルドのロックで止まる」
+16 | 文字の欠け | HarnessPaneView#b | 置かれた枠に上下を切られている: 「全体の実行で 2 件落ち、単体では通ったのでそのまま進んだ」
+16 | 文字の欠け | HarnessPaneView#b | 置かれた枠に上下を切られている: 「開く」
+16 | 文字の欠け | HarnessPaneView#meta | 置かれた枠に上下を切られている: 「再発なし」
+20 | 文字の欠け | HarnessPaneView#PART_Header | 置かれた枠に上下を切られている: 「前に頼んだことの確認」
+20 | 文字の欠け | HarnessPaneView#PART_Header | 置かれた枠に上下を切られている: 「直した」
+20 | 文字の欠け | HarnessPaneView#PART_Header | 置かれた枠に上下を切られている: 「直すよう頼んだ」
+20 | 文字の欠け | HarnessPaneView#b | 置かれた枠に上下を切られている: 「Read(./secrets/**)」
+20 | 文字の欠け | HarnessPaneView#b | 置かれた枠に上下を切られている: 「ときどき落ちるテストが残っている」
+20 | 文字の欠け | HarnessPaneView#b | 置かれた枠に上下を切られている: 「禁止（deny）」
+20 | 文字の欠け | HarnessPaneView#b | 置かれた枠に上下を切られている: 「途中経過が英語になる」

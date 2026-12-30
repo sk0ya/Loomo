@@ -109,54 +109,6 @@
             </Setter>
         </Style>
 
-        <!-- 下線で選択を示すフラットなタブ（DebugView と同じ） -->
-        <Style x:Key="HarnessTabItem" TargetType="TabItem">
-            <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
-            <Setter Property="FontSize" Value="{DynamicResource Fs11}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="TabItem">
-                        <Border x:Name="Bd" Padding="10,5" Margin="0,0,2,0" Background="Transparent"
-                                BorderBrush="Transparent" BorderThickness="0,0,0,2">
-                            <ContentPresenter ContentSource="Header" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Foreground" Value="{DynamicResource Fg}" />
-                            </Trigger>
-                            <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Accent}" />
-                                <Setter Property="Foreground" Value="{DynamicResource Fg}" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style x:Key="HarnessTabControl" TargetType="TabControl">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="ItemContainerStyle" Value="{StaticResource HarnessTabItem}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="TabControl">
-                        <DockPanel>
-                            <Border DockPanel.Dock="Top" Background="{DynamicResource Panel}"
-                                    BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1">
-                                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
-                                              PanningMode="HorizontalOnly">
-                                    <TabPanel IsItemsHost="True" Background="Transparent" Margin="4,2,4,0" />
-                                </ScrollViewer>
-                            </Border>
-                            <!-- 名前は PART_SelectedContentHost（UIA が選択中タブの中身を繋ぐため。DebugView 参照） -->
-                            <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" />
-                        </DockPanel>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
         <Style x:Key="EmptyNotice" TargetType="TextBlock">
             <Setter Property="Margin" Value="12,8" />
             <Setter Property="TextWrapping" Value="Wrap" />
@@ -207,243 +159,117 @@
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
         </Style>
+        <!-- 構成の行（幅が足りるとき）：1 行に 4 列 -->
+        <DataTemplate x:Key="ConfigRowWide">
+            <!-- 列の幅は中身に合わせて揃える（一覧全体で共有。固定幅だと「禁止（deny）」や「観測なし（…）」が切れる） -->
+            <Grid ToolTip="ダブルクリック・Enter で開く" Margin="8,1,0,1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" MinWidth="84" SharedSizeGroup="ConfigKind" />
+                    <ColumnDefinition Width="Auto" MinWidth="220" SharedSizeGroup="ConfigName" />
+                    <ColumnDefinition Width="Auto" MinWidth="190" SharedSizeGroup="ConfigUsage" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="{Binding KindLabel}" Margin="0,0,8,0" Style="{StaticResource Dim}" />
+                <TextBlock Grid.Column="1" Text="{Binding Name}" Margin="0,0,8,0" MaxWidth="360" TextTrimming="CharacterEllipsis"
+                           ToolTip="{Binding Name}" />
+                <TextBlock Grid.Column="2" Text="{Binding Usage}" Margin="0,0,8,0" MaxWidth="320" Style="{StaticResource Dim}"
+                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Usage}" />
+                <TextBlock Grid.Column="3" Text="{Binding PathLabel}" Style="{StaticResource Dim}" TextTrimming="CharacterEllipsis"
+                           ToolTip="{Binding Tip}" />
+            </Grid>
+        </DataTemplate>
+        <!-- 構成の行（狭いとき）：名前を上、使用と場所を下に 2 行で -->
+        <DataTemplate x:Key="ConfigRowNarrow">
+            <DockPanel ToolTip="ダブルクリック・Enter で開く" Margin="8,2,0,2">
+                <TextBlock DockPanel.Dock="Right" Text="{Binding KindLabel}" Margin="8,0,6,0" Style="{StaticResource Dim}" VerticalAlignment="Top" />
+                <StackPanel>
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                    <TextBlock Text="{Binding Usage}" Style="{StaticResource Dim}" TextWrapping="Wrap"
+                               Visibility="{Binding Usage, Converter={StaticResource NonEmptyToVis}}" />
+                    <TextBlock Text="{Binding PathLabel}" Style="{StaticResource Dim}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Tip}"
+                               Visibility="{Binding PathLabel, Converter={StaticResource NonEmptyToVis}}" />
+                </StackPanel>
+            </DockPanel>
+        </DataTemplate>
     </UserControl.Resources>
 
     <Grid>
-        <TabControl Style="{StaticResource HarnessTabControl}" SelectedIndex="{Binding SelectedTab, Mode=TwoWay}">
-                <!-- ===== 分析（§37.5）：調べてもらい、要改善箇所を 1 件ずつ直してもらうか見送る ===== -->
-                <TabItem Header="分析">
+        <!-- ===== 分析（§37.5）：調べてもらい、要改善箇所を 1 件ずつ直してもらうか見送る ===== -->
+        <DockPanel Visibility="{Binding IsAnalysisTab, Converter={StaticResource BoolToVis}}">
+            <!-- 頼む -->
+            <DockPanel DockPanel.Dock="Top" Margin="12,10,12,0">
+                <Button x:Name="AnalyzeButton" DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Margin="8,0,0,0" Padding="12,3"
+                        Content="分析する" Command="{Binding AnalyzeCommand}" ToolTipService.ShowOnDisabled="True"
+                        ToolTip="新しいターミナルで Claude Code が会話の記録を読み、直すべきところを探す" />
+                <Grid>
+                    <TextBox x:Name="NoteBox" Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" Padding="6,3"
+                             FontSize="{DynamicResource Fs13}" VerticalContentAlignment="Center" KeyDown="OnNoteKeyDown"
+                             AutomationProperties.Name="気になること（任意）" />
+                    <TextBlock Text="気になること（任意）" Margin="9,0,0,0" IsHitTestVisible="False" VerticalAlignment="Center"
+                               FontSize="{DynamicResource Fs13}" Foreground="{DynamicResource FgDim}"
+                               Visibility="{Binding Text.IsEmpty, ElementName=NoteBox, Converter={StaticResource BoolToVis}}" />
+                </Grid>
+            </DockPanel>
+            <WrapPanel DockPanel.Dock="Top" Margin="12,6,12,6">
+                <TextBlock Style="{StaticResource Dim}" Text="{Binding ReviewSummary}" Margin="0,0,16,0" />
+                <TextBlock Style="{StaticResource Dim}" Text="{Binding StatusText}" />
+            </WrapPanel>
+
+            <!-- 分析中・届かなかった -->
+            <Border DockPanel.Dock="Top" Margin="12,0,12,8" Padding="10,6" CornerRadius="4" Background="{DynamicResource BgAlt}"
+                    Visibility="{Binding IsWaiting, Converter={StaticResource BoolToVis}}">
+                <WrapPanel>
+                    <TextBlock Text="{Binding WaitingText}" FontSize="{DynamicResource Fs12}" Foreground="{DynamicResource Fg}"
+                               TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,2,16,2" />
+                    <Button Style="{StaticResource SmallButton}" Margin="0,2,6,2" Content="ターミナルを見る" Command="{Binding ShowTerminalCommand}"
+                            Visibility="{Binding CanShowTerminal, Converter={StaticResource BoolToVis}}" />
+                    <Button Style="{StaticResource SmallButton}" Margin="0,2,6,2" Content="待つのをやめる" Command="{Binding StopWaitingCommand}"
+                            ToolTip="Claude Code は止めない（止めるならターミナルで）" />
+                </WrapPanel>
+            </Border>
+            <Border DockPanel.Dock="Top" Margin="12,0,12,8" Padding="10,6" CornerRadius="4" Background="{DynamicResource BgAlt}"
+                    BorderBrush="{DynamicResource Error}" BorderThickness="3,0,0,0"
+                    Visibility="{Binding ProblemText, Converter={StaticResource NonEmptyToVis}}">
+                <WrapPanel>
+                    <TextBlock Text="{Binding ProblemText}" FontSize="{DynamicResource Fs12}" Foreground="{DynamicResource Fg}"
+                               TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,2,16,2" />
+                    <Button Style="{StaticResource SmallButton}" Margin="0,2,6,2" Content="もう一度" Command="{Binding AnalyzeCommand}"
+                            ToolTip="分析を最初からやり直す" />
+                    <Button Style="{StaticResource SmallButton}" Margin="0,2,6,2" Content="ターミナルを見る" Command="{Binding ShowTerminalCommand}"
+                            Visibility="{Binding CanShowTerminal, Converter={StaticResource BoolToVis}}" />
+                    <Button Style="{StaticResource SmallButton}" Margin="0,2,6,2" Content="閉じる" Command="{Binding StopWaitingCommand}" />
+                </WrapPanel>
+            </Border>
+
+            <TextBlock DockPanel.Dock="Top" Style="{StaticResource EmptyNotice}" Text="{Binding EmptyMessage}" />
+            <TextBlock DockPanel.Dock="Top" Style="{StaticResource EmptyNoticeText}"
+                       Text="「分析する」を押すと、最近の会話から直すべきところを Claude Code が探します。"
+                       Visibility="{Binding ShowIntro, Converter={StaticResource BoolToVis}}" />
+
+            <!-- 結果 -->
+            <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0"
+                    Visibility="{Binding HasReview, Converter={StaticResource BoolToVis}}">
+                <!-- 一覧｜詳細。幅が狭いとき（Terminal の右半分など）はコードビハインドが上下に積む -->
+                <Grid x:Name="ReviewGrid">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2*" MinWidth="180" />
+                        <ColumnDefinition Width="5" />
+                        <ColumnDefinition Width="3*" MinWidth="220" />
+                    </Grid.ColumnDefinitions>
                     <DockPanel>
-                        <!-- 頼む -->
-                        <DockPanel DockPanel.Dock="Top" Margin="12,10,12,0">
-                            <Button x:Name="AnalyzeButton" DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Margin="8,0,0,0" Padding="12,3"
-                                    Content="分析する" Command="{Binding AnalyzeCommand}" ToolTipService.ShowOnDisabled="True"
-                                    ToolTip="新しいターミナルで Claude Code が会話の記録を読み、直すべきところを探す" />
-                            <Grid>
-                                <TextBox x:Name="NoteBox" Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" Padding="6,3"
-                                         FontSize="{DynamicResource Fs13}" VerticalContentAlignment="Center" KeyDown="OnNoteKeyDown"
-                                         AutomationProperties.Name="気になること（任意）" />
-                                <TextBlock Text="気になること（任意）" Margin="9,0,0,0" IsHitTestVisible="False" VerticalAlignment="Center"
-                                           FontSize="{DynamicResource Fs13}" Foreground="{DynamicResource FgDim}"
-                                           Visibility="{Binding Text.IsEmpty, ElementName=NoteBox, Converter={StaticResource BoolToVis}}" />
-                            </Grid>
-                        </DockPanel>
-                        <WrapPanel DockPanel.Dock="Top" Margin="12,6,12,6">
-                            <TextBlock Style="{StaticResource Dim}" Text="{Binding ReviewSummary}" Margin="0,0,16,0" />
-                            <TextBlock Style="{StaticResource Dim}" Text="{Binding StatusText}" />
-                        </WrapPanel>
-
-                        <!-- 分析中・届かなかった -->
-                        <Border DockPanel.Dock="Top" Margin="12,0,12,8" Padding="10,6" CornerRadius="4" Background="{DynamicResource BgAlt}"
-                                Visibility="{Binding IsWaiting, Converter={StaticResource BoolToVis}}">
-                            <WrapPanel>
-                                <TextBlock Text="{Binding WaitingText}" FontSize="{DynamicResource Fs12}" Foreground="{DynamicResource Fg}"
-                                           TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,2,16,2" />
-                                <Button Style="{StaticResource SmallButton}" Margin="0,2,6,2" Content="ターミナルを見る" Command="{Binding ShowTerminalCommand}"
-                                        Visibility="{Binding CanShowTerminal, Converter={StaticResource BoolToVis}}" />
-                                <Button Style="{StaticResource SmallButton}" Margin="0,2,6,2" Content="待つのをやめる" Command="{Binding StopWaitingCommand}"
-                                        ToolTip="Claude Code は止めない（止めるならターミナルで）" />
-                            </WrapPanel>
-                        </Border>
-                        <Border DockPanel.Dock="Top" Margin="12,0,12,8" Padding="10,6" CornerRadius="4" Background="{DynamicResource BgAlt}"
-                                BorderBrush="{DynamicResource Error}" BorderThickness="3,0,0,0"
-                                Visibility="{Binding ProblemText, Converter={StaticResource NonEmptyToVis}}">
-                            <WrapPanel>
-                                <TextBlock Text="{Binding ProblemText}" FontSize="{DynamicResource Fs12}" Foreground="{DynamicResource Fg}"
-                                           TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,2,16,2" />
-                                <Button Style="{StaticResource SmallButton}" Margin="0,2,6,2" Content="もう一度" Command="{Binding AnalyzeCommand}"
-                                        ToolTip="分析を最初からやり直す" />
-                                <Button Style="{StaticResource SmallButton}" Margin="0,2,6,2" Content="ターミナルを見る" Command="{Binding ShowTerminalCommand}"
-                                        Visibility="{Binding CanShowTerminal, Converter={StaticResource BoolToVis}}" />
-                                <Button Style="{StaticResource SmallButton}" Margin="0,2,6,2" Content="閉じる" Command="{Binding StopWaitingCommand}" />
-                            </WrapPanel>
-                        </Border>
-
-                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource EmptyNotice}" Text="{Binding EmptyMessage}" />
-                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource EmptyNoticeText}"
-                                   Text="「分析する」を押すと、最近の会話から直すべきところを Claude Code が探します。"
-                                   Visibility="{Binding ShowIntro, Converter={StaticResource BoolToVis}}" />
-
-                        <!-- 結果 -->
-                        <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0"
-                                Visibility="{Binding HasReview, Converter={StaticResource BoolToVis}}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="2*" MinWidth="180" />
-                                    <ColumnDefinition Width="5" />
-                                    <ColumnDefinition Width="3*" MinWidth="220" />
-                                </Grid.ColumnDefinitions>
-                                <DockPanel>
-                                    <ToggleButton DockPanel.Dock="Bottom" Style="{StaticResource HarnessFold}" IsChecked="{Binding ShowOthers}"
-                                                  Content="{Binding OthersLabel}" ToolTip="観点ごとの見立て・前に頼んだことの確認・見送ったもの" />
-                                    <TextBlock DockPanel.Dock="Top" Margin="12,10,12,4" TextWrapping="Wrap" Text="直すべきところは残っていません。"
-                                               FontSize="{DynamicResource Fs13}" Foreground="{DynamicResource FgDim}"
-                                               Visibility="{Binding NothingToImprove, Converter={StaticResource BoolToVis}}" />
-                                    <ListBox x:Name="ReviewList" Style="{StaticResource HarnessList}" ItemsSource="{Binding ReviewView}"
-                                             SelectedItem="{Binding SelectedReviewRow}" VirtualizingPanel.IsVirtualizingWhenGrouping="True"
-                                             AutomationProperties.Name="要改善箇所">
-                                        <ListBox.GroupStyle>
-                                            <GroupStyle>
-                                                <GroupStyle.HeaderTemplate>
-                                                    <DataTemplate>
-                                                        <TextBlock Text="{Binding Name}" Margin="12,10,8,3" FontSize="{DynamicResource Fs11}"
-                                                                   FontWeight="SemiBold" Foreground="{DynamicResource FgDim}" />
-                                                    </DataTemplate>
-                                                </GroupStyle.HeaderTemplate>
-                                            </GroupStyle>
-                                        </ListBox.GroupStyle>
-                                        <ListBox.ItemTemplate>
-                                            <DataTemplate>
-                                                <DockPanel Margin="6,3,4,3">
-                                                    <TextBlock x:Name="meta" DockPanel.Dock="Right" Text="{Binding Meta}" Style="{StaticResource Dim}"
-                                                               VerticalAlignment="Top" Margin="12,2,0,0" />
-                                                    <TextBlock Text="{Binding Title}" TextWrapping="Wrap" FontSize="{DynamicResource Fs13}" />
-                                                </DockPanel>
-                                                <DataTemplate.Triggers>
-                                                    <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
-                                                        <Setter TargetName="meta" Property="Foreground" Value="{DynamicResource Fg}" />
-                                                    </DataTrigger>
-                                                </DataTemplate.Triggers>
-                                            </DataTemplate>
-                                        </ListBox.ItemTemplate>
-                                    </ListBox>
-                                </DockPanel>
-                                <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="Transparent" Focusable="False" />
-                                <Border Grid.Column="2" BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0"
-                                        Visibility="{Binding HasSelectedReviewRow, Converter={StaticResource BoolToVis}}">
-                                    <DockPanel>
-                                        <!-- 決める（本文が長くても見えるよう下に留める） -->
-                                        <WrapPanel DockPanel.Dock="Bottom" Margin="16,8,12,10">
-                                            <Button Style="{StaticResource FlatButton}" Margin="0,0,8,0" Padding="12,3"
-                                                    Content="直してもらう" Command="{Binding RequestFixCommand}" ToolTip="新しいターミナルの Claude Code にこの 1 件を頼む"
-                                                    Visibility="{Binding SelectedReviewRow.CanRequest, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" />
-                                            <Button Style="{StaticResource FlatButton}" Margin="0,0,8,0" Padding="12,3"
-                                                    Content="変更を見る" Command="{Binding ShowFixChangesCommand}" ToolTip="直したコミットの差分を開く"
-                                                    Visibility="{Binding SelectedReviewRow.CanShowChanges, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" />
-                                            <Button Style="{StaticResource FlatButton}" Margin="0,0,8,0" Padding="12,3"
-                                                    Content="ターミナルを見る" Command="{Binding ShowFixTerminalCommand}" ToolTip="直している Claude Code のタブを前に出す"
-                                                    Visibility="{Binding SelectedReviewRow.CanShowFixTerminal, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" />
-                                            <Button Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Padding="12,3"
-                                                    Content="もう一度頼む" Command="{Binding RequestFixCommand}" ToolTip="新しいターミナルの Claude Code にこの 1 件を頼む"
-                                                    Visibility="{Binding SelectedReviewRow.CanRequestAgain, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" />
-                                            <Button Style="{StaticResource SecondaryButton}" Padding="12,3"
-                                                    Content="見送る" Command="{Binding DismissCommand}" ToolTip="次の分析でも出さない（「そのほか」から戻せる）"
-                                                    Visibility="{Binding SelectedReviewRow.IsOpen, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" />
-                                            <Button Style="{StaticResource SecondaryButton}" Padding="12,3"
-                                                    Content="見送りを取り消す" Command="{Binding RestoreDismissedCommand}"
-                                                    Visibility="{Binding SelectedReviewRow.IsDismissed, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" />
-                                        </WrapPanel>
-                                        <ScrollViewer x:Name="DetailScroll" VerticalScrollBarVisibility="Auto" Focusable="False">
-                                            <StackPanel Margin="16,10,12,8">
-                                                <TextBox Style="{StaticResource BodyText}" FontSize="{DynamicResource Fs15}" FontWeight="SemiBold"
-                                                         Text="{Binding SelectedReviewRow.Title, Mode=OneWay}" />
-                                                <TextBlock Style="{StaticResource Dim}" Margin="0,4,0,0" TextWrapping="Wrap" Text="{Binding SelectedReviewRow.SubTitle}" />
-                                                <StackPanel Visibility="{Binding SelectedReviewRow.HasResult, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">
-                                                    <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding SelectedReviewRow.ResultTitle}" />
-                                                    <TextBox Style="{StaticResource BodyText}" Text="{Binding SelectedReviewRow.Result.Summary, Mode=OneWay}" />
-                                                    <TextBlock Style="{StaticResource SectionTitle}" Margin="0,16,0,-8" Text="見つかったこと" />
-                                                </StackPanel>
-                                                <TextBox Style="{StaticResource BodyText}" Margin="0,12,0,0" Text="{Binding SelectedReviewRow.What, Mode=OneWay}" />
-
-                                                <StackPanel Visibility="{Binding SelectedReviewRow.HasFix, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">
-                                                    <TextBlock Style="{StaticResource SectionTitle}" Text="直し方" />
-                                                    <WrapPanel>
-                                                        <TextBox Style="{StaticResource BodyText}" FontWeight="SemiBold" Margin="0,0,10,2" VerticalAlignment="Center"
-                                                                 Text="{Binding SelectedReviewRow.FixWhere, Mode=OneWay}" />
-                                                        <Button Style="{StaticResource SmallButton}" Margin="0,0,0,2" Content="開く" Command="{Binding OpenFixPlaceCommand}"
-                                                                ToolTip="{Binding SelectedReviewRow.FixPath}"
-                                                                Visibility="{Binding SelectedReviewRow.CanOpenFix, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" />
-                                                    </WrapPanel>
-                                                    <TextBox Style="{StaticResource BodyText}" Margin="0,2,0,0" Text="{Binding SelectedReviewRow.FixHow, Mode=OneWay}" />
-                                                </StackPanel>
-
-                                                <StackPanel Visibility="{Binding SelectedReviewRow.HasEvidence, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">
-                                                    <TextBlock Style="{StaticResource SectionTitle}" Text="根拠になった会話" />
-                                                    <ItemsControl ItemsSource="{Binding SelectedReviewRow.Evidence}" Focusable="False"
-                                                                  KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Contained">
-                                                        <ItemsControl.ItemTemplate>
-                                                            <DataTemplate>
-                                                                <StackPanel>
-                                                                    <Button Style="{StaticResource EvidenceButton}" IsEnabled="{Binding Exists}"
-                                                                            Command="{Binding DataContext.ToggleEvidenceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                                            CommandParameter="{Binding}" ToolTip="{Binding Tip}" ToolTipService.ShowOnDisabled="True"
-                                                                            AutomationProperties.Name="{Binding Note}">
-                                                                        <DockPanel>
-                                                                            <Path x:Name="arrow" DockPanel.Dock="Right" Data="M0,0 L4,4 L0,8" Stroke="{DynamicResource FgDim}" StrokeThickness="1.4"
-                                                                                  VerticalAlignment="Center" Margin="12,0,2,0" RenderTransformOrigin="0.5,0.5"
-                                                                                  Visibility="{Binding Exists, Converter={StaticResource BoolToVis}}" />
-                                                                            <StackPanel>
-                                                                                <TextBlock Text="{Binding Note}" TextWrapping="Wrap" FontSize="{DynamicResource Fs13}" />
-                                                                                <TextBlock Text="{Binding Conversation}" Style="{StaticResource Dim}" TextTrimming="CharacterEllipsis" />
-                                                                            </StackPanel>
-                                                                        </DockPanel>
-                                                                    </Button>
-                                                                    <!-- 前後のやり取り。根拠の行は左の線で示す -->
-                                                                    <StackPanel Margin="0,2,0,12" Visibility="{Binding IsOpen, Converter={StaticResource BoolToVis}}">
-                                                                        <ItemsControl ItemsSource="{Binding Excerpt}" Focusable="False">
-                                                                            <ItemsControl.ItemTemplate>
-                                                                                <DataTemplate>
-                                                                                    <Border x:Name="line" BorderBrush="{DynamicResource Border}" BorderThickness="2,0,0,0" Padding="10,4,0,4">
-                                                                                        <StackPanel>
-                                                                                            <TextBlock Text="{Binding Speaker}" Style="{StaticResource Dim}" />
-                                                                                            <TextBox Style="{StaticResource BodyText}" FontSize="{DynamicResource Fs12}" Text="{Binding Text, Mode=OneWay}" />
-                                                                                        </StackPanel>
-                                                                                    </Border>
-                                                                                    <DataTemplate.Triggers>
-                                                                                        <DataTrigger Binding="{Binding IsTarget}" Value="True">
-                                                                                            <Setter TargetName="line" Property="BorderBrush" Value="{DynamicResource Accent}" />
-                                                                                        </DataTrigger>
-                                                                                    </DataTemplate.Triggers>
-                                                                                </DataTemplate>
-                                                                            </ItemsControl.ItemTemplate>
-                                                                        </ItemsControl>
-                                                                        <TextBlock Text="{Binding ExcerptProblem}" Style="{StaticResource Dim}" TextWrapping="Wrap"
-                                                                                   Visibility="{Binding ExcerptProblem, Converter={StaticResource NonEmptyToVis}}" />
-                                                                        <Button Style="{StaticResource SmallButton}" Margin="0,6,0,0" HorizontalAlignment="Left" Content="記録ファイルを開く"
-                                                                                ToolTip="会話の記録（JSONL）をエディタで開く"
-                                                                                Command="{Binding DataContext.OpenEvidenceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                                                CommandParameter="{Binding}" />
-                                                                    </StackPanel>
-                                                                </StackPanel>
-                                                                <DataTemplate.Triggers>
-                                                                    <DataTrigger Binding="{Binding IsOpen}" Value="True">
-                                                                        <Setter TargetName="arrow" Property="RenderTransform">
-                                                                            <Setter.Value><RotateTransform Angle="90" /></Setter.Value>
-                                                                        </Setter>
-                                                                    </DataTrigger>
-                                                                </DataTemplate.Triggers>
-                                                            </DataTemplate>
-                                                        </ItemsControl.ItemTemplate>
-                                                    </ItemsControl>
-                                                </StackPanel>
-                                            </StackPanel>
-                                        </ScrollViewer>
-                                    </DockPanel>
-                                </Border>
-                            </Grid>
-                        </Border>
-                    </DockPanel>
-                </TabItem>
-
-                <!-- ===== 構成（設定されているもの＋観測された使用） ===== -->
-                <TabItem Header="構成">
-                    <DockPanel>
-                        <DockPanel DockPanel.Dock="Top">
-                            <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Margin="0,4,8,4"
-                                    Content="開く" Command="{Binding OpenConfigCommand}"
-                                    ToolTip="選んだファイルをエディタで開く（ダブルクリック・Enter でも開く）" />
-                            <TextBlock Style="{StaticResource ColumnTitle}" TextWrapping="Wrap" Text="{Binding ConfigNote}" />
-                        </DockPanel>
-                        <!-- 効く範囲（このワークスペース／ユーザー全体）で見出しを分ける。行ごとに範囲を書くと同じ語が並ぶだけになる -->
-                        <ListBox x:Name="ConfigList" Style="{StaticResource HarnessList}" ItemsSource="{Binding ConfigView}"
-                                 SelectedItem="{Binding SelectedConfig}" MouseDoubleClick="OnConfigDoubleClick"
-                                 KeyDown="OnConfigKeyDown" VirtualizingPanel.IsVirtualizingWhenGrouping="True"
-                                 Grid.IsSharedSizeScope="True">
+                        <ToggleButton DockPanel.Dock="Bottom" Style="{StaticResource HarnessFold}" IsChecked="{Binding ShowOthers}"
+                                      Content="{Binding OthersLabel}" ToolTip="観点ごとの見立て・前に頼んだことの確認・見送ったもの" />
+                        <TextBlock DockPanel.Dock="Top" Margin="12,10,12,4" TextWrapping="Wrap" Text="直すべきところは残っていません。"
+                                   FontSize="{DynamicResource Fs13}" Foreground="{DynamicResource FgDim}"
+                                   Visibility="{Binding NothingToImprove, Converter={StaticResource BoolToVis}}" />
+                        <ListBox x:Name="ReviewList" Style="{StaticResource HarnessList}" ItemsSource="{Binding ReviewView}"
+                                 SelectedItem="{Binding SelectedReviewRow}" VirtualizingPanel.IsVirtualizingWhenGrouping="True"
+                                 AutomationProperties.Name="要改善箇所">
                             <ListBox.GroupStyle>
                                 <GroupStyle>
                                     <GroupStyle.HeaderTemplate>
                                         <DataTemplate>
-                                            <TextBlock Text="{Binding Name}" Margin="8,10,8,3" FontSize="{DynamicResource Fs11}"
+                                            <TextBlock Text="{Binding Name}" Margin="12,10,8,3" TextWrapping="Wrap" FontSize="{DynamicResource Fs11}"
                                                        FontWeight="SemiBold" Foreground="{DynamicResource FgDim}" />
                                         </DataTemplate>
                                     </GroupStyle.HeaderTemplate>
@@ -451,27 +277,161 @@
                             </ListBox.GroupStyle>
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <!-- 列の幅は中身に合わせて揃える（一覧全体で共有。固定幅だと「禁止（deny）」や「観測なし（…）」が切れる） -->
-                                    <Grid ToolTip="ダブルクリック・Enter で開く" Margin="8,1,0,1">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" MinWidth="84" SharedSizeGroup="ConfigKind" />
-                                            <ColumnDefinition Width="Auto" MinWidth="220" SharedSizeGroup="ConfigName" />
-                                            <ColumnDefinition Width="Auto" MinWidth="190" SharedSizeGroup="ConfigUsage" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" Text="{Binding KindLabel}" Margin="0,0,8,0" Style="{StaticResource Dim}" />
-                                        <TextBlock Grid.Column="1" Text="{Binding Name}" Margin="0,0,8,0" MaxWidth="360" TextTrimming="CharacterEllipsis"
-                                                   ToolTip="{Binding Name}" />
-                                        <TextBlock Grid.Column="2" Text="{Binding Usage}" Margin="0,0,8,0" MaxWidth="320" Style="{StaticResource Dim}"
-                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding Usage}" />
-                                        <TextBlock Grid.Column="3" Text="{Binding PathLabel}" Style="{StaticResource Dim}" TextTrimming="CharacterEllipsis"
-                                                   ToolTip="{Binding Tip}" />
-                                    </Grid>
+                                    <DockPanel Margin="6,3,4,3">
+                                        <TextBlock x:Name="meta" DockPanel.Dock="Right" Text="{Binding Meta}" Style="{StaticResource Dim}"
+                                                   VerticalAlignment="Top" Margin="12,2,0,0" />
+                                        <TextBlock Text="{Binding Title}" TextWrapping="Wrap" FontSize="{DynamicResource Fs13}" />
+                                    </DockPanel>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                            <Setter TargetName="meta" Property="Foreground" Value="{DynamicResource Fg}" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
                     </DockPanel>
-                </TabItem>
-        </TabControl>
+                    <GridSplitter x:Name="ReviewSplitter" Grid.Column="1" Width="5" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                  Background="Transparent" Focusable="False" />
+                    <Border x:Name="ReviewDetail" Grid.Column="2" BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0"
+                            Visibility="{Binding HasSelectedReviewRow, Converter={StaticResource BoolToVis}}">
+                        <DockPanel>
+                            <!-- 決める（本文が長くても見えるよう下に留める） -->
+                            <WrapPanel DockPanel.Dock="Bottom" Margin="16,8,12,10">
+                                <Button Style="{StaticResource FlatButton}" Margin="0,0,8,0" Padding="12,3"
+                                        Content="直してもらう" Command="{Binding RequestFixCommand}" ToolTip="新しいターミナルの Claude Code にこの 1 件を頼む"
+                                        Visibility="{Binding SelectedReviewRow.CanRequest, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" />
+                                <Button Style="{StaticResource FlatButton}" Margin="0,0,8,0" Padding="12,3"
+                                        Content="変更を見る" Command="{Binding ShowFixChangesCommand}" ToolTip="直したコミットの差分を開く"
+                                        Visibility="{Binding SelectedReviewRow.CanShowChanges, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" />
+                                <Button Style="{StaticResource FlatButton}" Margin="0,0,8,0" Padding="12,3"
+                                        Content="ターミナルを見る" Command="{Binding ShowFixTerminalCommand}" ToolTip="直している Claude Code のタブを前に出す"
+                                        Visibility="{Binding SelectedReviewRow.CanShowFixTerminal, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" />
+                                <Button Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Padding="12,3"
+                                        Content="もう一度頼む" Command="{Binding RequestFixCommand}" ToolTip="新しいターミナルの Claude Code にこの 1 件を頼む"
+                                        Visibility="{Binding SelectedReviewRow.CanRequestAgain, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" />
+                                <Button Style="{StaticResource SecondaryButton}" Padding="12,3"
+                                        Content="見送る" Command="{Binding DismissCommand}" ToolTip="次の分析でも出さない（「そのほか」から戻せる）"
+                                        Visibility="{Binding SelectedReviewRow.IsOpen, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" />
+                                <Button Style="{StaticResource SecondaryButton}" Padding="12,3"
+                                        Content="見送りを取り消す" Command="{Binding RestoreDismissedCommand}"
+                                        Visibility="{Binding SelectedReviewRow.IsDismissed, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" />
+                            </WrapPanel>
+                            <ScrollViewer x:Name="DetailScroll" VerticalScrollBarVisibility="Auto" Focusable="False">
+                                <StackPanel Margin="16,10,12,8">
+                                    <TextBox Style="{StaticResource BodyText}" FontSize="{DynamicResource Fs15}" FontWeight="SemiBold"
+                                             Text="{Binding SelectedReviewRow.Title, Mode=OneWay}" />
+                                    <TextBlock Style="{StaticResource Dim}" Margin="0,4,0,0" TextWrapping="Wrap" Text="{Binding SelectedReviewRow.SubTitle}" />
+                                    <StackPanel Visibility="{Binding SelectedReviewRow.HasResult, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">
+                                        <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding SelectedReviewRow.ResultTitle}" />
+                                        <TextBox Style="{StaticResource BodyText}" Text="{Binding SelectedReviewRow.Result.Summary, Mode=OneWay}" />
+                                        <TextBlock Style="{StaticResource SectionTitle}" Margin="0,16,0,-8" Text="見つかったこと" />
+                                    </StackPanel>
+                                    <TextBox Style="{StaticResource BodyText}" Margin="0,12,0,0" Text="{Binding SelectedReviewRow.What, Mode=OneWay}" />
+
+                                    <StackPanel Visibility="{Binding SelectedReviewRow.HasFix, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">
+                                        <TextBlock Style="{StaticResource SectionTitle}" Text="直し方" />
+                                        <WrapPanel>
+                                            <TextBox Style="{StaticResource BodyText}" FontWeight="SemiBold" Margin="0,0,10,2" VerticalAlignment="Center"
+                                                     Text="{Binding SelectedReviewRow.FixWhere, Mode=OneWay}" />
+                                            <Button Style="{StaticResource SmallButton}" Margin="0,0,0,2" Content="開く" Command="{Binding OpenFixPlaceCommand}"
+                                                    ToolTip="{Binding SelectedReviewRow.FixPath}"
+                                                    Visibility="{Binding SelectedReviewRow.CanOpenFix, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" />
+                                        </WrapPanel>
+                                        <TextBox Style="{StaticResource BodyText}" Margin="0,2,0,0" Text="{Binding SelectedReviewRow.FixHow, Mode=OneWay}" />
+                                    </StackPanel>
+
+                                    <StackPanel Visibility="{Binding SelectedReviewRow.HasEvidence, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">
+                                        <TextBlock Style="{StaticResource SectionTitle}" Text="根拠になった会話" />
+                                        <ItemsControl ItemsSource="{Binding SelectedReviewRow.Evidence}" Focusable="False"
+                                                      KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Contained">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel>
+                                                        <Button Style="{StaticResource EvidenceButton}" IsEnabled="{Binding Exists}"
+                                                                Command="{Binding DataContext.ToggleEvidenceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                CommandParameter="{Binding}" ToolTip="{Binding Tip}" ToolTipService.ShowOnDisabled="True"
+                                                                AutomationProperties.Name="{Binding Note}">
+                                                            <DockPanel>
+                                                                <Path x:Name="arrow" DockPanel.Dock="Right" Data="M0,0 L4,4 L0,8" Stroke="{DynamicResource FgDim}" StrokeThickness="1.4"
+                                                                      VerticalAlignment="Center" Margin="12,0,2,0" RenderTransformOrigin="0.5,0.5"
+                                                                      Visibility="{Binding Exists, Converter={StaticResource BoolToVis}}" />
+                                                                <StackPanel>
+                                                                    <TextBlock Text="{Binding Note}" TextWrapping="Wrap" FontSize="{DynamicResource Fs13}" />
+                                                                    <TextBlock Text="{Binding Conversation}" Style="{StaticResource Dim}" TextTrimming="CharacterEllipsis" />
+                                                                </StackPanel>
+                                                            </DockPanel>
+                                                        </Button>
+                                                        <!-- 前後のやり取り。根拠の行は左の線で示す -->
+                                                        <StackPanel Margin="0,2,0,12" Visibility="{Binding IsOpen, Converter={StaticResource BoolToVis}}">
+                                                            <ItemsControl ItemsSource="{Binding Excerpt}" Focusable="False">
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate>
+                                                                        <Border x:Name="line" BorderBrush="{DynamicResource Border}" BorderThickness="2,0,0,0" Padding="10,4,0,4">
+                                                                            <StackPanel>
+                                                                                <TextBlock Text="{Binding Speaker}" Style="{StaticResource Dim}" />
+                                                                                <TextBox Style="{StaticResource BodyText}" FontSize="{DynamicResource Fs12}" Text="{Binding Text, Mode=OneWay}" />
+                                                                            </StackPanel>
+                                                                        </Border>
+                                                                        <DataTemplate.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsTarget}" Value="True">
+                                                                                <Setter TargetName="line" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                                                                            </DataTrigger>
+                                                                        </DataTemplate.Triggers>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                            <TextBlock Text="{Binding ExcerptProblem}" Style="{StaticResource Dim}" TextWrapping="Wrap"
+                                                                       Visibility="{Binding ExcerptProblem, Converter={StaticResource NonEmptyToVis}}" />
+                                                            <Button Style="{StaticResource SmallButton}" Margin="0,6,0,0" HorizontalAlignment="Left" Content="記録ファイルを開く"
+                                                                    ToolTip="会話の記録（JSONL）をエディタで開く"
+                                                                    Command="{Binding DataContext.OpenEvidenceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                    CommandParameter="{Binding}" />
+                                                        </StackPanel>
+                                                    </StackPanel>
+                                                    <DataTemplate.Triggers>
+                                                        <DataTrigger Binding="{Binding IsOpen}" Value="True">
+                                                            <Setter TargetName="arrow" Property="RenderTransform">
+                                                                <Setter.Value><RotateTransform Angle="90" /></Setter.Value>
+                                                            </Setter>
+                                                        </DataTrigger>
+                                                    </DataTemplate.Triggers>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </Border>
+        </DockPanel>
+
+        <!-- ===== 構成（設定されているもの＋観測された使用） ===== -->
+        <DockPanel Visibility="{Binding IsConfigTab, Converter={StaticResource BoolToVis}}">
+            <DockPanel DockPanel.Dock="Top">
+                <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Margin="0,4,8,4"
+                        Content="開く" Command="{Binding OpenConfigCommand}"
+                        ToolTip="選んだファイルをエディタで開く（ダブルクリック・Enter でも開く）" />
+                <TextBlock Style="{StaticResource ColumnTitle}" TextWrapping="Wrap" Text="{Binding ConfigNote}" />
+            </DockPanel>
+            <!-- 効く範囲（このワークスペース／ユーザー全体）で見出しを分ける。行ごとに範囲を書くと同じ語が並ぶだけになる -->
+            <ListBox x:Name="ConfigList" Style="{StaticResource HarnessList}" ItemTemplate="{StaticResource ConfigRowWide}" ItemsSource="{Binding ConfigView}"
+                     SelectedItem="{Binding SelectedConfig}" MouseDoubleClick="OnConfigDoubleClick"
+                     KeyDown="OnConfigKeyDown" VirtualizingPanel.IsVirtualizingWhenGrouping="True"
+                     Grid.IsSharedSizeScope="True">
+                <ListBox.GroupStyle>
+                    <GroupStyle>
+                        <GroupStyle.HeaderTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Name}" Margin="8,10,8,3" TextWrapping="Wrap" FontSize="{DynamicResource Fs11}"
+                                           FontWeight="SemiBold" Foreground="{DynamicResource FgDim}" />
+                            </DataTemplate>
+                        </GroupStyle.HeaderTemplate>
+                    </GroupStyle>
+                </ListBox.GroupStyle>
+            </ListBox>
+        </DockPanel>
     </Grid>
 </UserControl>

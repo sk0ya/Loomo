@@ -6,7 +6,7 @@ namespace sk0ya.Loomo.App.Views;
 /// 表の編集ダイアログなど部屋に頼むことは下の <see cref="ISelectionActionsView"/> の実装。</summary>
 public partial class ShellWindow : ISelectionActionsView {
     private SelectionActions? _selectionActionsFeature;
-    private SelectionActions SelectionActions => _selectionActionsFeature ??= new SelectionActions(this, BrowserRoom, BrowserSupport, _tabs, _vm, _workspace, ClaudeInput, Provenance, SemanticSelection, _terminalSupport, this, this, this, this, this);
+    private SelectionActions SelectionActions => _selectionActionsFeature ??= new SelectionActions(this, BrowserRoom, BrowserSupport, _tabs, _vm, _workspace, ClaudeInput, Provenance, SemanticSelection, TerminalSupport.ReportNotice, this, this, this, this, this);
 
     /// <summary>ターミナル／エディタの選択テキストに対する右クリックアクション （「AIへ送る」＝AIバーへ即送信、「ブラウザへ送る」＝内蔵ブラウザでBing検索）。 素材を別のペインへ渡す操作はすべて「〜へ送る」で揃える（設計書 §23.3 の共通語彙）。 メニュー項目はライブラリ側の ContextMenuBuilding フックで各コントロールのネイティブメニュー末尾へ 追加する（選択があるときだけ。スタイルはライブラリが自前のメニュー様式に合わせる）。
     /// <para><b>並びは4つの束</b>——①別のペインへ送る ②コードを操作する ③このファイルを扱う ④版と実行——で、

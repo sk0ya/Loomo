@@ -170,8 +170,9 @@ public partial class ShellWindow : IWorkspaceRoomView {
         _vm.FolderTree.LoadRoot(workspace.RootPath, workspace.PinnedFolders, workspace.TreeRootPath);
         _vm.FolderTree.RestoreAdditionalFolders(workspace.AdditionalFolders);
         RestoreGitCompareBase(workspace);
-        // ハーネスペインは記録の出どころがフォルダー集合で決まるので、これも LoadRoot のあと（§37.7）。
+        // ハーネスは記録の出どころがフォルダー集合で決まるので、これも LoadRoot のあと（§37.7）。
         _vm.Harness.Restore(workspace.Harness);
+        TerminalSideModel.Restore(workspace.TerminalSide);
         StartupProfiler.Mark("  復元:FolderTree.LoadRoot");
     }
     void IWorkspaceRoomView.RestorePanels(WorkspaceSnapshot workspace) {
@@ -276,6 +277,7 @@ public partial class ShellWindow : IWorkspaceRoomView {
         snapshot.TreeSelectedPath = _vm.FolderTree.CaptureSelectedPath();
         snapshot.AdditionalFolders = _vm.FolderTree.CaptureAdditionalFolders().ToList();
         snapshot.Harness = _vm.Harness.Capture();
+        snapshot.TerminalSide = TerminalSideModel.Capture();
         snapshot.GitCompare = _vm.GitPanel.CompareBase.Capture();
         snapshot.GitCompareByRepository = _vm.GitPanel.CompareBase.CaptureAll();
         snapshot.GitRepository = _git.RootPath;

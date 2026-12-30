@@ -166,8 +166,8 @@ public partial class ShellWindow : Window {
         // ペインの View まで、ここで組み立てない。
         DeferPaneContent(GitSessionHost, () => new GitSessionView());
         DeferPaneContent(SearchPaneHost, () => new SearchPanelView());
-        DeferPaneContent(HarnessPaneHost, () => new HarnessPaneView());
-        DeferPaneContent(TerminalSupportPaneHost, () => {
+        DeferPaneContent(TerminalSide.HarnessHost, () => new HarnessPaneView());
+        DeferPaneContent(TerminalSide.SupportHost, () => {
             // Claude の会話を読み物として描く（§39.4）。道具は Diff ペインと同じく部屋のプレビューのもの。
             var support = new TerminalSupportPaneView();
             support.ConfigureConversation(editorSupportViewFactory, EditorSupportPreviewFolder,
@@ -406,7 +406,7 @@ public partial class ShellWindow : Window {
         if (repositoryActions is not null) repositoryActions.Requested += OnRepositoryActionRequested;
         vm.FolderTree.CompareRequested += (_, request) => SelectionActions.CompareFilesInDiff(request);
         vm.FolderTree.RootStateChanged += (_, _) => SaveActiveWorkspaceSnapshot();
-        // ハーネスペイン（§37）：根拠の記録・直す場所・設定ファイルはエディタで開く（素材の流れ）。
+        // ハーネス（§37）：根拠の記録・直す場所・設定ファイルはエディタで開く（素材の流れ）。
         // 行へ飛ぶのは開いたタブがそのファイルのときだけ（記録が消えていて開けなかったとき、無関係なタブのカーソルを動かさない）。
         vm.Harness.OpenRequested += async (_, request) => await OpenPathInEditorAsync(request.Path, request.Line, 0);
         vm.Harness.ChangesRequested += (_, target) => ShowDiff(target);

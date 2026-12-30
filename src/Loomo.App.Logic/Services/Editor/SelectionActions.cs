@@ -16,7 +16,7 @@ internal sealed partial class SelectionActions
     private readonly ClaudeInputSender ClaudeInput;
     private readonly ClaudeProvenanceFeature Provenance;
     private readonly SemanticSelectionFeature SemanticSelection;
-    private readonly TerminalSupportViewModel _terminalSupport;
+    private readonly Action<string> _reportToTerminal;
     private readonly IRoomDiff diff;
     private readonly IRoomEditors editors;
     private readonly IRoomPanes panes;
@@ -27,7 +27,7 @@ internal sealed partial class SelectionActions
     private readonly BrowserPaneController BrowserRoom;
     private readonly BrowserSupportFeature BrowserSupport;
 
-    public SelectionActions(ISelectionActionsView view, BrowserPaneController browserRoom, BrowserSupportFeature browserSupport, RoomTabs tabs, ShellViewModel vm, IWorkspaceService workspace, ClaudeInputSender claudeInput, ClaudeProvenanceFeature provenance, SemanticSelectionFeature semanticSelection, TerminalSupportViewModel terminalsupport, IRoomDiff diff, IRoomEditors editors, IRoomPanes panes, IRoomWorkspace room, IRoomWindow window)
+    public SelectionActions(ISelectionActionsView view, BrowserPaneController browserRoom, BrowserSupportFeature browserSupport, RoomTabs tabs, ShellViewModel vm, IWorkspaceService workspace, ClaudeInputSender claudeInput, ClaudeProvenanceFeature provenance, SemanticSelectionFeature semanticSelection, Action<string> reportToTerminal, IRoomDiff diff, IRoomEditors editors, IRoomPanes panes, IRoomWorkspace room, IRoomWindow window)
     {
         this.view = view;
         BrowserRoom = browserRoom;
@@ -38,7 +38,7 @@ internal sealed partial class SelectionActions
         ClaudeInput = claudeInput;
         Provenance = provenance;
         SemanticSelection = semanticSelection;
-        _terminalSupport = terminalsupport;
+        _reportToTerminal = reportToTerminal;
         this.diff = diff;
         this.editors = editors;
         this.panes = panes;
@@ -291,7 +291,7 @@ internal sealed partial class SelectionActions
             text => _ = SearchSelectionInBrowserAsync(text,
                 _tabs.CurrentTerminalWorkspace.AllTabs.FirstOrDefault(t => ReferenceEquals(t.View, sender)) is { } tab
                     ? new BrowserSearchOrigin.Terminal(text, tab.Id) : null),
-            leadingItems: ClaudeInput.BuildTerminalMenuItem(e.SelectedText, e.HasSelection, _terminalSupport.ReportNotice) is { } claude ? [claude] : null,
+            leadingItems: ClaudeInput.BuildTerminalMenuItem(e.SelectedText, e.HasSelection, _reportToTerminal) is { } claude ? [claude] : null,
             trailingItems: [
                 .. BuildNewEditorTabMenuItem(e.SelectedText, e.HasSelection) is { } newTab ? [newTab] : Array.Empty<MenuItem>(),
                 .. BuildViewerSendMenuItem(e.SelectedText, e.HasSelection,

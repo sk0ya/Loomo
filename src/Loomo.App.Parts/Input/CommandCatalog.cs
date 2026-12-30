@@ -167,7 +167,7 @@ public static class CommandCatalog
         new CommandDescriptor("pane.layout.cycleBack", CatPane, "ペインの中身を前の枠へ送る（枠はそのまま）", null),
         // 検索だけは VS Code 流に既定キーを与える（全文検索の起点なので毎回使う）。
         new CommandDescriptor("pane.search", CatPane, "検索を開く", "Ctrl+Shift+F"),
-        // ハーネスも既定キーなし（毎回の起点ではない。§37）。
+        // ハーネスも既定キーなし（毎回の起点ではない。§37）。ターミナルサポートと同じく Terminal ペインの右側に出す（§39.6）。
         new CommandDescriptor("pane.harness", CatPane, "ハーネスを開く", null),
         // ターミナルサポートも既定キーなし（ターミナルの脇に出しておく面で、呼びに行く起点ではない。§39）。
         new CommandDescriptor("pane.terminalSupport", CatPane, "ターミナルサポートを開く", null),

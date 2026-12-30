@@ -1,11 +1,14 @@
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.App.ViewModels;
 
 namespace sk0ya.Loomo.App.Views;
 
 /// <summary>
-/// ハーネスペイン（§37）。ロジックは <see cref="HarnessPaneViewModel"/> に集約し、ここは焦点とキーの受け口だけ。
+/// ハーネスの「分析」「構成」（Terminal ペインの右側、§37）。ロジックは <see cref="HarnessPaneViewModel"/> に集約し、
+/// ここは焦点とキーの受け口と、幅に合わせた並べ方だけ。
 /// </summary>
 public partial class HarnessPaneView : UserControl
 {
@@ -17,6 +20,51 @@ public partial class HarnessPaneView : UserControl
             if (e.NewValue is true && DataContext is HarnessPaneViewModel vm)
                 vm.EnsureLoaded();
         };
+        SizeChanged += (_, e) =>
+        {
+            if (e.WidthChanged)
+                ApplyWidth(e.NewSize.Width);
+        };
+    }
+
+    /// <summary>これより狭ければ、一覧と詳細を上下に積む（文字の大きさに合わせて伸びる）。</summary>
+    private const double StackBelow = 560;
+    private bool _stacked;
+
+    private void ApplyWidth(double width)
+    {
+        var stacked = width < UiFontManager.Scaled(StackBelow);
+        if (stacked == _stacked)
+            return;
+        _stacked = stacked;
+
+        ConfigList.ItemTemplate = (DataTemplate)Resources[stacked ? "ConfigRowNarrow" : "ConfigRowWide"];
+        ReviewGrid.ColumnDefinitions.Clear();
+        ReviewGrid.RowDefinitions.Clear();
+        if (stacked)
+        {
+            ReviewGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(2, GridUnitType.Star), MinHeight = 60 });
+            ReviewGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            ReviewGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(3, GridUnitType.Star), MinHeight = 80 });
+        }
+        else
+        {
+            ReviewGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star), MinWidth = 180 });
+            ReviewGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            ReviewGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star), MinWidth = 220 });
+        }
+        Place(ReviewSplitter, 1);
+        Place(ReviewDetail, 2);
+        ReviewSplitter.Width = stacked ? double.NaN : 5;
+        ReviewSplitter.Height = stacked ? 5 : double.NaN;
+        ReviewSplitter.ResizeDirection = stacked ? GridResizeDirection.Rows : GridResizeDirection.Columns;
+        ReviewDetail.BorderThickness = stacked ? new Thickness(0, 1, 0, 0) : new Thickness(1, 0, 0, 0);
+
+        void Place(UIElement element, int index)
+        {
+            Grid.SetColumn(element, stacked ? 0 : index);
+            Grid.SetRow(element, stacked ? index : 0);
+        }
     }
 
     /// <summary>ペインへフォーカスを移したとき（キーボードで送れるように、見えているタブの中身へ落とす）。</summary>

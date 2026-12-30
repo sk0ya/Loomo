@@ -4,6 +4,8 @@ public partial class ShellWindow {
     private readonly WorkspaceEditTransactionCoordinator _workspaceEditTransactions = new();
 
     private bool CloseFocusedViewport() {
+        if (CloseFocusedTerminalSide())
+            return true;
         var pane = _focusedRegion?.Pane;
         if (!ViewportSplitPolicy.CanCloseFocused(
                 pane, _editorViews?.LeafCount ?? 0, _terminalViews?.LeafCount ?? 0))
@@ -18,6 +20,8 @@ public partial class ShellWindow {
             Key.S => ViewportSplitKey.Horizontal,
             _ => ViewportSplitKey.Close,
         };
+        if (input == ViewportSplitKey.Close && CloseFocusedTerminalSide())
+            return;
         if (ViewportSplitPolicy.ResolveKey(_focusedRegion?.Pane, input) is not { } action)
             return;
         if (action.Pane == PaneKind.Editor) {

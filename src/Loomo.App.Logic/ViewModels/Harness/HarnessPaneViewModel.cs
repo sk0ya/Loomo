@@ -20,7 +20,7 @@ namespace sk0ya.Loomo.App.ViewModels;
 public sealed record HarnessOpenRequest(string Path, int Line);
 
 /// <summary>
-/// ハーネスペイン（<see cref="PaneKind.Harness"/>、§37）。しばらく Claude Code を使った人が「最近の使い方で直すべきところ」を
+/// ハーネス（Terminal ペインの右側の「分析」「構成」、§37）。しばらく Claude Code を使った人が「最近の使い方で直すべきところ」を
 /// 知って直す場所。会話の記録を Claude Code に読ませ、書かれた要改善箇所を並べ、直してもらうか見送るかを選ぶ。
 /// <para>直し所の推測をペインの規則ではしない（§37.5）。ペインが持つのは依頼・結果・選択だけ（<c>…Review.cs</c>）。</para>
 /// <para>記録の解析は重いので、初めて見えたとき・期間を変えたとき・更新を押したときだけ走る。記録フォルダーは
@@ -79,7 +79,11 @@ public sealed partial class HarnessPaneViewModel : ObservableObject
         new(7, "7日"), new(30, "30日"), new(90, "90日"), new(365, "1年"),
     ];
 
-    [ObservableProperty] private int _selectedTab;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAnalysisTab), nameof(IsConfigTab))]
+    private int _selectedTab;
+    public bool IsAnalysisTab => SelectedTab == TabAnalysis;
+    public bool IsConfigTab => SelectedTab == TabConfig;
     [ObservableProperty] private HarnessPeriodOption? _selectedPeriod;
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AnalyzeCommand))]

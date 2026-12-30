@@ -42,6 +42,10 @@ public partial class ShellWindow {
     }
     private const double ResizeStepRatio = 0.08;
     private void ResizeFocusedPane(DropZone direction) {
+        if (_focusedRegion == TerminalSideFocus && direction is DropZone.Left or DropZone.Right && TerminalSideModel.IsOpen) {
+            TerminalSideModel.Resize(direction == DropZone.Right ? ResizeStepRatio : -ResizeStepRatio);
+            return;
+        }
         if (_zoomedPane is not null || _focusedRegion is not { } region)
             return;
         RoomTrail.BeginTrailLayoutChange();

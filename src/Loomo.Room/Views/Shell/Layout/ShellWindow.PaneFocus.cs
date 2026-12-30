@@ -20,7 +20,9 @@ public partial class ShellWindow {
             if (PaneFocusNavigationPolicy.ShouldRememberPaneFocus(
                     kind, e.NewFocus is System.Windows.Controls.Primitives.ButtonBase))
                 _lastPaneFocus[kind] = new WeakReference<IInputElement>(e.NewFocus);
-            if (ViewsFor(kind) is { } views && views.SetFocusedFromElement(d, IsPointerPressed()) is { } viewId) {
+            if (kind == PaneKind.Terminal && IsWithin(d, TerminalSide))
+                _focusedRegion = TerminalSideFocus;
+            else if (ViewsFor(kind) is { } views && views.SetFocusedFromElement(d, IsPointerPressed()) is { } viewId) {
                 _focusedRegion = PaneFocusTarget.Viewport(kind, viewId);
                 // 並べて映しているほかの 1 枚を押した：選んでいるタブ（ブラウザならアドレス欄も）をそこへ合わせる。
                 if (views.LeafCount > 1 && views.FocusedTabId != ActiveTabIdOf(kind))
@@ -140,10 +142,14 @@ public partial class ShellWindow {
                 foreach (var (id, rect) in views.ViewportRects(PaneHost))
                     yield return PaneFocusElementResolver.CreateCandidate(
                         PaneFocusTarget.Viewport(leaf.Kind, id), rect);
-            } else if (_paneElements.TryGetValue(leaf.Kind, out var element)
+            } else if ((leaf.Kind == PaneKind.Terminal ? TerminalContentHost : _paneElements.GetValueOrDefault(leaf.Kind)) is { } element
                 && PaneFocusElementResolver.TryGetVisibleBounds(element, PaneHost, out var bounds)) {
                 yield return new PaneFocusCandidate(PaneFocusTarget.Of(leaf.Kind), bounds);
             }
+            // Terminal の右側（§39.6）も方向キーで行き来できる。並びはターミナル本体の後ろ（同じペインの既定は本体）。
+            if (leaf.Kind == PaneKind.Terminal
+                && PaneFocusElementResolver.TryGetVisibleBounds(TerminalSide, PaneHost, out var sideBounds))
+                yield return new PaneFocusCandidate(TerminalSideFocus, sideBounds);
         }
         if (_vm.IsSidebarColumnVisible && SidebarContainer.IsVisible
             && PaneFocusElementResolver.TryGetVisibleBounds(SidebarContainer, PaneHost, out var sidebarBounds))
@@ -158,6 +164,10 @@ public partial class ShellWindow {
     private void ApplyFocusTarget(PaneFocusTarget target) {
         if (target.IsSidebar) {
             FocusSidebar();
+            return;
+        }
+        if (target == TerminalSideFocus) {
+            FocusTerminalSide();
             return;
         }
         var kind = target.Pane!.Value;
@@ -251,12 +261,6 @@ public partial class ShellWindow {
                 break;
             case PaneKind.Diff:
                 PaneContent<DiffSessionView>(DiffSessionHost).Focus();
-                break;
-            case PaneKind.Harness:
-                PaneContent<HarnessPaneView>(HarnessPaneHost).FocusList();
-                break;
-            case PaneKind.TerminalSupport:
-                PaneFocusElementResolver.FocusFirstFocusable(TerminalSupportPane);
                 break;
             case PaneKind.BrowserSupport:
                 PaneFocusElementResolver.FocusFirstFocusable(BrowserSupportPane);

@@ -8,7 +8,10 @@ public partial class ShellWindow {
 
     private ClaudeProvenanceFeature Provenance => _claudeProvenanceFeature ??= new ClaudeProvenanceFeature(
         _workspace, this, this, this, this, this,
-        (path, line, tabId) => _terminalSupport.ShowRecordAsync(path, line, tabId), ClaudeHooks.ResumeSession,
+        (path, line, tabId) => {
+            TerminalSideModel.Open(harness: false);
+            return _terminalSupport.ShowRecordAsync(path, line, tabId);
+        }, ClaudeHooks.ResumeSession,
         _paneActivity.TabOfRunningSession);
 
     private ClaudeConversationSearchFeature? _claudeConversationSearch;

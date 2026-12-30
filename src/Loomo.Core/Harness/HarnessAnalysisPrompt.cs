@@ -108,7 +108,7 @@ public static class HarnessAnalysisPrompt
             """);
         sb.AppendLine("```");
         sb.AppendLine();
-        sb.AppendLine("書いたら JSON として読めることを確かめ、最後に要点を 3 行ほどで返す。結果は Loomo のハーネスペインに出る。");
+        sb.AppendLine("書いたら JSON として読めることを確かめ、最後に要点を 3 行ほどで返す。結果は Loomo のターミナルサポートの「分析」に出る。");
         sb.AppendLine();
         sb.AppendLine("## 数えたもの（Loomo が記録から）");
         sb.AppendLine();

@@ -159,7 +159,7 @@ internal sealed class ClaudeProvenanceFeature(
     /// 再開（<c>--resume</c>）と違って何も動かさない——読むだけ。</summary>
     public async void OpenRecord(string transcriptPath, int promptLine)
     {
-        panes.EnsureVisible(PaneKind.TerminalSupport);
+        panes.EnsureVisible(PaneKind.Terminal);
         try
         {
             await showRecord(transcriptPath, promptLine, terminals.ActiveTab?.Id);
