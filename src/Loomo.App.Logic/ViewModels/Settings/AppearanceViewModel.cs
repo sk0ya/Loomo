@@ -8,8 +8,7 @@ using sk0ya.Loomo.Core.Models;
 namespace sk0ya.Loomo.App.ViewModels;
 
 /// <summary>外観（カラーテーマ・アクセント・各ペインの配色／フォント）の設定パネルの ViewModel。
-/// アプリ全体・エディタ・ターミナル・Markdownプレビューの配色、およびアクセントは、いずれも「色チップ付きの
-/// コンボボックスから選ぶ」同一UIに統一する。選択は共有の <see cref="LoomoSettings"/>（Singleton）へ書き戻して
+/// アプリ全体・エディタ・ターミナル・Markdownプレビューの配色は同じ欄（<see cref="ThemeFieldViewModel"/>）で選ぶ。選択は共有の <see cref="LoomoSettings"/>（Singleton）へ書き戻して
 /// 即時適用＋<c>settings.json</c> へ永続化する。アプリ全体テーマは <see cref="ThemeManager"/> 経由、その他の
 /// ペインは <see cref="AppearanceChanged"/> でホスト（ShellWindow）へ即時反映を促す。</summary>
 public sealed partial class AppearanceViewModel : ObservableObject
@@ -114,6 +113,14 @@ public sealed partial class AppearanceViewModel : ObservableObject
         _store = store;
         _themeManager = themeManager;
         _UiFontManager = UiFontManager;
+        AppThemeField = new(this, CustomThemeKind.App, "カラーテーマ",
+            "アプリの画面（サイドバー・パネル・設定など）の自分のテーマを作る・直す画面を開きます。作ったテーマは ★ 付きで一覧に並びます。");
+        EditorThemeField = new(this, CustomThemeKind.Editor, "エディタのテーマ",
+            "エディタの自分のテーマを作る・直す画面を開きます。作ったテーマは ★ 付きで一覧に並びます。");
+        TerminalThemeField = new(this, CustomThemeKind.Terminal, "ターミナルのテーマ",
+            "ターミナルの自分のテーマを作る・直す画面を開きます。作ったテーマは ★ 付きで一覧に並びます。");
+        PreviewThemeField = new(this, CustomThemeKind.Preview, "Markdown プレビューのテーマ",
+            "Markdown プレビューの自分のテーマを作る・直す画面を開きます。作ったテーマは ★ 付きで一覧に並びます。");
 
         // チップの色は各テーマの固定代表色（適用中の配色とは独立に表示）。Key は永続化値／照合に使う。
         Themes = new[]
@@ -761,6 +768,9 @@ public sealed partial class AppearanceViewModel : ObservableObject
         public string Bg { get; }
         public string Accent { get; }
         public string Fg { get; }
+
+        /// <summary>明色か（背景の明るさ。自分のテーマも同じ物差しで分ける）。</summary>
+        public bool IsLight => CustomThemeFormat.IsLightBackground(CustomThemeFormat.Parse(Bg));
 
         public PresetSwatch(string key, string name, string bg, string accent, string fg)
         {

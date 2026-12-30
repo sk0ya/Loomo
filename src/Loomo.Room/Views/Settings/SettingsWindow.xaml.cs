@@ -59,11 +59,14 @@ public partial class SettingsWindow : Window
         SendMessage(new WindowInteropHelper(this).Handle, WM_NCLBUTTONDOWN, HTCAPTION, IntPtr.Zero);
     }
 
-    /// <summary>Esc で閉じる。キーキャプチャ中（KeyCaptureBox にフォーカス）は取消に使うので横取りしない。</summary>
+    /// <summary>Esc で閉じる。キーキャプチャ中（KeyCaptureBox にフォーカス）は取消に使うので横取りしない。
+    /// 開いているポップアップ（テーマの一覧・コンボボックス）の中の Esc も、そのポップアップを閉じるだけにする。</summary>
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.Escape || WpfTreeTraversal.FindVisualAncestor<KeyCaptureBox>(
                 e.OriginalSource as DependencyObject) is not null)
+            return;
+        if (e.InputSource is { } source && source != PresentationSource.FromVisual(this))
             return;
 
         Close();

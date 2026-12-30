@@ -24,7 +24,7 @@ internal sealed class ThemePickerFeature(CommandPaletteController palette, Appea
             {
                 Badge = ReferenceEquals(choice, before.App) ? "いまのテーマ" : null,
                 Detail = "↑↓ で試す・Enter で決める・Esc で元のテーマへ戻す",
-                Keywords = $"{choice.Key} {(IsLight(choice) ? "light 明色" : "dark 暗色")}",
+                Keywords = $"{choice.Key} {(choice.IsLight ? "light 明色" : "dark 暗色")}",
             });
         }
         // PaletteCommand は record で、表示時に TitleMatch が書き換わる＝値の等価・ハッシュが動くので、行の実体で引く。
@@ -37,17 +37,5 @@ internal sealed class ThemePickerFeature(CommandPaletteController palette, Appea
     }
 
     private static string Group(AppearanceViewModel.PresetSwatch choice) =>
-        UserThemes.IsUserKey(choice.Key) ? "自分のテーマ" : IsLight(choice) ? "明色" : "暗色";
-
-    /// <summary>チップの背景色の明るさで明暗を分ける（自分のテーマも同じ物差しで並ぶ）。</summary>
-    private static bool IsLight(AppearanceViewModel.PresetSwatch choice)
-    {
-        var hex = choice.Bg.TrimStart('#');
-        if (hex.Length == 8) hex = hex[2..];
-        if (hex.Length != 6) return false;
-        var r = Convert.ToInt32(hex[..2], 16);
-        var g = Convert.ToInt32(hex.Substring(2, 2), 16);
-        var b = Convert.ToInt32(hex.Substring(4, 2), 16);
-        return (0.299 * r + 0.587 * g + 0.114 * b) / 255.0 > 0.5;
-    }
+        UserThemes.IsUserKey(choice.Key) ? "自分のテーマ" : choice.IsLight ? "明色" : "暗色";
 }

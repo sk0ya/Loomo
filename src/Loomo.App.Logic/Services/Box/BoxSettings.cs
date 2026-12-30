@@ -12,7 +12,7 @@ namespace sk0ya.Loomo.App.ViewModels;
 /// <see cref="ShellViewModel"/> と同じにしてある。値は全体の設定ファイルへ書き、部屋は見張って取り込む（<see cref="SettingsSync"/>）。
 /// 部屋でしかできないこと——導入コマンドの実行・言語サーバーの様子——は、いま選んでいる部屋へ頼む。
 /// </summary>
-internal sealed partial class BoxSettingsViewModel : ObservableObject, IUserThemeOwner
+internal sealed partial class BoxSettingsViewModel : ObservableObject
 {
     private readonly RemoteLspRuntime _lspRuntime;
 
@@ -122,12 +122,6 @@ internal sealed partial class BoxSettingsViewModel : ObservableObject, IUserThem
             ServerStateChanged?.Invoke();
         }
     }
-}
-
-/// <summary>「自分で作る…」（自分のテーマの編集画面）を開ける設定画面の中身。</summary>
-public interface IUserThemeOwner
-{
-    AppearanceViewModel Appearance { get; }
 }
 
 /// <summary>関連ファイルをまとめて表示する設定（<see cref="FolderTreeViewModel"/> の同じ名前のプロパティの、ツリーを持たない版）。</summary>

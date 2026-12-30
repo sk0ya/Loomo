@@ -1,0 +1,95 @@
+# わざと：スクロールの外にある行（設定画面の下の方と、一覧の下の方のタイル。スクロールすると見える）
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Andromeda」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Ayu Light」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Ayu Mirage」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Carbonfox」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Catppuccin Latte」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Cobalt2」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Dayfox」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Duskfox」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Everforest Light」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Flexoki Dark」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Flexoki Light」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「GitHub Dark Dimmed」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「GitHub Light」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Gruvbox Light」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Gruvbox Material」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Horizon」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Iceberg Dark」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Iceberg Light」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Kanagawa Lotus」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Material Ocean」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Melange」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Modus Operandi」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Modus Vivendi」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Night Owl Light」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Nightfox」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「One Light」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「PaperColor Light」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Rosé Pine Dawn」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Rosé Pine Moon」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Solarized Light」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Sonokai」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Synthwave '84」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Terafox」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Tokyo Night Day」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Tomorrow Night」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Tomorrow」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Zenburn」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「ライト」
+16 | 文字の欠け | #Frame | 枠の外にあって見えない: 「高コントラスト」
+16 | 文字の欠け | SettingsView | 枠の外にあって見えない: 「まとめ方（1行1ルール：親 = 子1, 子2）」
+16 | 文字の欠け | SettingsView | 枠の外にあって見えない: 「エクスプローラーで関連ファイルをまとめて表示する」
+16 | 文字の欠け | SettingsView | 枠の外にあって見えない: 「エディタのテーマを「Tokyo Night」にしました」
+16 | 文字の欠け | SettingsView | 枠の外にあって見えない: 「軌跡バーを表示する」
+16 | 文字の欠け | SettingsView#b | 枠の外にあって見えない: 「既定のルールに戻す」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Andromeda」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Ayu Light」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Ayu Mirage」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Carbonfox」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Catppuccin Latte」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Cobalt2」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Dayfox」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Duskfox」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Everforest Light」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Flexoki Dark」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Flexoki Light」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「GitHub Dark Dimmed」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「GitHub Light」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Gruvbox Light」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Gruvbox Material」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Horizon」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Iceberg Dark」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Iceberg Light」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Kanagawa Lotus」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Material Ocean」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Melange」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Modus Operandi」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Modus Vivendi」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Night Owl Light」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Nightfox」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「One Light」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「PaperColor Light」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Rosé Pine Dawn」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Rosé Pine Moon」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Solarized Light」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Sonokai」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Synthwave '84」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Terafox」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Tokyo Night Day」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Tomorrow Night」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Tomorrow」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「Zenburn」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「ライト」
+20 | 文字の欠け | #Frame | 枠の外にあって見えない: 「高コントラスト」
+20 | 文字の欠け | #Frame | 置かれた枠に上下を切られている: 「Tokyo Night Moon」
+20 | 文字の欠け | #Frame | 置かれた枠に上下を切られている: 「Tokyo Night Storm」
+20 | 文字の欠け | #Frame | 置かれた枠に上下を切られている: 「Vesper」
+20 | 文字の欠け | SettingsView | 枠の外にあって見えない: 「まとめ方（1行1ルール：親 = 子1, 子2）」
+20 | 文字の欠け | SettingsView | 枠の外にあって見えない: 「エクスプローラーで関連ファイルをまとめて表示する」
+20 | 文字の欠け | SettingsView | 枠の外にあって見えない: 「エディタのテーマを「Tokyo Night」にしました」
+20 | 文字の欠け | SettingsView | 枠の外にあって見えない: 「袖（右端の画面一覧）の列数」
+20 | 文字の欠け | SettingsView | 枠の外にあって見えない: 「軌跡バーを表示する」
+20 | 文字の欠け | SettingsView#ContentSite | 枠の外にあって見えない: 「1列（既定）」
+20 | 文字の欠け | SettingsView#ContentSite | 置かれた枠に上下を切られている: 「横に並べる（サブ＝右・既定）」
+20 | 文字の欠け | SettingsView#b | 枠の外にあって見えない: 「既定のルールに戻す」

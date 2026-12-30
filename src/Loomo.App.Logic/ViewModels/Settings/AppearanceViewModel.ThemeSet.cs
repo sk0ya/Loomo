@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Threading;
@@ -11,7 +12,7 @@ namespace sk0ya.Loomo.App.ViewModels;
 /// エディタ・ターミナル・Markdown プレビューのテーマも一緒に変える（無ければその欄はそのまま）。個別の欄は下段に残り、
 /// あとから別々に選び直せる。
 ///
-/// 軽く色を試せるよう、当てるのと保存するのを分ける：パレットで行を動かす・設定の一覧を矢印で送る間は
+/// 軽く色を試せるよう、当てるのと保存するのを分ける：パレットで行を動かす間は
 /// <see cref="TryThemeSet"/>（保存しない）、決めたら <see cref="CommitThemeSet"/>、取り消しは
 /// <see cref="RestoreThemeSet"/>。矢印を押し続けても重くならないよう、実際の塗り替えは最後の 1 回にまとめる。</summary>
 public sealed partial class AppearanceViewModel
@@ -24,6 +25,7 @@ public sealed partial class AppearanceViewModel
     private PresetSwatch? _pendingApp;
     private bool _applyScheduled;
     private DispatcherTimer? _saveTimer;
+    private string _saveMessage = "";
 
     public ThemeSetSnapshot CaptureThemeSet() =>
         new(SelectedTheme, SelectedEditorTheme, SelectedTerminalTheme, SelectedPreviewTheme);
@@ -51,6 +53,97 @@ public sealed partial class AppearanceViewModel
         ScheduleApply(s.App);
     }
 
+    // ===== 設定の 4 つのテーマ欄（ThemeFieldViewModel）=====
+    // 設定画面は部屋と別のプロセスで、部屋へは設定ファイルを通して届く。試している間も少し待って保存し、やめたら戻して保存する。
+
+    public ThemeFieldViewModel AppThemeField { get; }
+    public ThemeFieldViewModel EditorThemeField { get; }
+    public ThemeFieldViewModel TerminalThemeField { get; }
+    public ThemeFieldViewModel PreviewThemeField { get; }
+
+    internal IReadOnlyList<PresetSwatch> ThemesOf(CustomThemeKind kind) => kind switch
+    {
+        CustomThemeKind.App => Themes,
+        CustomThemeKind.Editor => EditorThemes,
+        CustomThemeKind.Terminal => TerminalThemes,
+        _ => PreviewThemes,
+    };
+
+    internal PresetSwatch SelectedThemeOf(CustomThemeKind kind) => Pick(CaptureThemeSet(), kind);
+
+    internal static string ThemesNameOf(CustomThemeKind kind) => kind switch
+    {
+        CustomThemeKind.App => nameof(Themes),
+        CustomThemeKind.Editor => nameof(EditorThemes),
+        CustomThemeKind.Terminal => nameof(TerminalThemes),
+        _ => nameof(PreviewThemes),
+    };
+
+    internal static string SelectedThemeNameOf(CustomThemeKind kind) => kind switch
+    {
+        CustomThemeKind.App => nameof(SelectedTheme),
+        CustomThemeKind.Editor => nameof(SelectedEditorTheme),
+        CustomThemeKind.Terminal => nameof(SelectedTerminalTheme),
+        _ => nameof(SelectedPreviewTheme),
+    };
+
+    private static PresetSwatch Pick(ThemeSetSnapshot set, CustomThemeKind kind) => kind switch
+    {
+        CustomThemeKind.App => set.App,
+        CustomThemeKind.Editor => set.Editor,
+        CustomThemeKind.Terminal => set.Terminal,
+        _ => set.Preview,
+    };
+
+    /// <summary>設定の欄で試す（少し待って保存＝部屋にも見える）。</summary>
+    internal void TryTheme(CustomThemeKind kind, PresetSwatch choice) => SelectTheme(kind, choice, SaveMode.Deferred);
+
+    /// <summary>設定の欄で決める。</summary>
+    internal void CommitTheme(CustomThemeKind kind, PresetSwatch choice) => SelectTheme(kind, choice, SaveMode.Now);
+
+    /// <summary>設定の欄で試すのをやめた：開く前へ戻して保存する。</summary>
+    internal void CancelTheme(CustomThemeKind kind, ThemeSetSnapshot before)
+    {
+        if (kind == CustomThemeKind.App)
+        {
+            RestoreThemeSet(before);
+            Persist("元のテーマに戻しました");
+        }
+        else
+            SelectTheme(kind, Pick(before, kind), SaveMode.Now);
+    }
+
+    private void SelectTheme(CustomThemeKind kind, PresetSwatch choice, SaveMode save)
+    {
+        if (kind == CustomThemeKind.App)
+        {
+            SelectSet(choice, save);
+            return;
+        }
+        _applyingSet = true;
+        try
+        {
+            switch (kind)
+            {
+                case CustomThemeKind.Editor:
+                    SelectedEditorTheme = choice;
+                    _settings.Appearance.EditorTheme = choice.Key;
+                    break;
+                case CustomThemeKind.Terminal:
+                    SelectedTerminalTheme = choice;
+                    _settings.Appearance.TerminalTheme = choice.Key;
+                    break;
+                default:
+                    SelectedPreviewTheme = choice;
+                    _settings.Appearance.MarkdownPreviewTheme = choice.Key;
+                    break;
+            }
+        }
+        finally { _applyingSet = false; }
+        AppearanceChanged?.Invoke();
+        Save(save, $"{ThemeSchemas.For(kind).Title}のテーマを「{choice.Name}」にしました");
+    }
+
     private enum SaveMode { None, Deferred, Now }
 
     /// <summary>設定の一覧から選んだ（クリック・矢印）：当てて、少し待ってから保存する（矢印で送り続ける間は書かない）。</summary>
@@ -73,34 +166,41 @@ public sealed partial class AppearanceViewModel
         WriteSet(app, editor.Key, terminal.Key, preview.Key);
         ScheduleApply(app);
 
+        Save(save, $"テーマを「{app.Name}」にしました");
+    }
+
+    private void Save(SaveMode save, string message)
+    {
         switch (save)
         {
             case SaveMode.Now:
                 _saveTimer?.Stop();
-                Persist($"テーマを「{app.Name}」にしました");
+                Persist(message);
                 break;
             case SaveMode.Deferred:
+                _saveMessage = message;
                 _saveTimer ??= NewSaveTimer();
                 _saveTimer.Stop();
                 _saveTimer.Start();
-                Status = $"テーマを「{app.Name}」にしました";
+                Status = message;
                 break;
         }
     }
 
+    /// <summary>矢印を押し続ける間（約 30ms ごと）は書かず、止まったらすぐ部屋に見える長さ。</summary>
     private DispatcherTimer NewSaveTimer()
     {
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
         timer.Tick += (_, _) =>
         {
             timer.Stop();
-            Persist($"テーマを「{SelectedTheme.Name}」にしました");
+            Persist(_saveMessage);
         };
         return timer;
     }
 
     /// <summary>同梱テーマの中から同じ名前の欄を探す（自分のテーマ ★ は名前が揃わないので連動させない）。</summary>
-    private static PresetSwatch? Same(System.Collections.Generic.IReadOnlyList<PresetSwatch> choices, string? key) =>
+    private static PresetSwatch? Same(IReadOnlyList<PresetSwatch> choices, string? key) =>
         UserThemes.IsUserKey(key) ? null
             : choices.FirstOrDefault(c => string.Equals(c.Key, key, StringComparison.OrdinalIgnoreCase));
 

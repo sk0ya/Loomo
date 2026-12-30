@@ -37,7 +37,7 @@ public enum SettingsCategory
 }
 
 /// <summary>ルートウィンドウの ViewModel。各ペインの VM を束ねる。</summary>
-public sealed partial class ShellViewModel : ObservableObject, IUserThemeOwner
+public sealed partial class ShellViewModel : ObservableObject
 {
     public FolderTreeViewModel FolderTree { get; }
     /// <summary>ファイル一覧ペイン（<see cref="Services.PaneKind.Files"/>）。サイドバーのツリーと
