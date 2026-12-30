@@ -124,7 +124,7 @@ public sealed class LoomoMcpServer : IDisposable
     private readonly Func<int, bool> _isLoomoAlive;
 
     public LoomoMcpServer(ILoomoRoomHost host, string? endpointFile = null)
-        : this(host, endpointFile, Environment.ProcessId, IsLoomoProcessAlive) { }
+        : this(host, endpointFile, Environment.ProcessId, sk0ya.Loomo.Core.Settings.LoomoExecutables.IsAlive) { }
 
     /// <summary>テスト用：自分の PID と「その PID の Loomo はまだ居るか」を差し替える（同じプロセスで 2 つの Loomo を演じる）。</summary>
     internal LoomoMcpServer(ILoomoRoomHost host, string? endpointFile, int processId, Func<int, bool> isLoomoAlive)
@@ -410,20 +410,6 @@ public sealed class LoomoMcpServer : IDisposable
         {
             if (owned)
                 mutex.ReleaseMutex();
-        }
-    }
-
-    private static bool IsLoomoProcessAlive(int pid)
-    {
-        try
-        {
-            using var process = System.Diagnostics.Process.GetProcessById(pid);
-            return !process.HasExited
-                   && string.Equals(process.ProcessName, "sk0ya.Loomo.App", StringComparison.OrdinalIgnoreCase);
-        }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
-        {
-            return false;
         }
     }
 

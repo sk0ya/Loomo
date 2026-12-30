@@ -2,7 +2,8 @@
 # 普段使いの Loomo とは別のデータ（%TEMP%\Loomo-perf）で起こし、常駐ホスト・MCP の窓口など起動中の Loomo すべてで共有するものは使わない。
 
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$exe = Join-Path $repo 'src\Loomo.App\bin\Release\sk0ya.Loomo.App.exe'
+# 測るのは部屋の exe（画面を持つほう）。入口（sk0ya.Loomo.App.exe）は部屋を起こして待つだけ。
+$exe = Join-Path $repo 'src\Loomo.App\bin\Release\sk0ya.Loomo.Room.exe'
 $work = Join-Path ([IO.Path]::GetTempPath()) 'Loomo-perf'
 $data = Join-Path $work 'data'
 $room = Join-Path $work 'room'

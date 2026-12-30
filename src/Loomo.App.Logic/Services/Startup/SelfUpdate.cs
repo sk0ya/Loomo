@@ -230,7 +230,8 @@ internal sealed record SelfUpdateLayout(SelfUpdateKind Kind, string Install, str
         try
         {
             using var self = Process.GetCurrentProcess();
-            foreach (var other in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(ExecutableName)))
+            // 部屋も見る（入口だけが落ちて部屋が残っていることがある）。
+            foreach (var other in Process.GetProcessesByName(LoomoExecutables.App).Concat(Process.GetProcessesByName(LoomoExecutables.Room)))
             {
                 using (other)
                 {
@@ -250,8 +251,7 @@ internal sealed record SelfUpdateLayout(SelfUpdateKind Kind, string Install, str
                 start.ArgumentList.Add(arg);
             start.ArgumentList.Add(StartupArguments.HandoffFromOption);
             start.ArgumentList.Add(Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            if (LoomoDataPaths.IsOverridden)
-                start.Environment[LoomoDataPaths.DataDirectoryVariable] = LoomoDataPaths.Roaming;
+            LoomoDataPaths.PassTo(start);
             Process.Start(start)?.Dispose();
             return true;
         }

@@ -11,15 +11,15 @@ namespace sk0ya.Loomo.App;
 
 /// <summary>
 /// 部屋（ワークスペース 1 つ）のアプリ。画面・テーマ・部屋の組み立てはすべてこの exe（Loomo.Room）にあり、入口の Loomo.App は
-/// 「開くか・既にある Loomo へ渡すか」を決めてからここを呼ぶ。いまは同じプロセスの中で動かす。
+/// 「開くか・既にある Loomo へ渡すか」を決めてから、これを別のプロセスで起こす（<see cref="RoomSupervisor"/>）。
 /// </summary>
 internal sealed partial class RoomApp : Application
 {
-    private readonly ExternalOpenRequest _request;
+    private readonly RoomProcess _process;
 
-    public RoomApp(ExternalOpenRequest request)
+    public RoomApp(RoomProcess process)
     {
-        _request = request;
+        _process = process;
         InitializeComponent();
     }
 
@@ -101,20 +101,19 @@ internal sealed partial class RoomApp : Application
         // ワークスペースを先にアクティブ化する。ShellWindow 解決後だと空の初期ペインを
         // いったん作ってから切り替えることになるため、ウィンドウ生成前に済ませる。
         // 中継の受け口はウィンドウより先に立てる。同時に起こされた兄弟プロセス（複数ファイルを一度に開いた等）が
-        // 待っているのはこれ——立ったら取り合いを降りて、後から来た要求を受け始める（届いたものは初フレームまで溜める）。
+        // 待っているのはこれ——立ったのを見て入口が取り合いを降り、後から来た要求を取り次ぎ始める（届いたものは初フレームまで溜める）。
         _relay = new InstanceRelayServer(InstanceRelay.PipeName(Environment.ProcessId));
         var workspace = room.GetRequiredService<IWorkspaceService>();
         // ローカル HTML が部品として読める範囲＝そのページを担当するワークスペースフォルダー（§21.5.1）。
         LocalFileServer.UseWorkspace(workspace);
         workspace.FoldersChanged += (_, _) => _relay.SetFolders(workspace.Folders);
         _relay.SetFolders(workspace.Folders);
-        ExternalOpenStartup.ReleaseElection();
 
-        if (_request.WorkspaceFolder is { } startupFolder)
+        if (_process.Request.WorkspaceFolder is { } startupFolder)
             room.GetRequiredService<WorkspaceListViewModel>().ActivateFolder(startupFolder);
 
         var shell = room.GetRequiredService<ShellWindow>();
-        shell.AttachExternalOpen(_relay, _request);
+        shell.AttachExternalOpen(_relay, _process.Request);
         shell.AttachFileMoveParticipant(room.GetRequiredService<LspFileMoveParticipant>());
         StartupProfiler.Mark("ShellWindow 解決完了");
         // 新しい版への乗り換え（普段使いの安定版の入れ替え）：ふつうに閉じるがホストへ「終わる」とは言わない。
@@ -132,12 +131,18 @@ internal sealed partial class RoomApp : Application
             if (!shellClosed)
                 (_handoff, HandoffTo) = (false, null);   // 閉じられなかった。次のふつうの終了ではシェルを片づける
         }
+        // 自分から乗り換えるときも入口を通す（新しい版を起こすのは入口）。入口が居なければ自分で閉じて起こす。
+        async void RequestHandoff(string executable)
+        {
+            if (!await _process.RequestHandoffAsync(executable))
+                Handoff(executable);
+        }
         _relay.HandoffRequested += executable => Dispatcher.BeginInvoke(() => Handoff(executable));
         // ソースが pull されたら作り直して、手が空いたときに同じ乗り換えで入れ替える（§46）。安定版か bin\Debug で動いているときだけ。
         shell.ContentRendered += (_, _) =>
         {
             _selfUpdate = SelfUpdateFeature.TryCreate(
-                _services.GetRequiredService<LoomoSettings>(), shell.StableSwitchBlocker, Handoff);
+                _services.GetRequiredService<LoomoSettings>(), shell.StableSwitchBlocker, RequestHandoff);
             _selfUpdate?.Start();
         };
         shell.ContentRendered += (_, _) => StartupProfiler.Mark("ContentRendered（初フレーム）");

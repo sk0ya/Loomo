@@ -41,7 +41,7 @@ $name = if ($commit) { "$stamp-$commit" } else { $stamp }
 $next = Join-Path $stableRoot 'next'
 $app = Join-Path $stableRoot 'app'
 
-if (Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($exeName)) -ErrorAction SilentlyContinue |
+if (Get-Process -Name 'sk0ya.Loomo.App', 'sk0ya.Loomo.Room' -ErrorAction SilentlyContinue |
         Where-Object { $_.Path -and $_.Path.StartsWith($next, [StringComparison]::OrdinalIgnoreCase) }) {
     throw "置き場（$next）から Loomo が動いています（前の入れ替えで stable\app へ写せなかった）。その Loomo を閉じてからやり直してください。"
 }

@@ -11,7 +11,7 @@ namespace sk0ya.Loomo.App.Services;
 /// から開くのと<em>まったく同じ経路</em>で、独立した部屋がもう 1 つ立ち上がる。</summary>
 internal static class WorkspaceWindowLauncher
 {
-    /// <summary>起動する自分自身のパス（テストから差し替えられるよう引数に取る）。</summary>
+    /// <summary>起動する入口のパス（テストから差し替えられるよう引数に取る）。</summary>
     public static ProcessStartInfo BuildStartInfo(string applicationPath, string folder)
         => new(applicationPath)
         {
@@ -26,7 +26,7 @@ internal static class WorkspaceWindowLauncher
     public static void Launch(string folder)
     {
         EnsureFolderExists(folder);
-        var applicationPath = Environment.ProcessPath;
+        var applicationPath = LoomoExecutables.AppPath;
         if (string.IsNullOrWhiteSpace(applicationPath))
             throw new InvalidOperationException("Loomo の実行ファイルが特定できません。");
 

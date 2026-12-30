@@ -98,11 +98,14 @@ internal sealed class InstanceRelayServer : IDisposable
     private readonly List<ExternalOpenRequest> _pending = [];
     private Action<ExternalOpenRequest>? _handler;
     private volatile string[] _folders = [];
+    private readonly Func<InstanceRelay.Message, Task<InstanceRelay.Reply?>>? _forward;
     private long _lastActiveTicks = DateTime.UtcNow.Ticks;
 
-    public InstanceRelayServer(string pipeName)
+    /// <param name="forward">入口（部屋を持たないプロセス）の受け口なら、問い合わせと「開いて」を部屋へ取り次ぐ口。null なら自分で答える。</param>
+    public InstanceRelayServer(string pipeName, Func<InstanceRelay.Message, Task<InstanceRelay.Reply?>>? forward = null)
     {
         _pipeName = pipeName;
+        _forward = forward;   // 受け付けを始める前に決めておく
         _ = Task.Run(AcceptLoopAsync);
     }
 
@@ -172,6 +175,8 @@ internal sealed class InstanceRelayServer : IDisposable
             var message = JsonSerializer.Deserialize<InstanceRelay.Message>(line, InstanceRelay.Json);
             var reply = message?.Op switch
             {
+                "probe" or "open" when _forward is { } forward
+                    => await forward(message).ConfigureAwait(false) ?? new InstanceRelay.Reply(false),
                 "probe" => new InstanceRelay.Reply(true, _folders,
                     new DateTime(Interlocked.Read(ref _lastActiveTicks), DateTimeKind.Utc)),
                 "open" => Accept(message),
@@ -223,12 +228,12 @@ internal sealed class InstanceRelayServer : IDisposable
 
     internal static bool IsLoomoExecutable(string? path)
         => !string.IsNullOrWhiteSpace(path) && Path.IsPathFullyQualified(path) && File.Exists(path)
-           && string.Equals(Path.GetFileName(path), "sk0ya.Loomo.App.exe", StringComparison.OrdinalIgnoreCase);
+           && string.Equals(Path.GetFileName(path), LoomoExecutables.App + ".exe", StringComparison.OrdinalIgnoreCase);
 
     public void Dispose() => _cts.Cancel();
 }
 
-/// <summary>新しく起こされたプロセス側：起動中の部屋を探し、渡せるものを渡す。</summary>
+/// <summary>新しく起こされたプロセス側：起動中の Loomo の入口を探し、渡せるものを渡す（部屋へは入口が取り次ぐ）。</summary>
 internal static class InstanceRelayClient
 {
     private static readonly TimeSpan ProbeTimeout = TimeSpan.FromMilliseconds(700);
@@ -239,7 +244,7 @@ internal static class InstanceRelayClient
     {
         var self = Process.GetCurrentProcess();
         Process[] candidates;
-        try { candidates = Process.GetProcessesByName(self.ProcessName); }
+        try { candidates = Process.GetProcessesByName(LoomoExecutables.App); }
         catch (Exception) { return []; }
 
         var probes = candidates

@@ -11,14 +11,16 @@ namespace sk0ya.Loomo.McpBridge;
 /// </summary>
 internal static class ProcessAncestry
 {
+    /// <summary>入口（部屋を自分の中で開いていたころの版は、これが部屋も持っている）と、部屋。</summary>
     public const string LoomoExe = "sk0ya.Loomo.App.exe";
+    public const string RoomExe = "sk0ya.Loomo.Room.exe";
     public const string PtyHostExe = "sk0ya.Loomo.Pty.Host.exe";
 
     /// <summary>このプロセスの祖先（近い順・自分は含まない）と、いま動いている Loomo の PID。</summary>
     public static (IReadOnlyList<int> Ancestors, bool UnderLoomo, IReadOnlySet<int>? LiveLoomos) Snapshot()
     {
         var processes = Enumerate();
-        var live = processes.Values.Where(p => string.Equals(p.Exe, LoomoExe, StringComparison.OrdinalIgnoreCase))
+        var live = processes.Values.Where(p => IsLoomo(p.Exe))
             .Select(p => p.Pid).ToHashSet();
         var ancestors = new List<int>();
         var underLoomo = false;
@@ -43,12 +45,15 @@ internal static class ProcessAncestry
 
     /// <summary>いま動いている Loomo の PID。</summary>
     public static IReadOnlySet<int> LiveLoomos()
-        => Enumerate().Values.Where(p => string.Equals(p.Exe, LoomoExe, StringComparison.OrdinalIgnoreCase))
+        => Enumerate().Values.Where(p => IsLoomo(p.Exe))
             .Select(p => p.Pid).ToHashSet();
 
     public static bool IsLoomoProcess(string exe)
+        => IsLoomo(exe) || string.Equals(exe, PtyHostExe, StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsLoomo(string exe)
         => string.Equals(exe, LoomoExe, StringComparison.OrdinalIgnoreCase)
-           || string.Equals(exe, PtyHostExe, StringComparison.OrdinalIgnoreCase);
+           || string.Equals(exe, RoomExe, StringComparison.OrdinalIgnoreCase);
 
     private readonly record struct Entry(int Pid, int ParentPid, string Exe);
 

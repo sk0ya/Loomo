@@ -1,3 +1,4 @@
+using sk0ya.Loomo.Core.Settings;
 using System.IO;
 using System.IO.Pipes;
 using sk0ya.Loomo.Core.Pty;
@@ -23,9 +24,6 @@ internal sealed class PtyHostServer(string pipeName, TimeSpan? idleExit, Action?
     string? restoreDirectory = null, TimeSpan? abandonedExit = null, Func<bool>? loomoAlive = null,
     Func<bool>? otherLoomoAlive = null)
 {
-    /// <summary>本体の実行ファイル名（拡張子なし）。開発版も普段使いの版も同じ名前。</summary>
-    private const string LoomoProcessName = "sk0ya.Loomo.App";
-
     private readonly object _gate = new();
     private readonly Dictionary<Guid, HostSession> _sessions = new();
     /// <summary>要求をくれた Loomo のプロセス。正常終了の <c>Leave</c> で外し、落ちたものは生死で数えない。</summary>
@@ -426,16 +424,7 @@ internal sealed class PtyHostServer(string pipeName, TimeSpan? idleExit, Action?
             if (_clients.Values.Any(p => !p.HasExited))
                 return true;
         }
-        var running = System.Diagnostics.Process.GetProcessesByName(LoomoProcessName);
-        try
-        {
-            return running.Length > 0;
-        }
-        finally
-        {
-            foreach (var p in running)
-                p.Dispose();
-        }
+        return LoomoExecutables.AnyRunning();
     }
 
     private void IdleWatch(TimeSpan limit)

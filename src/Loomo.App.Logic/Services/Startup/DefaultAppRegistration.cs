@@ -82,7 +82,7 @@ internal sealed class DefaultAppRegistration
 
     public static DefaultAppRegistration ForCurrentUser()
         => new(Registry.CurrentUser.CreateSubKey(@"Software"),
-               Environment.ProcessPath ?? throw new InvalidOperationException("Loomo の実行ファイルが特定できません。"));
+               LoomoExecutables.AppPath ?? throw new InvalidOperationException("Loomo の実行ファイルが特定できません。"));
 
     /// <summary>いま登録されている対象と、登録先の実行ファイル。</summary>
     public (Targets Targets, string? RegisteredPath) Inspect()

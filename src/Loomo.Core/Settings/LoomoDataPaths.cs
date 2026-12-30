@@ -34,4 +34,12 @@ public static class LoomoDataPaths
         _ = Override.Value;
         Environment.SetEnvironmentVariable(DataDirectoryVariable, null);
     }
+
+    /// <summary>別の Loomo（部屋・新しい版）を起こすとき、同じデータを使わせる。<see cref="Capture"/> で環境から消してあるので、
+    /// 渡さないと開発版から起こしたものが普段使いのデータで立ち上がる。</summary>
+    public static void PassTo(System.Diagnostics.ProcessStartInfo start)
+    {
+        if (IsOverridden)
+            start.Environment[DataDirectoryVariable] = Roaming;
+    }
 }

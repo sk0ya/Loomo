@@ -19,7 +19,7 @@ internal static class LoomoLinkProtocol
     /// <summary>登録が今の exe を指すようにする。書けなかった（ポリシー等）ときは false。リンクのコピー自体は止めない。</summary>
     public static bool EnsureRegistered(string? exePath = null)
     {
-        exePath ??= Environment.ProcessPath;
+        exePath ??= LoomoExecutables.AppPath;
         if (string.IsNullOrEmpty(exePath))
             return false;
         var command = $"\"{exePath}\" \"%1\"";

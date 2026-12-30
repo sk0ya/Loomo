@@ -18,7 +18,7 @@ public sealed class TaskbarWorkspaceRecentService
     private void Register(WorkspaceSnapshot workspace)
     {
         var folder = workspace.RootPath;
-        var applicationPath = Environment.ProcessPath;
+        var applicationPath = LoomoExecutables.AppPath;
         if (Application.Current is not { } application || string.IsNullOrWhiteSpace(folder)
             || !Directory.Exists(folder) || string.IsNullOrWhiteSpace(applicationPath))
             return;

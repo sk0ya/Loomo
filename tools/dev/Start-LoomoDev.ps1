@@ -37,7 +37,7 @@ if ([string]::Equals($DataDir.TrimEnd('\'), $stableData.TrimEnd('\'), [StringCom
 }
 
 # bin\Debug から動いている開発版だけを閉じる（ロックでビルドが落ちるため）。
-$running = Get-Process -Name 'sk0ya.Loomo.App' -ErrorAction SilentlyContinue |
+$running = Get-Process -Name 'sk0ya.Loomo.App', 'sk0ya.Loomo.Room' -ErrorAction SilentlyContinue |
     Where-Object { $_.Path -and $_.Path.StartsWith($debugDir, [StringComparison]::OrdinalIgnoreCase) }
 if ($running) {
     Write-Host "動いている開発版を閉じます（PID $($running.Id -join ', ')）" -ForegroundColor DarkYellow

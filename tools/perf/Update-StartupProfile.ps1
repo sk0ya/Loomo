@@ -82,7 +82,7 @@ try {
 finally {
     # dotnet-trace が起こした Loomo（計測用のデータで動くもの）だけを止める。普段使いの Loomo は別のデータなので当たらない。
     $leftovers = @(Get-CimInstance Win32_Process | Where-Object {
-        $_.Name -eq 'sk0ya.Loomo.App.exe' -and $_.ExecutablePath -eq $exe })
+        $_.Name -eq 'sk0ya.Loomo.Room.exe' -and $_.ExecutablePath -eq $exe })
     foreach ($p in $leftovers) {
         foreach ($id in @(Get-Tree ([int]$p.ProcessId))) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
     }

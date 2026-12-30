@@ -61,10 +61,7 @@ internal static class StableInstall
             }
             start.ArgumentList.Add(StartupArguments.HandoffFromOption);
             start.ArgumentList.Add(Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            // データの置き場所の指定は起動時にこのプロセスの環境から消してある（LoomoDataPaths.Capture）。渡し直さないと
-            // 開発版（bin\Debug・§46）の入れ替えが普段使いのデータで立ち上がる。
-            if (LoomoDataPaths.IsOverridden)
-                start.Environment[LoomoDataPaths.DataDirectoryVariable] = LoomoDataPaths.Roaming;
+            LoomoDataPaths.PassTo(start);
             using var _ = Process.Start(start);
             return true;
         }
