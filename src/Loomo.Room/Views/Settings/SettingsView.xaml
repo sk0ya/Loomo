@@ -329,18 +329,8 @@
                             </StackPanel>
 
                             <!-- ===== タイトルバー ===== -->
-                            <StackPanel Visibility="{Binding SettingsCategory, Converter={StaticResource EnumToVis}, ConverterParameter=TitleBar}">
-                                <TextBlock Style="{StaticResource SectionTitle}" Text="タイトルバーに出す項目" Margin="0,0,0,4" />
-                                <ItemsControl ItemsSource="{Binding TitleBar.Items}" Focusable="False">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <CheckBox IsChecked="{Binding IsShown}" Content="{Binding Label}" Margin="0,8,0,0" />
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <TextBlock Style="{StaticResource FieldHint}" TextWrapping="Wrap" Margin="0,12,0,0"
-                                           Text="並びは、タイトルバーの項目を右クリックして変えられます。" />
-                            </StackPanel>
+                            <local:TitleBarFieldView DataContext="{Binding TitleBar}"
+                                Visibility="{Binding DataContext.SettingsCategory, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EnumToVis}, ConverterParameter=TitleBar}" />
 
                             <!-- ===== 既定のアプリ（Windows からファイル・フォルダー・Web を Loomo で開く） ===== -->
                             <StackPanel Visibility="{Binding SettingsCategory, Converter={StaticResource EnumToVis}, ConverterParameter=DefaultApps}">

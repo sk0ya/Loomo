@@ -1,0 +1,108 @@
+<UserControl x:Class="sk0ya.Loomo.App.Views.TitleBarFieldView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             LostMouseCapture="OnLostCapture" MouseMove="OnDragMove" MouseLeftButtonUp="OnDrop">
+    <UserControl.Resources>
+        <Style x:Key="ItemGlyph" TargetType="Path">
+            <Setter Property="Stroke" Value="{DynamicResource Fg}" />
+            <Setter Property="StrokeThickness" Value="1" />
+            <Setter Property="SnapsToDevicePixels" Value="True" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Id}" Value="running">
+                    <Setter Property="Data" Value="{StaticResource RunningGlyph}" />
+                    <Setter Property="Fill" Value="{DynamicResource Fg}" />
+                    <Setter Property="StrokeThickness" Value="0" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Id}" Value="workitems">
+                    <Setter Property="Data" Value="{StaticResource WorkItemsGlyph}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Id}" Value="search">
+                    <Setter Property="Data" Value="{StaticResource SearchGlyph}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Id}" Value="tile">
+                    <Setter Property="Data" Value="{StaticResource TileGlyph}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <!-- 動かせない部分（メニュー・窓のボタン）。 -->
+        <Style x:Key="FixedGlyph" TargetType="Path">
+            <Setter Property="Stroke" Value="{DynamicResource FgDim}" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="10,0" />
+        </Style>
+        <!-- 絵と名前（引きずっている間・下の一覧）。 -->
+        <DataTemplate x:Key="ItemFace">
+            <StackPanel Orientation="Horizontal">
+                <Grid MinWidth="16"><Path Style="{StaticResource ItemGlyph}" /></Grid>
+                <TextBlock Text="{Binding Label}" Margin="8,0,0,0" VerticalAlignment="Center" FontSize="{DynamicResource Fs13}" Foreground="{DynamicResource Fg}" />
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="BarCell">
+            <Border MinWidth="34" Height="28" Margin="2,0" CornerRadius="4" BorderThickness="1" Background="{DynamicResource Bg}" Cursor="Hand"
+                    ToolTip="{Binding Label}" MouseLeftButtonDown="OnCellPressed">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="BorderBrush" Value="{DynamicResource FgDim}" />
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Path Style="{StaticResource ItemGlyph}" />
+            </Border>
+        </DataTemplate>
+        <ItemsPanelTemplate x:Key="Row"><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+        <StackPanel>
+            <TextBlock Style="{StaticResource SectionTitle}" Text="タイトルバーに出す項目" Margin="0,0,0,10" />
+
+            <!-- 本物と同じ並びの列。項目のほかは場所の目印で、動かせない。 -->
+            <Border x:Name="Bar" MinHeight="40" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource Border}" Background="{DynamicResource ActivityBarBg}">
+                <DockPanel>
+                    <Image DockPanel.Dock="Left" Width="16" Height="16" Margin="10,0,8,0" Opacity="0.6" RenderOptions.BitmapScalingMode="HighQuality"
+                           Source="/sk0ya.Loomo.Room;component/Assets/Loomo.ico" />
+                    <Path DockPanel.Dock="Right" Style="{StaticResource FixedGlyph}" Data="M0,0 L10,10 M10,0 L0,10" />
+                    <Path DockPanel.Dock="Right" Style="{StaticResource FixedGlyph}" Data="M0.5,0.5 H9.5 V9.5 H0.5 Z" />
+                    <Path DockPanel.Dock="Right" Style="{StaticResource FixedGlyph}" Data="M0,5 H10" />
+                    <ItemsControl x:Name="RightCells" DockPanel.Dock="Right" VerticalAlignment="Center" Focusable="False" Margin="0,0,4,0"
+                                  ItemsSource="{Binding ShownRight}" ItemTemplate="{StaticResource BarCell}" ItemsPanel="{StaticResource Row}" />
+                    <ItemsControl x:Name="LeftCells" DockPanel.Dock="Left" VerticalAlignment="Center" Focusable="False"
+                                  ItemsSource="{Binding ShownLeft}" ItemTemplate="{StaticResource BarCell}" ItemsPanel="{StaticResource Row}" />
+                    <TextBlock x:Name="TabsMark" Text="ワークスペースのタブ" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0"
+                               TextTrimming="CharacterEllipsis" FontSize="{DynamicResource Fs12}" Foreground="{DynamicResource FgDim}" />
+                </DockPanel>
+            </Border>
+
+            <!-- 全部の項目。引きずって上へ置くか、チェックで出し入れする。上から下ろすと外れる。 -->
+            <Border x:Name="Tray" Margin="0,12,0,0" Padding="0,6,0,0" CornerRadius="6" BorderThickness="1" BorderBrush="Transparent" Background="Transparent">
+                <ItemsControl ItemsSource="{Binding Items}" Focusable="False" HorizontalAlignment="Left">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Margin="0,0,0,6" Padding="10,6" CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource Border}" Background="{DynamicResource Bg}"
+                                    Cursor="Hand" PreviewMouseLeftButtonDown="OnChipPressed" MouseLeftButtonUp="OnChipEdgeClicked">
+                                <CheckBox IsChecked="{Binding IsShown}" AutomationProperties.Name="{Binding Label}" PreviewKeyDown="OnChipKeyDown"
+                                          Content="{Binding}" ContentTemplate="{StaticResource ItemFace}" />
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+            <TextBlock Style="{StaticResource FieldHint}" TextWrapping="Wrap" Margin="0,4,0,0"
+                       Text="ドラッグで並べ替えます。タイトルバーから下へ下ろすと外れます。項目を選んで ← → でも動かせます。" />
+        </StackPanel>
+
+        <Canvas IsHitTestVisible="False">
+            <Border x:Name="InsertMark" Visibility="Collapsed" Width="2" CornerRadius="1" Background="{DynamicResource Accent}" />
+            <Border x:Name="Ghost" Visibility="Collapsed" Padding="10,6" CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource Accent}" Background="{DynamicResource BgAlt}">
+                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource ItemFace}" />
+            </Border>
+        </Canvas>
+    </Grid>
+</UserControl>

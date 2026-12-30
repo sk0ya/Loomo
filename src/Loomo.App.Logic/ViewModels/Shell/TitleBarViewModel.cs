@@ -20,7 +20,7 @@ public sealed class TitleBarItem(string id, string label, TitleBarViewModel owne
 
 /// <summary>箱のタイトルバーの項目の出し入れと並び（§21.6.3）。ワークスペースのタブを挟んで左と右に分かれる。
 /// メニュー・タブ・＋・窓のボタンは無いと操作できなくなるので、ここには含めない。</summary>
-public sealed class TitleBarViewModel
+public sealed class TitleBarViewModel : ObservableObject
 {
     public const string Running = "running", WorkItems = "workitems", Search = "search", Tile = "tile";
 
@@ -47,6 +47,12 @@ public sealed class TitleBarViewModel
     /// <summary>タブの左・右に並ぶ項目の ID（隠しているものも含む）。</summary>
     public IReadOnlyList<string> Left { get; private set; } = [];
     public IReadOnlyList<string> Right { get; private set; } = [];
+
+    /// <summary>タブの左・右に出している項目（設定画面の、タイトルバーに見立てた列）。「左右に並べる」は、いま帯に出ていなくても含める。</summary>
+    public IReadOnlyList<TitleBarItem> ShownLeft => Shown(Left);
+    public IReadOnlyList<TitleBarItem> ShownRight => Shown(Right);
+
+    private IReadOnlyList<TitleBarItem> Shown(IEnumerable<string> ids) => ids.Where(id => !IsHidden(id)).Select(id => Items.First(i => i.Id == id)).ToList();
 
     /// <summary>並びか出し入れが変わった。</summary>
     public event Action? Changed;
@@ -76,6 +82,25 @@ public sealed class TitleBarViewModel
 
     public bool CanMove(string id, int step, Func<string, bool> isVisible) => Target(id, step, isVisible) is not null;
 
+    /// <summary>ドラッグで置く。隠していた項目なら、その場所に出す。</summary>
+    /// <param name="before">この項目の手前に置く。null なら、その側の末尾。</param>
+    public void Place(string id, bool right, string? before)
+    {
+        if (id == before)
+            return;
+        List<string> line = [.. Left, Tabs, .. Right];
+        if (!line.Remove(id))
+            return;
+        var at = before is not null ? line.IndexOf(before) : right ? line.Count : line.IndexOf(Tabs);
+        if (at < 0)
+            return;
+        line.Insert(at, id);
+        var tabs = line.IndexOf(Tabs);
+        (_settings.TitleBar.Left, _settings.TitleBar.Right) = (line[..tabs], line[(tabs + 1)..]);
+        _settings.TitleBar.Hidden.Remove(id);
+        Save();
+    }
+
     private const string Tabs = "";
 
     private (List<string> Left, List<string> Right)? Target(string id, int step, Func<string, bool> isVisible)
@@ -101,6 +126,8 @@ public sealed class TitleBarViewModel
         Arrange();
         foreach (var item in Items)
             item.Refresh();
+        OnPropertyChanged(nameof(ShownLeft));
+        OnPropertyChanged(nameof(ShownRight));
         Changed?.Invoke();
     }
 

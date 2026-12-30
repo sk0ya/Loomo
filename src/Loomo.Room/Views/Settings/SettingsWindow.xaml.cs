@@ -69,8 +69,11 @@ public partial class SettingsWindow : Window
         // キー入力はポップアップの中でも親の窓に届く（InputSource では見分けられない）ので、焦点のある要素の載っている先で見る。
         if (e.OriginalSource is System.Windows.Media.Visual focused && PresentationSource.FromVisual(focused) != PresentationSource.FromVisual(this))
             return;
-
-        Close();
+        // タイトルバーの項目を引きずっている間は、窓を閉じずに引きずりをやめる。
+        if (Mouse.Captured is TitleBarFieldView)
+            Mouse.Capture(null);
+        else
+            Close();
         e.Handled = true;
     }
 

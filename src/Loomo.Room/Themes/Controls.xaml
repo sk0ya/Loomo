@@ -169,6 +169,12 @@
         </Setter>
     </Style>
 
+    <!-- ===== タイトルバーの項目の絵。箱の帯（BoxWindow）と設定の「タイトルバー」で同じものを使う ===== -->
+    <StreamGeometry x:Key="RunningGlyph">M0,0 L9,5.5 L0,11 Z</StreamGeometry>
+    <StreamGeometry x:Key="WorkItemsGlyph">M0.5,1.5 H11.5 V13.5 H0.5 Z M3.5,0.5 H8.5 V3 H3.5 Z M3,6.5 H9 M3,9 H9 M3,11.5 H7</StreamGeometry>
+    <StreamGeometry x:Key="SearchGlyph">M6.8,2.5 A4.3,4.3 0 1 0 6.8,11.1 A4.3,4.3 0 1 0 6.8,2.5 M9.9,9.9 L13.5,13.5</StreamGeometry>
+    <StreamGeometry x:Key="TileGlyph">M0.5,0.5 H6 V11.5 H0.5 Z M8,0.5 H13.5 V11.5 H8 Z</StreamGeometry>
+
     <!-- ===== Icon (activity bar) button ===== -->
     <Style x:Key="IconButton" TargetType="Button">
         <Setter Property="Foreground" Value="{DynamicResource FgDim}" />

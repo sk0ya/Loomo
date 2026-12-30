@@ -161,6 +161,10 @@ internal sealed partial class BoxWindow
             check.Click += (_, _) => entry.IsShown = check.IsChecked;
             BarMenu.Items.Add(check);
         }
+        BarMenu.Items.Add(new Separator());
+        var settings = new MenuItem { Header = "タイトルバーの設定…" };
+        settings.Click += (_, _) => ((IBoxView)this).OpenSettings(nameof(SettingsCategory.TitleBar));
+        BarMenu.Items.Add(settings);
 
         void Move(string header, int step)
         {

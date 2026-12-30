@@ -22,7 +22,6 @@
             <Setter Property="SnapsToDevicePixels" Value="True" />
             <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
         </Style>
-        <StreamGeometry x:Key="SearchGlyph">M6.8,2.5 A4.3,4.3 0 1 0 6.8,11.1 A4.3,4.3 0 1 0 6.8,2.5 M9.9,9.9 L13.5,13.5</StreamGeometry>
         <!-- 帯のアイコンのボタン（帯の高さに合わせて小さく）。 -->
         <Style x:Key="BarIconButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
             <Setter Property="Width" Value="36" />
@@ -58,7 +57,7 @@
                             <!-- 名前の前の印：左右に並べた 2 つ・作業中・人の番の数。どれも、あるときだけ出す。 -->
                             <Path x:Name="Paired" Visibility="Collapsed" VerticalAlignment="Center" Margin="0,0,6,0"
                                   Stroke="{DynamicResource FgDim}" StrokeThickness="1.1"
-                                  Data="M0.5,0.5 H6 V11.5 H0.5 Z M8,0.5 H13.5 V11.5 H8 Z" />
+                                  Data="{StaticResource TileGlyph}" />
                             <Grid x:Name="Working" Visibility="Collapsed" Width="11" Height="11" VerticalAlignment="Center" Margin="0,0,6,0">
                                 <Ellipse Stroke="{DynamicResource FgDim}" StrokeThickness="1.3" />
                                 <Path Data="M5.5,0 A5.5,5.5 0 0 0 5.5,11 Z" Fill="{DynamicResource FgDim}" />
@@ -143,7 +142,7 @@
                     <Button x:Name="RunningButton" Style="{StaticResource BarIconButton}" Width="Auto" MinWidth="36"
                             AutomationProperties.Name="{Binding SpokenName}" Click="OnRunningClick">
                         <StackPanel Orientation="Horizontal" Margin="8,0">
-                            <Path VerticalAlignment="Center" Data="M0,0 L9,5.5 L0,11 Z"
+                            <Path VerticalAlignment="Center" Data="{StaticResource RunningGlyph}"
                                   Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                             <!-- 人の番があればその数を面で塗り、無ければ動いている数だけを出す。 -->
                             <Border x:Name="RunningBadge" CornerRadius="9" Padding="5,1" Margin="4,0,0,0" VerticalAlignment="Center">
@@ -185,7 +184,7 @@
                     <!-- ToolTip は付けない：載せると一覧が直下に出て、重なる。 -->
                     <Button x:Name="WorkItemsButton" Style="{StaticResource BarIconButton}" AutomationProperties.Name="自分の Work Items"
                             Click="OnWorkItemsClick">
-                        <Path Style="{StaticResource BarIcon}" Data="M0.5,1.5 H11.5 V13.5 H0.5 Z M3.5,0.5 H8.5 V3 H3.5 Z M3,6.5 H9 M3,9 H9 M3,11.5 H7" />
+                        <Path Style="{StaticResource BarIcon}" Data="{StaticResource WorkItemsGlyph}" />
                     </Button>
                 </StackPanel>
                 <ScrollViewer x:Name="TabScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
@@ -281,7 +280,7 @@
                     <!-- 部屋が 2 つ以上あるときだけ出す。並べている間は面で塗る。 -->
                     <Button x:Name="TileButton" Style="{StaticResource BarIconButton}" ToolTip="左右に並べる"
                             AutomationProperties.Name="左右に並べる" Click="OnTileClick" Visibility="Collapsed">
-                        <Path Style="{StaticResource BarIcon}" StrokeThickness="1.1" Data="M0.5,0.5 H6 V11.5 H0.5 Z M8,0.5 H13.5 V11.5 H8 Z" />
+                        <Path Style="{StaticResource BarIcon}" StrokeThickness="1.1" Data="{StaticResource TileGlyph}" />
                     </Button>
                 </StackPanel>
                 <Border Width="1" Margin="6,8" Background="{DynamicResource Border}" />

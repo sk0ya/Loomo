@@ -49,6 +49,27 @@ public sealed class TitleBarTests
     }
 
     [Fact]
+    public void 置いた場所へ入り_隠していた項目はそこに出る()
+    {
+        var sut = new TitleBarViewModel(new LoomoSettings());
+        sut.Items.Single(i => i.Id == "tile").IsShown = false;
+        Assert.Equal(["search"], sut.ShownRight.Select(i => i.Id));
+
+        sut.Place("tile", right: false, before: "running");
+        Assert.Equal(["tile", "running", "workitems"], sut.ShownLeft.Select(i => i.Id));
+
+        sut.Place("running", right: true, before: null);
+        Assert.Equal(["search", "running"], sut.Right);
+        sut.Place("running", right: false, before: null);
+        Assert.Equal(["tile", "workitems", "running"], sut.Left);
+
+        sut.Place("running", right: false, before: "running");
+        sut.Place("知らない項目", right: true, before: null);
+        Assert.Equal(["tile", "workitems", "running"], sut.Left);
+        Assert.Equal(["search"], sut.Right);
+    }
+
+    [Fact]
     public void 並びと出し入れはファイルに残り_知らない項目は捨て_増えた項目は既定の側へ足す()
     {
         var path = Path.GetTempFileName();
