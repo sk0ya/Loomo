@@ -5,12 +5,10 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using Microsoft.Data.Sqlite;
-using Parquet;
-using Parquet.Serialization;
 namespace sk0ya.Loomo.App.Services;
 
 /// <summary>
-/// テーブル形式（SQLite・Parquet）の読み取り専用プレビューで共有する体裁とテーブル HTML の組み立て。
+/// SQLite の読み取り専用プレビューの体裁とテーブル HTML の組み立て。
 /// 本文を <see cref="MarkdownPage.BuildPage"/>
 /// へ相乗りさせ（テーマ別 CSS・スクロールバーが得られる）、本文側だけに効く小さな <c>&lt;style&gt;</c> を差し込む。
 /// エラーページは <see cref="EditorSupportNotice.ErrorPage"/> をそのまま流用する。
@@ -82,7 +80,7 @@ internal static class DatabasePreview
     /// <summary>1セルあたりの表示上限。ブラウザを固めないよう長大な値は切り詰める。</summary>
     internal const int MaxCellChars = 500;
 
-    /// <summary>DB/Parquet の値を表示用文字列へ。<c>null</c>/<c>DBNull</c> は <c>null</c> を返す（＝NULL 表記へ）。</summary>
+    /// <summary>DB の値を表示用文字列へ。<c>null</c>/<c>DBNull</c> は <c>null</c> を返す（＝NULL 表記へ）。</summary>
     internal static string? Stringify(object? value)
     {
         if (value is null || value is DBNull)
@@ -192,79 +190,6 @@ public static class SqlitePreviewReader
     }
 }
 
-/// <summary>Parquet ファイルの先頭行プレビューデータ（表示用の文字列セル。<c>null</c> セルは NULL）。</summary>
-public sealed record ParquetPreview(
-    IReadOnlyList<string> Columns,
-    IReadOnlyList<IReadOnlyList<string?>> Rows,
-    bool Truncated,
-    int ShownRows);
-
-/// <summary>
-/// Parquet ファイル（.parquet）を <see cref="Parquet.Net"/> で読み、スキーマの列と先頭数行を
-/// 「表示用の文字列セル」へ落とす純ロジック。UI からは <see cref="ParquetEditorSupport"/> が使う。
-/// Parquet.Net 6 系は低レベル API 中心だが、<see cref="ParquetSerializer.DeserializeUntypedAsync"/> が
-/// 行を <c>Dictionary&lt;列名,値&gt;</c> の並びで返すので、それを列順（スキーマ順）に整列して取り込む。
-/// 行グループ単位で読み、上限に達したら打ち切る（巨大ファイルの全読み込みを避ける）。ファイルは
-/// <see cref="File.OpenRead(string)"/> の読み取り専用ストリームで開き、破棄で解放する。
-/// </summary>
-public static class ParquetPreviewReader
-{
-    private const int MaxRows = 200;
-    private const int MaxColumns = 100;
-
-    public static ParquetPreview Read(string filePath)
-    {
-        // スキーマ（列順）と行グループ数を取る。ParquetReader は IAsyncDisposable のみなので、
-        // 同期境界では DisposeAsync を待って破棄する。ストリームは自前で using して確実に閉じる。
-        int rowGroupCount;
-        List<string> columns;
-        using (var stream = File.OpenRead(filePath))
-        {
-            var reader = ParquetReader.CreateAsync(stream, leaveStreamOpen: true).GetAwaiter().GetResult();
-            try
-            {
-                rowGroupCount = reader.RowGroupCount;
-                columns = reader.Schema.DataFields.Select(f => f.Name).Take(MaxColumns).ToList();
-            }
-            finally
-            {
-                reader.DisposeAsync().AsTask().GetAwaiter().GetResult();
-            }
-        }
-
-        var rows = new List<IReadOnlyList<string?>>();
-        var truncated = false;
-
-        for (var g = 0; g < rowGroupCount && !truncated; g++)
-        {
-            // DeserializeUntypedAsync は内部で開いた ParquetReader と共に渡したストリームを閉じ得るので、
-            // 行グループごとに読み取り専用ストリームを開き直す（掴みっぱなし・二重破棄を避ける）。
-            using var stream = File.OpenRead(filePath);
-            var result = ParquetSerializer
-                .DeserializeUntypedAsync(stream, rowGroupIndex: g)
-                .GetAwaiter().GetResult();
-
-            foreach (var record in result.Data)
-            {
-                if (rows.Count >= MaxRows)
-                {
-                    truncated = true;
-                    break;
-                }
-
-                var cells = new string?[columns.Count];
-                for (var c = 0; c < columns.Count; c++)
-                    cells[c] = record.TryGetValue(columns[c], out var value)
-                        ? DatabasePreview.Stringify(value)
-                        : null;
-                rows.Add(cells);
-            }
-        }
-
-        return new ParquetPreview(columns, rows, truncated, rows.Count);
-    }
-}
-
 /// <summary>
 /// SQLite データベース（.db/.sqlite/.sqlite3）の読み取り専用プレビュー。<see cref="SqlitePreviewReader"/> で
 /// ユーザーテーブルごとに先頭行を読み、テーブル単位の見出し＋HTML テーブルにして EditorSupport ペインの
@@ -307,42 +232,6 @@ public sealed class SqliteEditorSupport : IEditorSupportHtmlProvider
         catch (Exception ex)
         {
             // .db は SQLite でないこともある（別形式・破損）。例外は握ってテーマ付きの案内ページを出す。
-            return EditorSupportNotice.ErrorPage(filePath, ex, theme);
-        }
-    }
-}
-
-/// <summary>
-/// Parquet ファイル（.parquet）の読み取り専用プレビュー。<see cref="ParquetPreviewReader"/> で列と先頭行を
-/// 読み、1枚の HTML テーブルにして EditorSupport ペインの WebView2 へ表示する。エディタ本文は使わず
-/// （<see cref="UsesEditorText"/> = false）、ファイルパスから直接読む。表示専用で書き戻しはしない。
-/// </summary>
-public sealed class ParquetEditorSupport : IEditorSupportHtmlProvider
-{
-    private readonly LoomoSettings _settings;
-    private static readonly string[] Extensions = [".parquet"];
-
-    public ParquetEditorSupport(LoomoSettings settings) => _settings = settings;
-
-    public IReadOnlyCollection<string> SupportedExtensions => Extensions;
-
-    // Parquet はバイナリ。エディタ本文は使わず、ファイルパスから直接読む。
-    public bool UsesEditorText => false;
-
-    public string DescribeTitle(string filePath) => $"Parquet: {Path.GetFileName(filePath)}";
-
-    public string RenderHtml(string filePath, string text)
-    {
-        var theme = _settings.Appearance.MarkdownPreviewTheme;
-        try
-        {
-            var preview = ParquetPreviewReader.Read(filePath);
-            var body = DatabasePreview.BodyStyle + DatabasePreview.RenderSection(
-                Path.GetFileName(filePath), preview.Columns, preview.Rows, preview.Truncated, preview.ShownRows);
-            return MarkdownPage.BuildPage(body, DescribeTitle(filePath), theme);
-        }
-        catch (Exception ex)
-        {
             return EditorSupportNotice.ErrorPage(filePath, ex, theme);
         }
     }

@@ -3,7 +3,7 @@ using System.IO;
 namespace sk0ya.Loomo.App.Services;
 
 /// <summary>
-/// 読み取り専用プレビュー（SQLite・Parquet・フォント）で共有する、中身を出せないときの案内の体裁。
+/// 読み取り専用プレビュー（SQLite・フォント）で共有する、中身を出せないときの案内の体裁。
 /// HTML 文書の組み立ては <see cref="MarkdownPage.BuildPage"/> に相乗りし、本文側だけに効く小さな <c>&lt;style&gt;</c> を差し込む。
 /// </summary>
 internal static class EditorSupportNotice
