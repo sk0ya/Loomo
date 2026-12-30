@@ -175,7 +175,7 @@ internal static class LoomoServiceCollectionExtensions
         services.AddScoped<WorkspaceRoomStore>();
         services.AddScoped<RecentUsageService>();
         services.AddScoped<RecentItemsViewModel>();
-        // ファイル操作の Undo／Redo 履歴。ツリーとファイル一覧ペインで 1 本を共有する
+        // ファイル操作の Undo／Redo 履歴。ツリーとファイル一覧で 1 本を共有する
         // （部屋の中のファイル操作は、どのペインから行っても同じ履歴に積む）。
         // 移動・改名の Undo／Redo もファイルを動かすので、参照の追従（下の participant）を通す。
         services.AddScoped(sp => new FileOperationHistory(sp.GetRequiredService<IFileMoveParticipant>()));
@@ -190,27 +190,12 @@ internal static class LoomoServiceCollectionExtensions
         services.AddScoped(sp => new FolderTreeQuery(gitStatus: sp.GetRequiredService<GitWorkspaceStatus>()));
         services.AddScoped<WorkspaceListViewModel>();
         services.AddScoped<FolderTreeViewModel>();
-        // ピン留めの持ち主はツリー1つ。ファイル一覧ペインは interface 越しに同じインスタンスを見る
+        // ピン留めの持ち主はツリー1つ。ファイル一覧は interface 越しに同じインスタンスを見る
         // （具象＋interface の二重登録・§26.10）。
         services.AddScoped<IFolderPinStore>(sp => sp.GetRequiredService<FolderTreeViewModel>());
-        // ファイル一覧ペイン。操作の実体はツリーと同じ FolderTreeCommandHandler だが、
-        // こちらは「ワークスペース外でも操作できる版」を渡す——外のフォルダーも開けるファイラなので、
-        // ワークスペース内への限定を被せない。
         // ハーネスペイン（§37）。解析結果のキャッシュは HarnessAnalyzer が持つので、両方とも1つきり。
         services.AddScoped(sp => new HarnessAnalyzer(sp.GetRequiredService<IWorkspaceService>()));
         services.AddScoped<HarnessPaneViewModel>();
-        services.AddScoped(sp => new FilesPaneViewModel(
-            sp.GetRequiredService<IWorkspaceService>(),
-            FolderTreeCommandHandler.Unconfined(sp.GetRequiredService<IWorkspaceService>(),
-                sp.GetRequiredService<FileOperationHistory>(),
-                sp.GetRequiredService<IFileMoveParticipant>()),
-            sp.GetRequiredService<IFolderPinStore>(),
-            sp.GetRequiredService<IFilePlacesProvider>(),
-            sp.GetRequiredService<FolderTreeViewModel>(),
-            sp.GetRequiredService<IFileThumbnailService>(),
-            sp.GetRequiredService<RecentItemsViewModel>(),
-            sp.GetRequiredService<GitWorkspaceStatus>(),
-            sp.GetRequiredService<GitRepositoryChips>()));
         // タブ一覧。見出しの設定ビューで選んだ「出す種別」を settings.json へ書き戻すので設定と保存先を渡す。
         services.AddScoped(sp => new TabsViewModel(
             sp.GetRequiredService<TabIconService>(),

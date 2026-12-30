@@ -3,7 +3,7 @@ using sk0ya.Loomo.App.Services;
 
 namespace sk0ya.Loomo.App.Views;
 
-/// <summary>ファイル一覧ペインの編集可能なアドレス欄。</summary>
+/// <summary>ファイル一覧の編集可能なアドレス欄。</summary>
 public partial class FilesColumnView
 {
     private FilesColumnAddressInteractionController? _addressInteraction;

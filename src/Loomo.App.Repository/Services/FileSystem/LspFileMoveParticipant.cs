@@ -8,7 +8,7 @@ namespace sk0ya.Loomo.App.Services;
 
 /// <summary>
 /// ファイル／フォルダーの移動・改名に割り込む口。<see cref="FolderTreeCommandHandler"/> が
-/// 実際に動かす直前と直後に呼ぶ。ツリー・ファイル一覧ペインの名前変更・切り取り貼り付け・D&amp;D は
+/// 実際に動かす直前と直後に呼ぶ。ツリー・ファイル一覧の名前変更・切り取り貼り付け・D&amp;D は
 /// すべてこのハンドラーへ落ちるので、ここ 1 か所で全経路を拾える。
 /// <para>どれも UI スレッドから同期的に呼ばれる。<see cref="BeforeMove"/> が例外を投げると移動は行われない。
 /// <see cref="BeforeMove"/> のあと移動そのものが失敗したら <see cref="AfterMove"/> の代わりに
@@ -148,6 +148,43 @@ public sealed class LspFileMoveParticipant : IFileMoveParticipant
             _appliedPendingMove = true;
     }
 
+    /// <summary>箱のファイル一覧での移動（§26.10）を、この部屋の言語サーバーとエディタで受ける。確かめるのと待つのは箱がする。</summary>
+    /// <returns><see cref="FileMoveOrder.Ask"/> なら参照を直すファイルの数、それ以外は 0。</returns>
+    /// <exception cref="InvalidOperationException">問い合わせ・更新ができなかった（理由つき）。</exception>
+    public async Task<int> HandleAsync(FileMoveOrder order)
+    {
+        switch (order.Stage)
+        {
+            case FileMoveOrder.Ask:
+                _asked = null;
+                _appliedPendingMove = false;
+                if (_apply is null)
+                    return 0;
+                var result = await _lsp.WillRenameFilesAsync([new LspFileRename(order.Source, order.Destination, order.IsDirectory)], CancellationToken.None);
+                if (result.Error is { } error)
+                    throw new InvalidOperationException(error);
+                _asked = result.Edit;
+                return _asked is null ? 0 : CountFiles(_asked);
+            case FileMoveOrder.Apply when _asked is { } edit && _apply is not null:
+                _asked = null;
+                if (_apply(edit) is { } failure)
+                    throw new InvalidOperationException(failure);
+                _appliedPendingMove = true;
+                return 0;
+            case FileMoveOrder.Done:
+                AfterMove(order.Source, order.Destination, order.IsDirectory);
+                return 0;
+            case FileMoveOrder.Failed:
+                MoveFailed(order.Source, order.Destination, order.IsDirectory);
+                return 0;
+            default:
+                return 0;
+        }
+    }
+
+    /// <summary>箱に答えた、まだ当てていない更新。</summary>
+    private LspWorkspaceEdit? _asked;
+
     public void AfterMove(string source, string destination, bool isDirectory)
     {
         _appliedPendingMove = false;
@@ -198,9 +235,9 @@ public sealed class LspFileMoveParticipant : IFileMoveParticipant
         }
     }
 
-    private static FileMoveReferenceAnswer ConfirmWithMessageBox(FileMoveReferencePrompt prompt)
+    internal static FileMoveReferenceAnswer ConfirmWithMessageBox(FileMoveReferencePrompt prompt)
     {
-        var owner = Application.Current?.MainWindow;
+        var owner = Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive) ?? Application.Current?.MainWindow;
         var message =
             $"「{prompt.Name}」の移動に合わせて、{prompt.FileCount} ファイルの参照（import など）を更新します。\n\n" +
             "はい: 更新して移動する\nいいえ: 参照は更新せずに移動する\n\n" +

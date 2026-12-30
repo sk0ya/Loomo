@@ -30,13 +30,17 @@ internal static class BoxNative
     public static void PutBelow(IntPtr window, IntPtr above) => SetWindowPos(window, above, 0, 0, 0, 0, OrderOnly | Async);
 
     /// <summary>最前面へ上げる。返事のある部屋には、上がり終えるまで待つ（箱が前面になる前に上げておくため）。</summary>
-    public static void Raise(IntPtr window)
+    public static void Raise(IntPtr window) => PutAndWait(window, Topmost);
+
+    /// <summary>最前面から外す（<paramref name="below"/> があれば、そのすぐ下へ）。返事のある部屋には終わるまで待つ：続けて箱を部屋の下へ置くので、
+    /// 順が入れ替わると箱が最前面に残って部屋を覆う（写しが映るので見た目は同じまま、部屋が押せず、ファイルも落とせなくなる）。</summary>
+    public static void Lower(IntPtr window, IntPtr below = default) => PutAndWait(window, below == IntPtr.Zero ? NotTopmost : below);
+
+    private static void PutAndWait(IntPtr window, IntPtr after)
     {
         var answers = SendMessageTimeout(window, 0, IntPtr.Zero, IntPtr.Zero, 2, 50, out _) != IntPtr.Zero;
-        SetWindowPos(window, Topmost, 0, 0, 0, 0, OrderOnly | (answers ? 0 : Async));
+        SetWindowPos(window, after, 0, 0, 0, 0, OrderOnly | (answers ? 0 : Async));
     }
-
-    public static void Lower(IntPtr window) => SetWindowPos(window, NotTopmost, 0, 0, 0, 0, OrderOnly | Async);
 
     public static bool IsTopmost(IntPtr window) => (GetWindowLongPtr(window, -20).ToInt64() & 8) != 0;
 

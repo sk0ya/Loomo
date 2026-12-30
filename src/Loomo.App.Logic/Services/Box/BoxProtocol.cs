@@ -27,6 +27,9 @@ internal static class BoxOps
     /// <summary>ほかのワークスペースのファイルを、そのワークスペースのタブへ移って開く（<see cref="ExternalOpenRequest"/>）。</summary>
     public const string Open = "box.open";
 
+    /// <summary>箱のファイル一覧で、その場所を出す（<see cref="FilesPlaceOrder"/>）。</summary>
+    public const string Files = "box.files";
+
     // ── 箱 → 箱
     /// <summary>部屋を全部渡して閉じるので、次に開くときの部屋と並びを覚える役も引き継いでほしい。</summary>
     public const string Inherit = "box.inherit";
@@ -58,6 +61,14 @@ internal static class BoxOps
     public const string Search = "room.search";
     /// <summary>箱の Work Items の行を、この部屋で開く・始める（<see cref="WorkItemOrder"/>）。</summary>
     public const string WorkItem = "room.workItem";
+    /// <summary>箱のファイル一覧からの頼み（<see cref="FilesOrder"/>）。</summary>
+    public const string FilesDo = "room.filesDo";
+    /// <summary>箱のファイル一覧の「場所」に出すもの（<see cref="FilesFacts"/>）を聞く。</summary>
+    public const string FilesFacts = "room.filesFacts";
+    /// <summary>ピン留めを付け外しする（<see cref="FilesPin"/> → 付け外しした後の <see cref="FilesFacts"/>）。</summary>
+    public const string FilesPin = "room.filesPin";
+    /// <summary>箱のファイル一覧で動かすファイルの、参照の更新（<see cref="FileMoveOrder"/> → 直すファイルの数）。</summary>
+    public const string FileMove = "room.fileMove";
     /// <summary>検索欄に打っている途中の語の候補（<see cref="RoomSearch"/> → <see cref="SearchSuggestion"/> の並び）。空の語ならやめる。</summary>
     public const string Suggest = "room.suggest";
     /// <summary>箱の「動いているもの」の行への操作（<see cref="RunningOrder"/>）。</summary>
@@ -81,7 +92,7 @@ internal static class BoxCommand
     public const string Move = "move", ToggleMaximize = "maximize", Minimize = "minimize", CloseBox = "closeAll";
     public const string NewRoom = "new", NextRoom = "next", PreviousRoom = "previous", TileRoom = "tile", CloseRoom = "close";
     public const string MoveRoomLeft = "moveLeft", MoveRoomRight = "moveRight", RoomToNewWindow = "newWindow";
-    public const string ShowRunning = "running", ShowWorkItems = "workItems";
+    public const string ShowRunning = "running", ShowWorkItems = "workItems", ShowFiles = "files";
     /// <summary>部屋で検索の画面を開いた。探す場所を検索欄のものに合わせてほしい。</summary>
     public const string SearchPlace = "searchPlace";
     /// <summary>部屋の検索の画面で、このワークスペースだけに戻した。検索欄も合わせてほしい。</summary>
@@ -120,6 +131,10 @@ internal sealed record RunningOrder(string Action, string Key)
 /// <param name="Start">この課題で作業を始める（ブランチとワークツリーを作るダイアログを出す）。</param>
 /// <param name="Pull">この PR でできること（読む・差分・ワークツリー）を並べる。</param>
 internal sealed record WorkItemOrder(string? Url = null, string? Title = null, WorkTicket? Start = null, AzureDevOpsPullRequest? Pull = null);
+
+/// <summary>箱のファイル一覧で出す場所。</summary>
+/// <param name="Folder">どのワークスペースのカラムで出すか（プライマリフォルダー）。</param>
+internal sealed record FilesPlaceOrder(string Folder, string Path);
 
 internal sealed record PeekInput(Guid Tab, string Text);
 

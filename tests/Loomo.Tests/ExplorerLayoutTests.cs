@@ -64,7 +64,7 @@ public sealed class ExplorerLayoutTests
     [Fact]
     public void 場所Expanderはファイル一覧のフォルダーアイコンで開閉する()
     {
-        var xaml = Read("src", "Loomo.Room", "Views", "Files", "FilesPaneView.xaml");
+        var xaml = Read("src", "Loomo.Room", "Views", "Files", "FilesBoardView.xaml");
         Assert.DoesNotContain("RecentItemsView", xaml);
         Assert.Contains("<Grid x:Name=\"ColumnHost\" />", xaml);
 

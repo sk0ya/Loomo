@@ -172,6 +172,7 @@
     <!-- ===== タイトルバーの項目の絵。箱の帯（BoxWindow）と設定の「タイトルバー」で同じものを使う ===== -->
     <StreamGeometry x:Key="RunningGlyph">M0,0 L9,5.5 L0,11 Z</StreamGeometry>
     <StreamGeometry x:Key="WorkItemsGlyph">M0.5,1.5 H11.5 V13.5 H0.5 Z M3.5,0.5 H8.5 V3 H3.5 Z M3,6.5 H9 M3,9 H9 M3,11.5 H7</StreamGeometry>
+    <StreamGeometry x:Key="FilesGlyph">M0.5,1.5 H5 L6.5,3.3 H13.5 V12.5 H0.5 Z M3,6.5 H11 M3,9.3 H11</StreamGeometry>
     <StreamGeometry x:Key="SearchGlyph">M6.8,2.5 A4.3,4.3 0 1 0 6.8,11.1 A4.3,4.3 0 1 0 6.8,2.5 M9.9,9.9 L13.5,13.5</StreamGeometry>
     <StreamGeometry x:Key="TileGlyph">M0.5,0.5 H6 V11.5 H0.5 Z M8,0.5 H13.5 V11.5 H8 Z</StreamGeometry>
 
@@ -1832,6 +1833,17 @@
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
+    <!-- キーボードで移ったときだけ出る枠。既定の点線は黒なので、暗い配色で見えない。 -->
+    <Style x:Key="KeyboardFocusFrame">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Rectangle Stroke="{DynamicResource Accent}" StrokeThickness="1.5" RadiusX="4" RadiusY="4" SnapsToDevicePixels="True" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- ヘッダーの控えめな操作ボタン（塗らない・線画アイコン＋短い文言）。アクセント塗りの PaneHeaderToolButton を
          何個も並べると青い壁になり、どれが主要でどれが危険かが読めなくなる（Diff ヘッダーがそうだった）。
          アイコンは Tag に Geometry を渡す（StaticResource の DiffIcon.* など）。Content を省けばアイコンだけの
@@ -1839,6 +1851,7 @@
     <!-- 高さは MinHeight（固定の Height だと、文字サイズを上げたとき（22px など）に文字の上下が切れる）。
          既定の文字サイズでは中身が最小の高さより低いので、見た目は変わらない。以下のヘッダー・セグメントの部品も同じ。 -->
     <Style x:Key="PaneHeaderGhostButton" TargetType="Button">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocusFrame}" />
         <Setter Property="Foreground" Value="{DynamicResource Fg}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderBrush" Value="Transparent" />

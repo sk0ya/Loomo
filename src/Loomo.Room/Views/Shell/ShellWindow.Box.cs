@@ -78,6 +78,33 @@ public partial class ShellWindow : IBoxedRoomView {
             _ = OpenUrlInBrowserAsync(order.Url!, order.Title);
     }
 
+    void IBoxedRoomView.DoFiles(FilesOrder order) {
+        switch (order.Kind) {
+            case FilesOrderKind.Browser: _ = OpenFileInBrowserAsync(order.Path); break;
+            case FilesOrderKind.Terminal: OnSetInTerminalRequested(this, new TerminalSetRequest(order.Path, order.IsDirectory)); break;
+            case FilesOrderKind.Viewer: OpenPathInViewer(order.Path); break;
+            case FilesOrderKind.Compare: SelectionActions.CompareFilesInDiff(new FileCompareRequest(order.Path, order.Other)); break;
+            case FilesOrderKind.Search: SearchInFolder(order.Path); break;
+            case FilesOrderKind.Blame: _ = ShowGitBlameAsync(order.Path); break;
+            case FilesOrderKind.History: _ = SelectionActions.ShowGitHistoryAsync(order.Path); break;
+            case FilesOrderKind.SwitchBranch: OnRepositoryActionRequested(this, new(order.Path, RepositoryActionKind.SwitchBranch)); break;
+            case FilesOrderKind.OpenChanges: OnRepositoryActionRequested(this, new(order.Path, RepositoryActionKind.OpenChanges)); break;
+            case FilesOrderKind.OpenLog: OnRepositoryActionRequested(this, new(order.Path, RepositoryActionKind.OpenLog)); break;
+            case FilesOrderKind.Visited: _vm.Recent.RecordFolder(order.Path); break;
+            case FilesOrderKind.Moved when order.Other is { } to: OnFolderTreeEntryRenamed(new EntryRenamedEventArgs(order.Path, to, order.IsDirectory)); break;
+            case FilesOrderKind.Deleted: OnFolderTreeEntryDeleted(order.Path); break;
+        }
+    }
+
+    Task<int> IBoxedRoomView.MoveFileAsync(FileMoveOrder order) => _fileMoves?.HandleAsync(order) ?? Task.FromResult(0);
+
+    private async Task ShowGitBlameAsync(string fullPath) {
+        fullPath = Path.GetFullPath(fullPath);
+        await OpenFileInNewEditorTabAsync(fullPath);
+        FocusPane(PaneKind.Editor);
+        _editorTabs.FirstOrDefault(t => string.Equals(t.PeekFilePath, fullPath, StringComparison.OrdinalIgnoreCase))?.Control.ExecuteCommand("Gblame");
+    }
+
     void IBoxedRoomView.ApplySpan(bool on) {
         if (on == _isSpanMaximized)
             return;

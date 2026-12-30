@@ -25,6 +25,10 @@ internal interface IBoxView
     void ToggleRunning();
     /// <summary>自分の Work Items の一覧を開く（開いていれば閉じる）。</summary>
     void ToggleWorkItems();
+    /// <summary>ファイル一覧を開く（開いていれば閉じる）。</summary>
+    void ToggleFiles();
+    /// <summary>ファイル一覧の、そのワークスペースのカラムで場所を出す。</summary>
+    void ShowFiles(FilesPlaceOrder order);
     void ShowError(string message);
     void Restore();
     void Minimize();
@@ -44,7 +48,7 @@ internal interface IBoxView
 /// 並べる（Windows は前面の窓より上へはよその窓を並べさせないが、下へなら置ける）。部屋を最前面へ上げるのは、箱が前面の間だけ。
 /// 部屋の窓を箱の子にも持ち物にもしない——入力の列が繋がり、部屋が 1 つ固まると全部固まる。</para>
 /// </summary>
-internal sealed class BoxController : IDisposable
+internal sealed partial class BoxController : IDisposable
 {
     private static readonly TimeSpan HungWait = TimeSpan.FromSeconds(8);
 
@@ -600,6 +604,7 @@ internal sealed class BoxController : IDisposable
             case BoxCommand.NewRoom: _view?.OpenNewRoomMenu(); break;
             case BoxCommand.ShowRunning: _view?.ToggleRunning(); break;
             case BoxCommand.ShowWorkItems: _view?.ToggleWorkItems(); break;
+            case BoxCommand.ShowFiles: _view?.ToggleFiles(); break;
             case BoxCommand.SearchPlace: SendSearchPlace(); break;
             case BoxCommand.SearchHere: SearchIn(null); break;
             case BoxCommand.NextRoom when _layout.Neighbour(1) is { } next: Select(next); break;
@@ -754,6 +759,9 @@ internal sealed class BoxController : IDisposable
                 break;
             case BoxOps.Open when BoxOps.Read<ExternalOpenRequest>(text) is { WorkspaceFolder: { } folder } request:
                 _ = OpenInAsync(folder, request);
+                break;
+            case BoxOps.Files when BoxOps.Read<FilesPlaceOrder>(text) is { Folder: not null, Path: not null } files:
+                _view?.ShowFiles(files);
                 break;
             case BoxOps.Inherit:
                 _ = InheritAsync();
@@ -912,7 +920,7 @@ internal sealed class BoxController : IDisposable
         foreach (var room in _layout.Rooms.Where(r => r is { IsUp: true, Fullscreen: false }))
         {
             if (ownDialog)
-                BoxNative.PutBelow(room.Window, front);   // 箱が出した確認を部屋で隠さない（最前面からも外れる）
+                BoxNative.Lower(room.Window, below: front);   // 箱が出した確認を部屋で隠さない（最前面からも外れる）
             else
                 BoxNative.Lower(room.Window);
         }

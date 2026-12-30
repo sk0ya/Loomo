@@ -15,7 +15,9 @@ internal sealed partial class BoxWindow
     private readonly DispatcherTimer _runningTick = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly TitleBarViewModel _titleBar;
     private readonly WorkItemsViewModel _workItems;
+    private readonly Lazy<FilesBoardViewModel> _files;
     private BarPopup _running = null!, _work = null!;
+    private BarWindow _filesWindow = null!;
 
     private void InitializeItems()
     {
@@ -26,9 +28,11 @@ internal sealed partial class BoxWindow
         _work = new BarPopup(this, WorkItemsButton, WorkItemsPopup, WorkItemsBoard, CanHover) { Fallback = MenuButton, Focus = WorkItemsBoard.FocusFilter };
 
         _runningTick.Tick += (_, _) => _box.Running.Tick();
+        InitializeFiles(CanHover);
         _running.Opening += () =>
         {
             _work.Close();
+            _filesWindow.Dismiss();
             _box.Running.Open();
             _runningTick.Start();
         };
@@ -43,6 +47,7 @@ internal sealed partial class BoxWindow
         _work.Opening += () =>
         {
             _running.Close();
+            _filesWindow.Dismiss();
             _workItems.IsShown = true;
         };
         _work.Closed += pinned =>
@@ -94,6 +99,7 @@ internal sealed partial class BoxWindow
     {
         TitleBarViewModel.Running => RunningButton,
         TitleBarViewModel.WorkItems => WorkItemsButton,
+        TitleBarViewModel.Files => FilesButton,
         TitleBarViewModel.Search => SearchItem,
         _ => TileButton,
     };
@@ -148,6 +154,7 @@ internal sealed partial class BoxWindow
     {
         _running.CancelHover();
         _work.CancelHover();
+        _filesWindow.CancelHover();
         BarMenu.Items.Clear();
         if (item is not null)
         {

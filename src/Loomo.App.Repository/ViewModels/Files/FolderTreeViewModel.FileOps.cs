@@ -115,7 +115,7 @@ public sealed partial class FolderTreeViewModel
         EntryDeleted?.Invoke(this, path);
     }
 
-    /// <summary>パスで指定した項目をファイル一覧ペインで開くよう要求する（ShellWindow が処理）。実在するときだけ。</summary>
+    /// <summary>パスで指定した項目をファイル一覧で開くよう要求する（ShellWindow が処理）。実在するときだけ。</summary>
     public void RequestRevealPathInFilesPane(string fullPath, bool isDirectory)
     {
         if (_fileCommands.EntryExists(fullPath, isDirectory))
@@ -213,7 +213,7 @@ public sealed partial class FolderTreeViewModel
     }
 
     // ===== Undo / Redo（作成・名前の変更・移動・コピー・削除） =====
-    // 履歴の実体はツリーとファイル一覧ペインで共有する FileOperationHistory（記録は
+    // 履歴の実体は部屋のツリー（箱ではファイル一覧）で共有する FileOperationHistory（記録は
     // FolderTreeCommandHandler、逆操作は履歴側）。ここはその結果をツリーと開いているタブへ流す係。
 
     /// <summary>ファイル操作の Undo／Redo 履歴（メニューの出し分け・入力可否の判定に使う）。</summary>
@@ -336,7 +336,7 @@ public sealed partial class FolderTreeViewModel
             OpenInViewerRequested?.Invoke(this, fullPath);
     }
 
-    /// <summary>この項目をファイル一覧ペインで開くよう要求する（ShellWindow が処理）。
+    /// <summary>この項目をファイル一覧で開くよう要求する（ShellWindow が処理）。
     /// フォルダーはそこを開き、ファイルは親フォルダーを開いてその行を選ぶ。</summary>
     public void RequestRevealInFilesPane(FileNodeViewModel node)
     {

@@ -6,8 +6,8 @@ namespace sk0ya.Loomo.App.Services;
 /// エクスプローラーと相互運用できる）。切り取りは「Preferred DropEffect」に Move を入れて区別し、
 /// 貼り付けに成功したら一度だけ消える。
 ///
-/// <para>サイドバーのツリー（<see cref="Views.FolderTreeView"/>）とファイル一覧ペイン
-/// （<see cref="Views.FilesPaneView"/>）の共有物。ここを分けると「切り取りが片方だけ移動にならない」
+/// <para>サイドバーのツリー（<see cref="Views.FolderTreeView"/>）とファイル一覧
+/// （<see cref="Views.FilesBoardView"/>）の共有物。ここを分けると「切り取りが片方だけ移動にならない」
 /// 類の食い違いが必ず出る——同じ素材を同じ規則で受け渡すための1箇所。</para></summary>
 public static class FileClipboard
 {

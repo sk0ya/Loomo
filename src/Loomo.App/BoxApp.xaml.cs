@@ -5,6 +5,7 @@ using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.App.ViewModels;
 using sk0ya.Loomo.App.Views;
 using sk0ya.Loomo.Core.Settings;
+using sk0ya.Loomo.Services;
 
 namespace sk0ya.Loomo.App;
 
@@ -38,6 +39,20 @@ internal sealed partial class BoxApp : Application
         services.AddSingleton<BoxSettingsViewModel>();
         services.AddSingleton<TitleBarViewModel>();
         services.AddSingleton<WorkItemsViewModel>();
+        services.AddSingleton(_ => new FilesBoardStore(FilesBoardStore.DefaultPath()));
+        services.AddSingleton<IFileMoveParticipant>(sp => new BoxFileMoveParticipant(_box.MoverFor, sp.GetRequiredService<LoomoSettings>().Lsp));
+        services.AddSingleton(sp => new FileOperationHistory(sp.GetRequiredService<IFileMoveParticipant>()));
+        services.AddSingleton(sp => new FilesBoardViewModel(sp.GetRequiredService<FilesBoardStore>(), _box, new FilesBoardServices(
+            sp.GetRequiredService<IFilePlacesProvider>(),
+            sp.GetRequiredService<FileOperationHistory>(), sp.GetRequiredService<IFileMoveParticipant>(),
+            sp.GetRequiredService<IFileThumbnailService>(), sp.GetRequiredService<IShellFileOperations>(),
+            sp.GetRequiredService<IQuickAccessService>(), sp.GetRequiredService<GitAskPassServer>()))
+        {
+            Inherited = folder => sp.GetRequiredService<WorkspaceListViewModel>().Workspaces
+                .FirstOrDefault(w => string.Equals(w.RootPath, folder, StringComparison.OrdinalIgnoreCase)) is { } workspace
+                ? sp.GetRequiredService<WorkspaceRoomStore>().LoadWorkspace(workspace.Id)?.Files?.Migrate().Columns.FirstOrDefault()
+                : null,
+        });
         _services = services.BuildServiceProvider();
         _services.GetRequiredService<AppBootstrapper>().Initialize();
 
@@ -48,7 +63,8 @@ internal sealed partial class BoxApp : Application
         var window = new BoxWindow(_box, _services.GetRequiredService<WorkspaceListViewModel>(),
             new Lazy<BoxSettingsViewModel>(() => _services.GetRequiredService<BoxSettingsViewModel>()),
             _services.GetRequiredService<TaskbarWorkspaceRecentService>(), _services.GetRequiredService<TitleBarViewModel>(),
-            _services.GetRequiredService<WorkItemsViewModel>());
+            _services.GetRequiredService<WorkItemsViewModel>(),
+            new Lazy<FilesBoardViewModel>(() => _services.GetRequiredService<FilesBoardViewModel>()));
         MainWindow = window;
         SessionEnding += (_, _) => window.IsSessionEnding = true;   // サインアウト：部屋には Windows がそれぞれ知らせる
         window.ContentRendered += (_, _) =>

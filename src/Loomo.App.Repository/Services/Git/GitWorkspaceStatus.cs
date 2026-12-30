@@ -61,6 +61,9 @@ public sealed class GitWorkspaceStatus : IDisposable
     /// <summary>リポジトリの状態を読み終えた（中身が前と同じでも鳴る）。引数は作業ツリーの根。背景スレッドで鳴る。</summary>
     public event EventHandler<string>? StatusLoaded;
 
+    /// <summary>見る面が画面に出ていない間は知らせない（次に読むときに読み直す）。箱のファイル一覧が閉じている間に使う。</summary>
+    public bool Paused { get; set; }
+
     /// <summary>全リポジトリ（<see cref="GitRepositoryCatalog.Repositories"/>）。</summary>
     public GitRepositoryCatalog Catalog => _catalog;
 
@@ -276,7 +279,7 @@ public sealed class GitWorkspaceStatus : IDisposable
     {
         lock (_gate)
         {
-            if (_disposed) return;
+            if (_disposed || Paused) return;
         }
         RepositoryChanged?.Invoke(this, entry.Root);
     }

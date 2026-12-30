@@ -66,9 +66,9 @@ public sealed partial class BoxRoom : ObservableObject
     /// <summary>窓を出して報告を済ませ、動いている。</summary>
     internal bool IsUp => Window != IntPtr.Zero && !HasEnded;
 
-    internal Task<InstanceRelay.Reply?> AskAsync(string op, string? payload = null)
+    internal Task<InstanceRelay.Reply?> AskAsync(string op, string? payload = null, TimeSpan? wait = null)
         => Process is null || HasEnded ? Task.FromResult<InstanceRelay.Reply?>(null)
-            : InstanceRelay.SendAsync(InstanceRelay.PipeName(ProcessId), new InstanceRelay.Message(op, Payload: payload), TimeSpan.FromSeconds(4));
+            : InstanceRelay.SendAsync(InstanceRelay.PipeName(ProcessId), new InstanceRelay.Message(op, Payload: payload), wait ?? TimeSpan.FromSeconds(4));
 
     internal void Tell(string op, string? payload = null) => _ = AskAsync(op, payload);
 }

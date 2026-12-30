@@ -24,7 +24,7 @@ public sealed partial class FilesColumnSetting : ObservableObject
     [ObservableProperty] private double _width;
 }
 
-/// <summary>ファイル一覧ペインの1行。ツリー（<see cref="FileNodeViewModel"/>）と違い子を持たず、
+/// <summary>ファイル一覧の1行。ツリー（<see cref="FileNodeViewModel"/>）と違い子を持たず、
 /// 一覧・並べ替えのための素の値（サイズ・更新日時・種類）を持つ。アイコンはツリーと同じ
 /// <see cref="FileIcons"/> から引く（種別ごとの共有インスタンスなので都度引いても配列参照ぶん）。</summary>
 public sealed partial class FileEntryViewModel : ObservableObject

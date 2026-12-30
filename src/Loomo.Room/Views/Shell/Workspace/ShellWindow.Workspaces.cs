@@ -169,8 +169,6 @@ public partial class ShellWindow : IWorkspaceRoomView {
         _vm.FolderTree.SetPendingViewState(workspace.TreeExpandedPaths, workspace.TreeSelectedPath);
         _vm.FolderTree.LoadRoot(workspace.RootPath, workspace.PinnedFolders, workspace.TreeRootPath);
         _vm.FolderTree.RestoreAdditionalFolders(workspace.AdditionalFolders);
-        // ファイル一覧はパンくずの起点・ピン・書き込み可否をワークスペースのフォルダー集合から決めるので、それが確定する LoadRoot のあと。
-        _vm.Files.Restore(workspace.Files?.Migrate(), workspace.RootPath);
         RestoreGitCompareBase(workspace);
         // ハーネスペインは記録の出どころがフォルダー集合で決まるので、これも LoadRoot のあと（§37.7）。
         _vm.Harness.Restore(workspace.Harness);
@@ -277,7 +275,6 @@ public partial class ShellWindow : IWorkspaceRoomView {
         snapshot.TreeExpandedPaths = _vm.FolderTree.CaptureExpandedPaths().ToList();
         snapshot.TreeSelectedPath = _vm.FolderTree.CaptureSelectedPath();
         snapshot.AdditionalFolders = _vm.FolderTree.CaptureAdditionalFolders().ToList();
-        snapshot.Files = _vm.Files.Capture();
         snapshot.Harness = _vm.Harness.Capture();
         snapshot.GitCompare = _vm.GitPanel.CompareBase.Capture();
         snapshot.GitCompareByRepository = _vm.GitPanel.CompareBase.CaptureAll();

@@ -166,7 +166,6 @@ public partial class ShellWindow : Window {
         // ペインの View まで、ここで組み立てない。
         DeferPaneContent(GitSessionHost, () => new GitSessionView());
         DeferPaneContent(SearchPaneHost, () => new SearchPanelView());
-        DeferPaneContent(FilesPaneHost, () => new FilesPaneView());
         DeferPaneContent(HarnessPaneHost, () => new HarnessPaneView());
         DeferPaneContent(TerminalSupportPaneHost, () => {
             // Claude の会話を読み物として描く（§39.4）。道具は Diff ペインと同じく部屋のプレビューのもの。
@@ -401,30 +400,12 @@ public partial class ShellWindow : Window {
             vm.SearchPanel.SetDefaultRoot(root);
             vm.Recent.RecordFolder(root);
         };
-        vm.FolderTree.GitBlameRequested += async (_, fullPath) => {
-            fullPath = Path.GetFullPath(fullPath);
-            await OpenFileInNewEditorTabAsync(fullPath);
-            FocusPane(PaneKind.Editor);
-            var tab = _editorTabs.FirstOrDefault(t =>
-                string.Equals(t.PeekFilePath, fullPath, StringComparison.OrdinalIgnoreCase));
-            tab?.Control.ExecuteCommand("Gblame");
-        };
+        vm.FolderTree.GitBlameRequested += async (_, fullPath) => await ShowGitBlameAsync(fullPath);
         vm.FolderTree.GitHistoryRequested += async (_, fullPath) => await SelectionActions.ShowGitHistoryAsync(fullPath);
         // リポジトリの印（§40.7）から頼まれた、画面の切替が要る操作。
         if (repositoryActions is not null) repositoryActions.Requested += OnRepositoryActionRequested;
         vm.FolderTree.CompareRequested += (_, request) => SelectionActions.CompareFilesInDiff(request);
         vm.FolderTree.RootStateChanged += (_, _) => SaveActiveWorkspaceSnapshot();
-        // ファイル一覧ペイン。素材の行き先（エディタ・ターミナル・Diff・検索・ブラウザ）と
-        // タブ追従はツリーと同じ受け口へ流す——どちらから操作しても結果が同じであるべきなので。
-        vm.Files.FileActivated += async (_, path) => await OpenFileInNewEditorTabAsync(path);
-        vm.Files.FolderNavigated += (_, path) => vm.Recent.RecordFolder(path);
-        vm.Files.OpenInBrowserRequested += async (_, path) => await OpenFileInBrowserAsync(path);
-        vm.Files.EntryRenamed += (_, e) => OnFolderTreeEntryRenamed(e);
-        vm.Files.EntryDeleted += (_, path) => OnFolderTreeEntryDeleted(path);
-        vm.Files.SetInTerminalRequested += OnSetInTerminalRequested;
-        vm.Files.CompareRequested += (_, request) => SelectionActions.CompareFilesInDiff(request);
-        vm.Files.SearchInFolderRequested += (_, path) => SearchInFolder(path);
-        vm.Files.StateChanged += (_, _) => SaveActiveWorkspaceSnapshot();
         // ハーネスペイン（§37）：根拠の記録・直す場所・設定ファイルはエディタで開く（素材の流れ）。
         // 行へ飛ぶのは開いたタブがそのファイルのときだけ（記録が消えていて開けなかったとき、無関係なタブのカーソルを動かさない）。
         vm.Harness.OpenRequested += async (_, request) => await OpenPathInEditorAsync(request.Path, request.Line, 0);
@@ -432,12 +413,7 @@ public partial class ShellWindow : Window {
         vm.Harness.Claude = new HarnessClaude(() => WorkStart, this, id => _paneActivity.IsTerminalBusy(id));
         vm.Harness.StateChanged += (_, _) => SaveActiveWorkspaceSnapshot();
         vm.FolderTree.OpenInViewerRequested += (_, path) => OpenPathInViewer(path);
-        vm.Files.OpenInViewerRequested += (_, path) => OpenPathInViewer(path);
-        vm.FolderTree.RevealInFilesPaneRequested += (_, path) => {
-            vm.Files.Reveal(path);
-            EnsurePaneVisibleOrSwapTopLeft(PaneKind.Files);
-            FocusPane(PaneKind.Files);
-        };
+        vm.FolderTree.RevealInFilesPaneRequested += (_, path) => _boxed?.ShowFiles(path);
         vm.GitSession.DiffOpenRequested += (_, target) => ShowDiff(target);
         // 切替がローカル変更で止まったら、退避して／持って切り替えるかを聞く（§24.99）。
         vm.GitSession.Commands.LocalChangesBlockCheckout = (branch, files, untracked) =>

@@ -12,6 +12,9 @@ internal sealed class FilesColumnDragDropController
 {
     private static bool _internalDrag;
 
+    /// <summary>一覧からファイルを運んでいる途中か。</summary>
+    internal static bool IsDragging => _internalDrag;
+
     private readonly ListBox _entryList;
     private readonly Func<FilesColumnViewModel?> _getViewModel;
     private readonly Func<IReadOnlyList<FileEntryViewModel>> _getSelection;

@@ -5,6 +5,9 @@ namespace sk0ya.Loomo.App.Services;
 /// <summary>ファイル一覧の自動列幅を、実測値と利用可能幅から決める。</summary>
 internal static class FilesColumnWidthPolicy
 {
+    private const double NameShare = 0.4;
+    private const double NarrowTypeWidth = 72;
+
     public static Dictionary<FilesColumnKey, double> ComputeAutoWidths(
         IReadOnlyDictionary<FilesColumnKey, double> contentWidths,
         IReadOnlyList<FilesColumnSetting> columns,
@@ -17,7 +20,18 @@ internal static class FilesColumnWidthPolicy
         var otherVisibleWidths = columns
             .Where(column => column.IsVisible && column.Key != FilesColumnKey.Name)
             .Sum(column => widths[column.Key]);
-        widths[FilesColumnKey.Name] = availableWidth - otherVisibleWidths;
+        var name = availableWidth - otherVisibleWidths;
+
+        // 並べて狭いときは、名前より先に「種類」を詰める（種類はアイコンと拡張子でも分かる）。
+        var shortage = Math.Min(contentWidths[FilesColumnKey.Name], availableWidth * NameShare) - name;
+        if (shortage > 0 && columns.Any(column => column.Key == FilesColumnKey.Type && column.IsVisible))
+        {
+            var given = Math.Clamp(widths[FilesColumnKey.Type] - NarrowTypeWidth, 0, shortage);
+            widths[FilesColumnKey.Type] -= given;
+            name += given;
+        }
+
+        widths[FilesColumnKey.Name] = name;
         return widths;
     }
 }

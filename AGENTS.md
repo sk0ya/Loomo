@@ -148,7 +148,7 @@ path.** A syntax language registered into the editor must implement `ILineStateS
 re-tokenizes the whole file. Child-process output is read through `ChildProcessIo` (dedicated threads), never the
 thread pool.
 
-`%APPDATA%/Loomo/` holds `settings.json`, `window.json` (main window placement), `workspaces/`, `trail.db`, `provenance.db` (§43), `viewers/` + `viewers-state.json` (§44.2), `motion/` (§44.3), `orders/` (§44.4; worktrees under
+`%APPDATA%/Loomo/` holds `settings.json`, `window.json` (main window placement), `files.json` (the file list opened from the title bar, §26.10), `workspaces/`, `trail.db`, `provenance.db` (§43), `viewers/` + `viewers-state.json` (§44.2), `motion/` (§44.3), `orders/` (§44.4; worktrees under
 `%LOCALAPPDATA%/Loomo/orders/`), `themes/<app|editor|terminal|preview>/` (user color themes per area, §3), `templates/` (the user's own new-file templates, §3), `lsp-servers.json`, `formatters.json`.
 
 ### sk0ya control libraries

@@ -23,7 +23,6 @@ public partial class ShellWindow : IEditorSupportPaneView {
     private MouseNavigationController MouseNavigation
         => _mouseNavigation ??= new MouseNavigationController(
             _paneElements, BrowserRoom.BrowserNavigateHistory,
-            (source, back) => PaneContent<FilesPaneView>(FilesPaneHost).NavigateHistory(source, back),
             back => { _ = SupportPane.EditorSupportNavigateHistoryAsync(back); },
             back => { _ = Locations.NavigateEditorLocationAsync(back); });
     private void OnShellPreviewMouseNavigate(object sender, MouseButtonEventArgs e) => MouseNavigation.Handle(e);

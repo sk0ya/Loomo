@@ -242,7 +242,7 @@ public sealed class WorkspaceSnapshot
     /// ワークスペースの持ち物として残す。</summary>
     public List<RecentTerminalCommandSnapshot> RecentTerminalCommands { get; set; } = new();
 
-    /// <summary>ファイル一覧ペイン（§26.10）の現在地と並べ替え。null の旧データはプライマリフォルダーから始める。</summary>
+    /// <summary>ファイル一覧（§26.10）の現在地と並べ替え。null の旧データはプライマリフォルダーから始める。</summary>
     public FilesPaneSnapshot? Files { get; set; }
 
     /// <summary>Git の比較基準（作業ツリー／ブランチ／分岐点）。null の旧データは作業ツリー基準。
@@ -308,7 +308,7 @@ public sealed class GitCompareSnapshot
     public string? Revision { get; set; }
 }
 
-/// <summary>ファイル一覧ペインの復元状態（カラム構成＋カラムごとの現在地）。</summary>
+/// <summary>ファイル一覧の復元状態（カラム構成＋カラムごとの現在地）。</summary>
 public sealed class FilesPaneSnapshot
 {
     /// <summary>表示カラム数（1／2／4）。</summary>
@@ -346,7 +346,7 @@ public sealed class FilesPaneSnapshot
     }
 }
 
-/// <summary>ファイル一覧ペインの1カラムぶん。「開いたまま離れたら開いたまま戻る」（§24.4）の対象は
+/// <summary>ファイル一覧の1カラムぶん。「開いたまま離れたら開いたまま戻る」（§24.4）の対象は
 /// <b>現在地と並び</b>で、絞り込み文字列は入れない——あれは今この瞬間の道具なので、
 /// 翌日戻ってきて一覧が虫食いになっている方が事故になる。</summary>
 public sealed class FilesColumnSnapshot
@@ -483,8 +483,7 @@ public enum PaneKind
     Search,
     // 数値で永続化されるため、新メンバーは必ず末尾へ追加する（既存 workspaces.json との互換維持）。
     TsIde,
-    /// <summary>ファイル一覧（エクスプローラ）ペイン。サイドバーのツリーとは別物で、
-    /// 1フォルダーぶんを平らに並べて並べ替え・絞り込み・一括操作をするViewer（§26.10）。</summary>
+    /// <summary>2026-12-30 に廃止（ファイル一覧は箱のタイトルバーから開く・§26.10）。数値で保存しているので値だけ残す。</summary>
     Files,
     /// <summary>ハーネスペイン。AI 開発ハーネスの改善箇所を記録から見つけ、根拠を辿り、版を比べる作業台（§37）。</summary>
     Harness,

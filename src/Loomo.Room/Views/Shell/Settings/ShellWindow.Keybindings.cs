@@ -54,7 +54,7 @@ public partial class ShellWindow {
             ["pane.layout.cycle"] = () => TransformPaneLayout(root => PaneLayoutTransforms.CyclePanes(root)),
             ["pane.layout.cycleBack"] = () => TransformPaneLayout(root => PaneLayoutTransforms.CyclePanes(root, forward: false)),
             ["pane.search"] = OpenOrCycleSearch,
-            ["pane.files"] = () => { EnsurePaneVisibleOrSwapTopLeft(PaneKind.Files); FocusPane(PaneKind.Files); },
+            ["pane.files"] = () => _boxed?.Command(BoxCommand.ShowFiles),
             ["pane.harness"] = () => { EnsurePaneVisibleOrSwapTopLeft(PaneKind.Harness); FocusPane(PaneKind.Harness); },
             ["pane.terminalSupport"] = () => { EnsurePaneVisibleOrSwapTopLeft(PaneKind.TerminalSupport); FocusPane(PaneKind.TerminalSupport); },
             ["pane.viewer"] = () => { EnsurePaneVisibleOrSwapTopLeft(PaneKind.Viewer); FocusPane(PaneKind.Viewer); },

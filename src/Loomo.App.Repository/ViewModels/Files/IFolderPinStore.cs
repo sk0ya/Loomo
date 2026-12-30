@@ -4,7 +4,7 @@ namespace sk0ya.Loomo.App.ViewModels;
 /// ただ1つで、DI では「自分自身」と「この interface」の両方に同じインスタンスを登録する
 /// （CLAUDE.md の「具象＋interface の二重登録」と同じ手）。
 ///
-/// <para>ファイル一覧ペイン（§26.10）にもピンの一覧・追加・解除が要るが、ピンは
+/// <para>ファイル一覧（§26.10）にもピンの一覧・追加・解除が要るが、ピンは
 /// <c>WorkspaceSnapshot.PinnedFolders</c>／<c>AdditionalFolders[].PinnedFolders</c> として
 /// <b>ツリー側が永続化している</b>。持ち主を2つにすると「片方で留めたのに、もう片方には出ない」
 /// が必ず起きる——LSP サーバー表を1つに寄せたのと同じ理由で、置き場所は増やさず窓口だけ開ける。</para></summary>

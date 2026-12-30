@@ -29,9 +29,7 @@ public partial class ShellWindow {
                 OnSetInTerminalRequested(this, new TerminalSetRequest(request.RepositoryRoot, IsDirectory: true));
                 break;
             case RepositoryActionKind.OpenInFiles:
-                EnsurePaneVisibleOrSwapTopLeft(PaneKind.Files);
-                _vm.Files.Reveal(request.RepositoryRoot);
-                FocusPane(PaneKind.Files);
+                _boxed?.ShowFiles(request.RepositoryRoot);
                 break;
         }
     }

@@ -5,7 +5,7 @@ using sk0ya.Loomo.App.Services.Infrastructure;
 
 namespace sk0ya.Loomo.App.Views;
 
-/// <summary>ファイル一覧ペインの1カラム。詳細リスト・並べ替え・絞り込み・複数選択・
+/// <summary>ファイル一覧の1カラム。詳細リスト・並べ替え・絞り込み・複数選択・
 /// ドラッグ＆ドロップ・右クリックを担う。
 ///
 /// <para>操作の語彙（右クリックの項目名と並び、Ctrl+C/X/V/D・F2・Delete）はサイドバーのツリー
@@ -72,6 +72,10 @@ public partial class FilesColumnView : UserControl
     /// <summary>このカラムへフォーカスを移す（ペインのフォーカス受け口から呼ばれる）。</summary>
     public void FocusList()
         => _keyboardInteraction.FocusList();
+
+    /// <summary>押すとボタンは消えるので、焦点を一覧へ移す。</summary>
+    private void OnReturnToWorkspace(object sender, RoutedEventArgs e)
+        => Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, FocusList);
 
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
     {

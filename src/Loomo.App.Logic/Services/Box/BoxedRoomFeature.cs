@@ -15,6 +15,10 @@ internal interface IBoxedRoomView
     void OpenWorkItem(WorkItemOrder order);
     /// <summary>箱の検索欄からの頼み（<see cref="RoomSearchAsk"/>）。</summary>
     void Search(RoomSearch search);
+    /// <summary>箱のファイル一覧からの頼み（エディタ・ターミナルなど、部屋の画面で続ける・開いているタブを合わせる）。</summary>
+    void DoFiles(FilesOrder order);
+    /// <summary>箱のファイル一覧で動かすファイルの、参照の更新。</summary>
+    Task<int> MoveFileAsync(FileMoveOrder order);
 }
 
 /// <summary>
@@ -89,6 +93,17 @@ internal sealed class BoxedRoomFeature : IDisposable
         BoxNative.AllowSetForegroundWindow(_link.ProcessId);
         _link.Tell(BoxOps.Command, command);
     }
+
+    /// <summary>箱のファイル一覧で、このワークスペースのその場所を出す。</summary>
+    public void ShowFiles(string path)
+    {
+        if (_vm.Workspaces.ActiveEntry?.RootPath is not { Length: > 0 } folder)
+            return;
+        BoxNative.AllowSetForegroundWindow(_link.ProcessId);
+        _link.Tell(BoxOps.Files, BoxOps.Write(new FilesPlaceOrder(folder, path)));
+    }
+
+    private FilesFacts Facts() => new([.. ((IFolderPinStore)_vm.FolderTree).AllPins], [.. _vm.Recent.RecentFiles], [.. _vm.Recent.FrequentFolders]);
 
     public void Fullscreen(bool on) => _link.Tell(BoxOps.Fullscreen, $"{Environment.ProcessId}:{(on ? "on" : "off")}");
     public void Flash() => _link.Tell(BoxOps.Flash);
@@ -166,9 +181,30 @@ internal sealed class BoxedRoomFeature : IDisposable
             case BoxOps.Search when BoxOps.Read<RoomSearch>(text) is { Text: not null } search:
                 _view.Search(search);
                 break;
-            case BoxOps.WorkItem when BoxOps.Read<WorkItemOrder>(text) is { } order:
-                _view.OpenWorkItem(order);
+            case BoxOps.WorkItem when BoxOps.Read<WorkItemOrder>(text) is { } item:
+                _view.OpenWorkItem(item);
                 break;
+            case BoxOps.FilesDo when BoxOps.Read<FilesOrder>(text) is { Path: not null } order:
+                _view.DoFiles(order);
+                break;
+            case BoxOps.FilesFacts:
+                return new InstanceRelay.Reply(true, Payload: BoxOps.Write(Facts()));
+            case BoxOps.FilesPin when BoxOps.Read<FilesPin>(text) is { Path: not null } pin:
+                IFolderPinStore pins = _vm.FolderTree;
+                if (pin.On)
+                    pins.Pin(pin.Path);
+                else
+                    pins.Unpin(pin.Path);
+                return new InstanceRelay.Reply(true, Payload: BoxOps.Write(Facts()));
+            case BoxOps.FileMove when BoxOps.Read<FileMoveOrder>(text) is { Source: not null, Destination: not null } move:
+                try
+                {
+                    return new InstanceRelay.Reply(true, Payload: (await _view.MoveFileAsync(move)).ToString(System.Globalization.CultureInfo.InvariantCulture));
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    return new InstanceRelay.Reply(false, Payload: ex.Message);
+                }
             case BoxOps.Suggest when BoxOps.Read<RoomSearch>(text) is { Text: not null } typed:
                 return new InstanceRelay.Reply(true, Payload: BoxOps.Write(await _vm.SearchPanel.SuggestAsync(typed.Text, typed.Place)));
             case BoxOps.Install:

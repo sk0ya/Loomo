@@ -52,7 +52,6 @@ public sealed class FilesRepositoryTests : IDisposable
     [Fact]
     public void ツリーを経由せずに_変更の印とリポジトリの根の行の印を出す() => TestDispatcher.Run(async () =>
     {
-        // folderTree を渡さない——サイドバーのツリーに依らず、全リポジトリの共有から受け取る。
         var column = NewColumn();
         await column.NavigateAsync(_work);
 
@@ -90,22 +89,6 @@ public sealed class FilesRepositoryTests : IDisposable
         await column.NavigateAsync(_web);
         Assert.False(column.IsRepositoryOverviewOpen);
     });
-
-    [Fact]
-    public async Task カラムを増やすとリポジトリを先に開く()
-    {
-        _ = _catalog.Repositories;
-        var pane = new FilesPaneViewModel(_workspace, FolderTreeCommandHandler.Unconfined(_workspace, new FileOperationHistory()),
-            _tree, new FakeFilePlacesProvider(), null, null, null, _status, _chips);
-        pane.Restore(snapshot: null, fallbackFolder: _work);
-        _created.Add(pane);
-
-        pane.ColumnCount = 4;
-
-        await Until(() => pane.Columns[2].CurrentFolder.Length > 0);
-        Assert.Equal(_api, pane.Columns[1].CurrentFolder);
-        Assert.Equal(_web, pane.Columns[2].CurrentFolder);
-    }
 
     [Fact]
     public void リポジトリ一覧は数の列を降順から並べ_同値は名前順()
@@ -150,7 +133,7 @@ public sealed class FilesRepositoryTests : IDisposable
 
     private FilesColumnViewModel NewColumn()
         => new(_workspace, FolderTreeCommandHandler.Unconfined(_workspace, new FileOperationHistory()), _tree,
-            new FakeFilePlacesProvider(), folderTree: null, gitStatus: _status, repositoryChips: _chips);
+            new FakeFilePlacesProvider(), gitStatus: _status, repositoryChips: _chips);
 
     private static FileEntryViewModel Entry(FilesColumnViewModel column, string name)
         => column.Entries.Single(e => e.Name == name);

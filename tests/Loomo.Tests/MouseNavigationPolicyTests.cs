@@ -27,15 +27,6 @@ public class MouseNavigationPolicyTests
     [Theory]
     [InlineData(MouseButton.XButton1, true)]
     [InlineData(MouseButton.XButton2, false)]
-    public void Resolve_ファイル一覧の上はファイル一覧の履歴へ(MouseButton button, bool back)
-    {
-        var command = MouseNavigationPolicy.Resolve(button, PaneKind.Files);
-        Assert.Equal(new MouseNavigationCommand(MouseNavigationTarget.Files, back), command);
-    }
-
-    [Theory]
-    [InlineData(MouseButton.XButton1, true)]
-    [InlineData(MouseButton.XButton2, false)]
     public void Resolve_エディタの上は場所の履歴へ(MouseButton button, bool back)
     {
         var command = MouseNavigationPolicy.Resolve(button, PaneKind.Editor);
@@ -46,7 +37,7 @@ public class MouseNavigationPolicyTests
     [InlineData(PaneKind.EditorSupport)]
     [InlineData(PaneKind.Terminal)]
     [InlineData(null)]
-    public void Resolve_ブラウザとファイル一覧とエディタ以外はEditorSupportのプレビュー履歴へ(PaneKind? pane)
+    public void Resolve_ブラウザとエディタ以外はEditorSupportのプレビュー履歴へ(PaneKind? pane)
     {
         var command = MouseNavigationPolicy.Resolve(MouseButton.XButton1, pane);
         Assert.Equal(new MouseNavigationCommand(MouseNavigationTarget.EditorSupport, Back: true), command);

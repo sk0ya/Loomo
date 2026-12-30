@@ -56,7 +56,7 @@ public sealed class FilesPaneShellTests : IDisposable
         var column = new FilesColumnViewModel(
             _workspace,
             FolderTreeCommandHandler.Unconfined(_workspace, _history),
-            _tree, new FakeFilePlacesProvider(), _tree);
+            _tree, new FakeFilePlacesProvider(), shellOperations: _shell, quickAccess: _quickAccess);
         column.Restore(snapshot: null, fallbackFolder: _root);
         _created.Add(column);
         return column;
@@ -70,13 +70,13 @@ public sealed class FilesPaneShellTests : IDisposable
         => new(Path.Combine(_root, name), isDirectory, 0, DateTime.Now);
 
     [Fact]
-    public void シェル操作の実体はツリーと同じインスタンスを使う() => TestDispatcher.Run(() =>
+    public void シェル操作の実体は渡されたものを使う() => TestDispatcher.Run(() =>
     {
         var column = CreateColumn();
 
-        // 別インスタンスを new すると、クイックアクセスの状態がツリーと一覧で割れる。
-        Assert.Same(_tree.ShellOperations, column.ShellOperations);
-        Assert.Same(_tree.QuickAccess, column.QuickAccess);
+        // 別インスタンスを new すると、クイックアクセスの状態が一覧どうしで割れる。
+        Assert.Same(_shell, column.ShellOperations);
+        Assert.Same(_quickAccess, column.QuickAccess);
         return Task.CompletedTask;
     });
 

@@ -36,9 +36,9 @@ internal sealed partial class BoxWindow : Window, IBoxView
     private DateTime _mainMenuClosedAt;
 
     public BoxWindow(BoxController box, WorkspaceListViewModel workspaces, Lazy<BoxSettingsViewModel> settings, TaskbarWorkspaceRecentService recent,
-        TitleBarViewModel titleBar, WorkItemsViewModel workItems)
+        TitleBarViewModel titleBar, WorkItemsViewModel workItems, Lazy<FilesBoardViewModel> files)
     {
-        (_box, _workspaces, _settings, _recent, _titleBar, _workItems) = (box, workspaces, settings, recent, titleBar, workItems);
+        (_box, _workspaces, _settings, _recent, _titleBar, _workItems, _files) = (box, workspaces, settings, recent, titleBar, workItems, files);
         InitializeComponent();
         TaskbarItemInfo = new TaskbarItemInfo();
         Tabs.ItemsSource = box.Rooms;
@@ -261,12 +261,16 @@ internal sealed partial class BoxWindow : Window, IBoxView
     IntPtr IBoxView.Handle => _handle;
     bool IBoxView.IsMinimized => WindowState == WindowState.Minimized;
     bool IBoxView.IsSpanned => _spanRestore is not null;
-    bool IBoxView.HoldsForeground => WorkspacePopup.IsOpen || _running.IsPinned || _work.IsPinned || _openMenus > 0 || _searching || !IsWindowEnabled(_handle);
+    bool IBoxView.HoldsForeground => WorkspacePopup.IsOpen || _running.IsPinned || _work.IsPinned || _filesWindow.IsPinned || _openMenus > 0 || _searching || !IsWindowEnabled(_handle);
     bool IBoxView.HasOpenWindows => _tools.Count > 0;
 
     ScreenRect? IBoxView.Slot(int index)
     {
-        var slot = index == 0 ? LeftSlot : RightSlot;
+        return PhysicalBounds(index == 0 ? LeftSlot : RightSlot);
+    }
+
+    private static ScreenRect? PhysicalBounds(FrameworkElement slot)
+    {
         if (slot.ActualWidth < 4 || slot.ActualHeight < 4 || PresentationSource.FromVisual(slot) is null)
             return null;
         var a = slot.PointToScreen(new Point());
@@ -288,6 +292,7 @@ internal sealed partial class BoxWindow : Window, IBoxView
         SearchPlaceText.Text = _box.SearchPlaceLabel;
         SearchPlaceButton.ToolTip = $"探す場所：{SearchPlaceText.Text}";   // 長い名前は欄では切れる
         ShowItems();
+        RefreshFiles();
         TileButton.ToolTip = pair ? "並べるのをやめる" : "左右に並べる";
         System.Windows.Automation.AutomationProperties.SetName(TileButton, (string)TileButton.ToolTip);
         if (pair)
@@ -371,6 +376,7 @@ internal sealed partial class BoxWindow : Window, IBoxView
             _work.Raise();
         else
             _work.Close();
+        _filesWindow.OnForeground(on);
     }
 
     void IBoxView.ShowError(string message) => Dialogs.Message(this, message, "Loomo", MessageBoxButton.OK, MessageBoxImage.Error);

@@ -1,6 +1,6 @@
 ﻿namespace sk0ya.Loomo.App.Services;
 
-/// <summary>エクスプローラー（フォルダーツリー／ファイル一覧ペイン）で行われたファイル操作の種類。</summary>
+/// <summary>エクスプローラー（フォルダーツリー／ファイル一覧）で行われたファイル操作の種類。</summary>
 public enum FileOperationKind
 {
     /// <summary>新規ファイル／フォルダーの作成。</summary>
@@ -56,7 +56,7 @@ public sealed record FileOperationResult(string Description, IReadOnlyList<FileO
 /// ワークスペース配下への限定を逆操作へ持ち込んではいけない——外から持ち込んだファイルを移動で
 /// 受け入れた直後の Undo（＝ワークスペース外の元の場所へ戻す）が拒否されてしまう。</para>
 ///
-/// <para>ツリーとファイル一覧ペインは同じ履歴（DI シングルトン）を共有する。部屋の中のファイル操作は
+/// <para>ツリーとファイル一覧は同じ履歴（DI シングルトン）を共有する。部屋の中のファイル操作は
 /// どのペインから行っても 1 本の履歴、という意味づけ。永続化はしない（アプリを閉じたら消える）。</para></summary>
 public sealed class FileOperationHistory
 {

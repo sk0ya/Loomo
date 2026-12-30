@@ -1,0 +1,69 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using sk0ya.Loomo.App.Services;
+using sk0ya.Loomo.App.ViewModels;
+using sk0ya.Loomo.App.Views;
+
+namespace ViewHarness.Scenes;
+
+/// <summary>箱のファイル一覧（§26.10）。実物の <see cref="FilesBoardView"/> に、一時フォルダーに作った見本のワークスペースを並べる。</summary>
+public sealed class FilesBoardScene : IScene, IFilesRooms
+{
+    // パンくずに出るので、人の名前が入らない所に置く（承知済みの一覧に残るため）。
+    private readonly string _root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonDocuments), "loomo-vh-files");
+    private FilesBoardViewModel? _board;
+
+    public string Name => "files-board";
+    public string Description => "箱のファイル一覧（1・2・3・4 カラム・長い名前・消えたフォルダー・絞り込み・空・ワークスペース無し）";
+    public Size Size => new(1100, 640);
+
+    public FrameworkElement Build()
+    {
+        _board?.Dispose();
+        if (Directory.Exists(_root))
+            Directory.Delete(_root, recursive: true);
+        foreach (var name in new[] { "Loomo", "Editor", "Terminal", "とても長い名前のワークスペースでカラムの幅を使い切ってしまうもの" })
+        {
+            foreach (var folder in new[] { "docs", "src", "tests", "空のフォルダー" })
+                Directory.CreateDirectory(Path.Combine(_root, name, folder));
+            foreach (var file in new[] { "README.md", "AGENTS.md", "app.csproj", "とても長い名前のファイルで一覧の名前の列に収まりきらないもの.txt" })
+                File.WriteAllText(Path.Combine(_root, name, file), new string('x', file.Length * 300));
+        }
+        _board = new FilesBoardViewModel(new FilesBoardStore(Path.Combine(_root, "files.json")), this,
+            new FilesBoardServices(new Places(), new FileOperationHistory()));
+        Tabs("Loomo");
+        _board.Open();
+        return new FilesBoardView { DataContext = _board };
+    }
+
+    private void Tabs(params string[] names)
+        => _board!.SetTabs([.. names.Select((n, i) => new FilesTab(Path.Combine(_root, n), n,
+            i == 0 ? [Path.Combine(_root, n), Path.Combine(_root, "Editor")] : [Path.Combine(_root, n)], i == 0))]);
+
+    public IEnumerable<SceneStep> Steps(FrameworkElement root) =>
+    [
+        new SceneStep("two", () => { Tabs("Loomo", "Editor"); _board!.ColumnCount = 2; }),
+        new SceneStep("three", () => { _board!.ColumnCount = 4; Tabs("Loomo", "Editor", "Terminal"); }),
+        new SceneStep("four", () => Tabs("Loomo", "Editor", "Terminal", "とても長い名前のワークスペースでカラムの幅を使い切ってしまうもの")),
+        new SceneStep("states", () =>
+        {
+            _board!.Columns[0].Content.Navigate(Path.Combine(_root, "Loomo", "空のフォルダー"));
+            _board.Columns[1].Content.IsFilterBarOpen = true;
+            _board.Columns[1].Content.Filter = "md";
+            _board.Columns[3].Content.Restore(new FilesColumnSnapshot { CurrentFolder = Path.Combine(_root, "消えたフォルダー") }, _root);
+        }),
+        new SceneStep("none", () => Tabs()),
+    ];
+
+    public Task<FilesFacts?> FactsAsync(string folder) => Task.FromResult<FilesFacts?>(null);
+    public Task<FilesFacts?> PinAsync(string folder, FilesPin pin) => Task.FromResult<FilesFacts?>(null);
+    public void OpenFile(string folder, string path) { }
+    public void Do(string folder, FilesOrder order) { }
+
+    private sealed class Places : IFilePlacesProvider
+    {
+        public IReadOnlyList<FilesPlace> QuickAccess() => [];
+        public IReadOnlyList<FilesPlace> Drives() => [];
+    }
+}

@@ -22,7 +22,7 @@ namespace sk0ya.Loomo.App.ViewModels;
 /// 構築・選択、表示ルートの差し替え、ピンマークの反映。</summary>
 public sealed partial class FolderTreeViewModel : IFolderPinStore
 {
-    // ===== IFolderPinStore（ファイル一覧ペインと共有する窓口・§26.10） =====
+    // ===== IFolderPinStore（ファイル一覧と共有する窓口・§26.10） =====
     // ピンの実体・永続化はここが持ったまま、読み書きの口だけを interface で開ける。
 
     /// <summary>全ワークスペースフォルダーぶんのピン（マルチルートではフォルダーをまたいで集める）。

@@ -17,7 +17,7 @@ public static class PaletteCatalogCommands
              || id.StartsWith("tab.switchRecent", StringComparison.Ordinal)
              || id.StartsWith("tab.goto", StringComparison.Ordinal)
              || id.StartsWith("pane.resize.", StringComparison.Ordinal)
-             || id is "pane.files" or "pane.harness" or "pane.terminalSupport" or "pane.viewer"
+             || id is "pane.harness" or "pane.terminalSupport" or "pane.viewer"
                  or "pane.browserSupport" or "pane.grabble" or "mode.toggle");
 
     /// <summary>

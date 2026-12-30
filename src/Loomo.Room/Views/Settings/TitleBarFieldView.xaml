@@ -18,6 +18,9 @@
                 <DataTrigger Binding="{Binding Id}" Value="workitems">
                     <Setter Property="Data" Value="{StaticResource WorkItemsGlyph}" />
                 </DataTrigger>
+                <DataTrigger Binding="{Binding Id}" Value="files">
+                    <Setter Property="Data" Value="{StaticResource FilesGlyph}" />
+                </DataTrigger>
                 <DataTrigger Binding="{Binding Id}" Value="search">
                     <Setter Property="Data" Value="{StaticResource SearchGlyph}" />
                 </DataTrigger>

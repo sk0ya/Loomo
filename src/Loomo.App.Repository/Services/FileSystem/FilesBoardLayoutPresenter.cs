@@ -2,13 +2,11 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using sk0ya.Loomo.App.ViewModels;
 
 namespace sk0ya.Loomo.App.Services;
 
-/// <summary>表示列数に応じて、再利用するカラムのビュー（Files ペインの FilesColumnView）を Grid へ配置する。
-/// 配置に要るのは DataContext と Grid の位置だけなので、ビューの型は知らない。</summary>
-internal static class FilesPaneLayoutPresenter
+/// <summary>ファイル一覧のカラムのビューを Grid へ並べる。1 枚・左右 2 枚・上 2 枚と下 1 枚・2×2。</summary>
+internal static class FilesBoardLayoutPresenter
 {
     private const double SplitterThickness = 4;
 
@@ -22,14 +20,13 @@ internal static class FilesPaneLayoutPresenter
     public static void Rebuild(
         Grid host,
         IReadOnlyList<FrameworkElement> views,
-        FilesPaneViewModel viewModel,
         Brush border,
         Brush accent)
     {
         Clear(host);
-        var count = Math.Clamp(viewModel.ColumnCount, 1, views.Count);
+        var count = views.Count;
         var columns = count >= 2 ? 2 : 1;
-        var rows = count == 4 ? 2 : 1;
+        var rows = count > 2 ? 2 : 1;
 
         for (var c = 0; c < columns; c++)
         {
@@ -47,16 +44,14 @@ internal static class FilesPaneLayoutPresenter
         for (var i = 0; i < views.Count; i++)
         {
             var view = views[i];
-            view.DataContext = i < viewModel.AllColumns.Count ? viewModel.AllColumns[i] : null;
-            if (i >= count)
-                continue;
             Grid.SetColumn(view, (i % columns) * 2);
             Grid.SetRow(view, (i / columns) * 2);
+            Grid.SetColumnSpan(view, count == 3 && i == 2 ? 3 : 1);   // 端数の 1 枚は横いっぱい
             host.Children.Add(view);
         }
 
         if (columns == 2)
-            for (var r = 0; r < rows; r++)
+            for (var r = 0; r < (count == 3 ? 1 : rows); r++)
                 host.Children.Add(NewSplitter(border, accent, column: 1, row: r * 2, vertical: true));
         if (rows == 2)
             host.Children.Add(NewSplitter(border, accent, column: 0, row: 1,
@@ -74,7 +69,7 @@ internal static class FilesPaneLayoutPresenter
             ResizeDirection = vertical ? GridResizeDirection.Columns : GridResizeDirection.Rows,
             ResizeBehavior = GridResizeBehavior.PreviousAndNext,
             Cursor = vertical ? Cursors.SizeWE : Cursors.SizeNS,
-            ToolTip = "ドラッグでカラムの幅を変える",
+            ToolTip = vertical ? "ドラッグでカラムの幅を変える" : "ドラッグでカラムの高さを変える",
         };
         splitter.MouseEnter += (_, _) => splitter.Background = accent;
         splitter.MouseLeave += (_, _) => splitter.Background = border;

@@ -115,6 +115,7 @@ public static class CommandCatalog
         new CommandDescriptor("room.previous", CatRoom, "前のワークスペースのタブへ", "Ctrl+W Shift+Tab"),
         new CommandDescriptor("sidebar.running", CatRoom, "動いているものを開く", null),   // 名前はサイドバーにあった頃のまま（人の割り当てを残す）
         new CommandDescriptor("room.workItems", CatRoom, "自分の Work Items を開く", null),
+        new CommandDescriptor("pane.files", CatRoom, "ファイル一覧を開く", null),   // 名前はペインだった頃のまま（人の割り当てを残す）
         new CommandDescriptor("room.tile", CatRoom, "ワークスペースを左右に並べる／並べるのをやめる", null),
         new CommandDescriptor("room.moveLeft", CatRoom, "このワークスペースのタブを左へ動かす", null),
         new CommandDescriptor("room.moveRight", CatRoom, "このワークスペースのタブを右へ動かす", null),
@@ -166,9 +167,6 @@ public static class CommandCatalog
         new CommandDescriptor("pane.layout.cycleBack", CatPane, "ペインの中身を前の枠へ送る（枠はそのまま）", null),
         // 検索だけは VS Code 流に既定キーを与える（全文検索の起点なので毎回使う）。
         new CommandDescriptor("pane.search", CatPane, "検索を開く", "Ctrl+Shift+F"),
-        // ファイル一覧は既定キーを与えない（サイドバーのツリーと役割が違うだけで、
-        // 毎回使う起点ではない。割り当てたい人は設定画面から付けられる）。
-        new CommandDescriptor("pane.files", CatPane, "ファイル一覧を開く", null),
         // ハーネスも既定キーなし（毎回の起点ではない。§37）。
         new CommandDescriptor("pane.harness", CatPane, "ハーネスを開く", null),
         // ターミナルサポートも既定キーなし（ターミナルの脇に出しておく面で、呼びに行く起点ではない。§39）。

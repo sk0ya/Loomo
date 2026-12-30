@@ -7,7 +7,6 @@ namespace sk0ya.Loomo.App.Services;
 internal sealed class MouseNavigationController(
     IReadOnlyDictionary<PaneKind, FrameworkElement> paneElements,
     Action<bool> navigateBrowser,
-    Action<DependencyObject?, bool> navigateFiles,
     Action<bool> navigateEditorSupport,
     Action<bool> navigateEditor)
 {
@@ -24,9 +23,6 @@ internal sealed class MouseNavigationController(
         {
             case MouseNavigationTarget.Browser:
                 navigateBrowser(command.Back);
-                break;
-            case MouseNavigationTarget.Files:
-                navigateFiles(e.OriginalSource as DependencyObject, command.Back);
                 break;
             case MouseNavigationTarget.Editor:
                 navigateEditor(command.Back);

@@ -5,8 +5,6 @@ public enum MouseNavigationTarget
 {
     /// <summary>ブラウザペインの履歴（ポインタがブラウザペインの上にあるとき）。</summary>
     Browser,
-    /// <summary>ファイル一覧ペインの現在のカラム履歴。</summary>
-    Files,
     /// <summary>EditorSupport のプレビュー履歴（既定）。</summary>
     EditorSupport,
     /// <summary>エディタの場所の履歴（ファイル＋行。<see cref="EditorLocationHistory"/>）。</summary>
@@ -37,13 +35,12 @@ public static class MouseNavigationPolicy
         };
         if (back is not { } goBack)
             return null;
-        // ブラウザ／ファイル一覧の上では、それぞれのペイン自身の履歴へ。エディタの上では
+        // ブラウザの上では、ブラウザの履歴へ。エディタの上では
         // キーボードの「戻る／進む」と同じ場所の履歴へ（ファイル単位ではなく行まで戻る）。
         // それ以外（ターミナル・EditorSupport・ペイン外の余白）は従来どおり EditorSupport のプレビュー履歴へ。
         var target = paneUnderPointer switch
         {
             PaneKind.Browser => MouseNavigationTarget.Browser,
-            PaneKind.Files => MouseNavigationTarget.Files,
             PaneKind.Editor => MouseNavigationTarget.Editor,
             _ => MouseNavigationTarget.EditorSupport,
         };

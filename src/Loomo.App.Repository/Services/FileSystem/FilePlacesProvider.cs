@@ -3,7 +3,7 @@ using sk0ya.Loomo.App.ViewModels;
 
 namespace sk0ya.Loomo.App.Services;
 
-/// <summary>ファイル一覧ペインの「場所」候補のうち、<b>ワークスペースの外</b>にあるもの
+/// <summary>ファイル一覧の「場所」候補のうち、<b>ワークスペースの外</b>にあるもの
 /// （Windows のクイックアクセス・ドライブ）を供給する。ワークスペースフォルダーとピン留めは
 /// アプリ側が持っているので、ここでは扱わない。</summary>
 public interface IFilePlacesProvider

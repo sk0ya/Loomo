@@ -5,17 +5,17 @@ using sk0ya.Loomo.Core.Abstractions;
 
 namespace sk0ya.Loomo.App.Services;
 
-/// <summary>フォルダーツリー／ファイル一覧ペインから要求されるファイル操作を実行する。
+/// <summary>フォルダーツリー／ファイル一覧から要求されるファイル操作を実行する。
 ///
 /// <para><b>ワークスペース配下への限定は「エージェントの手綱」であって人間の足枷ではない</b>
 /// （設計書 §10 はツールのパストラバーサル防止の話）。ツリーはワークスペースしか映さないので
-/// 既定は限定つき（<see cref="IWorkspaceService.ResolvePath"/> 経由）だが、ファイル一覧ペインは
+/// 既定は限定つき（<see cref="IWorkspaceService.ResolvePath"/> 経由）だが、ファイル一覧は
 /// 外のフォルダーも開けるファイラなので <see cref="Unconfined"/> を使い、エクスプローラーと同じに
 /// 振る舞う。AI の <c>write_file</c>／<c>edit_file</c> は従来どおり ResolvePath を通るので、
 /// エージェント側の防御は変わらない。</para>
 ///
 /// <para>成功した操作は <see cref="FileOperationHistory"/> へ 1 件ずつ記録し、Undo／Redo（逆操作）は
-/// そちらが持つ。履歴はツリーとファイル一覧ペインで共有する 1 本（DI シングルトン）なので、
+/// そちらが持つ。履歴は部屋のツリー（箱ではファイル一覧）で共有する 1 本（DI シングルトン）なので、
 /// 限定つき・限定なしのどちらのインスタンスから行った操作も同じ履歴に積まれる。</para></summary>
 public sealed class FolderTreeCommandHandler
 {
@@ -38,12 +38,12 @@ public sealed class FolderTreeCommandHandler
         _moveParticipant = moveParticipant;
     }
 
-    /// <summary>ワークスペース外でも操作できる版（ファイル一覧ペイン用）。</summary>
+    /// <summary>ワークスペース外でも操作できる版（ファイル一覧用）。</summary>
     public static FolderTreeCommandHandler Unconfined(
         IWorkspaceService workspace, FileOperationHistory history, IFileMoveParticipant? moveParticipant = null)
         => new(workspace, history, false, moveParticipant);
 
-    /// <summary>Undo／Redo の履歴（ツリーとファイル一覧ペインで共有）。</summary>
+    /// <summary>Undo／Redo の履歴。</summary>
     public FileOperationHistory History => _history;
 
     /// <summary>パスの正規化。限定つきなら <see cref="IWorkspaceService.ResolvePath"/>（ワークスペース外は拒否）、

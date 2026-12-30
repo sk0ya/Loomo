@@ -395,7 +395,7 @@ public partial class FolderTreeView
         => FolderTreeFileCommandController.CopyNames(CurrentSelection(ContextNode(sender)));
 
     // ===== コピー／切り取り／貼り付け =====
-    // 受け渡しの規則（ファイルドロップリスト・Preferred DropEffect）はファイル一覧ペインと共有する
+    // 受け渡しの規則（ファイルドロップリスト・Preferred DropEffect）はファイル一覧と共有する
     // FileClipboard が持つ。ここは「何を選んでいるか」だけを決める。
 
     private void OnCopyClick(object sender, RoutedEventArgs e)

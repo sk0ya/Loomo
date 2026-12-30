@@ -9,8 +9,8 @@ using sk0ya.Loomo.Services;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
-/// <summary>ファイル一覧ペインの<b>1カラム</b>＝1フォルダーぶんの一覧。ペイン（<see cref="FilesPaneViewModel"/>）は
-/// これを最大4つ持ち、1／2／4カラムで見せる。カラムは現在地・履歴・並べ替え・絞り込み・選択を
+/// <summary>ファイル一覧の<b>1カラム</b>＝1フォルダーぶんの一覧。箱のファイル一覧（<see cref="FilesBoardViewModel"/>）は
+/// これを最大4つ並べて見せる。カラムは現在地・履歴・並べ替え・絞り込み・選択を
 /// それぞれ独立に持つ——2つ並べて左から右へ移す、が2カラムの主目的なので、状態を共有させない。
 ///
 /// <para>操作の実体（作成・名前変更・削除・貼り付け）はツリーと同じ <see cref="FolderTreeCommandHandler"/>
@@ -22,7 +22,6 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
     private readonly IWorkspaceService _workspace;
     private readonly FolderTreeCommandHandler _commands;
     private readonly IFolderPinStore _pins;
-    private readonly FolderTreeViewModel? _folderTree;
     private readonly IFilePlacesProvider _places;
     private readonly IFileThumbnailService? _thumbnails;
     private readonly DebouncedFolderWatcher _watcher;
@@ -55,11 +54,12 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
         FolderTreeCommandHandler commands,
         IFolderPinStore pins,
         IFilePlacesProvider places,
-        FolderTreeViewModel? folderTree = null,
         IFileThumbnailService? thumbnails = null,
         RecentItemsViewModel? recent = null,
         GitWorkspaceStatus? gitStatus = null,
-        GitRepositoryChips? repositoryChips = null)
+        GitRepositoryChips? repositoryChips = null,
+        IShellFileOperations? shellOperations = null,
+        IQuickAccessService? quickAccess = null)
     {
         _gitStatus = gitStatus;
         _repositoryChips = repositoryChips;
@@ -75,17 +75,15 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
         _workspace = workspace;
         _commands = commands;
         _pins = pins;
-        _folderTree = folderTree;
+        _shellOperations = shellOperations;
+        _quickAccess = quickAccess;
         _places = places;
         _thumbnails = thumbnails;
         Recent = recent;
         _watcher = new DebouncedFolderWatcher(Refresh);
-        // Git の状態は全リポジトリの共有（§40.6）から直接受ける——ツリーがどの表示ルートで出しているか、
-        // そもそもサイドバーにツリーが出ているかに依らない（§40.8.2）。共有が無い（テスト）ときだけツリーから借りる。
+        // Git の状態は全リポジトリの共有（§40.6）から受ける。
         if (_gitStatus is not null)
             _gitStatus.StatusLoaded += OnRepositoryStatusLoaded;
-        else if (_folderTree is not null)
-            _folderTree.GitStatusChanged += OnGitStatusChanged;
         EntriesView = CollectionViewSource.GetDefaultView(Entries);
         _groupDescription = new FilesGroupDescription(this);
         foreach (var setting in CreateColumnSettings())
@@ -96,11 +94,13 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
         _pins.PinsChanged += OnPinsChanged;
         if (Recent is not null)
             Recent.Changed += OnRecentChanged;
-        FileIcons.PaletteChanged += (_, _) =>
-        {
-            foreach (var entry in Entries)
-                entry.RefreshIcon();
-        };
+        FileIcons.PaletteChanged += OnPaletteChanged;
+    }
+
+    private void OnPaletteChanged(object? sender, EventArgs e)
+    {
+        foreach (var entry in Entries)
+            entry.RefreshIcon();
     }
 
     public ObservableCollection<FileEntryViewModel> Entries { get; } = new();
@@ -133,7 +133,7 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
     private void OnRepositoryStatusLoaded(object? sender, string repositoryRoot)
     {
         var folder = CurrentFolder;
-        if (folder.Length == 0
+        if (folder.Length == 0 || _suspended
             || !(sk0ya.Loomo.Core.Files.WorkspacePaths.IsWithin(repositoryRoot, folder)
                  || sk0ya.Loomo.Core.Files.WorkspacePaths.IsWithin(folder, repositoryRoot)))
             return;
@@ -284,6 +284,16 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] private string _emptyMessage = "フォルダーが開かれていません。";
 
+    /// <summary>見ていたフォルダーが無くなった。理由と、ワークスペースへ戻るボタンを出す。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanReturnToWorkspace))]
+    private bool _isFolderMissing;
+
+    public bool CanReturnToWorkspace => IsFolderMissing && _workspace.Folders.Any(Directory.Exists);
+
+    [RelayCommand]
+    private void ReturnToWorkspace() => _ = NavigateAsync(_workspace.Folders.FirstOrDefault(Directory.Exists));
+
     /// <summary>このカラムが操作対象（キーボードの行き先・ペインの現在地）か。</summary>
     [ObservableProperty] private bool _isActive;
 
@@ -305,7 +315,7 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
     private string MarkFor(FilesSortColumn column)
         => SortColumn != column ? "" : SortDescending ? " ▼" : " ▲";
 
-    // ファイルを開く要求（ダブルクリック／Enter）。ペイン経由で ShellWindow がエディタタブで開く。
+    // ファイルを開く要求（ダブルクリック／Enter）。そのワークスペースの部屋がエディタで開く。
     public event EventHandler<string>? FileActivated;
     public event EventHandler<EntryRenamedEventArgs>? EntryRenamed;
     public event EventHandler<string>? EntryDeleted;
@@ -503,6 +513,31 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void Refresh() => LoadEntries(preserveSelection: true);
 
+    private bool _suspended;
+
+    /// <summary>画面に出ていない間は、フォルダーも git も見張らない。</summary>
+    public void Suspend()
+    {
+        if (_suspended)
+            return;
+        _suspended = true;
+        _watcher.Watch("");
+        CancelThumbnailLoads();
+        CancelGitStatusLoad();
+    }
+
+    /// <summary>また出す。閉じている間の変化を取り込む（選択と並びは保つ）。</summary>
+    public void Resume()
+    {
+        if (!_suspended)
+            return;
+        _suspended = false;
+        if (CurrentFolder.Length == 0)
+            return;
+        _watcher.Watch(CurrentFolder, includeSubdirectories: false);
+        Refresh();
+    }
+
     // ===== ピン留め（ツリーと共有・IFolderPinStore） =====
     // 対象は「選んでいるフォルダー行」または現在地。ワークスペース配下だけが対象で、
     // 外の場所は Windows のクイックアクセス側で辿る（ピンはワークスペースの持ち物なので）。
@@ -698,9 +733,13 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
         Filter = "";   // 絞り込みは「今この瞬間の道具」なので持ち越さない
         IsFilterBarOpen = false;
 
+        // 前回のフォルダーが無くなっていても黙って別の場所を出さず、そこにいたまま知らせる（IsFolderMissing）。
         var target = snapshot?.CurrentFolder;
-        if (!TryNormalizeFolder(target, out var folder) && !TryNormalizeFolder(fallbackFolder, out folder))
+        if (!TryNormalizeFolder(target, out var folder) && target is not null && Path.IsPathFullyQualified(target))
+            folder = target;
+        if (folder.Length == 0 && !TryNormalizeFolder(fallbackFolder, out folder))
         {
+            IsFolderMissing = false;
             CurrentFolder = "";
             _all = new List<FileEntryViewModel>();
             Entries.Clear();
@@ -734,7 +773,8 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
             GroupBy = GroupBy,
             ShowHidden = ShowHiddenFiles,
             DisplayMode = DisplayMode,
-            ColumnSettings = CaptureLayout().Columns,
+            // 中身に合わせただけの幅は書かない：書くと、次は人が決めた幅として戻り、大きさを変えても付いてこない。
+            ColumnSettings = ColumnWidthsAreAuto && IsDefaultOrderAndVisibility(CaptureLayout()) ? [] : CaptureLayout().Columns,
             FolderColumnSettings = _folderLayouts.ToDictionary(
                 pair => pair.Key,
                 pair => new FilesColumnLayoutSnapshot
@@ -798,14 +838,6 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
 
         if (await LoadEntriesAsync(folder).ConfigureAwait(true))
             RequestAutoColumnWidths();
-    }
-
-    private void OnGitStatusChanged(object? sender, EventArgs e)
-    {
-        if (CurrentFolder.Length == 0)
-            return;
-
-        StartGitStatusLoad(_all, CurrentFolder);
     }
 
     /// <summary>「種類」列が拡張子（<c>MD</c>）を出していた頃の既定幅。保存済みレイアウトの
@@ -1184,7 +1216,7 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
     // ===== 一覧の読み込み・並べ替え・絞り込み =====
 
     private readonly record struct EntryLoadResult(
-        List<FileEntryViewModel> Items, bool ReadFailed);
+        List<FileEntryViewModel> Items, bool ReadFailed, bool Missing = false);
 
     private void LoadEntries(bool preserveSelection)
     {
@@ -1222,7 +1254,7 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
     private static EntryLoadResult EnumerateEntries(string folder, CancellationToken cancellationToken)
     {
         if (folder.Length == 0 || !Directory.Exists(folder))
-            return new EntryLoadResult(new List<FileEntryViewModel>(), ReadFailed: false);
+            return new EntryLoadResult(new List<FileEntryViewModel>(), ReadFailed: false, Missing: folder.Length > 0);
 
         var items = new List<FileEntryViewModel>();
         try
@@ -1259,6 +1291,7 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
     private void ApplyLoadedEntries(
         EntryLoadResult result, bool preserveSelection, string folder)
     {
+        IsFolderMissing = result.Missing;
         if (result.ReadFailed)
         {
             _all = new List<FileEntryViewModel>();
@@ -1272,36 +1305,36 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
         // git プロセスの起動は StartGitStatusLoad でバックグラウンドに分離する。
         foreach (var entry in result.Items)
             entry.GitStatus = _gitStatus?.StatusForPath(entry.FullPath, entry.IsDirectory)
-                ?? _folderTree?.GitStatusForPath(entry.FullPath, entry.IsDirectory)
                 ?? GitChangeKind.None;
 
         _all = result.Items;
         ApplyView(preserveSelection);
-        StartGitStatusLoad(result.Items, folder);
+        StartGitStatusLoad(result.Items, folder, fresh: true);
     }
 
-    private void StartGitStatusLoad(IReadOnlyList<FileEntryViewModel> entries, string folder)
+    /// <param name="fresh">見ているフォルダーのリポジトリは git から読み直す（ファイルの中身だけの変更は、.git の見張りに掛からない）。</param>
+    private void StartGitStatusLoad(IReadOnlyList<FileEntryViewModel> entries, string folder, bool fresh = false)
     {
-        if ((_folderTree is null && _gitStatus is null) || entries.Count == 0)
+        if (_gitStatus is null || entries.Count == 0)
             return;
 
         CancelGitStatusLoad();
         var cts = new CancellationTokenSource();
         _gitStatusCts = cts;
-        _ = LoadGitStatusesAsync(entries, folder, cts);
+        _ = LoadGitStatusesAsync(_gitStatus, entries, folder, fresh, cts);
     }
 
     private async Task LoadGitStatusesAsync(
-        IReadOnlyList<FileEntryViewModel> entries, string folder, CancellationTokenSource cts)
+        GitWorkspaceStatus git, IReadOnlyList<FileEntryViewModel> entries, string folder, bool fresh, CancellationTokenSource cts)
     {
         try
         {
             var (statuses, chips) = await Task.Run(() =>
             {
                 var pairs = entries.Select(entry => (entry.FullPath, entry.IsDirectory)).ToList();
-                var found = _gitStatus is not null
-                    ? _gitStatus.StatusesForPaths(pairs, cts.Token)
-                    : _folderTree!.GitStatusesForPaths(pairs);
+                if (fresh && git.Catalog.RepositoryFor(folder) is { } here)
+                    git.Load(here.Root, fresh: true, cts.Token);
+                var found = git.StatusesForPaths(pairs, cts.Token);
                 // リポジトリの根のフォルダー行に印（§40.8.2）。一覧はここ（背景）で作ってよい。
                 var repoChips = new Dictionary<string, RepositoryChipViewModel>(StringComparer.OrdinalIgnoreCase);
                 if (_repositoryChips is not null)
@@ -1324,6 +1357,9 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
                     ? status : GitChangeKind.None;
                 entry.Repository = chips.TryGetValue(entry.FullPath, out var chip) ? chip : null;
             }
+            // 起こした直後は、パンくずを組んだ時点でリポジトリの一覧がまだ無い。
+            if (Breadcrumbs.Any(b => b.Repository != _repositoryChips?.ForKnownRootPath(b.FullPath)))
+                UpdateBreadcrumbs();
             ApplyView(preserveSelection: true);
         }
         catch (OperationCanceledException) { }
@@ -1371,8 +1407,12 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
 
         IsEmpty = CurrentFolder.Length == 0 || arranged.Count == 0;
         if (CurrentFolder.Length > 0 && arranged.Count == 0)
-            EmptyMessage = _all.Count == 0
+            EmptyMessage = IsFolderMissing
+                ? "このフォルダーは見つかりません。移動・削除されたか、ドライブがつながっていません。"
+                : _all.Count == 0
                 ? "このフォルダーは空です。"
+                : Filter.Length == 0
+                ? "隠しファイルのほかには何もありません。"
                 : "絞り込みに一致する項目がありません。";
 
         UpdateThumbnails();
@@ -1619,10 +1659,9 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
     }
 
     // ===== Undo / Redo =====
-    // 履歴はツリー（エクスプローラー）と共有する 1 本。どちらのペインで行った操作も、
-    // どちらのペインからでも同じ順に戻せる。
+    // 履歴は箱のファイル一覧で 1 本（部屋のツリーとは別のプロセスなので、履歴も別）。
 
-    /// <summary>ファイル操作の Undo／Redo 履歴（ツリーと共有）。</summary>
+    /// <summary>ファイル操作の Undo／Redo 履歴。</summary>
     public FileOperationHistory History => _commands.History;
 
     /// <summary>複数選択ぶんを 1 回の Undo でまとめて戻すためのくくり。</summary>
@@ -1720,21 +1759,15 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
     public bool CanSearchIn(string folder) => Directory.Exists(folder) && _workspace.Contains(folder);
 
     // ===== Windows シェル連携（アプリで開く／ZIP／クイックアクセス） =====
-    // ロードマップの「Windowsシェル連携」はこのペインの話だが、実装はツリー側にだけ入っていた。
-    // 実体はツリーと同じ DI インスタンス（FolderTreeViewModel が持つもの）へ委譲する——
-    // ここで new すると、ツリーとファイル一覧でクイックアクセスの状態が別々になる。
+    private IShellFileOperations? _shellOperations;
+    private IQuickAccessService? _quickAccess;
 
-    private IShellFileOperations? _fallbackShellOperations;
-    private IQuickAccessService? _fallbackQuickAccess;
+    public IShellFileOperations ShellOperations => _shellOperations ??= new ShellFileOperations();
 
-    public IShellFileOperations ShellOperations =>
-        _folderTree?.ShellOperations ?? (_fallbackShellOperations ??= new ShellFileOperations());
-
-    public IQuickAccessService QuickAccess =>
-        _folderTree?.QuickAccess ?? (_fallbackQuickAccess ??= new WindowsQuickAccessService());
+    public IQuickAccessService QuickAccess => _quickAccess ??= new WindowsQuickAccessService();
 
     /// <summary>選択項目を同じ親フォルダーの ZIP にまとめ、生成物のフルパスを返す。
-    /// 履歴はツリーと共有しているので、Ctrl+Z でそのまま取り消せる。
+    /// Ctrl+Z で取り消せる。
     ///
     /// <para>一覧の読み直しはここではせず、呼び出し側（View）が UI スレッドで行う——
     /// <see cref="Entries"/> は Dispatcher スレッドの持ち物で、await の戻り先を
@@ -1790,29 +1823,38 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
     public void InvalidateQuickAccessCache()
         => (_places as IQuickAccessCacheInvalidator)?.InvalidateQuickAccessCache();
 
-    /// <summary>FolderTree と同じ Git コンテキストメニューの出し分け。</summary>
-    public bool CanGitFor(FileEntryViewModel? entry)
-        => entry is not null && _folderTree?.CanGitForPath(entry.FullPath) == true;
+    /// <summary>Git のメニューを出せるか（ワークスペースのリポジトリの中）。</summary>
+    public bool CanGitFor(FileEntryViewModel? entry) => entry is not null && RepositoryOf(entry.FullPath) is not null;
 
     public bool CanAddToGitignoreFor(FileEntryViewModel? entry)
-        => entry is not null && _folderTree?.CanAddToGitignoreForPath(entry.FullPath) == true;
+        => entry is not null && RepositoryOf(Path.GetDirectoryName(entry.FullPath)) is not null;
+
+    private GitRepositoryInfo? RepositoryOf(string? path)
+        => path is not null && _workspace.Contains(path) ? _gitStatus?.Catalog.KnownRepositoryFor(path) : null;
+
+    /// <summary>Git Blame・履歴を出してほしい（出すのは部屋のエディタと Git ペイン）。</summary>
+    public event EventHandler<string>? GitBlameRequested;
+    public event EventHandler<string>? GitHistoryRequested;
 
     public void RequestGitBlame(FileEntryViewModel entry)
     {
-        if (!entry.IsDirectory && _folderTree is not null)
-            _folderTree.RequestGitBlame(entry.FullPath);
+        if (!entry.IsDirectory && CanGitFor(entry) && File.Exists(entry.FullPath))
+            GitBlameRequested?.Invoke(this, entry.FullPath);
     }
 
     public void RequestGitHistory(FileEntryViewModel entry)
     {
-        if (_folderTree is not null)
-            _folderTree.RequestGitHistory(entry.FullPath, entry.IsDirectory);
+        if (CanGitFor(entry) && _commands.EntryExists(entry.FullPath, entry.IsDirectory))
+            GitHistoryRequested?.Invoke(this, entry.FullPath);
     }
 
+    /// <summary>それを中に持つリポジトリの根の .gitignore へ足す（入れ子のリポジトリ自身は、外側に書く・§40.8.1）。</summary>
     public void AddToGitignore(FileEntryViewModel entry)
     {
-        if (_folderTree is not null)
-            _folderTree.AddToGitignore(entry.FullPath, entry.IsDirectory);
+        if (RepositoryOf(Path.GetDirectoryName(entry.FullPath)) is { } repository
+            && _commands.EntryExists(entry.FullPath, entry.IsDirectory)
+            && _commands.AddToGitignore(repository.Root, entry.FullPath, entry.IsDirectory))
+            Refresh();
     }
 
     private static bool TryNormalizeFolder(string? path, out string folder)
@@ -1845,10 +1887,11 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
         CancelGitStatusLoad();
         CancelEntriesLoad();
         _watcher.Dispose();
+        FileIcons.PaletteChanged -= OnPaletteChanged;
         _pins.PinsChanged -= OnPinsChanged;
         if (Recent is not null)
             Recent.Changed -= OnRecentChanged;
-        if (_folderTree is not null)
-            _folderTree.GitStatusChanged -= OnGitStatusChanged;
+        if (_gitStatus is not null)
+            _gitStatus.StatusLoaded -= OnRepositoryStatusLoaded;
     }
 }

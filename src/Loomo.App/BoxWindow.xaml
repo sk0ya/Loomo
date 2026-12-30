@@ -190,6 +190,11 @@
                             Click="OnWorkItemsClick">
                         <Path Style="{StaticResource BarIcon}" Data="{StaticResource WorkItemsGlyph}" />
                     </Button>
+                    <!-- これも載せると一覧が直下に出る。 -->
+                    <Button x:Name="FilesButton" Style="{StaticResource BarIconButton}" AutomationProperties.Name="ファイル一覧"
+                            Click="OnFilesClick">
+                        <Path Style="{StaticResource BarIcon}" Data="{StaticResource FilesGlyph}" />
+                    </Button>
                 </StackPanel>
                 <ScrollViewer x:Name="TabScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
                               Focusable="False" PreviewMouseWheel="OnTabWheel" WindowChrome.IsHitTestVisibleInChrome="True">

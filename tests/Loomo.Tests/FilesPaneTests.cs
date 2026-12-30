@@ -69,15 +69,6 @@ public sealed class FilesPaneTests : IDisposable
         return column;
     }
 
-    private FilesPaneViewModel CreatePane()
-    {
-        var pane = new FilesPaneViewModel(
-            _workspace, FolderTreeCommandHandler.Unconfined(_workspace, new FileOperationHistory()), _tree, new FakeFilePlacesProvider());
-        pane.Restore(snapshot: null, fallbackFolder: _root);
-        _created.Add(pane);
-        return pane;
-    }
-
     // ===== 一覧・並べ替え・絞り込み =====
 
     [Fact]
@@ -411,136 +402,6 @@ public sealed class FilesPaneTests : IDisposable
         sut.Navigate(_outside);
         var external = sut.Entries.Single(e => e.Name == "外部.txt");
         Assert.Equal(Path.Combine(_outside, "外部.txt"), sut.RelativePathFor(external));
-    }
-
-    // ===== カラム構成（1／2／4）と復元 =====
-
-    [Fact]
-    public void カラム数を変えても実体は使い回される()
-    {
-        var pane = CreatePane();
-        Assert.Equal(1, pane.ColumnCount);
-        Assert.Single(pane.Columns);
-        Assert.Equal(FilesPaneViewModel.MaxColumns, pane.AllColumns.Count);
-
-        pane.ColumnCount = 2;
-        var second = pane.Columns[1];
-        pane.ColumnCount = 1;
-        Assert.Single(pane.Columns);
-
-        pane.ColumnCount = 4;
-        Assert.Equal(4, pane.Columns.Count);
-        Assert.Same(second, pane.Columns[1]);   // VM は作り直さない（購読を貼り直さないため）
-    }
-
-    [Fact]
-    public async Task カラムを増やすとワークスペースに登録したフォルダーを先に開く()
-    {
-        // 2カラム・4カラムを開く動機は「登録したフォルダーを並べて見る」なので、そこが最優先。
-        _workspace.AddFolder(_outside);
-        // フォルダーを足すとツリーはフォルダーごとの状態を読み直す。dispatcher の無いテストでは読み込みの続きが
-        // プールで走り、ピン留め（ピンの候補の一覧の書き換え）とぶつかるので、読み終えてから留める。
-        await _tree.WhenTreeLoadedAsync();
-        _tree.PinFolder(_sub);
-        var pane = CreatePane();
-        Assert.Equal(_root, pane.Columns[0].CurrentFolder);
-
-        pane.ColumnCount = 2;
-        Assert.Equal(_outside, pane.Columns[1].CurrentFolder);   // ①登録フォルダー
-
-        pane.ColumnCount = 4;
-        Assert.Equal(_sub, pane.Columns[2].CurrentFolder);       // ②ピン留め
-        Assert.Equal(Path.Combine(_root, "docs"), pane.Columns[3].CurrentFolder);   // ③直下の逃げ道
-    }
-
-    [Fact]
-    public void 登録フォルダーもピンも無ければ直下のフォルダーで代える()
-    {
-        var pane = CreatePane();
-
-        pane.ColumnCount = 2;
-
-        Assert.Equal(Path.Combine(_root, "docs"), pane.Columns[1].CurrentFolder);
-    }
-
-    [Fact]
-    public void 登録フォルダーが出ていなければそこを開く()
-    {
-        var pane = CreatePane();
-        pane.Columns[0].Navigate(_sub);   // 掘って入った状態
-
-        pane.ColumnCount = 2;
-
-        // ワークスペースフォルダー自身が画面から消えているので、まずそこを出す。
-        Assert.Equal(_root, pane.Columns[1].CurrentFolder);
-    }
-
-    [Fact]
-    public void 隠れていたカラムの現在地は覚えない()
-    {
-        var pane = CreatePane();
-        pane.ColumnCount = 2;
-        pane.Columns[1].Navigate(_outside);
-        pane.ColumnCount = 1;
-
-        pane.ColumnCount = 2;   // 出し直したら履歴ではなく今の「場所」から選び直す
-
-        Assert.Equal(Path.Combine(_root, "docs"), pane.Columns[1].CurrentFolder);
-    }
-
-    [Fact]
-    public void 操作対象のカラムは常に見えているものになる()
-    {
-        var pane = CreatePane();
-        pane.ColumnCount = 2;
-        pane.SetActiveColumn(pane.AllColumns[1]);
-        Assert.True(pane.AllColumns[1].IsActive);
-        Assert.False(pane.AllColumns[0].IsActive);
-
-        pane.ColumnCount = 1;   // 隠れたカラムが操作対象のままだとキーの行き先が見えない場所になる
-
-        Assert.Same(pane.AllColumns[0], pane.ActiveColumn);
-        Assert.True(pane.AllColumns[0].IsActive);
-    }
-
-    [Fact]
-    public void ペイン全体の履歴操作は操作対象カラムへ渡る()
-    {
-        var pane = CreatePane();
-        pane.ColumnCount = 2;
-        pane.Columns[0].Navigate(_sub);
-        pane.Columns[1].Navigate(_outside);
-        pane.SetActiveColumn(pane.Columns[1]);
-
-        pane.NavigateHistory(back: true);
-
-        Assert.Equal(Path.Combine(_root, "docs"), pane.Columns[1].CurrentFolder);
-        Assert.Equal(_sub, pane.Columns[0].CurrentFolder);
-    }
-
-    [Fact]
-    public void カラム構成と現在地は保存して戻せる()
-    {
-        var pane = CreatePane();
-        pane.ColumnCount = 2;
-        pane.Columns[0].Navigate(_sub);
-        pane.Columns[1].Navigate(_outside);
-        pane.Columns[0].SortCommand.Execute("Size");
-        pane.SetActiveColumn(pane.AllColumns[1]);
-        var snapshot = pane.Capture();
-
-        var restored = new FilesPaneViewModel(
-            _workspace, FolderTreeCommandHandler.Unconfined(_workspace, new FileOperationHistory()), _tree, new FakeFilePlacesProvider());
-        restored.Restore(snapshot, _root);
-        _created.Add(restored);
-
-        Assert.Equal(2, restored.ColumnCount);
-        Assert.Equal(_sub, restored.Columns[0].CurrentFolder);
-        Assert.Equal(_outside, restored.Columns[1].CurrentFolder);   // 外の場所も復元する
-        Assert.Equal(FilesSortColumn.Size, restored.Columns[0].SortColumn);
-        Assert.Same(restored.AllColumns[1], restored.ActiveColumn);
-        // 見えていないカラムは保存もしない（隠れている間の現在地は持たない）。
-        Assert.Equal(2, snapshot.Columns.Count);
     }
 
     [Fact]
@@ -957,50 +818,68 @@ public sealed class FilesPaneTests : IDisposable
     }
 
     [Fact]
+    public void 中身に合わせただけの列幅は保存しない()
+    {
+        var column = CreateColumn();
+        column.ApplyAutoColumnWidths(new Dictionary<FilesColumnKey, double> { [FilesColumnKey.Name] = 333 });
+        var restored = CreateColumn();
+        restored.Restore(column.Capture(), _root);
+        Assert.True(restored.ColumnWidthsAreAuto);
+
+        column.SetColumnWidth(FilesColumnKey.Name, 333);
+        restored.Restore(column.Capture(), _root);
+        Assert.False(restored.ColumnWidthsAreAuto);
+        Assert.Equal(333, restored.ColumnWidth(FilesColumnKey.Name));
+    }
+
+    [Fact]
     public void 旧形式の1カラム保存も読める()
     {
         // 1カラムだけだった頃の workspaces.json（Columns を持たない）。
-        var legacy = new FilesPaneSnapshot
-        {
-            CurrentFolder = _sub,
-            SortColumn = FilesSortColumn.Modified,
-            SortDescending = true,
-        }.Migrate();
+        var legacy = new FilesPaneSnapshot { CurrentFolder = _sub, SortColumn = FilesSortColumn.Modified, SortDescending = true }.Migrate();
 
-        var pane = CreatePane();
-        pane.Restore(legacy, _root);
+        var column = CreateColumn();
+        column.Restore(legacy.Columns.Single(), _root);
 
-        Assert.Equal(1, pane.ColumnCount);
-        Assert.Equal(_sub, pane.Columns[0].CurrentFolder);
-        Assert.Equal(FilesSortColumn.Modified, pane.Columns[0].SortColumn);
+        Assert.Equal(_sub, column.CurrentFolder);
+        Assert.Equal(FilesSortColumn.Modified, column.SortColumn);
     }
 
     [Fact]
-    public void 保存されたフォルダーが消えていればプライマリへ倒す()
+    public void 保存されたフォルダーが消えていれば知らせてワークスペースへ戻れる() => TestDispatcher.Run(async () =>
     {
-        var pane = CreatePane();
-        pane.Restore(
-            new FilesPaneSnapshot
-            {
-                Columns = { new FilesColumnSnapshot { CurrentFolder = Path.Combine(_root, "消えたフォルダー") } },
-            },
-            _root);
+        var column = CreateColumn();
+        var gone = Path.Combine(_root, "消えたフォルダー");
+        column.Restore(new FilesColumnSnapshot { CurrentFolder = gone }, _root);
 
-        Assert.Equal(_root, pane.Columns[0].CurrentFolder);
-    }
+        Assert.Equal(gone, column.CurrentFolder);
+        Assert.True(column.IsFolderMissing);
+        Assert.True(column.CanReturnToWorkspace);
+        Assert.Contains("見つかりません", column.EmptyMessage);
+
+        column.ReturnToWorkspaceCommand.Execute(null);
+        await Until(() => column.Entries.Count > 0);
+        Assert.Equal(_root, column.CurrentFolder);
+        Assert.False(column.IsFolderMissing);
+    });
 
     [Fact]
-    public void ツリーからの表示要求は操作対象のカラムで開く()
+    public void 休んでいる間の変化は戻ったときに取り込む() => TestDispatcher.Run(async () =>
     {
-        var pane = CreatePane();
-        pane.ColumnCount = 2;
-        pane.SetActiveColumn(pane.AllColumns[1]);
+        var column = CreateColumn();
+        column.Suspend();
+        File.WriteAllText(Path.Combine(_root, "new.txt"), "");
 
-        pane.Reveal(Path.Combine(_sub, "inner.cs"));
+        column.Resume();
 
-        Assert.Equal(_root, pane.Columns[0].CurrentFolder);   // 左は動かない
-        Assert.Equal(_sub, pane.Columns[1].CurrentFolder);
-        Assert.Equal(Path.Combine(_sub, "inner.cs"), pane.Columns[1].PendingSelection);
+        await Until(() => column.Entries.Any(e => e.Name == "new.txt"));
+    });
+
+    private static async Task Until(Func<bool> done)
+    {
+        for (var i = 0; i < 500 && !done(); i++)
+            await Task.Delay(20);
+        Assert.True(done());
     }
 }
 

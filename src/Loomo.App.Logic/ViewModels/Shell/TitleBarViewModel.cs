@@ -22,9 +22,9 @@ public sealed class TitleBarItem(string id, string label, TitleBarViewModel owne
 /// メニュー・タブ・＋・窓のボタンは無いと操作できなくなるので、ここには含めない。</summary>
 public sealed class TitleBarViewModel : ObservableObject
 {
-    public const string Running = "running", WorkItems = "workitems", Search = "search", Tile = "tile";
+    public const string Running = "running", WorkItems = "workitems", Files = "files", Search = "search", Tile = "tile";
 
-    private static readonly string[] DefaultLeft = [Running, WorkItems], DefaultRight = [Search, Tile];
+    private static readonly string[] DefaultLeft = [Running, WorkItems, Files], DefaultRight = [Search, Tile];
 
     private readonly LoomoSettings _settings;
     private readonly SettingsStore? _store;
@@ -36,6 +36,7 @@ public sealed class TitleBarViewModel : ObservableObject
         [
             new(Running, "動いているもの", this),
             new(WorkItems, "自分の Work Items", this),
+            new(Files, "ファイル一覧", this),
             new(Search, "検索", this),
             new(Tile, "左右に並べる", this),
         ];

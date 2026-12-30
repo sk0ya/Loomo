@@ -35,7 +35,7 @@ public sealed class DebouncedFolderWatcher : IDisposable
 
     /// <summary>監視先を切り替える（既存の監視・保留中のデバウンスは破棄）。</summary>
     /// <param name="includeSubdirectories">配下まで見るか。ツリー（配下も表示する）は true、
-    /// ファイル一覧ペイン（そのフォルダーの直下しか表示しない・§26.10）は false——1フォルダーぶんの
+    /// ファイル一覧（そのフォルダーの直下しか表示しない・§26.10）は false——1フォルダーぶんの
     /// 表示のためにリポジトリ全体を再帰監視するのは、隠れている間もずっと払う無駄になる。</param>
     public void Watch(string path, bool includeSubdirectories = true)
     {

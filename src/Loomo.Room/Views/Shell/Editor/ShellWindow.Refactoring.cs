@@ -35,6 +35,8 @@ public partial class ShellWindow
                 edit.Changes, edit.DocumentVersions, edit.FileOperations, expectedTexts: edit.ExpectedTexts),
             ShowRefactorStatus);
 
+    private LspFileMoveParticipant? _fileMoves;
+
     private void InitializeRefactoringWiring()
         => _lspWorkspace.ApplyEditRequested += OnLspServerApplyEditRequested;
 
@@ -43,6 +45,7 @@ public partial class ShellWindow
     /// UI スレッドで同期的に来るので、ここでもそのまま同期で当てる。移動が失敗したら、当てた編集を
     /// その1手だけ取り消す（Ctrl+Z の WorkspaceEdit 履歴からも降ろす）。</summary>
     internal void AttachFileMoveParticipant(sk0ya.Loomo.App.Services.LspFileMoveParticipant participant) {
+        _fileMoves = participant;
         object? applied = null;
         participant.Attach(
             edit => {

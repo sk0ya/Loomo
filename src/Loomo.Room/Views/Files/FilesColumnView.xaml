@@ -774,7 +774,7 @@
                     BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="6,2"
                     Visibility="{Binding IsFilterBarOpen, Converter={StaticResource BoolToVis}}">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Left" Text="/" Foreground="{DynamicResource Accent}"
+                    <TextBlock DockPanel.Dock="Left" Text="/" Foreground="{DynamicResource Fg}"
                                FontFamily="Consolas" FontSize="{DynamicResource Fs12}"
                                VerticalAlignment="Center" Margin="2,0,6,0" />
                     <TextBlock DockPanel.Dock="Right" Text="Esc で解除・Enter で一覧へ"
@@ -1178,10 +1178,14 @@
                     </ListBox.ItemTemplate>
                 </ListBox>
 
-                <TextBlock Text="{Binding EmptyMessage}" Foreground="{DynamicResource FgDim}"
-                           FontSize="{DynamicResource Fs12}" HorizontalAlignment="Center" Margin="0,24,0,0"
-                           IsHitTestVisible="False"
-                           Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}" />
+                <StackPanel VerticalAlignment="Top" HorizontalAlignment="Center" Margin="12,24,12,0"
+                            Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="{Binding EmptyMessage}" Foreground="{DynamicResource FgDim}" TextWrapping="Wrap" TextAlignment="Center"
+                               FontSize="{DynamicResource Fs12}" IsHitTestVisible="False" />
+                    <Button Style="{StaticResource SecondaryButton}" Content="ワークスペースへ戻る" HorizontalAlignment="Center" Margin="0,10,0,0"
+                            Command="{Binding ReturnToWorkspaceCommand}" Click="OnReturnToWorkspace"
+                            Visibility="{Binding CanReturnToWorkspace, Converter={StaticResource BoolToVis}}" />
+                </StackPanel>
             </Grid>
                 </DockPanel>
                 <!-- リポジトリ一覧（§40.8.2）：開いている間は一覧の代わりに全リポジトリの表を出す。 -->
