@@ -277,6 +277,8 @@ internal sealed partial class BoxWindow : Window, IBoxView
         RightSlot.Child = Cover(_box.Shown.ElementAtOrDefault(1));
         ShowStart(_box.AtStart);
         SearchBox.IsEnabled = SearchButton.IsEnabled = _box.CanSearch;
+        SearchPlaceText.Text = _box.SearchPlaceLabel;
+        SearchPlaceButton.ToolTip = $"探す場所：{SearchPlaceText.Text}";   // 長い名前は欄では切れる
         RunningButton.Visibility = _box.AtStart ? Visibility.Collapsed : Visibility.Visible;
         TileButton.Visibility = _box.Rooms.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
         TileButton.ToolTip = pair ? "並べるのをやめる" : "左右に並べる";
@@ -439,8 +441,46 @@ internal sealed partial class BoxWindow : Window, IBoxView
 
     private void OnSearchUnfocused(object sender, KeyboardFocusChangedEventArgs e)
     {
-        if (e.NewFocus is not (MenuItem or System.Windows.Controls.ContextMenu))   // 右クリックの「貼り付け」などは、欄に居るまま
+        // 右クリックの「貼り付け」や、探す場所を選んでいる間は、欄に居るまま。
+        if (e.NewFocus is not (MenuItem or System.Windows.Controls.ContextMenu)
+            && !(e.NewFocus is Visual next && SearchBox.IsAncestorOf(next)))
             LeaveSearch();
+    }
+
+    private DateTime _searchPlaceClosedAt;
+
+    private void OnSearchPlaceClick(object sender, RoutedEventArgs e)
+    {
+        if (PopupReopenPolicy.WasClosedRecently(_searchPlaceClosedAt, DateTime.UtcNow))
+            return;
+        SearchPlaceMenu.Items.Clear();
+        foreach (var choice in _box.SearchChoices())
+        {
+            if (choice.Path is not null && SearchPlaceMenu.Items.Count == 2)
+                SearchPlaceMenu.Items.Add(new Separator());
+            var item = new MenuItem
+            {
+                Header = new TextBlock { Text = choice.Label },   // 名前の「_」をアクセスキーにしない
+                IsChecked = choice.IsCurrent,
+                ToolTip = choice.Path,
+            };
+            item.Click += (_, _) =>
+            {
+                _box.SearchIn(choice.Value);
+                // 閉じたメニューが焦点を戻し終えてから、続けて打てるように欄へ。
+                Dispatcher.BeginInvoke(DispatcherPriority.Input, () => SearchInput.Focus());
+            };
+            SearchPlaceMenu.Items.Add(item);
+        }
+        SearchPlaceMenu.PlacementTarget = SearchPlaceButton;
+        SearchPlaceMenu.Placement = PlacementMode.Bottom;
+        SearchPlaceMenu.IsOpen = true;
+    }
+
+    private void OnSearchPlaceMenuClosed(object sender, RoutedEventArgs e)
+    {
+        _searchPlaceClosedAt = DateTime.UtcNow;
+        OnMenuClosed(sender, e);
     }
 
     /// <summary>欄から離れて、前面を部屋へ返す。焦点も外す（残すと、次に帯を押しただけで欄へ戻ってしまう）。</summary>
@@ -463,7 +503,7 @@ internal sealed partial class BoxWindow : Window, IBoxView
             SearchInput.Clear();
             LeaveSearch();
         }
-        else if (e.Key == Key.Enter)
+        else if (e.Key == Key.Enter && SearchInput.IsKeyboardFocused)
         {
             e.Handled = true;
             var text = SearchInput.Text.Trim();

@@ -69,8 +69,8 @@ public partial class ShellWindow : IBoxedRoomView {
             BoxNative.YieldForeground(hwnd);   // 見えない部屋へ打たせない
     }
 
-    void IBoxedRoomView.Search(string text) {
-        _vm.SearchPanel.SearchText(text);
+    void IBoxedRoomView.Search(string text, SearchPlace? place) {
+        _vm.SearchPanel.SearchText(text, place);
         OpenSearch(SearchScope.Text);
     }
 

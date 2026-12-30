@@ -9,6 +9,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Editor.Core.Lsp;
 using sk0ya.Loomo.Core.Abstractions;
+using sk0ya.Loomo.Core.Files;
 using sk0ya.Loomo.App.Services;
 
 namespace sk0ya.Loomo.App.ViewModels;
@@ -112,7 +113,46 @@ public sealed partial class SearchPanelViewModel : ObservableObject
     [ObservableProperty] private bool _isReplaceVisible;
 
     /// <summary>置換機能を出せるか（テキスト grep のときだけ。ファイル名／ターミナル検索には無い）。</summary>
-    public bool CanReplace => ActiveTab is null && Scope == SearchScope.Text;
+    public bool CanReplace => ActiveTab is null && Scope == SearchScope.Text && Place is null;
+
+    /// <summary>いまのワークスペースの外も探しているときの、探す場所（箱の帯の検索欄で選ぶ）。null ならこのワークスペース。
+    /// テキスト検索だけ。結果は見て開くだけで、置換・書き換え・「タブに残す」はしない（この部屋のファイルではないため）。</summary>
+    [ObservableProperty] private SearchPlace? _place;
+
+    public bool HasPlace => Place is not null;
+
+    partial void OnPlaceChanged(SearchPlace? value)
+    {
+        if (value is not null)
+            IsReplaceVisible = false;
+        if (IsEditingLines) CancelEditLines();
+        OnPropertyChanged(nameof(HasPlace));
+        OnPropertyChanged(nameof(CanReplace));
+        OnPropertyChanged(nameof(CanEditLines));
+        OnPropertyChanged(nameof(CanPinResults));
+        OnPropertyChanged(nameof(ShowSearchRoot));
+        OnPropertyChanged(nameof(ShowRootRow));
+    }
+
+    /// <summary>このワークスペースだけを探すほうへ戻す（語はそのまま）。</summary>
+    [RelayCommand]
+    private void LeavePlace()
+    {
+        Place = null;
+        ScheduleSearch();
+    }
+
+    /// <summary>ほかのワークスペースの一致を開いてほしい（そのワークスペースのタブへ移って開く）。</summary>
+    public event Action<SearchTarget, SearchHit>? OpenInWorkspaceRequested;
+
+    /// <summary>ほかのワークスペースの一致か（この部屋では開かない）。</summary>
+    public bool IsOutside(SearchMatchItem match) => OutsideOwner(match.FullPath) is not null;
+
+    /// <summary>この部屋の外のファイルなら、それを持つワークスペース。</summary>
+    private SearchTarget? OutsideOwner(string fullPath)
+        => Place is { } place && ActiveTab is null && !_workspace.Contains(fullPath)
+            ? place.Targets.FirstOrDefault(t => t.Folders.Any(f => WorkspacePaths.IsWithin(f, fullPath)))
+            : null;
 
     /// <summary>検索の開始フォルダー。単一ルートはワークスペースルートからの相対パス（'/' 区切り）。
     /// マルチルートは先頭にワークスペースフォルダーの表示名を付けた「フォルダー名/相対パス」
@@ -134,7 +174,7 @@ public sealed partial class SearchPanelViewModel : ObservableObject
 
     /// <summary>フォルダー欄を表示するか（ターミナル・クラス・シンボル検索では対象外——
     /// LSP のワークスペースシンボル検索は接続中の言語サーバー基準で、フォルダー絞り込みの概念が無い）。</summary>
-    public bool ShowSearchRoot => Scope is not (SearchScope.Terminal or SearchScope.Class or SearchScope.Symbol);
+    public bool ShowSearchRoot => Place is null && Scope is not (SearchScope.Terminal or SearchScope.Class or SearchScope.Symbol);
 
     /// <summary>検索フォルダー・include/exclude glob（「詳細」欄）を常時表示するか。既定は畳んで
     /// クエリ欄と結果の間を詰める（設定行がかなりの縦幅を取っていたため）。既に何か絞り込んでいる
@@ -208,7 +248,7 @@ public sealed partial class SearchPanelViewModel : ObservableObject
 
     /// <summary>現在の検索結果をタブに残せるか。ターミナル内の一致はその場限りの実体（再起動後の
     /// ターミナルでは同じ行を指せない）なので残さない。</summary>
-    public bool CanPinResults => ActiveTab is null && Results.Count > 0 && Scope != SearchScope.Terminal;
+    public bool CanPinResults => ActiveTab is null && Results.Count > 0 && Scope != SearchScope.Terminal && Place is null;
 
     /// <summary>タブの増減・見ているタブの切替（ShellWindow がワークスペース状態の保存に使う。
     /// <see cref="RestoreTabs"/> での入れ替えでは発火しない）。</summary>
@@ -339,6 +379,8 @@ public sealed partial class SearchPanelViewModel : ObservableObject
     {
         // 検索の種類を選び直した＝これから検索する。残したタブを見ていたら現在の検索へ戻る。
         ActiveTab = null;
+        if (value != SearchScope.Text)
+            Place = null;   // ほかのワークスペースを探せるのはテキスト検索だけ
         if (IsEditingLines) CancelEditLines();
         OnPropertyChanged(nameof(CanPinResults));
         OnPropertyChanged(nameof(CanEditLines));
@@ -421,7 +463,7 @@ public sealed partial class SearchPanelViewModel : ObservableObject
     /// 実際に置換できた件数を返す（クエリが空なら何もせず0）。</summary>
     public int ReplaceInFile(SearchFileGroup group)
     {
-        if (string.IsNullOrEmpty(Query) || ActiveTab is not null || SearchPdf.IsPdf(group.FullPath)) return 0;
+        if (string.IsNullOrEmpty(Query) || !CanReplace || SearchPdf.IsPdf(group.FullPath)) return 0;
         var count = _searchQuery.ReplaceInFile(group.FullPath, Query, ReplaceText, CaseSensitive, UseRegex);
         if (count > 0)
         {
@@ -438,7 +480,7 @@ public sealed partial class SearchPanelViewModel : ObservableObject
     public bool ReplaceOne(SearchMatchItem match)
     {
         // 残したタブの一致は残した時点の写し。いまのファイルとずれうるので置換の対象にしない。
-        if (string.IsNullOrEmpty(Query) || match.IsTerminal || match.IsPdfHit || ActiveTab is not null) return false;
+        if (string.IsNullOrEmpty(Query) || match.IsTerminal || match.IsPdfHit || !CanReplace) return false;
         var ok = _searchQuery.ReplaceOneInFile(match.FullPath, Query, ReplaceText, CaseSensitive, UseRegex,
             match.Line, match.Column);
         if (ok)
@@ -564,7 +606,7 @@ public sealed partial class SearchPanelViewModel : ObservableObject
     /// (置換したファイル数, 置換した件数の合計) を返す（クエリが空なら (0, 0)）。</summary>
     public (int Files, int Matches) ReplaceAll()
     {
-        if (string.IsNullOrEmpty(Query) || ActiveTab is not null) return (0, 0);
+        if (string.IsNullOrEmpty(Query) || !CanReplace) return (0, 0);
         var files = 0;
         var matches = 0;
         var changedPaths = new List<string>();
@@ -582,7 +624,11 @@ public sealed partial class SearchPanelViewModel : ObservableObject
     }
 
     /// <summary>検索ワードをクリアする（結果もエディタのハイライトも消える）。Esc・ワークスペース切替時に使う。</summary>
-    public void ClearQuery() => Query = "";
+    public void ClearQuery()
+    {
+        Place = null;
+        Query = "";
+    }
 
     /// <summary>検索の開始フォルダーを指定する（フォルダーツリーの「このフォルダーで検索」用）。
     /// フルパスが属するワークスペースフォルダーからの相対パスとして持つ（マルチルートは
@@ -590,6 +636,7 @@ public sealed partial class SearchPanelViewModel : ObservableObject
     public void SetSearchRoot(string fullPath)
     {
         ActiveTab = null;
+        Place = null;
         SearchRoot = ToRelative(fullPath);
     }
 
@@ -704,18 +751,20 @@ public sealed partial class SearchPanelViewModel : ObservableObject
     private static string Normalize(string? path)
         => (path ?? "").Replace('\\', '/').TrimEnd('/');
 
-    /// <summary>入力が変わるたびに直前の検索をキャンセルし、少し待ってから再検索する。</summary>
     /// <summary>その語でファイルの中身を探す（箱の帯の検索欄から）。前と同じ語でも探し直す。</summary>
-    public void SearchText(string text)
+    /// <param name="place">ほかのワークスペースも探すときの場所。null ならこのワークスペース。</param>
+    public void SearchText(string text, SearchPlace? place = null)
     {
         ShowLive();
         Scope = SearchScope.Text;
+        Place = place;
         if (Query == text)
             ScheduleSearch();
         else
             Query = text;
     }
 
+    /// <summary>入力が変わるたびに直前の検索をキャンセルし、少し待ってから再検索する。</summary>
     private void ScheduleSearch()
     {
         _cts?.Cancel();
@@ -777,7 +826,9 @@ public sealed partial class SearchPanelViewModel : ObservableObject
     private async Task RunGrepAsync(CancellationToken ct)
     {
         var (include, exclude, root) = (NullIfBlank(IncludeGlob), NullIfBlank(ExcludeGlob), EffectiveSearchRoot());
-        var result = await _searchQuery.GrepAsync(Query, CaseSensitive, UseRegex, include, exclude, root, ct);
+        var result = Place is { } place
+            ? await _searchQuery.GrepPlaceAsync(Query, CaseSensitive, UseRegex, include, exclude, place, ct)
+            : await _searchQuery.GrepAsync(Query, CaseSensitive, UseRegex, include, exclude, root, ct);
         if (ct.IsCancellationRequested) return;
         ReplaceResults(result.Roots);
         StatusMessage = result.StatusMessage;
@@ -1044,6 +1095,9 @@ public sealed partial class SearchPanelViewModel : ObservableObject
             TerminalRevealRequested?.Invoke(this, match.TerminalHit);
             return;
         }
+        // ほかのワークスペースの一致は、選んだだけでは移らない（一致した行は一覧に出ている）。
+        if (OutsideOwner(match.FullPath) is not null)
+            return;
         PreviewRequested?.Invoke(this, new SearchHit(match.FullPath, match.Line, match.Column, HighlightTerm));
     }
 
@@ -1054,7 +1108,11 @@ public sealed partial class SearchPanelViewModel : ObservableObject
             TerminalRevealRequested?.Invoke(this, match.TerminalHit);
             return;
         }
-        ActivateRequested?.Invoke(this, new SearchHit(match.FullPath, match.Line, match.Column, HighlightTerm));
+        var hit = new SearchHit(match.FullPath, match.Line, match.Column, HighlightTerm);
+        if (OutsideOwner(match.FullPath) is { } owner)
+            OpenInWorkspaceRequested?.Invoke(owner, hit);
+        else
+            ActivateRequested?.Invoke(this, hit);
     }
 
     /// <summary>ファイル名ヒット（グループ見出し自体）を開く。先頭（1,1）へジャンプする。</summary>

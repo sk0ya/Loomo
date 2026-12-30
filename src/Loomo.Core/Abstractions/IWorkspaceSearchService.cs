@@ -5,6 +5,9 @@ public interface IWorkspaceSearchService
 {
     Task<IReadOnlyList<FileSearchHit>> FindFilesAsync(string query, int max, CancellationToken ct, string? searchRoot = null);
     Task<IReadOnlyList<ContentSearchHit>> GrepAsync(string query, GrepOptions options, CancellationToken ct, string? searchRoot = null);
+    /// <summary>いまのワークスペースではなく、渡したフォルダーの中を grep する（ほかのワークスペースを探すとき）。無いフォルダーは飛ばす。</summary>
+    Task<IReadOnlyList<ContentSearchHit>> GrepFoldersAsync(string query, GrepOptions options, IReadOnlyList<string> folders, CancellationToken ct)
+        => throw new NotSupportedException();
     Task<IReadOnlyList<AdvancedFileSearchHit>> SearchFilesAsync(AdvancedSearchOptions options, CancellationToken ct, string? searchRoot = null);
 }
 

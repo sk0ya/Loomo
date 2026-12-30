@@ -12,7 +12,7 @@ internal interface IBoxedRoomView
     /// <summary>窓を画面から見えなくする・戻す（焦点も中身もそのまま）。</summary>
     void ApplyVeil(bool on);
     /// <summary>検索の面を開いて、その語でファイルの中身を探す。</summary>
-    void Search(string text);
+    void Search(string text, SearchPlace? place);
 }
 
 /// <summary>
@@ -52,6 +52,12 @@ internal sealed class BoxedRoomFeature : IDisposable
                 return false;
             Command(ShowPrefix + snapshot.Id);
             return true;
+        };
+        vm.SearchPanel.OpenInWorkspaceRequested += (target, hit) =>
+        {
+            BoxNative.AllowSetForegroundWindow(link.ProcessId);
+            _link.Tell(BoxOps.Open, BoxOps.Write(new ExternalOpenRequest(target.RootPath, [], [],
+                [new ExternalOpenLocation(hit.FullPath, hit.Line, hit.Column)])));
         };
         vm.Workspaces.PropertyChanged += OnChanged;
         vm.Running.PropertyChanged += OnRunningChanged;
@@ -154,8 +160,8 @@ internal sealed class BoxedRoomFeature : IDisposable
             case BoxOps.Span:
                 _view.ApplySpan(text == "on");
                 break;
-            case BoxOps.Search when !string.IsNullOrWhiteSpace(text):
-                _view.Search(text);
+            case BoxOps.Search when BoxOps.Read<RoomSearch>(text) is { Text.Length: > 0 } search:
+                _view.Search(search.Text, search.Place);
                 break;
             case BoxOps.Install:
                 return new InstanceRelay.Reply(IsKnownInstall(text) && _terminal.TryRunInVisibleTerminal(text!));

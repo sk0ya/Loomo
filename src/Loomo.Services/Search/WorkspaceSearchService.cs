@@ -109,10 +109,22 @@ public sealed class WorkspaceSearchService : IWorkspaceSearchService
         if (string.IsNullOrEmpty(query))
             return Array.Empty<ContentSearchHit>();
 
-        var scopes = ResolveScopes(searchRoot);
-        if (scopes.Count == 0)
+        return await GrepScopesAsync(query, options, ResolveScopes(searchRoot), ct).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<ContentSearchHit>> GrepFoldersAsync(
+        string query, GrepOptions options, IReadOnlyList<string> folders, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(query))
             return Array.Empty<ContentSearchHit>();
 
+        // フォルダーが在るかの確認も、つながらないネットワークの場所では待たされるので UI スレッドの外でする。
+        return await Task.Run(() => GrepScopesAsync(query, options, WholeScopes(folders), ct), ct).ConfigureAwait(false);
+    }
+
+    private async Task<IReadOnlyList<ContentSearchHit>> GrepScopesAsync(
+        string query, GrepOptions options, IReadOnlyList<(string Root, string? Prefix)> scopes, CancellationToken ct)
+    {
         var hits = new List<ContentSearchHit>();
         foreach (var (root, prefix) in scopes)
         {
@@ -351,6 +363,14 @@ public sealed class WorkspaceSearchService : IWorkspaceSearchService
     /// 全件（プレフィックスは <see cref="Folders"/> が2件以上のときだけフォルダー名を付ける）、指定があれば
     /// いずれかのワークスペースフォルダー配下に限り単一スコープとして採用する（プレフィックス無し）。
     /// どのフォルダーにも属さない・不在なら、ワークスペースフォルダー全体へ退避する。</summary>
+    private static IReadOnlyList<(string Root, string? Prefix)> WholeScopes(IReadOnlyList<string> all)
+    {
+        var folders = all.Where(Directory.Exists).ToList();
+        return folders.Count <= 1
+            ? folders.Select(f => (f, (string?)null)).ToList()
+            : folders.Select(f => (f, (string?)FolderPrefix(f))).ToList();
+    }
+
     private IReadOnlyList<(string Root, string? Prefix)> ResolveScopes(string? searchRoot)
     {
         var folders = _workspace.Folders.Where(Directory.Exists).ToList();

@@ -202,7 +202,7 @@ internal sealed class VimRoomCommands
         void Walk(IEnumerable<object> nodes) {
             foreach (var node in nodes) {
                 switch (node) {
-                    case SearchFileGroup group: items.AddRange(group.Matches.Where(m => !m.IsTerminal)); break;
+                    case SearchFileGroup group: items.AddRange(group.Matches.Where(m => !m.IsTerminal && !search.IsOutside(m))); break;
                     case SearchFolderNode folder: Walk(folder.Children); break;
                 }
             }
@@ -220,6 +220,7 @@ internal sealed class VimRoomCommands
         var panel = search;
         panel.PinResults();
         panel.ShowLive();
+        panel.Place = null;
         var dotnet = VimPattern.ToDotNet(pattern, out var caseOverride);
         panel.Scope = SearchScope.Text;
         panel.UseRegex = true;

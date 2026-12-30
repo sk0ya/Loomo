@@ -259,6 +259,65 @@ public sealed class SearchPanelQuery
         return new SearchPanelResult(roots, status);
     }
 
+    /// <summary>ワークスペースをいくつも探すときの、1 つあたりの上限（1 つだけなら <see cref="GrepAsync"/> と同じ 1000）。</summary>
+    public const int MaxPerWorkspace = 300;
+
+    /// <summary>ワークスペースごとに探し、その名前の見出しの下へまとめる。並びは渡された順。一致の無いワークスペースは出さない。</summary>
+    public async Task<SearchPanelResult> GrepPlaceAsync(string query, bool caseSensitive, bool useRegex,
+        string? includeGlob, string? excludeGlob, SearchPlace place, CancellationToken cancellationToken)
+    {
+        var max = place.Targets.Count > 1 ? MaxPerWorkspace : 1000;
+        var options = new GrepOptions(caseSensitive, useRegex, includeGlob, excludeGlob, max);
+
+        // 同じフォルダーを持つワークスペースが 2 つあっても、同じ一致を 2 度並べない（先のほうに出す）。
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var targets = place.Targets
+            .Select(target => (Target: target,
+                Folders: target.Folders.Where(folder => seen.Add(folder.Replace('/', '\\').TrimEnd('\\'))).ToList()))
+            .Where(item => item.Folders.Count > 0)
+            .ToList();
+
+        // rg は 1 つでも CPU をいくつも使う。ワークスペースが多くても、同時に探すのは 2 つまで。
+        using var gate = new SemaphoreSlim(2);
+        var found = await Task.WhenAll(targets.Select(async item =>
+        {
+            await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                return await _search.GrepFoldersAsync(query, options, item.Folders, cancellationToken).ConfigureAwait(false);
+            }
+            finally { gate.Release(); }
+        }));
+
+        return await Task.Run(() =>
+        {
+            var roots = new List<object>();
+            var (matches, files, full) = (0, 0, false);
+            for (var i = 0; i < targets.Count; i++)
+            {
+                if (found[i].Count == 0)
+                    continue;
+                var groups = found[i]
+                    .GroupBy(hit => hit.RelativePath, StringComparer.OrdinalIgnoreCase)
+                    .Select(group => new SearchFileGroup(group.First().FullPath, group.Key,
+                        group.Select(hit => new SearchMatchItem(hit))))
+                    .ToList();
+                var node = new SearchFolderNode(targets[i].Target.Label, targets[i].Target.RootPath);
+                foreach (var child in _mapper.Map(groups))
+                    node.Children.Add(child);
+                roots.Add(node);
+                matches += found[i].Count;
+                files += groups.Count;
+                full |= found[i].Count >= max;
+            }
+            var status = matches == 0 ? "一致なし"
+                : $"{matches} 件 / {files} ファイル"
+                    + (place.Targets.Count > 1 ? $" / {roots.Count} ワークスペース" : "")
+                    + (full && place.Targets.Count > 1 ? $"（1 つにつき {max} 件まで）" : "");
+            return new SearchPanelResult(roots, status);
+        }, cancellationToken);
+    }
+
     public async Task<SearchPanelResult> FindFilesAsync(string query, string? searchRoot,
         CancellationToken cancellationToken)
     {

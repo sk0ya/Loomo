@@ -60,9 +60,9 @@ try {
 
         # <Button …> の開始タグ単位で見る（複数行にまたがる属性に対応）。
         $text = ($added | ForEach-Object Text) -join "`n"
-        foreach ($m in [regex]::Matches($text, '<Button\b(?<attrs>[^>]*)>', 'Singleline')) {
+        foreach ($m in [regex]::Matches($text, '<Button(?![\w.])(?<attrs>[^>]*)>', 'Singleline')) {
             $attrs = $m.Groups['attrs'].Value
-            $first = ($added | Where-Object { $_.Text -match '<Button\b' } | Select-Object -First 1).Line
+            $first = ($added | Where-Object { $_.Text -match '<Button(?![\w.])' } | Select-Object -First 1).Line
             if ($attrs -notmatch '\bStyle=') {
                 $found++
                 "{0}:~{1}: [スタイル漏れ] Style の無い Button`n    → FlatButton / SecondaryButton / IconButton / PaneHeaderToolButton … を当てる（style-gallery シーンで見比べる）" -f $f, $first

@@ -116,6 +116,7 @@ internal sealed class BoxController : IDisposable
     {
         var state = _remembers ? _store.Load() : new BoxState();
         Ratio = state.Ratio;
+        _searchIn = state.SearchIn;
         foreach (var folder in state.Rooms)
             Add(folder);
         BoxRoom? Find(string? folder) => folder is null ? null : _layout.Rooms.FirstOrDefault(r => SamePath(r.Folder, folder));
@@ -652,6 +653,7 @@ internal sealed class BoxController : IDisposable
         {
             Rooms = _layout.Rooms.Select(r => r.Folder).OfType<string>().ToArray(),
             Active = Active?.Folder, Left = _layout.Pair?.Left.Folder, Right = _layout.Pair?.Right.Folder, Ratio = Ratio,
+            SearchIn = _searchIn,
         };
         var text = BoxOps.Write(state);
         if (text == _saved)
@@ -744,6 +746,9 @@ internal sealed class BoxController : IDisposable
             case BoxOps.Flash:
                 if (_view is { } view && RoomAt(BoxNative.GetForegroundWindow()) is null)
                     BoxNative.Flash(view.Handle, on: true);
+                break;
+            case BoxOps.Open when BoxOps.Read<ExternalOpenRequest>(text) is { WorkspaceFolder: { } folder } request:
+                _ = OpenInAsync(folder, request);
                 break;
             case BoxOps.Inherit:
                 _ = InheritAsync();
@@ -1020,7 +1025,62 @@ internal sealed class BoxController : IDisposable
 
     /// <summary>選んでいる部屋の検索の面を開いて探す。部屋が受け取れば true。</summary>
     public async Task<bool> SearchAsync(string text)
-        => Active is { } room && await room.AskAsync(BoxOps.Search, text) is { Ok: true };
+        => Active is { } room && await room.AskAsync(BoxOps.Search,
+            BoxOps.Write(new RoomSearch(text, BoxSearchPlaces.Resolve(_searchIn, room.Folder, SearchTargets())))) is { Ok: true };
+
+    /// <summary>帯の検索欄で探す場所（<see cref="BoxSearchPlaces"/>）。次に開いたときも同じ。</summary>
+    private string? _searchIn;
+
+    public string SearchPlaceLabel => BoxSearchPlaces.Label(_searchIn, SearchTargets());
+
+    /// <summary>選べる場所。開く直前に呼ぶ（ほかの Loomo で増えたワークスペースと、消えたフォルダーを取り込む）。</summary>
+    public IReadOnlyList<BoxSearchChoice> SearchChoices()
+    {
+        _workspaces?.Refresh();
+        return BoxSearchPlaces.Choices(_searchIn, SearchTargets());
+    }
+
+    public void SearchIn(string? value)
+    {
+        _searchIn = value;
+        Save();
+        _view?.Refresh();
+    }
+
+    /// <summary>探せるワークスペース：選んでいるもの、開いているほかのもの、残りは最近使った順。フォルダーが無くなったものは除く。</summary>
+    private List<SearchTarget> SearchTargets()
+    {
+        var up = _layout.Rooms.Where(r => r is { IsUp: true, Report.WorkspaceId: not null }).ToList();
+        BoxRoom? Room(Guid id) => up.FirstOrDefault(r => r.Report.WorkspaceId == id);
+        return (_workspaces?.Workspaces ?? [])
+            .Where(w => !w.IsMissing && !string.IsNullOrWhiteSpace(w.RootPath))
+            .OrderByDescending(w => Room(w.Id) is { } room ? room == Active ? 2 : 1 : 0)
+            .ThenByDescending(w => w.LastUsedUtc)
+            .Select(w => new SearchTarget(w.Label, w.RootPath,
+                Room(w.Id) is { Report.Folders: { Length: > 0 } open } ? open : [.. w.Folders.Select(f => f.Path)]))
+            .ToList();
+    }
+
+    /// <summary>そのワークスペースのタブへ移って（開いていなければ新しいタブで）、頼まれたものを開く。</summary>
+    private async Task OpenInAsync(string folder, ExternalOpenRequest request)
+    {
+        if (_layout.Rooms.FirstOrDefault(r => !r.HasEnded && SamePath(r.Folder, folder)) is not { } room)
+        {
+            // ほかの Loomo の窓で開いているなら、2 つ目を開かずそちらへ渡す。
+            var elsewhere = (await InstanceRelayClient.ProbeAsync()).FirstOrDefault(i => i.Folders.Any(f => SamePath(f, folder)));
+            if (elsewhere is not null && await InstanceRelayClient.OpenAsync(elsewhere.ProcessId, request))
+                return;
+            if (Directory.Exists(folder))
+                OpenFolder(folder, request);
+            else
+                _view?.ShowError($"フォルダーが見つからないため、開けませんでした。\n{folder}");
+            return;
+        }
+        Select(room);
+        await WaitUpAsync(room);   // まだ支度中のタブ
+        if (room is { IsUp: true, HasEnded: false })
+            _ = InstanceRelayClient.OpenAsync(room.ProcessId, request);
+    }
 
     /// <summary>箱の窓が前面になる・押された。</summary>
     public void OnActivated()

@@ -99,8 +99,14 @@ public sealed class BoxBarScene : IScene
             Show(("Loomo", true, false, false), ("Editor", false, false, false));
             ((TextBox)_window.FindName("SearchInput")).Text = "PaneVisibility";
         }),
+        new SceneStep("search-all", () =>
+        {
+            _box!.SearchIn(BoxSearchPlaces.All);
+            Refresh();
+        }),
         new SceneStep("starting", () =>
         {
+            _box!.SearchIn(null);
             ((TextBox)_window.FindName("SearchInput")).Clear();
             Show(("Loomo", true, false, false));
             ((IBoxView)_window).RefreshReport(new RoomReport());

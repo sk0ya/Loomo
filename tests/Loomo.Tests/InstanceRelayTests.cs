@@ -48,9 +48,11 @@ public sealed class InstanceRelayTests
         var received = new TaskCompletionSource<ExternalOpenRequest>(TaskCreationOptions.RunContinuationsAsynchronously);
         server.SetHandler(r => received.TrySetResult(r));
 
-        await InstanceRelay.SendAsync(name, new InstanceRelay.Message("open", Folder: @"C:\work"), TimeSpan.FromSeconds(5));
+        // 届くかだけを見る。ほかのテストと並ぶと受け口が動き出すまで数秒かかることがあるので、待ちは長めに取る。
+        var reply = await InstanceRelay.SendAsync(name, new InstanceRelay.Message("open", Folder: @"C:\work"), TimeSpan.FromSeconds(30));
+        Assert.True(reply?.Ok);
 
-        var request = await received.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var request = await received.Task.WaitAsync(TimeSpan.FromSeconds(30));
         Assert.Equal(@"C:\work", request.WorkspaceFolder);
     }
 

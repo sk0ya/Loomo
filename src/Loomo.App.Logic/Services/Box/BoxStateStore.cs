@@ -12,6 +12,8 @@ internal sealed record BoxState
     public string? Right { get; init; }
     /// <summary>左の部屋の幅の割合。</summary>
     public double Ratio { get; init; } = 0.5;
+    /// <summary>帯の検索欄で探す場所（<see cref="BoxSearchPlaces"/>）。null なら選んでいるワークスペース。</summary>
+    public string? SearchIn { get; init; }
 }
 
 /// <summary><see cref="BoxState"/> の置き場（<c>%APPDATA%/Loomo/box.json</c>）。</summary>

@@ -315,6 +315,14 @@
                 </StackPanel>
             </Grid>
 
+            <!-- ほかのワークスペースを探しているあいだ、どこを探しているかと、このワークスペースへ戻す道を出す。 -->
+            <DockPanel Margin="0,0,0,4" Visibility="{Binding HasPlace, Converter={StaticResource BoolToVis}}">
+                <Button DockPanel.Dock="Right" Content="このワークスペースだけにする" Margin="6,0,0,0"
+                        Style="{StaticResource FolderBarButton}" Command="{Binding LeavePlaceCommand}" />
+                <TextBlock Text="{Binding Place.Label}" ToolTip="{Binding Place.Label}" FontSize="{DynamicResource Fs11}"
+                           Foreground="{DynamicResource Fg}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+
             <!-- 検索の開始フォルダー（編集可・テキストで指定）。既定は FolderTree の表示ルート。
                  空＝ワークスペース全体。マルチルート時は先頭に対象フォルダーの表示名を付けて指定する
                  （例: フォルダー名/src。結果ツリーのフォルダー見出しと同じ表記）。入力中はサブフォルダの

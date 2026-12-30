@@ -190,6 +190,13 @@ public sealed partial class SearchFolderNode : ObservableObject
     }
 }
 
+/// <summary>探すワークスペース 1 つ。</summary>
+/// <param name="RootPath">そのワークスペースのプライマリ フォルダー（開くときの目印）。</param>
+public sealed record SearchTarget(string Label, string RootPath, IReadOnlyList<string> Folders);
+
+/// <summary>いまのワークスペースの外も探すときの、探す場所（<see cref="Label"/> は「すべてのワークスペース」かワークスペースの名前）。</summary>
+public sealed record SearchPlace(string Label, IReadOnlyList<SearchTarget> Targets);
+
 /// <summary>開く一致。</summary>
 public readonly record struct SearchHit(string FullPath, int Line, int Column, string Highlight = "");
 

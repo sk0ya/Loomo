@@ -24,6 +24,9 @@ internal static class BoxOps
     /// <summary>新しい版へ入れ替えてよいか、開いている部屋ぜんぶに聞く。答えの <c>Payload</c> が止める理由（無ければ null）。</summary>
     public const string Blocker = "box.blocker";
 
+    /// <summary>ほかのワークスペースのファイルを、そのワークスペースのタブへ移って開く（<see cref="ExternalOpenRequest"/>）。</summary>
+    public const string Open = "box.open";
+
     // ── 箱 → 箱
     /// <summary>部屋を全部渡して閉じるので、次に開くときの部屋と並びを覚える役も引き継いでほしい。</summary>
     public const string Inherit = "box.inherit";
@@ -51,7 +54,7 @@ internal static class BoxOps
     public const string Lead = "room.lead";
     /// <summary>箱の設定画面から出た知らせを、部屋の知らせとして出す。</summary>
     public const string Notify = "room.notify";
-    /// <summary>帯の検索欄に打たれた語で、ファイルの中身を探す（検索の面を開く）。</summary>
+    /// <summary>帯の検索欄に打たれた語で、ファイルの中身を探す（検索の面を開く）。中身は <see cref="RoomSearch"/>。</summary>
     public const string Search = "room.search";
     /// <summary>箱の「動いているもの」の行への操作（<see cref="RunningOrder"/>）。</summary>
     public const string RunningDo = "room.runningDo";
@@ -76,6 +79,10 @@ internal static class BoxCommand
     public const string MoveRoomLeft = "moveLeft", MoveRoomRight = "moveRight", RoomToNewWindow = "newWindow";
     public const string ShowRunning = "running";
 }
+
+/// <summary>帯の検索欄からの頼み。</summary>
+/// <param name="Place">ほかのワークスペースも探すときの場所。null なら受け取った部屋のワークスペース。</param>
+internal sealed record RoomSearch(string Text, ViewModels.SearchPlace? Place);
 
 /// <summary>部屋の窓を置く場所（物理ピクセル）。</summary>
 /// <param name="Shown">いま前に出す部屋か。false なら、焦点を奪わずに画面の外で支度だけする。</param>
