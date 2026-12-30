@@ -192,7 +192,7 @@ public partial class GitSessionView : UserControl
     /// 対象が無い（フォルダ・見出しを右クリックした）ならメニューごと出さない。ブランチ行なら、
     /// そのブランチに意味を成さない項目を無効化する（自分自身へのチェックアウト／マージ／リベース、
     /// 現在ブランチの削除、リモートブランチの削除＝git branch -d では消せない）。
-    /// タイトルバーのブランチ切替と同じコントローラーで可否を決める。
+    /// ブランチ切替のメニューと同じコントローラーで可否を決める。
     /// </summary>
     private async void OnBranchPushForce(object sender, RoutedEventArgs e) =>
         await GitSessionOperationController.ExecuteBranchAsync(

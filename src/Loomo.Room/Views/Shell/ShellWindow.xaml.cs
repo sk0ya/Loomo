@@ -286,7 +286,7 @@ public partial class ShellWindow : Window {
         vm.Recent.Changed += (_, _) => SaveActiveWorkspaceSnapshot();
         vm.Recent.NavigationRequested += OnRecentNavigationRequested;
         if (vm.Workspaces.ActiveWorkspace is { } activeWorkspace)
-            _taskbarWorkspaceRecent.AddRecent(activeWorkspace);
+            AddTaskbarRecent(activeWorkspace);
         InitializePullRequestComments();
         InitializeProblemsWiring();
         InitializeRefactoringWiring();

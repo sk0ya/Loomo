@@ -446,8 +446,8 @@
         <DockPanel Visibility="{Binding IsRepository, Converter={StaticResource BoolToVis}}">
 
             <!-- ブランチ＋同期操作（カード・1行）。「変更」タブだけに出す——コミットしてそのままプッシュする流れの続きで、
-                 フェッチ／プル／プッシュは比較基準に依らない（「比較」「スタッシュ」には関係が無い）。ブランチ名と同期はタイトルバーの
-                 ブランチ切替にもあるが、ぶつかりそうの知らせ（§24.40）とプル前の確認（§24.64）はここにしか無いので消さない。
+                 フェッチ／プル／プッシュは比較基準に依らない（「比較」「スタッシュ」には関係が無い）。ブランチ名を押すと
+                 切り替えのメニューが開く。同期はそのメニューにもあるが、ぶつかりそうの知らせ（§24.40）とプル前の確認（§24.64）はここにしか無いので消さない。
                  以前は「ブランチ名」と「同期ボタン」の2行だった：ブランチ名を残りの幅で省略表示し、同期ボタンを右に寄せて1行にする。 -->
             <Border DockPanel.Dock="Top" Margin="12,2,12,8" Padding="8,3" CornerRadius="5"
                     Background="{DynamicResource Bg}"
@@ -519,14 +519,18 @@
                         </Button>
                         </StackPanel>
                         <!-- ブランチ名（残りの幅。長ければ省略表示——横の StackPanel だと幅が無限で省略されない） -->
-                        <DockPanel VerticalAlignment="Center">
-                            <TextBlock DockPanel.Dock="Left" Text="⎇" FontSize="{DynamicResource Fs14}" Foreground="{DynamicResource Accent}"
-                                       VerticalAlignment="Center" Margin="0,0,6,0" />
-                            <TextBlock Text="{Binding BranchLabel}" FontWeight="SemiBold"
-                                       VerticalAlignment="Center"
-                                       TextTrimming="CharacterEllipsis"
-                                       ToolTip="{Binding BranchLabel}" />
-                        </DockPanel>
+                        <Button Padding="4,2" Margin="-4,0,0,0" Style="{StaticResource BranchMenuItem}" HorizontalContentAlignment="Stretch"
+                                ToolTip="{Binding BranchLabel, StringFormat=ブランチを切り替え（{0}）}"
+                                AutomationProperties.Name="ブランチを切り替え" Click="OnBranchClick">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Left" Text="⎇" FontSize="{DynamicResource Fs14}" Foreground="{DynamicResource Accent}"
+                                           VerticalAlignment="Center" Margin="0,0,6,0" />
+                                <TextBlock DockPanel.Dock="Right" Text="▾" FontSize="{DynamicResource Fs8}" Foreground="{DynamicResource FgDim}"
+                                           VerticalAlignment="Center" Margin="5,1,0,0" />
+                                <TextBlock Text="{Binding BranchLabel}" FontWeight="SemiBold"
+                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                        </Button>
                     </DockPanel>
 
                     <!-- 分岐元とぶつかりそうなら知らせる（§24.40）。マージを試す前に、並行作業のどれが衝突し始めたかが見える。 -->
@@ -592,7 +596,7 @@
             </Border>
 
             <!-- 比較基準（「比較」タブのときだけ）。切り替えると下の変更一覧と Diff ペインの差分本体が同じ基準になる
-                 （VM は Singleton 共有）。今いるブランチはタイトルバーのブランチボタンで見える。 -->
+                 （VM は共有）。 -->
             <views:GitCompareBaseView DockPanel.Dock="Top" Margin="12,2,12,8"
                                       DataContext="{Binding CompareBase}"
                                       Visibility="{Binding DataContext.IsCompareSection, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}" />

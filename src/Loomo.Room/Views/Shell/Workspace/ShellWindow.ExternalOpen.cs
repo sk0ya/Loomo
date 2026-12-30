@@ -56,6 +56,8 @@ public partial class ShellWindow {
     /// <summary>最小化されていれば元の状態（最大化を含む）へ戻して前面へ。前面化の権利は送り手が
     /// <c>AllowSetForegroundWindow</c> で譲ってくれている。</summary>
     private void BringToFrontForExternalOpen() {
+        if (_boxed is { } box && _vm.Workspaces.ActiveEntry is { } entry)
+            box.Command(BoxedRoomFeature.ShowPrefix + entry.Id);   // 隠れている部屋なら、箱がタブを切り替えて見せる
         var hwnd = new WindowInteropHelper(this).Handle;
         if (WindowState == WindowState.Minimized && hwnd != IntPtr.Zero)
             ShowWindow(hwnd, SwRestore);

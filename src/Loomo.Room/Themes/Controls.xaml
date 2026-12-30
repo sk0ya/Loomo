@@ -1207,7 +1207,7 @@
         </Style.Triggers>
     </Style>
 
-    <!-- ===== ブランチツリー（Git セッションペイン／タイトルバーのブランチ切替で共用） ===== -->
+    <!-- ===== ブランチツリー（Git セッションペイン／ブランチ切替のメニューで共用） ===== -->
 
     <!-- ノード表示：現在ブランチは ✓＋アクセント色で目立たせる（✓ は現在行にだけ出して幅を取らない）。
          リモートとフォルダは淡色 -->
@@ -1220,7 +1220,7 @@
     </Style>
 
     <!-- ブランチポップアップの行（新規作成ボタン等）。ホバーで背景を付ける素のメニュー風ボタン。
-         ShellWindow（TitleBarBranchButton の基底）と BranchSwitcherView が共用する。 -->
+         箱の帯・Git パネルのブランチ名・BranchSwitcherView が共用する。 -->
     <Style x:Key="BranchMenuItem" TargetType="Button">
         <Setter Property="Foreground" Value="{DynamicResource Fg}" />
         <Setter Property="Background" Value="Transparent" />

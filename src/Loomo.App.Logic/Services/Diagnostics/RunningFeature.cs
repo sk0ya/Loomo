@@ -122,11 +122,7 @@ internal sealed class RunningFeature(
 
     private void GoToTerminalTab(Guid tabId) => terminals.GoTo(tabId);
 
-    private void OpenLspSettings()
-    {
-        vm.SettingsCategory = SettingsCategory.Lsp;
-        vm.IsSettingsOverlayOpen = true;
-    }
+    private void OpenLspSettings() => vm.OpenSettings(SettingsCategory.Lsp);
 
     /// <summary>ActivityBar のアイコンに、人の番の数を添える（面を開いていなくても気づけるように）。</summary>
     private void UpdateActivityMark()

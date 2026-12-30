@@ -39,7 +39,6 @@ public sealed partial class GitSessionViewModel
     /// <summary>ワークツリー一覧（先頭がメイン）。左列が見えている間だけ未コミットの件数まで数える。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(LinkedWorktreeCount))]
-    [NotifyPropertyChangedFor(nameof(IsInLinkedWorktree))]
     [NotifyPropertyChangedFor(nameof(SwitchableWorktrees))]
     private IReadOnlyList<GitWorktreeInfo> _worktrees = Array.Empty<GitWorktreeInfo>();
 
@@ -55,9 +54,6 @@ public sealed partial class GitSessionViewModel
 
     /// <summary>メイン以外のワークツリーの数（タブの件数）。メインしか無いリポジトリでは 0。</summary>
     public int LinkedWorktreeCount => Math.Max(0, Worktrees.Count - 1);
-
-    /// <summary>いまの部屋がメイン以外のワークツリーを開いているか（タイトルバーの ⎇ を 🌿 にする）。</summary>
-    public bool IsInLinkedWorktree => CurrentWorktree is { IsMain: false };
 
     /// <summary>ブランチ切替ポップアップに並べる行き先（実在するワークツリー。bare は開けない）。§24.17.1</summary>
     public IReadOnlyList<GitWorktreeInfo> SwitchableWorktrees

@@ -281,7 +281,7 @@ internal sealed class SelfUpdateFeature : IDisposable
 
     private readonly SelfUpdateLayout _layout;
     private readonly LoomoSettings _settings;
-    private readonly Func<string?> _roomBlocker;
+    private readonly Func<Task<string?>> _roomBlocker;
     private readonly Action<string> _requestSwitch;
     private readonly HashSet<string> _skip = new(StringComparer.OrdinalIgnoreCase);
     private SingleFileWatcher? _watcher;
@@ -291,7 +291,7 @@ internal sealed class SelfUpdateFeature : IDisposable
     private bool _switchRequested;
     private string? _prepared;
 
-    private SelfUpdateFeature(SelfUpdateLayout layout, LoomoSettings settings, Func<string?> roomBlocker, Action<string> requestSwitch)
+    private SelfUpdateFeature(SelfUpdateLayout layout, LoomoSettings settings, Func<Task<string?>> roomBlocker, Action<string> requestSwitch)
     {
         (_layout, _settings, _roomBlocker, _requestSwitch) = (layout, settings, roomBlocker, requestSwitch);
         if (TryReadText(layout.FailedMarker) is { Length: > 0 } failed)
@@ -301,7 +301,7 @@ internal sealed class SelfUpdateFeature : IDisposable
     /// <summary>作り直せる置き場所で動いているときだけ作る（でなければ null）。</summary>
     /// <param name="roomBlocker">部屋が入れ替えを止める理由（Claude Code の作業中など）。無ければ null。</param>
     /// <param name="requestSwitch">乗り換えを頼む（引数は新しい版の exe）。</param>
-    public static SelfUpdateFeature? TryCreate(LoomoSettings settings, Func<string?> roomBlocker, Action<string> requestSwitch)
+    public static SelfUpdateFeature? TryCreate(LoomoSettings settings, Func<Task<string?>> roomBlocker, Action<string> requestSwitch)
         => SelfUpdateLayout.Detect() is { } layout ? new SelfUpdateFeature(layout, settings, roomBlocker, requestSwitch) : null;
 
     private string ReflogPath => Path.Combine(_layout.Repository, ".git", "logs", "HEAD");
@@ -384,11 +384,11 @@ internal sealed class SelfUpdateFeature : IDisposable
         }
     }
 
-    private void TrySwitch()
+    private async void TrySwitch()
     {
         if (_prepared is null || _switchRequested || _building || !_settings.SelfUpdateFromSource || !_layout.HasPendingVersion)
             return;
-        if (SelfUpdatePolicy.SwitchBlocker(LastUserInput.Idle(), _roomBlocker()) is not null)
+        if (SelfUpdatePolicy.SwitchBlocker(LastUserInput.Idle(), await _roomBlocker()) is not null || _switchRequested)
             return;
         SwitchNow();
     }

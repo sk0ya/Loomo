@@ -175,6 +175,12 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
     /// 生きている FolderTree を持つ ShellWindow 側で <c>IWorkspaceService.RemoveFolder</c> を呼ぶ。</summary>
     public event EventHandler<string>? FolderRemoveRequested;
 
+    /// <summary>切り替える前に聞く口：ほかの部屋で開いている等で、そちらを見せたなら true（ここでは切り替えない）。</summary>
+    internal Func<WorkspaceSnapshot, bool>? OpenElsewhere { get; set; }
+
+    /// <summary>フォルダーを外す前に聞く口：ほかの部屋が開いているワークスペースなら、その部屋に頼んで true。</summary>
+    internal Func<WorkspaceFolderEntryViewModel, bool>? RemoveFolderElsewhere { get; set; }
+
     /// <summary>一覧の絞り込み（名前・パスの部分一致、空白区切りは AND）。</summary>
     [ObservableProperty] private string _filter = "";
 
@@ -250,6 +256,8 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
             RefreshEntries();
             return;
         }
+        if (OpenElsewhere?.Invoke(snapshot) == true)
+            return;
 
         var loaded = await _rooms.LoadWorkspaceAsync(snapshot.Id, ct).ConfigureAwait(true);
         ct.ThrowIfCancellationRequested();
@@ -305,6 +313,9 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
     {
         // プライマリ（ルート）は外せない——それはワークスペースそのものを消すことになる。
         if (folder is null or { IsPrimary: true } || FindSnapshot(folder.Owner.Id) is not { } snapshot)
+            return;
+
+        if (RemoveFolderElsewhere?.Invoke(folder) == true)
             return;
 
         if (snapshot.Id == _state.ActiveWorkspaceId)
@@ -399,6 +410,11 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
 
         Drop([entry]);
     }
+
+    /// <summary>一覧から削除してよいかの問い。フォルダ自体は消さないが、保存状態は外れる（30 日のあいだ戻せる・§24.135）。</summary>
+    internal static string RemoveQuestion(string label)
+        => $"ワークスペース「{label}」を一覧から削除しますか？\nフォルダ自体は削除されません。\n"
+           + "タブ・レイアウト・未保存の編集は、30 日のあいだパレットの「削除したワークスペースを戻す…」で戻せます。";
 
     /// <summary>（アクティブでない）部屋を一覧と保存から消す。何件でも保存と一覧の組み直しは1回。</summary>
     private void Drop(IReadOnlyList<WorkspaceEntryViewModel> entries)
@@ -600,6 +616,24 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
         _catalog.Flush();
     }
 
+    /// <summary>一覧で「いま開いている」とする行を変える（箱の一覧：開くのは部屋なので、ここでは印だけ）。</summary>
+    internal void SetShown(Guid? id)
+    {
+        if (id is { } shown && FindSnapshot(shown) is null)
+            TakeInOtherRooms();
+        if (_state.ActiveWorkspaceId == id)
+            return;
+        _state.ActiveWorkspaceId = id;
+        RefreshEntries();
+    }
+
+    /// <summary>積んである書き込みを終わらせる（このあと起こす部屋が読む）。</summary>
+    internal void Flush()
+    {
+        _rooms.Flush();
+        _catalog.Flush();
+    }
+
     /// <summary>1 件の様子（場所・最終利用・フォルダー）を全体の一覧へ載せる。</summary>
     private void Record(WorkspaceSnapshot snapshot, bool immediate = true)
     {
@@ -666,6 +700,8 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
             RefreshEntries();
             return;
         }
+        if (OpenElsewhere?.Invoke(snapshot) == true)
+            return;
 
         var loaded = _rooms.LoadWorkspace(snapshot.Id);
         if (loaded is not null && !ReferenceEquals(loaded, snapshot))

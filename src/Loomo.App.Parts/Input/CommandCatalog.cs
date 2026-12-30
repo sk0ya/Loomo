@@ -48,6 +48,7 @@ public static class CommandCatalog
     private const string CatMode = "表示モード";
     private const string CatTab = "タブ";
     private const string CatSidebar = "サイドバー";
+    private const string CatRoom = "ワークスペースのタブ";
     private const string CatPalette = "パレット";
     private const string CatSearch = "検索";
     private const string CatEdit = "編集";
@@ -69,7 +70,7 @@ public static class CommandCatalog
     /// 大分類に属する（テストで保証）。新しい小分類を足したら、ここにも載せる。</summary>
     public static IReadOnlyList<CommandArea> Areas { get; } = new CommandArea[]
     {
-        new("画面・ペイン", "▦", new[] { CatPane, CatMode, CatTab, CatSidebar }),
+        new("画面・ペイン", "▦", new[] { CatPane, CatMode, CatTab, CatRoom, CatSidebar }),
         new("パレット・検索", "🔍", new[] { CatPalette, CatSearch }),
         new("エディタ", "📝", new[]
         {
@@ -108,6 +109,13 @@ public static class CommandCatalog
 
     public static IReadOnlyList<CommandDescriptor> All { get; } = new CommandDescriptor[]
     {
+        // ===== ワークスペースのタブ（上の帯。1 つの窓に部屋をいくつも開く） =====
+        new CommandDescriptor("room.new", CatRoom, "ワークスペースを新しいタブで開く", "Ctrl+W O"),
+        new CommandDescriptor("room.next", CatRoom, "次のワークスペースのタブへ", "Ctrl+W Tab"),
+        new CommandDescriptor("room.previous", CatRoom, "前のワークスペースのタブへ", "Ctrl+W Shift+Tab"),
+        new CommandDescriptor("room.tile", CatRoom, "ワークスペースを左右に並べる／並べるのをやめる", null),
+        new CommandDescriptor("room.close", CatRoom, "このワークスペースのタブを閉じる", null),
+
         // ===== パレット =====
         // 開くキーは、パレットの中でもう一度押すと「検索対象を次へ」になる（pane.search と同じ流儀で、
         // 覚えるキーを1本に保つ）。対象を直に選ぶキー（palette.goTo*）とは別口。

@@ -21,7 +21,7 @@ namespace sk0ya.Loomo.App.ViewModels;
 public sealed partial class LspSettingsViewModel : ObservableObject
 {
     private readonly LspManagementService _service;
-    private readonly LspWorkspaceService? _workspace;
+    private readonly ILspServerRuntime? _workspace;
     private readonly LoomoSettings? _settings;
     private readonly SettingsStore? _store;
     private readonly Dispatcher _dispatcher;
@@ -47,7 +47,7 @@ public sealed partial class LspSettingsViewModel : ObservableObject
 
     public LspSettingsViewModel(
         LspManagementService service,
-        LspWorkspaceService? workspace = null,
+        ILspServerRuntime? workspace = null,
         LoomoSettings? settings = null,
         SettingsStore? store = null)
     {
@@ -166,7 +166,7 @@ public sealed partial class LspServerRowViewModel : ObservableObject
 
     public LspServerRowViewModel(LspServerRow row, LspManagementService service,
         Action refresh, Action<string> setStatus, LspServerRuntimeStatus? runtime = null,
-        LspWorkspaceService? workspace = null)
+        ILspServerRuntime? workspace = null)
     {
         _row = row;
         _service = service;
@@ -186,7 +186,7 @@ public sealed partial class LspServerRowViewModel : ObservableObject
     public bool IsRemoved => _row.Origin == LspServerOrigin.Removed;
     public bool IsCustom => _row.Origin == LspServerOrigin.Custom;
     public LspServerRuntimeStatus? Runtime { get; }
-    private LspWorkspaceService? Workspace { get; }
+    private ILspServerRuntime? Workspace { get; }
     public bool CanRetry => Runtime is not null;
 
     /// <summary>状況バッジ文言。</summary>

@@ -39,6 +39,7 @@ public partial class ShellWindow {
         var monitorInfo = new MonitorInfo { cbSize = Marshal.SizeOf<MonitorInfo>() };
         if (monitor == IntPtr.Zero || !GetMonitorInfo(monitor, ref monitorInfo))
             return;
+        _boxed?.Fullscreen(true);   // 箱に位置を戻されないよう、広げる前に知らせる
         _paneFullscreen = true;
         CollapseDockForFullscreen();
         _fullscreenPane = pane;
@@ -100,6 +101,7 @@ public partial class ShellWindow {
             SetWindowPos(hwnd, IntPtr.Zero, rect.Left, rect.Top, rect.Right - rect.Left, rect.Bottom - rect.Top, SwpNoZOrder | SwpNoActivate);
         }
         UpdateMaximizeGlyph();
+        _boxed?.Fullscreen(false);
         if (pane is { } focus)
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => FocusPane(focus)));
     }

@@ -255,6 +255,8 @@ internal static class LoomoServiceCollectionExtensions
         services.AddSingleton<Editor.Core.Lsp.ILspServerAdmin>(sp =>
             sp.GetRequiredService<sk0ya.Loomo.Services.Lsp.LspServerTable>());
         AddAliasedScoped<sk0ya.Loomo.Services.Lsp.LspWorkspaceService, Editor.Core.Lsp.ILspWorkspace>(services);
+        services.AddScoped<sk0ya.Loomo.Services.Lsp.ILspServerRuntime>(sp =>
+            sp.GetRequiredService<sk0ya.Loomo.Services.Lsp.LspWorkspaceService>());
         services.AddScoped<sk0ya.Loomo.Services.Lsp.LspManagementService>();
     }
 

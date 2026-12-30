@@ -19,10 +19,7 @@ public partial class ShellWindow {
         ActiveEditorFilePath, () => TerminalRecentCommands.BuildRecentTerminalPaletteCommands(),
         OpenPaletteTargetAsync,
         () => { if (_focusedRegion?.Pane is { } pane) FocusPane(pane); },
-        title => {
-            _vm.Keyboard.RevealCommand(title);
-            _vm.IsKeybindingsWindowOpen = true;
-        });
+        title => _vm.RevealKeybinding(title));
 
     private bool IsPaletteOpen => Palette.IsOpen;
     private string? ActiveEditorFilePath() => EditorTabNavigationPolicy.ActiveFilePath(_activeEditorTab);
@@ -289,6 +286,7 @@ public partial class ShellWindow {
     /// <summary>カタログから足す操作を、いま出してよいか。対象が無くて押しても何も起きない行は出さない。</summary>
     private bool IsCatalogCommandAvailable(string id) => id switch {
         _ when id.StartsWith("browser.", StringComparison.Ordinal) => _activeBrowserTab is not null,
+        _ when id.StartsWith("room.", StringComparison.Ordinal) => IsBoxed,
         "tab.moveLeft" or "tab.moveRight" => FocusedTabPane() is not null,
         "tab.untile" => TiledPane() is not null,
         "claude.sendLocation" => _activeEditorTab is { IsRealized: true } tab && tab.Control.FilePath is { Length: > 0 },

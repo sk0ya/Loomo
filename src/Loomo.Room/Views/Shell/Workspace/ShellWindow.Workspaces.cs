@@ -128,7 +128,7 @@ public partial class ShellWindow : IWorkspaceRoomView {
     }
     private void OnWorkspaceActivated(object? sender, WorkspaceSnapshot workspace)
     {
-        _taskbarWorkspaceRecent.AddRecent(workspace);
+        AddTaskbarRecent(workspace);
         RequestWorkspaceSwitch(workspace, captureCurrent: true);
     }
 

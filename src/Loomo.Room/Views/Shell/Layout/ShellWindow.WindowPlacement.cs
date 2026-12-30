@@ -14,7 +14,7 @@ public partial class ShellWindow {
 
     /// <summary>コンストラクタ（Show の前）から。位置を戻すなら WPF の中央寄せを止める。</summary>
     private void InitializeWindowPlacement() {
-        var monitors = AllMonitorWorkAreas();
+        var monitors = MonitorAreas.All();
         if (_placementStore.Load(ShellWindowPlacementPolicy.MonitorKey(monitors)) is { } placement) {
             _startupShape = placement.Shape;
             // 外したモニタ・解像度を下げたモニタの上に残った位置では開かない（大きさも捨てて既定で中央へ）。
@@ -69,8 +69,8 @@ public partial class ShellWindow {
     }
 
     private void SaveWindowPlacement() {
-        if (CaptureWindowPlacement() is { } placement)
-            _placementStore.Save(placement, ShellWindowPlacementPolicy.MonitorKey(AllMonitorWorkAreas()));
+        if (!IsBoxed && CaptureWindowPlacement() is { } placement)
+            _placementStore.Save(placement, ShellWindowPlacementPolicy.MonitorKey(MonitorAreas.All()));
     }
 
     private ShellWindowPlacement? CaptureWindowPlacement() {
@@ -87,16 +87,5 @@ public partial class ShellWindow {
             shape = state == WindowState.Maximized ? ShellWindowShape.Maximized : ShellWindowShape.Normal;
         }
         return new ShellWindowPlacement(new ScreenRect(b.Left, b.Top, b.Right, b.Bottom), shape);
-    }
-
-    private static List<ScreenRect> AllMonitorWorkAreas() {
-        var works = new List<ScreenRect>();
-        EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (IntPtr hMon, IntPtr _, ref RECT _, IntPtr _) => {
-                var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
-                if (GetMonitorInfo(hMon, ref info))
-                    works.Add(ToScreenRect(info.rcWork));
-                return true;
-            }, IntPtr.Zero);
-        return works;
     }
 }

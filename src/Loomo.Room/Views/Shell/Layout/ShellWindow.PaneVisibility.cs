@@ -49,6 +49,7 @@ public partial class ShellWindow : ITileRoomView {
         MainPaneLabel.Visibility = hasDetail ? Visibility.Visible : Visibility.Collapsed;
         MainPaneLabelSeparator.Visibility = hasDetail ? Visibility.Visible : Visibility.Collapsed;
         MainPaneButton.ToolTip = header.ToolTip;
+        _boxed?.QueueReport();
     }
     /// <summary>ポップアップの1行。<c>[現在印 6px][8][アイコン 16px][7][ラベル]</c> という同じ文法を、
     /// 「メイン画面」も「配置」もこの1関数から作る（作り分けると左端が3種類に割れる）。</summary>
@@ -103,7 +104,8 @@ public partial class ShellWindow : ITileRoomView {
     }
     private void BuildPaneMenu() {
         // ヘッダーはタイトルバー右端に近いので、枠の左端に合わせると画面外へはみ出して切れる。右端をそろえる。
-        PaneTogglePopup.HorizontalOffset = Math.Min(0, MainPaneButton.ActualWidth - PaneTogglePopupRoot.Width);
+        if (!IsBoxed)
+            PaneTogglePopup.HorizontalOffset = Math.Min(0, MainPaneButton.ActualWidth - PaneTogglePopupRoot.Width);
         MainPaneChoices.Children.Clear();
         _paneMenuRows.Clear();
         // 配置（タイルの組み方）は分割表示にしか無い概念。ドックでは見出しごと畳む（見出しだけ残すと空セクションに見える）。

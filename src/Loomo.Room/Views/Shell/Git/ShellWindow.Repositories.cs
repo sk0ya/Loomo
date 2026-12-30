@@ -13,10 +13,7 @@ public partial class ShellWindow {
         switch (request.Kind) {
             case RepositoryActionKind.SwitchBranch:
                 SelectGitRepository(request.RepositoryRoot);
-                TogglePopup(BranchPopup, () => {
-                    _vm.GitSession.EnsureLoaded();
-                    BranchSwitcher.PrepareForOpen();
-                });
+                ToggleBranchMenu(under: null);
                 break;
             case RepositoryActionKind.OpenChanges:
                 SelectGitRepository(request.RepositoryRoot);

@@ -11,7 +11,7 @@ public sealed class RoomProcessTests
     {
         var request = new ExternalOpenRequest(@"C:\仕事 場\app", [@"C:\a b\""引用"".txt", @"C:\末尾\"], ["https://example.com/?a=1&b=2"]);
 
-        var start = RoomSupervisor.BuildStartInfo("room.exe", request, 1234);
+        var start = RoomProcess.StartInfo("room.exe", request, 1234);
         var received = RoomProcess.Parse([.. start.ArgumentList]);
 
         Assert.Equal(1234, received.Supervisor);
@@ -23,7 +23,7 @@ public sealed class RoomProcessTests
     [Fact]
     public void 開くものが無ければ空の要求になる()
     {
-        var start = RoomSupervisor.BuildStartInfo("room.exe", ExternalOpenRequest.Empty, 1);
+        var start = RoomProcess.StartInfo("room.exe", ExternalOpenRequest.Empty, 1);
 
         Assert.True(RoomProcess.Parse([.. start.ArgumentList]).Request.IsEmpty);
         Assert.DoesNotContain(RoomProcess.OpenOption, start.ArgumentList);

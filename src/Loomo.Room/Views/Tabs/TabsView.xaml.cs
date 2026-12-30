@@ -91,7 +91,7 @@ public partial class TabsView : UserControl
         placeholder.Header = OtherRoomSearchingHeader;
 
         // プロセスの列挙は同期で重いことがあるので、最初から UI スレッドの外で。
-        var instances = OtherRoomOpen.Order(await Task.Run(InstanceRelayClient.ProbeAsync));
+        var instances = OtherRoomOpen.Order(await Task.Run(InstanceRelayClient.ProbeRoomsAsync));
         if (probe != _otherRoomProbe || !menu.IsSubmenuOpen)
             return;   // 待っている間に閉じられた・開き直された
 

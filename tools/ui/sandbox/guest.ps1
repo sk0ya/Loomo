@@ -67,8 +67,8 @@ function Update-LoomoApp {
 
 function Stop-LoomoApp {
     param([switch]$Force)
-    # 窓を持つのは部屋（Room）。閉じれば入口（App）も終わる。
-    foreach ($p in @(Get-Process 'sk0ya.Loomo.Room', 'sk0ya.Loomo.App' -ErrorAction SilentlyContinue)) {
+    # 箱（App）を閉じれば、中の部屋（Room）も閉じる。
+    foreach ($p in @(Get-Process 'sk0ya.Loomo.App', 'sk0ya.Loomo.Room' -ErrorAction SilentlyContinue)) {
         if (-not $Force) { [void]$p.CloseMainWindow() }
         if ($Force -or -not $p.WaitForExit(10000)) { $p.Kill($true); [void]$p.WaitForExit(5000) }
     }

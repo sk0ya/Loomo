@@ -28,7 +28,8 @@ internal static class InstanceRelay
         string[]? Files = null,
         string[]? Urls = null,
         Location[]? Locations = null,
-        string? Executable = null);
+        string? Executable = null,
+        string? Payload = null);
 
     /// <summary>行付きの場所（<c>loomo://</c>・§24.59）。古い受け手は知らない項目として読み飛ばす。</summary>
     internal sealed record Location(string File, int Line, int Column, string? Folder = null, string? Commit = null);
@@ -36,7 +37,8 @@ internal static class InstanceRelay
     internal sealed record Reply(
         bool Ok,
         string[]? Folders = null,
-        DateTime LastActiveUtc = default);
+        DateTime LastActiveUtc = default,
+        string? Payload = null);
 
     internal static async Task<Reply?> SendAsync(string pipeName, Message message, TimeSpan timeout)
     {
@@ -109,6 +111,9 @@ internal sealed class InstanceRelayServer : IDisposable
         _ = Task.Run(AcceptLoopAsync);
     }
 
+    /// <summary>箱（Loomo.App）と部屋のあいだだけの頼み（<see cref="BoxOps"/>）を受ける口。パイプのスレッドから呼ばれる。</summary>
+    public Func<InstanceRelay.Message, Task<InstanceRelay.Reply?>>? Operations { get; set; }
+
     /// <summary>問い合わせに答えるフォルダー集合。UI スレッドで書き、パイプ側は読むだけ（配列ごと差し替える）。</summary>
     public void SetFolders(IEnumerable<string> folders) => _folders = folders.ToArray();
 
@@ -173,6 +178,7 @@ internal sealed class InstanceRelayServer : IDisposable
             if (line is null)
                 return;
             var message = JsonSerializer.Deserialize<InstanceRelay.Message>(line, InstanceRelay.Json);
+            timeout.CancelAfter(TimeSpan.FromSeconds(30));   // 答えには時間の掛かる頼みがある（部屋の置き場所は、箱の窓が出るまで待つ）
             var reply = message?.Op switch
             {
                 "probe" or "open" when _forward is { } forward
@@ -181,6 +187,8 @@ internal sealed class InstanceRelayServer : IDisposable
                     new DateTime(Interlocked.Read(ref _lastActiveTicks), DateTimeKind.Utc)),
                 "open" => Accept(message),
                 "handoff" => Handoff(message.Executable),
+                not null when Operations is { } operations
+                    => await operations(message).ConfigureAwait(false) ?? new InstanceRelay.Reply(false),
                 _ => new InstanceRelay.Reply(false),
             };
             await InstanceRelay.WriteLineAsync(pipe,
@@ -193,10 +201,13 @@ internal sealed class InstanceRelayServer : IDisposable
         }
     }
 
+    internal static ExternalOpenRequest ToRequest(InstanceRelay.Message message)
+        => new(message.Folder, message.Files ?? [], message.Urls ?? [],
+            message.Locations?.Select(l => new ExternalOpenLocation(l.File, l.Line, l.Column, l.Folder, l.Commit)).ToList());
+
     private InstanceRelay.Reply Accept(InstanceRelay.Message message)
     {
-        var request = new ExternalOpenRequest(message.Folder, message.Files ?? [], message.Urls ?? [],
-            message.Locations?.Select(l => new ExternalOpenLocation(l.File, l.Line, l.Column, l.Folder, l.Commit)).ToList());
+        var request = ToRequest(message);
         if (request.IsEmpty)
             return new InstanceRelay.Reply(true);
         Action<ExternalOpenRequest>? handler;
@@ -239,12 +250,17 @@ internal static class InstanceRelayClient
     private static readonly TimeSpan ProbeTimeout = TimeSpan.FromMilliseconds(700);
     private static readonly TimeSpan OpenTimeout = TimeSpan.FromSeconds(3);
 
-    /// <summary>同じ利用者・同じセッションで動いている他の部屋に問い合わせる。答えない部屋は数に入れない。</summary>
-    public static async Task<IReadOnlyList<RelayInstance>> ProbeAsync()
+    /// <summary>同じ利用者・同じセッションで動いているほかの Loomo に問い合わせる。答えないものは数に入れない。</summary>
+    public static Task<IReadOnlyList<RelayInstance>> ProbeAsync() => ProbeAsync(LoomoExecutables.App);
+
+    /// <summary>ほかの部屋（ワークスペース）に問い合わせる。同じ箱の中の部屋も、別の Loomo の部屋も入る。</summary>
+    public static Task<IReadOnlyList<RelayInstance>> ProbeRoomsAsync() => ProbeAsync(LoomoExecutables.Room);
+
+    private static async Task<IReadOnlyList<RelayInstance>> ProbeAsync(string executable)
     {
         var self = Process.GetCurrentProcess();
         Process[] candidates;
-        try { candidates = Process.GetProcessesByName(LoomoExecutables.App); }
+        try { candidates = Process.GetProcessesByName(executable); }
         catch (Exception) { return []; }
 
         var probes = candidates

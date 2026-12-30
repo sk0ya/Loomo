@@ -25,6 +25,13 @@ public partial class GitPanelView
     private static IEnumerable<GitChangeItem> GitChangeLeaves(GitChangeTreeNode node)
         => node.Change is { } change ? [change] : node.Children.SelectMany(GitChangeLeaves);
 
+    /// <summary>ブランチ名を押した。切り替えのメニューは部屋（ShellWindow）が、押したボタンの下に開く。</summary>
+    public static readonly System.Windows.RoutedEvent BranchMenuRequestedEvent = System.Windows.EventManager.RegisterRoutedEvent(
+        "BranchMenuRequested", System.Windows.RoutingStrategy.Bubble, typeof(System.Windows.RoutedEventHandler), typeof(GitPanelView));
+
+    private void OnBranchClick(object sender, System.Windows.RoutedEventArgs e)
+        => ((System.Windows.UIElement)sender).RaiseEvent(new System.Windows.RoutedEventArgs(BranchMenuRequestedEvent, sender));
+
     /// <summary>「⤒」は左クリックで当て方（クリップボード／ファイル）のメニューを開く（§24.38.1）。</summary>
     private void OnApplyPatchMenuClick(object sender, System.Windows.RoutedEventArgs e)
     {

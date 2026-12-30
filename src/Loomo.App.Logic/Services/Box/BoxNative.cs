@@ -1,0 +1,82 @@
+namespace sk0ya.Loomo.App.Services;
+
+/// <summary>別のプロセスの窓（部屋）を箱の区画へ重ねるための Win32。部屋への操作は頼むだけで待たない（固まった部屋に箱が付き合わない）。</summary>
+internal static class BoxNative
+{
+    public const int WmActivate = 0x06, WmClose = 0x10, WmMouseActivate = 0x21, WmWindowPosChanged = 0x47, WmDisplayChange = 0x7E,
+        WmEnterSizeMove = 0x231, WmExitSizeMove = 0x232;
+
+    private const uint NoSize = 1, NoMove = 2, NoZOrder = 4, NoActivate = 0x10, Show = 0x40, NoOwnerZOrder = 0x200, Async = 0x4000;
+    private const uint OrderOnly = NoSize | NoMove | NoActivate | NoOwnerZOrder;
+    private static readonly IntPtr Topmost = new(-1), NotTopmost = new(-2);
+
+    public delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time);
+
+    public static void Place(IntPtr window, ScreenRect at, bool show)
+        => SetWindowPos(window, IntPtr.Zero, at.Left, at.Top, at.Right - at.Left, at.Bottom - at.Top,
+            NoZOrder | NoActivate | Async | (show ? Show : 0));
+
+    public static void Hide(IntPtr window) => ShowWindowAsync(window, 0);
+
+    /// <summary>窓を、もう 1 つの窓のすぐ下へ。</summary>
+    public static void PutBelow(IntPtr window, IntPtr above) => SetWindowPos(window, above, 0, 0, 0, 0, OrderOnly | Async);
+
+    /// <summary>最前面へ上げる。返事のある部屋には、上がり終えるまで待つ（箱が前面になる前に上げておくため）。</summary>
+    public static void Raise(IntPtr window)
+    {
+        var answers = SendMessageTimeout(window, 0, IntPtr.Zero, IntPtr.Zero, 2, 50, out _) != IntPtr.Zero;
+        SetWindowPos(window, Topmost, 0, 0, 0, 0, OrderOnly | (answers ? 0 : Async));
+    }
+
+    public static void Lower(IntPtr window) => SetWindowPos(window, NotTopmost, 0, 0, 0, 0, OrderOnly | Async);
+
+    public static bool IsTopmost(IntPtr window) => (GetWindowLongPtr(window, -20).ToInt64() & 8) != 0;
+
+    public static void Close(IntPtr window) => PostMessage(window, WmClose, IntPtr.Zero, IntPtr.Zero);
+
+    public static int ProcessOf(IntPtr window)
+    {
+        GetWindowThreadProcessId(window, out var id);
+        return (int)id;
+    }
+
+    /// <summary>その窓の、いちばん外の持ち主（ダイアログなら、出した窓）。</summary>
+    public static IntPtr RootOwner(IntPtr window) => GetAncestor(window, 3);
+
+    public static bool AnyButtonDown => GetAsyncKeyState(1) < 0 || GetAsyncKeyState(2) < 0;
+    public static bool LeftButtonDown => GetAsyncKeyState(1) < 0;
+
+    public static IntPtr HookForeground(WinEventProc proc) => SetWinEventHook(3, 3, IntPtr.Zero, proc, 0, 0, 0);
+
+    /// <summary>タスクバーのボタンを点滅させる（前面に来るまで）。<paramref name="on"/> が false なら止める。</summary>
+    public static void Flash(IntPtr window, bool on)
+    {
+        var info = new FlashInfo { Size = (uint)Marshal.SizeOf<FlashInfo>(), Window = window, Flags = on ? 0x2u | 0xCu : 0 };
+        FlashWindowEx(ref info);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FlashInfo
+    {
+        public uint Size;
+        public IntPtr Window;
+        public uint Flags, Count, Timeout;
+    }
+
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int processId);
+    [DllImport("user32.dll")] public static extern bool IsHungAppWindow(IntPtr window);
+    [DllImport("user32.dll")] public static extern bool UnhookWinEvent(IntPtr hook);
+    [DllImport("user32.dll")] private static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr module, WinEventProc proc, uint pid, uint thread, uint flags);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern IntPtr GetWindowLongPtr(IntPtr window, int index);
+    [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr window, uint flags);
+    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll")] private static extern bool ShowWindowAsync(IntPtr window, int command);
+    [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr window, int message, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
+    [DllImport("user32.dll")] private static extern bool FlashWindowEx(ref FlashInfo info);
+    [DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW")]
+    private static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr w, IntPtr l, uint flags, uint ms, out IntPtr result);
+}

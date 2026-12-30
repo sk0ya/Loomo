@@ -205,6 +205,22 @@ public partial class WorkspaceSwitcherView : UserControl
 
     private void OnMenuActivate(object sender, RoutedEventArgs e) => Activate(MenuTarget(sender));
 
+    /// <summary>箱（Loomo.App）の帯から開いたとき：選んだワークスペースを新しいタブで開くよう切り替える口。null なら項目を出さない。</summary>
+    internal Action? OpenInNewTab { get; set; }
+
+    /// <summary>メニューは開くときに作られるので、開いたところで「新しいタブで開く」の出し入れを決める。</summary>
+    private void OnRowMenuOpened(object sender, RoutedEventArgs e)
+    {
+        foreach (var item in ((ContextMenu)sender).Items.OfType<MenuItem>().Where(i => i.Tag as string == "newTab"))
+            item.Visibility = OpenInNewTab is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void OnMenuOpenInNewTab(object sender, RoutedEventArgs e)
+    {
+        OpenInNewTab?.Invoke();
+        Activate(MenuTarget(sender));
+    }
+
     /// <summary>別ウィンドウ＝別プロセスで開く（<see cref="WorkspaceWindowLauncher"/>）。切替と違って
     /// いま開いている部屋はそのまま残るので、2 つのワークスペースを並べて見たいときの入口になる。</summary>
     private void OnMenuOpenInNewWindow(object sender, RoutedEventArgs e)

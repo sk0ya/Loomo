@@ -7,8 +7,8 @@ using sk0ya.Loomo.Core.Settings;
 namespace sk0ya.Loomo.App;
 
 /// <summary>
-/// 入口。何を開くかを決める——前の版からの乗り換え・安定版の配置・起動中の Loomo への引き渡し——だけを行い、部屋そのものは
-/// Loomo.Room を別のプロセスで起こして開く（<see cref="RoomSupervisor"/>）。
+/// 入口。何を開くか——前の版からの乗り換え・安定版の配置・起動中の Loomo への引き渡し——を決めてから、箱（<see cref="BoxApp"/>）を
+/// 開く。ワークスペースは箱が Loomo.Room を 1 つずつ別のプロセスで起こして見せる（<see cref="BoxController"/>）。
 /// </summary>
 internal static class Program
 {
@@ -38,12 +38,16 @@ internal static class Program
 
         try
         {
-            if (new RoomSupervisor().Run(request) is { } next)
+            // 別の Loomo がもう開いているなら、前回の部屋と並びはそちらのもの。こちらは頼まれたものだけを開き、並びも残さない。
+            var box = new BoxController(new BoxStateStore(BoxStateStore.DefaultPath()), remembers: BoxStateStore.TryOwn());
+            box.Start(request);
+            new BoxApp(box).Run();
+            if (box.HandoffTo is { } next)
                 VersionHandoff.Start(next);
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or Win32Exception)
         {
-            // 画面を持たないので、黙って終わると「押しても何も起きない」になる。
+            // まだ窓が無いので、黙って終わると「押しても何も起きない」になる。
             MessageBox.Show($"Loomo を開けませんでした。\n{ex.Message}", "Loomo", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }

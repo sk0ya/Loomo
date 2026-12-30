@@ -69,8 +69,13 @@ public partial class ShellWindow {
             _ => System.Windows.Shell.TaskbarItemProgressState.None,
         };
         info.ProgressValue = progress.Percent / 100.0;
+        _boxed?.QueueReport();   // タスクバーのボタンは箱のもの
     }
     private void FlashTaskbarUntilForeground() {
+        if (_boxed is { } box) {
+            box.Flash();
+            return;
+        }
         var handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
         if (handle == IntPtr.Zero)
             return;

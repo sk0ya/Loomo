@@ -1,0 +1,845 @@
+using System.Collections.ObjectModel;
+
+namespace sk0ya.Loomo.App.Services;
+
+/// <summary>箱の窓（Loomo.App の BoxWindow が実装する）。</summary>
+internal interface IBoxView
+{
+    IntPtr Handle { get; }
+    bool IsMinimized { get; }
+    bool IsSpanned { get; }
+    /// <summary>メニュー・確認など、箱が自分で前面を使っている（部屋へ渡さない）。</summary>
+    bool HoldsForeground { get; }
+    /// <summary>設定など、入れ替えで黙って閉じてはいけない窓が開いている。</summary>
+    bool HasOpenWindows { get; }
+    /// <summary>左から index 番目の区画（物理ピクセル）。まだ並んでいなければ null。</summary>
+    ScreenRect? Slot(int index);
+    /// <summary>並び・選んでいる部屋・その様子が変わった。</summary>
+    void Refresh();
+    void RefreshReport(RoomReport report);
+    /// <summary>設定の窓を部屋の手前に保つ（Loomo が前面の間だけ）。</summary>
+    void KeepToolWindowsInFront(bool on);
+    void OpenSettings(string page);
+    void OpenNewRoomMenu();
+    void ShowError(string message);
+    void Restore();
+    void Minimize();
+    void ToggleMaximize();
+    void FollowCursor();
+    void AddRecent(string folder, string? name);
+    bool Confirm(string message, string caption);
+    void Close();
+}
+
+/// <summary>
+/// 箱の働き：部屋（Loomo.Room のプロセス）をいくつも起こし、並びに合わせて窓の区画へ重ね、終わりに付き添う。
+/// 外から見た Loomo の受け口（ファイルを開く・乗り換え）もここが 1 つだけ持ち、部屋へ取り次ぐ。UI スレッドで使う。
+/// <para>重なりの決まり：<b>箱は前面に居座らない</b>。帯を押し終えたら前面を部屋へ渡し、前面の部屋の「すぐ下」へほかの部屋と箱を
+/// 並べる（Windows は前面の窓より上へはよその窓を並べさせないが、下へなら置ける）。部屋を最前面へ上げるのは、箱が前面の間だけ。
+/// 部屋の窓を箱の子にも持ち物にもしない——入力の列が繋がり、部屋が 1 つ固まると全部固まる。</para>
+/// </summary>
+internal sealed class BoxController : IDisposable
+{
+    private static readonly TimeSpan HungWait = TimeSpan.FromSeconds(8);
+
+    private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
+    private readonly BoxLayout<BoxRoom> _layout = new();
+    private readonly BoxStateStore _store;
+    private readonly bool _remembers;
+    private readonly InstanceRelayServer _relay;
+    private readonly TaskCompletionSource _viewReady = new(), _firstUp = new();
+    private readonly BoxNative.WinEventProc _onForeground;
+    private IntPtr _hook;
+    private IBoxView? _view;
+    private WorkspaceListViewModel? _workspaces;
+    private BoxRoom? _lead;
+    private bool _raised, _giving, _sizing, _closing, _restoring;
+    private static readonly TimeSpan HandoffWait = TimeSpan.FromSeconds(30);
+    private string? _handoffTo;
+    /// <summary>箱が出して、いま最前面に上げてある窓。</summary>
+    private readonly HashSet<IntPtr> _ownDialogs = [];
+
+    /// <param name="remembers">閉じたときの部屋と並びを次へ残すか（別の Loomo が先に動いていた窓は残さない）。</param>
+    public BoxController(BoxStateStore store, bool remembers)
+    {
+        (_store, _remembers) = (store, remembers);
+        _onForeground = (_, _, window, _, _, _, _) => OnForeground(window);
+        _relay = new InstanceRelayServer(InstanceRelay.PipeName(Environment.ProcessId), m => OnUi(() => FromOutsideAsync(m)))
+        {
+            Operations = m => OnUi(() => FromRoomAsync(m)),
+        };
+        _relay.HandoffRequested += executable => _dispatcher.BeginInvoke(() => Handoff(executable));
+    }
+
+    public ObservableCollection<BoxRoom> Rooms { get; } = [];
+    public BoxRoom? Active => _layout.Active;
+    public IReadOnlyList<BoxRoom> Shown => _layout.Shown;
+    public double Ratio { get; private set; } = 0.5;
+    /// <summary>最初の部屋が使えるようになった（ここからは後から来た起動が箱へ渡せる）。</summary>
+    public Task FirstUp => _firstUp.Task;
+    /// <summary>乗り換えで閉じた：起こす新しい版。</summary>
+    public string? HandoffTo => _layout.Rooms.Count == 0 || _closing ? _handoffTo : null;
+
+    private Task<InstanceRelay.Reply?> OnUi(Func<Task<InstanceRelay.Reply?>> work) => _dispatcher.InvokeAsync(work).Task.Unwrap();
+
+    // ── 始まりと終わり
+
+    /// <summary>部屋を起こし始める（窓の支度と並べるため、窓より先に呼ぶ）。前回の並びへ戻し、頼まれたフォルダーがあればそれを前に出す。</summary>
+    public void Start(ExternalOpenRequest request)
+    {
+        var state = _remembers ? _store.Load() : new BoxState();
+        Ratio = state.Ratio;
+        foreach (var folder in state.Rooms)
+            Add(folder);
+        BoxRoom? Find(string? folder) => folder is null ? null : _layout.Rooms.FirstOrDefault(r => SamePath(r.Folder, folder));
+        if (Find(state.Left) is { } left && Find(state.Right) is { } right)
+            _layout.RestorePair(left, right);
+        var first = request.WorkspaceFolder is { } wanted ? Find(wanted) ?? Add(wanted)
+            : Find(state.Active) ?? _layout.Rooms.FirstOrDefault() ?? Add(null);
+        _layout.Select(first);
+        UpdateRooms();
+        _restoring = _layout.Rooms.Count > 1;   // 残りは窓が出てから（Attach）
+        Launch(first, request with { WorkspaceFolder = first.Folder });
+    }
+
+    /// <summary>残りの部屋は、見えているものから順に 1 つずつ起こす（起動の重い時間を重ねない）。</summary>
+    private async Task LaunchOthersAsync()
+    {
+        foreach (var room in _layout.Rooms.Where(r => r.Process is null && !r.HasEnded).OrderByDescending(r => _layout.Shown.Contains(r)).ToList())
+        {
+            await WaitUpAsync(_layout.Rooms.FirstOrDefault(r => r.Process is not null && !r.IsUp && !r.HasEnded));
+            if (_closing)
+                return;
+            if (_layout.Rooms.Contains(room) && room.Process is null)
+                Launch(room, new ExternalOpenRequest(room.Folder, [], []));
+        }
+        _restoring = false;
+        Save();
+    }
+
+    private async Task WaitUpAsync(BoxRoom? room)
+    {
+        for (var i = 0; i < 200 && room is { IsUp: false, HasEnded: false } && !_closing; i++)
+            await Task.Delay(50);
+    }
+
+    /// <summary>窓が出来て、区画の場所が決まった。</summary>
+    public void Attach(IBoxView view, WorkspaceListViewModel workspaces)
+    {
+        (_view, _workspaces) = (view, workspaces);
+        _hook = BoxNative.HookForeground(_onForeground);
+        workspaces.OpenElsewhere = snapshot => Open(snapshot, NewTab);
+        workspaces.RemoveFolderElsewhere = folder =>
+        {
+            if (RoomOf(folder.Owner.Id) is not { } room)
+                return false;
+            room.Tell(BoxOps.RemoveFolder, folder.Path);
+            return true;
+        };
+        _viewReady.TrySetResult();
+        Changed();
+        Place();
+        _ = LaunchOthersAsync();
+    }
+
+    /// <summary>一覧から開くとき、新しいタブにするか（＋から）、選んでいる部屋を切り替えるか（タブの名前から）。</summary>
+    public bool NewTab { get; set; }
+
+    /// <summary>窓を閉じてよいか。部屋が残っていれば閉じるよう頼み、全部終わってから改めて閉じる。</summary>
+    public bool TryClose()
+    {
+        if (!_closing)
+        {
+            Save();
+            _closing = true;
+        }
+        var alive = _layout.Rooms.Where(r => r.Process is not null && !r.HasEnded).ToList();
+        foreach (var room in alive)
+            Close(room);
+        return alive.Count == 0;
+    }
+
+    private void Close(BoxRoom room)
+    {
+        if (room.Closing)
+            return;
+        room.Closing = true;
+        if (room.Window == IntPtr.Zero)
+        {
+            _ = CloseWhenUpAsync(room);
+            return;
+        }
+        BoxNative.Close(room.Window);
+        _ = WatchHungAsync(room);
+    }
+
+    private async Task CloseWhenUpAsync(BoxRoom room)
+    {
+        for (var i = 0; i < 400 && room.Window == IntPtr.Zero && !room.HasEnded; i++)
+            await Task.Delay(50);
+        if (room.HasEnded || !_layout.Rooms.Contains(room))
+            return;
+        if (room.Window != IntPtr.Zero)
+            BoxNative.Close(room.Window);
+        else
+            Kill(room);
+    }
+
+    /// <summary>固まった部屋のせいで箱まで閉じられなくならないようにする。</summary>
+    private async Task WatchHungAsync(BoxRoom room)
+    {
+        while (_layout.Rooms.Contains(room) && !room.HasEnded)
+        {
+            await Task.Delay(HungWait);
+            if (!_layout.Rooms.Contains(room) || room.HasEnded || !BoxNative.IsHungAppWindow(room.Window))
+                continue;
+            if (_view?.Confirm($"「{room.Label}」が応答していません。強制的に終了しますか？\n保存していない編集は失われることがあります。",
+                    "応答のないワークスペース") == true)
+                Kill(room);
+        }
+    }
+
+    private static void Kill(BoxRoom room)
+    {
+        try { room.Process?.Kill(); }
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception) { }
+    }
+
+    /// <summary>乗り換え：シェルを残して閉じるよう、全部の部屋へ頼む。新しい版は、全部閉じたあとに入口が起こす。</summary>
+    private void Handoff(string executable)
+    {
+        if (_closing)
+            return;
+        Save();
+        _handoffTo = executable;
+        _closing = true;
+        if (_layout.Rooms.All(r => r.Process is null))
+        {
+            _view?.Close();
+            return;
+        }
+        var folders = _layout.Rooms.Select(r => r.Folder).OfType<string>().ToArray();
+        _ = Task.WhenAll(_layout.Rooms.Where(r => r.Process is not null).ToArray().Select(r => HandoffAsync(r, executable)))
+            .ContinueWith(_ => _dispatcher.BeginInvoke(() => AbandonHandoff(folders)), TaskScheduler.Default);
+    }
+
+    /// <summary>閉じるまで頼み直す。起きている途中の部屋は受け手がまだ居らず断るので、1 回きりだとその部屋だけ残って乗り換えが止まる。</summary>
+    private static async Task HandoffAsync(BoxRoom room, string executable)
+    {
+        room.Closing = true;
+        var process = room.Process;
+        var pipe = InstanceRelay.PipeName(room.ProcessId);
+        var until = DateTime.UtcNow + HandoffWait;
+        while (room.Process == process && DateTime.UtcNow < until)
+        {
+            var reply = await InstanceRelay.SendAsync(pipe, new InstanceRelay.Message("handoff", Executable: executable), TimeSpan.FromSeconds(4));
+            // 受け取ったなら、閉じ終わるのを待ってから次を頼む。
+            for (var i = 0; i < (reply is { Ok: true } ? 50 : 3) && room.Process == process; i++)
+                await Task.Delay(100);
+        }
+    }
+
+    /// <summary>閉じない部屋が残ったら乗り換えをやめ、先に閉じた部屋を開き直して元に戻す。</summary>
+    private void AbandonHandoff(IReadOnlyList<string> folders)
+    {
+        var left = _layout.Rooms.Where(r => r.Process is not null).ToArray();
+        if (left.Length == 0)
+            return;   // 全部閉じた。窓は最後の部屋が終わったときに閉じている
+        (_closing, _handoffTo) = (false, null);
+        foreach (var room in left)
+            room.Closing = false;
+        foreach (var folder in folders.Where(f => _layout.Rooms.All(r => !string.Equals(r.Folder, f, StringComparison.OrdinalIgnoreCase))))
+            OpenFolder(folder, new ExternalOpenRequest(folder, [], []));
+        AppointLead();
+        _view?.ShowError($"「{string.Join("」「", left.Select(r => r.Label))}」が閉じなかったため、新しい版への切り替えをやめました。\nもう一度切り替えるか、Loomo を開き直してください。");
+    }
+
+    public void Dispose()
+    {
+        if (_hook != IntPtr.Zero)
+            BoxNative.UnhookWinEvent(_hook);
+        _relay.Dispose();
+    }
+
+    // ── 部屋を増やす・減らす
+
+    private BoxRoom Add(string? folder)
+    {
+        var room = new BoxRoom { Folder = folder, Label = folder is null ? "Loomo" : WorkspaceListViewModel.DisplayName(folder) };
+        _layout.Add(room);
+        Rooms.Add(room);
+        return room;
+    }
+
+    private void Launch(BoxRoom room, ExternalOpenRequest request)
+    {
+        try
+        {
+            var executable = LoomoExecutables.RoomPath
+                ?? throw new FileNotFoundException($"部屋の実行ファイル（{LoomoExecutables.Room}.exe）がありません。");
+            var process = Process.Start(RoomProcess.StartInfo(executable, request, Environment.ProcessId))
+                ?? throw new InvalidOperationException("部屋を起こせませんでした。");
+            (room.Process, room.Window, room.HasEnded, room.Closing, room.Visible, room.Fullscreen, room.Spanned, room.SentOthers)
+                = (process, IntPtr.Zero, false, false, false, false, false, []);
+            BoxNative.AllowSetForegroundWindow(process.Id);
+            process.EnableRaisingEvents = true;
+            process.Exited += (_, _) => _dispatcher.BeginInvoke(() => OnExited(room, process));
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or Win32Exception)
+        {
+            room.HasEnded = true;
+            _firstUp.TrySetResult();
+            _view?.ShowError($"「{room.Label}」を開けませんでした。\n{ex.Message}");
+        }
+        Changed();
+    }
+
+    /// <summary>一覧で選んだワークスペースを開く。もう開いていれば、そのタブを見せる（同じものを 2 つ開かない）。</summary>
+    private bool Open(WorkspaceSnapshot snapshot, bool newTab)
+    {
+        if (RoomOf(snapshot.Id) is { } open)
+            Select(open);
+        else if (!newTab && Active is { IsUp: true } active)
+        {
+            _workspaces?.Flush();   // いま足したワークスペースなら、部屋が一覧で見つけられるように
+            active.Tell(BoxOps.Workspace, snapshot.RootPath);
+            GiveForegroundSoon();
+        }
+        else
+            OpenFolder(snapshot.RootPath, new ExternalOpenRequest(snapshot.RootPath, [], []));
+        return true;
+    }
+
+    private void OpenFolder(string folder, ExternalOpenRequest request)
+    {
+        _workspaces?.Flush();   // 部屋が読む前に、いま足したワークスペースを書き終える
+        var room = Add(folder);
+        _layout.Select(room);
+        Launch(room, request);
+        Place();
+    }
+
+    public void Reopen(BoxRoom room)
+    {
+        if (!room.HasEnded)
+            return;
+        Launch(room, new ExternalOpenRequest(room.Folder, [], []));
+        Select(room);
+    }
+
+    /// <summary>タブの ×。その部屋だけを閉じる。</summary>
+    public void CloseRoom(BoxRoom room)
+    {
+        if (_layout.Rooms.Count <= 1)
+            _view?.Close();
+        else if (room.Process is null || room.HasEnded)
+            Remove(room);
+        else
+            Close(room);
+    }
+
+    private void OnExited(BoxRoom room, Process process)
+    {
+        if (room.Process != process)
+            return;
+        var code = process.ExitCode;
+        process.Dispose();
+        (room.Process, room.Window, room.Visible, room.Fullscreen) = (null, IntPtr.Zero, false, false);
+        _firstUp.TrySetResult();
+        if (_lead == room)
+            _lead = null;
+        if (_closing || room.Closing || code == 0)
+            Remove(room);
+        else
+        {
+            room.HasEnded = true;
+            Changed();
+            GiveForegroundSoon();
+        }
+        AppointLead();
+        if (_layout.Rooms.Count == 0 || _closing && _layout.Rooms.All(r => r.Process is null))
+            _view?.Close();
+    }
+
+    private void Remove(BoxRoom room)
+    {
+        _layout.Remove(room);
+        Rooms.Remove(room);
+        Changed();
+        Place();
+        if (!_closing && Active is not null)
+            GiveForegroundSoon();
+    }
+
+    /// <summary>一覧からの削除で、そのワークスペースを開いている部屋を先に片付ける。片付いて箱が一覧から消してよければ true。</summary>
+    public async Task<bool> ReleaseForRemovalAsync(Guid workspace)
+    {
+        if (RoomOf(workspace) is not { } room)
+            return true;
+        if (_layout.Rooms.Count > 1)
+        {
+            CloseRoom(room);
+            while (_layout.Rooms.Contains(room))   // 部屋が最後の保存を終えてから（先に消すと、その保存で戻ってくる）
+            {
+                await Task.Delay(50);
+                if (!room.Closing)
+                    return false;
+            }
+            return true;
+        }
+        room.Tell(BoxOps.RemoveWorkspace);   // 1 つしか無い部屋は、別のワークスペースへ切り替えてから消す（確認も部屋が出す）
+        return false;
+    }
+
+    public bool IsOnlyRoom(Guid workspace) => _layout.Rooms.Count <= 1 && RoomOf(workspace) is not null;
+
+    // ── 並び
+
+    public void Select(BoxRoom room)
+    {
+        _layout.Select(room);
+        room.LastActiveUtc = DateTime.UtcNow;
+        Changed();
+        Place();
+        GiveForegroundSoon();
+    }
+
+    /// <summary>その部屋を右に並べる。</summary>
+    public void TileRight(BoxRoom room)
+    {
+        if (_layout.TileRight(room))
+            AfterLayout();
+    }
+
+    public void Untile()
+    {
+        _layout.Untile();
+        AfterLayout();
+    }
+
+    private void AfterLayout()
+    {
+        Changed();
+        Place();
+        GiveForegroundSoon();
+    }
+
+    /// <summary>境目を動かした。</summary>
+    public void SetRatio(double ratio)
+    {
+        Ratio = Math.Clamp(ratio, 0.1, 0.9);
+        Save();
+    }
+
+    public void Command(string command)
+    {
+        switch (command)
+        {
+            case BoxCommand.Move: _view?.FollowCursor(); break;
+            case BoxCommand.ToggleMaximize: _view?.ToggleMaximize(); break;
+            case BoxCommand.Minimize: _view?.Minimize(); break;
+            case BoxCommand.CloseBox: _view?.Close(); break;
+            case BoxCommand.NewRoom: _view?.OpenNewRoomMenu(); break;
+            case BoxCommand.NextRoom when _layout.Neighbour(1) is { } next: Select(next); break;
+            case BoxCommand.PreviousRoom when _layout.Neighbour(-1) is { } previous: Select(previous); break;
+            case BoxCommand.TileRoom when _layout.Shown.Count == 2: Untile(); break;
+            case BoxCommand.TileRoom when Active is { } active: TileRight(active); break;
+            case BoxCommand.CloseRoom when Active is { } active: CloseRoom(active); break;
+            default:
+                if (command.StartsWith(BoxedRoomFeature.ShowPrefix, StringComparison.Ordinal)
+                    && Guid.TryParse(command[BoxedRoomFeature.ShowPrefix.Length..], out var id) && RoomOf(id) is { } room)
+                    Select(room);
+                break;
+        }
+    }
+
+    /// <summary>帯のボタンの下に、いま操作している部屋のメニューを開く。</summary>
+    public async void OpenRoomMenu(RoomMenu menu)
+    {
+        if (Active is not { IsUp: true } room)
+            return;
+        await WhenReleasedAsync();
+        Lower();
+        BoxNative.AllowSetForegroundWindow(room.ProcessId);
+        GiveForeground();
+        room.Tell(BoxOps.Menu, BoxOps.Write(menu));
+    }
+
+    /// <summary>名前の付け替えなどの後、帯の名前を一覧に合わせる。</summary>
+    public void RefreshLabels()
+    {
+        foreach (var room in Rooms)
+        {
+            var entry = room.Report.WorkspaceId is { } id ? _workspaces?.Workspaces.FirstOrDefault(w => w.Id == id) : null;
+            room.Label = entry?.Label ?? room.Report.Label
+                ?? (room.Folder is { } folder ? WorkspaceListViewModel.DisplayName(folder) : "フォルダーを開く");
+            room.ToolTip = room.Folder;
+        }
+    }
+
+    private void Changed()
+    {
+        UpdateRooms();
+        RefreshLabels();
+        _workspaces?.SetShown(Active?.Report.WorkspaceId);
+        SendOthers();
+        _view?.Refresh();
+        _view?.RefreshReport(Active is { HasEnded: false } active ? active.Report : new RoomReport());
+        Save();
+    }
+
+    private void UpdateRooms()
+    {
+        foreach (var room in Rooms)
+        {
+            room.IsActive = room == Active;
+            room.IsPaired = _layout.IsPaired(room);
+            room.CanClose = Rooms.Count > 1;
+        }
+    }
+
+    private void Save()
+    {
+        if (!_remembers || _closing || _restoring || _view is null)
+            return;
+        var state = new BoxState
+        {
+            Rooms = _layout.Rooms.Select(r => r.Folder).OfType<string>().ToArray(),
+            Active = Active?.Folder, Left = _layout.Pair?.Left.Folder, Right = _layout.Pair?.Right.Folder, Ratio = Ratio,
+        };
+        var text = BoxOps.Write(state);
+        if (text == _saved)
+            return;
+        _saved = text;
+        _store.Save(state);
+    }
+
+    private string? _saved;
+
+    /// <summary>それぞれの部屋に、ほかの部屋が開いているワークスペースを知らせる。</summary>
+    private void SendOthers()
+    {
+        foreach (var room in _layout.Rooms.Where(r => r.IsUp))
+        {
+            var others = _layout.Rooms.Where(r => r != room).Select(r => r.Report.WorkspaceId).OfType<Guid>().ToArray();
+            if (others.SequenceEqual(room.SentOthers))
+                continue;
+            room.SentOthers = others;
+            room.Tell(BoxOps.Others, BoxOps.Write(others));
+        }
+    }
+
+    private BoxRoom? RoomOf(Guid workspace) => _layout.Rooms.FirstOrDefault(r => !r.HasEnded && r.Report.WorkspaceId == workspace);
+
+    private static bool SamePath(string? a, string? b)
+        => a is not null && b is not null && string.Equals(Path.TrimEndingDirectorySeparator(a), Path.TrimEndingDirectorySeparator(b), StringComparison.OrdinalIgnoreCase);
+
+    // ── 頼みを受ける
+
+    private async Task<InstanceRelay.Reply?> FromOutsideAsync(InstanceRelay.Message message)
+    {
+        if (message.Op == "probe")
+            return new InstanceRelay.Reply(true, _layout.Rooms.SelectMany(r => r.Report.Folders).Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
+                _layout.Rooms.Select(r => r.LastActiveUtc).DefaultIfEmpty().Max());
+        var request = InstanceRelayServer.ToRequest(message);
+        if (request.IsEmpty)
+            return new InstanceRelay.Reply(true);
+        await Task.WhenAny(FirstUp, Task.Delay(TimeSpan.FromSeconds(3)));
+        if (_closing || _view is null)
+            return new InstanceRelay.Reply(false);
+        _view.Restore();
+        var up = _layout.Rooms.Where(r => r.IsUp).Select(r => new RelayInstance(r.ProcessId, r.Report.Folders, r.LastActiveUtc)).ToList();
+        foreach (var (processId, part) in ExternalOpenRouting.Route(request, up))
+        {
+            if (processId is { } id && _layout.Rooms.First(r => r.ProcessId == id) is { } room)
+            {
+                Select(room);
+                _ = InstanceRelayClient.OpenAsync(id, part);
+            }
+            else if (part.WorkspaceFolder is { } folder)
+                OpenFolder(folder, part);
+            else
+                return new InstanceRelay.Reply(false);
+        }
+        return new InstanceRelay.Reply(true);
+    }
+
+    private async Task<InstanceRelay.Reply?> FromRoomAsync(InstanceRelay.Message message)
+    {
+        var text = message.Payload;
+        switch (message.Op)
+        {
+            case BoxOps.Place when int.TryParse(text, out var id):
+                await _viewReady.Task;
+                return _layout.Rooms.FirstOrDefault(r => r.ProcessId == id) is { } asked && PlaceFor(asked) is { } place
+                    ? new InstanceRelay.Reply(true, Payload: BoxOps.Write(place)) : null;
+            case BoxOps.Report when BoxOps.Read<RoomReport>(text) is { } report:
+                OnReport(report);
+                break;
+            case BoxOps.Settings when text is not null:
+                _view?.OpenSettings(text);
+                break;
+            case BoxOps.Command when text is not null:
+                Command(text);
+                break;
+            case BoxOps.Fullscreen when _layout.Rooms.FirstOrDefault(r => text?.StartsWith($"{r.ProcessId}:", StringComparison.Ordinal) == true) is { } full:
+                full.Fullscreen = text!.EndsWith(":on", StringComparison.Ordinal);
+                Place();
+                break;
+            case BoxOps.Flash:
+                if (_view is { } view && RoomAt(BoxNative.GetForegroundWindow()) is null)
+                    BoxNative.Flash(view.Handle, on: true);
+                break;
+            case BoxOps.Blocker:
+                return new InstanceRelay.Reply(true, Payload: await BlockerAsync());
+            default:
+                return null;
+        }
+        return new InstanceRelay.Reply(true);
+    }
+
+    private async Task<string?> BlockerAsync()
+    {
+        if (_view?.HasOpenWindows == true || _view?.HoldsForeground == true)
+            return "設定やメニューが開いている";
+        foreach (var room in _layout.Rooms.Where(r => r.Process is not null).ToList())
+        {
+            if (await room.AskAsync(BoxOps.RoomBlocker) is not { Ok: true } reply)
+                return "応答しないワークスペースがある";
+            if (reply.Payload is { } reason)
+                return reason;
+        }
+        return null;
+    }
+
+    private RoomPlace? PlaceFor(BoxRoom room)
+    {
+        var index = _layout.Shown.ToList().IndexOf(room);
+        if (_view?.Slot(Math.Max(index, 0)) is not { } slot)
+            return null;
+        int width = slot.Right - slot.Left, height = slot.Bottom - slot.Top;
+        return index >= 0 && !_view.IsMinimized
+            ? new RoomPlace(slot.Left, slot.Top, width, height, room == Active)
+            : new RoomPlace((int)SystemParameters.VirtualScreenLeft - width - 200, slot.Top, width, height, false);
+    }
+
+    private void OnReport(RoomReport report)
+    {
+        if (_layout.Rooms.FirstOrDefault(r => r.ProcessId == report.ProcessId) is not { } room || report.Window == 0)
+            return;
+        var folder = room.Report.Folder;
+        var first = room.Window == IntPtr.Zero;
+        (room.Report, room.Window) = (report, new IntPtr(report.Window));
+        if (report.Folder is { } opened)
+        {
+            room.Folder = opened;
+            if (!SamePath(folder, opened))
+                _view?.AddRecent(opened, report.Label);
+        }
+        if (first)
+        {
+            room.LastActiveUtc = room == Active ? DateTime.UtcNow : room.LastActiveUtc;
+            room.Visible = true;   // 画面の外で支度していた部屋も、いったん出ているものとして隠す
+            AppointLead();
+            _firstUp.TrySetResult();
+        }
+        Changed();
+        if (!first)
+            return;
+        Place();
+        Order();
+    }
+
+    /// <summary>ソースの更新を見る役を、開いている部屋の 1 つに任せる。</summary>
+    private void AppointLead()
+    {
+        if (_lead is not null || _closing || _layout.Rooms.FirstOrDefault(r => r.IsUp) is not { } room)
+            return;
+        _lead = room;
+        room.Tell(BoxOps.Lead);
+    }
+
+    // ── 置き場所と重なり
+
+    /// <summary>見えている部屋を区画へ合わせ、見えない部屋を隠す。</summary>
+    public void Place()
+    {
+        if (_view is not { } view)
+            return;
+        var shown = view.IsMinimized ? [] : _layout.Shown;
+        for (var i = 0; i < shown.Count; i++)
+        {
+            if (shown[i] is not { IsUp: true, Fullscreen: false } room || view.Slot(i) is not { } slot)
+                continue;
+            BoxNative.Place(room.Window, slot, show: !room.Visible);
+            room.Visible = true;
+        }
+        // 前の部屋を隠すのは、新しい部屋を出してから（逆だと箱の地が一瞬見える）。
+        foreach (var room in _layout.Rooms.Where(r => r.IsUp && r.Visible && !shown.Contains(r)))
+        {
+            BoxNative.Hide(room.Window);
+            room.Visible = false;
+        }
+        var span = view.IsSpanned && shown.Count == 1;
+        foreach (var room in _layout.Rooms.Where(r => r.IsUp))
+        {
+            var on = span && shown.Contains(room);
+            if (on == room.Spanned)
+                continue;
+            room.Spanned = on;
+            room.Tell(BoxOps.Span, on ? "on" : "off");
+        }
+    }
+
+    private IEnumerable<BoxRoom> Stacked => _layout.Rooms.Where(r => r is { IsUp: true, Visible: true, Fullscreen: false });
+
+    /// <summary>前面の部屋（箱のダイアログが前面ならそれ）のすぐ下へ、ほかの部屋・箱の順に並べる。</summary>
+    private void Order()
+    {
+        if (_view is not { } view || _raised)
+            return;
+        var front = BoxNative.GetForegroundWindow();
+        if (front == view.Handle)
+            return;
+        var ownDialog = BoxNative.ProcessOf(front) == Environment.ProcessId;
+        // 全画面の部屋は最前面にいる。その下へ並べると、箱まで最前面になって居座る。
+        if (Active is not { Visible: true, Fullscreen: false } active || !ownDialog && RoomAt(front) is null)
+            return;
+        BoxNative.PutBelow(view.Handle, active.Window);
+        foreach (var room in Stacked.Where(r => r != active))
+            BoxNative.PutBelow(room.Window, active.Window);
+    }
+
+    /// <summary>箱が前面の間だけ、部屋を最前面へ上げる（前面になった箱が部屋を覆うため）。</summary>
+    public void Raise()
+    {
+        if (_raised)
+            return;
+        _raised = true;
+        foreach (var room in Stacked.ToList())
+            BoxNative.Raise(room.Window);
+        _view?.KeepToolWindowsInFront(true);   // 設定の窓は、上げた部屋よりさらに上
+    }
+
+    private void Lower()
+    {
+        if (!_raised)
+            return;
+        _raised = false;
+        var front = BoxNative.GetForegroundWindow();
+        var ownDialog = front != _view?.Handle && BoxNative.ProcessOf(front) == Environment.ProcessId && !BoxNative.IsTopmost(front);
+        foreach (var room in _layout.Rooms.Where(r => r is { IsUp: true, Fullscreen: false }))
+        {
+            if (ownDialog)
+                BoxNative.PutBelow(room.Window, front);   // 箱が出した確認を部屋で隠さない（最前面からも外れる）
+            else
+                BoxNative.Lower(room.Window);
+        }
+    }
+
+    private BoxRoom? RoomAt(IntPtr window)
+    {
+        if (window == IntPtr.Zero)
+            return null;
+        var process = BoxNative.ProcessOf(window);
+        return _layout.Rooms.FirstOrDefault(r => r.IsUp && r.ProcessId == process);
+    }
+
+    private void OnForeground(IntPtr window)
+    {
+        if (_view is not { } view || _closing)
+            return;
+        var own = BoxNative.ProcessOf(window) == Environment.ProcessId;
+        var room = RoomAt(window);
+        view.KeepToolWindowsInFront(own || room is not null);
+        if (window == view.Handle)
+            return;   // 箱そのものは WndProc（OnActivated）が受ける
+        if (room is null)
+        {
+            Lower();   // 箱のダイアログか、よそのアプリ
+            if (own)
+            {
+                Order();
+                // 並べ替えで箱と一緒に部屋の後ろへ連れて行かれるので、最後に上げる（フォルダー選択が隠れて操作できなくなった）。
+                BoxNative.Raise(window);
+                _ownDialogs.Add(window);
+            }
+            else
+            {
+                foreach (var dialog in _ownDialogs)
+                    BoxNative.PutBelow(dialog, window);   // よそのアプリの上には残らない
+                _ownDialogs.Clear();
+            }
+            return;
+        }
+        BoxNative.Flash(view.Handle, on: false);
+        room.LastActiveUtc = DateTime.UtcNow;
+        if (BoxNative.RootOwner(window) != room.Window && !room.Visible)
+            return;   // 隠れている部屋の別窓が前に来ただけ
+        if (room != Active)
+        {
+            _layout.Select(room);
+            Changed();
+            Place();
+        }
+        if (_giving || view.HoldsForeground)
+            return;
+        Lower();
+        Order();
+    }
+
+    /// <summary>箱の窓が前面になる・押された。</summary>
+    public void OnActivated()
+    {
+        if (_closing)
+            return;
+        Raise();
+        GiveForegroundSoon();
+    }
+
+    public void OnSizing(bool on)
+    {
+        _sizing = on;
+        if (!on)
+            GiveForegroundSoon();
+    }
+
+    /// <summary>押している間に前面を渡すと、Windows の「窓を動かす」処理が途中で壊れて箱が動かない・前面に居座る（実測）。</summary>
+    private async Task WhenReleasedAsync()
+    {
+        while (_sizing || BoxNative.AnyButtonDown)
+            await Task.Delay(15);
+        await _dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);   // 帯のボタンが押下を処理し終えてから
+    }
+
+    /// <summary>帯を押し終えたら前面を部屋へ渡す。箱がメニューや確認を出している間は渡さない（閉じたらまた呼ばれる）。</summary>
+    public async void GiveForegroundSoon()
+    {
+        if (_giving || _closing)
+            return;
+        _giving = true;
+        await WhenReleasedAsync();
+        _giving = false;
+        if (_view is not { } view || _closing || view.HoldsForeground)
+            return;
+        Lower();
+        var front = BoxNative.GetForegroundWindow();
+        if (front == view.Handle || RoomAt(front) is { } room && room != Active)
+            GiveForeground();
+        else
+            Order();
+        await Task.Delay(150);   // 出し入れ・重なりは部屋の側で済むので、落ち着いてからもう一度並べる
+        if (!_raised && !view.HoldsForeground)
+            Order();
+    }
+
+    private void GiveForeground()
+    {
+        // 選んでいる部屋が落ちて窓が無ければ、隣に見えている部屋へ渡す（箱が前面のままだと、その部屋を覆う）。
+        if (_view is not { IsMinimized: false }
+            || (Active is { Visible: true, IsUp: true } active ? active : Stacked.FirstOrDefault()) is not { } room)
+            return;
+        BoxNative.SetForegroundWindow(room.Window);
+        Order();
+    }
+}

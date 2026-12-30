@@ -32,7 +32,7 @@ public sealed record LspFileRenameEditResult(
 /// と、配下の <see cref="ILspDocument"/> のイベントは**背景スレッドで発火する**。
 /// ディスパッチャへのマーシャリングは購読側（LspViewBridge・Problems ペイン・EditorSupport）の責務。</para>
 /// </summary>
-public sealed class LspWorkspaceService : ILspWorkspace, IDisposable
+public sealed class LspWorkspaceService : ILspWorkspace, ILspServerRuntime, IDisposable
 {
     private readonly IWorkspaceService _workspace;
     private readonly LspServerTable _servers;

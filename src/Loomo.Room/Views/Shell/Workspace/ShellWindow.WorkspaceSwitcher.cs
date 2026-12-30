@@ -35,8 +35,7 @@ public partial class ShellWindow {
             ToastService.Info("最後のワークスペースは削除できません（常に1つは開いている必要があります）。");
             return;
         }
-        var result = LoomoMessageBox.Show( this, $"ワークスペース「{entry.Label}」を一覧から削除しますか？\n" +
-            "フォルダ自体は削除されません。\nタブ・レイアウト・未保存の編集は、30 日のあいだパレットの「削除したワークスペースを戻す…」で戻せます。", "ワークスペースの削除", MessageBoxButton.OKCancel, MessageBoxImage.Warning);
+        var result = LoomoMessageBox.Show(this, WorkspaceListViewModel.RemoveQuestion(entry.Label), "ワークスペースの削除", MessageBoxButton.OKCancel, MessageBoxImage.Warning);
         if (result == MessageBoxResult.OK)
             _vm.Workspaces.RemoveWorkspaceCommand.Execute(entry);
     }

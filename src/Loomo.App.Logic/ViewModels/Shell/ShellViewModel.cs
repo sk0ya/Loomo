@@ -38,7 +38,7 @@ public enum SettingsCategory
 }
 
 /// <summary>ルートウィンドウの ViewModel。各ペインの VM を束ねる。</summary>
-public sealed partial class ShellViewModel : ObservableObject
+public sealed partial class ShellViewModel : ObservableObject, IUserThemeOwner
 {
     public FolderTreeViewModel FolderTree { get; }
     /// <summary>ファイル一覧ペイン（<see cref="Services.PaneKind.Files"/>）。サイドバーのツリーと
@@ -213,7 +213,7 @@ public sealed partial class ShellViewModel : ObservableObject
         Lsp = lsp;
         LspPrompt = lspPrompt;
         // 促しバーの「設定を開く」→ LSP 設定オーバーレイを開く。
-        LspPrompt.OpenSettingsRequested += () => OpenSettingsOverlay(SettingsCategory.Lsp);
+        LspPrompt.OpenSettingsRequested += () => OpenSettings(SettingsCategory.Lsp);
         Formatter = formatter;
         _keyboard = keyboard;
         GitPanel = gitPanel;
@@ -358,11 +358,39 @@ public sealed partial class ShellViewModel : ObservableObject
 
     /// <summary>キーボードショートカットのウィンドウを開く（開いていれば閉じる＝トグル）。</summary>
     [RelayCommand]
-    private void ShowKeyboardSettings() => IsKeybindingsWindowOpen = !IsKeybindingsWindowOpen;
+    private void ShowKeyboardSettings()
+    {
+        if (OpenSettingsInBox?.Invoke(BoxOps.Keyboard) != true)
+            IsKeybindingsWindowOpen = !IsKeybindingsWindowOpen;
+    }
+
+    /// <summary>箱（Loomo.App）の中では、設定とキーボードショートカットの画面は箱が 1 つだけ持つ。そこへ頼む口（カテゴリの名前か
+    /// <see cref="BoxOps.Keyboard"/> を渡し、頼めたら true）。単独で動く部屋では null で、この部屋の窓として開く。</summary>
+    internal Func<string, bool>? OpenSettingsInBox { get; set; }
+
+    /// <summary>設定をそのカテゴリで開く（開いていれば前へ。閉じない）。</summary>
+    public void OpenSettings(SettingsCategory category)
+    {
+        if (OpenSettingsInBox?.Invoke(category.ToString()) == true)
+            return;
+        SettingsCategory = category;
+        IsSettingsOverlayOpen = true;
+    }
+
+    /// <summary>キーボードショートカットを開き、その操作の行を見せる。</summary>
+    public void RevealKeybinding(string title)
+    {
+        if (OpenSettingsInBox?.Invoke($"{BoxOps.Keyboard}:{title}") == true)
+            return;
+        Keyboard.RevealCommand(title);
+        IsKeybindingsWindowOpen = true;
+    }
 
     /// <summary>設定オーバーレイを指定カテゴリで開く。既に同じカテゴリで開いていればトグルで閉じる。</summary>
     private void OpenSettingsOverlay(SettingsCategory category)
     {
+        if (OpenSettingsInBox?.Invoke(category.ToString()) == true)
+            return;
         if (IsSettingsOverlayOpen && SettingsCategory == category)
         {
             IsSettingsOverlayOpen = false;

@@ -9,6 +9,10 @@ public partial class ShellWindow {
         var now = Environment.TickCount64;
         var isDoubleClick = now - _lastActivityBarClickTick <= GetDoubleClickTime();
         _lastActivityBarClickTick = isDoubleClick ? 0 : now;
+        if (_boxed is { } box) {
+            box.Command(isDoubleClick ? BoxCommand.ToggleMaximize : BoxCommand.Move);
+            return;
+        }
         if (isDoubleClick) {
             OnMaximizeRestore(sender, e);
             return;
@@ -43,6 +47,7 @@ public partial class ShellWindow {
         LiveResizeFocusPark.Attach(this); // 縁を引きずる間はテキスト欄のキャレット点滅を止める（上辺・左辺のチカチカ）
         PasteHistory.Attach(this);        // クリップボードの履歴（Ctrl+Shift+V）：コピーされた文字を溜め始める
         ApplyStartupPlacement(source.Handle);
+        ApplyBoxedStyle(source.Handle);
         UpdateSpanButtonVisibility();
     }
     private const int WM_SYSCOMMAND = 0x0112;
@@ -61,6 +66,10 @@ public partial class ShellWindow {
             }
         } else if (msg == WM_SYSCOMMAND) {
             var command = (int)(wParam.ToInt64() & 0xFFF0);
+            if (ForwardToBox(command)) {
+                handled = true;
+                return IntPtr.Zero;
+            }
             if (command == SC_MAXIMIZE && _isSpanMaximized) {
                 RestoreFromSpan();
                 handled = true;

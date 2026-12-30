@@ -219,8 +219,9 @@
                                  行ごとの実体になり、Click も DataContext も普通に効く。 -->
                             <svc:LazyContextMenu.Menu>
                                 <DataTemplate>
-                                <ContextMenu>
+                                <ContextMenu Opened="OnRowMenuOpened">
                                     <MenuItem Header="このワークスペースへ切替" Click="OnMenuActivate" />
+                                    <MenuItem Header="新しいタブで開く" Click="OnMenuOpenInNewTab" Tag="newTab" />
                                     <MenuItem Header="別ウィンドウで開く" Click="OnMenuOpenInNewWindow" />
                                     <MenuItem Header="ピン留め／解除" Click="OnMenuTogglePin" />
                                     <Separator />

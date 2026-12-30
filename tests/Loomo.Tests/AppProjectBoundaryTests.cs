@@ -23,7 +23,7 @@ public sealed class AppProjectBoundaryTests
         RegexOptions.Compiled);
 
     [Theory]
-    [InlineData("Loomo.App", false)]
+    [InlineData("Loomo.App", true)]
     [InlineData("Loomo.Room", true)]
     public void Appに置くcsはXAMLのクラスのpartialと起動の組み立てだけ(string project, bool hasViews)
     {

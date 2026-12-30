@@ -60,9 +60,6 @@ public sealed partial class GitRepositoryStripViewModel : ObservableObject
     /// <summary>項目が2つ以上あるか。1つ（ふつうの1リポジトリの部屋）なら帯は出さない。</summary>
     public bool IsMulti => Items.Count > 1;
 
-    /// <summary>見ているリポジトリの見出し（タイトルバーのブランチの前に出す）。</summary>
-    public string SelectedLabel => SelectedItem?.Label ?? "";
-
     /// <summary>項目を作り直す（一覧の作成は背景で）。</summary>
     public void Rebuild()
     {
@@ -182,12 +179,10 @@ public sealed partial class GitRepositoryStripViewModel : ObservableObject
             _suppressSelection = false;
         }
         OnPropertyChanged(nameof(IsMulti));
-        OnPropertyChanged(nameof(SelectedLabel));
     }
 
     partial void OnSelectedItemChanged(GitRepositoryStripItem? value)
     {
-        OnPropertyChanged(nameof(SelectedLabel));
         if (_suppressSelection || value is null)
             return;
         _selecting = true;

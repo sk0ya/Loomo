@@ -21,16 +21,6 @@
              Themes/Controls.xaml へ移した——切り離しウィンドウの DiffSessionView が同じ見た目の
              ツールバーを出すため（ShellWindow のリソースはあちらの視覚ツリーに無い）。 -->
 
-        <!-- タイトルバーのブランチ切替ボタン。非リポジトリ（BranchLabel が空）のときは非表示。
-             BranchMenuItem 本体は Themes/Controls.xaml（BranchSwitcherView と共用するため）。 -->
-        <Style x:Key="TitleBarBranchButton" TargetType="Button" BasedOn="{StaticResource BranchMenuItem}">
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding GitSession.BranchLabel}" Value="">
-                    <Setter Property="Visibility" Value="Collapsed" />
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
-
         <!-- 袖のヘッダー用。折りたたみ操作はタブ群から少し離れた、独立したアイコンボタンとして見せる。 -->
         <Style x:Key="WingCollapseButton" TargetType="Button">
             <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
@@ -368,7 +358,8 @@
                  決め、settings.json へ持ち越す（ShellWindow.ActivityBar.cs / ActivityBarViewModel）。 -->
             <DockPanel Grid.Column="0" Grid.Row="1" Background="{DynamicResource ActivityBarBg}"
                        MouseLeftButtonDown="OnActivityBarMouseDown">
-                <StackPanel DockPanel.Dock="Bottom">
+                <!-- 箱（Loomo.App）の中では箱の帯が持つので隠す（ShellWindow.Box.cs）。 -->
+                <StackPanel x:Name="SettingsButtons" DockPanel.Dock="Bottom">
                     <Button Style="{StaticResource ActivityIconButton}" Content="⌨" ToolTip="キーボードショートカット"
                             Tag="{Binding IsKeyboardSettingsSelected}"
                             Command="{Binding ShowKeyboardSettingsCommand}" />
@@ -409,8 +400,9 @@
                 </Grid>
             </DockPanel>
 
-            <!-- ===== カスタムタイトルバー ===== -->
-            <Grid Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2" Height="36" Background="{DynamicResource ActivityBarBg}">
+            <!-- ===== カスタムタイトルバー =====
+                 出るのは部屋が単独で動くときだけ。箱（Loomo.App）の中では箱の帯がこの役をする（ShellWindow.Box.cs）。 -->
+            <Grid x:Name="TitleBar" Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2" Height="36" Background="{DynamicResource ActivityBarBg}">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0">
                     <TextBlock Text="Loomo" VerticalAlignment="Center"
                                FontSize="{DynamicResource Fs12}" Foreground="{DynamicResource FgDim}" Margin="0,0,12,0" />
@@ -438,41 +430,8 @@
                         <views:WorkspaceSwitcherView x:Name="WorkspaceSwitcher" DataContext="{Binding Workspaces}" />
                     </Popup>
 
-                    <!-- Git ブランチ切替：現在ブランチをクリックで一覧ポップアップ→選択でチェックアウト -->
-                    <Button x:Name="BranchButton" Height="24" Margin="10,0,0,0" Padding="8,0"
-                            Style="{StaticResource TitleBarBranchButton}"
-                            ToolTip="ブランチを切り替え" Click="OnTitleBarBranchClick"
-                            WindowChrome.IsHitTestVisibleInChrome="True">
-                        <StackPanel Orientation="Horizontal">
-                            <!-- ワークツリーの部屋にいる間は 🌿（同じ見た目の部屋を取り違えない・§24.17.1） -->
-                            <TextBlock VerticalAlignment="Center" Margin="0,0,5,0">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Text" Value="⎇" />
-                                        <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding GitSession.IsInLinkedWorktree}" Value="True">
-                                                <Setter Property="Text" Value="🌿" />
-                                                <Setter Property="ToolTip" Value="git ワークツリーの部屋にいます" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                            <!-- リポジトリが2つ以上の部屋では、どのリポジトリのブランチかを前に出す（§40.8.5）。 -->
-                            <TextBlock Text="{Binding GitSession.Repositories.SelectedLabel, StringFormat={}{0} ·}"
-                                       FontSize="{DynamicResource Fs12}" Foreground="{DynamicResource FgDim}"
-                                       VerticalAlignment="Center" Margin="0,0,4,0" MaxWidth="160" TextTrimming="CharacterEllipsis"
-                                       Visibility="{Binding GitSession.Repositories.IsMulti, Converter={StaticResource BoolToVis}}" />
-                            <TextBlock Text="{Binding GitSession.BranchLabel}" FontSize="{DynamicResource Fs12}"
-                                       VerticalAlignment="Center" MaxWidth="220"
-                                       TextTrimming="CharacterEllipsis" />
-                            <TextBlock Text="▾" FontSize="{DynamicResource Fs8}" Foreground="{DynamicResource FgDim}"
-                                       VerticalAlignment="Center" Margin="5,1,0,0" />
-                        </StackPanel>
-                    </Button>
-                    <Popup x:Name="BranchPopup" PlacementTarget="{Binding ElementName=BranchButton}"
-                           Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
+                    <!-- ブランチの切り替えメニュー。開くのは左端の Git パネルのブランチ名とリポジトリの印（場所は開くときに決める）。 -->
+                    <Popup x:Name="BranchPopup" StaysOpen="False" AllowsTransparency="True">
                         <!-- 中身（BranchSwitcherView）は初めて開くときに作る（ShellWindow.BranchSwitcher.cs）。起動で ~30ms 使っていた。 -->
                     </Popup>
 
@@ -636,7 +595,7 @@
                  （ドックの右帯との間は帯の側で空ける）。 -->
             <!-- ペイン領域だけの AdornerLayer。焦点の印（PaneFocusMark）はここに描く——ウィンドウの層に描くと、
                  コマンドパレットなど本体に被せる面の上にまで枠が出た。 -->
-            <AdornerDecorator Grid.Row="1" Grid.Column="1" Margin="4,0,4,6">
+            <AdornerDecorator x:Name="MainAreaFrame" Grid.Row="1" Grid.Column="1" Margin="4,0,4,6">
             <Grid x:Name="MainArea" Background="{DynamicResource ActivityBarBg}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition x:Name="SidebarColumn" Width="220" MinWidth="120" />   <!-- Sidebar -->

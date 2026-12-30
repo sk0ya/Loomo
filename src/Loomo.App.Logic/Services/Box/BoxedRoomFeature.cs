@@ -1,0 +1,201 @@
+using sk0ya.Loomo.Services.Formatting;
+using sk0ya.Loomo.Services.Lsp;
+
+namespace sk0ya.Loomo.App.Services;
+
+/// <summary>箱の中で開いている部屋の窓（ShellWindow が実装する）。</summary>
+internal interface IBoxedRoomView
+{
+    /// <summary>窓が知っていること（並べ方の見出し・題・進捗）を書き足す。</summary>
+    RoomReport Describe(RoomReport report);
+    void OpenMenu(RoomMenu menu);
+    void ApplySpan(bool on);
+    /// <summary>箱が居なくなった：自分の枠とタイトルバーを出して、ふつうの窓として続ける。</summary>
+    void LeaveBox();
+}
+
+/// <summary>
+/// 部屋が箱（Loomo.App）の中で開いているときの、箱とのやり取りの部屋の側。帯に出すことを知らせ、帯からの頼みを受ける。
+/// 箱が落ちたら部屋は自分のタイトルバーを出して続ける。
+/// </summary>
+internal sealed class BoxedRoomFeature : IDisposable
+{
+    private readonly BoxLink _link;
+    private readonly InstanceRelayServer _relay;
+    private readonly IBoxedRoomView _view;
+    private readonly ShellViewModel _vm;
+    private readonly LspWorkspaceService _lsp;
+    private readonly ITerminalService _terminal;
+    private readonly IWorkspaceService _workspace;
+    private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
+    private HashSet<Guid> _others = [];
+    private RoomReport? _sent;
+    private Process? _box;
+    private bool _queued, _left;
+
+    public BoxedRoomFeature(BoxLink link, InstanceRelayServer relay, IBoxedRoomView view, ShellViewModel vm,
+        LspWorkspaceService lsp, ITerminalService terminal, IWorkspaceService workspace)
+    {
+        (_link, _relay, _view, _vm, _lsp, _terminal, _workspace) = (link, relay, view, vm, lsp, terminal, workspace);
+        relay.Operations = message => _dispatcher.InvokeAsync(() => Handle(message)).Task.Unwrap();
+        vm.OpenSettingsInBox = page =>
+        {
+            BoxNative.AllowSetForegroundWindow(link.ProcessId);
+            _link.Tell(BoxOps.Settings, page);
+            return true;
+        };
+        vm.Workspaces.OpenElsewhere = snapshot =>
+        {
+            if (!_others.Contains(snapshot.Id))
+                return false;
+            Command(ShowPrefix + snapshot.Id);
+            return true;
+        };
+        vm.Workspaces.PropertyChanged += OnChanged;
+        workspace.FoldersChanged += (_, _) => QueueReport();
+        WatchBox(link.ProcessId);
+    }
+
+    /// <summary>「ほかの部屋で開いているので、そちらを前に出して」の頼み（続けてワークスペースの ID）。</summary>
+    public const string ShowPrefix = "show:";
+
+    /// <summary>入れ替えを止める理由（部屋の側で決める）。</summary>
+    public Func<string?> Blocker { get; set; } = () => null;
+
+    /// <summary>ソースの更新を見る役を任された。</summary>
+    public Action? Lead { get; set; }
+
+    /// <summary>箱の窓への頼み。箱がメニューや設定を前に出せるよう、前面に出る権利も渡す。</summary>
+    public void Command(string command)
+    {
+        BoxNative.AllowSetForegroundWindow(_link.ProcessId);
+        _link.Tell(BoxOps.Command, command);
+    }
+
+    public void Fullscreen(bool on) => _link.Tell(BoxOps.Fullscreen, $"{Environment.ProcessId}:{(on ? "on" : "off")}");
+    public void Flash() => _link.Tell(BoxOps.Flash);
+
+    /// <summary>開いているほかの部屋も含めて、入れ替えを止める理由を聞く。</summary>
+    public async Task<string?> AskBlockerAsync() => (await _link.AskAsync(BoxOps.Blocker))?.Payload;
+
+    private void OnChanged(object? sender, PropertyChangedEventArgs e) => QueueReport();
+
+    /// <summary>帯に出すことが変わったかもしれない。続けて変わるぶんはまとめ、同じなら送らない。</summary>
+    public void QueueReport()
+    {
+        if (_queued || _left)
+            return;
+        _queued = true;
+        _dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            _queued = false;
+            if (_left)
+                return;
+            var report = Describe();
+            if (report.Equals(_sent))
+                return;
+            _sent = report;
+            _link.Tell(BoxOps.Report, BoxOps.Write(report));
+        });
+    }
+
+    private RoomReport Describe()
+    {
+        var active = _vm.Workspaces.ActiveEntry;
+        return _view.Describe(new RoomReport
+        {
+            ProcessId = Environment.ProcessId,
+            WorkspaceId = active?.Id,
+            Folder = active?.RootPath,
+            Label = active?.Label,
+            Folders = [.. _workspace.Folders],
+        });
+    }
+
+    private async Task<InstanceRelay.Reply?> Handle(InstanceRelay.Message message)
+    {
+        var text = message.Payload;
+        switch (message.Op)
+        {
+            case BoxOps.Menu when BoxOps.Read<RoomMenu>(text) is { } menu:
+                _view.OpenMenu(menu);
+                break;
+            case BoxOps.Others:
+                _others = BoxOps.Read<Guid[]>(text)?.ToHashSet() ?? [];
+                break;
+            case BoxOps.Workspace when text is not null:
+                _vm.Workspaces.ActivateFolder(text);
+                break;
+            case BoxOps.RemoveWorkspace when _vm.Workspaces.ActiveEntry is { } entry:
+                _ = _dispatcher.BeginInvoke(() => RemoveWorkspaceRequested?.Invoke(entry));   // 確認を出すので、答えは先に返す
+                break;
+            case BoxOps.RemoveFolder when text is not null:
+                _vm.FolderTree.RemoveFolderFromWorkspace(text);
+                break;
+            case BoxOps.Span:
+                _view.ApplySpan(text == "on");
+                break;
+            case BoxOps.Install:
+                return new InstanceRelay.Reply(IsKnownInstall(text) && _terminal.TryRunInVisibleTerminal(text!));
+            case BoxOps.LspStatus:
+                return new InstanceRelay.Reply(true, Payload: BoxOps.Write(_lsp.ServerStatuses));
+            case BoxOps.LspRestart when text is not null:
+                return new InstanceRelay.Reply(_lsp.RestartServer(text));
+            case BoxOps.RoomBlocker:
+                return new InstanceRelay.Reply(true, Payload: Blocker());
+            case BoxOps.Lead:
+                Lead?.Invoke();
+                break;
+            case BoxOps.Notify when BoxOps.Read<RoomNotice>(text) is { } notice:
+                NotificationService.Post(notice.Message, notice.Kind, notice.Source);
+                break;
+            default:
+                return await Task.FromResult<InstanceRelay.Reply?>(null);
+        }
+        return new InstanceRelay.Reply(true);
+    }
+
+    /// <summary>一覧から削除したい（確認ダイアログは窓が出す）。</summary>
+    public event Action<WorkspaceEntryViewModel>? RemoveWorkspaceRequested;
+
+    /// <summary>ターミナルへ打つのは、Loomo が案内している導入コマンドだけ。中継から任意のコマンドを走らせる口にはしない。</summary>
+    internal static bool IsKnownInstall(string? command)
+        => !string.IsNullOrWhiteSpace(command)
+           && (LspServerCatalog.Servers.Any(s => s.InstallCommand == command) || FormatterCatalog.Formatters.Any(f => f.InstallCommand == command));
+
+    private void WatchBox(int processId)
+    {
+        try
+        {
+            _box = Process.GetProcessById(processId);
+            _box.EnableRaisingEvents = true;
+            _box.Exited += (_, _) => _dispatcher.BeginInvoke(Leave);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or Win32Exception)
+        {
+            _dispatcher.BeginInvoke(Leave);
+        }
+    }
+
+    private void Leave()
+    {
+        if (_left)
+            return;
+        Dispose();
+        _view.LeaveBox();
+    }
+
+    public void Dispose()
+    {
+        _left = true;
+        _relay.Operations = null;
+        _vm.OpenSettingsInBox = null;
+        _vm.Workspaces.OpenElsewhere = null;
+        _vm.Workspaces.PropertyChanged -= OnChanged;
+        _box?.Dispose();
+        _box = null;
+    }
+}
+
+/// <summary>箱の設定画面から出た知らせ。</summary>
+internal sealed record RoomNotice(string Message, NotificationKind Kind, string? Source);

@@ -148,6 +148,35 @@ namespace LoomoUi
 
         public static bool PrintTo(IntPtr h, IntPtr hdc) { return PrintWindow(h, hdc, 2 /* PW_RENDERFULLCONTENT：WebView2 も写る */); }
 
+        /// <summary>同じ Loomo のプロセスか（箱と、その中の部屋。同じフォルダーの exe で見る）。</summary>
+        static bool SameLoomo(int a, int b)
+        {
+            var x = ExeOf(a);
+            return a == b || x.Contains("\\sk0ya.Loomo.") && System.IO.Path.GetDirectoryName(x) == System.IO.Path.GetDirectoryName(ExeOf(b));
+        }
+
+        [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
+        [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr process, int flags, StringBuilder name, ref int size);
+
+        static string ExeOf(int pid)
+        {
+            var process = OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, false, pid);
+            if (process == IntPtr.Zero) return "";
+            var name = new StringBuilder(1024);
+            var size = name.Capacity;
+            var ok = QueryFullProcessImageName(process, 0, name, ref size);
+            CloseHandle(process);
+            return ok ? name.ToString() : "";
+        }
+
+        /// <summary>マウスで押す前：箱の帯は、前面が中の部屋のまま押すもの。同じ Loomo が前面なら動かさない。</summary>
+        public static void ForegroundForMouse(IntPtr h, int pid)
+        {
+            int fgPid; GetWindowThreadProcessId(GetForegroundWindow(), out fgPid);
+            if (fgPid == pid || !SameLoomo(fgPid, pid)) Foreground(h, pid);
+        }
+
         public static void Foreground(IntPtr h, int pid)
         {
             if (IsIconic(h)) ShowWindow(h, 9 /* SW_RESTORE */);
@@ -158,7 +187,7 @@ namespace LoomoUi
                 var fg = GetForegroundWindow();
                 int fgPid;
                 var fgThread = GetWindowThreadProcessId(fg, out fgPid);
-                if (attempt > 0 && fgPid == pid) break;
+                if (attempt > 0 && SameLoomo(fgPid, pid)) break;   // 箱を前に出すと、箱はすぐ中の部屋へ渡す
                 if (attempt > 0) Send(MouseInput(0x0001 /* MOVE 0,0 */));
                 var me = GetCurrentThreadId();
                 AttachThreadInput(me, fgThread, true);
@@ -172,7 +201,7 @@ namespace LoomoUi
         public static void EnsureForeground(int pid)
         {
             int fgPid; GetWindowThreadProcessId(GetForegroundWindow(), out fgPid);
-            if (fgPid != pid)
+            if (!SameLoomo(fgPid, pid))
                 throw new InvalidOperationException("前面の窓が Loomo ではない（pid " + fgPid + "）。誤爆を避けるため入力を送らない。");
         }
 
@@ -301,7 +330,7 @@ function Resolve-LoomoWindow([string]$Title, $Window) {
     }
     # 主窓（タイトル末尾が「Loomo」）を優先する
     $main = @($w | Where-Object { $_.Title -like '*Loomo' })
-    if ($main.Count -ge 1 -and -not $Title) { return $main[0] }
+    if ($main.Count -ge 1 -and -not $Title) { return @($main | Sort-Object { -$_.Width * $_.Height })[0] }   # 箱（中の部屋より大きい）
     return $w[0]
 }
 
@@ -392,7 +421,7 @@ function Invoke-LoomoClick {
         $X = $hit[0].CenterX; $Y = $hit[0].CenterY
     }
     if ($X -lt 0 -or $Y -lt 0) { throw '-X/-Y か -Name を指定する。' }
-    [LoomoUi.Native]::Foreground($w.Handle, $w.ProcessId)
+    [LoomoUi.Native]::ForegroundForMouse($w.Handle, $w.ProcessId)
     [LoomoUi.Native]::Click($w.Left + $X, $w.Top + $Y, [bool]$Right, [bool]$Double)
 }
 
@@ -408,7 +437,7 @@ function Invoke-LoomoDrag {
     param([string]$Title, [Parameter(Mandatory)][int]$FromX, [Parameter(Mandatory)][int]$FromY,
           [Parameter(Mandatory)][int]$ToX, [Parameter(Mandatory)][int]$ToY, [switch]$Shift, $Window)
     $w = Resolve-LoomoWindow $Title $Window
-    [LoomoUi.Native]::Foreground($w.Handle, $w.ProcessId)
+    [LoomoUi.Native]::ForegroundForMouse($w.Handle, $w.ProcessId)
     [LoomoUi.Native]::EnsureForeground($w.ProcessId)
     [LoomoUi.Native]::Drag($w.Left + $FromX, $w.Top + $FromY, $w.Left + $ToX, $w.Top + $ToY, [bool]$Shift)
 }
