@@ -75,9 +75,7 @@
         <DockPanel>
             <Button DockPanel.Dock="Right" Content="自分で作る…" Click="OnCreate"
                     Style="{StaticResource SecondaryButton}" Margin="6,0,0,0" ToolTip="{Binding CreateToolTip}" />
-            <!-- 開いている間は押せなくする：外を押したことで閉じた直後に、同じ押下でまた開いてしまう。 -->
             <ToggleButton x:Name="Row" Style="{StaticResource ThemeRow}" IsChecked="{Binding IsOpen}"
-                          IsHitTestVisible="{Binding IsOpen, Converter={StaticResource InverseBool}, Mode=OneWay}"
                           PreviewKeyDown="OnRowKeyDown"
                           AutomationProperties.Name="{Binding Title}"
                           AutomationProperties.ItemStatus="{Binding Selected.Name}">
@@ -93,7 +91,7 @@
         </DockPanel>
 
         <Popup x:Name="Tiles" PlacementTarget="{Binding ElementName=Row}" Placement="Bottom" AllowsTransparency="True"
-               StaysOpen="False" IsOpen="{Binding IsOpen}" Opened="OnOpened" PreviewKeyDown="OnTilesKeyDown">
+               StaysOpen="False" IsOpen="{Binding IsOpen}" Opened="OnOpened" Closed="OnClosed" PreviewKeyDown="OnTilesKeyDown">
             <Border x:Name="TilesBorder" Width="{Binding ActualWidth, ElementName=Root}" MinWidth="420" Margin="0,2,0,0"
                     Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Border}" BorderThickness="1"
                     CornerRadius="4" Padding="8" KeyboardNavigation.TabNavigation="Cycle">

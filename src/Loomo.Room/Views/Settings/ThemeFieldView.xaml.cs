@@ -28,11 +28,20 @@ public partial class ThemeFieldView : UserControl
         e.Handled = true;
     }
 
-    private void OnOpened(object? sender, EventArgs e) => Dispatcher.BeginInvoke(() =>
+    private void OnOpened(object? sender, EventArgs e)
     {
-        FilterBox.Focus();
-        if (TileList.SelectedItem is { } item) TileList.ScrollIntoView(item);
-    }, DispatcherPriority.Loaded);
+        Row.IsHitTestVisible = false;
+        Dispatcher.BeginInvoke(() =>
+        {
+            FilterBox.Focus();
+            if (TileList.SelectedItem is { } item) TileList.ScrollIntoView(item);
+        }, DispatcherPriority.Loaded);
+    }
+
+    /// <summary>開いている行を押すと「外を押した」として閉じ、同じ押下が行に届いてまた開いてしまう。
+    /// その押下を捌き終わるまで行を押せないままにして、閉じるだけにする。</summary>
+    private void OnClosed(object? sender, EventArgs e) =>
+        Dispatcher.BeginInvoke(() => Row.IsHitTestVisible = true, DispatcherPriority.Background);
 
     private void OnTilesKeyDown(object sender, KeyEventArgs e)
     {

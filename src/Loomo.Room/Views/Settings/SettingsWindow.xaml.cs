@@ -66,7 +66,8 @@ public partial class SettingsWindow : Window
         if (e.Key != Key.Escape || WpfTreeTraversal.FindVisualAncestor<KeyCaptureBox>(
                 e.OriginalSource as DependencyObject) is not null)
             return;
-        if (e.InputSource is { } source && source != PresentationSource.FromVisual(this))
+        // キー入力はポップアップの中でも親の窓に届く（InputSource では見分けられない）ので、焦点のある要素の載っている先で見る。
+        if (e.OriginalSource is System.Windows.Media.Visual focused && PresentationSource.FromVisual(focused) != PresentationSource.FromVisual(this))
             return;
 
         Close();
