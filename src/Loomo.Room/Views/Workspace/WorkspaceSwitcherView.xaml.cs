@@ -38,6 +38,16 @@ public partial class WorkspaceSwitcherView : UserControl
     /// ShellWindow 側（既存の削除経路）に任せる。</summary>
     public event EventHandler<WorkspaceEntryViewModel>? RemoveRequested;
 
+    public static readonly DependencyProperty IsPageProperty = DependencyProperty.Register(
+        nameof(IsPage), typeof(bool), typeof(WorkspaceSwitcherView), new PropertyMetadata(false));
+
+    /// <summary>箱の開始画面（何も開いていないとき）として、窓いっぱいに出す。パスも行に出す。</summary>
+    public bool IsPage
+    {
+        get => (bool)GetValue(IsPageProperty);
+        set => SetValue(IsPageProperty, value);
+    }
+
     private WorkspaceListViewModel? Vm => DataContext as WorkspaceListViewModel;
 
     private void Close() => CloseRequested?.Invoke(this, EventArgs.Empty);
@@ -51,11 +61,18 @@ public partial class WorkspaceSwitcherView : UserControl
         {
             vm.Filter = "";
             vm.Refresh();
-            vm.SelectedWorkspace = vm.ActiveEntry;
+            vm.SelectedWorkspace = vm.ActiveEntry ?? (IsPage ? vm.FilteredWorkspaces.FirstOrDefault() : null);
         }
         // ポップアップが開いてレイアウトされた後でないとフォーカスが入らない
-        Dispatcher.BeginInvoke(new Action(() => FilterBox.Focus()),
+        Dispatcher.BeginInvoke(new Action(() => (IsPage && Vm is { Workspaces.Count: 0 } ? FirstOpenButton : (UIElement)FilterBox).Focus()),
             System.Windows.Threading.DispatcherPriority.Input);
+    }
+
+    /// <summary>開始画面で最後の 1 つを消して案内に変わったとき、そのまま Enter で進めるようにする。</summary>
+    private void OnFirstOpenVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is true)
+            Dispatcher.BeginInvoke(new Action(() => FirstOpenButton.Focus()), System.Windows.Threading.DispatcherPriority.Input);
     }
 
     private void ShowError(string message)

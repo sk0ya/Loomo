@@ -189,6 +189,16 @@ public sealed class BoxTests : IDisposable
     }
 
     [Fact]
+    public void 開いていたものが無ければ_部屋を起こさず開始画面から始まる()
+    {
+        using var box = new BoxController(new BoxStateStore(Path.Combine(_root, "none.json")), remembers: true);
+        box.Start(ExternalOpenRequest.Empty);
+
+        Assert.True(box.AtStart);
+        Assert.Empty(box.Rooms);
+    }
+
+    [Fact]
     public void 壊れた保存は空として扱う()
     {
         var path = Path.Combine(_root, "box.json");

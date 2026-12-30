@@ -261,11 +261,33 @@ internal sealed partial class BoxWindow : Window, IBoxView
         LeftColumn.MinWidth = RightColumn.MinWidth = pair ? 160 : 0;
         LeftSlot.Child = Cover(_box.Shown.ElementAtOrDefault(0));
         RightSlot.Child = Cover(_box.Shown.ElementAtOrDefault(1));
+        ShowStart(_box.AtStart);
         Title = _box.Active is { } active ? $"{active.Label} - Loomo" : "Loomo";
         UpdateLayout();
         FitTabs();
         if (_box.Active is { } room)
             (Tabs.ItemContainerGenerator.ContainerFromItem(room) as FrameworkElement)?.BringIntoView();
+    }
+
+    private WorkspaceSwitcherView? _start;
+
+    /// <summary>何も開いていないときの開始画面。＋と同じ一覧なので、その間は＋を出さない。</summary>
+    private void ShowStart(bool on)
+    {
+        NewButton.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+        if (on == _start is not null)
+            return;
+        if (!on)
+        {
+            Body.Children.Remove(_start);
+            _start = null;
+            return;
+        }
+        _start = new WorkspaceSwitcherView { IsPage = true, DataContext = _workspaces };
+        _start.RemoveRequested += OnRemoveWorkspace;
+        Grid.SetColumnSpan(_start, 3);
+        Body.Children.Add(_start);
+        _start.PrepareForOpen();
     }
 
     /// <summary>部屋の窓がまだ無い・終わってしまった区画に見せるもの。</summary>
@@ -377,7 +399,7 @@ internal sealed partial class BoxWindow : Window, IBoxView
 
     private void OnTabMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.ChangedButton == MouseButton.Middle && RoomOf(sender) is { CanClose: true } room)
+        if (e.ChangedButton == MouseButton.Middle && RoomOf(sender) is { } room)
         {
             _box.CloseRoom(room);
             e.Handled = true;

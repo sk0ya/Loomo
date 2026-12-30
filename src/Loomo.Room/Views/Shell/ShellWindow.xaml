@@ -765,63 +765,6 @@
                     </Border>
                     <Grid>
                         <Grid x:Name="EditorContentHost" />
-                        <!-- 開始画面：ワークスペースを開いておらず、エディタが空の無題タブだけのあいだ重ねる（StartScreenViewModel）。
-                             EditorContentHost の子は PaneSplitView が組み直すので、その外の兄弟に置く。 -->
-                        <Border x:Name="StartScreenOverlay" Background="{DynamicResource Bg}"
-                                Visibility="{Binding StartScreen.IsVisible, Converter={StaticResource BoolToVis}}"
-                                IsVisibleChanged="OnStartScreenVisibleChanged">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" MaxWidth="460">
-                                    <TextBlock Text="作業するフォルダーを開いてください" FontSize="{DynamicResource Fs20}"
-                                               Foreground="{DynamicResource Fg}" TextWrapping="Wrap" />
-                                    <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" FontSize="{DynamicResource Fs13}"
-                                               Foreground="{DynamicResource FgDim}"
-                                               Text="開いたフォルダーはワークスペースになり、タブや配置が次に開いたときも元どおりになります。" />
-                                    <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
-                                        <Button x:Name="StartScreenOpenFolderButton" Content="フォルダーを開く…"
-                                                Style="{StaticResource FlatButton}"
-                                                Command="{Binding StartScreen.OpenFolderCommand}"
-                                                ToolTip="作業するフォルダーを選んで、ワークスペースとして開きます" />
-                                        <Button Content="空のファイルに書く" Margin="8,0,0,0"
-                                                Style="{StaticResource SecondaryButton}"
-                                                Command="{Binding StartScreen.WriteCommand}"
-                                                ToolTip="この画面をしまって、無題のファイルに書き始めます" />
-                                    </StackPanel>
-                                    <Grid Margin="0,16,0,0">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="Auto" />
-                                            <RowDefinition Height="Auto" />
-                                            <RowDefinition Height="Auto" />
-                                            <RowDefinition Height="Auto" />
-                                        </Grid.RowDefinitions>
-                                        <TextBlock Grid.Row="3" Grid.Column="0" Text="左上の ＋" Margin="0,6,16,0"
-                                                   FontSize="{DynamicResource Fs13}" Foreground="{DynamicResource Fg}" />
-                                        <TextBlock Grid.Row="3" Grid.Column="1" Margin="0,6,0,0" TextWrapping="Wrap"
-                                                   FontSize="{DynamicResource Fs13}" Foreground="{DynamicResource FgDim}"
-                                                   Text="ワークスペースの一覧。前に開いたものへ戻れます" />
-                                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Ctrl+Shift+P" Margin="0,0,16,6"
-                                                   FontSize="{DynamicResource Fs13}" Foreground="{DynamicResource Fg}" />
-                                        <TextBlock Grid.Row="0" Grid.Column="1" Margin="0,0,0,6" TextWrapping="Wrap"
-                                                   FontSize="{DynamicResource Fs13}" Foreground="{DynamicResource FgDim}"
-                                                   Text="コマンドパレット。すべての操作をここから探せます" />
-                                        <TextBlock Grid.Row="1" Grid.Column="0" Text="右上の ⌨" Margin="0,0,16,6"
-                                                   FontSize="{DynamicResource Fs13}" Foreground="{DynamicResource Fg}" />
-                                        <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,0,0,6" TextWrapping="Wrap"
-                                                   FontSize="{DynamicResource Fs13}" Foreground="{DynamicResource FgDim}"
-                                                   Text="キーボードショートカットの一覧" />
-                                        <TextBlock Grid.Row="2" Grid.Column="0" Text="claude" Margin="0,0,16,0"
-                                                   FontSize="{DynamicResource Fs13}" Foreground="{DynamicResource Fg}" />
-                                        <TextBlock Grid.Row="2" Grid.Column="1" TextWrapping="Wrap"
-                                                   FontSize="{DynamicResource Fs13}" Foreground="{DynamicResource FgDim}"
-                                                   Text="フォルダーを開いたあと、ターミナルで打つと Claude Code が Loomo とつながります" />
-                                    </Grid>
-                                </StackPanel>
-                            </ScrollViewer>
-                        </Border>
                     </Grid>
                 </DockPanel>
 
@@ -1353,20 +1296,22 @@
                          上の 48px は並べ方のボタン（MainPaneButton）の場所。
                          上から順に「主役の面 → 脇に添える面 → 足元の道具」で、下の区画だけは実際の
                          下の領域と位置が揃う。区画は罫線と余白ではっきり分け、空の区画も残す
-                         （＝ドラッグの受け皿になる）。区画の中身は ShellWindow.Dock.cs が組む。 -->
+                         （＝ドラッグの受け皿になる）。罫線は Border だと地に溶けるテーマがあるので、文字色を薄めて引く。区画の中身は ShellWindow.Dock.cs が組む。 -->
                     <DockPanel LastChildFill="True" Margin="0,48,0,0">
+                        <Border DockPanel.Dock="Top" Height="1" Margin="10,0,10,6"
+                                Background="{DynamicResource FgDim}" Opacity="0.4" />
                         <StackPanel x:Name="DockBarCenterZone" DockPanel.Dock="Top" Background="Transparent"
                                     AllowDrop="True" MinHeight="26" Tag="Center"
                                     DragOver="OnDockZoneDragOver" DragLeave="OnDockZoneDragLeave" Drop="OnDockZoneDrop"
                                     ToolTip="中央（タイル配置。ここへドラッグすると中央へ戻す）" />
                         <Border DockPanel.Dock="Top" Height="1" Margin="10,6"
-                                Background="{DynamicResource Border}" />
+                                Background="{DynamicResource FgDim}" Opacity="0.4" />
                         <StackPanel x:Name="DockBarBottomZone" DockPanel.Dock="Bottom" Background="Transparent"
                                     AllowDrop="True" MinHeight="26" Tag="Bottom"
                                     DragOver="OnDockZoneDragOver" DragLeave="OnDockZoneDragLeave" Drop="OnDockZoneDrop"
                                     ToolTip="下の領域（ここへドラッグすると下に置く）" />
                         <Border DockPanel.Dock="Bottom" Height="1" Margin="10,6"
-                                Background="{DynamicResource Border}" />
+                                Background="{DynamicResource FgDim}" Opacity="0.4" />
                         <StackPanel x:Name="DockBarRightZone" VerticalAlignment="Center" Background="Transparent"
                                     AllowDrop="True" MinHeight="26" Tag="Right"
                                     DragOver="OnDockZoneDragOver" DragLeave="OnDockZoneDragLeave" Drop="OnDockZoneDrop"

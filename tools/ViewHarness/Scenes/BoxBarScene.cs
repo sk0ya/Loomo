@@ -38,7 +38,7 @@ public sealed class BoxBarScene : IScene
     {
         _box!.Rooms.Clear();
         foreach (var room in rooms)
-            _box.Rooms.Add(new BoxRoom { Label = room.Label, IsActive = room.Active, IsPaired = room.Paired, HasEnded = room.Ended, CanClose = rooms.Length > 1 });
+            _box.Rooms.Add(new BoxRoom { Label = room.Label, IsActive = room.Active, IsPaired = room.Paired, HasEnded = room.Ended });
     }
 
     public IEnumerable<SceneStep> Steps(FrameworkElement root) =>

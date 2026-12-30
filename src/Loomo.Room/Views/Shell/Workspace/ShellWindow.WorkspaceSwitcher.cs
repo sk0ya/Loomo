@@ -1,14 +1,7 @@
 namespace sk0ya.Loomo.App.Views;
 /// <summary>ShellWindow: ワークスペースの一覧の操作のうち、部屋でしかできないものの受け口——生きている FolderTree を要するフォルダーの取り除き。一覧そのものは箱の帯が持つ。</summary>
 public partial class ShellWindow {
-    /// <summary>開始画面（StartScreenViewModel）が出たら主のボタンへ焦点を置き、Enter で開けるようにする。</summary>
-    private void OnStartScreenVisibleChanged(object sender, DependencyPropertyChangedEventArgs e) {
-        if (e.NewValue is true)
-            _ = Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() => StartScreenOpenFolderButton.Focus()));
-    }
     private void HookWorkspaceSwitcher() {
-        // 開始画面の「空のファイルに書く」→ 下の無題タブへ。ツリーの空表示の「フォルダーを開く…」→ 開始画面と同じ入口。
-        _vm.StartScreen.WriteRequested += (_, _) => _activeEditorTab?.Control.Focus();
         _vm.FolderTree.OpenFolderRequested += (_, _) => _vm.Workspaces.OpenFolderCommand.Execute(null);
         // アクティブなワークスペースのフォルダー削除は、生きているツリー（WorkspaceService）を通す。
         // スナップショットへの反映は RootStateChanged → SaveActiveWorkspaceSnapshot の既存経路に乗る。

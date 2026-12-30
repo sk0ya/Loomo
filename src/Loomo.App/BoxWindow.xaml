@@ -86,10 +86,6 @@
                     <Setter TargetName="Close" Property="Background" Value="Transparent" />
                     <Setter TargetName="Close" Property="Visibility" Value="Visible" />
                 </DataTrigger>
-                <DataTrigger Binding="{Binding CanClose}" Value="False">
-                    <Setter TargetName="Close" Property="Visibility" Value="Collapsed" />
-                    <Setter TargetName="Name" Property="Padding" Value="8,0" />
-                </DataTrigger>
                 <DataTrigger Binding="{Binding HasEnded}" Value="True">
                     <Setter TargetName="Name" Property="Opacity" Value="0.55" />
                 </DataTrigger>

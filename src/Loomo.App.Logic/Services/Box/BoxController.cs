@@ -88,6 +88,8 @@ internal sealed class BoxController : IDisposable
     }
 
     public ObservableCollection<BoxRoom> Rooms { get; } = [];
+    /// <summary>何も開いていない：部屋は起こさず、箱が開始画面（ワークスペースの一覧）を出す。</summary>
+    public bool AtStart { get; private set; }
     /// <summary>窓を出す場所の指定（別の窓から部屋を移してきたとき）。</summary>
     public ScreenRect? OpenAt { get; init; }
     public BoxRoom? Active => _layout.Active;
@@ -112,6 +114,11 @@ internal sealed class BoxController : IDisposable
         BoxRoom? Find(string? folder) => folder is null ? null : _layout.Rooms.FirstOrDefault(r => SamePath(r.Folder, folder));
         if (Find(state.Left) is { } left && Find(state.Right) is { } right)
             _layout.RestorePair(left, right);
+        if (_layout.Rooms.Count == 0 && request.IsEmpty)
+        {
+            AtStart = true;
+            return;
+        }
         var first = request.WorkspaceFolder is { } wanted ? Find(wanted) ?? Add(wanted)
             : Find(state.Active) ?? _layout.Rooms.FirstOrDefault() ?? Add(null);
         _layout.Select(first);
@@ -156,6 +163,8 @@ internal sealed class BoxController : IDisposable
             return true;
         };
         _viewReady.TrySetResult();
+        if (AtStart)
+            _firstUp.TrySetResult();
         Changed();
         Place();
         _ = LaunchOthersAsync();
@@ -285,6 +294,7 @@ internal sealed class BoxController : IDisposable
     private BoxRoom Add(string? folder)
     {
         var room = new BoxRoom { Folder = folder, Label = folder is null ? "Loomo" : WorkspaceListViewModel.DisplayName(folder) };
+        AtStart = false;
         _layout.Add(room);
         Rooms.Add(room);
         return room;
@@ -341,6 +351,16 @@ internal sealed class BoxController : IDisposable
         Place();
     }
 
+    /// <summary>開始画面のところへ、ファイルや URL だけが渡された：ワークスペースの無い部屋で開く。</summary>
+    private void OpenLoose(ExternalOpenRequest request)
+    {
+        _workspaces?.Flush();
+        var room = Add(null);
+        _layout.Select(room);
+        Launch(room, request);
+        Place();
+    }
+
     public void Reopen(BoxRoom room)
     {
         if (!room.HasEnded)
@@ -350,10 +370,10 @@ internal sealed class BoxController : IDisposable
     }
 
     /// <summary>タブの ×。その部屋だけを閉じる。最後の 1 つなら、ほかに Loomo の窓があるときは窓ごと閉じ、
-    /// 無ければワークスペースを開いていない状態（開始画面の案内）へ戻す。</summary>
+    /// 無ければ開始画面へ戻す。</summary>
     public void CloseRoom(BoxRoom room)
     {
-        if (_layout.Rooms.Count <= 1 && (room.Folder is null || BoxNeighbours.All().Count > 0))
+        if (_layout.Rooms.Count <= 1 && BoxNeighbours.All().Count > 0)
             _view?.Close();
         else
             Leave(room);
@@ -369,17 +389,17 @@ internal sealed class BoxController : IDisposable
         }
         Remove(room);
         if (_layout.Rooms.Count == 0)
-            OpenEmpty();
+            ShowStart();
     }
 
-    /// <summary>何も開いていない部屋を 1 つ起こす。</summary>
-    private void OpenEmpty()
+    /// <summary>部屋が 1 つも無くなった：開始画面を出す。</summary>
+    private void ShowStart()
     {
-        _workspaces?.ForgetActive();   // 部屋はフォルダーを渡されないと、最後に開いていたものを開く
-        var room = Add(null);
-        _layout.Select(room);
-        Launch(room, ExternalOpenRequest.Empty);
+        AtStart = true;
+        _workspaces?.ForgetActive();   // 次にファイルだけを渡されて起きる部屋が、閉じたワークスペースを開かないように
+        Changed();
         Place();
+        _view?.Restore();   // 部屋が居なくなり、前面を渡す先が無い
     }
 
     private void OnExited(BoxRoom room, Process process)
@@ -402,7 +422,7 @@ internal sealed class BoxController : IDisposable
         }
         AppointLead();
         if (_layout.Rooms.Count == 0 && room.LeavesEmpty && !_closing)
-            OpenEmpty();
+            ShowStart();
         else if (_layout.Rooms.Count == 0 && _moving == 0 || _closing && _layout.Rooms.All(r => r.Process is null))
             _view?.Close();
     }
@@ -613,13 +633,12 @@ internal sealed class BoxController : IDisposable
         {
             room.IsActive = room == Active;
             room.IsPaired = _layout.IsPaired(room);
-            room.CanClose = Rooms.Count > 1 || room.Folder is not null;
         }
     }
 
     private void Save()
     {
-        if (!_remembers || _closing || _restoring || _view is null || _layout.Rooms.Count == 0)
+        if (!_remembers || _closing || _restoring || _view is null || _layout.Rooms.Count == 0 && !AtStart)
             return;
         var state = new BoxState
         {
@@ -677,6 +696,8 @@ internal sealed class BoxController : IDisposable
             }
             else if (part.WorkspaceFolder is { } folder)
                 OpenFolder(folder, part);
+            else if (AtStart)
+                OpenLoose(part);
             else
                 return new InstanceRelay.Reply(false);
         }

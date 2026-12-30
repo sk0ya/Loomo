@@ -121,12 +121,43 @@
         </Style>
     </UserControl.Resources>
 
-    <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Border}"
-            BorderThickness="1" CornerRadius="4" Padding="4"
-            MinWidth="400" MaxWidth="640" Margin="0,2,8,8">
-        <Border.Effect>
-            <DropShadowEffect BlurRadius="8" ShadowDepth="2" Opacity="0.3" />
-        </Border.Effect>
+    <Grid>
+    <Border>
+        <Border.Style>
+            <Style TargetType="Border">
+                <Setter Property="Background" Value="{DynamicResource Panel}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="4" />
+                <Setter Property="Padding" Value="4" />
+                <Setter Property="MinWidth" Value="400" />
+                <Setter Property="MaxWidth" Value="640" />
+                <Setter Property="Margin" Value="0,2,8,8" />
+                <Setter Property="Effect">
+                    <Setter.Value>
+                        <DropShadowEffect BlurRadius="8" ShadowDepth="2" Opacity="0.3" />
+                    </Setter.Value>
+                </Setter>
+                <Style.Triggers>
+                    <!-- 開始画面：ポップアップの枠を外し、窓の中央に幅を取って置く。 -->
+                    <DataTrigger Binding="{Binding IsPage, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                        <Setter Property="Background" Value="Transparent" />
+                        <Setter Property="BorderThickness" Value="0" />
+                        <Setter Property="MinWidth" Value="0" />
+                        <Setter Property="MaxWidth" Value="900" />
+                        <Setter Property="Margin" Value="24,40,24,24" />
+                        <Setter Property="Effect" Value="{x:Null}" />
+                    </DataTrigger>
+                    <MultiDataTrigger>
+                        <MultiDataTrigger.Conditions>
+                            <Condition Binding="{Binding IsPage, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True" />
+                            <Condition Binding="{Binding Workspaces.Count}" Value="0" />
+                        </MultiDataTrigger.Conditions>
+                        <Setter Property="Visibility" Value="Collapsed" />
+                    </MultiDataTrigger>
+                </Style.Triggers>
+            </Style>
+        </Border.Style>
 
         <DockPanel>
             <!-- ===== フッター：一覧に無いものを足す＋この場発の操作が失敗した理由 =====
@@ -135,11 +166,23 @@
                  一覧に対する操作ではないので置かない（エクスプローラ側の「フォルダーをワークスペースに
                  追加」ボタンが持ち場）。 -->
             <StackPanel DockPanel.Dock="Bottom">
-                <Border Height="1" Background="{DynamicResource Border}" Margin="2,4" />
-                <Button Style="{StaticResource BranchMenuItem}" FontSize="{DynamicResource Fs12}"
-                        Content="＋ フォルダーを開いてワークスペースにする" Click="OnOpenFolderClick" />
+                <StackPanel>
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Setter Property="Visibility" Value="Visible" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsPage, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <Border Height="1" Background="{DynamicResource Border}" Margin="2,4" />
+                    <Button Style="{StaticResource BranchMenuItem}" FontSize="{DynamicResource Fs12}"
+                            Content="＋ フォルダーを開いてワークスペースにする" Click="OnOpenFolderClick" />
+                </StackPanel>
                 <TextBlock x:Name="StatusText" Margin="10,2,10,4" FontSize="{DynamicResource Fs11}"
-                           Foreground="#FFE57373" TextWrapping="Wrap"
+                           Foreground="{DynamicResource Error}" TextWrapping="Wrap"
                            MaxHeight="80" Visibility="Collapsed" />
             </StackPanel>
 
@@ -148,13 +191,35 @@
                  行の右クリックに集約する（現在のワークスペースの行も一覧に居るので特別扱いは要らない）。
                  ブランチ切替の同期帯にあたる「リポジトリ全体に効く重い操作」はワークスペースには無い。 -->
             <DockPanel DockPanel.Dock="Top" Margin="2,0,2,4">
+                <!-- 開始画面の主の操作（ポップアップではフッターが受け持つ）。 -->
+                <Button DockPanel.Dock="Right" Margin="8,0,0,0" Content="フォルダーを開く…" Click="OnOpenFolderClick">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource FlatButton}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsPage, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
                 <!-- 一覧の表示切替：各ワークスペースのフォルダー（ルート＋マルチルートの追加ぶん）を
                      行の下にまとめて出す＝パス一覧として読むモード。1件だけ見たいときは行のホバーで
                      現れる「🗂」を使う（どちらも保存しない一時的な表示状態）。 -->
-                <Button DockPanel.Dock="Right" Style="{StaticResource WorkspaceOpButton}"
-                        Margin="4,0,0,0" Height="24"
+                <Button DockPanel.Dock="Right" Margin="4,0,0,0" MinHeight="24"
                         ToolTip="すべてのワークスペースのフォルダー（ルート＋追加ぶん）をまとめて表示／非表示"
                         Click="OnToggleAllFoldersClick">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource WorkspaceOpButton}">
+                            <Setter Property="Visibility" Value="Visible" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsPage, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
                     <!-- 点灯（表示中＝アクセント色）は中の TextBlock に直接掛ける。ボタンの Foreground を
                          変えても、既定の TextBlock スタイルが Fg を明示指定しているので content には効かない。 -->
                     <TextBlock Text="🗂 パス" FontSize="{DynamicResource Fs12}">
@@ -185,7 +250,7 @@
             <!-- ===== ワークスペース一覧 =====
                  クリック（Enter）＝そのワークスペースを新しいタブで開く（開いていればそのタブへ移る）。ピン留めは行内のトグル、
                  それ以外の1件ぶんの操作は右クリックメニュー。 -->
-            <ListBox x:Name="List" MaxHeight="360"
+            <ListBox x:Name="List" Grid.IsSharedSizeScope="True"
                      Background="Transparent" BorderThickness="0"
                      ItemsSource="{Binding FilteredWorkspaces}"
                      SelectedItem="{Binding SelectedWorkspace, Mode=TwoWay}"
@@ -194,6 +259,17 @@
                      PreviewMouseLeftButtonUp="OnListClick"
                      PreviewMouseRightButtonDown="OnListRightClickSelect"
                      PreviewKeyDown="OnListKeyDown">
+                <ListBox.Style>
+                    <Style TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
+                        <Setter Property="MaxHeight" Value="360" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsPage, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                                <Setter Property="MaxHeight" Value="Infinity" />
+                                <Setter Property="Margin" Value="0,8,0,0" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ListBox.Style>
                 <ListBox.ItemContainerStyle>
                     <Style TargetType="ListBoxItem">
                         <!-- ホバー／選択の塗りは DataTemplate 側の見出し行だけに付ける（ここで塗ると、
@@ -212,7 +288,7 @@
                     <DataTemplate>
                       <StackPanel>
                         <!-- 見出し行（ワークスペース本体）。ホバー／選択の塗りはこの行だけ。 -->
-                        <Border Padding="4,2" CornerRadius="3">
+                        <Border CornerRadius="3">
                             <!-- 1件に効く操作。**ItemContainerStyle の Setter には置けない**——Style の値は
                                  全行で共有される1インスタンスで、そこに書いた Click は結線されない（押しても
                                  ハンドラが呼ばれず、メニューが丸ごと死ぬ）。行のテンプレート内に置けば
@@ -235,7 +311,11 @@
                             <Border.Style>
                                 <Style TargetType="Border">
                                     <Setter Property="Background" Value="Transparent" />
+                                    <Setter Property="Padding" Value="4,2" />
                                     <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsPage, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                                            <Setter Property="Padding" Value="4,5" />
+                                        </DataTrigger>
                                         <!-- ワークツリーの部屋は本体の部屋の下へ字下げして畳む（§24.17.1） -->
                                         <DataTrigger Binding="{Binding IsNested}" Value="True">
                                             <Setter Property="Margin" Value="16,0,0,0" />
@@ -246,7 +326,7 @@
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
                                                      Value="True">
-                                            <Setter Property="Background" Value="{DynamicResource Border}" />
+                                            <Setter Property="Background" Value="{DynamicResource SelectionBg}" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
@@ -289,18 +369,63 @@
                                     ToolTip="このワークスペースのフォルダー（ルート＋追加ぶん）を表示／非表示"
                                     Click="OnRowFoldersClick" />
                             <TextBlock DockPanel.Dock="Right" Text="見つかりません"
-                                       FontSize="{DynamicResource Fs10}" Foreground="#FFE57373"
+                                       FontSize="{DynamicResource Fs10}" Foreground="{DynamicResource Error}"
                                        VerticalAlignment="Center" Margin="8,0,0,0"
                                        ToolTip="ルートフォルダが存在しません（切り替えても内容は復元できません）"
                                        Visibility="{Binding IsMissing, Converter={StaticResource BoolToVis}}" />
-                            <!-- 左：名前。パスは行に出さず ToolTip へ（1行1件の密度を優先。同名フォルダの
-                                 見分けは ToolTip とフィルタでできる） -->
+                            <!-- 左：名前。ポップアップではパスは行に出さず ToolTip へ（1行1件の密度を優先。同名フォルダの
+                                 見分けは ToolTip とフィルタでできる）。広い開始画面では、名前の幅を揃えて隣にパスを出す。 -->
+                            <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition>
+                                    <ColumnDefinition.Style>
+                                        <Style TargetType="ColumnDefinition">
+                                            <Setter Property="Width" Value="*" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsPage, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                                                    <Setter Property="Width" Value="Auto" />
+                                                    <Setter Property="SharedSizeGroup" Value="WorkspaceName" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ColumnDefinition.Style>
+                                </ColumnDefinition>
+                                <ColumnDefinition>
+                                    <ColumnDefinition.Style>
+                                        <Style TargetType="ColumnDefinition">
+                                            <Setter Property="Width" Value="Auto" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsPage, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                                                    <Setter Property="Width" Value="*" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ColumnDefinition.Style>
+                                </ColumnDefinition>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="1" Text="{Binding RootPath}" FontSize="{DynamicResource Fs11}" Margin="20,0,0,0"
+                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsPage, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
                             <TextBlock Text="{Binding Label}" FontSize="{DynamicResource Fs12}"
                                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
                                         <Setter Property="Foreground" Value="{DynamicResource Fg}" />
                                         <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsPage, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                                                <Setter Property="MaxWidth" Value="320" />
+                                            </DataTrigger>
                                             <DataTrigger Binding="{Binding IsActive}" Value="True">
                                                 <Setter Property="Foreground" Value="{DynamicResource Accent}" />
                                                 <Setter Property="FontWeight" Value="SemiBold" />
@@ -312,6 +437,7 @@
                                     </Style>
                                 </TextBlock.Style>
                             </TextBlock>
+                            </Grid>
                         </DockPanel>
                         </Border>
 
@@ -363,4 +489,29 @@
             </ListBox>
         </DockPanel>
     </Border>
+
+    <!-- 開始画面で、まだ 1 つもワークスペースが無いとき（初めて起動した人）。 -->
+    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" MaxWidth="460">
+        <StackPanel.Style>
+            <Style TargetType="StackPanel">
+                <Setter Property="Visibility" Value="Collapsed" />
+                <Style.Triggers>
+                    <MultiDataTrigger>
+                        <MultiDataTrigger.Conditions>
+                            <Condition Binding="{Binding IsPage, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True" />
+                            <Condition Binding="{Binding Workspaces.Count}" Value="0" />
+                        </MultiDataTrigger.Conditions>
+                        <Setter Property="Visibility" Value="Visible" />
+                    </MultiDataTrigger>
+                </Style.Triggers>
+            </Style>
+        </StackPanel.Style>
+        <TextBlock Text="作業するフォルダーを開いてください" FontSize="{DynamicResource Fs20}"
+                   Foreground="{DynamicResource Fg}" TextWrapping="Wrap" />
+        <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" FontSize="{DynamicResource Fs13}" Foreground="{DynamicResource FgDim}"
+                   Text="開いたフォルダーはワークスペースになり、タブや配置が次に開いたときも元どおりになります。" />
+        <Button x:Name="FirstOpenButton" IsVisibleChanged="OnFirstOpenVisibleChanged" Margin="0,16,0,0" HorizontalAlignment="Left" Content="フォルダーを開く…"
+                Style="{StaticResource FlatButton}" Click="OnOpenFolderClick" />
+    </StackPanel>
+    </Grid>
 </UserControl>
