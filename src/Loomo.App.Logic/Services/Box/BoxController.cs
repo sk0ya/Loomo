@@ -60,6 +60,17 @@ internal sealed class BoxController : IDisposable
     private bool _raised, _giving, _sizing, _closing, _restoring;
     private static readonly TimeSpan HandoffWait = TimeSpan.FromSeconds(30);
     private string? _handoffTo;
+    private readonly BoxNative.WinEventProc _onCloak;
+    private IntPtr _cloakHook;
+    /// <summary>箱がいま見ているのとは別の仮想デスクトップにある。</summary>
+    private bool _away;
+    /// <summary>別のデスクトップへ移る直前まで、Loomo を使っていた。</summary>
+    private bool _leftFromHere;
+    /// <summary>最後に前面だったアプリが Loomo（タスクバーやタスクビューは数えない）。</summary>
+    private bool _inUse;
+    /// <summary>タスクビュー（Alt+Tab）が出ている。</summary>
+    private bool _overview;
+    private readonly BoxMirror _mirror = new();
     /// <summary>箱が出して、いま最前面に上げてある窓。</summary>
     private readonly HashSet<IntPtr> _ownDialogs = [];
 
@@ -68,6 +79,7 @@ internal sealed class BoxController : IDisposable
     {
         (_store, _remembers) = (store, remembers);
         _onForeground = (_, _, window, _, _, _, _) => OnForeground(window);
+        _onCloak = (_, _, window, id, _, _, _) => OnCloak(window, id);
         _relay = new InstanceRelayServer(InstanceRelay.PipeName(Environment.ProcessId), m => OnUi(() => FromOutsideAsync(m)))
         {
             Operations = m => OnUi(() => FromRoomAsync(m)),
@@ -134,7 +146,8 @@ internal sealed class BoxController : IDisposable
     {
         (_view, _workspaces) = (view, workspaces);
         _hook = BoxNative.HookForeground(_onForeground);
-        workspaces.OpenElsewhere = snapshot => Open(snapshot, NewTab);
+        _cloakHook = BoxNative.HookCloak(_onCloak);
+        workspaces.OpenElsewhere = snapshot => Open(snapshot);
         workspaces.RemoveFolderElsewhere = folder =>
         {
             if (RoomOf(folder.Owner.Id) is not { } room)
@@ -147,9 +160,6 @@ internal sealed class BoxController : IDisposable
         Place();
         _ = LaunchOthersAsync();
     }
-
-    /// <summary>一覧から開くとき、新しいタブにするか（＋から）、選んでいる部屋を切り替えるか（タブの名前から）。</summary>
-    public bool NewTab { get; set; }
 
     /// <summary>窓を閉じてよいか。部屋が残っていれば閉じるよう頼み、全部終わってから改めて閉じる。</summary>
     public bool TryClose()
@@ -264,6 +274,9 @@ internal sealed class BoxController : IDisposable
     {
         if (_hook != IntPtr.Zero)
             BoxNative.UnhookWinEvent(_hook);
+        if (_cloakHook != IntPtr.Zero)
+            BoxNative.UnhookWinEvent(_cloakHook);
+        _mirror.Dispose();
         _relay.Dispose();
     }
 
@@ -285,8 +298,8 @@ internal sealed class BoxController : IDisposable
                 ?? throw new FileNotFoundException($"部屋の実行ファイル（{LoomoExecutables.Room}.exe）がありません。");
             var process = Process.Start(RoomProcess.StartInfo(executable, request, Environment.ProcessId))
                 ?? throw new InvalidOperationException("部屋を起こせませんでした。");
-            (room.Process, room.Window, room.HasEnded, room.Closing, room.Visible, room.Fullscreen, room.Spanned, room.SentOthers)
-                = (process, IntPtr.Zero, false, false, false, false, false, []);
+            (room.Process, room.Window, room.HasEnded, room.Closing, room.Visible, room.Fullscreen, room.Spanned, room.Veiled, room.SentOthers)
+                = (process, IntPtr.Zero, false, false, false, false, false, false, []);
             room.Quiet = room != Active;
             if (!room.Quiet)
                 BoxNative.AllowSetForegroundWindow(process.Id);
@@ -302,12 +315,13 @@ internal sealed class BoxController : IDisposable
         Changed();
     }
 
-    /// <summary>一覧で選んだワークスペースを開く。もう開いていれば、そのタブを見せる（同じものを 2 つ開かない）。</summary>
-    private bool Open(WorkspaceSnapshot snapshot, bool newTab)
+    /// <summary>一覧で選んだワークスペースを新しいタブで開く。もう開いていれば、そのタブを見せる（同じものを 2 つ開かない）。
+    /// 選んでいる部屋がまだ何も開いていなければ、空のタブを残さないよう、そこで開く。</summary>
+    private bool Open(WorkspaceSnapshot snapshot)
     {
         if (RoomOf(snapshot.Id) is { } open)
             Select(open);
-        else if (!newTab && Active is { IsUp: true } active)
+        else if (Active is { IsUp: true, Folder: null } active)
         {
             _workspaces?.Flush();   // いま足したワークスペースなら、部屋が一覧で見つけられるように
             active.Tell(BoxOps.Workspace, snapshot.RootPath);
@@ -335,15 +349,37 @@ internal sealed class BoxController : IDisposable
         Select(room);
     }
 
-    /// <summary>タブの ×。その部屋だけを閉じる。</summary>
+    /// <summary>タブの ×。その部屋だけを閉じる。最後の 1 つなら、ほかに Loomo の窓があるときは窓ごと閉じ、
+    /// 無ければワークスペースを開いていない状態（開始画面の案内）へ戻す。</summary>
     public void CloseRoom(BoxRoom room)
     {
-        if (_layout.Rooms.Count <= 1)
+        if (_layout.Rooms.Count <= 1 && (room.Folder is null || BoxNeighbours.All().Count > 0))
             _view?.Close();
-        else if (room.Process is null || room.HasEnded)
-            Remove(room);
         else
+            Leave(room);
+    }
+
+    private void Leave(BoxRoom room)
+    {
+        if (room.Process is not null && !room.HasEnded)
+        {
+            room.LeavesEmpty = true;
             Close(room);
+            return;
+        }
+        Remove(room);
+        if (_layout.Rooms.Count == 0)
+            OpenEmpty();
+    }
+
+    /// <summary>何も開いていない部屋を 1 つ起こす。</summary>
+    private void OpenEmpty()
+    {
+        _workspaces?.ForgetActive();   // 部屋はフォルダーを渡されないと、最後に開いていたものを開く
+        var room = Add(null);
+        _layout.Select(room);
+        Launch(room, ExternalOpenRequest.Empty);
+        Place();
     }
 
     private void OnExited(BoxRoom room, Process process)
@@ -365,7 +401,9 @@ internal sealed class BoxController : IDisposable
             GiveForegroundSoon();
         }
         AppointLead();
-        if (_layout.Rooms.Count == 0 && _moving == 0 || _closing && _layout.Rooms.All(r => r.Process is null))
+        if (_layout.Rooms.Count == 0 && room.LeavesEmpty && !_closing)
+            OpenEmpty();
+        else if (_layout.Rooms.Count == 0 && _moving == 0 || _closing && _layout.Rooms.All(r => r.Process is null))
             _view?.Close();
     }
 
@@ -384,22 +422,15 @@ internal sealed class BoxController : IDisposable
     {
         if (RoomOf(workspace) is not { } room)
             return true;
-        if (_layout.Rooms.Count > 1)
+        Leave(room);
+        while (_layout.Rooms.Contains(room))   // 部屋が最後の保存を終えてから（先に消すと、その保存で戻ってくる）
         {
-            CloseRoom(room);
-            while (_layout.Rooms.Contains(room))   // 部屋が最後の保存を終えてから（先に消すと、その保存で戻ってくる）
-            {
-                await Task.Delay(50);
-                if (!room.Closing)
-                    return false;
-            }
-            return true;
+            await Task.Delay(50);
+            if (!room.Closing)
+                return false;
         }
-        room.Tell(BoxOps.RemoveWorkspace);   // 1 つしか無い部屋は、別のワークスペースへ切り替えてから消す（確認も部屋が出す）
-        return false;
+        return true;
     }
-
-    public bool IsOnlyRoom(Guid workspace) => _layout.Rooms.Count <= 1 && RoomOf(workspace) is not null;
 
     // ── 並び
 
@@ -582,7 +613,7 @@ internal sealed class BoxController : IDisposable
         {
             room.IsActive = room == Active;
             room.IsPaired = _layout.IsPaired(room);
-            room.CanClose = Rooms.Count > 1;
+            room.CanClose = Rooms.Count > 1 || room.Folder is not null;
         }
     }
 
@@ -709,7 +740,7 @@ internal sealed class BoxController : IDisposable
         if (_view?.Slot(Math.Max(index, 0)) is not { } slot)
             return null;
         int width = slot.Right - slot.Left, height = slot.Bottom - slot.Top;
-        return index >= 0 && !_view.IsMinimized
+        return index >= 0 && !_view.IsMinimized && !_away
             ? new RoomPlace(slot.Left, slot.Top, width, height, room == Active)
             : new RoomPlace((int)SystemParameters.VirtualScreenLeft - width - 200, slot.Top, width, height, false);
     }
@@ -766,10 +797,12 @@ internal sealed class BoxController : IDisposable
         if (_view is not { } view)
             return;
         var shown = view.IsMinimized ? [] : _layout.Shown;
+        var mirrored = new List<(IntPtr, ScreenRect)>();
         for (var i = 0; i < shown.Count; i++)
         {
             if (shown[i] is not { IsUp: true, Fullscreen: false } room || view.Slot(i) is not { } slot)
                 continue;
+            mirrored.Add((room.Window, slot));
             BoxNative.Place(room.Window, slot, show: !room.Visible);
             room.Visible = true;
         }
@@ -779,6 +812,9 @@ internal sealed class BoxController : IDisposable
             BoxNative.Hide(room.Window);
             room.Visible = false;
         }
+        Veil();
+        if (!view.IsMinimized)
+            _mirror.Show(view.Handle, mirrored);
         var span = view.IsSpanned && shown.Count == 1;
         foreach (var room in _layout.Rooms.Where(r => r.IsUp))
         {
@@ -848,8 +884,17 @@ internal sealed class BoxController : IDisposable
     {
         if (_view is not { } view || _closing)
             return;
+        if (BoxNative.IsTaskView(window) != _overview)
+        {
+            _overview = !_overview;
+            Veil();
+        }
         var own = BoxNative.ProcessOf(window) == Environment.ProcessId;
         var room = RoomAt(window);
+        if (own || room is not null)
+            _inUse = true;
+        else if (!_overview && !BoxNative.IsShell(window))
+            _inUse = false;
         view.KeepToolWindowsInFront(own || room is not null);
         if (window == view.Handle)
             return;   // 箱そのものは WndProc（OnActivated）が受ける
@@ -891,6 +936,47 @@ internal sealed class BoxController : IDisposable
             return;
         Lower();
         Order();
+    }
+
+    /// <summary>部屋はタスクバーに出さない種類の窓で、Windows はそれをどの仮想デスクトップにも、タスクビューのどのデスクトップの
+    /// 見本にも出す。その間は部屋を覆う（<see cref="BoxOps.Veil"/>）。箱の面の写し（<see cref="BoxMirror"/>）は覆っても映るので、
+    /// Loomo のあるデスクトップでは見た目が変わらない。</summary>
+    private void Veil()
+    {
+        foreach (var room in _layout.Rooms.Where(r => r is { IsUp: true, Veiling: false }).ToList())
+            _ = VeilAsync(room);
+    }
+
+    /// <summary>1 つずつ返事を待って頼む（続けて送ると順が入れ替わり、覆ったまま残りうる）。</summary>
+    private async Task VeilAsync(BoxRoom room)
+    {
+        room.Veiling = true;
+        while (room.IsUp && (_away || _overview) is var on && room.Veiled != on)
+        {
+            if (await room.AskAsync(BoxOps.Veil, on ? "on" : "off") is { Ok: true })
+                room.Veiled = on;
+            else
+                await Task.Delay(200);
+        }
+        room.Veiling = false;
+    }
+
+    /// <summary>箱が、見ている仮想デスクトップから外れた・戻った。</summary>
+    private void OnCloak(IntPtr window, int id)
+    {
+        if (id != 0 || _view is not { } view || window != view.Handle || _closing)
+            return;
+        var away = BoxNative.IsOnOtherDesktop(window);
+        if (away == _away)
+            return;
+        _away = away;
+        var front = BoxNative.GetForegroundWindow();
+        if (away)
+            _leftFromHere = _inUse;
+        Veil();
+        // Windows は戻ったデスクトップで最後に使っていた窓を前面にするが、部屋はその勘定に入らず、タスクバーが前面になる。
+        if (!away && (front == view.Handle || _leftFromHere && BoxNative.IsShell(front)))
+            GiveForeground();
     }
 
     /// <summary>箱の窓が前面になる・押された。</summary>
@@ -941,7 +1027,7 @@ internal sealed class BoxController : IDisposable
     private void GiveForeground()
     {
         // 選んでいる部屋が落ちて窓が無ければ、隣に見えている部屋へ渡す（箱が前面のままだと、その部屋を覆う）。
-        if (_view is not { IsMinimized: false }
+        if (_away || _view is not { IsMinimized: false }
             || (Active is { Visible: true, IsUp: true } active ? active : Stacked.FirstOrDefault()) is not { } room)
             return;
         BoxNative.SetForegroundWindow(room.Window);

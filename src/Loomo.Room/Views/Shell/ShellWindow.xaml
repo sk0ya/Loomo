@@ -765,7 +765,7 @@
                     </Border>
                     <Grid>
                         <Grid x:Name="EditorContentHost" />
-                        <!-- 開始画面：部屋がまだ一つも無く、エディタが空の無題タブだけのあいだ重ねる（StartScreenViewModel）。
+                        <!-- 開始画面：ワークスペースを開いておらず、エディタが空の無題タブだけのあいだ重ねる（StartScreenViewModel）。
                              EditorContentHost の子は PaneSplitView が組み直すので、その外の兄弟に置く。 -->
                         <Border x:Name="StartScreenOverlay" Background="{DynamicResource Bg}"
                                 Visibility="{Binding StartScreen.IsVisible, Converter={StaticResource BoolToVis}}"
@@ -787,7 +787,7 @@
                                                 Command="{Binding StartScreen.WriteCommand}"
                                                 ToolTip="この画面をしまって、無題のファイルに書き始めます" />
                                     </StackPanel>
-                                    <Grid Margin="0,24,0,0">
+                                    <Grid Margin="0,16,0,0">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
@@ -796,13 +796,19 @@
                                             <RowDefinition Height="Auto" />
                                             <RowDefinition Height="Auto" />
                                             <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
                                         </Grid.RowDefinitions>
+                                        <TextBlock Grid.Row="3" Grid.Column="0" Text="左上の ＋" Margin="0,6,16,0"
+                                                   FontSize="{DynamicResource Fs13}" Foreground="{DynamicResource Fg}" />
+                                        <TextBlock Grid.Row="3" Grid.Column="1" Margin="0,6,0,0" TextWrapping="Wrap"
+                                                   FontSize="{DynamicResource Fs13}" Foreground="{DynamicResource FgDim}"
+                                                   Text="ワークスペースの一覧。前に開いたものへ戻れます" />
                                         <TextBlock Grid.Row="0" Grid.Column="0" Text="Ctrl+Shift+P" Margin="0,0,16,6"
                                                    FontSize="{DynamicResource Fs13}" Foreground="{DynamicResource Fg}" />
                                         <TextBlock Grid.Row="0" Grid.Column="1" Margin="0,0,0,6" TextWrapping="Wrap"
                                                    FontSize="{DynamicResource Fs13}" Foreground="{DynamicResource FgDim}"
                                                    Text="コマンドパレット。すべての操作をここから探せます" />
-                                        <TextBlock Grid.Row="1" Grid.Column="0" Text="左下の ⌨" Margin="0,0,16,6"
+                                        <TextBlock Grid.Row="1" Grid.Column="0" Text="右上の ⌨" Margin="0,0,16,6"
                                                    FontSize="{DynamicResource Fs13}" Foreground="{DynamicResource Fg}" />
                                         <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,0,0,6" TextWrapping="Wrap"
                                                    FontSize="{DynamicResource Fs13}" Foreground="{DynamicResource FgDim}"

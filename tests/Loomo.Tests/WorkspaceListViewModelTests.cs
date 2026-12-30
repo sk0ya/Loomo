@@ -429,7 +429,7 @@ public class WorkspaceListViewModelTests
     }
 
     [Fact]
-    public void Last_workspace_cannot_be_removed()
+    public void Removing_the_last_workspace_leaves_nothing_open()
     {
         var dir = Directory.CreateDirectory(Path.Combine(
             Path.GetTempPath(), $"loomo-workspace-{Guid.NewGuid():N}"));
@@ -440,7 +440,10 @@ public class WorkspaceListViewModelTests
         sut.ActivateFolder(dir.FullName);
         var only = sut.Workspaces.Single();
 
-        Assert.False(sut.RemoveWorkspaceCommand.CanExecute(only));
+        sut.RemoveWorkspaceCommand.Execute(only);
+
+        Assert.Empty(sut.Workspaces);
+        Assert.Null(sut.ActiveEntry);
     }
 
     [Fact]

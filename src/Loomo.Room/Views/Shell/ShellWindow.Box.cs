@@ -14,7 +14,6 @@ public partial class ShellWindow : IBoxedRoomView {
         var box = _boxed = new BoxedRoomFeature(link, relay, this, _vm, _lspWorkspace, _terminal, _workspace) {
             Blocker = StableSwitchBlocker,
         };
-        box.RemoveWorkspaceRequested += RemoveWorkspaceWithConfirm;
         _boxPlace = place;
         ShowActivated = place.Shown;
         ContentRendered += (_, _) => box.QueueReport();
@@ -61,6 +60,14 @@ public partial class ShellWindow : IBoxedRoomView {
         ProgressValue = TaskbarItemInfo?.ProgressValue ?? 0,
     };
 
+    void IBoxedRoomView.ApplyVeil(bool on) {
+        var value = on ? 1 : 0;
+        var hwnd = new WindowInteropHelper(this).Handle;
+        _ = DwmSetWindowAttribute(hwnd, DwmCloak, ref value, sizeof(int));
+        if (on)
+            BoxNative.YieldForeground(hwnd);   // 見えない部屋へ打たせない
+    }
+
     void IBoxedRoomView.ApplySpan(bool on) {
         if (on == _isSpanMaximized)
             return;
@@ -76,7 +83,7 @@ public partial class ShellWindow : IBoxedRoomView {
         }));
     }
 
-    private const int GwlExStyle = -20, DwmCornerPreference = 33, DwmDoNotRound = 1;
+    private const int GwlExStyle = -20, DwmCloak = 13, DwmCornerPreference = 33, DwmDoNotRound = 1;
     private const long WsExToolWindow = 0x80, WsExAppWindow = 0x40000;
 
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]

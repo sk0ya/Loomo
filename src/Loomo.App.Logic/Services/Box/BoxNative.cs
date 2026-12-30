@@ -67,6 +67,40 @@ internal static class BoxNative
 
     public static IntPtr HookForeground(WinEventProc proc) => SetWinEventHook(3, 3, IntPtr.Zero, proc, 0, 0, 0);
 
+    /// <summary>このプロセスの窓が、Windows に隠された・出された（仮想デスクトップの切り替えなど）。</summary>
+    public static IntPtr HookCloak(WinEventProc proc) => SetWinEventHook(0x8017, 0x8018, IntPtr.Zero, proc, (uint)Environment.ProcessId, 0, 0);
+
+    /// <summary>見ているのとは別の仮想デスクトップにある（Windows のシェルが隠している）。</summary>
+    public static bool IsOnOtherDesktop(IntPtr window)
+        => DwmGetWindowAttribute(window, 14, out var cloaked, sizeof(int)) == 0 && (cloaked & 2) != 0;
+
+    /// <summary>タスクビュー・Alt+Tab の画面（Windows 11 と 10 で名前が違う）。</summary>
+    public static bool IsTaskView(IntPtr window) => ClassOf(window) is "XamlExplorerHostIslandWindow" or "MultitaskingViewFrame";
+
+    /// <summary>タスクバーかデスクトップ（使っているアプリが無い）。</summary>
+    public static bool IsShell(IntPtr window) => window == IntPtr.Zero || ClassOf(window) is "Shell_TrayWnd" or "Progman" or "WorkerW";
+
+    private static string ClassOf(IntPtr window)
+    {
+        var name = new System.Text.StringBuilder(64);
+        _ = GetClassName(window, name, name.Capacity);
+        return name.ToString();
+    }
+
+    /// <summary>自分の窓が前面なら、デスクトップへ譲る。</summary>
+    public static void YieldForeground(IntPtr window)
+    {
+        if (GetForegroundWindow() == window)
+            SetForegroundWindow(GetShellWindow());
+    }
+
+    [DllImport("user32.dll")] private static extern IntPtr GetShellWindow();
+
+    [DllImport("user32.dll", EntryPoint = "GetClassNameW", CharSet = CharSet.Unicode)]
+    private static extern int GetClassName(IntPtr window, System.Text.StringBuilder name, int size);
+
+    [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int size);
+
     /// <summary>タスクバーのボタンを点滅させる（前面に来るまで）。<paramref name="on"/> が false なら止める。</summary>
     public static void Flash(IntPtr window, bool on)
     {

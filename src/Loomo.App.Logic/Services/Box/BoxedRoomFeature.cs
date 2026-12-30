@@ -9,6 +9,8 @@ internal interface IBoxedRoomView
     /// <summary>窓が知っていること（並べ方の見出し・題・進捗）を書き足す。</summary>
     RoomReport Describe(RoomReport report);
     void ApplySpan(bool on);
+    /// <summary>窓を画面から見えなくする・戻す（焦点も中身もそのまま）。</summary>
+    void ApplyVeil(bool on);
 }
 
 /// <summary>
@@ -123,11 +125,11 @@ internal sealed class BoxedRoomFeature : IDisposable
             case BoxOps.Workspace when text is not null:
                 _vm.Workspaces.ActivateFolder(text);
                 break;
-            case BoxOps.RemoveWorkspace when _vm.Workspaces.ActiveEntry is { } entry:
-                _ = _dispatcher.BeginInvoke(() => RemoveWorkspaceRequested?.Invoke(entry));   // 確認を出すので、答えは先に返す
-                break;
             case BoxOps.RemoveFolder when text is not null:
                 _vm.FolderTree.RemoveFolderFromWorkspace(text);
+                break;
+            case BoxOps.Veil:
+                _view.ApplyVeil(text == "on");
                 break;
             case BoxOps.Span:
                 _view.ApplySpan(text == "on");
@@ -151,9 +153,6 @@ internal sealed class BoxedRoomFeature : IDisposable
         }
         return new InstanceRelay.Reply(true);
     }
-
-    /// <summary>一覧から削除したい（確認ダイアログは窓が出す）。</summary>
-    public event Action<WorkspaceEntryViewModel>? RemoveWorkspaceRequested;
 
     /// <summary>ターミナルへ打つのは、Loomo が案内している導入コマンドだけ。中継から任意のコマンドを走らせる口にはしない。</summary>
     internal static bool IsKnownInstall(string? command)

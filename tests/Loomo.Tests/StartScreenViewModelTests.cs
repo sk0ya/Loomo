@@ -82,6 +82,25 @@ public class StartScreenViewModelTests
         Assert.True(asked);
     }
 
+    /// <summary>最後のタブを閉じたあとの部屋：一覧にワークスペースが残っていても、開いていなければ案内を出す。</summary>
+    [Fact]
+    public void Shows_when_workspaces_exist_but_none_is_open()
+    {
+        var storePath = Path.Combine(Path.GetTempPath(), $"loomo-workspaces-{Guid.NewGuid():N}.json");
+        var seed = new WorkspaceStores(storePath).List();
+        seed.ActivateFolder(NewFolder());
+        seed.ForgetActive();
+        seed.Persist();
+
+        var workspaces = new WorkspaceStores(storePath).List();
+        var tabs = new TabsViewModel(new TabIconService(), new LoomoSettings());
+        var sut = new StartScreenViewModel(workspaces, tabs);
+        tabs.AddEditorTab(Guid.NewGuid(), null, isModified: false, isActive: true);
+
+        Assert.Single(workspaces.Workspaces);
+        Assert.True(sut.IsVisible);
+    }
+
     [Fact]
     public void Never_shows_when_a_workspace_already_exists()
     {

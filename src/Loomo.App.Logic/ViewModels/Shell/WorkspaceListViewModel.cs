@@ -401,11 +401,10 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
                 .OrderByDescending(w => w.LastUsedUtc)
                 .FirstOrDefault();
 
-            // 最後の1つは取り除かない（常にアクティブなワークスペースが要る）。
             if (next is null)
-                return;
-
-            Activate(next);
+                ForgetActive();
+            else
+                Activate(next);
         }
 
         Drop([entry]);
@@ -558,7 +557,7 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
         => _state.Workspaces.FirstOrDefault(w => SamePath(w.RootPath, fullPath));
 
     private bool CanRemoveWorkspace(WorkspaceEntryViewModel? entry)
-        => entry is not null && Workspaces.Count > 1;
+        => entry is not null;
 
     public void ActivateFolder(string path)
     {
@@ -624,6 +623,14 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
         if (_state.ActiveWorkspaceId == id)
             return;
         _state.ActiveWorkspaceId = id;
+        RefreshEntries();
+    }
+
+    /// <summary>どのワークスペースも開いていない、と覚える（次に起こす部屋は何も開かずに始まる）。</summary>
+    internal void ForgetActive()
+    {
+        _state.ActiveWorkspaceId = null;
+        _catalog.Update(index => index.ActiveWorkspaceId = null);
         RefreshEntries();
     }
 

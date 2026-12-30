@@ -31,8 +31,8 @@ internal static class BoxOps
     public const string Others = "room.others";
     /// <summary>この部屋のまま別のワークスペースへ切り替える（フォルダーのパス）。</summary>
     public const string Workspace = "room.workspace";
-    /// <summary>この部屋のワークスペースを一覧から削除する（確認は部屋が出す）。</summary>
-    public const string RemoveWorkspace = "room.removeWorkspace";
+    /// <summary>部屋の窓を覆う・戻す（on／off）。隠すのと違い、箱に敷いた写しには映り続ける。覆えるのは自分の窓だけなので部屋へ頼む。</summary>
+    public const string Veil = "room.veil";
     /// <summary>この部屋のワークスペースからフォルダーを外す（パス）。</summary>
     public const string RemoveFolder = "room.removeFolder";
     /// <summary>全モニタへの最大化を始めた・終えた（on / off）。部屋はペインをモニタごとに分ける。</summary>

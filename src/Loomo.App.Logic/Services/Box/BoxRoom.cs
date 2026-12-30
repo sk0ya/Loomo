@@ -14,7 +14,7 @@ public sealed partial class BoxRoom : ObservableObject
     [ObservableProperty] private bool _isPaired;
     /// <summary>部屋のプロセスが、閉じていないのに終わった。</summary>
     [ObservableProperty] private bool _hasEnded;
-    /// <summary>タブに × を出すか（最後の 1 つは窓の × で閉じる）。</summary>
+    /// <summary>タブに × を出すか（最後の 1 つが何も開いていなければ出さない）。</summary>
     [ObservableProperty] private bool _canClose;
 
     /// <summary>開いた（開いている）ワークスペースのプライマリフォルダー。まだ無ければ null。</summary>
@@ -30,7 +30,13 @@ public sealed partial class BoxRoom : ObservableObject
     /// <summary>選ばれないまま裏で起きた部屋。支度の途中で自分に焦点を当てて前面へ出てくることがあり、それを「選んだ」と受け取らない。</summary>
     internal bool Quiet { get; set; }
     internal bool Closing { get; set; }
+    /// <summary>閉じたあと部屋が 1 つも残らなければ、窓を閉じずに空の部屋を開く（タブの × から閉じた）。</summary>
+    internal bool LeavesEmpty { get; set; }
     internal bool Spanned { get; set; }
+    /// <summary>画面から見えないよう覆わせた（別の仮想デスクトップにいる・タスクビューが出ている）。</summary>
+    internal bool Veiled { get; set; }
+    /// <summary>覆う・戻すを頼んでいる途中。</summary>
+    internal bool Veiling { get; set; }
     internal Guid[] SentOthers { get; set; } = [];
 
     internal int ProcessId => Process?.Id ?? 0;

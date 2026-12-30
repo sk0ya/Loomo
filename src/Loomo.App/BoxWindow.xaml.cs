@@ -41,7 +41,6 @@ internal sealed partial class BoxWindow : Window, IBoxView
         TaskbarItemInfo = new TaskbarItemInfo();
         Tabs.ItemsSource = box.Rooms;
         WorkspaceSwitcher.DataContext = workspaces;
-        WorkspaceSwitcher.OpenInNewTab = () => _box.NewTab = true;
         WorkspaceSwitcher.CloseRequested += (_, _) => WorkspacePopup.IsOpen = false;
         WorkspaceSwitcher.RemoveRequested += OnRemoveWorkspace;
         PopupReopenGuard.Track(WorkspacePopup);
@@ -355,7 +354,7 @@ internal sealed partial class BoxWindow : Window, IBoxView
     {
         var others = RightButtons.ActualWidth + NewButton.ActualWidth;
         TabScroll.MaxWidth = Math.Max(120, Bar.ActualWidth - others - 8 - 60);
-        Resources["TabNameWidth"] = Math.Clamp(TabScroll.MaxWidth - 76, 44, 220);   // 76：印・▾・× と余白
+        Resources["TabNameWidth"] = Math.Clamp(TabScroll.MaxWidth - 63, 44, 220);   // 63：印・× と余白
     }
 
     private void OnTabWheel(object sender, MouseWheelEventArgs e)
@@ -370,8 +369,8 @@ internal sealed partial class BoxWindow : Window, IBoxView
     {
         if (RoomOf(sender) is not { } room)
             return;
-        if (room.IsActive)
-            ToggleWorkspaces((UIElement)sender, newTab: false);
+        if (room is { IsActive: true, IsUp: true, Folder: null })
+            _workspaces.OpenFolderCommand.Execute(null);   // まだ何も開いていない部屋。タブの名前が「フォルダーを開く」
         else
             _box.Select(room);
     }
@@ -457,26 +456,24 @@ internal sealed partial class BoxWindow : Window, IBoxView
             _box.CloseRoom(room);
     }
 
-    private void OnNewRoomClick(object sender, RoutedEventArgs e) => ToggleWorkspaces(NewButton, newTab: true);
+    private void OnNewRoomClick(object sender, RoutedEventArgs e) => ToggleWorkspaces();
 
     void IBoxView.OpenNewRoomMenu()
     {
         Activate();
-        ToggleWorkspaces(NewButton, newTab: true);
+        ToggleWorkspaces();
     }
 
-    private void ToggleWorkspaces(UIElement anchor, bool newTab)
+    private void ToggleWorkspaces()
     {
         if (_workspaces.Workspaces.Count == 0)
         {
-            _box.NewTab = newTab;
             _workspaces.OpenFolderCommand.Execute(null);   // 初回：空の一覧を挟まない
             return;
         }
         PopupReopenGuard.Toggle(WorkspacePopup, () =>
         {
-            _box.NewTab = newTab;
-            WorkspacePopup.PlacementTarget = anchor;
+            WorkspacePopup.PlacementTarget = NewButton;
             WorkspaceSwitcher.PrepareForOpen();
         });
     }
@@ -484,12 +481,7 @@ internal sealed partial class BoxWindow : Window, IBoxView
     /// <summary>一覧からの削除。開いているワークスペースなら、部屋を閉じ終えてから消す。</summary>
     private async void OnRemoveWorkspace(object? sender, WorkspaceEntryViewModel entry)
     {
-        if (!_workspaces.RemoveWorkspaceCommand.CanExecute(entry))
-        {
-            Dialogs.Message(this, "最後のワークスペースは削除できません（常に1つは開いている必要があります）。");
-            return;
-        }
-        if (!_box.IsOnlyRoom(entry.Id) && Dialogs.Message(this, WorkspaceListViewModel.RemoveQuestion(entry.Label), "ワークスペースの削除",
+        if (Dialogs.Message(this, WorkspaceListViewModel.RemoveQuestion(entry.Label), "ワークスペースの削除",
                 MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK)
             return;
         if (await _box.ReleaseForRemovalAsync(entry.Id))

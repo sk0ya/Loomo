@@ -10,7 +10,7 @@ using sk0ya.Loomo.App.ViewModels;
 namespace sk0ya.Loomo.App.Views;
 
 /// <summary>
-/// タイトルバーのワークスペース切替ポップアップの中身。以前は ComboBox 1つで「切り替える」しかできず、
+/// 箱の帯の「＋」で開くワークスペース一覧の中身。以前は ComboBox 1つで「切り替える」しかできず、
 /// 名前・パス・最後に使った時期が読めない／同名フォルダを見分けられない／整理もできない、という状態だった。
 /// 作りは <see cref="BranchSwitcherView"/>（ブランチ切替）に合わせてある——
 /// 上から「絞り込み＋一覧の表示切替」「一覧」「フッター（ここに無いものを足す）」。
@@ -111,8 +111,7 @@ public partial class WorkspaceSwitcherView : UserControl
         return rowOrExcludedControl as ListBoxItem;
     }
 
-    /// <summary>行のクリック＝そのワークスペースへ切替。ブランチのチェックアウトと違って、
-    /// 切替は失っても困らない（元のワークスペースへ戻すだけ）ので、右クリック経由にはしない。</summary>
+    /// <summary>行のクリック＝そのワークスペースを新しいタブで開く（どこで開くかは <c>BoxController.Open</c>）。</summary>
     private void OnListClick(object sender, MouseButtonEventArgs e)
     {
         if (FindRow(e.OriginalSource) is not { DataContext: WorkspaceEntryViewModel entry })
@@ -128,7 +127,7 @@ public partial class WorkspaceSwitcherView : UserControl
             item.IsSelected = true;
     }
 
-    /// <summary>Enter で切替、Esc で閉じる、先頭で ↑ を押したら絞り込み欄へ戻る。</summary>
+    /// <summary>Enter で開く、Esc で閉じる、先頭で ↑ を押したら絞り込み欄へ戻る。</summary>
     private void OnListKeyDown(object sender, KeyEventArgs e)
     {
         switch (e.Key)
@@ -205,24 +204,7 @@ public partial class WorkspaceSwitcherView : UserControl
 
     private void OnMenuActivate(object sender, RoutedEventArgs e) => Activate(MenuTarget(sender));
 
-    /// <summary>箱（Loomo.App）の帯から開いたとき：選んだワークスペースを新しいタブで開くよう切り替える口。null なら項目を出さない。</summary>
-    internal Action? OpenInNewTab { get; set; }
-
-    /// <summary>メニューは開くときに作られるので、開いたところで「新しいタブで開く」の出し入れを決める。</summary>
-    private void OnRowMenuOpened(object sender, RoutedEventArgs e)
-    {
-        foreach (var item in ((ContextMenu)sender).Items.OfType<MenuItem>().Where(i => i.Tag as string == "newTab"))
-            item.Visibility = OpenInNewTab is null ? Visibility.Collapsed : Visibility.Visible;
-    }
-
-    private void OnMenuOpenInNewTab(object sender, RoutedEventArgs e)
-    {
-        OpenInNewTab?.Invoke();
-        Activate(MenuTarget(sender));
-    }
-
-    /// <summary>別ウィンドウ＝別プロセスで開く（<see cref="WorkspaceWindowLauncher"/>）。切替と違って
-    /// いま開いている部屋はそのまま残るので、2 つのワークスペースを並べて見たいときの入口になる。</summary>
+    /// <summary>別ウィンドウ＝別プロセスで開く（<see cref="WorkspaceWindowLauncher"/>）。いまの窓には足さない。</summary>
     private void OnMenuOpenInNewWindow(object sender, RoutedEventArgs e)
     {
         if (MenuTarget(sender) is { } entry)

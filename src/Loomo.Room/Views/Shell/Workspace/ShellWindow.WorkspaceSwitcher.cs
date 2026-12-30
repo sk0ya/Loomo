@@ -1,5 +1,5 @@
 namespace sk0ya.Loomo.App.Views;
-/// <summary>ShellWindow: ワークスペースの一覧の操作のうち、部屋でしかできないものの受け口——削除の確認と、生きている FolderTree を要するフォルダーの取り除き。一覧そのものは箱の帯が持つ。</summary>
+/// <summary>ShellWindow: ワークスペースの一覧の操作のうち、部屋でしかできないものの受け口——生きている FolderTree を要するフォルダーの取り除き。一覧そのものは箱の帯が持つ。</summary>
 public partial class ShellWindow {
     /// <summary>開始画面（StartScreenViewModel）が出たら主のボタンへ焦点を置き、Enter で開けるようにする。</summary>
     private void OnStartScreenVisibleChanged(object sender, DependencyPropertyChangedEventArgs e) {
@@ -16,16 +16,4 @@ public partial class ShellWindow {
     }
     private RemovedWorkspacesFeature? _removedWorkspaces;
     private RemovedWorkspacesFeature RemovedWorkspaces => _removedWorkspaces ??= new RemovedWorkspacesFeature(_vm.Workspaces, this);
-
-    /// <summary>一覧からの削除。フォルダ自体は消さないが、そのワークスペースのタブ・レイアウトの保存状態は
-    /// 外れるので確認する（30 日のあいだ戻せる・§24.135）。最後の1つは常にアクティブが要るため削除できない。</summary>
-    private void RemoveWorkspaceWithConfirm(WorkspaceEntryViewModel entry) {
-        if (!_vm.Workspaces.RemoveWorkspaceCommand.CanExecute(entry)) {
-            ToastService.Info("最後のワークスペースは削除できません（常に1つは開いている必要があります）。");
-            return;
-        }
-        var result = LoomoMessageBox.Show(this, WorkspaceListViewModel.RemoveQuestion(entry.Label), "ワークスペースの削除", MessageBoxButton.OKCancel, MessageBoxImage.Warning);
-        if (result == MessageBoxResult.OK)
-            _vm.Workspaces.RemoveWorkspaceCommand.Execute(entry);
-    }
 }

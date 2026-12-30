@@ -183,7 +183,7 @@
             </DockPanel>
 
             <!-- ===== ワークスペース一覧 =====
-                 クリック（Enter）＝そのワークスペースへ切替。ピン留めは行内のトグル、
+                 クリック（Enter）＝そのワークスペースを新しいタブで開く（開いていればそのタブへ移る）。ピン留めは行内のトグル、
                  それ以外の1件ぶんの操作は右クリックメニュー。 -->
             <ListBox x:Name="List" MaxHeight="360"
                      Background="Transparent" BorderThickness="0"
@@ -219,9 +219,8 @@
                                  行ごとの実体になり、Click も DataContext も普通に効く。 -->
                             <svc:LazyContextMenu.Menu>
                                 <DataTemplate>
-                                <ContextMenu Opened="OnRowMenuOpened">
-                                    <MenuItem Header="このワークスペースへ切替" Click="OnMenuActivate" />
-                                    <MenuItem Header="新しいタブで開く" Click="OnMenuOpenInNewTab" Tag="newTab" />
+                                <ContextMenu>
+                                    <MenuItem Header="新しいタブで開く" Click="OnMenuActivate" />
                                     <MenuItem Header="別ウィンドウで開く" Click="OnMenuOpenInNewWindow" />
                                     <MenuItem Header="ピン留め／解除" Click="OnMenuTogglePin" />
                                     <Separator />

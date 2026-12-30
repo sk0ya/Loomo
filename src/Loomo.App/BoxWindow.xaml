@@ -22,13 +22,6 @@
             <Setter Property="SnapsToDevicePixels" Value="True" />
             <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
         </Style>
-        <Style x:Key="BarChevron" TargetType="TextBlock">
-            <Setter Property="Text" Value="▾" />
-            <Setter Property="FontSize" Value="{DynamicResource Fs8}" />
-            <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Margin" Value="5,1,0,0" />
-        </Style>
         <!-- 帯の ⌨・⚙（ActivityBar にあったときと同じ記号。帯の高さに合わせて小さく）。 -->
         <Style x:Key="BarIconButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
             <Setter Property="Width" Value="36" />
@@ -36,7 +29,7 @@
             <Setter Property="FontSize" Value="{DynamicResource Fs15}" />
         </Style>
 
-        <!-- 部屋のタブ。いま操作している部屋だけ面で塗り、押すとワークスペースの一覧が開く（▾）。 -->
+        <!-- 部屋のタブ。いま操作している部屋だけ面で塗る。 -->
         <DataTemplate x:Key="RoomTab">
             <Border x:Name="Tab" CornerRadius="4" Margin="0,0,2,0" Background="Transparent" ToolTip="{Binding ToolTip}"
                     MouseDown="OnTabMouseDown" PreviewMouseLeftButtonDown="OnTabPressed">
@@ -65,7 +58,6 @@
                                   Data="M1,3.5 H5 L6.2,5 H14 V12 H1 Z M1,3.5 V2 H5.5 L6.7,3.5" />
                             <TextBlock Text="{Binding Label}" FontSize="{DynamicResource Fs12}" VerticalAlignment="Center"
                                        MaxWidth="{DynamicResource TabNameWidth}" TextTrimming="CharacterEllipsis" />
-                            <TextBlock x:Name="Chevron" Style="{StaticResource BarChevron}" Visibility="Collapsed" />
                         </StackPanel>
                     </Button>
                     <!-- 選んでいないタブの × は、カーソルを載せたときだけ名前の端に重ねて出す（場所を空けておかない）。 -->
@@ -90,7 +82,6 @@
                 <DataTrigger Binding="{Binding IsActive}" Value="True">
                     <Setter TargetName="Tab" Property="Background" Value="{DynamicResource BgAlt}" />
                     <Setter TargetName="Name" Property="Foreground" Value="{DynamicResource Fg}" />
-                    <Setter TargetName="Chevron" Property="Visibility" Value="Visible" />
                     <Setter TargetName="Name" Property="Padding" Value="8,0,24,0" />
                     <Setter TargetName="Close" Property="Background" Value="Transparent" />
                     <Setter TargetName="Close" Property="Visibility" Value="Visible" />
