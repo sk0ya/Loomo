@@ -11,7 +11,8 @@ namespace sk0ya.Loomo.App.ViewModels;
 public enum ThemeTone { All, Dark, Light }
 
 /// <summary>設定「外観」のテーマ欄 1 つ（アプリ全体・エディタ・ターミナル・Markdown プレビュー、2026-12-30）。ふだんは
-/// いまのテーマの 1 行だけで、押すと見本のタイルが開く。行を動かすとその場で当たり（試着）、決めずに閉じると開く前へ戻る。
+/// いまのテーマの 1 行だけで、押すと見本のタイルが開く。クリックで切り替わり、続けて見比べられるよう開いたまま。
+/// 矢印で動かす間は試着で、決めずに閉じると最後に選んだテーマ（無ければ開く前）へ戻る。
 /// 設定画面は部屋と別のプロセスで、部屋は設定ファイルを見て塗り替えるので、試着も少し待って保存する。</summary>
 public sealed partial class ThemeFieldViewModel : ObservableObject
 {
@@ -40,13 +41,22 @@ public sealed partial class ThemeFieldViewModel : ObservableObject
     [ObservableProperty] private ThemeTone _tone;
     [ObservableProperty] private bool _isOpen;
 
-    /// <summary>決めて閉じる。</summary>
+    /// <summary>クリック：そのテーマにする。次々に押して見比べられるよう、閉じない。</summary>
+    public void Choose(AppearanceViewModel.PresetSwatch choice)
+    {
+        if (!IsOpen) return;
+        if (_tried || !ReferenceEquals(choice, Selected))
+            Appearance.CommitTheme(Kind, choice);
+        _before = Appearance.CaptureThemeSet();   // このあと矢印で試してやめたら、ここへ戻る
+        _tried = false;
+        Highlighted = choice;
+    }
+
+    /// <summary>Enter：決めて閉じる。</summary>
     public void Commit(AppearanceViewModel.PresetSwatch? choice)
     {
         if (!IsOpen || choice is null) return;
-        if (_tried || !ReferenceEquals(choice, Selected))
-            Appearance.CommitTheme(Kind, choice);
-        _before = null;
+        Choose(choice);
         IsOpen = false;
     }
 
@@ -73,7 +83,7 @@ public sealed partial class ThemeFieldViewModel : ObservableObject
             Compose(Selected);
             return;
         }
-        // 決めずに閉じた（Esc・外を押した）：試していたら開く前へ戻す。
+        // 決めずに閉じた（Esc・外を押した）：試していたら、最後に選んだテーマ（無ければ開く前）へ戻す。
         if (_before is { } before && _tried)
             Appearance.CancelTheme(Kind, before);
         _before = null;

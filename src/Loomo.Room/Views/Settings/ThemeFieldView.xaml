@@ -127,7 +127,7 @@
                         </Grid>
                     </DockPanel>
                     <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource FieldHint}"
-                               Text="矢印キーで試す・クリックか Enter で決める・Esc で元に戻す" />
+                               Text="クリックで切り替え・矢印キーで試して Enter で決める・Esc で閉じる" />
                     <Grid>
                         <ListBox x:Name="TileList" ItemsSource="{Binding Choices}" SelectedItem="{Binding Highlighted}"
                                  ItemContainerStyle="{StaticResource ThemeTileItem}" Focusable="False"

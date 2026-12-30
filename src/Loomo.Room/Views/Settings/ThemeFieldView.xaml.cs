@@ -63,8 +63,7 @@ public partial class ThemeFieldView : UserControl
     private void OnTileClick(object sender, MouseButtonEventArgs e)
     {
         if (sender is not ListBoxItem { DataContext: AppearanceViewModel.PresetSwatch choice }) return;
-        Vm?.Commit(choice);
-        Row.Focus();
+        Vm?.Choose(choice);
         e.Handled = true;
     }
 

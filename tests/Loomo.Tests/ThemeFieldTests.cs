@@ -60,6 +60,26 @@ public sealed class ThemeFieldTests : IDisposable
     }
 
     [Fact]
+    public void クリックでは切り替わって開いたまま_やめると最後に選んだものへ戻る()
+    {
+        var field = _appearance.EditorThemeField;
+        field.IsOpen = true;
+        field.Choose(field.Choices.Single(c => c.Key == "Nord"));
+        Assert.True(field.IsOpen);
+        var monokai = field.Choices.Single(c => c.Key == "Monokai");
+        field.Choose(monokai);
+        Assert.True(field.IsOpen);
+        Assert.Same(monokai, field.Highlighted);
+        Assert.Equal("Monokai", Saved().Appearance.EditorTheme);
+
+        field.Move(1);   // 矢印で試す
+        Assert.NotSame(monokai, field.Selected);
+        field.IsOpen = false;
+        Assert.Same(monokai, field.Selected);
+        Assert.Equal("Monokai", Saved().Appearance.EditorTheme);
+    }
+
+    [Fact]
     public void 何も試さずに閉じると設定を書かない()
     {
         var field = _appearance.EditorThemeField;
