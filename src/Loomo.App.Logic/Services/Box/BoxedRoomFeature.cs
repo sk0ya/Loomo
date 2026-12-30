@@ -10,13 +10,11 @@ internal interface IBoxedRoomView
     RoomReport Describe(RoomReport report);
     void OpenMenu(RoomMenu menu);
     void ApplySpan(bool on);
-    /// <summary>箱が居なくなった：自分の枠とタイトルバーを出して、ふつうの窓として続ける。</summary>
-    void LeaveBox();
 }
 
 /// <summary>
 /// 部屋が箱（Loomo.App）の中で開いているときの、箱とのやり取りの部屋の側。帯に出すことを知らせ、帯からの頼みを受ける。
-/// 箱が落ちたら部屋は自分のタイトルバーを出して続ける。
+/// 箱が落ちたら <see cref="Lost"/> を上げる（部屋だけでは続けない・<see cref="BoxRevival"/>）。
 /// </summary>
 internal sealed class BoxedRoomFeature : IDisposable
 {
@@ -55,6 +53,9 @@ internal sealed class BoxedRoomFeature : IDisposable
         workspace.FoldersChanged += (_, _) => QueueReport();
         WatchBox(link.ProcessId);
     }
+
+    /// <summary>箱が居なくなった。箱を起こし直してよければ true（落ちた。ふつうに閉じたのではない）。</summary>
+    public event Action<bool>? Lost;
 
     /// <summary>「ほかの部屋で開いているので、そちらを前に出して」の頼み（続けてワークスペースの ID）。</summary>
     public const string ShowPrefix = "show:";
@@ -181,8 +182,21 @@ internal sealed class BoxedRoomFeature : IDisposable
     {
         if (_left)
             return;
+        var revive = Died();
         Dispose();
-        _view.LeaveBox();
+        Lost?.Invoke(revive);
+    }
+
+    private bool Died()
+    {
+        try
+        {
+            return _box is not { HasExited: true } box || BoxRevival.ShouldRevive(box.ExitCode, box.ExitTime - box.StartTime);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
+        {
+            return true;   // 終わり方が読めない：落ちたとみなす
+        }
     }
 
     public void Dispose()

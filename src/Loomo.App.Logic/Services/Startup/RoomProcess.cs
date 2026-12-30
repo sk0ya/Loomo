@@ -72,8 +72,9 @@ internal sealed record RoomProcess(int? Supervisor, ExternalOpenRequest Request)
 internal static class VersionHandoff
 {
     /// <summary>新しい版を起こす（<c>--handoff-from</c> でこのプロセスの終わりを待たせる）。
+    /// <paramref name="folder"/> があれば、それを前に出す。
     /// 起こすのは閉じる側——頼んできたターミナルの中から起こすと、新しい版がそのタブと一緒に終わるため。</summary>
-    public static void Start(string executable)
+    public static void Start(string executable, string? folder = null)
     {
         try
         {
@@ -84,6 +85,11 @@ internal static class VersionHandoff
             };
             start.ArgumentList.Add(StartupArguments.HandoffFromOption);
             start.ArgumentList.Add(Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            if (folder is not null)
+            {
+                start.ArgumentList.Add("--workspace");
+                start.ArgumentList.Add(folder);
+            }
             LoomoDataPaths.PassTo(start);
             Process.Start(start)?.Dispose();
         }

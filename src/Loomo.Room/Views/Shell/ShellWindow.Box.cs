@@ -4,7 +4,7 @@ namespace sk0ya.Loomo.App.Views;
 
 /// <summary>ShellWindow: 箱（Loomo.App の窓）の中で開いているときの形。上の帯・設定・窓のボタンは箱が持つので、部屋は枠も
 /// タイトルバーも持たない面になり、置き場所は箱が決める。やり取りは <see cref="BoxedRoomFeature"/>。箱が落ちたら
-/// 自分のタイトルバーを出して、ふつうの窓として続ける。</summary>
+/// 部屋も閉じ、箱を起こし直してそこへ戻る（<see cref="BoxRevival"/>）。</summary>
 public partial class ShellWindow : IBoxedRoomView {
     private BoxedRoomFeature? _boxed;
     private RoomPlace? _boxPlace;
@@ -115,23 +115,6 @@ public partial class ShellWindow : IBoxedRoomView {
             if (_isSpanMaximized)
                 ReapplySpanPaneLayout();
         }));
-    }
-
-    void IBoxedRoomView.LeaveBox() {
-        _boxed = null;
-        if (_isSpanMaximized)
-            ExitSpanState();
-        ShowBoxedChrome(false);
-        _fullscreenTitleBarHeight = GridLength.Auto;
-        PaneTogglePopup.PlacementTarget = MainPaneButton;
-        (PaneTogglePopup.Placement, PaneTogglePopup.HorizontalOffset, PaneTogglePopup.VerticalOffset) = (PlacementMode.Bottom, 0, 0);
-        var hwnd = new WindowInteropHelper(this).Handle;
-        ShowWindow(hwnd, 0);   // タスクバーへの出し入れは、隠してから変えて出し直すと効く
-        SetTaskbarPresence(hwnd, shown: true);
-        if (_boxPlace is { Shown: false } && Left < SystemParameters.VirtualScreenLeft)
-            (Left, Top) = (SystemParameters.VirtualScreenLeft + 40, SystemParameters.VirtualScreenTop + 40);
-        ShowWindow(hwnd, 5);
-        UpdateSpanButtonVisibility();
     }
 
     private const int GwlExStyle = -20, DwmCornerPreference = 33, DwmDoNotRound = 1;

@@ -3,6 +3,14 @@ namespace sk0ya.Loomo.App.Services;
 /// <summary>別のプロセスの窓（部屋）を箱の区画へ重ねるための Win32。部屋への操作は頼むだけで待たない（固まった部屋に箱が付き合わない）。</summary>
 internal static class BoxNative
 {
+    /// <summary>部屋のプロセスが出す窓（別ウィンドウに切り離したペインなど）を、タスクバーで箱と同じ 1 つのボタンにまとめる。
+    /// 名乗らないアプリには Windows が exe のパスを ID に使うので、部屋は箱の exe のパスを名乗る——箱の側に独自の ID を付けると、
+    /// ピン留めしてある Loomo とボタンが別れてしまう。最初の窓より先に呼ぶ。</summary>
+    public static void JoinTaskbarOf(string executable) => _ = SetCurrentProcessExplicitAppUserModelID(executable);
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern int SetCurrentProcessExplicitAppUserModelID(string id);
+
     public const int WmActivate = 0x06, WmClose = 0x10, WmMouseActivate = 0x21, WmWindowPosChanged = 0x47, WmDisplayChange = 0x7E,
         WmEnterSizeMove = 0x231, WmExitSizeMove = 0x232;
 

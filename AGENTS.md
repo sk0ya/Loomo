@@ -75,7 +75,7 @@ The App layer is several projects with the **same namespaces** (`sk0ya.Loomo.App
 `Loomo.App` is **the entry and the box** (`BoxWindow`): `Program.cs` decides what to open (handoff, stable install, passing files to a running Loomo), then `BoxController` (Logic, `Services/Box/`)
 starts each workspace as a **separate process** (a room), lays the rooms' windows over its own area (tabs, side by side), and waits for them. The box owns what exists once: the strip on top
 (room tabs, ＋, window buttons), settings, keyboard shortcuts, the workspace list. Rooms are overlaid, never `SetParent`/owned. Box and room talk only through `BoxOps` over the relay pipe;
-a room exe started directly just starts the box and exits, but a room whose box died keeps working on its own. The relay other programs talk to is the box's (it forwards to a room). Panes, terminals and the MCP server belong to the room process: look for Loomo by
+a room exe started directly just starts the box and exits, and rooms whose box died close (shells kept) and one of them restarts the box (`BoxRevival`): a room never shows in the taskbar on its own. The relay other programs talk to is the box's (it forwards to a room). Panes, terminals and the MCP server belong to the room process: look for Loomo by
 `LoomoExecutables` (both names), and point registrations and shortcuts at `LoomoExecutables.AppPath`, never `Environment.ProcessPath`.
 `Loomo.Room` (its own exe, `sk0ya.Loomo.Room.exe`, built into `Loomo.App/bin`) holds **only** XAML, its code-behind (x:Class partials, incl. the `ShellWindow.*` partials) and the
 composition root (`RoomApp.xaml.cs`, `DependencyInjection/`); `AppProjectBoundaryTests` fails on any other type there.

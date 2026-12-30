@@ -3,7 +3,7 @@ using sk0ya.Loomo.Core.Settings;
 namespace sk0ya.Loomo.App;
 
 /// <summary>部屋の exe の入口。起こすのは Loomo.App だけ。じかに起こされたら Loomo.App を同じ引数で起こして終わる
-/// （動いている間に箱が落ちた部屋は、そのまま単独の窓として使え続ける）。</summary>
+/// （動いている間に箱が落ちたら、閉じて箱を起こし直す）。</summary>
 internal static class Program
 {
     [STAThread]
@@ -13,12 +13,17 @@ internal static class Program
         var process = RoomProcess.Parse(args);
         if (process.Supervisor is null)
             return RoomProcess.StartBox(args) ? 0 : 1;
+        if (LoomoExecutables.AppPath is { } box)
+            BoxNative.JoinTaskbarOf(box);
         var room = new RoomApp(process);
-        room.Run();
+        var code = room.Run();
         if (room.HandoffTo is not { } next)
-            return 0;
-        if (!process.IsSupervised)
-            VersionHandoff.Start(next);   // 入口が居なければ自分で起こす
+            return code;
+        if (!process.IsSupervised)   // 箱が居なければ自分で起こす
+        {
+            BoxRevival.WaitForSiblings(process.Supervisor.Value, TimeSpan.FromSeconds(15));
+            VersionHandoff.Start(next, room.ReviveFolder);
+        }
         return RoomProcess.HandoffExitCode;
     }
 }

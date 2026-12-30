@@ -108,6 +108,20 @@ public sealed class BoxTests : IDisposable
         Assert.Equal((_root, _root, 0.3), (loaded.Active, loaded.Left, loaded.Ratio));
     }
 
+    [Theory]
+    [InlineData(0, 600, false)]    // ふつうに閉じた・サインアウト
+    [InlineData(-1, 600, true)]    // 落ちた・止められた
+    [InlineData(-1, 5, false)]     // 起こすたびに落ちる箱を起こし続けない
+    public void 落ちた箱だけを起こし直す(int exitCode, int seconds, bool expected)
+        => Assert.Equal(expected, BoxRevival.ShouldRevive(exitCode, TimeSpan.FromSeconds(seconds)));
+
+    [Fact]
+    public void 箱を起こし直す役は1つだけ()
+    {
+        Assert.True(BoxRevival.TryTakeTurn(-77));
+        Assert.False(BoxRevival.TryTakeTurn(-77));
+    }
+
     [Fact]
     public void 壊れた保存は空として扱う()
     {

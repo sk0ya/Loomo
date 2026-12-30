@@ -26,6 +26,9 @@ internal sealed partial class RoomApp : Application
     /// <summary>新しい版へ乗り換えるために閉じた：呼んだ側が起こす実行ファイル。ふつうに閉じたら null。</summary>
     public string? HandoffTo { get; private set; }
 
+    /// <summary>箱が落ちたので閉じた：起こし直す箱に最初に見せるフォルダー。</summary>
+    public string? ReviveFolder { get; private set; }
+
     /// <summary>全体の系統（設定・ワークスペースの一覧など）。</summary>
     private ServiceProvider? _services;
 
@@ -177,11 +180,23 @@ internal sealed partial class RoomApp : Application
             autoFetch.TerminalGitRunning = shell.IsRemoteGitRunningInTerminal;   // ターミナルの git とぶつけない
             autoFetch.Start();
         };
-        if (link is not null && place.GetAwaiter().GetResult() is { } at)
+        if (link is null || place.GetAwaiter().GetResult() is not { } at)
         {
-            box = shell.EnterBox(link, _relay, at);
-            box.Lead = WatchSource;
+            Shutdown(1);   // 箱が居ない・答えない。部屋だけの窓は出さない
+            return;
         }
+        box = shell.EnterBox(link, _relay, at);
+        box.Lead = WatchSource;
+        // 箱が落ちた：シェルを残して閉じる。同じ箱の部屋のうち 1 つだけが箱を起こし直し、箱が残りの部屋も開き直す。
+        box.Lost += revive =>
+        {
+            if (shellClosed)
+                return;
+            _handoff = true;
+            if (revive && BoxRevival.TryTakeTurn(link.ProcessId))
+                (HandoffTo, ReviveFolder) = (LoomoExecutables.AppPath, workspace.PrimaryFolder);
+            shell.Close();
+        };
         shell.Show();
         StartupProfiler.Mark("Show() 呼び出し完了");
         // MCP サーバーなど窓の無いプロセスが出したサインインのアカウント選択が Loomo の奥に隠れるのを、前面にいる間だけ引き上げる（§34.12.1）
