@@ -26,6 +26,8 @@ internal interface IBoxView
     void Minimize();
     void ToggleMaximize();
     void FollowCursor();
+    /// <summary>部屋を移す新しい窓の場所。<paramref name="at"/>（タブを離した場所）が無ければ、この窓から少しずらす。</summary>
+    ScreenRect? NewWindowBounds((int X, int Y)? at);
     void AddRecent(string folder, string? name);
     bool Confirm(string message, string caption);
     void Close();
@@ -45,7 +47,7 @@ internal sealed class BoxController : IDisposable
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
     private readonly BoxLayout<BoxRoom> _layout = new();
     private readonly BoxStateStore _store;
-    private readonly bool _remembers;
+    private bool _remembers;
     private readonly InstanceRelayServer _relay;
     private readonly TaskCompletionSource _viewReady = new(), _firstUp = new();
     private readonly BoxNative.WinEventProc _onForeground;
@@ -53,6 +55,8 @@ internal sealed class BoxController : IDisposable
     private IBoxView? _view;
     private WorkspaceListViewModel? _workspaces;
     private BoxRoom? _lead;
+    /// <summary>別の窓へ移している最中の部屋の数。最後の 1 つを渡し終えるまで、空になっても窓を閉じない。</summary>
+    private int _moving;
     private bool _raised, _giving, _sizing, _closing, _restoring;
     private static readonly TimeSpan HandoffWait = TimeSpan.FromSeconds(30);
     private string? _handoffTo;
@@ -72,6 +76,8 @@ internal sealed class BoxController : IDisposable
     }
 
     public ObservableCollection<BoxRoom> Rooms { get; } = [];
+    /// <summary>窓を出す場所の指定（別の窓から部屋を移してきたとき）。</summary>
+    public ScreenRect? OpenAt { get; init; }
     public BoxRoom? Active => _layout.Active;
     public IReadOnlyList<BoxRoom> Shown => _layout.Shown;
     public double Ratio { get; private set; } = 0.5;
@@ -281,7 +287,9 @@ internal sealed class BoxController : IDisposable
                 ?? throw new InvalidOperationException("部屋を起こせませんでした。");
             (room.Process, room.Window, room.HasEnded, room.Closing, room.Visible, room.Fullscreen, room.Spanned, room.SentOthers)
                 = (process, IntPtr.Zero, false, false, false, false, false, []);
-            BoxNative.AllowSetForegroundWindow(process.Id);
+            room.Quiet = room != Active;
+            if (!room.Quiet)
+                BoxNative.AllowSetForegroundWindow(process.Id);
             process.EnableRaisingEvents = true;
             process.Exited += (_, _) => _dispatcher.BeginInvoke(() => OnExited(room, process));
         }
@@ -357,7 +365,7 @@ internal sealed class BoxController : IDisposable
             GiveForegroundSoon();
         }
         AppointLead();
-        if (_layout.Rooms.Count == 0 || _closing && _layout.Rooms.All(r => r.Process is null))
+        if (_layout.Rooms.Count == 0 && _moving == 0 || _closing && _layout.Rooms.All(r => r.Process is null))
             _view?.Close();
     }
 
@@ -398,17 +406,106 @@ internal sealed class BoxController : IDisposable
     public void Select(BoxRoom room)
     {
         _layout.Select(room);
+        room.Quiet = false;
         room.LastActiveUtc = DateTime.UtcNow;
         Changed();
         Place();
         GiveForegroundSoon();
     }
 
-    /// <summary>その部屋を右に並べる。</summary>
-    public void TileRight(BoxRoom room)
+    /// <summary>その部屋を右（左）に並べる。</summary>
+    public void Tile(BoxRoom room, bool right)
     {
-        if (_layout.TileRight(room))
+        if (right ? _layout.TileRight(room) : _layout.TileLeft(room))
             AfterLayout();
+    }
+
+    /// <summary>タブの順を変える（運んでいる間に何度も呼ばれるので、並びを残すのは離したとき）。</summary>
+    public void MoveTab(BoxRoom room, int index)
+    {
+        if (_layout.Move(room, index))
+            Rooms.Move(Rooms.IndexOf(room), Math.Clamp(index, 0, Rooms.Count - 1));
+    }
+
+    /// <summary>タブを 1 つ隣へ。</summary>
+    public void MoveTabBy(BoxRoom room, int step)
+    {
+        MoveTab(room, Rooms.IndexOf(room) + step);
+        Changed();
+    }
+
+    // ── 別の窓へ移す（部屋はいったん閉じ、移った先が開き直す。シェルは常駐ホストに残るので動いたまま繋ぎ直る・§34.6）
+
+    public bool CanMoveOut(BoxRoom room) => room is { Folder: not null, Closing: false } && !_closing;
+
+    /// <summary>新しい窓で開き直す。</summary>
+    public async void MoveToNewWindow(BoxRoom room, (int X, int Y)? at = null)
+    {
+        if (!CanMoveOut(room) || _layout.Rooms.Count < 2 || room.Folder is not { } folder || _view?.NewWindowBounds(at) is not { } bounds
+            || !await ReleaseAsync(room))
+            return;
+        try
+        {
+            WorkspaceWindowLauncher.Launch(folder, bounds);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or Win32Exception)
+        {
+            OpenFolder(folder, new ExternalOpenRequest(folder, [], []));
+            _view?.ShowError($"「{room.Label}」を新しいウィンドウで開けませんでした。\n{ex.Message}");
+        }
+    }
+
+    /// <summary>もう開いている別の Loomo の窓へ移す。最後の 1 つなら、渡し終えてからこの窓を閉じる。</summary>
+    public async void MoveToBox(BoxRoom room, int box)
+    {
+        if (!CanMoveOut(room) || room.Folder is not { } folder)
+            return;
+        _moving++;
+        try
+        {
+            if (!await ReleaseAsync(room))
+                return;
+            if (!await InstanceRelayClient.OpenAsync(box, new ExternalOpenRequest(folder, [], [])))
+            {
+                OpenFolder(folder, new ExternalOpenRequest(folder, [], []));
+                _view?.ShowError($"「{room.Label}」を移せませんでした。移す先のウィンドウが応答しません。");
+            }
+        }
+        finally
+        {
+            _moving--;
+            if (_layout.Rooms.Count == 0)
+            {
+                if (_remembers)
+                    await InstanceRelay.SendAsync(InstanceRelay.PipeName(box), new InstanceRelay.Message(BoxOps.Inherit), TimeSpan.FromSeconds(2));
+                _view?.Close();
+            }
+        }
+    }
+
+    /// <summary>渡してきた窓が終わるのを待って、部屋と並びを覚える役になる。</summary>
+    private async Task InheritAsync()
+    {
+        for (var i = 0; i < 100 && !_remembers && !_closing; i++)
+        {
+            _remembers = BoxStateStore.TryOwn();
+            await Task.Delay(200);
+        }
+        Save();
+    }
+
+    /// <summary>シェルを残して部屋を閉じ、並びから外す。閉じなければ false（部屋は残る）。</summary>
+    private async Task<bool> ReleaseAsync(BoxRoom room)
+    {
+        if (room.Process is null)
+            Remove(room);
+        else if (LoomoExecutables.AppPath is { } executable)
+            await HandoffAsync(room, executable);
+        if (!_layout.Rooms.Contains(room))
+            return true;
+        room.Closing = false;
+        _view?.ShowError($"「{room.Label}」が閉じなかったため、移すのをやめました。");
+        return false;
     }
 
     public void Untile()
@@ -443,7 +540,10 @@ internal sealed class BoxController : IDisposable
             case BoxCommand.NextRoom when _layout.Neighbour(1) is { } next: Select(next); break;
             case BoxCommand.PreviousRoom when _layout.Neighbour(-1) is { } previous: Select(previous); break;
             case BoxCommand.TileRoom when _layout.Shown.Count == 2: Untile(); break;
-            case BoxCommand.TileRoom when Active is { } active: TileRight(active); break;
+            case BoxCommand.TileRoom when Active is { } active: Tile(active, right: true); break;
+            case BoxCommand.MoveRoomLeft when Active is { } active: MoveTabBy(active, -1); break;
+            case BoxCommand.MoveRoomRight when Active is { } active: MoveTabBy(active, 1); break;
+            case BoxCommand.RoomToNewWindow when Active is { } active: MoveToNewWindow(active); break;
             case BoxCommand.CloseRoom when Active is { } active: CloseRoom(active); break;
             default:
                 if (command.StartsWith(BoxedRoomFeature.ShowPrefix, StringComparison.Ordinal)
@@ -488,7 +588,7 @@ internal sealed class BoxController : IDisposable
 
     private void Save()
     {
-        if (!_remembers || _closing || _restoring || _view is null)
+        if (!_remembers || _closing || _restoring || _view is null || _layout.Rooms.Count == 0)
             return;
         var state = new BoxState
         {
@@ -578,6 +678,9 @@ internal sealed class BoxController : IDisposable
                 if (_view is { } view && RoomAt(BoxNative.GetForegroundWindow()) is null)
                     BoxNative.Flash(view.Handle, on: true);
                 break;
+            case BoxOps.Inherit:
+                _ = InheritAsync();
+                break;
             case BoxOps.Blocker:
                 return new InstanceRelay.Reply(true, Payload: await BlockerAsync());
             default:
@@ -630,12 +733,20 @@ internal sealed class BoxController : IDisposable
             room.Visible = true;   // 画面の外で支度していた部屋も、いったん出ているものとして隠す
             AppointLead();
             _firstUp.TrySetResult();
+            _ = EndQuietAsync(room);
         }
         Changed();
         if (!first)
             return;
         Place();
         Order();
+    }
+
+    /// <summary>支度が済んだら、前面に来た部屋はふつうに「選んだ」とみなす。</summary>
+    private static async Task EndQuietAsync(BoxRoom room)
+    {
+        await Task.Delay(TimeSpan.FromSeconds(3));
+        room.Quiet = false;
     }
 
     /// <summary>ソースの更新を見る役を、開いている部屋の 1 つに任せる。</summary>
@@ -760,6 +871,12 @@ internal sealed class BoxController : IDisposable
             }
             return;
         }
+        if (room.Quiet && room != Active && !BoxNative.AnyButtonDown)
+        {
+            GiveForegroundSoon();
+            return;
+        }
+        room.Quiet = false;
         BoxNative.Flash(view.Handle, on: false);
         room.LastActiveUtc = DateTime.UtcNow;
         if (BoxNative.RootOwner(window) != room.Window && !room.Visible)

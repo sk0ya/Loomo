@@ -88,6 +88,8 @@ public partial class ShellWindow {
             ["editor.selection.expand"] = SemanticSelection.ExpandSemanticSelection, ["editor.selection.shrink"] = SemanticSelection.ShrinkSemanticSelection, ["http.sendAtCaret"] = HttpRequests.SendAtCaret,
             ["room.new"] = () => _boxed?.Command(BoxCommand.NewRoom), ["room.next"] = () => _boxed?.Command(BoxCommand.NextRoom),
             ["room.previous"] = () => _boxed?.Command(BoxCommand.PreviousRoom), ["room.tile"] = () => _boxed?.Command(BoxCommand.TileRoom),
+            ["room.moveLeft"] = () => _boxed?.Command(BoxCommand.MoveRoomLeft), ["room.moveRight"] = () => _boxed?.Command(BoxCommand.MoveRoomRight),
+            ["room.newWindow"] = () => _boxed?.Command(BoxCommand.RoomToNewWindow),
             ["room.close"] = () => _boxed?.Command(BoxCommand.CloseRoom),
             ["stage.cycle"] = () => CycleInActiveMode(1), ["mode.toggle"] = ToggleDisplayMode,
             ["tab.switchRecent"] = () => TabSwitcher.Cycle(+1), ["tab.switchRecentBack"] = () => TabSwitcher.Cycle(-1),

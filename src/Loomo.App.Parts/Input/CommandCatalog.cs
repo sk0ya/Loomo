@@ -114,6 +114,9 @@ public static class CommandCatalog
         new CommandDescriptor("room.next", CatRoom, "次のワークスペースのタブへ", "Ctrl+W Tab"),
         new CommandDescriptor("room.previous", CatRoom, "前のワークスペースのタブへ", "Ctrl+W Shift+Tab"),
         new CommandDescriptor("room.tile", CatRoom, "ワークスペースを左右に並べる／並べるのをやめる", null),
+        new CommandDescriptor("room.moveLeft", CatRoom, "このワークスペースのタブを左へ動かす", null),
+        new CommandDescriptor("room.moveRight", CatRoom, "このワークスペースのタブを右へ動かす", null),
+        new CommandDescriptor("room.newWindow", CatRoom, "このワークスペースを新しいウィンドウへ移す", null),
         new CommandDescriptor("room.close", CatRoom, "このワークスペースのタブを閉じる", null),
 
         // ===== パレット =====

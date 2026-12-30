@@ -48,6 +48,17 @@ internal static class BoxNative
         return (int)id;
     }
 
+    /// <summary>画面のその場所に見えている窓のプロセス。</summary>
+    public static int ProcessAt(int x, int y) => ProcessOf(WindowFromPoint(new ScreenPoint { X = x, Y = y }));
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ScreenPoint
+    {
+        public int X, Y;
+    }
+
+    [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(ScreenPoint point);
+
     /// <summary>その窓の、いちばん外の持ち主（ダイアログなら、出した窓）。</summary>
     public static IntPtr RootOwner(IntPtr window) => GetAncestor(window, 3);
 

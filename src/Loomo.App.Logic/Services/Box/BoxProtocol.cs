@@ -22,6 +22,10 @@ internal static class BoxOps
     /// <summary>新しい版へ入れ替えてよいか、開いている部屋ぜんぶに聞く。答えの <c>Payload</c> が止める理由（無ければ null）。</summary>
     public const string Blocker = "box.blocker";
 
+    // ── 箱 → 箱
+    /// <summary>部屋を全部渡して閉じるので、次に開くときの部屋と並びを覚える役も引き継いでほしい。</summary>
+    public const string Inherit = "box.inherit";
+
     // ── 箱 → 部屋
     /// <summary>ほかの部屋が開いているワークスペース（ID の並び）。部屋はそれを 2 つ目として開かない。</summary>
     public const string Others = "room.others";
@@ -59,6 +63,7 @@ internal static class BoxCommand
 {
     public const string Move = "move", ToggleMaximize = "maximize", Minimize = "minimize", CloseBox = "closeAll";
     public const string NewRoom = "new", NextRoom = "next", PreviousRoom = "previous", TileRoom = "tile", CloseRoom = "close";
+    public const string MoveRoomLeft = "moveLeft", MoveRoomRight = "moveRight", RoomToNewWindow = "newWindow";
 }
 
 /// <summary>部屋の窓を置く場所（物理ピクセル）。</summary>

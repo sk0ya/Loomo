@@ -51,6 +51,28 @@ internal sealed class BoxLayout<T> where T : class
         return true;
     }
 
+    /// <summary>その部屋を左に並べる。右に来る部屋の決め方は <see cref="TileRight"/> と同じ。</summary>
+    public bool TileLeft(T room)
+    {
+        var partner = Pair is { } pair && Shown.Count == 2 && pair.Left != room ? pair.Right == room ? pair.Left : pair.Right : null;
+        if (!TileRight(room))
+            return false;
+        Pair = (room, partner ?? Pair!.Value.Left);
+        return true;
+    }
+
+    /// <summary>タブの順を変える。動かなければ false。</summary>
+    public bool Move(T room, int index)
+    {
+        var at = _rooms.IndexOf(room);
+        index = Math.Clamp(index, 0, Math.Max(0, _rooms.Count - 1));
+        if (at < 0 || at == index)
+            return false;
+        _rooms.RemoveAt(at);
+        _rooms.Insert(index, room);
+        return true;
+    }
+
     public void Untile() => Pair = null;
 
     /// <summary>保存しておいた組へ戻す。</summary>

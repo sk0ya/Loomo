@@ -151,6 +151,13 @@ internal sealed class TabDragGhost : IDisposable
         UpdateHint();
     }
 
+    /// <summary>離したら何が起きるかを、そのまま書く（箱の帯のタブ。空なら名前だけ）。</summary>
+    public void Say(string hint)
+    {
+        _hint.Text = hint;
+        _hint.Visibility = hint.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     private void UpdateHint()
         => _hint.Text = HintFor(_shownFor ?? DragDropEffects.None, _canSplit, _overMergeTarget);
 

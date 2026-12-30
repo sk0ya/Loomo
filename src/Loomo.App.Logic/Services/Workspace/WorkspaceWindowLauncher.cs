@@ -12,10 +12,10 @@ namespace sk0ya.Loomo.App.Services;
 internal static class WorkspaceWindowLauncher
 {
     /// <summary>起動する入口のパス（テストから差し替えられるよう引数に取る）。</summary>
-    public static ProcessStartInfo BuildStartInfo(string applicationPath, string folder)
+    public static ProcessStartInfo BuildStartInfo(string applicationPath, string folder, ScreenRect? at = null)
         => new(applicationPath)
         {
-            Arguments = StartupArguments.FormatWorkspaceArgument(folder),
+            Arguments = StartupArguments.FormatWorkspaceArgument(folder) + (at is { } bounds ? " " + StartupArguments.FormatBoundsArgument(bounds) : ""),
             WorkingDirectory = folder,
             // シェル経由にすると引数の再解釈が挟まる。自分自身を起動するだけなので直接起こす。
             UseShellExecute = false
@@ -23,14 +23,16 @@ internal static class WorkspaceWindowLauncher
 
     /// <summary>失敗（実行ファイルが辿れない・起動できない）は<b>呼び出し側へ投げる</b>。
     /// ポップアップの中に理由を出したいので、ここでは握り潰さない。</summary>
-    public static void Launch(string folder)
+    public static void Launch(string folder, ScreenRect? at = null)
     {
         EnsureFolderExists(folder);
         var applicationPath = LoomoExecutables.AppPath;
         if (string.IsNullOrWhiteSpace(applicationPath))
             throw new InvalidOperationException("Loomo の実行ファイルが特定できません。");
 
-        Process.Start(BuildStartInfo(applicationPath, folder));
+        var start = BuildStartInfo(applicationPath, folder, at);
+        LoomoDataPaths.PassTo(start);
+        using var _ = Process.Start(start);
     }
 
     /// <summary>Explorerでフォルダーを開く。見つからない場合や起動失敗は呼び出し側へ返す。</summary>

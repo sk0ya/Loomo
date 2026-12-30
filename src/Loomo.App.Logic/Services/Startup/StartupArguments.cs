@@ -41,6 +41,24 @@ internal static class StartupArguments
     /// 前の Loomo が常駐ホストのシェルを掴んだままだと、同じシェルは先勝ち（§34.5）なので繋ぎ直せない。</summary>
     public const string HandoffFromOption = "--handoff-from";
 
+    /// <summary>窓を出す場所（<c>左,上,幅,高さ</c>・物理ピクセル）。タブを窓の外へ出したとき、離した場所に開くため。</summary>
+    private const string BoundsOption = "--at";
+
+    public static string FormatBoundsArgument(ScreenRect at)
+        => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{BoundsOption} {at.Left},{at.Top},{at.Right - at.Left},{at.Bottom - at.Top}");
+
+    public static ScreenRect? TryGetBounds(IReadOnlyList<string> args)
+    {
+        for (var i = 0; i + 1 < args.Count; i++)
+        {
+            if (!string.Equals(args[i], BoundsOption, StringComparison.OrdinalIgnoreCase))
+                continue;
+            var parts = args[i + 1].Split(',').Select(p => int.TryParse(p, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : (int?)null).ToArray();
+            return parts is [{ } left, { } top, > 0 and { } width, > 0 and { } height] ? new ScreenRect(left, top, left + width, top + height) : null;
+        }
+        return null;
+    }
+
     /// <summary><c>--handoff-from &lt;pid&gt;</c> の PID。無ければ null。</summary>
     public static int? TryGetHandoffFrom(IReadOnlyList<string> args)
     {
@@ -83,9 +101,10 @@ internal static class StartupArguments
                     folder ??= candidate;
                 continue;
             }
-            if (string.Equals(arg, HandoffFromOption, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(arg, HandoffFromOption, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, BoundsOption, StringComparison.OrdinalIgnoreCase))
             {
-                i++;   // PID は開くものではない
+                i++;   // PID と場所は開くものではない
                 continue;
             }
             if (string.Equals(arg, BrowserOption, StringComparison.OrdinalIgnoreCase))

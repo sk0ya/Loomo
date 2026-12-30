@@ -39,7 +39,10 @@ internal static class Program
         try
         {
             // 別の Loomo がもう開いているなら、前回の部屋と並びはそちらのもの。こちらは頼まれたものだけを開き、並びも残さない。
-            var box = new BoxController(new BoxStateStore(BoxStateStore.DefaultPath()), remembers: BoxStateStore.TryOwn());
+            var box = new BoxController(new BoxStateStore(BoxStateStore.DefaultPath()), remembers: BoxStateStore.TryOwn())
+            {
+                OpenAt = StartupArguments.TryGetBounds(args),
+            };
             box.Start(request);
             new BoxApp(box).Run();
             if (box.HandoffTo is { } next)

@@ -63,7 +63,12 @@ internal sealed partial class BoxWindow : Window, IBoxView
         };
 
         var monitors = MonitorAreas.All();
-        if (_placements.Load(ShellWindowPlacementPolicy.MonitorKey(monitors)) is { } saved)
+        if (box.OpenAt is { } at)
+        {
+            _startup = new ShellWindowPlacement(at, ShellWindowShape.Normal);
+            WindowStartupLocation = WindowStartupLocation.Manual;
+        }
+        else if (_placements.Load(ShellWindowPlacementPolicy.MonitorKey(monitors)) is { } saved)
         {
             _startup = saved;
             if (ShellWindowPlacementPolicy.IsReachable(saved.Bounds, monitors))
@@ -386,9 +391,15 @@ internal sealed partial class BoxWindow : Window, IBoxView
         if (((ContextMenu)sender).DataContext is not BoxRoom room)
             return;
         var tiled = room.IsPaired && _box.Shown.Count == 2;
+        var index = _box.Rooms.IndexOf(room);
         foreach (var item in ((ContextMenu)sender).Items.OfType<MenuItem>())
             switch (item.Header)
             {
+                case "左に並べる": item.IsEnabled = _box.Rooms.Count > 1 && !(tiled && _box.Shown[0] == room); break;
+                case "タブを左へ動かす": item.IsEnabled = index > 0; break;
+                case "タブを右へ動かす": item.IsEnabled = index < _box.Rooms.Count - 1; break;
+                case "新しいウィンドウへ移す": item.IsEnabled = _box.Rooms.Count > 1 && _box.CanMoveOut(room); break;
+                case "別のウィンドウへ移す": FillOtherWindows(item, room); break;
                 case "右に並べる": item.IsEnabled = _box.Rooms.Count > 1 && !(tiled && _box.Shown[1] == room); break;
                 case "並べるのをやめる": item.Visibility = room.IsPaired ? Visibility.Visible : Visibility.Collapsed; break;
             }
@@ -400,10 +411,42 @@ internal sealed partial class BoxWindow : Window, IBoxView
         _box.GiveForegroundSoon();
     }
 
-    private void OnTabTile(object sender, RoutedEventArgs e)
+    /// <summary>ほかに開いている Loomo の窓（題は、そこで選んでいるワークスペース）。無ければ項目ごと出さない。</summary>
+    private void FillOtherWindows(MenuItem menu, BoxRoom room)
+    {
+        menu.Items.Clear();
+        foreach (var (process, title) in BoxNeighbours.All())
+        {
+            var item = new MenuItem { Header = new TextBlock { Text = title } };   // 文字列のままだと _ が飛び先の印として消える
+            item.Click += (_, _) => _box.MoveToBox(room, process);
+            menu.Items.Add(item);
+        }
+        menu.Visibility = menu.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        menu.IsEnabled = _box.CanMoveOut(room);
+    }
+
+    private void OnTabTileLeft(object sender, RoutedEventArgs e) => Tile(sender, right: false);
+    private void OnTabTileRight(object sender, RoutedEventArgs e) => Tile(sender, right: true);
+
+    private void Tile(object sender, bool right)
     {
         if (RoomOf(sender) is { } room)
-            _box.TileRight(room);
+            _box.Tile(room, right);
+    }
+
+    private void OnTabMoveLeft(object sender, RoutedEventArgs e) => MoveTabBy(sender, -1);
+    private void OnTabMoveRight(object sender, RoutedEventArgs e) => MoveTabBy(sender, 1);
+
+    private void MoveTabBy(object sender, int step)
+    {
+        if (RoomOf(sender) is { } room)
+            _box.MoveTabBy(room, step);
+    }
+
+    private void OnTabToNewWindow(object sender, RoutedEventArgs e)
+    {
+        if (RoomOf(sender) is { } room)
+            _box.MoveToNewWindow(room);
     }
 
     private void OnTabUntile(object sender, RoutedEventArgs e) => _box.Untile();

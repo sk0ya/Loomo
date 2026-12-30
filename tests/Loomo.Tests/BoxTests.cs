@@ -1,4 +1,5 @@
 using System.IO;
+using sk0ya.Loomo.App.Layout;
 using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.App.ViewModels;
 using sk0ya.Loomo.Core.Settings;
@@ -54,6 +55,71 @@ public sealed class BoxTests : IDisposable
         Assert.Equal(["a", "c"], layout.Shown);
         layout.TileRight("a");   // 左の部屋を右へ＝左右を入れ替える
         Assert.Equal(["c", "a"], layout.Shown);
+    }
+
+    [Fact]
+    public void 左に並べると_頼んだ部屋が左に映る()
+    {
+        var layout = Layout("a", "b", "c");
+
+        Assert.True(layout.TileLeft("b"));
+        Assert.Equal(["b", "a"], layout.Shown);
+        Assert.Equal("b", layout.Active);
+        layout.TileLeft("c");   // 並びを出しているときは右を残す
+        Assert.Equal(["c", "a"], layout.Shown);
+        layout.TileLeft("a");   // 右の部屋を左へ＝左右を入れ替える
+        Assert.Equal(["a", "c"], layout.Shown);
+        layout.TileLeft("a");   // もう左にいる
+        Assert.Equal(["a", "c"], layout.Shown);
+    }
+
+    [Fact]
+    public void タブの順を変えても_選んでいる部屋と並びは変わらない()
+    {
+        var layout = Layout("a", "b", "c");
+        layout.TileRight("b");
+
+        Assert.True(layout.Move("a", 2));
+        Assert.Equal(["b", "c", "a"], layout.Rooms);
+        Assert.Equal(["a", "b"], layout.Shown);
+        Assert.False(layout.Move("a", 9));   // もう端
+    }
+
+    // 窓は (100,100)-(1100,800)、帯は上の 36px。
+    [Theory]
+    [InlineData(500, 110, 2, false, "Reorder")]
+    [InlineData(500, 146, 2, false, "Reorder")]      // 帯から少し外れただけ
+    [InlineData(200, 400, 2, false, "TileLeft")]
+    [InlineData(900, 400, 2, false, "TileRight")]
+    [InlineData(1500, 400, 2, false, "NewWindow")]
+    [InlineData(1500, 400, 2, true, "OtherBox")]
+    [InlineData(1500, 400, 1, true, "OtherBox")]     // 最後の 1 つも、別の窓へは移せる
+    [InlineData(1500, 400, 1, false, "None")]        // 1 つしか無い部屋は、もう単独の窓
+    [InlineData(200, 400, 1, false, "None")]
+    public void タブを離した場所で_起きることが決まる(int x, int y, int rooms, bool other, string expected)
+        => Assert.Equal(expected, BoxTabDrop.Decide(x, y, new(100, 100, 1100, 136), new(100, 136, 1100, 800), 600, rooms, () => other).ToString());
+
+    [Fact]
+    public void 離した場所の窓は_モニタからはみ出さない()
+    {
+        var area = new ScreenRect(0, 0, 1920, 1040);
+        Assert.Equal(new ScreenRect(440, 282, 1440, 982), BoxTabDrop.WindowAt(500, 300, 1000, 700, area));
+        Assert.Equal(new ScreenRect(920, 340, 1920, 1040), BoxTabDrop.WindowAt(1900, 1000, 1000, 700, area));
+        Assert.Equal(area, BoxTabDrop.WindowAt(1900, 1000, 3000, 2000, area));
+    }
+
+    [Fact]
+    public void 移した部屋の窓の場所は_起動の引数で渡る()
+    {
+        var at = new ScreenRect(-1200, 40, -200, 740);
+        string[] args = ["--workspace", _root, .. StartupArguments.FormatBoundsArgument(at).Split(' ')];
+
+        Assert.Equal(at, StartupArguments.TryGetBounds(args));
+        var request = StartupArguments.Parse(args);
+        Assert.Equal(_root, request.WorkspaceFolder);
+        Assert.False(request.HasItems);
+        Assert.Null(StartupArguments.TryGetBounds(["--at", "1,2,3"]));
+        Assert.Null(StartupArguments.TryGetBounds(["--at", "1,2,0,5"]));
     }
 
     [Fact]

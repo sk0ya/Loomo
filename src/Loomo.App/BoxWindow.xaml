@@ -39,11 +39,18 @@
         <!-- 部屋のタブ。いま操作している部屋だけ面で塗り、押すとワークスペースの一覧が開く（▾）。 -->
         <DataTemplate x:Key="RoomTab">
             <Border x:Name="Tab" CornerRadius="4" Margin="0,0,2,0" Background="Transparent" ToolTip="{Binding ToolTip}"
-                    MouseDown="OnTabMouseDown">
+                    MouseDown="OnTabMouseDown" PreviewMouseLeftButtonDown="OnTabPressed">
                 <Border.ContextMenu>
                     <ContextMenu Opened="OnTabMenuOpened" Closed="OnMenuClosed">
-                        <MenuItem Header="右に並べる" Click="OnTabTile" />
+                        <MenuItem Header="左に並べる" Click="OnTabTileLeft" />
+                        <MenuItem Header="右に並べる" Click="OnTabTileRight" />
                         <MenuItem Header="並べるのをやめる" Click="OnTabUntile" />
+                        <Separator />
+                        <MenuItem Header="タブを左へ動かす" Click="OnTabMoveLeft" />
+                        <MenuItem Header="タブを右へ動かす" Click="OnTabMoveRight" />
+                        <Separator />
+                        <MenuItem Header="新しいウィンドウへ移す" Click="OnTabToNewWindow" />
+                        <MenuItem Header="別のウィンドウへ移す" />
                         <Separator />
                         <MenuItem Header="閉じる" Click="OnTabClose" />
                     </ContextMenu>

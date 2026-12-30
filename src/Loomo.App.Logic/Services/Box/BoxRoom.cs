@@ -27,6 +27,8 @@ public sealed partial class BoxRoom : ObservableObject
     internal bool Visible { get; set; }
     /// <summary>ペインの全画面（F11）の間。箱は位置も重なりも触らない。</summary>
     internal bool Fullscreen { get; set; }
+    /// <summary>選ばれないまま裏で起きた部屋。支度の途中で自分に焦点を当てて前面へ出てくることがあり、それを「選んだ」と受け取らない。</summary>
+    internal bool Quiet { get; set; }
     internal bool Closing { get; set; }
     internal bool Spanned { get; set; }
     internal Guid[] SentOthers { get; set; } = [];
