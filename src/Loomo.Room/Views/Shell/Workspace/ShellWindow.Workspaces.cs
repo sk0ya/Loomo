@@ -156,6 +156,7 @@ public partial class ShellWindow : IWorkspaceRoomView {
         RoomTrail.Caret?.Reset();
     }
     void IWorkspaceRoomView.LeaveCurrent(WorkspaceSnapshot next) {
+        _search?.Close(refocusPane: false);
         _vm.SearchPanel.ClearQuery();
         DetachTerminalTabs();
         DetachEditorTabs();

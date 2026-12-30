@@ -11,10 +11,10 @@ internal interface IBoxedRoomView
     void ApplySpan(bool on);
     /// <summary>窓を画面から見えなくする・戻す（焦点も中身もそのまま）。</summary>
     void ApplyVeil(bool on);
-    /// <summary>検索の面を開いて、その語でファイルの中身を探す。</summary>
-    void Search(string text, SearchPlace? place);
     /// <summary>箱の Work Items で選んだ課題・PR を開く。</summary>
     void OpenWorkItem(WorkItemOrder order);
+    /// <summary>箱の検索欄からの頼み（<see cref="RoomSearchAsk"/>）。</summary>
+    void Search(RoomSearch search);
 }
 
 /// <summary>
@@ -61,6 +61,7 @@ internal sealed class BoxedRoomFeature : IDisposable
             _link.Tell(BoxOps.Open, BoxOps.Write(new ExternalOpenRequest(target.RootPath, [], [],
                 [new ExternalOpenLocation(hit.FullPath, hit.Line, hit.Column)])));
         };
+        vm.SearchPanel.LeftPlace += () => Command(BoxCommand.SearchHere);
         vm.Workspaces.PropertyChanged += OnChanged;
         vm.Running.PropertyChanged += OnRunningChanged;
         workspace.FoldersChanged += (_, _) => QueueReport();
@@ -162,12 +163,14 @@ internal sealed class BoxedRoomFeature : IDisposable
             case BoxOps.Span:
                 _view.ApplySpan(text == "on");
                 break;
-            case BoxOps.Search when BoxOps.Read<RoomSearch>(text) is { Text.Length: > 0 } search:
-                _view.Search(search.Text, search.Place);
+            case BoxOps.Search when BoxOps.Read<RoomSearch>(text) is { Text: not null } search:
+                _view.Search(search);
                 break;
             case BoxOps.WorkItem when BoxOps.Read<WorkItemOrder>(text) is { } order:
                 _view.OpenWorkItem(order);
                 break;
+            case BoxOps.Suggest when BoxOps.Read<RoomSearch>(text) is { Text: not null } typed:
+                return new InstanceRelay.Reply(true, Payload: BoxOps.Write(await _vm.SearchPanel.SuggestAsync(typed.Text, typed.Place)));
             case BoxOps.Install:
                 return new InstanceRelay.Reply(IsKnownInstall(text) && _terminal.TryRunInVisibleTerminal(text!));
             case BoxOps.LspStatus:

@@ -15,7 +15,7 @@ namespace sk0ya.Loomo.App.Services;
 /// <list type="bullet">
 /// <item>:q :wq :x … は分割を閉じる（分割が無ければタブを閉じる）。:qa :wqa :xa はエディタのタブを全部閉じる（Loomo 本体は終わらない）</item>
 /// <item>:ls :b :bn :bd :wa :bufdo :argdo はエディタのタブを相手にする（<see cref="EditorTabWorkbench"/>）</item>
-/// <item>:grep :vimgrep と :cn :cp :cc :copen :cfirst :cnfile :colder :cdo … は検索ペインの結果を相手にする</item>
+/// <item>:grep :vimgrep と :cn :cp :cc :copen :cfirst :cnfile :colder :cdo … は検索の画面の結果を相手にする</item>
 /// <item>:only :resize :wincmd はエディタの分割（PaneSplitView）を、:wincmd h/j/k/l は Ctrl+W h/j/k/l と同じペインの移動</item>
 /// <item>:terminal :terms :termnext :termselect :termclose はターミナルペインのタブ</item>
 /// <item>:mksession は開いているタブを Vim script に書き出し、:source はそれ（と vimrc の設定）を読み込む</item>
@@ -33,11 +33,12 @@ internal sealed class VimRoomCommands
     private readonly IRoomEditorViews editors;
     private readonly IRoomTerminals terminals;
     private readonly IRoomPanes panes;
+    private readonly IRoomSearch searchScreen;
 
     /// <param name="isTerminalBusy">そのターミナルのタブで前面のコマンドが動いているか。</param>
     /// <param name="paneHost">ペインを並べている要素（分割の窓の位置を測る基準）。</param>
     public VimRoomCommands(IWorkspaceService workspace, SearchPanelViewModel search, Func<Guid, bool> isTerminalBusy, UIElement paneHost,
-        IRoomWorkspace room, IRoomWindow window, IRoomEditorViews editors, IRoomTerminals terminals, IRoomPanes panes)
+        IRoomWorkspace room, IRoomWindow window, IRoomEditorViews editors, IRoomTerminals terminals, IRoomPanes panes, IRoomSearch searchScreen)
     {
         this.workspace = workspace;
         this.search = search;
@@ -48,6 +49,7 @@ internal sealed class VimRoomCommands
         this.editors = editors;
         this.terminals = terminals;
         this.panes = panes;
+        this.searchScreen = searchScreen;
     }
 
     private int IndexOfTab(EditorTab tab)
@@ -70,7 +72,7 @@ internal sealed class VimRoomCommands
         control.ProjectReplaceRequested += (_, e) => StartVimProjectReplace(control, e);
         control.QuickfixReplaceRequested += (_, replacement) => PrefillQuickfixReplace(replacement);
         control.QuickfixOpenRequested += (_, _) => ShowSearchPaneForQuickfix();
-        control.QuickfixCloseRequested += (_, _) => panes.Hide(PaneKind.Search);
+        control.QuickfixCloseRequested += (_, _) => searchScreen.Hide();
         control.QuickfixNextRequested += (_, count) => StepQuickfix(control, count);
         control.QuickfixPrevRequested += (_, count) => StepQuickfix(control, -count);
         control.QuickfixGotoRequested += (_, index) => GotoQuickfix(control, index);
@@ -193,7 +195,7 @@ internal sealed class VimRoomCommands
         AfterViewportChange();
     }
 
-    // ── quickfix ＝ 検索ペインの結果 ──────────────────────────────────
+    // ── quickfix ＝ 検索の画面の結果 ──────────────────────────────────
 
     private int _quickfixIndex = -1;
 
@@ -211,11 +213,9 @@ internal sealed class VimRoomCommands
         return items;
     }
 
-    private void ShowSearchPaneForQuickfix() {
-        panes.EnsureVisible(PaneKind.Search);
-    }
+    private void ShowSearchPaneForQuickfix() => searchScreen.Show();
 
-    /// <summary>:grep / :vimgrep — 検索ペインでワークスペースを検索し、終わったら最初の一致へ。前の結果はタブに残す（:colder で戻れる）。</summary>
+    /// <summary>:grep / :vimgrep — 検索の画面でワークスペースを検索し、終わったら最初の一致へ。前の結果はタブに残す（:colder で戻れる）。</summary>
     private void StartVimGrep(VimEditorControl control, string pattern, string? fileGlob, bool ignoreCase) {
         var panel = search;
         panel.PinResults();
@@ -233,7 +233,7 @@ internal sealed class VimRoomCommands
         panel.Query = dotnet;
         _quickfixIndex = -1;
         ShowSearchPaneForQuickfix();
-        control.ShowStatusMessage($":grep {pattern} — 検索ペインで探しています");
+        control.ShowStatusMessage($":grep {pattern} — 探しています");
         _ = JumpToFirstQuickfixWhenDoneAsync(control, dotnet);
     }
 
@@ -256,7 +256,7 @@ internal sealed class VimRoomCommands
     private void GotoQuickfix(VimEditorControl control, int index) {
         var items = QuickfixItems();
         if (items.Count == 0) {
-            control.ShowStatusMessage("E42: No Errors（検索ペインに結果がありません。:grep で探せます）");
+            control.ShowStatusMessage("E42: No Errors（検索の結果がありません。:grep で探せます）");
             return;
         }
         if (index < 0) index = Math.Max(0, _quickfixIndex);
@@ -324,7 +324,7 @@ internal sealed class VimRoomCommands
         }
     }
 
-    // :colder / :cnewer — 検索ペインのタブ（今の検索 → 残したタブを新しい順）を行き来する
+    // :colder / :cnewer — 検索の画面のタブ（今の検索 → 残したタブを新しい順）を行き来する
     private void StepSearchResultTab(VimEditorControl control, int olderSteps, int count) {
         var panel = search;
         var stack = new List<Guid?> { null };
@@ -365,7 +365,7 @@ internal sealed class VimRoomCommands
         editors.ActiveTab?.Control.ShowStatusMessage($"{targets.Count} {(perFile ? "ファイル" : "か所")}で :{command} を実行しました");
     }
 
-    // :greplace /pat/rep/ — 検索ペインに検索と置換を入れておく（書き換えは人が「すべて置換」で確かめてから）
+    // :greplace /pat/rep/ — 検索の画面に検索と置換を入れておく（書き換えは人が「すべて置換」で確かめてから）
     private void StartVimProjectReplace(VimEditorControl control, ProjectReplaceRequestedEventArgs e) {
         StartVimGrep(control, e.Pattern, e.FileGlob, e.IgnoreCase);
         PrefillQuickfixReplace(e.Replacement);
@@ -376,10 +376,10 @@ internal sealed class VimRoomCommands
         panel.ReplaceText = ToDotNetReplacement(replacement);
         panel.IsReplaceVisible = true;
         ShowSearchPaneForQuickfix();
-        editors.ActiveTab?.Control.ShowStatusMessage("置換は検索ペインで確かめてから「すべて置換」で確定してください");
+        editors.ActiveTab?.Control.ShowStatusMessage("置換は検索の画面で確かめてから「すべて置換」で確定してください");
     }
 
-    // Vim の置換（\1 &）を検索ペインの置換（.NET の $1 $0）へ
+    // Vim の置換（\1 &）を検索の画面の置換（.NET の $1 $0）へ
     private static string ToDotNetReplacement(string vim) {
         var sb = new StringBuilder();
         for (int i = 0; i < vim.Length; i++) {

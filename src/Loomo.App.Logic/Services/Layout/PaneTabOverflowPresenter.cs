@@ -6,9 +6,6 @@ using sk0ya.Loomo.App.ViewModels;
 
 namespace sk0ya.Loomo.App.Services;
 
-/// <summary>TABS のタブ（<see cref="TabEntryViewModel"/>）ではない一覧の1行（検索ペインのタブ）。</summary>
-internal sealed record PaneTabOverflowRow(string Title, bool IsActive, string? ToolTip, Action Activate);
-
 /// <summary>ペインタブの全件一覧ポップアップを組み立て、選択タブをShellへ返す。</summary>
 internal sealed class PaneTabOverflowPresenter
 {
@@ -61,18 +58,6 @@ internal sealed class PaneTabOverflowPresenter
                     rowStyle, activeForeground, fontSize, () => _activate(tab)));
         }
 
-        _popup.PlacementTarget = button;
-        _popup.IsOpen = true;
-    }
-
-    /// <summary>呼び出し側が組んだ行で一覧を出す（検索ペインのタブ）。</summary>
-    public void ShowRows(FrameworkElement button, IReadOnlyList<PaneTabOverflowRow> rows, Style rowStyle,
-        Brush activeForeground, double fontSize)
-    {
-        _rows.Children.Clear();
-        foreach (var row in rows)
-            _rows.Children.Add(CreateRow(row.Title, row.IsActive, row.ToolTip, rowStyle, activeForeground, fontSize,
-                row.Activate));
         _popup.PlacementTarget = button;
         _popup.IsOpen = true;
     }

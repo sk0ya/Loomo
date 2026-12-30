@@ -166,7 +166,7 @@ public sealed class VGridVisual : IEditorSupportVisual, IEditorSupportSearchHigh
     }
 
     /// <summary>
-    /// 検索パネルの検索ワードに一致するセルを塗る。VGrid はセル単位でハイライトする
+    /// 検索の画面の検索ワードに一致するセルを塗る。VGrid はセル単位でハイライトする
     /// （<see cref="Cell.IsSearchMatch"/> → グリッドの <c>SearchHighlightBackgroundBrush</c>）ので、
     /// グリッド自身の検索（<c>/</c>・Find/Replace パネル）と同じ見え方になる。
     /// <para>
@@ -185,7 +185,7 @@ public sealed class VGridVisual : IEditorSupportVisual, IEditorSupportSearchHigh
         ScheduleRepaint();
     }
 
-    /// <summary>連続入力をまとめてから塗り直す（検索パネル側の再検索デバウンスと同じ間隔）。</summary>
+    /// <summary>連続入力をまとめてから塗り直す（検索の画面側の再検索デバウンスと同じ間隔）。</summary>
     private void ScheduleRepaint()
     {
         if (_repaintTimer is null)
@@ -203,7 +203,7 @@ public sealed class VGridVisual : IEditorSupportVisual, IEditorSupportSearchHigh
 
     /// <summary>現在の条件で塗り直す。戻すのは<b>自分が塗ったセルだけ</b>なので、グリッド自身の検索が
     /// 塗ったセルを巻き込んで消すことはない。逆向きの干渉は残る：VGrid の Find/Replace パネルは検索時に
-    /// 全セルの <see cref="Cell.IsSearchMatch"/> を落とすので、そのときは検索パネル側のハイライトも消える
+    /// 全セルの <see cref="Cell.IsSearchMatch"/> を落とすので、そのときは検索の画面側のハイライトも消える
     /// （次に検索条件が変わるまで戻らない）。</summary>
     private void RepaintSearchHighlight()
     {

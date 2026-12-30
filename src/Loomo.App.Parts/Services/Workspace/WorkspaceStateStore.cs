@@ -232,7 +232,7 @@ public sealed class WorkspaceSnapshot
     /// 新しい順。開いていたときの場所（キャレット・スクロール・URL）を持ち、棚から戻すとそこへ戻る。</summary>
     public List<ShelvedTabSnapshot> ShelvedTabs { get; set; } = new();
 
-    /// <summary>検索ペインのタブに残した検索結果（VS Code の Search Editor 相当・§23.3.1）。
+    /// <summary>検索の画面のタブに残した検索結果（VS Code の Search Editor 相当・§23.3.1）。
     /// 新しい検索をしても消えず、再起動後も同じ結果を見比べられるよう、結果そのもの（パス・行・行テキスト）を持つ。
     /// 空の旧データはタブ無しとして復元する。</summary>
     public List<SearchTabSnapshot> SearchTabs { get; set; } = new();
@@ -421,7 +421,7 @@ public sealed class DetachedItemSnapshot
     public TerminalTabSnapshot? Terminal { get; set; }
 }
 
-/// <summary>検索ペインのタブに残した検索結果1枚ぶん（<see cref="WorkspaceSnapshot.SearchTabs"/>）。</summary>
+/// <summary>検索の画面のタブに残した検索結果1枚ぶん（<see cref="WorkspaceSnapshot.SearchTabs"/>）。</summary>
 public sealed class SearchTabSnapshot
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -439,7 +439,7 @@ public sealed class SearchTabSnapshot
     public bool UseRegex { get; set; }
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
 
-    /// <summary>残したとき見ていたタブか（検索ペインを開いたらこのタブの結果が出ている）。</summary>
+    /// <summary>残したとき見ていたタブか（検索の画面を開いたらこのタブの結果が出ている）。</summary>
     public bool IsActive { get; set; }
 
     /// <summary>件数が上限を超えて、残したのが先頭の一部だけか。</summary>
@@ -479,6 +479,7 @@ public enum PaneKind
     Diff,
     Trace,
     Debug,
+    /// <summary>2026-12-30 に廃止（検索は部屋の上に重ねて出す・§21.6.4）。数値で保存しているので値だけ残す。</summary>
     Search,
     // 数値で永続化されるため、新メンバーは必ず末尾へ追加する（既存 workspaces.json との互換維持）。
     TsIde,

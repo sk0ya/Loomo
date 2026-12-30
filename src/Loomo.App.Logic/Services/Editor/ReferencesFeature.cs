@@ -5,7 +5,7 @@ using sk0ya.Loomo.Core.Files;
 namespace sk0ya.Loomo.App.Services;
 
 /// <summary>
-/// 参照・実装・呼び出し階層の一覧（言語サーバーの結果を検索ペインの結果として並べ、抜粋タブでも開ける）。
+/// 参照・実装・呼び出し階層の一覧（言語サーバーの結果を検索の画面の結果として並べ、抜粋タブでも開ける）。
 /// </summary>
 internal sealed partial class ReferencesFeature
 {

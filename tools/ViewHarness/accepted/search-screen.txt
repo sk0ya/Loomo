@@ -1,0 +1,9 @@
+# わざと：長い行・長い語のタブは幅に合わせて「…」にする（全体はツールチップと、開いた先で読める）
+16 | 文字の欠け | SearchPanelView#PreviewText | 「…」で省略されている: 「PaneVisibility を使う、とても長い説明の行がここに入って、画面の右…」
+16 | 文字の欠け | SearchPanelView#TabTitle | 「…」で省略されている: 「テキスト「長い説明の行がここに入って、画面の右端で切れる」」
+20 | 文字の欠け | SearchPanelView#PreviewText | 「…」で省略されている: 「PaneVisibility を使う、とても長い説明の行がここに入って、画面の右…」
+20 | 文字の欠け | SearchPanelView#TabTitle | 「…」で省略されている: 「テキスト「長い説明の行がここに入って、画面の右端で切れる」」
+
+# 見間違い：⇄ は字の枠の高さだけがはみ出す。画像では矢印が欠けずに見えている
+16 | 文字の欠け | SearchPanelView#b | 切れている: 「⇄」
+20 | 文字の欠け | SearchPanelView#b | 切れている: 「⇄」

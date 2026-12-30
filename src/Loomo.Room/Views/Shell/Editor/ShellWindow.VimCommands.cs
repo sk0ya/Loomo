@@ -4,5 +4,5 @@ namespace sk0ya.Loomo.App.Views;
 public partial class ShellWindow {
     private VimRoomCommands? _vimCommands;
     private VimRoomCommands VimCommands => _vimCommands ??= new VimRoomCommands(
-        _workspace, _vm.SearchPanel, _paneActivity.IsTerminalBusy, PaneHost, this, this, this, this, this);
+        _workspace, _vm.SearchPanel, _paneActivity.IsTerminalBusy, PaneHost, this, this, this, this, this, this);
 }

@@ -9,7 +9,7 @@ namespace sk0ya.Loomo.Tests;
 /// <summary>
 /// 検索結果をタブとして残す（VS Code の Search Editor 相当・§23.3.1）。
 /// 残したタブは「残した時点の写し」で、新しい検索をしても消えず、ワークスペース状態に載って再起動後も戻る。
-/// タブは検索ペイン内のタブ帯（と ▾ 一覧）で切り替え、サイドバーの TABS には載せない。
+/// タブは検索の画面内のタブ帯で切り替え、サイドバーの TABS には載せない。
 /// </summary>
 public sealed class SearchResultTabTests : IDisposable
 {
@@ -247,7 +247,7 @@ public sealed class SearchResultTabTests : IDisposable
         Assert.Equal(1, tab.FileCount);
     }
 
-    // ===== 検索ペイン内のタブ帯 =====
+    // ===== 検索の画面内のタブ帯 =====
 
     [Fact]
     public void タブ帯は現在の検索と残したタブを並べ_残すまでは出さない()

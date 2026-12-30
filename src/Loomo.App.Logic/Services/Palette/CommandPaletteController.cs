@@ -60,7 +60,7 @@ internal sealed class CommandPaletteController(
     public bool IsShowing(IReadOnlyList<PaletteCommand>? items) => IsOpen && items is not null && ReferenceEquals(_commands, items);
 
     /// <summary>パレットを開くキー（<c>palette.open</c> / <c>palette.openFromPrefix</c>）の実体。
-    /// <b>外からなら開く、中でもう一度押したら検索対象を次へ回す</b>——検索ペインの Ctrl+Shift+F と同じ流儀で、覚えるキーを1本に保つ。</summary>
+    /// <b>外からなら開く、中でもう一度押したら検索対象を次へ回す</b>——検索の画面の Ctrl+Shift+F と同じ流儀で、覚えるキーを1本に保つ。</summary>
     public void OpenOrCycle()
     {
         if (IsOpen)

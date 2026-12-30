@@ -5,7 +5,7 @@ using sk0ya.Loomo.Core.Abstractions;
 namespace sk0ya.Loomo.Tests;
 
 /// <summary>
-/// 検索パネルが EditorSupport（Markdown プレビュー等）へ渡すハイライト条件。プレビューの一致は
+/// 検索の画面が EditorSupport（Markdown プレビュー等）へ渡すハイライト条件。プレビューの一致は
 /// 結果一覧に出てこないので、テキスト検索の間は結果を選んだかどうかに関わらずクエリを渡す。
 /// </summary>
 public sealed class SearchPanelHighlightTests

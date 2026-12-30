@@ -144,7 +144,7 @@ internal sealed class PdfFindHighlighter : IDisposable
             options.FindTerm = term;
             options.IsCaseSensitive = caseSensitive;
             options.ShouldHighlightAllMatches = true;
-            options.SuppressDefaultFindDialog = true;   // 自前の検索パネルがあるので既定の検索バーは出さない
+            options.SuppressDefaultFindDialog = true;   // 自前の検索の画面があるので既定の検索バーは出さない
             await core.Find.StartAsync(options);
         }
     }

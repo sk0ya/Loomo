@@ -21,7 +21,6 @@ public class DockLayoutCoordinatorTests
     [InlineData(PaneKind.Browser, DockRegion.Center)]
     [InlineData(PaneKind.EditorSupport, DockRegion.Right)]
     [InlineData(PaneKind.Git, DockRegion.Bottom)]
-    [InlineData(PaneKind.Search, DockRegion.Bottom)]
     [InlineData(PaneKind.Files, DockRegion.Bottom)]
     public void Default_regions(PaneKind kind, DockRegion expected)
         => Assert.Equal(expected, Active().RegionOf(kind));
@@ -447,9 +446,9 @@ public class DockLayoutCoordinatorTests
     {
         var dock = Active();
         dock.Toggle(PaneKind.Git);
-        dock.Toggle(PaneKind.Search);
+        dock.Toggle(PaneKind.Files);
 
-        Assert.Equal(PaneKind.Search, dock.BottomPane);
+        Assert.Equal(PaneKind.Files, dock.BottomPane);
         Assert.False(dock.IsOpen(PaneKind.Git));
     }
 
@@ -521,20 +520,20 @@ public class DockLayoutCoordinatorTests
         var dock = new DockLayoutCoordinator();
         dock.Restore(
             active: true,
-            regions: new[] { new KeyValuePair<PaneKind, DockRegion>(PaneKind.Search, DockRegion.Right) },
+            regions: new[] { new KeyValuePair<PaneKind, DockRegion>(PaneKind.Files, DockRegion.Right) },
             centerPane: PaneKind.Browser,
             centerClosed: false,
             bottomPane: PaneKind.Git,
-            rightPane: PaneKind.Search,
+            rightPane: PaneKind.Files,
             bottomHeight: 300,
             rightWidth: 400);
 
         Assert.True(dock.Active);
-        Assert.Equal(DockRegion.Right, dock.RegionOf(PaneKind.Search));
+        Assert.Equal(DockRegion.Right, dock.RegionOf(PaneKind.Files));
         Assert.Equal(DockRegion.Bottom, dock.RegionOf(PaneKind.Git));   // 保存に無い面は既定のまま
         Assert.Equal(PaneKind.Browser, dock.CenterPane);
         Assert.Equal(PaneKind.Git, dock.BottomPane);
-        Assert.Equal(PaneKind.Search, dock.RightPane);
+        Assert.Equal(PaneKind.Files, dock.RightPane);
         Assert.Equal(300, dock.BottomHeight);
         Assert.Equal(400, dock.RightWidth);
     }
@@ -547,10 +546,10 @@ public class DockLayoutCoordinatorTests
         dock.Restore(
             active: true,
             regions: new[] { new KeyValuePair<PaneKind, DockRegion>(PaneKind.Git, DockRegion.Right) },
-            centerPane: PaneKind.Search,   // 中央の面ではない
+            centerPane: PaneKind.Files,   // 中央の面ではない
             centerClosed: false,
             bottomPane: PaneKind.Git,      // もう下には居ない
-            rightPane: PaneKind.Search,    // もともと右ではない
+            rightPane: PaneKind.Files,    // もともと右ではない
             bottomHeight: null,
             rightWidth: null);
 
@@ -567,17 +566,17 @@ public class DockLayoutCoordinatorTests
     public void Inapplicable_open_panes_are_dropped()
     {
         var dock = Active();
-        dock.Toggle(PaneKind.Search);
-        Assert.Equal(PaneKind.Search, dock.BottomPane);
+        dock.Toggle(PaneKind.Files);
+        Assert.Equal(PaneKind.Files, dock.BottomPane);
 
-        dock.DropInapplicable(kind => kind != PaneKind.Search);
+        dock.DropInapplicable(kind => kind != PaneKind.Files);
         Assert.Null(dock.BottomPane);
 
-        dock.Place(PaneKind.Search, DockRegion.Center);
-        Assert.Equal(PaneKind.Search, dock.CenterPane);
-        dock.DropInapplicable(kind => kind != PaneKind.Search);
+        dock.Place(PaneKind.Files, DockRegion.Center);
+        Assert.Equal(PaneKind.Files, dock.CenterPane);
+        dock.DropInapplicable(kind => kind != PaneKind.Files);
         Assert.NotNull(dock.CenterPane);
-        Assert.NotEqual(PaneKind.Search, dock.CenterPane);
+        Assert.NotEqual(PaneKind.Files, dock.CenterPane);
     }
 
     [Fact]
@@ -597,12 +596,12 @@ public class DockLayoutCoordinatorTests
     {
         var dock = Active();
         dock.Toggle(PaneKind.Git);
-        dock.Place(PaneKind.Search, DockRegion.Right);
+        dock.Place(PaneKind.Files, DockRegion.Right);
 
         Assert.True(dock.Exit());
         Assert.False(dock.Active);
         Assert.Equal(PaneKind.Git, dock.BottomPane);
-        Assert.Equal(DockRegion.Right, dock.RegionOf(PaneKind.Search));
+        Assert.Equal(DockRegion.Right, dock.RegionOf(PaneKind.Files));
 
         Assert.True(dock.Enter());
         Assert.True(dock.IsOpen(PaneKind.Git));

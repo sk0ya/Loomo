@@ -30,7 +30,7 @@ public sealed class PaletteSearchCoordinator
     private CancellationTokenSource? _previewCts;
 
     /// <param name="symbolSearch">シンボルの供給口（言語サーバー）。セッションは ShellWindow が持つので外から渡す。</param>
-    /// <param name="searchDelayMs">入力が続いている間まとめる時間。検索ペインと同じ 160ms。</param>
+    /// <param name="searchDelayMs">入力が続いている間まとめる時間。検索の画面と同じ 160ms。</param>
     /// <param name="previewDelayMs">↑↓で流している間、通り過ぎた行を読まないための短い待ち。</param>
     public PaletteSearchCoordinator(
         IWorkspaceSearchService search,

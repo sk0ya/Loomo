@@ -47,6 +47,7 @@ internal sealed partial class BoxWindow : Window, IBoxView
         WorkspaceSwitcher.RemoveRequested += OnRemoveWorkspace;
         PopupReopenGuard.Track(WorkspacePopup);
         InitializeItems();
+        InitializeSearch();
         WorkspacePopup.Closed += (_, _) => _box.GiveForegroundSoon();
         Deactivated += (_, _) =>
         {
@@ -435,19 +436,17 @@ internal sealed partial class BoxWindow : Window, IBoxView
 
     private void OnSearchBoxMouseDown(object sender, MouseButtonEventArgs e)
     {
-        SearchInput.Focus();   // 虫眼鏡や余白を押した
+        SearchInput.Focus();   // 欄の余白を押した
         e.Handled = true;
     }
 
-    private void OnSearchButtonClick(object sender, RoutedEventArgs e)
+    private void OnSearchFocused(object sender, KeyboardFocusChangedEventArgs e)
     {
+        if (_searching)
+            return;
         _searching = true;
-        FitTabs();
-        UpdateLayout();
-        SearchInput.Focus();
+        QueueSuggest();   // 前に打った語が残っていれば、その候補を出し直す
     }
-
-    private void OnSearchFocused(object sender, KeyboardFocusChangedEventArgs e) => _searching = true;
 
     private void OnSearchUnfocused(object sender, KeyboardFocusChangedEventArgs e)
     {
@@ -477,6 +476,7 @@ internal sealed partial class BoxWindow : Window, IBoxView
             item.Click += (_, _) =>
             {
                 _box.SearchIn(choice.Value);
+                QueueSuggest();
                 // 閉じたメニューが焦点を戻し終えてから、続けて打てるように欄へ。
                 Dispatcher.BeginInvoke(DispatcherPriority.Input, () => SearchInput.Focus());
             };
@@ -499,6 +499,7 @@ internal sealed partial class BoxWindow : Window, IBoxView
         if (!_searching)
             return;
         _searching = false;
+        CloseSuggestions();
         Keyboard.ClearFocus();
         FocusManager.SetFocusedElement(this, null);
         FitTabs();
@@ -513,19 +514,20 @@ internal sealed partial class BoxWindow : Window, IBoxView
             SearchInput.Clear();
             LeaveSearch();
         }
+        else if (e.Key is Key.Up or Key.Down && SearchInput.IsKeyboardFocused && SearchPopup.IsOpen)
+        {
+            e.Handled = true;
+            SearchSuggestions.Move(e.Key == Key.Down ? 1 : -1);
+        }
         else if (e.Key == Key.Enter && SearchInput.IsKeyboardFocused)
         {
             e.Handled = true;
-            var text = SearchInput.Text.Trim();
-            if (text.Length == 0 || e.IsRepeat)
+            if (SearchInput.Text.Trim().Length == 0 || e.IsRepeat)
                 return;
-            if (await _box.SearchAsync(text))
-            {
-                SearchInput.Clear();   // 語は検索の面に出ている
-                LeaveSearch();
-            }
+            if (SearchPopup.IsOpen && SearchSuggestions.Selected is { } row)
+                await ChooseAsync(row);
             else
-                ((IBoxView)this).ShowError("ワークスペースが応答しないため、検索できませんでした。少し待ってからもう一度お試しください。");
+                await SearchAllAsync();
         }
     }
 

@@ -5,7 +5,7 @@ using Xunit;
 
 namespace sk0ya.Loomo.Tests;
 
-/// <summary>§24.67 検索パネルのターミナル検索を、部屋の全部のターミナルのタブへ広げる——タブごとのまとめ方。</summary>
+/// <summary>§24.67 検索の画面のターミナル検索を、部屋の全部のターミナルのタブへ広げる——タブごとのまとめ方。</summary>
 public sealed class TerminalSearchAcrossTabsTests
 {
     private static readonly Guid TabA = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001");

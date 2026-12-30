@@ -22,9 +22,20 @@ public partial class SearchPanelView : UserControl
         IsVisibleChanged += OnIsVisibleChanged;
     }
 
+    /// <summary>✕ を押した。</summary>
+    public event Action? CloseRequested;
+
+    /// <summary>選んだ結果をこれから開く（Enter・ダブルクリック）。</summary>
+    public event Action? Opening;
+
+    private void OnCloseClick(object sender, RoutedEventArgs e) => CloseRequested?.Invoke();
+
+    /// <summary>結果へ焦点を移す（選んでいる行があればその行）。</summary>
+    public void FocusResults() => RestoreResultTreeFocus();
+
     private SearchPanelViewModel? Vm => DataContext as SearchPanelViewModel;
 
-    /// <summary>検索ペインを既に表示済みの状態から舞台へ移した場合も、すぐ検索語を入力できるようにする。</summary>
+    /// <summary>検索の画面を開いたら、すぐ検索語を入力できるようにする。</summary>
     public void FocusQuery()
     {
         Dispatcher.BeginInvoke(DispatcherPriority.Input, new System.Action(() =>
@@ -293,7 +304,7 @@ public partial class SearchPanelView : UserControl
 
     private bool ActivateSelectedResult()
         => SearchResultTreePolicy.ActivateSelection(ResultTree.SelectedItem,
-            match => Vm?.Activate(match), group => Vm?.Activate(group));
+            match => { Opening?.Invoke(); Vm?.Activate(match); }, group => { Opening?.Invoke(); Vm?.Activate(group); });
 
     /// <summary>タブ帯の1枚をクリックで選ぶ（× の上で離したときは × 側のコマンドに任せる）。</summary>
     private void OnTabStripEntryClick(object sender, MouseButtonEventArgs e)
@@ -430,7 +441,7 @@ public partial class SearchPanelView : UserControl
         }
     }
 
-    /// <summary>クエリ欄のキー操作。Down で先頭ファイルへ移動、Esc でクエリをクリア（結果とエディタのハイライトも消える）。</summary>
+    /// <summary>クエリ欄のキー操作。Down で先頭ファイルへ移動（Esc は画面ごと閉じる）。</summary>
     private void OnQueryKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Down && ResultTree.Items.Count > 0)
@@ -438,11 +449,6 @@ public partial class SearchPanelView : UserControl
             ResultTree.Focus();
             if (ResultTree.ItemContainerGenerator.ContainerFromIndex(0) is TreeViewItem first)
                 first.IsSelected = true;
-            e.Handled = true;
-        }
-        else if (e.Key == Key.Escape && Vm is { } vm && !string.IsNullOrEmpty(vm.Query))
-        {
-            vm.ClearQuery();
             e.Handled = true;
         }
     }

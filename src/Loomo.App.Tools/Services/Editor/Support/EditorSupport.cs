@@ -136,7 +136,7 @@ public interface IEditorSupportVisual : IDisposable
 public sealed record EditorSupportContentEdited(string FilePath, string Text);
 
 /// <summary>
-/// 検索パネルの検索ワードに一致する箇所を<b>自分で</b>塗れる表示インスタンス（VGrid のグリッド等）。
+/// 検索の画面の検索ワードに一致する箇所を<b>自分で</b>塗れる表示インスタンス（VGrid のグリッド等）。
 /// WebView2 表示はホストがページスクリプトで塗る（<c>EditorSupportSearchHighlight</c>）が、WPF コントロールを
 /// そのまま載せる <see cref="IEditorSupportVisual"/> にはスクリプトを流せないので、この口で条件を
 /// 受け取って自分の描画に反映する。条件の保持と配布は <c>EditorSupportVisualHost</c> の役目

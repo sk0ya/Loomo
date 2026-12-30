@@ -134,7 +134,7 @@ public static class CommandCatalog
         new CommandDescriptor("palette.goToText", CatPalette, "テキストを検索して開く", null),
         new CommandDescriptor("palette.goToSymbol", CatPalette, "シンボルを検索して開く", null),
         new CommandDescriptor("palette.goToLine", CatPalette, "現在のファイルの行へ移動", null),
-        // パレットを開いている間の「検索対象（探し方）の切替」。検索ペインの search.nextScope と同じ役割で、
+        // パレットを開いている間の「検索対象（探し方）の切替」。検索の画面の search.nextScope と同じ役割で、
         // 既定は Tab／Shift+Tab。パレットの外では実行可否（CanExecuteKeyboardCommand）が false になるので、
         // ふつうのフォーカス移動としての Tab は食われない。
         new CommandDescriptor("palette.nextScope", CatPalette, "検索対象を次へ切り替え（パレット）", "Tab"),
@@ -181,7 +181,7 @@ public static class CommandCatalog
         new CommandDescriptor("pane.grabble", CatPane, "Grabble を開く", null),
 
         // ===== 検索 =====
-        // pane.search は検索ペインの外では開く、検索ペイン内では次の対象へ切り替える。
+        // pane.search は検索の画面の外では開く、検索の画面内では次の対象へ切り替える。
         // そのため既定キーを二重に登録せず、同じ Ctrl+Shift+F を自然な動線として使える。
         new CommandDescriptor("search.nextScope", CatSearch, "次の検索対象へ切り替え", null),
         new CommandDescriptor("search.previousScope", CatSearch, "前の検索対象へ切り替え", null),

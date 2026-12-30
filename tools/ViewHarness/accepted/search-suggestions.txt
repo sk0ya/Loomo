@@ -1,0 +1,7 @@
+# わざと：1 件 1 行。長い行・長い場所は幅に合わせて「…」にする（選んで開けば全体が読める）
+16 | 文字の欠け | SearchSuggestionsView#Text | 「…」で省略されている: 「…if (PaneVisibility.とても長い行がここに入って、右端まで届い…」
+16 | 文字の欠け | SearchSuggestionsView#Where | 「…」で省略されている: 「src/Loomo.App.Logic/Services/Layout/とても/…」
+16 | 文字の欠け | SearchSuggestionsView#Where | 「…」で省略されている: 「とても長い名前のワークスペース › src/Loomo.App.Logic/La…」
+20 | 文字の欠け | SearchSuggestionsView#Text | 「…」で省略されている: 「…if (PaneVisibility.とても長い行がここに入って、右端まで届い…」
+20 | 文字の欠け | SearchSuggestionsView#Where | 「…」で省略されている: 「src/Loomo.App.Logic/Services/Layout/とても/…」
+20 | 文字の欠け | SearchSuggestionsView#Where | 「…」で省略されている: 「とても長い名前のワークスペース › src/Loomo.App.Logic/La…」

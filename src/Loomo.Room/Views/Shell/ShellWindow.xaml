@@ -952,39 +952,6 @@
                     <ContentControl x:Name="GitSessionHost" DataContext="{Binding GitSession}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Focusable="False" />
                 </DockPanel>
 
-                <!-- 検索 : ペイン化（全文検索/ファイル名/ターミナル内検索。エディタ等と同格の舞台ペイン）。
-                     ヘッダーツールバーは持たず、モード切替・オプションは SearchPanelView 内蔵。 -->
-                <DockPanel x:Name="SearchPane" Visibility="Collapsed" Background="{DynamicResource Panel}" AllowDrop="True"
-                            DragOver="OnFileDropDragOver" Drop="OnSearchFileDrop">
-                    <DockPanel Style="{StaticResource PaneHeaderBar}" LastChildFill="True"
-                               Tag="Search" Cursor="SizeAll"
-                               PreviewMouseLeftButtonDown="OnPaneTitleMouseDown" PreviewMouseMove="OnPaneTitleMouseMove">
-                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="Search" />
-                        <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
-                                Content="—" FontSize="{DynamicResource Fs13}" ToolTip="このペインを隠す"
-                                Tag="Search" Click="OnHidePane" />
-                        <!-- 検索結果のタブ（§23.3.1）。タブはペイン内の帯（SearchPanelView）に並び、はみ出した分は ▾ 一覧で選ぶ。
-                             サイドバーの TABS には載せない（検索ペインの中の道具なので）。
-                             ＋＝いまの検索結果をタブとして残す（エディタの＋＝新しいタブに当たる） -->
-                        <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
-                                Content="+" FontSize="{DynamicResource Fs15}"
-                                ToolTip="いまの検索結果をタブとして残す（新しい検索をしても消えない・再起動後も戻る）"
-                                Command="{Binding SearchPanel.PinCurrentResultsCommand}"
-                                IsEnabled="{Binding SearchPanel.CanPinResults}" />
-                        <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="24" Height="24"
-                                Content="▾" FontSize="{DynamicResource Fs11}" ToolTip="タブ一覧（現在の検索と残した検索結果）"
-                                Tag="Search" Click="OnTabOverflowClick" />
-                        <!-- 見ている残したタブの見出し。現在の検索を見ているときは空 -->
-                        <TextBlock Text="{Binding SearchPanel.ActiveTab.Title}"
-                                   ToolTip="{Binding SearchPanel.ActiveTab.Summary}"
-                                   Margin="2,0,8,0" VerticalAlignment="Center"
-                                   FontSize="{DynamicResource Fs12}" Foreground="{DynamicResource Fg}"
-                                   TextTrimming="CharacterEllipsis" />
-                    </DockPanel>
-                    <Border Style="{StaticResource PaneHeaderRule}" />
-                    <ContentControl x:Name="SearchPaneHost" DataContext="{Binding SearchPanel}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Focusable="False" />
-                </DockPanel>
-
                 <!-- ファイル一覧 : ペイン化したエクスプローラ（1フォルダーを平らに並べ、並べ替え・絞り込み・
                      一括操作をする面）。サイドバーのツリーとは役割が違う——ツリーは階層の把握、こちらは
                      集合の処理（§26.10）。カラム内の操作バーは FilesPaneView、ペイン共通の操作はここに置く。 -->
@@ -1496,6 +1463,17 @@
 
             </Grid>
             </AdornerDecorator>
+
+            <!-- 検索の画面（§21.6.4）。右上に重ね、選んだ一致が後ろのエディタに見えるよう暗くしない。よそを押すか Esc で閉じる。 -->
+            <Grid x:Name="SearchScreenArea" Grid.RowSpan="2" Grid.Column="0" Grid.ColumnSpan="2" Panel.ZIndex="190" Visibility="Collapsed"
+                  Background="Transparent" MouseDown="OnSearchScreenOutsideMouseDown" SizeChanged="OnSearchScreenSizeChanged">
+                <Border x:Name="SearchPane" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,12,0"
+                        Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Accent}" BorderThickness="1" CornerRadius="6" Padding="2,4" KeyboardNavigation.TabNavigation="Cycle"
+                        AllowDrop="True" DragOver="OnFileDropDragOver" Drop="OnSearchFileDrop"
+                        MouseDown="OnSearchScreenMouseDown" KeyDown="OnSearchScreenKeyDown">
+                    <ContentControl x:Name="SearchPaneHost" DataContext="{Binding SearchPanel}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Focusable="False" />
+                </Border>
+            </Grid>
 
             <!-- コマンドパレット：部屋の全操作（移動・表示・タブ・WS切替）を
                  名前で検索して実行する（Ctrl+Shift+P / Ctrl+W p。ShellWindow.CommandPalette.cs）。

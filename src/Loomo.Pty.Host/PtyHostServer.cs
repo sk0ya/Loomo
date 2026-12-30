@@ -355,7 +355,7 @@ internal sealed class PtyHostServer(string pipeName, TimeSpan? idleExit, Action?
         return matches;
     }
 
-    /// <summary>1 セッションから返す一致の上限（検索パネルは全体で 1000 件までしか並べない）。</summary>
+    /// <summary>1 セッションから返す一致の上限（検索の画面は全体で 1000 件までしか並べない）。</summary>
     private const int TerminalSearchLimit = 500;
 
     /// <summary>覗く（§24.108）ときに返す行の上限。</summary>

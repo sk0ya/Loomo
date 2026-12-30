@@ -15,7 +15,7 @@ using sk0ya.Loomo.App.Services;
 namespace sk0ya.Loomo.App.ViewModels;
 
 /// <summary>
-/// 検索ペイン（Editor/Terminal 等と同格の舞台ペイン、<see cref="Services.PaneKind.Search"/>）の
+/// 検索の画面（部屋の上に重ねて出す・§21.6.4）の
 /// ViewModel。クエリ・オプション（大小区別／正規表現／include・exclude glob）で
 /// <see cref="IWorkspaceSearchService.GrepAsync"/>（内容検索）または <see cref="IWorkspaceSearchService.FindFilesAsync"/>
 /// （ファイル名検索）またはターミナルのタブ全部の検索を走らせ、結果をファイル別にグルーピングして保持する。
@@ -140,7 +140,23 @@ public sealed partial class SearchPanelViewModel : ObservableObject
     {
         Place = null;
         ScheduleSearch();
+        LeftPlace?.Invoke();
     }
+
+    /// <summary>人がこのワークスペースだけへ戻した（箱の検索欄の「探す場所」も合わせる）。</summary>
+    public event Action? LeftPlace;
+
+    /// <summary>探す場所を箱の検索欄に合わせる。語はそのままで、変わったときだけ探し直す。</summary>
+    public void MoveTo(SearchPlace? place)
+    {
+        if (ActiveTab is not null || Scope != SearchScope.Text || SameTargets(place, Place))
+            return;
+        Place = place;
+        ScheduleSearch();
+    }
+
+    private static bool SameTargets(SearchPlace? a, SearchPlace? b)
+        => (a?.Targets.Select(t => t.RootPath) ?? []).SequenceEqual(b?.Targets.Select(t => t.RootPath) ?? [], StringComparer.OrdinalIgnoreCase);
 
     /// <summary>ほかのワークスペースの一致を開いてほしい（そのワークスペースのタブへ移って開く）。</summary>
     public event Action<SearchTarget, SearchHit>? OpenInWorkspaceRequested;
@@ -225,11 +241,11 @@ public sealed partial class SearchPanelViewModel : ObservableObject
 
     // ===== タブに残した検索結果（VS Code の Search Editor 相当・設計書 §23.3.1） =====
 
-    /// <summary>タブに残した検索結果。並びは残した順。検索ペイン内のタブ帯（<see cref="TabStrip"/>）と
-    /// ペインヘッダーの ▾ 一覧に並ぶ。サイドバーの TABS には載せない（検索ペインの中の道具なので）。</summary>
+    /// <summary>タブに残した検索結果。並びは残した順。検索の画面内のタブ帯（<see cref="TabStrip"/>）に並ぶ。
+    /// サイドバーの TABS には載せない（検索の画面の中の道具なので）。</summary>
     public ObservableCollection<SearchResultTab> PinnedTabs { get; } = new();
 
-    /// <summary>検索ペイン上部のタブ帯（先頭が「現在の検索」、続いて残したタブ）。<see cref="PinnedTabs"/> と
+    /// <summary>検索の画面上部のタブ帯（先頭が「現在の検索」、続いて残したタブ）。<see cref="PinnedTabs"/> と
     /// <see cref="ActiveTab"/> から組み直す表示用の写し。</summary>
     public ObservableCollection<SearchTabStripEntry> TabStrip { get; } = new();
 
@@ -762,6 +778,19 @@ public sealed partial class SearchPanelViewModel : ObservableObject
             ScheduleSearch();
         else
             Query = text;
+    }
+
+    private CancellationTokenSource? _suggesting;
+
+    /// <summary>箱の検索欄の候補。前の問い合わせはやめる。空の語ならやめるだけ。画面の語や結果には触らない。</summary>
+    public async Task<IReadOnlyList<SearchSuggestion>> SuggestAsync(string text, SearchPlace? place)
+    {
+        _suggesting?.Cancel();
+        var cts = _suggesting = new CancellationTokenSource();
+        if (string.IsNullOrWhiteSpace(text))
+            return [];
+        try { return await _searchQuery.SuggestAsync(text, place, cts.Token); }
+        catch (OperationCanceledException) { return []; }
     }
 
     /// <summary>入力が変わるたびに直前の検索をキャンセルし、少し待ってから再検索する。</summary>

@@ -5,6 +5,7 @@ public partial class ShellWindow {
         if (e.Key == Key.ImeProcessed)
             return;
         if (IsPaletteOpen) {
+            _search?.Close(refocusPane: false);
             if (e.Key == Key.Escape) {
                 Palette.Close(refocusPane: true);
                 e.Handled = true;
@@ -19,6 +20,16 @@ public partial class ShellWindow {
                 || id is "nav.recentFiles" or "nav.recentLocations" or "nav.fileStructure"
                 // 巡回（§24.65）は開いたまま Ctrl+Tab を押し続けて選択を動かす。
                 || id is "tab.switchRecent" or "tab.switchRecentBack");
+            return;
+        }
+        // 検索の画面を出している間も、効かせるのは検索とパレットのキーだけ（後ろのペインを動かさない）。
+        if (IsSearchOpen) {
+            if (e.Key == Key.Escape && !SearchPane.IsKeyboardFocusWithin) {
+                SearchScreen.Close(refocusPane: true);
+                e.Handled = true;
+                return;
+            }
+            _keyboard?.TryExecuteScoped(e, SearchOverlay.Accepts);
             return;
         }
         // ブラウザ専用キー（Ctrl+L/F/D、F5、Alt+←→ 等）はペインにフォーカスがあるときだけ効かせる。

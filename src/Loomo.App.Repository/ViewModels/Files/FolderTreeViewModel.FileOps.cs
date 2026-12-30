@@ -321,7 +321,7 @@ public sealed partial class FolderTreeViewModel
             CompareRequested?.Invoke(this, new FileCompareRequest(leftPath, rightPath));
     }
 
-    /// <summary>このフォルダーを検索の開始フォルダーにして検索パネルを開くよう要求する（ShellWindow が処理）。
+    /// <summary>このフォルダーを検索の開始フォルダーにして検索の画面を開くよう要求する（ShellWindow が処理）。
     /// フォルダかつ実在のときだけ発火する。</summary>
     public void RequestSearchInFolder(FileNodeViewModel node)
     {

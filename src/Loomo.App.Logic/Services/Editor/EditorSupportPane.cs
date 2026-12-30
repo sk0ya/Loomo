@@ -435,7 +435,7 @@ internal sealed partial class EditorSupportPane : IEditorSupportRenderHost
         InvalidateEditorSupport();
     }
     public bool TryHorizontalScrollEditorSupportWebView(int delta) => _editorSupport.WebView.TryHorizontalScroll(delta);
-    /// <summary>検索パネルの条件を EditorSupport（プレビュー）のハイライトへ流す。プレビューの一致は
+    /// <summary>検索の画面の条件を EditorSupport（プレビュー）のハイライトへ流す。プレビューの一致は
     /// 検索結果一覧に出てこないので、エディタ側だけ塗ると「ヒットしたのにプレビューのどこか分からない」
     /// ままになる。WebView2 表示（本体＋切り離した複製）と、自分で塗るビジュアル表示（VGrid のグリッド等）の
     /// 両方へ配る。表示インスタンスは表示面ごとに <c>EditorSupportVisualHost</c> が持ち、条件を覚えて

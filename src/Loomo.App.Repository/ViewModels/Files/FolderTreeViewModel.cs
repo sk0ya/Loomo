@@ -162,7 +162,7 @@ public sealed partial class FolderTreeViewModel : ObservableObject
     public event EventHandler<FileCompareRequest>? CompareRequested;
 
     // FolderTree の「このフォルダーで検索」要求（フォルダのみ）。View（コンテキストメニュー）から発火し、
-    // ShellWindow が検索パネルを開いて、そのフォルダを検索の開始フォルダーに設定する。
+    // ShellWindow が検索の画面を開いて、そのフォルダを検索の開始フォルダーに設定する。
     public event EventHandler<string>? SearchInFolderRequested;
 
     // 「ファイル一覧で表示」要求（§26.10）。ツリー＝階層の把握、一覧＝集合の処理なので、
@@ -174,7 +174,7 @@ public sealed partial class FolderTreeViewModel : ObservableObject
     public event EventHandler<string>? OpenInViewerRequested;
 
     // 表示ルートが変わったとき（フォルダを開いた・ピンルートへ切替えた）。ShellWindow が購読して
-    // 検索パネルの既定の開始フォルダーへ反映する。
+    // 検索の画面の既定の開始フォルダーへ反映する。
     public event EventHandler<string>? CurrentRootChanged;
 
     /// <summary>Git状態の読込完了を、FolderTree以外の表示（FilesPane等）へ中継する。</summary>

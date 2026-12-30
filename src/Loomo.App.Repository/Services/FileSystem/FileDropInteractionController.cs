@@ -125,8 +125,6 @@ internal sealed class FileDropInteractionController
             var root = FileDragDrop.CommonDirectory(paths);
             if (root is null || token.IsCancellationRequested) return;
             _setSearchRoot(root);
-            _ensurePaneVisible(PaneKind.Search);
-            _focusPane(PaneKind.Search);
         }
         finally { EndOperation(operation); }
     }

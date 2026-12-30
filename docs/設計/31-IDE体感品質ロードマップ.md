@@ -806,7 +806,7 @@ WorkspaceEdit を除く）。
   数字・`HTMLParser` の `P`）から1文字以上ずつ拾う一致で、`ELH`／`EdLoHi` が `EditorLocationHistory` に当たる。
   以前は飛び石一致と同点で、`E…L…H` をどこかに含むファイルに埋もれていた。尺度は
   前方一致 0 ＞ 先頭の語からの CamelHumps 1 ＞ 部分一致 2 ＞ 途中の語からの CamelHumps 3 ＞ 飛び石 4。
-  ファイル名検索（パレットの `/`・検索ペイン）と `PaletteFilter`（コマンド・最近のファイル・ファイル構造）が
+  ファイル名検索（パレットの `/`・検索の画面）と `PaletteFilter`（コマンド・最近のファイル・ファイル構造）が
   同じ尺度を使う。失敗した (語, クエリ位置) を覚えるので、語の多いパスでも組合せ爆発しない。
 - **テスト⇔実装**（`nav.relatedTest`、Ctrl+Alt+T。Rider の Ctrl+Shift+T は表示モードの切替が使っている）。
   命名規約だけで相手の名前を出す（`RelatedTestFiles`：C# `Foo`⇔`FooTests`／`FooTest`／`Foo.Tests`、TS/JS

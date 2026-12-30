@@ -10,7 +10,6 @@ public partial class ShellWindow {
         _paneElements[PaneKind.Browser] = BrowserPane;
         _paneElements[PaneKind.Git] = GitPane;
         _paneElements[PaneKind.Diff] = DiffPane;
-        _paneElements[PaneKind.Search] = SearchPane;
         _paneElements[PaneKind.Files] = FilesPane;
         _paneElements[PaneKind.Harness] = HarnessPane;
         _paneElements[PaneKind.TerminalSupport] = TerminalSupportPane;

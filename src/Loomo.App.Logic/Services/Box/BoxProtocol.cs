@@ -54,10 +54,12 @@ internal static class BoxOps
     public const string Lead = "room.lead";
     /// <summary>箱の設定画面から出た知らせを、部屋の知らせとして出す。</summary>
     public const string Notify = "room.notify";
-    /// <summary>帯の検索欄に打たれた語で、ファイルの中身を探す（検索の面を開く）。中身は <see cref="RoomSearch"/>。</summary>
+    /// <summary>帯の検索欄に打たれた語で、ファイルの中身を探す（検索の画面を開く）。中身は <see cref="RoomSearch"/>。</summary>
     public const string Search = "room.search";
     /// <summary>箱の Work Items の行を、この部屋で開く・始める（<see cref="WorkItemOrder"/>）。</summary>
     public const string WorkItem = "room.workItem";
+    /// <summary>検索欄に打っている途中の語の候補（<see cref="RoomSearch"/> → <see cref="SearchSuggestion"/> の並び）。空の語ならやめる。</summary>
+    public const string Suggest = "room.suggest";
     /// <summary>箱の「動いているもの」の行への操作（<see cref="RunningOrder"/>）。</summary>
     public const string RunningDo = "room.runningDo";
     /// <summary>ターミナルのタブ（ID）の画面の末尾を見せる。取れなければ <c>Payload</c> は null。</summary>
@@ -80,11 +82,25 @@ internal static class BoxCommand
     public const string NewRoom = "new", NextRoom = "next", PreviousRoom = "previous", TileRoom = "tile", CloseRoom = "close";
     public const string MoveRoomLeft = "moveLeft", MoveRoomRight = "moveRight", RoomToNewWindow = "newWindow";
     public const string ShowRunning = "running", ShowWorkItems = "workItems";
+    /// <summary>部屋で検索の画面を開いた。探す場所を検索欄のものに合わせてほしい。</summary>
+    public const string SearchPlace = "searchPlace";
+    /// <summary>部屋の検索の画面で、このワークスペースだけに戻した。検索欄も合わせてほしい。</summary>
+    public const string SearchHere = "searchHere";
 }
 
 /// <summary>帯の検索欄からの頼み。</summary>
 /// <param name="Place">ほかのワークスペースも探すときの場所。null なら受け取った部屋のワークスペース。</param>
-internal sealed record RoomSearch(string Text, ViewModels.SearchPlace? Place);
+/// <param name="Text">空でなければ、その語で探した結果を出す。空なら <paramref name="Ask"/> に従う。</param>
+internal sealed record RoomSearch(string Text, ViewModels.SearchPlace? Place, RoomSearchAsk Ask = RoomSearchAsk.Toggle);
+
+/// <summary>語の無い頼み。</summary>
+internal enum RoomSearchAsk
+{
+    /// <summary>検索の画面を開く。開いていれば閉じる。</summary>
+    Toggle,
+    /// <summary>開いているときだけ、探す場所を合わせる。</summary>
+    Place,
+}
 
 /// <summary>部屋の窓を置く場所（物理ピクセル）。</summary>
 /// <param name="Shown">いま前に出す部屋か。false なら、焦点を奪わずに画面の外で支度だけする。</param>

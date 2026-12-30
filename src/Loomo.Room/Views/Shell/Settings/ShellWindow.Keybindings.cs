@@ -154,51 +154,6 @@ public partial class ShellWindow {
     private bool IsEditorFocused()
         => EditorPane.IsKeyboardFocusWithin || _focusedRegion?.Pane == PaneKind.Editor;
 
-    /// <summary>検索を開く。対象を明示したコマンドでは、その対象へ切り替えてから検索欄へフォーカスする。</summary>
-    private void OpenSearch(SearchScope? scope = null)
-    {
-        if (scope is { } value)
-            _vm.SearchPanel.Scope = value;
-        // 検索を開く＝これから打つ。残したタブを見ていたら現在の検索（入力欄）へ戻す。
-        _vm.SearchPanel.ShowLive();
-
-        EnsurePaneVisibleOrSwapTopLeft(PaneKind.Search);
-        FocusPane(PaneKind.Search);
-        // FocusPane は直前に結果ツリーへフォーカスを戻す場合があるため、検索ショートカットでは
-        // 常に入力欄へ戻す。BeginInvoke されるので、舞台／ドックの再配置後にも適用される。
-        PaneContent<SearchPanelView>(SearchPaneHost).FocusQuery();
-    }
-
-    /// <summary>検索ペイン内で既定の検索キーをもう一度押したときの動作。外からなら開くだけ、
-    /// 中からなら現在の入力を保ったまま検索対象を巡回する。</summary>
-    private void OpenOrCycleSearch()
-    {
-        if (IsSearchFocused())
-        {
-            CycleSearchScope(+1);
-            return;
-        }
-
-        OpenSearch();
-    }
-
-    /// <summary>検索対象を切り替える。検索ペインが別の場所にフォーカスされている場合も、
-    /// まず検索を表示して入力欄へ移すことで、ショートカットを連打しやすくする。</summary>
-    private void CycleSearchScope(int direction)
-    {
-        if (!IsSearchFocused())
-        {
-            OpenSearch();
-            return;
-        }
-
-        _vm.SearchPanel.CycleScope(direction);
-        PaneContent<SearchPanelView>(SearchPaneHost).FocusQuery();
-    }
-
-    private bool IsSearchFocused()
-        => SearchPaneHost.IsKeyboardFocusWithin || _focusedRegion?.Pane == PaneKind.Search;
-
     /// <summary>現在のエディター文書を保存する。Ctrl+S は言語に依存しないホスト操作なので、
     /// C# 専用 DLL ではなく ShellWindow から Editor の保存 API へ接続する。</summary>
     private async void SaveActiveEditor()

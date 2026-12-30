@@ -600,6 +600,8 @@ internal sealed class BoxController : IDisposable
             case BoxCommand.NewRoom: _view?.OpenNewRoomMenu(); break;
             case BoxCommand.ShowRunning: _view?.ToggleRunning(); break;
             case BoxCommand.ShowWorkItems: _view?.ToggleWorkItems(); break;
+            case BoxCommand.SearchPlace: SendSearchPlace(); break;
+            case BoxCommand.SearchHere: SearchIn(null); break;
             case BoxCommand.NextRoom when _layout.Neighbour(1) is { } next: Select(next); break;
             case BoxCommand.PreviousRoom when _layout.Neighbour(-1) is { } previous: Select(previous); break;
             case BoxCommand.TileRoom when _layout.Shown.Count == 2: Untile(); break;
@@ -1026,13 +1028,40 @@ internal sealed class BoxController : IDisposable
     /// <summary>選んでいる部屋で探せるか（ワークスペースを開いて、動いている）。</summary>
     public bool CanSearch => Active is { IsUp: true, Folder: not null };
 
-    /// <summary>選んでいる部屋の検索の面を開いて探す。部屋が受け取れば true。</summary>
     public async Task<bool> OpenWorkItemAsync(WorkItemOrder order)
         => Active is { } room && await room.AskAsync(BoxOps.WorkItem, BoxOps.Write(order)) is { Ok: true };
 
+    /// <summary>選んでいる部屋の検索の画面を開いて探す。部屋が受け取れば true。</summary>
     public async Task<bool> SearchAsync(string text)
-        => Active is { } room && await room.AskAsync(BoxOps.Search,
-            BoxOps.Write(new RoomSearch(text, BoxSearchPlaces.Resolve(_searchIn, room.Folder, SearchTargets())))) is { Ok: true };
+        => Active is { } room && await room.AskAsync(BoxOps.Search, SearchFor(room, text)) is { Ok: true };
+
+    /// <summary>選んでいる部屋の検索の画面を開く・閉じる。</summary>
+    public Task<bool> ToggleSearchAsync() => SearchAsync("");
+
+    /// <summary>打っている途中の語の候補。部屋が答えなければ null。</summary>
+    public async Task<IReadOnlyList<SearchSuggestion>?> SuggestAsync(string text)
+        => Active is { } room && await room.AskAsync(BoxOps.Suggest, SearchFor(room, text)) is { Ok: true } reply
+            ? BoxOps.Read<SearchSuggestion[]>(reply.Payload)
+            : null;
+
+    public void StopSuggesting() => Active?.Tell(BoxOps.Suggest, BoxOps.Write(new RoomSearch("", null)));
+
+    /// <summary>候補を開く。ほかのワークスペースのものなら、そのタブへ移る。</summary>
+    public Task OpenSuggestionAsync(SearchSuggestion item)
+        => (item.Workspace ?? Active?.Folder) is { } folder
+            ? OpenInAsync(folder, item.IsFile
+                ? new ExternalOpenRequest(folder, [item.Path], [])
+                : new ExternalOpenRequest(folder, [], [], [new ExternalOpenLocation(item.Path, item.Line, item.Column)]))
+            : Task.CompletedTask;
+
+    private string SearchFor(BoxRoom room, string text, RoomSearchAsk ask = RoomSearchAsk.Toggle)
+        => BoxOps.Write(new RoomSearch(text, BoxSearchPlaces.Resolve(_searchIn, room.Folder, SearchTargets()), ask));
+
+    private void SendSearchPlace()
+    {
+        if (Active is { } room)
+            room.Tell(BoxOps.Search, SearchFor(room, "", RoomSearchAsk.Place));
+    }
 
     /// <summary>帯の検索欄で探す場所（<see cref="BoxSearchPlaces"/>）。次に開いたときも同じ。</summary>
     private string? _searchIn;
@@ -1050,6 +1079,7 @@ internal sealed class BoxController : IDisposable
     {
         _searchIn = value;
         Save();
+        SendSearchPlace();
         _view?.Refresh();
     }
 

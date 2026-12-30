@@ -14,7 +14,7 @@
                     <ControlTemplate TargetType="ToggleButton">
                         <Border x:Name="b" Background="{DynamicResource Bg}" CornerRadius="3"
                                 BorderBrush="{DynamicResource Border}" BorderThickness="1">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}">
                                 <ContentPresenter.Resources>
                                     <Style TargetType="TextBlock" BasedOn="{StaticResource ContentText}" />
                                 </ContentPresenter.Resources>
@@ -39,7 +39,7 @@
         <Style x:Key="FolderBarButton" TargetType="Button">
             <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
             <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Height" Value="20" />
+            <Setter Property="MinHeight" Value="20" />
             <Setter Property="Padding" Value="6,0" />
             <Setter Property="FontSize" Value="{DynamicResource Fs11}" />
             <Setter Property="Template">
@@ -153,8 +153,8 @@
     </UserControl.Resources>
 
     <DockPanel>
-        <!-- 検索ペインのタブ帯（§23.3.1）：「現在の検索」＋残した検索結果のタブ。エディタのタブ帯と同じく
-             ペイン上端に1行で並べ、はみ出した分はペインヘッダーの ▾ 一覧で選ぶ（折り返して縦幅を食わない）。
+        <!-- 検索のタブ帯（§23.3.1）：「現在の検索」＋残した検索結果のタブ。エディタのタブ帯と同じく
+             上端に並べ、はみ出した分は折り返す。
              残したタブが無いうちは出さない（「現在の検索」1枚だけの帯のために場所を予約しない）。
              × は見ているタブとホバー中のタブにだけ出す（常設すると狭いペインで見出しが削られる）。 -->
         <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1"
@@ -163,12 +163,12 @@
             <ItemsControl ItemsSource="{Binding TabStrip}" Margin="4,0,4,0" Focusable="False">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <StackPanel Orientation="Horizontal" />
+                        <WrapPanel />
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="{x:Type vm:SearchTabStripEntry}">
-                        <Border x:Name="Tab" Height="26" Padding="8,0,2,0" Background="Transparent"
+                        <Border x:Name="Tab" MinHeight="26" Padding="8,0,2,0" Background="Transparent"
                                 BorderBrush="Transparent" BorderThickness="0,0,0,2" Cursor="Hand"
                                 ToolTip="{Binding ToolTip}" MaxWidth="220"
                                 MouseLeftButtonUp="OnTabStripEntryClick" MouseDown="OnTabStripEntryMiddleClick">
@@ -225,26 +225,30 @@
                     Visibility="{Binding IsViewingTab, Converter={StaticResource BoolToVis}}">
             <DockPanel LastChildFill="True">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Content="現在の検索へ" Height="22" Padding="8,0" Margin="4,0,0,0"
+                    <Button Content="現在の検索へ" MinHeight="22" Padding="8,0" Margin="4,0,0,0"
                             Style="{StaticResource FolderBarButton}"
                             ToolTip="入力欄の検索（いまの結果）へ戻る。このタブは残る"
                             Command="{Binding ShowLiveCommand}" />
                     <Button Width="24" Padding="0" Margin="4,0,0,0" Style="{StaticResource FolderBarButton}"
-                            ToolTip="すべて展開" Click="OnExpandAll">
+                            ToolTip="すべて展開" AutomationProperties.Name="すべて展開" Click="OnExpandAll">
                         <Path Width="11" Height="11" Stretch="Uniform"
                               Stroke="{DynamicResource FgDim}" StrokeThickness="1.2"
                               Data="M1,2 L5,5.5 L9,2 M1,6 L5,9.5 L9,6" />
                     </Button>
                     <Button Width="24" Padding="0" Margin="4,0,0,0" Style="{StaticResource FolderBarButton}"
-                            ToolTip="すべて閉じる" Click="OnCollapseAll">
+                            ToolTip="すべて閉じる" AutomationProperties.Name="すべて閉じる" Click="OnCollapseAll">
                         <Path Width="11" Height="11" Stretch="Uniform"
                               Stroke="{DynamicResource FgDim}" StrokeThickness="1.2"
                               Data="M1,5.5 L5,2 L9,5.5 M1,9.5 L5,6 L9,9.5" />
                     </Button>
-                    <Button Content="閉じる" Height="22" Padding="8,0" Margin="4,0,0,0"
+                    <Button Content="閉じる" MinHeight="22" Padding="8,0" Margin="4,0,0,0"
                             Style="{StaticResource FolderBarButton}"
                             ToolTip="このタブを閉じて現在の検索へ戻る"
                             Command="{Binding CloseActiveTabCommand}" />
+                    <Button Width="24" Padding="0" Margin="6,0,0,0" Style="{StaticResource FolderBarButton}"
+                            ToolTip="検索を閉じる（Esc）" AutomationProperties.Name="検索を閉じる" Click="OnCloseClick">
+                        <Path Width="9" Height="9" Stretch="Uniform" Stroke="{DynamicResource FgDim}" StrokeThickness="1.2" Data="M0,0 L9,9 M9,0 L0,9" />
+                    </Button>
                 </StackPanel>
                 <TextBlock Text="{Binding ActiveTab.Title}" FontSize="{DynamicResource Fs13}" FontWeight="SemiBold"
                            Foreground="{DynamicResource Fg}" VerticalAlignment="Center"
@@ -268,23 +272,23 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0" Orientation="Horizontal">
-                    <ToggleButton Content="テキスト" Height="22" Padding="10,0" FontSize="{DynamicResource Fs11}" Cursor="Hand"
+                    <ToggleButton Content="テキスト" MinHeight="22" Padding="6,0" FontSize="{DynamicResource Fs11}" Cursor="Hand"
                                   Style="{StaticResource SearchToggle}"
                                   ToolTip="ファイルの中身を grep"
                                   IsChecked="{Binding Scope, Converter={StaticResource EnumToBool}, ConverterParameter=Text, Mode=TwoWay}" />
-                    <ToggleButton Content="ファイル" Height="22" Padding="10,0" FontSize="{DynamicResource Fs11}" Margin="4,0,0,0" Cursor="Hand"
+                    <ToggleButton Content="ファイル" MinHeight="22" Padding="6,0" FontSize="{DynamicResource Fs11}" Margin="4,0,0,0" Cursor="Hand"
                                   Style="{StaticResource SearchToggle}"
                                   ToolTip="ファイル名で曖昧検索"
                                   IsChecked="{Binding Scope, Converter={StaticResource EnumToBool}, ConverterParameter=FileName, Mode=TwoWay}" />
-                    <ToggleButton Content="ターミナル" Height="22" Padding="10,0" FontSize="{DynamicResource Fs11}" Margin="4,0,0,0" Cursor="Hand"
+                    <ToggleButton Content="ターミナル" MinHeight="22" Padding="6,0" FontSize="{DynamicResource Fs11}" Margin="4,0,0,0" Cursor="Hand"
                                   Style="{StaticResource SearchToggle}"
                                   ToolTip="この部屋のターミナルのタブを全部検索"
                                   IsChecked="{Binding Scope, Converter={StaticResource EnumToBool}, ConverterParameter=Terminal, Mode=TwoWay}" />
-                    <ToggleButton Content="クラス" Height="22" Padding="10,0" FontSize="{DynamicResource Fs11}" Margin="4,0,0,0" Cursor="Hand"
+                    <ToggleButton Content="クラス" MinHeight="22" Padding="6,0" FontSize="{DynamicResource Fs11}" Margin="4,0,0,0" Cursor="Hand"
                                   Style="{StaticResource SearchToggle}"
                                   ToolTip="クラス名でワークスペース横断検索（言語サーバー・接続中のコードタブが対象）"
                                   IsChecked="{Binding Scope, Converter={StaticResource EnumToBool}, ConverterParameter=Class, Mode=TwoWay}" />
-                    <ToggleButton Content="シンボル" Height="22" Padding="10,0" FontSize="{DynamicResource Fs11}" Margin="4,0,0,0" Cursor="Hand"
+                    <ToggleButton Content="シンボル" MinHeight="22" Padding="6,0" FontSize="{DynamicResource Fs11}" Margin="4,0,0,0" Cursor="Hand"
                                   Style="{StaticResource SearchToggle}"
                                   ToolTip="シンボル名でワークスペース横断検索（言語サーバー・接続中のコードタブが対象）"
                                   IsChecked="{Binding Scope, Converter={StaticResource EnumToBool}, ConverterParameter=Symbol, Mode=TwoWay}" />
@@ -296,21 +300,25 @@
                          新しく設定したい」場合の開閉だけを担う。矢印アイコンだと「すべて展開/折りたたみ」の
                          2つの矢印アイコンと並んで紛らわしく用途も伝わらなかったため、文字ラベルにする
                          （モード切替ボタンと同じ文字トグルの体裁）。 -->
-                    <ToggleButton Content="詳細" Height="22" Padding="10,0" FontSize="{DynamicResource Fs11}" Margin="4,0,0,0" Cursor="Hand"
+                    <ToggleButton Content="詳細" MinHeight="22" Padding="6,0" FontSize="{DynamicResource Fs11}" Margin="4,0,0,0" Cursor="Hand"
                                   Style="{StaticResource SearchToggle}"
                                   ToolTip="検索フォルダー・含める/除外する glob を表示"
                                   IsChecked="{Binding IsAdvancedVisible, Mode=TwoWay}" />
                     <Button Width="24" Padding="0" Margin="4,0,0,0" Style="{StaticResource FolderBarButton}"
-                            ToolTip="すべて展開" Click="OnExpandAll">
+                            ToolTip="すべて展開" AutomationProperties.Name="すべて展開" Click="OnExpandAll">
                         <Path Width="11" Height="11" Stretch="Uniform"
                               Stroke="{DynamicResource FgDim}" StrokeThickness="1.2"
                               Data="M1,2 L5,5.5 L9,2 M1,6 L5,9.5 L9,6" />
                     </Button>
                     <Button Width="24" Padding="0" Margin="4,0,0,0" Style="{StaticResource FolderBarButton}"
-                            ToolTip="すべて閉じる" Click="OnCollapseAll">
+                            ToolTip="すべて閉じる" AutomationProperties.Name="すべて閉じる" Click="OnCollapseAll">
                         <Path Width="11" Height="11" Stretch="Uniform"
                               Stroke="{DynamicResource FgDim}" StrokeThickness="1.2"
                               Data="M1,5.5 L5,2 L9,5.5 M1,9.5 L5,6 L9,9.5" />
+                    </Button>
+                    <Button Width="24" Padding="0" Margin="6,0,0,0" Style="{StaticResource FolderBarButton}"
+                            ToolTip="検索を閉じる（Esc）" AutomationProperties.Name="検索を閉じる" Click="OnCloseClick">
+                        <Path Width="9" Height="9" Stretch="Uniform" Stroke="{DynamicResource FgDim}" StrokeThickness="1.2" Data="M0,0 L9,9 M9,0 L0,9" />
                     </Button>
                 </StackPanel>
             </Grid>
@@ -427,10 +435,10 @@
                              Background="{DynamicResource Bg}" Foreground="{DynamicResource Fg}" BorderBrush="{DynamicResource Border}"
                              ToolTip="最大サイズ（B / KB / MB / GB）" Text="{Binding AdvancedMaximumSize, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                     <StackPanel Grid.Column="3" Orientation="Horizontal" HorizontalAlignment="Right">
-                        <ToggleButton Content="Aa" Width="30" Height="24" Margin="2,0" FontSize="{DynamicResource Fs11}" Cursor="Hand"
+                        <ToggleButton Content="Aa" MinWidth="30" MinHeight="24" Margin="2,0" FontSize="{DynamicResource Fs11}" Cursor="Hand"
                                       Style="{StaticResource SearchToggle}" ToolTip="内容の大文字小文字を区別"
                                       IsChecked="{Binding CaseSensitive, Mode=TwoWay}" />
-                        <ToggleButton Content=".*" Width="30" Height="24" Margin="2,0,0,0" FontSize="{DynamicResource Fs11}" Cursor="Hand"
+                        <ToggleButton Content=".*" MinWidth="30" MinHeight="24" Margin="2,0,0,0" FontSize="{DynamicResource Fs11}" Cursor="Hand"
                                       Style="{StaticResource SearchToggle}" ToolTip="内容を正規表現として扱う"
                                       IsChecked="{Binding UseRegex, Mode=TwoWay}" />
                     </StackPanel>
@@ -465,16 +473,16 @@
                                Visibility="{Binding Text, ElementName=QueryBox, Converter={StaticResource EmptyToVis}}" />
                 </Grid>
                 <!-- 大小区別／正規表現は内容検索（grep）専用なのでテキスト検索時のみ表示。検索ワード欄と同じ行に置く。 -->
-                <ToggleButton Grid.Column="1" Content="Aa" Width="30" Height="26" Margin="4,0,0,0" FontSize="{DynamicResource Fs11}" Cursor="Hand"
+                <ToggleButton Grid.Column="1" Content="Aa" MinWidth="30" MinHeight="26" Margin="4,0,0,0" FontSize="{DynamicResource Fs11}" Cursor="Hand"
                               Style="{StaticResource SearchToggle}"
                               ToolTip="大文字小文字を区別" IsChecked="{Binding CaseSensitive, Mode=TwoWay}"
                               Visibility="{Binding Scope, Converter={StaticResource EnumToVis}, ConverterParameter=Text}" />
-                <ToggleButton Grid.Column="2" Content=".*" Width="30" Height="26" Margin="4,0,0,0" FontSize="{DynamicResource Fs11}" Cursor="Hand"
+                <ToggleButton Grid.Column="2" Content=".*" MinWidth="30" MinHeight="26" Margin="4,0,0,0" FontSize="{DynamicResource Fs11}" Cursor="Hand"
                               Style="{StaticResource SearchToggle}"
                               ToolTip="正規表現として扱う" IsChecked="{Binding UseRegex, Mode=TwoWay}"
                               Visibility="{Binding Scope, Converter={StaticResource EnumToVis}, ConverterParameter=Text}" />
                 <!-- 置換欄の表示/非表示トグル。テキスト検索のみ（ファイル名／ターミナルには置換の概念が無い）。 -->
-                <ToggleButton Grid.Column="3" Content="⇄" Width="26" Height="26" Margin="4,0,0,0"
+                <ToggleButton Grid.Column="3" Content="⇄" MinWidth="26" MinHeight="26" Margin="4,0,0,0"
                               FontSize="{DynamicResource Fs12}" Cursor="Hand"
                               Style="{StaticResource SearchToggle}"
                               ToolTip="置換欄の表示/非表示"
@@ -501,11 +509,11 @@
                                Foreground="{DynamicResource FgDim}" VerticalAlignment="Center" Margin="8,0,0,0"
                                Visibility="{Binding Text, ElementName=ReplaceBox, Converter={StaticResource EmptyToVis}}" />
                 </Grid>
-                <Button Grid.Column="1" Content="置換" Height="26" Padding="8,0" Margin="4,0,0,0"
+                <Button Grid.Column="1" Content="置換" MinHeight="26" Padding="8,0" Margin="4,0,0,0"
                         FontSize="{DynamicResource Fs11}" Style="{StaticResource FolderBarButton}"
                         ToolTip="選択中の1件（未選択なら先頭の一致）を置換して、次の一致へ選択を移す（元に戻せません）"
                         Click="OnReplaceSelectedClick" />
-                <Button Grid.Column="2" Content="すべて置換" Height="26" Padding="8,0" Margin="4,0,0,0"
+                <Button Grid.Column="2" Content="すべて置換" MinHeight="26" Padding="8,0" Margin="4,0,0,0"
                         FontSize="{DynamicResource Fs11}" Style="{StaticResource FolderBarButton}"
                         ToolTip="現在の検索結果すべてに置換を適用する（元に戻せません）"
                         Click="OnReplaceAllClick" />
@@ -515,17 +523,17 @@
             <DockPanel Margin="0,4,0,0" LastChildFill="True">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                     <!-- 一致した行をその場で書き換えて元のファイルへ戻す（§24.86）。行ごとに違う直しは置換では書けない。 -->
-                    <Button Content="行を編集" Height="20" Padding="6,0" Margin="4,0,0,0" FontSize="{DynamicResource Fs10}"
+                    <Button Content="行を編集" MinHeight="20" Padding="6,0" Margin="4,0,0,0" FontSize="{DynamicResource Fs10}"
                             Style="{StaticResource FolderBarButton}"
                             ToolTip="一致した行を書ける欄で並べ、書き換えた行だけを元のファイルへ戻す（検索した後に変わった行は飛ばす）"
                             Visibility="{Binding CanEditLines, Converter={StaticResource BoolToVis}}"
                             Command="{Binding BeginEditLinesCommand}" />
-                    <Button Content="タブに残す" Height="20" Padding="6,0" Margin="4,0,0,0" FontSize="{DynamicResource Fs10}"
+                    <Button Content="タブに残す" MinHeight="20" Padding="6,0" Margin="4,0,0,0" FontSize="{DynamicResource Fs10}"
                             Style="{StaticResource FolderBarButton}"
                             ToolTip="いまの結果をタブとして残す（新しい検索をしても消えず、TABS・▾ から切り替えて見比べられる）"
                             Visibility="{Binding CanPinResults, Converter={StaticResource BoolToVis}}"
                             Command="{Binding PinCurrentResultsCommand}" />
-                    <Button Content="停止" Height="20" Padding="6,0" Margin="4,0,0,0" FontSize="{DynamicResource Fs10}"
+                    <Button Content="停止" MinHeight="20" Padding="6,0" Margin="4,0,0,0" FontSize="{DynamicResource Fs10}"
                             Style="{StaticResource FolderBarButton}" ToolTip="実行中の再帰検索をキャンセル"
                             Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"
                             Command="{Binding CancelSearchCommand}" />
@@ -595,9 +603,9 @@
                     <!-- Foreground は明示せず TreeViewItem から継承させる（選択時に AccentFg へ切り替わる）。 -->
                     <!-- 件数バッジ（右端・VS Code 流のピル）。フォルダー／ファイル共通で使う。 -->
                     <DataTemplate x:Key="CountBadge">
-                        <Border Margin="6,0,2,0" Padding="5,0" MinWidth="18" Height="15"
+                        <Border Margin="6,0,2,0" Padding="5,0" MinWidth="18" MinHeight="15" BorderBrush="{DynamicResource Border}" BorderThickness="1"
                                 CornerRadius="7" VerticalAlignment="Center"
-                                Background="{DynamicResource Border}"
+                                Background="{DynamicResource BgAlt}"
                                 Visibility="{Binding ShowCount, Converter={StaticResource BoolToVis}}">
                             <TextBlock Text="{Binding Count}" FontSize="{DynamicResource Fs10}" FontWeight="SemiBold"
                                        Foreground="{DynamicResource Fg}"
@@ -697,14 +705,14 @@
             <DockPanel Margin="8,0,8,0" Visibility="{Binding IsEditingLines, Converter={StaticResource BoolToVis}}">
                 <DockPanel DockPanel.Dock="Top" Margin="0,2,0,4">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                        <Button Height="22" Padding="8,0" Margin="4,0,0,0" FontSize="{DynamicResource Fs11}"
+                        <Button MinHeight="22" Padding="8,0" Margin="4,0,0,0" FontSize="{DynamicResource Fs11}"
                                 Style="{StaticResource FolderBarButton}" Click="OnApplyLineEditsClick"
                                 ToolTip="書き換えた行だけを元のファイルへ戻す（元の文字コード・改行のまま）">
                             <TextBlock>
                                 <Run Text="書き戻す（" /><Run Text="{Binding ChangedLineCount, Mode=OneWay}" /><Run Text=" 行）" />
                             </TextBlock>
                         </Button>
-                        <Button Content="やめる" Height="22" Padding="8,0" Margin="4,0,0,0" FontSize="{DynamicResource Fs11}"
+                        <Button Content="やめる" MinHeight="22" Padding="8,0" Margin="4,0,0,0" FontSize="{DynamicResource Fs11}"
                                 Style="{StaticResource FolderBarButton}" Command="{Binding CancelEditLinesCommand}"
                                 ToolTip="書き換えを捨てて結果へ戻る（Esc）" />
                     </StackPanel>

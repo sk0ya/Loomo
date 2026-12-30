@@ -6,7 +6,7 @@ namespace sk0ya.Loomo.App.Views;
 /// ShellWindow: 部屋の窓口（<see cref="IRoomEditors"/>・<see cref="IRoomDiff"/>）の実装。機能のクラス（Loomo.App.Logic）は
 /// ShellWindow を知らず、ここを通してだけタブや Diff に触れる。中身は既存のメソッドへそのまま渡す。
 /// </summary>
-public partial class ShellWindow : IRoomEditorViews, IRoomDiff, IRoomViewers, IRoomWindow, IRoomPalette, IRoomStatus, IRoomTerminals, IRoomPanes, IRoomBrowser, IRoomEditorSupport, IRoomWorkspace {
+public partial class ShellWindow : IRoomEditorViews, IRoomDiff, IRoomViewers, IRoomWindow, IRoomPalette, IRoomStatus, IRoomTerminals, IRoomPanes, IRoomBrowser, IRoomEditorSupport, IRoomWorkspace, IRoomSearch {
     IReadOnlyList<EditorTab> IRoomEditors.Tabs => _editorTabs;
     EditorTab? IRoomEditors.ActiveTab => _activeEditorTab;
     VimEditorControl? IRoomEditors.FocusedControl => FocusedEditorControl();
@@ -107,6 +107,8 @@ public partial class ShellWindow : IRoomEditorViews, IRoomDiff, IRoomViewers, IR
     int? IRoomTerminals.ShellProcessId(Guid tabId) => TerminalSessions.TerminalShellProcessId(tabId);
     void IRoomTerminals.SetLocation(TerminalSetRequest request) => OnSetInTerminalRequested(this, request);
 
+    void IRoomSearch.Show() => SearchScreen.Show();
+    void IRoomSearch.Hide() => _search?.Close(refocusPane: true);
     void IRoomPanes.Focus(PaneKind kind) => FocusPane(kind);
     PaneKind? IRoomPanes.Focused => _focusedRegion?.Pane;
     void IRoomPanes.NoteFocus(PaneKind kind) => _focusedRegion = PaneFocusTarget.Of(kind);

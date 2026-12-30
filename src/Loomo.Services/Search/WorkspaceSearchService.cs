@@ -54,10 +54,17 @@ public sealed class WorkspaceSearchService : IWorkspaceSearchService
         return Encoding.GetEncoding(932, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback);
     }
 
-    public async Task<IReadOnlyList<FileSearchHit>> FindFilesAsync(
+    public Task<IReadOnlyList<FileSearchHit>> FindFilesAsync(
         string query, int max, CancellationToken ct, string? searchRoot = null)
+        => FindFilesInScopesAsync(query, max, ResolveScopes(searchRoot), ct);
+
+    public Task<IReadOnlyList<FileSearchHit>> FindFilesInFoldersAsync(
+        string query, int max, IReadOnlyList<string> folders, CancellationToken ct)
+        => Task.Run(() => FindFilesInScopesAsync(query, max, WholeScopes(folders), ct), ct);
+
+    private static async Task<IReadOnlyList<FileSearchHit>> FindFilesInScopesAsync(
+        string query, int max, IReadOnlyList<(string Root, string? Prefix)> scopes, CancellationToken ct)
     {
-        var scopes = ResolveScopes(searchRoot);
         if (scopes.Count == 0)
             return Array.Empty<FileSearchHit>();
 

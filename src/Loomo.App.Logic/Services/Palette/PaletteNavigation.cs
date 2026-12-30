@@ -238,7 +238,7 @@ public static class PaletteNavigationItems
         }).ToList();
 
     /// <summary>ワークスペースシンボルをパレットの語彙へ写す。ローカルパスへ解決できないものは落とす
-    /// （検索ペインの ToSymbolMatch と同じ判断）。表示パスの綴りはマルチルート対応の
+    /// （検索の画面の ToSymbolMatch と同じ判断）。表示パスの綴りはマルチルート対応の
     /// <c>IWorkspaceService.ToDisplayPath</c> を渡してもらう。</summary>
     public static IReadOnlyList<PaletteLocation> FromSymbols(
         IReadOnlyList<LspSymbolInformation> symbols, Func<string, string> toDisplayPath)

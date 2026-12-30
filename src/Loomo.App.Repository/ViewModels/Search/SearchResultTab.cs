@@ -4,7 +4,7 @@ using sk0ya.Loomo.Core.Abstractions;
 namespace sk0ya.Loomo.App.ViewModels;
 
 /// <summary>
-/// 検索ペインのタブに残した検索結果（VS Code の Search Editor 相当・設計書 §23.3.1）。
+/// 検索の画面のタブに残した検索結果（VS Code の Search Editor 相当・設計書 §23.3.1）。
 /// 残した瞬間の結果（パス・行・行テキスト）をそのまま持つスナップショットで、新しい検索をしても、
 /// ファイルがその後変わっても書き換えない——「さっきの結果」と見比べるための面だから。
 /// 結果ツリー（<see cref="GetRoots"/>）は初めて見せるときに組む（復元直後の全タブぶんを起動時に作らない）。
@@ -205,7 +205,7 @@ public sealed class SearchResultTab
     }
 }
 
-/// <summary>検索ペイン内のタブ帯の1枚。<see cref="TabId"/> が null なら「現在の検索」（閉じられない）。</summary>
+/// <summary>検索の画面内のタブ帯の1枚。<see cref="TabId"/> が null なら「現在の検索」（閉じられない）。</summary>
 public sealed partial class SearchTabStripEntry : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
 {
     public SearchTabStripEntry(Guid? tabId, string title, string? toolTip, bool isActive)

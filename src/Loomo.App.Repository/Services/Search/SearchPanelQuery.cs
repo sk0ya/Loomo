@@ -259,6 +259,10 @@ public sealed class SearchPanelQuery
         return new SearchPanelResult(roots, status);
     }
 
+    /// <summary>箱の検索欄の候補（打っている途中の語）。</summary>
+    public Task<IReadOnlyList<SearchSuggestion>> SuggestAsync(string text, SearchPlace? place, CancellationToken cancellationToken)
+        => Task.Run(() => SearchSuggestions.FindAsync(_search, text, place, cancellationToken), cancellationToken);
+
     /// <summary>ワークスペースをいくつも探すときの、1 つあたりの上限（1 つだけなら <see cref="GrepAsync"/> と同じ 1000）。</summary>
     public const int MaxPerWorkspace = 300;
 

@@ -14,7 +14,7 @@ public partial class ShellWindow : Window {
     private readonly EditorService _editor;
     private readonly BrowserService _browser;
     private readonly IWorkspaceService _workspace;
-    // コマンドパレットの「探して飛ぶ」側（§24.2）。検索は検索ペインと同じ実装（ripgrep ／ 無ければ
+    // コマンドパレットの「探して飛ぶ」側（§24.2）。検索は検索の画面と同じ実装（ripgrep ／ 無ければ
     // インプロセス走査）を共有するので、ファイル名・全文の当たり方が2か所で食い違わない。
     // 待ち・キャンセル・供給元の振り分けは Coordinator 側（ShellWindow 責務境界）。
     private readonly PaletteSearchCoordinator _paletteSearch;
@@ -333,6 +333,7 @@ public partial class ShellWindow : Window {
         vm.SearchPanel.ActivateRequested += async (_, h) => {
             await OpenFileInNewEditorTabAsync(h.FullPath);
             SupportPane.RevealSearchHit(h);
+            FocusAfterSearchHit(h.FullPath);
         };
         vm.SearchPanel.ClearHighlightRequested += (_, _) => _activeEditorTab?.Control.HighlightSearch("");
         EncodingInspection.WireEditorFooterEncodingEntry(EditorSharedStatusBar);
@@ -395,11 +396,7 @@ public partial class ShellWindow : Window {
             return new SymbolSearchResult(true, symbols);
         };
         vm.FolderTree.SetInTerminalRequested += OnSetInTerminalRequested;
-        vm.FolderTree.SearchInFolderRequested += (_, path) => {
-            vm.SearchPanel.SetSearchRoot(path);
-            EnsurePaneVisibleOrSwapTopLeft(PaneKind.Search);
-            FocusPane(PaneKind.Search);
-        };
+        vm.FolderTree.SearchInFolderRequested += (_, path) => SearchInFolder(path);
         vm.FolderTree.CurrentRootChanged += (_, root) => {
             vm.SearchPanel.SetDefaultRoot(root);
             vm.Recent.RecordFolder(root);
@@ -426,11 +423,7 @@ public partial class ShellWindow : Window {
         vm.Files.EntryDeleted += (_, path) => OnFolderTreeEntryDeleted(path);
         vm.Files.SetInTerminalRequested += OnSetInTerminalRequested;
         vm.Files.CompareRequested += (_, request) => SelectionActions.CompareFilesInDiff(request);
-        vm.Files.SearchInFolderRequested += (_, path) => {
-            vm.SearchPanel.SetSearchRoot(path);
-            EnsurePaneVisibleOrSwapTopLeft(PaneKind.Search);
-            FocusPane(PaneKind.Search);
-        };
+        vm.Files.SearchInFolderRequested += (_, path) => SearchInFolder(path);
         vm.Files.StateChanged += (_, _) => SaveActiveWorkspaceSnapshot();
         // ハーネスペイン（§37）：根拠の記録・直す場所・設定ファイルはエディタで開く（素材の流れ）。
         // 行へ飛ぶのは開いたタブがそのファイルのときだけ（記録が消えていて開けなかったとき、無関係なタブのカーソルを動かさない）。

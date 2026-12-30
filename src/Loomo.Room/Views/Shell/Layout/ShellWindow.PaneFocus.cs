@@ -252,9 +252,6 @@ public partial class ShellWindow {
             case PaneKind.Diff:
                 PaneContent<DiffSessionView>(DiffSessionHost).Focus();
                 break;
-            case PaneKind.Search:
-                PaneContent<SearchPanelView>(SearchPaneHost).FocusQuery();
-                break;
             case PaneKind.Files:
                 PaneContent<FilesPaneView>(FilesPaneHost).FocusList();
                 break;

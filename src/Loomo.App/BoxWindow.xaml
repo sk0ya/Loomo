@@ -118,6 +118,10 @@
             <Popup x:Name="RunningPopup" Placement="Bottom" AllowsTransparency="True">
                 <views:RunningBoardView x:Name="RunningBoard" />
             </Popup>
+            <!-- 検索欄に打っている途中の候補。 -->
+            <Popup x:Name="SearchPopup" Placement="Custom" PlacementTarget="{Binding ElementName=SearchBox}" AllowsTransparency="True">
+                <views:SearchSuggestionsView x:Name="SearchSuggestions" Width="560" />
+            </Popup>
             <Popup x:Name="WorkItemsPopup" Placement="Bottom" AllowsTransparency="True">
                 <views:WorkItemsView x:Name="WorkItemsBoard" />
             </Popup>
@@ -211,10 +215,10 @@
                         Background="{DynamicResource ActivityBarBg}" WindowChrome.IsHitTestVisibleInChrome="True">
                 <StackPanel x:Name="RightItems" Orientation="Horizontal">
                     <StackPanel x:Name="SearchItem" Orientation="Horizontal">
-                        <!-- 選んでいる部屋のファイルの中身を探す。タブで帯が埋まったら虫眼鏡だけにし、押すと欄になる（FitTabs）。 -->
+                        <!-- 選んでいる部屋のファイルの中身を探す。打つと候補、Enter で全部の結果。タブで帯が埋まったら虫眼鏡だけにする（FitTabs）。 -->
                         <Border x:Name="SearchBox" Width="350" MinHeight="26" Margin="0,0,8,0" VerticalAlignment="Center" CornerRadius="4"
                                 BorderThickness="1" Background="{DynamicResource Bg}" Cursor="IBeam"
-                                ToolTip="ファイルの中身を検索（Enter）" MouseLeftButtonDown="OnSearchBoxMouseDown"
+                                MouseLeftButtonDown="OnSearchBoxMouseDown"
                                 KeyboardNavigation.TabNavigation="Cycle" GotKeyboardFocus="OnSearchFocused" LostKeyboardFocus="OnSearchUnfocused" PreviewKeyDown="OnSearchKeyDown">
                             <Border.Style>
                                 <Style TargetType="Border">
@@ -230,8 +234,10 @@
                                 </Style>
                             </Border.Style>
                             <DockPanel>
-                                <Path DockPanel.Dock="Left" Width="12" Height="12" Stretch="Uniform" Margin="8,0,2,0" VerticalAlignment="Center"
-                                      Stroke="{DynamicResource FgDim}" StrokeThickness="1.2" Data="{StaticResource SearchGlyph}" />
+                                <Button x:Name="SearchGlyphButton" DockPanel.Dock="Left" Style="{StaticResource IconButton}" MinWidth="28" Width="Auto" Height="Auto" Cursor="Arrow"
+                                        ToolTip="検索の画面を開く・閉じる" AutomationProperties.Name="検索の画面を開く・閉じる" Click="OnSearchGlyphClick">
+                                    <Path Width="12" Height="12" Stretch="Uniform" Stroke="{DynamicResource FgDim}" StrokeThickness="1.2" Data="{StaticResource SearchGlyph}" />
+                                </Button>
                                 <!-- 探す場所。項目は開くたびに作る。 -->
                                 <Button x:Name="SearchPlaceButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="Auto" Height="Auto"
                                         Cursor="Arrow" ToolTip="探す場所" AutomationProperties.Name="探す場所" Click="OnSearchPlaceClick">
@@ -247,7 +253,7 @@
                                 <Border DockPanel.Dock="Right" Width="1" Margin="0,5" Background="{DynamicResource Border}" />
                                 <Grid>
                                     <TextBox x:Name="SearchInput" Background="Transparent" BorderThickness="0" Padding="4,2" MaxLength="500"
-                                             VerticalContentAlignment="Center" AutomationProperties.Name="ファイルの中身を検索">
+                                             VerticalContentAlignment="Center" AutomationProperties.Name="ファイル名と中身を検索" TextChanged="OnSearchTextChanged">
                                         <TextBox.ContextMenu>
                                             <ContextMenu>
                                                 <MenuItem Header="切り取り" Command="Cut" />
@@ -272,8 +278,8 @@
                                 </Grid>
                             </DockPanel>
                         </Border>
-                        <Button x:Name="SearchButton" Style="{StaticResource BarIconButton}" ToolTip="ファイルの中身を検索"
-                                AutomationProperties.Name="ファイルの中身を検索" Click="OnSearchButtonClick" Visibility="Collapsed">
+                        <Button x:Name="SearchButton" Style="{StaticResource BarIconButton}" ToolTip="検索の画面を開く・閉じる"
+                                AutomationProperties.Name="検索の画面を開く・閉じる" Click="OnSearchGlyphClick" Visibility="Collapsed">
                             <Path Style="{StaticResource BarIcon}" Width="13" Height="13" Stretch="Uniform" Data="{StaticResource SearchGlyph}" />
                         </Button>
                     </StackPanel>

@@ -425,7 +425,7 @@ public sealed partial class FolderTreeViewModel : IFolderPinStore
             : Path.GetFileName(_currentRoot.TrimEnd('\\', '/'));
         if (string.IsNullOrEmpty(RootLabel)) RootLabel = path;
 
-        // 検索パネルの既定の開始フォルダーを表示ルートへ追従させる。
+        // 検索の画面の既定の開始フォルダーを表示ルートへ追従させる。
         CurrentRootChanged?.Invoke(this, _currentRoot);
 
         // 旧ルートの内容を残さない（git 読込の継続でこのルートのツリーが投入される）。

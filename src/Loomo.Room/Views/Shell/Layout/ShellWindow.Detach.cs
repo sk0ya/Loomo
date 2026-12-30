@@ -326,16 +326,6 @@ public partial class ShellWindow {
         var dim = (Brush)FindResource("FgDim");
         var accent = (Brush)FindResource("Accent");
         var fontSize = UiFontManager.Scaled(12);
-        // 検索ペインのタブ（現在の検索＋残した検索結果・§23.3.1）は TABS に載せない検索ペインだけのタブなので、
-        // 行は検索ペイン自身から組む。ペイン内のタブ帯からはみ出した分もここで選べる。
-        if (kind == "Search") {
-            var rows = _vm.SearchPanel.TabStrip
-                .Select(entry => new PaneTabOverflowRow(entry.Title, entry.IsActive, entry.ToolTip,
-                    () => _vm.SearchPanel.SelectTabStripEntry(entry)))
-                .ToList();
-            PaneTabOverflow.ShowRows(button, rows, rowStyle, accent, fontSize);
-            return;
-        }
         PaneTabOverflow.Show(button, kind, rowStyle, dim, accent, fontSize);
     }
     private void ActivatePaneTab(TabEntryViewModel tab) {

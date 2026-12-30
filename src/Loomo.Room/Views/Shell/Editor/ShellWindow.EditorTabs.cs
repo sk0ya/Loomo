@@ -102,7 +102,7 @@ public partial class ShellWindow {
         if (ReferenceEquals(_editorSupport.Source, tab))
             SupportPane.InvalidateEditorSupport();
     }
-    /// <summary>検索パネルの置換で書き換わったファイルが開いているタブを読み直す。アクティブタブが
+    /// <summary>検索の画面の置換で書き換わったファイルが開いているタブを読み直す。アクティブタブが
     /// 含まれていれば検索ハイライトも新しい内容で引き直す（置換済みの箇所は一致しなくなるので下線が
     /// 消える＝古い表示のまま「まだ一致している」ように見えるのを防ぐ）。</summary>
     private async Task ReloadEditorTabsAfterReplaceAsync(IReadOnlyList<string> paths, string highlightTerm) {

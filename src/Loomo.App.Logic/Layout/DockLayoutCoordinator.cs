@@ -27,7 +27,7 @@ public sealed class DockLayoutCoordinator
     public static readonly PaneKind[] DockOrder =
     [
         PaneKind.Editor, PaneKind.Terminal, PaneKind.Browser, PaneKind.EditorSupport, PaneKind.Git,
-        PaneKind.Search, PaneKind.Files, PaneKind.Harness,
+        PaneKind.Files, PaneKind.Harness,
         PaneKind.TerminalSupport, PaneKind.BrowserSupport, PaneKind.Viewer, PaneKind.Grabble,
     ];
 
@@ -38,7 +38,7 @@ public sealed class DockLayoutCoordinator
     public static bool IsDockable(PaneKind kind) => Array.IndexOf(DockOrder, kind) >= 0;
 
     /// <summary>既定の割り当て。<b>自分で打つ面</b>——書く（エディタ）・打つ（ターミナル）・読む（ブラウザ）——
-    /// は中央に置き、手を動かさずに<b>眺める道具</b>（履歴・ビルド・検索・一覧）は下、
+    /// は中央に置き、手を動かさずに<b>眺める道具</b>（履歴・一覧）は下、
     /// 本文の脇に添える面は右へ置く。
     /// <para><b>ターミナルは下の道具ではなく中央の面。</b>下の領域は主役を押しのけない高さ
     /// （<see cref="DefaultBottomHeight"/>）で、覗きに行く場所としては足りても<b>居座って打つ場所</b>
@@ -52,7 +52,6 @@ public sealed class DockLayoutCoordinator
             [PaneKind.Browser] = DockRegion.Center,
             [PaneKind.EditorSupport] = DockRegion.Right,
             [PaneKind.Git] = DockRegion.Bottom,
-            [PaneKind.Search] = DockRegion.Bottom,
             [PaneKind.Files] = DockRegion.Bottom,
             // ハーネスは3列（構成要素・候補・根拠）を並べて腰を据えて調べる面なので、下の高さでは足りない（§37.7）。
             [PaneKind.Harness] = DockRegion.Center,
@@ -73,7 +72,7 @@ public sealed class DockLayoutCoordinator
     /// <b>一度でもドックを組んだ部屋（<see cref="Configured"/>）には効かない</b>——そこでの null は
     /// 「畳んである」という意思表示で、既定で埋め直すと畳む操作が無かったことになる。</para>
     /// <para>下はGit——ターミナルが中央へ移った（<see cref="DefaultRegions"/>）ので、下に出せる面のうち
-    /// <b>どの部屋にも必ずある</b>のはここだけ（デバッグ・IDE は部屋を選び、検索・一覧は開いた人が
+    /// <b>どの部屋にも必ずある</b>のはここだけ（デバッグ・IDE は部屋を選び、一覧は開いた人が
     /// 探しに行く面）。初めて入る部屋で「いま何が変わっているか」が最初に読めるのも道理に合う。</para></summary>
     public const PaneKind InitialBottomPane = PaneKind.Git;
     public const PaneKind InitialRightPane = PaneKind.EditorSupport;
