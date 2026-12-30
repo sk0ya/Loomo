@@ -780,7 +780,7 @@ public sealed class FilesPaneTests : IDisposable
                 ]
             }
         };
-        var store = new WorkspaceStateStore(path);
+        var store = new WorkspaceStores(path);
 
         store.Save(new WorkspaceState { ActiveWorkspaceId = workspace.Id, Workspaces = [workspace] });
 
@@ -803,7 +803,7 @@ public sealed class FilesPaneTests : IDisposable
                 ]
             }
         };
-        var store = new WorkspaceStateStore(path);
+        var store = new WorkspaceStores(path);
 
         store.Save(new WorkspaceState { ActiveWorkspaceId = workspace.Id, Workspaces = [workspace] });
 
@@ -949,7 +949,7 @@ public sealed class FilesPaneTests : IDisposable
                 Columns = [new FilesColumnSnapshot { CurrentFolder = _root, GroupBy = FilesGroupBy.Modified }]
             }
         };
-        var store = new WorkspaceStateStore(path);
+        var store = new WorkspaceStores(path);
         store.Save(new WorkspaceState { ActiveWorkspaceId = workspace.Id, Workspaces = [workspace] });
 
         Assert.Equal(FilesGroupBy.Modified,

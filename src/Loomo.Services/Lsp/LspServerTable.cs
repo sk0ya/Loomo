@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Editor.Core.Lsp;
 using sk0ya.Loomo.Services.Languages;
+using sk0ya.Loomo.Core.Files;
 using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.Services.Lsp;
@@ -106,12 +107,12 @@ public sealed class LspServerTable : ILspServerAdmin
     {
         var ext = LspExtensions.NormalizeExt(extension);
         if (ext.Length == 0) throw new ArgumentException("Extension must not be empty.", nameof(extension));
-        lock (_gate)
+        Change(() =>
         {
             _overrides[ext] = def;
             _removed.Remove(ext);
-            Save();
-        }
+            return true;
+        });
         Changed?.Invoke(ext);
     }
 
@@ -120,14 +121,7 @@ public sealed class LspServerTable : ILspServerAdmin
     {
         var ext = LspExtensions.NormalizeExt(extension);
         if (ext.Length == 0) return false;
-        bool changed;
-        lock (_gate)
-        {
-            changed = false;
-            if (_overrides.Remove(ext)) changed = true;
-            if (Builtins.ContainsKey(ext) && _removed.Add(ext)) changed = true;
-            if (changed) Save();
-        }
+        var changed = Change(() => _overrides.Remove(ext) | (Builtins.ContainsKey(ext) && _removed.Add(ext)));
         if (changed) Changed?.Invoke(ext);
         return changed;
     }
@@ -137,14 +131,22 @@ public sealed class LspServerTable : ILspServerAdmin
     {
         var ext = LspExtensions.NormalizeExt(extension);
         if (ext.Length == 0) return false;
-        bool changed;
-        lock (_gate)
-        {
-            changed = _overrides.Remove(ext) | _removed.Remove(ext);
-            if (changed) Save();
-        }
+        var changed = Change(() => _overrides.Remove(ext) | _removed.Remove(ext));
         if (changed) Changed?.Invoke(ext);
         return changed;
+    }
+
+    /// <summary>表は全体の情報なので、別の Loomo が書いた割り当てを読み直してから 1 つだけ変える（丸ごと上書きしない）。</summary>
+    private bool Change(Func<bool> apply)
+    {
+        using var turn = _storePath is null ? null : ExclusiveFile.Enter(_storePath);
+        Load();
+        lock (_gate)
+        {
+            if (!apply()) return false;
+            Save();
+            return true;
+        }
     }
 
     private static bool SameAsBuiltin(string extension, LspServerDef def) =>
@@ -166,7 +168,7 @@ public sealed class LspServerTable : ILspServerAdmin
         if (_storePath is null || !File.Exists(_storePath)) return;
         try
         {
-            var dto = JsonSerializer.Deserialize<StoreDto>(File.ReadAllText(_storePath), JsonOptions);
+            var dto = JsonSerializer.Deserialize<StoreDto>(ExclusiveFile.Read(_storePath) ?? "null", JsonOptions);
             if (dto is null) return;
             bool migrated = false;
             lock (_gate)
@@ -215,7 +217,8 @@ public sealed class LspServerTable : ILspServerAdmin
                 Overrides = new Dictionary<string, LspServerDef>(_overrides, StringComparer.OrdinalIgnoreCase),
                 Removed = _removed.OrderBy(e => e, StringComparer.OrdinalIgnoreCase).ToList(),
             };
-            File.WriteAllText(_storePath, JsonSerializer.Serialize(dto, JsonOptions));
+            var json = JsonSerializer.Serialize(dto, JsonOptions);
+            ExclusiveFile.Update(_storePath, _ => json);
         }
         catch
         {

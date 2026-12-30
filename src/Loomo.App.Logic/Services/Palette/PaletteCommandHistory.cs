@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
+using sk0ya.Loomo.Core.Files;
 using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.App.Services;
@@ -27,7 +28,7 @@ public sealed class PaletteCommandHistory
     private readonly string? _filePath;
     private readonly Func<DateTime> _now;
     private readonly object _saveGate = new();
-    private int _saveVersion;
+    private Task _saving = Task.CompletedTask;
     private List<Entry> _entries;
 
     public sealed record Entry(string Key, DateTime LastUsedUtc, int Count);
@@ -52,19 +53,22 @@ public sealed class PaletteCommandHistory
     {
         if (command.Target is not null) return;
         var key = KeyOf(command);
-        var previous = _entries.FirstOrDefault(e => e.Key == key);
-        _entries = _entries.Where(e => e.Key != key)
-            .Prepend(new Entry(key, _now(), (previous?.Count ?? 0) + 1))
+        var now = _now();
+        _entries = Used(_entries, key, now);
+        Save(entries => Used(entries, key, now));
+    }
+
+    private static List<Entry> Used(List<Entry> entries, string key, DateTime now)
+        => entries.Where(e => e.Key != key)
+            .Prepend(new Entry(key, now, (entries.FirstOrDefault(e => e.Key == key)?.Count ?? 0) + 1))
             .Take(MaxEntries)
             .ToList();
-        Save();
-    }
 
     /// <summary>記録を消す。</summary>
     public void Clear()
     {
         _entries = new List<Entry>();
-        Save();
+        Save(_ => new List<Entry>());
     }
 
     /// <summary>
@@ -92,44 +96,35 @@ public sealed class PaletteCommandHistory
             .ToList();
     }
 
-    private void Save()
+    /// <summary>同じ操作をファイルのいまの中身へも当てる（別の Loomo の記録を消さない）。UI スレッドでは待たず、頼んだ順に 1 つずつ。</summary>
+    private void Save(Func<List<Entry>, List<Entry>> change)
     {
-        if (_filePath is null) return;
-        var snapshot = _entries.ToList();
-        var path = _filePath;
-        var version = System.Threading.Interlocked.Increment(ref _saveVersion);
-        // 実行のたびの書き込みは UI スレッドで待たない（小さいが、ディスクが遅いと打鍵の後ろで詰まる）。
-        // 続けて走った書き込みが追い越して古い中身で上書きしないよう、最新の版だけを書く。
-        _ = Task.Run(() =>
-        {
-            lock (_saveGate)
+        if (_filePath is not { } path) return;
+        lock (_saveGate)
+            _saving = _saving.ContinueWith(_ =>
             {
-                if (version != System.Threading.Volatile.Read(ref _saveVersion)) return;
-                try
-                {
-                    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                    File.WriteAllText(path, JsonSerializer.Serialize(snapshot, JsonOptions));
-                }
-                catch (IOException) { }
-                catch (UnauthorizedAccessException) { }
-            }
-        });
+                try { ExclusiveFile.Update(path, current => JsonSerializer.Serialize(change(Parse(current)), JsonOptions)); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            }, TaskScheduler.Default);
     }
 
     private static List<Entry> Load(string? path)
     {
-        if (path is null || !File.Exists(path)) return new List<Entry>();
+        try { return Parse(path is null ? null : ExclusiveFile.Read(path)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return new List<Entry>(); }
+    }
+
+    private static List<Entry> Parse(string? json)
+    {
+        if (json is null) return new List<Entry>();
         try
         {
-            return (JsonSerializer.Deserialize<List<Entry>>(File.ReadAllText(path), JsonOptions) ?? new List<Entry>())
+            return (JsonSerializer.Deserialize<List<Entry>>(json, JsonOptions) ?? new List<Entry>())
                 .Where(e => !string.IsNullOrEmpty(e.Key))
                 .OrderByDescending(e => e.LastUsedUtc)
                 .Take(MaxEntries)
                 .ToList();
         }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
-        {
-            return new List<Entry>();
-        }
+        catch (JsonException) { return new List<Entry>(); }
     }
 }

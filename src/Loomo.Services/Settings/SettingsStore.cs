@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
@@ -6,7 +6,9 @@ using System.Text;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using sk0ya.Loomo.Core.Files;
 using sk0ya.Loomo.Core.Models;
 using sk0ya.Loomo.Core.Settings;
 
@@ -38,29 +40,41 @@ public sealed class SettingsStore
     public static string DefaultPath() => Path.Combine(
         LoomoDataPaths.Roaming, "settings.json");
 
+    /// <summary>この Loomo が最後に読んだ・書いた設定。次に書くとき、ここから変わったところだけを当てる。</summary>
+    private JsonObject? _known;
+
     /// <summary>保存済み設定を読み込み <paramref name="settings"/> に反映する。
     /// ファイルが無い・壊れている場合は既定値のままにして何もしない。</summary>
     public void Load(LoomoSettings settings)
     {
-        if (!File.Exists(_filePath)) return;
-        PersistedSettings? dto;
         try
         {
-            dto = JsonSerializer.Deserialize<PersistedSettings>(File.ReadAllText(_filePath), JsonOpts);
+            if (ExclusiveFile.Read(_filePath) is { } json)
+                JsonSerializer.Deserialize<PersistedSettings>(json, JsonOpts)?.ApplyTo(settings);
         }
         catch
         {
-            return; // 破損時は既定のまま起動する
+            // 破損時は既定のまま起動する
         }
-        dto?.ApplyTo(settings);
+        _known = ToJson(settings);
     }
 
-    /// <summary>現在の設定をファイルへ保存する（APIキーは暗号化）。</summary>
+    /// <summary>設定をファイルへ保存する。設定は<b>全体の情報</b>（同時に動くすべての Loomo が同じファイルを使う）なので、
+    /// 丸ごとは書かず、この Loomo が変えた項目だけをいまのファイルへ当てる。別の Loomo が変えた項目は残る。</summary>
     public void Save(LoomoSettings settings)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
-        var dto = PersistedSettings.From(settings);
-        File.WriteAllText(_filePath, JsonSerializer.Serialize(dto, JsonOpts));
+        var mine = ToJson(settings);
+        ExclusiveFile.Update(_filePath, current => JsonThreeWay.Merge(_known, mine, Parse(current)).ToJsonString(JsonOpts));
+        _known = mine;
+    }
+
+    private static JsonObject ToJson(LoomoSettings settings)
+        => (JsonObject)JsonSerializer.SerializeToNode(PersistedSettings.From(settings), JsonOpts)!;
+
+    private static JsonObject? Parse(string? json)
+    {
+        try { return json is null ? null : JsonNode.Parse(json) as JsonObject; }
+        catch (JsonException) { return null; }
     }
 
     // ===== DPAPI helpers =====

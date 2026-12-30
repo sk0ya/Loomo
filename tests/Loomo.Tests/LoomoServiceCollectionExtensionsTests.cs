@@ -4,6 +4,7 @@ using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.App.ViewModels;
 using sk0ya.Loomo.App.Views;
 using sk0ya.Loomo.Core.Abstractions;
+using sk0ya.Loomo.Core.Settings;
 using sk0ya.Loomo.Services;
 
 namespace sk0ya.Loomo.Tests;
@@ -23,23 +24,32 @@ public sealed class LoomoServiceCollectionExtensionsTests
     }
 
     [Fact]
-    public void 機能別入口が担当する代表サービスをSingletonで登録する()
+    public void 全体はワークスペース個別に依存しない()
     {
-        AssertSingleton<WorkspaceService>(new ServiceCollection().AddLoomoCore());
-        AssertSingleton<GitService>(new ServiceCollection().AddLoomoGit());
-        AssertSingleton<EditorSupportResolver>(new ServiceCollection().AddLoomoEditorSupport());
-        AssertSingleton<ShellWindow>(new ServiceCollection().AddLoomoPresentation());
+        // 工場で登録したものは登録の検証をすり抜けるので、実際にルートから解いて確かめる。
+        // 画面を作るもの（テスト用のアプリが要る）は型の検証（ValidateOnBuild）に任せる。
+        var services = CreateAllServices();
+        using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+        foreach (var descriptor in services.Where(d => d.Lifetime == ServiceLifetime.Singleton))
+        {
+            var error = Record.Exception(() => provider.GetServices(descriptor.ServiceType).ToList());
+            Assert.False(error is InvalidOperationException && error.Message.Contains("scoped"), $"{descriptor.ServiceType}: {error?.Message}");
+        }
     }
 
     [Fact]
-    public void 状態を共有するinterface登録はconcreteと同じSingletonを返す()
+    public void 部屋を2つ開くと個別は別々で全体は同じになる()
     {
-        var services = CreateAllServices();
-        using var provider = services.BuildServiceProvider();
+        using var provider = CreateAllServices().BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+        using var one = provider.CreateScope();
+        using var two = provider.CreateScope();
 
+        Assert.NotSame(one.ServiceProvider.GetRequiredService<GitService>(), two.ServiceProvider.GetRequiredService<GitService>());
+        Assert.Same(one.ServiceProvider.GetRequiredService<LoomoSettings>(), two.ServiceProvider.GetRequiredService<LoomoSettings>());
+        Assert.Same(one.ServiceProvider.GetRequiredService<WorkspaceCatalogStore>(), two.ServiceProvider.GetRequiredService<WorkspaceCatalogStore>());
         Assert.Same(
-            provider.GetRequiredService<WorkspaceService>(),
-            provider.GetRequiredService<IWorkspaceService>());
+            one.ServiceProvider.GetRequiredService<WorkspaceService>(),
+            one.ServiceProvider.GetRequiredService<IWorkspaceService>());
     }
 
     [Fact]
@@ -59,17 +69,7 @@ public sealed class LoomoServiceCollectionExtensionsTests
     private static ServiceCollection CreateAllServices()
     {
         var services = new ServiceCollection();
-        services
-            .AddLoomoCore()
-            .AddLoomoGit()
-            .AddLoomoEditorSupport()
-            .AddLoomoPresentation();
+        services.AddLoomoShared().AddLoomoRoom();
         return services;
-    }
-
-    private static void AssertSingleton<TService>(IServiceCollection services)
-    {
-        var descriptor = Assert.Single(services, x => x.ServiceType == typeof(TService));
-        Assert.Equal(ServiceLifetime.Singleton, descriptor.Lifetime);
     }
 }

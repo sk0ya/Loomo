@@ -1,3 +1,4 @@
+using sk0ya.Loomo.Core.Files;
 using sk0ya.Loomo.Core.Settings;
 namespace sk0ya.Loomo.App.Services;
 
@@ -38,7 +39,7 @@ public sealed class BrowserLibrarySnapshot
 /// <para><b>ワークスペース単位ではなくアプリ単位</b>に持つ。ブックマークと履歴は「どのプロジェクトを
 /// 開いていたか」ではなく「その人が何を見ていたか」に属する資産で、ワークスペースを切り替えたら
 /// 消えるのでは道具として使えない（ワークスペース固有のタブ構成は
-/// <see cref="WorkspaceStateStore"/> 側の <c>BrowserTabs</c> が持つ）。</para>
+/// <see cref="WorkspaceRoomStore"/> 側の <c>BrowserTabs</c> が持つ）。</para>
 ///
 /// <para>人間のナビゲーションを記録するという意味では軌跡（設計書 §27）と重なるが、あちらは
 /// 「いつどこへ行ったか」を時系列で辿るための点列で、こちらは「よく行く場所」を頻度つきで
@@ -70,36 +71,88 @@ public sealed class BrowserLibraryStore
     public static string DefaultPath() => Path.Combine(
         LoomoDataPaths.Roaming, "browser.json");
 
+    // この Loomo が最後に読んだ・書いた中身（鍵 → その 1 件の JSON）。次に書くとき、どれを自分が変えた・消したかを知る。
+    private Dictionary<string, string>? _knownBookmarks;
+    private Dictionary<string, string>? _knownHistory;
+
     public BrowserLibrarySnapshot Load()
     {
-        if (!File.Exists(_filePath))
-            return new BrowserLibrarySnapshot();
-        try
-        {
-            return JsonSerializer.Deserialize<BrowserLibrarySnapshot>(
-                File.ReadAllText(_filePath), JsonOptions) ?? new BrowserLibrarySnapshot();
-        }
-        catch
-        {
-            // 壊れたファイルで起動を止めない（次の保存で書き直る）。
-            return new BrowserLibrarySnapshot();
-        }
+        BrowserLibrarySnapshot? loaded = null;
+        try { loaded = Parse(ExclusiveFile.Read(_filePath)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        loaded ??= new BrowserLibrarySnapshot();   // 無い・壊れたファイルで起動を止めない（次の保存で書き直る）
+        Remember(loaded);
+        return loaded;
     }
 
+    /// <summary>保存する。ブックマークと履歴は全体の情報（同時に動くすべての Loomo で 1 つ）なので、別の Loomo が足した・
+    /// 消したぶんをいまのファイルから取り込んで書く。取り込んだ結果は <paramref name="snapshot"/> にも入る。</summary>
     public void Save(BrowserLibrarySnapshot snapshot)
     {
-        // 上限は渡された snapshot 自体に反映する（保存用のコピーだけ切り詰めると、呼び出し側が
-        // 持ち続けている実体は際限なく伸び、候補検索も履歴一覧もその全長を毎回歩くことになる）。
-        snapshot.History = BrowserLibrary.Trim(snapshot.History, MaxHistory);
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
-            File.WriteAllText(_filePath, JsonSerializer.Serialize(snapshot, JsonOptions));
+            ExclusiveFile.Update(_filePath, current =>
+            {
+                if (Parse(current) is { } disk && _knownBookmarks is not null && _knownHistory is not null)
+                {
+                    snapshot.Bookmarks = Merge(snapshot.Bookmarks, disk.Bookmarks, _knownBookmarks, KeyOf);
+                    snapshot.History = Merge(snapshot.History, disk.History, _knownHistory, KeyOf)
+                        .OrderByDescending(e => e.LastVisitedUtc).ToList();
+                }
+                // 上限は渡された snapshot 自体に反映する（保存用のコピーだけ切り詰めると、呼び出し側が
+                // 持ち続けている実体は際限なく伸び、候補検索も履歴一覧もその全長を毎回歩くことになる）。
+                snapshot.History = BrowserLibrary.Trim(snapshot.History, MaxHistory);
+                return JsonSerializer.Serialize(snapshot, JsonOptions);
+            });
+            Remember(snapshot);
         }
-        catch
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // 保存できなくてもブラウズは続けられる（次の保存で復帰する）。
         }
+    }
+
+    /// <summary>自分が変えていない 1 件はファイルの様子に従い（消えていれば消す）、変えた 1 件は自分のものを残す。
+    /// 自分の知らない 1 件は末尾へ足し、自分が消した 1 件は戻さない。</summary>
+    private static List<T> Merge<T>(List<T> mine, List<T> disk, Dictionary<string, string> known, Func<T, string> keyOf)
+    {
+        var onDisk = disk.GroupBy(keyOf).ToDictionary(g => g.Key, g => g.First());
+        var merged = new List<T>(mine.Count);
+        var seen = new HashSet<string>();
+        foreach (var item in mine)
+        {
+            var key = keyOf(item);
+            seen.Add(key);
+            if (!known.TryGetValue(key, out var before) || before != JsonSerializer.Serialize(item, JsonOptions))
+                merged.Add(item);
+            else if (onDisk.TryGetValue(key, out var theirs))
+                merged.Add(theirs);
+        }
+        merged.AddRange(disk.Where(item => !known.ContainsKey(keyOf(item)) && seen.Add(keyOf(item))));
+        return merged;
+    }
+
+    private static string KeyOf(BrowserBookmark b) => string.Join('\u001f', b.Folder.Prepend(BrowserLibrary.Normalize(b.Url)));
+    private static string KeyOf(BrowserHistoryEntry h) => BrowserLibrary.Normalize(h.Url).ToUpperInvariant();
+
+    private void Remember(BrowserLibrarySnapshot snapshot)
+    {
+        _knownBookmarks = Known(snapshot.Bookmarks, KeyOf);
+        _knownHistory = Known(snapshot.History, KeyOf);
+
+        static Dictionary<string, string> Known<T>(List<T> items, Func<T, string> keyOf)
+        {
+            var known = new Dictionary<string, string>();
+            foreach (var item in items)
+                known.TryAdd(keyOf(item), JsonSerializer.Serialize(item, JsonOptions));
+            return known;
+        }
+    }
+
+    private static BrowserLibrarySnapshot? Parse(string? json)
+    {
+        try { return json is null ? null : JsonSerializer.Deserialize<BrowserLibrarySnapshot>(json, JsonOptions); }
+        catch (JsonException) { return null; }
     }
 }
 

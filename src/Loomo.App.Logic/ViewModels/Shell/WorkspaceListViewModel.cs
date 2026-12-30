@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -149,7 +149,13 @@ public sealed partial class WorkspaceEntryViewModel : ObservableObject
 
 public sealed partial class WorkspaceListViewModel : ObservableObject
 {
-    private readonly WorkspaceStateStore _store;
+    /// <summary>全体の情報：どのワークスペースがあるか。すべての Loomo で 1 つ（変えたことだけを排他で書く）。</summary>
+    private readonly WorkspaceCatalogStore _catalog;
+
+    /// <summary>ワークスペース個別の情報の置き場。</summary>
+    private readonly WorkspaceRoomStore _rooms;
+
+    /// <summary>手元の写し。どれを開いているか（<c>ActiveWorkspaceId</c>）はこの Loomo のもので、別の Loomo の切替では変わらない。</summary>
     private readonly WorkspaceState _state;
 
     /// <summary>登録されている全ワークスペース（追加順）。表示の並びは <see cref="FilteredWorkspaces"/> が持つ。</summary>
@@ -180,10 +186,11 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
     /// <summary>現在アクティブな行（タイトルバーのボタン表示に使う）。</summary>
     [ObservableProperty] private WorkspaceEntryViewModel? _activeEntry;
 
-    public WorkspaceListViewModel(WorkspaceStateStore store)
+    public WorkspaceListViewModel(WorkspaceCatalogStore catalog, WorkspaceRoomStore rooms)
     {
-        _store = store;
-        _state = store.LoadForStartup();
+        _catalog = catalog;
+        _rooms = rooms;
+        _state = WorkspaceStartupLoad.Load(catalog, rooms);
 
         foreach (var snapshot in _state.Workspaces
                      .Where(w => !string.IsNullOrWhiteSpace(w.RootPath))
@@ -239,12 +246,12 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
         if (_state.ActiveWorkspaceId == snapshot.Id)
         {
             snapshot.LastUsedUtc = DateTime.UtcNow;
-            _store.Save(_state);
+            Record(snapshot);
             RefreshEntries();
             return;
         }
 
-        var loaded = await _store.LoadWorkspaceAsync(snapshot.Id, ct).ConfigureAwait(true);
+        var loaded = await _rooms.LoadWorkspaceAsync(snapshot.Id, ct).ConfigureAwait(true);
         ct.ThrowIfCancellationRequested();
         if (loaded is not null && !ReferenceEquals(loaded, snapshot))
             snapshot = ReplaceWithLoaded(snapshot, loaded);
@@ -261,7 +268,8 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
 
         snapshot.Pinned = !snapshot.Pinned;
         entry.IsPinned = snapshot.Pinned;
-        _store.Save(_state);
+        var pinned = snapshot.Pinned;
+        _catalog.Update(index => index.Edit(entry.Id, w => w.Pinned = pinned));
         RefreshEntries();
     }
 
@@ -305,11 +313,16 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
             return;
         }
 
+        // 中身を読んでから直す（読まずに一覧だけ直すと、次に開いたとき中身のほうから戻ってくる）。
+        if (!snapshot.IsDetailsLoaded && _rooms.LoadWorkspace(snapshot.Id) is { } loaded)
+            snapshot = ReplaceWithLoaded(snapshot, loaded);
         snapshot.AdditionalFolders.RemoveAll(f =>
             string.Equals(f.FolderPath, folder.Path, StringComparison.OrdinalIgnoreCase));
         snapshot.CachedAdditionalFolders?.RemoveAll(p =>
             string.Equals(p, folder.Path, StringComparison.OrdinalIgnoreCase));
-        _store.Save(_state);
+        if (snapshot.IsDetailsLoaded)
+            _rooms.Save(snapshot);
+        Record(snapshot);
         RefreshEntries();
     }
 
@@ -323,7 +336,8 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
         var trimmed = name?.Trim();
         snapshot.CustomName =
             string.IsNullOrEmpty(trimmed) || trimmed == DisplayName(snapshot.RootPath) ? null : trimmed;
-        _store.Save(_state);
+        var customName = snapshot.CustomName;
+        _catalog.Update(index => index.Edit(entry.Id, w => w.CustomName = customName));
         RefreshEntries();
     }
 
@@ -331,7 +345,8 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
     /// 相対時刻の振り直しは、ここでだけ行う（保存のたびにディスクを叩かないため）。</summary>
     public void Refresh()
     {
-        var probed = false;
+        TakeInOtherRooms();
+        var probed = new Dictionary<Guid, List<string>>();
         PruneVanishedWorktreeRooms();
         foreach (var entry in Workspaces)
         {
@@ -343,12 +358,16 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
             // 全ワークスペースの state.json を読みに行くのは重い。
             if (FindSnapshot(entry.Id) is { IsDetailsLoaded: false, CachedAdditionalFolders: null } stale)
             {
-                stale.CachedAdditionalFolders = _store.LoadWorkspace(stale.Id)?.FolderPaths.ToList() ?? [];
-                probed = true;
+                stale.CachedAdditionalFolders = _rooms.LoadWorkspace(stale.Id)?.FolderPaths.ToList() ?? [];
+                probed[stale.Id] = stale.CachedAdditionalFolders;
             }
         }
-        if (probed)
-            _store.Save(_state);
+        if (probed.Count > 0)
+            _catalog.Update(index =>
+            {
+                foreach (var (id, folders) in probed)
+                    index.Edit(id, w => w.AdditionalFolders = folders);
+            });
         RefreshEntries();
     }
 
@@ -391,9 +410,10 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
             var summary = FindSnapshot(entry.Id) is { } snapshot ? WorkspaceSummary.From(snapshot) : null;
             _state.Workspaces.RemoveAll(w => w.Id == entry.Id);
             Workspaces.Remove(entry);
-            _store.DeleteWorkspace(entry.Id, summary);
+            _rooms.DeleteWorkspace(entry.Id, summary);
         }
-        _store.Save(_state);
+        var dropped = entries.Select(e => e.Id).ToHashSet();
+        _catalog.Update(index => index.Workspaces.RemoveAll(w => dropped.Contains(w.Id)));
         RemoveWorkspaceCommand.NotifyCanExecuteChanged();
         RefreshEntries();
 
@@ -402,19 +422,18 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
     }
 
     /// <summary>一覧から削除して、まだ戻せるワークスペース（§24.135）。</summary>
-    public IReadOnlyList<RemovedWorkspace> RemovedWorkspaces() => _store.ListRemoved();
+    public IReadOnlyList<RemovedWorkspace> RemovedWorkspaces() => _rooms.ListRemoved();
 
     /// <summary>削除したワークスペースを、配置・タブ・未保存の編集ごと一覧へ戻して開く。同じフォルダーを開き直していたら、
     /// そちらと入れ替える（入れ替えたほうも戻せる側へ回る）。</summary>
     public bool RestoreRemoved(RemovedWorkspace removed)
     {
-        if (!_store.RestoreRemoved(removed.Summary.Id))
+        TakeInOtherRooms();
+        if (!_rooms.RestoreRemoved(removed.Summary.Id))
             return false;
         var replaced = FindByRoot(removed.Summary.RootPath)?.Id;
         var snapshot = removed.Summary.ToSnapshot();
-        _state.Workspaces.Add(snapshot);
-        Workspaces.Insert(0, new WorkspaceEntryViewModel(snapshot));
-        RemoveWorkspaceCommand.NotifyCanExecuteChanged();
+        AddRoom(snapshot);
         Activate(snapshot);
         if (replaced is { } id)
             Drop(Workspaces.Where(w => w.Id == id).ToList());
@@ -430,6 +449,7 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
     public void ActivateWorktree(
         WorktreeSwitchRequest request, WorkspaceSnapshot? current, Func<string, bool> exists)
     {
+        TakeInOtherRooms();
         var fullPath = Path.GetFullPath(request.Target);
         if (FindByRoot(fullPath) is { } existing)
         {
@@ -448,9 +468,8 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
         var seed = WorktreeRoomSeed.Seed(current, request, exists);
         // 畳み先は本体のワークツリー。本体へ移るときは（ワークツリーの部屋から写したとしても）子にしない。
         seed.WorktreeOf = SamePath(fullPath, request.Main) ? null : Path.GetFullPath(request.Main);
-        _state.Workspaces.Add(seed);
-        Workspaces.Insert(0, new WorkspaceEntryViewModel(seed));
-        RemoveWorkspaceCommand.NotifyCanExecuteChanged();
+        AddRoom(seed);
+        _rooms.SaveDeferred(seed);
         Activate(seed);
     }
 
@@ -477,16 +496,16 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
             || FindByRoot(Path.GetFullPath(newPath)) is not null
             || Workspaces.FirstOrDefault(w => w.Id == snapshot.Id) is not { } entry)
             return false;
-        var full = snapshot.IsDetailsLoaded ? snapshot : _store.LoadWorkspace(snapshot.Id) ?? snapshot;
+        var full = snapshot.IsDetailsLoaded ? snapshot : _rooms.LoadWorkspace(snapshot.Id) ?? snapshot;
         var moved = WorktreeRoomSeed.Seed(full,
             new WorktreeSwitchRequest(newPath, oldPath, main, [oldPath, newPath, main]), exists);
         moved.WorktreeOf = main;
         moved.CustomName = snapshot.CustomName;
         moved.Pinned = snapshot.Pinned;
         moved.LastUsedUtc = snapshot.LastUsedUtc;
-        _state.Workspaces.Add(moved);
-        Workspaces.Insert(Math.Max(0, Workspaces.IndexOf(entry)), new WorkspaceEntryViewModel(moved));
-        Drop([entry]);   // 保存と一覧の組み直しはここで 1 回
+        AddRoom(moved, Math.Max(0, Workspaces.IndexOf(entry)));
+        _rooms.Save(moved);
+        Drop([entry]);   // 一覧の組み直しはここで 1 回
         return true;
     }
 
@@ -527,6 +546,7 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
 
     public void ActivateFolder(string path)
     {
+        TakeInOtherRooms();   // 別の Loomo が同じフォルダーを載せていたら、それを開く（同じフォルダーの行を 2 つ作らない）
         var fullPath = Path.GetFullPath(path);
         var snapshot = _state.Workspaces.FirstOrDefault(w =>
             string.Equals(Path.GetFullPath(w.RootPath), fullPath, StringComparison.OrdinalIgnoreCase));
@@ -541,9 +561,8 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
                 // 新しい部屋の既定はドック（WorkspaceSessionCoordinator.DefaultDisplayMode）。
                 Mode = WorkspaceSessionCoordinator.DefaultDisplayMode,
             };
-            _state.Workspaces.Add(snapshot);
-            Workspaces.Insert(0, new WorkspaceEntryViewModel(snapshot));
-            RemoveWorkspaceCommand.NotifyCanExecuteChanged();
+            AddRoom(snapshot);
+            _rooms.SaveDeferred(snapshot);
         }
 
         Activate(snapshot);
@@ -566,15 +585,74 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
             return;
 
         _state.Workspaces[index] = snapshot;
-        if (immediate) _store.Save(_state);
-        else _store.SaveDeferred(_state);
+        if (immediate) _rooms.Save(snapshot);
+        else _rooms.SaveDeferred(snapshot);
+        Record(snapshot, immediate);
         RefreshEntries();
     }
 
+    /// <summary>開いているワークスペースを書き、積んである書き込みも終わらせる。</summary>
     public void Persist()
     {
-        _store.Save(_state);
+        if (ActiveWorkspace is { IsDetailsLoaded: true } active)
+            SaveSnapshot(active);
+        _rooms.Flush();
+        _catalog.Flush();
+    }
+
+    /// <summary>1 件の様子（場所・最終利用・フォルダー）を全体の一覧へ載せる。</summary>
+    private void Record(WorkspaceSnapshot snapshot, bool immediate = true)
+    {
+        var summary = WorkspaceSummary.From(snapshot);
+        if (immediate) _catalog.Update(index => index.Record(summary));
+        else _catalog.UpdateDeferred(index => index.Record(summary));
+    }
+
+    /// <summary>新しいワークスペースを手元と全体の一覧に載せる。</summary>
+    private void AddRoom(WorkspaceSnapshot snapshot, int at = 0)
+    {
+        _state.Workspaces.Add(snapshot);
+        Workspaces.Insert(at, new WorkspaceEntryViewModel(snapshot));
+        Record(snapshot, immediate: false);
+        RemoveWorkspaceCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>別の Loomo が全体の一覧へ加えた変更（足した・外した・ピン留め・名前）を手元へ取り込む。
+    /// この Loomo が開いているものは、よそで一覧から外されていても残す（次の保存で一覧へ戻る）。</summary>
+    private void TakeInOtherRooms()
+    {
+        if (_catalog.Read() is not { } index)
+            return;
+        foreach (var summary in index.Workspaces)
+        {
+            if (FindSnapshot(summary.Id) is not { } mine)
+            {
+                var added = summary.ToSnapshot();
+                _state.Workspaces.Add(added);
+                if (!string.IsNullOrWhiteSpace(added.RootPath))
+                    Workspaces.Add(new WorkspaceEntryViewModel(added));
+                continue;
+            }
+            (mine.Pinned, mine.CustomName) = (summary.Pinned, summary.CustomName);
+            if (mine.Id == _state.ActiveWorkspaceId)
+                continue;
+            if (summary.LastUsedUtc > mine.LastUsedUtc)
+                mine.LastUsedUtc = summary.LastUsedUtc;
+            if (!mine.IsDetailsLoaded)
+                mine.CachedAdditionalFolders = summary.AdditionalFolders;
+        }
+        var alive = index.Workspaces.Select(w => w.Id).ToHashSet();
+        var gone = _state.Workspaces.Where(w => !alive.Contains(w.Id) && w.Id != _state.ActiveWorkspaceId).Select(w => w.Id).ToList();
+        foreach (var id in gone)
+        {
+            _state.Workspaces.RemoveAll(w => w.Id == id);
+            if (Workspaces.FirstOrDefault(w => w.Id == id) is { } entry)
+                Workspaces.Remove(entry);
+        }
+        RemoveWorkspaceCommand.NotifyCanExecuteChanged();
         RefreshEntries();
+        foreach (var id in gone)
+            WorkspaceRemoved?.Invoke(this, id);
     }
 
     /// <param name="adjust">読み込んだ実体を開く直前に手を入れる（ワークツリーの部屋へレイアウトを持ってくる等）。
@@ -584,16 +662,20 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
         if (_state.ActiveWorkspaceId == snapshot.Id)
         {
             snapshot.LastUsedUtc = DateTime.UtcNow;
-            _store.Save(_state);
+            Record(snapshot);
             RefreshEntries();
             return;
         }
 
-        var loaded = _store.LoadWorkspace(snapshot.Id);
+        var loaded = _rooms.LoadWorkspace(snapshot.Id);
         if (loaded is not null && !ReferenceEquals(loaded, snapshot))
             snapshot = ReplaceWithLoaded(snapshot, loaded);
 
-        adjust?.Invoke(snapshot);
+        if (adjust is not null)
+        {
+            adjust(snapshot);
+            _rooms.SaveDeferred(snapshot);
+        }
         ActivateLoaded(snapshot);
     }
 
@@ -614,16 +696,20 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
         if (_state.ActiveWorkspaceId == snapshot.Id)
         {
             snapshot.LastUsedUtc = DateTime.UtcNow;
-            _store.Save(_state);
+            Record(snapshot);
             RefreshEntries();
             return;
         }
 
         snapshot.LastUsedUtc = DateTime.UtcNow;
         _state.ActiveWorkspaceId = snapshot.Id;
-        // ここでは保存しない。購読側（ShellWindow.SwitchWorkspaceAsync）が冒頭で
-        // captureCurrent の即時スナップショット保存を行い、その _store.Save が
-        // 新しい ActiveWorkspaceId を含む _state 全体を永続化する。二重書込を避ける。
+        // 一覧には「最後に開いたもの」（次の起動で開くワークスペース）も載る。中身は購読側（ShellWindow）が書く。
+        var summary = WorkspaceSummary.From(snapshot);
+        _catalog.UpdateDeferred(index =>
+        {
+            index.Record(summary);
+            index.ActiveWorkspaceId = summary.Id;
+        });
         RefreshEntries();
         WorkspaceActivated?.Invoke(this, snapshot);
     }

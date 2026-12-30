@@ -277,7 +277,7 @@ public sealed class ViewerTests : IDisposable
               "api": ["run"],
               "commands": {
                 "echo": { "command": "Write-Output \"arg=$env:LOOMO_ARG_1 n=$env:LOOMO_ARGC\"; Write-Output \"in=$LoomoInput\"; exit 3", "timeoutSeconds": 120 },
-                "where": { "command": "(Get-Location).Path", "cwd": "viewer" }
+                "where": { "command": "(Get-Location).Path", "cwd": "viewer", "timeoutSeconds": 120 }
               }
             }
             """);

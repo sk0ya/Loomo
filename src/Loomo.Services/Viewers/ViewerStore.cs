@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using sk0ya.Loomo.Core.Viewers;
+using sk0ya.Loomo.Core.Files;
 using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.Services.Viewers;
@@ -179,14 +180,21 @@ public sealed class ViewerRoomState
         return created;
     }
 
+    /// <summary>変える前に入る：別の Loomo が許した・開いた記録を読み直してから、自分の 1 つを足す（丸ごと上書きしない）。</summary>
+    private IDisposable Begin()
+    {
+        var turn = ExclusiveFile.Enter(_path);
+        if (File.Exists(_path) && Load(_path) is { Count: > 0 } current)
+            _root = current;
+        return turn;
+    }
+
     private void Save()
     {
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            var temp = _path + ".tmp";
-            File.WriteAllText(temp, _root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-            File.Move(temp, _path, overwrite: true);
+            var json = _root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+            ExclusiveFile.Update(_path, _ => json);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* 覚えられなくてもViewerは動く */ }
     }
@@ -202,6 +210,7 @@ public sealed class ViewerRoomState
     {
         lock (_gate)
         {
+            using var turn = Begin();
             Section("approved")[manifest.Id] = manifest.Fingerprint;
             Save();
         }
@@ -228,6 +237,7 @@ public sealed class ViewerRoomState
     {
         lock (_gate)
         {
+            using var turn = Begin();
             _root["open"] = new JsonArray(open.Select(id => (JsonNode)id).ToArray());
             _root["active"] = active;
             Save();
@@ -239,6 +249,7 @@ public sealed class ViewerRoomState
     {
         lock (_gate)
         {
+            using var turn = Begin();
             var usage = Section("usage");
             if (usage[id] is not JsonObject days)
                 usage[id] = days = new JsonObject();

@@ -112,7 +112,11 @@ controllers/policies. XAML in `Loomo.App` reaches the XAML-less projects' types 
 into every App-layer project), never `assembly=` — so moving a type between those projects doesn't touch XAML. Such
 types and `x:Static` members must be **public**, since BAML can't resolve another assembly's internals. `UseReferenceAssembliesForMarkupCompile` in `Loomo.App.csproj` hands the markup
 compiler reference assemblies so a body-only edit below App doesn't recompile every XAML.
-DI is wired in `src/Loomo.App/App.xaml.cs` + `DependencyInjection/`; concrete services are registered as concrete
+DI is wired in `src/Loomo.App/App.xaml.cs` + `DependencyInjection/` in **two systems**: `AddLoomoShared` (Singleton: settings,
+workspace catalog, bookmarks, trail — one for everything) and `AddLoomoRoom` (Scoped: folders, tabs, terminals, git, views — one
+scope per workspace room). Shared must not depend on room services (scope validation + a test fail). A file shared by every running
+Loomo is written only through `ExclusiveFile.Update` (read latest under a cross-process lock, apply your one change, swap), never
+rewritten from memory; per-workspace files (`WorkspaceRoomStore`) are written one room at a time. Concrete services are registered as concrete
 **and** interface so one instance backs both. UI is MVVM (CommunityToolkit.Mvvm), panes talk via `WeakReferenceMessenger`.
 
 ### Multi-root workspaces — ask the workspace
@@ -133,7 +137,7 @@ must use `--no-optional-locks` (else the `.git` watcher re-fires on its own inde
 ### Threading and persistence (§31.15)
 
 Keep editor operations off the UI thread: build the plan where the state is readable, run it on a writer thread
-(`FileWritePlan` + `DeferredWriteQueue`, `WorkspaceStateStore.SaveDeferred`, `TrailStore.AppendDeferred`,
+(`FileWritePlan` + `DeferredWriteQueue`, `WorkspaceRoomStore.SaveDeferred`, `TrailStore.AppendDeferred`,
 `PreparedFileLoad.Prepare`). **No disk write or full-buffer copy (`VimEditorControl.Text`) on a per-keystroke
 path.** A syntax language registered into the editor must implement `ILineStateSyntaxLanguage`, or every keystroke
 re-tokenizes the whole file. Child-process output is read through `ChildProcessIo` (dedicated threads), never the

@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using sk0ya.Loomo.Core.Files;
 using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.App.Services;
@@ -253,6 +254,7 @@ public sealed class EditorPositionStore : IDisposable
     /// <summary>書き出しスレッドで：他プロセスの分を取り込み、その時点の表を書く。</summary>
     private void WriteNow()
     {
+        using var turn = ExclusiveFile.Enter(_file);   // 読み直しから差し替えまでを 1 人ずつ
         var disk = ReadFile();
         string json;
         lock (_gate)

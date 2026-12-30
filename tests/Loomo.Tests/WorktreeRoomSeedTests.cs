@@ -245,7 +245,7 @@ public class WorktreeRoomListTests
         => Directory.CreateDirectory(Path.Combine(under ?? Path.GetTempPath(), $"loomo-wt-{Guid.NewGuid():N}")).FullName;
 
     private static WorkspaceListViewModel NewList()
-        => new(new WorkspaceStateStore(Path.Combine(Path.GetTempPath(), $"loomo-workspaces-{Guid.NewGuid():N}.json")));
+        => new WorkspaceStores(Path.Combine(Path.GetTempPath(), $"loomo-workspaces-{Guid.NewGuid():N}.json")).List();
 
     private static WorktreeSwitchRequest To(string target, string from, string main, params string[] others)
         => new(target, from, main, [main, target, from, .. others]);
@@ -336,7 +336,7 @@ public class WorktreeRoomListTests
         mainRoom.EditorTabs.Add(new EditorTabSnapshot { FilePath = Path.Combine(main, "a.txt") });
         sut.ActivateWorktree(To(worktree, main, main), mainRoom, _ => true);
         var oldRoom = activated[^1];
-        oldRoom.CustomName = "調査";
+        sut.Rename(sut.Workspaces.Single(w => w.Id == oldRoom.Id), "調査");
         sut.ActivateWorktree(To(main, worktree, main), oldRoom, _ => true);   // 本体へ戻る（動かすのは開いていない部屋）
 
         Assert.True(sut.MoveWorktreeRoom(worktree, movedTo, _ => true));
@@ -481,14 +481,14 @@ public class WorktreeRoomListTests
         var storePath = Path.Combine(Path.GetTempPath(), $"loomo-workspaces-{Guid.NewGuid():N}.json");
         var main = NewDir();
         var worktree = NewDir(main);
-        var first = new WorkspaceListViewModel(new WorkspaceStateStore(storePath));
+        var first = new WorkspaceStores(storePath).List();
         WorkspaceSnapshot? last = null;
         first.WorkspaceActivated += (_, s) => last = s;
         first.ActivateFolder(main);
         first.ActivateWorktree(To(worktree, main, main), last, _ => true);
         first.Persist();
 
-        var reloaded = new WorkspaceListViewModel(new WorkspaceStateStore(storePath));
+        var reloaded = new WorkspaceStores(storePath).List();
 
         Assert.Equal(main, reloaded.Workspaces.Single(w => w.RootPath == worktree).WorktreeOf);
     }

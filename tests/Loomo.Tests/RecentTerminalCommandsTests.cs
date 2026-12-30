@@ -229,7 +229,7 @@ public class RecentTerminalCommandsTests
         Directory.CreateDirectory(dir);
         try
         {
-            using var store = new WorkspaceStateStore(Path.Combine(dir, "workspaces.json"));
+            using var store = new WorkspaceStores(Path.Combine(dir, "workspaces.json"));
             var state = new WorkspaceState();
             state.Workspaces.Add(new WorkspaceSnapshot
             {

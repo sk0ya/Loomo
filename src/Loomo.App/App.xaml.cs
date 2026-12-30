@@ -11,7 +11,11 @@ namespace sk0ya.Loomo.App;
 
 public partial class App : Application
 {
+    /// <summary>全体の系統（設定・ワークスペースの一覧など）。</summary>
     private ServiceProvider? _services;
+
+    /// <summary>ワークスペース個別の系統。スコープ 1 つが部屋 1 つ。</summary>
+    private IServiceScope? _room;
     private InstanceRelayServer? _relay;
     /// <summary>新しい版へ乗り換えるために閉じている（ターミナルのシェルを常駐ホストに残す）。</summary>
     private bool _handoff;
@@ -65,7 +69,7 @@ public partial class App : Application
         // ワークスペース一覧＋アクティブぶんの読込（実測 ~137ms。大半は System.Text.Json の初回コスト）は
         // ShellViewModel の解決中＝WPF 初期化と直列に払っていた。ここで先に走らせておくと、その時間が
         // WPF 初期化と並走して消える。結果を受け取るのは WorkspaceListViewModel の ctor。
-        WorkspaceStateStore.BeginStartupLoad();
+        WorkspaceStartupLoad.Begin();
 
         base.OnStartup(e);
         sk0ya.Loomo.Services.Terminal.TerminalTraceLog.Start();   // 再現しない端末の不具合の手がかり（§34.14）
@@ -78,7 +82,9 @@ public partial class App : Application
         // どれも使わない。臨界パスを縮めるため最小の ServiceProvider を直接構築する。
         var services = new ServiceCollection();
         ConfigureServices(services);
-        _services = services.BuildServiceProvider();
+        _services = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+        _room = _services.CreateScope();
+        var room = _room.ServiceProvider;
         StartupProfiler.Mark("ServiceProvider 構築完了");
 
         _services.GetRequiredService<AppBootstrapper>().Initialize();
@@ -102,7 +108,11 @@ public partial class App : Application
         var pendingImport = ApplyPendingPasswordImport();
 
         // 前回のプロセスが残した上書き退避先を片付ける（台帳に控えたぶんだけ）。臨界パスへは載せない。
-        _ = System.Threading.Tasks.Task.Run(ConflictBackupJournal.Sweep);
+        // 別の Loomo が動いているあいだは触らない——そちらの「元に戻す」がまだ使う。
+        _ = System.Threading.Tasks.Task.Run(() =>
+        {
+            if (!OtherLoomoRunning()) ConflictBackupJournal.Sweep();
+        });
 
         // タスクバーの Recent から起動された場合も、通常のフォルダー引数と同じ経路で
         // ワークスペースを先にアクティブ化する。ShellWindow 解決後だと空の初期ペインを
@@ -110,7 +120,7 @@ public partial class App : Application
         // 中継の受け口はウィンドウより先に立てる。同時に起こされた兄弟プロセス（複数ファイルを一度に開いた等）が
         // 待っているのはこれ——立ったら取り合いを降りて、後から来た要求を受け始める（届いたものは初フレームまで溜める）。
         _relay = new InstanceRelayServer(InstanceRelay.PipeName(Environment.ProcessId));
-        var workspace = _services.GetRequiredService<IWorkspaceService>();
+        var workspace = room.GetRequiredService<IWorkspaceService>();
         // ローカル HTML が部品として読める範囲＝そのページを担当するワークスペースフォルダー（§21.5.1）。
         LocalFileServer.UseWorkspace(workspace);
         workspace.FoldersChanged += (_, _) => _relay.SetFolders(workspace.Folders);
@@ -118,11 +128,11 @@ public partial class App : Application
         ExternalOpenStartup.ReleaseElection();
 
         if (startupRequest.WorkspaceFolder is { } startupFolder)
-            _services.GetRequiredService<WorkspaceListViewModel>().ActivateFolder(startupFolder);
+            room.GetRequiredService<WorkspaceListViewModel>().ActivateFolder(startupFolder);
 
-        var shell = _services.GetRequiredService<ShellWindow>();
+        var shell = room.GetRequiredService<ShellWindow>();
         shell.AttachExternalOpen(_relay, startupRequest);
-        shell.AttachFileMoveParticipant(_services.GetRequiredService<LspFileMoveParticipant>());
+        shell.AttachFileMoveParticipant(room.GetRequiredService<LspFileMoveParticipant>());
         StartupProfiler.Mark("ShellWindow 解決完了");
         // 新しい版への乗り換え（普段使いの安定版の入れ替え）：ふつうに閉じるがホストへ「終わる」とは言わない。
         // シェルは落ちたときと同じく常駐ホストに残り、次に起きた版が同じタブ ID で繋ぎ直す——ターミナルの
@@ -153,7 +163,7 @@ public partial class App : Application
         // 裏での取得（§24.92）は初フレームの後から。起動の重い時間に git を足さない。
         shell.ContentRendered += (_, _) =>
         {
-            var autoFetch = _services.GetRequiredService<GitAutoFetchScheduler>();
+            var autoFetch = room.GetRequiredService<GitAutoFetchScheduler>();
             autoFetch.TerminalGitRunning = shell.IsRemoteGitRunningInTerminal;   // ターミナルの git とぶつけない
             autoFetch.Start();
         };
@@ -198,10 +208,8 @@ public partial class App : Application
     private static void ConfigureServices(IServiceCollection services)
     {
         services
-            .AddLoomoCore()
-            .AddLoomoGit()
-            .AddLoomoEditorSupport()
-            .AddLoomoPresentation();
+            .AddLoomoShared()
+            .AddLoomoRoom();
     }
 
     // アプリを落としうる 3 系統の未処理例外をそれぞれ捕まえ、crash.log に残して人に見せる。
@@ -268,6 +276,12 @@ public partial class App : Application
     /// <summary>同じ例外の連発は、全文もダイアログも 1 回だけ。30 秒途切れたら別の出来事として扱う。</summary>
     private readonly UnhandledExceptionRuns _exceptionRuns = new(TimeSpan.FromSeconds(30));
 
+    private static bool OtherLoomoRunning()
+    {
+        using var me = System.Diagnostics.Process.GetCurrentProcess();
+        return System.Diagnostics.Process.GetProcessesByName(me.ProcessName).Length > 1;
+    }
+
     private static string CrashLogPath => Path.Combine(LoomoDataPaths.Roaming, "crash.log");
 
     private void WriteCrashLog(Exception exception, string source)
@@ -320,7 +334,7 @@ public partial class App : Application
     {
         // 上書き貼り付けの退避先（.loomo-conflict-*）は Undo のためだけに残している隠しコピーなので、
         // 履歴と一緒にここで捨てる。落ちて通らなかったぶんは次回起動の Sweep が拾う。
-        try { _services?.GetService<FileOperationHistory>()?.Clear(); } catch { }
+        try { _room?.ServiceProvider.GetService<FileOperationHistory>()?.Clear(); } catch { }
         sk0ya.Loomo.App.Services.SignInDialogRaiser.Stop();
         _selfUpdate?.Dispose();
         // 端末の常駐ホスト（§34.6）：最後の Loomo が正常に終わるならシェルを残さない。落ちたときはここを通らないので、
@@ -331,6 +345,7 @@ public partial class App : Application
         if (_handoffTo is { } next)
             StartHandoffTarget(next);
         _relay?.Dispose();
+        _room?.Dispose();
         _services?.Dispose();
         AppendCrashLog(_exceptionRuns.Flush());
         base.OnExit(e);

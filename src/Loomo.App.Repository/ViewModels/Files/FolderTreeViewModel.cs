@@ -203,7 +203,7 @@ public sealed partial class FolderTreeViewModel : ObservableObject
     public IShellFileOperations ShellOperations => _shellOperations;
 
     /// <summary>Windows Explorer のクイックアクセス／ホームの実状態を操作するアダプター。
-    /// WorkspaceStateStore には複製せず、Explorer を正本として扱う。</summary>
+    /// WorkspaceRoomStore には複製せず、Explorer を正本として扱う。</summary>
     public IQuickAccessService QuickAccess => _quickAccess;
 
     // 作られた UI スレッド。背景からの知らせはここへ渡す（UiDispatch.Post の owner）。

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -11,363 +11,42 @@ using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.App.Services;
 
-/// <summary>workspaces.json（実機で 380KB 規模）の<b>読み書き</b>用 System.Text.Json ソースジェネレータ文脈。
-/// 起動時、ShellViewModel 解決中（初フレーム前）に <see cref="WorkspaceStateStore.Load"/> がこの巨大JSONを
-/// デシリアライズし、ワークスペース切替のたびに <see cref="WorkspaceStateStore.Save"/> が同サイズを直列化するため、
-/// リフレクションのメタデータ生成コストを両経路から外す。enum は数値・camelCase・インデント付きで
-/// 既存ファイルとバイト一致する（書込経路をリフレクションから移しても出力フォーマットは変わらない）。</summary>
+/// <summary>一覧（<c>workspaces.json</c>）と各ワークスペースの中身（<c>workspaces/{id}/state.json</c>）の読み書き用の
+/// System.Text.Json ソースジェネレータ文脈。起動の初フレーム前と切替のたびに通るので、リフレクションのメタデータ生成を外す。
+/// enum は数値・camelCase・インデント付き。</summary>
 [JsonSourceGenerationOptions(WriteIndented = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(WorkspaceState))]
 [JsonSerializable(typeof(WorkspaceIndex))]
 [JsonSerializable(typeof(WorkspaceSummary))]
 internal partial class WorkspaceStateJsonContext : JsonSerializerContext;
 
-public sealed class WorkspaceStateStore : IDisposable
-{
-    private readonly string _filePath;
-    private readonly string _workspaceDirectory;
-    private readonly string _removedDirectory;
-    private readonly DeferredWriteQueue _writes = new("LoomoWorkspaceSave");
-
-    public WorkspaceStateStore() : this(DefaultPath()) { }
-
-    public WorkspaceStateStore(string filePath)
-    {
-        _filePath = filePath;
-        _workspaceDirectory = Path.Combine(Path.GetDirectoryName(filePath)!, "workspaces");
-        _removedDirectory = Path.Combine(Path.GetDirectoryName(filePath)!, "workspaces-removed");
-    }
-
-    /// <summary>積んである書き出しを待ってから終わる（終了時に下書きを落とさない）。</summary>
-    public void Dispose()
-    {
-        _writes.Flush();
-        _writes.Dispose();
-    }
-
-    public static string DefaultPath() => Path.Combine(
-        LoomoDataPaths.Roaming, "workspaces.json");
-
-    // 起動時の先読み。索引＋アクティブぶんの読込と System.Text.Json の初回コスト（実機 ~137ms）は
-    // WPF の初期化と重ならない位置（ShellViewModel 解決中）で払っていた。App.OnStartup の頭で
-    // これを始めておくと、その時間が WPF 初期化と並走して消える。
-    private static Task<WorkspaceState>? _startupLoad;
-
-    /// <summary>既定パスの起動時読込をバックグラウンドで先に始める（結果は最初の
-    /// <see cref="LoadForStartup"/> が受け取る）。まだ書き出しが一つも無い起動直後にだけ呼ぶこと。</summary>
-    public static void BeginStartupLoad()
-    {
-        if (_startupLoad is not null) return;
-        var path = DefaultPath();
-        _startupLoad = Task.Run(() =>
-        {
-            using var store = new WorkspaceStateStore(path);
-            return store.ReadForStartup();
-        });
-    }
-
-    public WorkspaceState Load()
-    {
-        _writes.Flush();   // 積んである書き出しより前の内容を読まない
-        if (!File.Exists(_filePath))
-            return new WorkspaceState();
-
-        try
-        {
-            var json = File.ReadAllText(_filePath);
-            var index = JsonSerializer.Deserialize(json, WorkspaceStateJsonContext.Default.WorkspaceIndex);
-            if (index?.Version == 2)
-            {
-                return new WorkspaceState
-                {
-                    ActiveWorkspaceId = index.ActiveWorkspaceId,
-                    Workspaces = index.Workspaces.Select(summary =>
-                    {
-                        var workspace = LoadWorkspace(summary.Id) ?? summary.ToSnapshot();
-                        foreach (var tab in workspace.EditorTabs)
-                            tab.Text = tab.LoadText();
-                        return workspace;
-                    }).ToList()
-                };
-            }
-
-            return JsonSerializer.Deserialize(json, WorkspaceStateJsonContext.Default.WorkspaceState)
-                ?? new WorkspaceState();
-        }
-        catch
-        {
-            return new WorkspaceState();
-        }
-    }
-
-    /// <summary>起動用。一覧とアクティブなワークスペースだけを読み、他の詳細は切替時まで遅延する。
-    /// <see cref="BeginStartupLoad"/> で先読みが始まっていればその結果を受け取る（待ちになるのは
-    /// まだ終わっていないときだけ）。</summary>
-    public WorkspaceState LoadForStartup()
-    {
-        if (string.Equals(_filePath, DefaultPath(), StringComparison.OrdinalIgnoreCase)
-            && Interlocked.Exchange(ref _startupLoad, null) is { } prefetched)
-        {
-            // 先読みが落ちていたら黙って通常経路で読み直す（起動を止めない）。
-            try { return prefetched.GetAwaiter().GetResult(); }
-            catch { }
-        }
-
-        return ReadForStartup();
-    }
-
-    private WorkspaceState ReadForStartup()
-    {
-        _writes.Flush();
-        if (!File.Exists(_filePath)) return new WorkspaceState();
-        try
-        {
-            var json = File.ReadAllText(_filePath);
-            var index = JsonSerializer.Deserialize(json, WorkspaceStateJsonContext.Default.WorkspaceIndex);
-            if (index?.Version == 2)
-            {
-                return new WorkspaceState
-                {
-                    ActiveWorkspaceId = index.ActiveWorkspaceId,
-                    Workspaces = index.Workspaces.Select(s => s.Id == index.ActiveWorkspaceId
-                        ? LoadWorkspace(s.Id) ?? s.ToSnapshot()
-                        : s.ToSnapshot()).ToList()
-                };
-            }
-
-            // 旧形式は一度だけ全読込し、直ちに分割形式へ移行する。
-            var legacy = JsonSerializer.Deserialize(json, WorkspaceStateJsonContext.Default.WorkspaceState)
-                ?? new WorkspaceState();
-            Save(legacy);
-            return legacy;
-        }
-        catch { return new WorkspaceState(); }
-    }
-
-    public WorkspaceSnapshot? LoadWorkspace(Guid id)
-    {
-        _writes.Flush();
-        var path = StatePath(id);
-        if (!File.Exists(path)) return null;
-        try
-        {
-            var state = JsonSerializer.Deserialize(
-                File.ReadAllText(path), WorkspaceStateJsonContext.Default.WorkspaceState);
-            var workspace = state?.Workspaces.FirstOrDefault();
-            if (workspace is null) return null;
-            workspace.IsDetailsLoaded = true;
-            foreach (var tab in workspace.EditorTabs)
-            {
-                var draft = DraftPath(id, tab.Id);
-                if (File.Exists(draft)) tab.DeferredTextPath = draft;
-            }
-            return workspace;
-        }
-        catch { return null; }
-    }
-
-    /// <summary>ワークスペース詳細をバックグラウンドで読む。JSON の読み込みは UI スレッドで行わない。</summary>
-    public Task<WorkspaceSnapshot?> LoadWorkspaceAsync(Guid id, CancellationToken ct = default)
-        => Task.Run(() => LoadWorkspace(id), ct);
-
-    /// <summary>状態を同期でディスクへ書き出す。書込直後の <see cref="Load"/>（別インスタンス含む）が
-    /// 確実に最新を読めるよう、あえて同期のまま（read-after-write の耐久性契約）。直列化はソース
-    /// ジェネレータ経路でリフレクションコストを外す。呼び出し回数は切替経路側で間引く。
-    /// <para>積んである遅延書き出し（<see cref="SaveDeferred"/>）を先に片付けてから書く——順序が入れ替わると、
-    /// 古い計画がここで書いたものを上書きする。</para></summary>
-    public void Save(WorkspaceState state)
-    {
-        _writes.Flush();
-        BuildSavePlan(state).Execute();
-    }
-
-    /// <summary>
-    /// 状態の<b>組み立てだけ</b>を呼び出しスレッドで行い、ディスクへの書き出しは書き出し専用スレッドへ回す。
-    /// 打鍵・タブ切替のたびに走る定期保存の入口はこちら（実測で 1 回 9〜10ms のうち大半が下書きの書き出し＝
-    /// ディスク。UI スレッドで払う理由がない。§31.15）。
-    /// <para>読み直しの直前など、確実にディスクへ載っていてほしい場所では <see cref="Flush"/> を通すこと。
-    /// <see cref="Save"/>／<see cref="Load"/>／<see cref="DeleteWorkspace"/> は自分で通す。</para>
-    /// </summary>
-    public void SaveDeferred(WorkspaceState state) => _writes.Enqueue(BuildSavePlan(state));
-
-    /// <summary>積んである遅延書き出しが終わるまで待つ。</summary>
-    public void Flush() => _writes.Flush();
-
-    private FileWritePlan BuildSavePlan(WorkspaceState state)
-    {
-        var plan = new FileWritePlan()
-            .EnsureDirectory(Path.GetDirectoryName(_filePath)!)
-            .EnsureDirectory(_workspaceDirectory);
-
-        foreach (var workspace in state.Workspaces.Where(w => w.IsDetailsLoaded))
-            PlanWorkspace(plan, workspace);
-
-        var index = new WorkspaceIndex
-        {
-            Version = 2,
-            ActiveWorkspaceId = state.ActiveWorkspaceId,
-            Workspaces = state.Workspaces.Select(WorkspaceSummary.From).ToList()
-        };
-        return plan.WriteAllText(_filePath,
-            JsonSerializer.Serialize(index, WorkspaceStateJsonContext.Default.WorkspaceIndex));
-    }
-
-    /// <summary>削除したワークスペースを戻せる期間（§24.135）。</summary>
-    public static readonly TimeSpan KeepRemovedFor = TimeSpan.FromDays(30);
-
-    private const string RemovedSummaryFile = "removed.json";
-
-    /// <summary>保存先から外す。<paramref name="summary"/> を渡すと、消さずに脇へ移して <see cref="KeepRemovedFor"/> の
-    /// あいだ戻せるようにする（配置・タブ・未保存の編集ごと・§24.135）。</summary>
-    public void DeleteWorkspace(Guid id, WorkspaceSummary? summary = null)
-    {
-        _writes.Flush();   // 消した先を、積んである計画に書き戻させない
-        PurgeRemoved(DateTime.UtcNow);
-        var dir = WorkspacePath(id);
-        if (!Directory.Exists(dir)) return;
-        if (summary is not null)
-        {
-            try
-            {
-                File.WriteAllText(Path.Combine(dir, RemovedSummaryFile),
-                    JsonSerializer.Serialize(summary, WorkspaceStateJsonContext.Default.WorkspaceSummary));
-                Directory.CreateDirectory(_removedDirectory);
-                var target = RemovedPath(id);
-                if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
-                Directory.Move(dir, target);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // 移せなければ残しておく。一覧からは外れているので開かれないが、未保存の編集を消すよりよい。
-            }
-            return;
-        }
-        Directory.Delete(dir, recursive: true);
-    }
-
-    /// <summary>戻せるワークスペース。新しく削除した順。</summary>
-    public IReadOnlyList<RemovedWorkspace> ListRemoved()
-    {
-        if (!Directory.Exists(_removedDirectory)) return [];
-        var list = new List<RemovedWorkspace>();
-        foreach (var dir in Directory.EnumerateDirectories(_removedDirectory))
-        {
-            try
-            {
-                var file = Path.Combine(dir, RemovedSummaryFile);
-                if (JsonSerializer.Deserialize(File.ReadAllText(file), WorkspaceStateJsonContext.Default.WorkspaceSummary) is { } summary)
-                    list.Add(new RemovedWorkspace(summary, File.GetLastWriteTimeUtc(file)));
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
-        }
-        return list.OrderByDescending(r => r.RemovedUtc).ToList();
-    }
-
-    /// <summary>脇へ移した保存を元の場所へ戻す。戻せたら true。</summary>
-    public bool RestoreRemoved(Guid id)
-    {
-        _writes.Flush();
-        var dir = WorkspacePath(id);
-        if (!Directory.Exists(RemovedPath(id)) || Directory.Exists(dir)) return false;
-        try
-        {
-            Directory.CreateDirectory(_workspaceDirectory);
-            Directory.Move(RemovedPath(id), dir);
-            File.Delete(Path.Combine(dir, RemovedSummaryFile));
-            return true;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return Directory.Exists(dir); }
-    }
-
-    internal void PurgeRemoved(DateTime nowUtc)
-    {
-        foreach (var removed in ListRemoved().Where(r => nowUtc - r.RemovedUtc > KeepRemovedFor))
-        {
-            try { Directory.Delete(RemovedPath(removed.Summary.Id), recursive: true); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-        }
-    }
-
-    private string RemovedPath(Guid id) => Path.Combine(_removedDirectory, id.ToString("N"));
-
-    private void PlanWorkspace(FileWritePlan plan, WorkspaceSnapshot workspace)
-    {
-        var dir = WorkspacePath(workspace.Id);
-        var drafts = Path.Combine(dir, "drafts");
-        plan.EnsureDirectory(drafts);
-
-        // 旧 single-editor 形式を保存時点で新しいタブ形式へ確定させる。本文を state.json から
-        // 除外する前に draft へ書くため、移行直後にプロセスが終了しても未保存内容を失わない。
-        if (workspace.EditorTabs.Count == 0
-            && (!string.IsNullOrWhiteSpace(workspace.Editor.FilePath)
-                || workspace.Editor.Text is not null
-                || workspace.Editor.IsModified))
-        {
-            workspace.EditorTabs.Add(new EditorTabSnapshot
-            {
-                FilePath = workspace.Editor.FilePath,
-                Text = workspace.Editor.Text,
-                Title = string.IsNullOrWhiteSpace(workspace.Editor.FilePath)
-                    ? "Untitled"
-                    : Path.GetFileName(workspace.Editor.FilePath),
-                IsModified = workspace.Editor.IsModified,
-                IsActive = true
-            });
-        }
-
-        foreach (var tab in workspace.EditorTabs)
-        {
-            var draft = DraftPath(workspace.Id, tab.Id);
-            if (tab.IsModified || string.IsNullOrWhiteSpace(tab.FilePath))
-            {
-                if (tab.Text is not null)
-                    plan.WriteAllText(draft, tab.Text);
-                else if (tab.DeferredTextPath is { } source
-                         && !string.Equals(source, draft, StringComparison.OrdinalIgnoreCase))
-                    plan.CopyIfExists(source, draft);
-                tab.DeferredTextPath = draft;
-            }
-            else
-            {
-                plan.DeleteIfExists(draft);
-                tab.DeferredTextPath = null;
-            }
-        }
-
-        var liveDrafts = workspace.EditorTabs.Select(t => t.Id.ToString("N") + ".txt")
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        plan.PruneDirectory(drafts, "*.txt", liveDrafts);
-
-        // state.json はメタデータのみ。本文は drafts に置き、タブ実体化時に読む。
-        var text = workspace.EditorTabs.Select(t => t.Text).ToArray();
-        var legacyText = workspace.Editor.Text;
-        try
-        {
-            foreach (var tab in workspace.EditorTabs) tab.Text = null;
-            workspace.Editor.Text = null;
-            var wrapper = new WorkspaceState { Workspaces = [workspace] };
-            plan.WriteAllText(Path.Combine(dir, "state.json"),
-                JsonSerializer.Serialize(wrapper, WorkspaceStateJsonContext.Default.WorkspaceState));
-        }
-        finally
-        {
-            for (var i = 0; i < workspace.EditorTabs.Count; i++)
-                workspace.EditorTabs[i].Text = text[i];
-            workspace.Editor.Text = legacyText;
-        }
-    }
-
-    private string WorkspacePath(Guid id) => Path.Combine(_workspaceDirectory, id.ToString("N"));
-    private string StatePath(Guid id) => Path.Combine(WorkspacePath(id), "state.json");
-    private string DraftPath(Guid workspaceId, Guid tabId) =>
-        Path.Combine(WorkspacePath(workspaceId), "drafts", tabId.ToString("N") + ".txt");
-}
-
 public sealed class WorkspaceIndex
 {
     public int Version { get; set; }
     public Guid? ActiveWorkspaceId { get; set; }
     public List<WorkspaceSummary> Workspaces { get; set; } = new();
+
+    /// <summary>ワークスペースの様子を載せる（無ければ足す）。ピン留めと表示名は既にある値を残す——人が一覧で付けるもので、
+    /// 開いている側の保存が古い値で書き戻すと、別の Loomo で付けたばかりの印が消える。変えるのは <see cref="Edit"/>。</summary>
+    public void Record(WorkspaceSummary summary)
+    {
+        var at = Workspaces.FindIndex(w => w.Id == summary.Id);
+        if (at < 0)
+        {
+            Workspaces.Add(summary);
+            return;
+        }
+        var (pinned, name) = (Workspaces[at].Pinned, Workspaces[at].CustomName);
+        Workspaces[at] = summary;
+        (summary.Pinned, summary.CustomName) = (pinned, name);
+    }
+
+    /// <summary>載っている 1 件を直す。別の Loomo が一覧から外していたら何もしない（消したものを戻さない）。</summary>
+    public void Edit(Guid id, Action<WorkspaceSummary> change)
+    {
+        if (Workspaces.Find(w => w.Id == id) is { } summary)
+            change(summary);
+    }
 }
 
 /// <summary>一覧から削除して、まだ戻せるワークスペース（§24.135）。</summary>

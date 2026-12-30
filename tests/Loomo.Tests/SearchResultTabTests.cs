@@ -190,10 +190,10 @@ public sealed class SearchResultTabTests : IDisposable
         var workspace = new WorkspaceSnapshot { RootPath = Root, Name = "app", SearchTabs = sut.CaptureTabs() };
         var path = Path.Combine(_dir, "workspaces.json");
 
-        using (var store = new WorkspaceStateStore(path))
+        using (var store = new WorkspaceStores(path))
             store.Save(new WorkspaceState { Workspaces = [workspace], ActiveWorkspaceId = workspace.Id });
 
-        using var reload = new WorkspaceStateStore(path);
+        using var reload = new WorkspaceStores(path);
         var loaded = reload.Load().Workspaces.Single();
         var tab = Assert.Single(loaded.SearchTabs);
         Assert.Equal("Text", tab.Scope);

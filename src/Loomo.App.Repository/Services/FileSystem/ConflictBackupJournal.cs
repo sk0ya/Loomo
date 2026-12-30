@@ -1,4 +1,5 @@
 using System.IO;
+using sk0ya.Loomo.Core.Files;
 using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.App.Services;
@@ -36,6 +37,7 @@ internal static class ConflictBackupJournal
         if (string.IsNullOrWhiteSpace(backupPath)) return;
         lock (Gate)
         {
+            using var turn = ExclusiveFile.Enter(_path);   // 台帳はすべての Loomo で 1 つ
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
@@ -51,6 +53,7 @@ internal static class ConflictBackupJournal
         if (string.IsNullOrWhiteSpace(backupPath)) return;
         lock (Gate)
         {
+            using var turn = ExclusiveFile.Enter(_path);   // 台帳はすべての Loomo で 1 つ
             try
             {
                 if (!File.Exists(_path)) return;
@@ -70,6 +73,7 @@ internal static class ConflictBackupJournal
     {
         lock (Gate)
         {
+            using var turn = ExclusiveFile.Enter(_path);   // 台帳はすべての Loomo で 1 つ
             string[] lines;
             try
             {

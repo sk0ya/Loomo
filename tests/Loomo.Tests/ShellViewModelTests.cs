@@ -62,9 +62,9 @@ public class ShellViewModelTests
                 new FakeTerminalService(), new Editor.Core.Formatting.FormatterRegistry()));
         var keyboardVm = new KeybindingsViewModel(new sk0ya.Loomo.App.Input.KeybindingService(settings, store));
 
-        var workspaceStore = new WorkspaceStateStore(
+        var workspaceStore = new WorkspaceStores(
             Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}-loomo-workspaces.json"));
-        var workspacesVm = new WorkspaceListViewModel(workspaceStore);
+        var workspacesVm = workspaceStore.List();
 
         var git = new sk0ya.Loomo.Services.GitService(workspace);
         var rootSwitch = new GitRepositoryStripViewModel(git, workspace);

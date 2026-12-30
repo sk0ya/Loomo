@@ -8,11 +8,11 @@ namespace sk0ya.Loomo.Tests;
 /// 定期保存はディスクへの書き出しを書き出しスレッドへ回す（§31.15）。回しても、読む側から見えるものは
 /// 同期保存と同じでなければならない——ここで固定するのはその等価性と、未保存本文（下書き）の扱い。
 /// </summary>
-public sealed class WorkspaceStateStoreDeferredSaveTests : IDisposable
+public sealed class WorkspaceStoresDeferredSaveTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), $"loomo-store-{Guid.NewGuid():N}");
 
-    public WorkspaceStateStoreDeferredSaveTests() => Directory.CreateDirectory(_dir);
+    public WorkspaceStoresDeferredSaveTests() => Directory.CreateDirectory(_dir);
 
     public void Dispose()
     {
@@ -31,7 +31,7 @@ public sealed class WorkspaceStateStoreDeferredSaveTests : IDisposable
     [Fact]
     public void A_deferred_save_is_on_disk_once_it_has_been_flushed()
     {
-        using var store = new WorkspaceStateStore(StatePath);
+        using var store = new WorkspaceStores(StatePath);
         var state = StateWith(new EditorTabSnapshot
         {
             FilePath = @"C:\work\dirty.cs", Text = "未保存の本文", IsModified = true, IsActive = true
@@ -40,7 +40,7 @@ public sealed class WorkspaceStateStoreDeferredSaveTests : IDisposable
         store.SaveDeferred(state);
         store.Flush();
 
-        var reloaded = new WorkspaceStateStore(StatePath).Load();
+        var reloaded = new WorkspaceStores(StatePath).Load();
         var tab = Assert.Single(reloaded.Workspaces.Single().EditorTabs);
         Assert.Equal("未保存の本文", tab.Text);
         Assert.True(tab.IsModified);
@@ -49,7 +49,7 @@ public sealed class WorkspaceStateStoreDeferredSaveTests : IDisposable
     [Fact]
     public void Reading_back_through_the_same_store_does_not_need_an_explicit_flush()
     {
-        using var store = new WorkspaceStateStore(StatePath);
+        using var store = new WorkspaceStores(StatePath);
         var state = StateWith(new EditorTabSnapshot
         {
             FilePath = @"C:\work\dirty.cs", Text = "あとで読む", IsModified = true
@@ -89,12 +89,12 @@ public sealed class WorkspaceStateStoreDeferredSaveTests : IDisposable
             ActiveWorkspaceId = id,
         };
 
-        using (var deferred = new WorkspaceStateStore(Path.Combine(deferredDir, "workspaces.json")))
+        using (var deferred = new WorkspaceStores(Path.Combine(deferredDir, "workspaces.json")))
         {
             deferred.SaveDeferred(State());
             deferred.Flush();
         }
-        using (var sync = new WorkspaceStateStore(Path.Combine(syncDir, "workspaces.json")))
+        using (var sync = new WorkspaceStores(Path.Combine(syncDir, "workspaces.json")))
         {
             sync.Save(State());
         }
@@ -121,7 +121,7 @@ public sealed class WorkspaceStateStoreDeferredSaveTests : IDisposable
     {
         // 保存済みのタブは本文を持たずに永続化される（CaptureEditorTab が読むのをやめた前提）。
         // 復元はファイルから読み直すので、ここで落ちるものは無い。
-        using var store = new WorkspaceStateStore(StatePath);
+        using var store = new WorkspaceStores(StatePath);
         var tabId = Guid.NewGuid();
         var dirty = StateWith(new EditorTabSnapshot
         {
@@ -140,7 +140,7 @@ public sealed class WorkspaceStateStoreDeferredSaveTests : IDisposable
         store.Flush();
 
         Assert.False(File.Exists(draft));
-        var reloaded = new WorkspaceStateStore(StatePath).Load()
+        var reloaded = new WorkspaceStores(StatePath).Load()
             .Workspaces.Single().EditorTabs.Single();
         Assert.Equal(@"C:\work\a.cs", reloaded.FilePath);
         Assert.False(reloaded.IsModified);
@@ -149,7 +149,7 @@ public sealed class WorkspaceStateStoreDeferredSaveTests : IDisposable
     [Fact]
     public void Deleting_a_workspace_is_not_undone_by_a_save_that_was_still_queued()
     {
-        using var store = new WorkspaceStateStore(StatePath);
+        using var store = new WorkspaceStores(StatePath);
         var state = StateWith(new EditorTabSnapshot
         {
             FilePath = @"C:\work\dirty.cs", Text = "本文", IsModified = true
@@ -165,7 +165,7 @@ public sealed class WorkspaceStateStoreDeferredSaveTests : IDisposable
     [Fact]
     public void A_removed_workspace_comes_back_with_its_unsaved_text()
     {
-        using var store = new WorkspaceStateStore(StatePath);
+        using var store = new WorkspaceStores(StatePath);
         var state = StateWith(new EditorTabSnapshot
         {
             FilePath = @"C:\work\dirty.cs", Text = "本文", IsModified = true
@@ -184,7 +184,7 @@ public sealed class WorkspaceStateStoreDeferredSaveTests : IDisposable
         Assert.Equal("本文", store.LoadWorkspace(workspace.Id)!.EditorTabs[0].LoadText());
 
         store.DeleteWorkspace(workspace.Id, WorkspaceSummary.From(workspace));
-        store.PurgeRemoved(DateTime.UtcNow + WorkspaceStateStore.KeepRemovedFor + TimeSpan.FromDays(1));
+        store.PurgeRemoved(DateTime.UtcNow + WorkspaceRoomStore.KeepRemovedFor + TimeSpan.FromDays(1));
         Assert.Empty(store.ListRemoved());
     }
 }

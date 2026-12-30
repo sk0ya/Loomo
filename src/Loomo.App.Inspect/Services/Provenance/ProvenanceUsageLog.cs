@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
+using sk0ya.Loomo.Core.Files;
 using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.App.Services;
@@ -29,7 +30,7 @@ public sealed class ProvenanceUsageLog
     private readonly string? _filePath;
     private readonly Func<DateTime> _now;
     private readonly object _saveGate = new();
-    private int _saveVersion;
+    private Task _saving = Task.CompletedTask;
     private List<Entry> _entries;
 
     /// <summary>ある日にある項目を押した回数。<paramref name="Day"/> は "yyyy-MM-dd"（ローカルの日付）。</summary>
@@ -54,19 +55,24 @@ public sealed class ProvenanceUsageLog
     {
         if (string.IsNullOrEmpty(key)) return;
         var today = _now().Date;
+        _entries = Counted(_entries, key, today);
+        Save(entries => Counted(entries, key, today));
+    }
+
+    private static List<Entry> Counted(List<Entry> entries, string key, DateTime today)
+    {
         var day = DayOf(today);
         var oldest = DayOf(today.AddDays(-MaxDays));
-        var previous = _entries.FirstOrDefault(e => e.Key == key && e.Day == day);
-        var next = new List<Entry>(_entries.Count + 1);
-        foreach (var entry in _entries)
+        var previous = entries.FirstOrDefault(e => e.Key == key && e.Day == day);
+        var next = new List<Entry>(entries.Count + 1);
+        foreach (var entry in entries)
         {
             // "yyyy-MM-dd" は文字列の順がそのまま日付の順。
             if (string.CompareOrdinal(entry.Day, oldest) < 0) continue;
             next.Add(ReferenceEquals(entry, previous) ? entry with { Count = entry.Count + 1 } : entry);
         }
         if (previous is null) next.Add(new Entry(key, day, 1));
-        _entries = next;
-        Save();
+        return next;
     }
 
     /// <summary>その鍵の全日の合計。</summary>
@@ -74,43 +80,34 @@ public sealed class ProvenanceUsageLog
 
     private static string DayOf(DateTime date) => date.ToString(DayFormat, CultureInfo.InvariantCulture);
 
-    private void Save()
+    /// <summary>同じ 1 回をファイルのいまの中身へも足す（別の Loomo の記録を消さない）。押すたびの書き込みは UI スレッドで待たない。</summary>
+    private void Save(Func<List<Entry>, List<Entry>> change)
     {
-        if (_filePath is null) return;
-        var snapshot = _entries.ToList();
-        var path = _filePath;
-        var version = System.Threading.Interlocked.Increment(ref _saveVersion);
-        // 押すたびの書き込みは UI スレッドで待たない。
-        // 続けて走った書き込みが追い越して古い中身で上書きしないよう、最新の版だけを書く。
-        _ = Task.Run(() =>
-        {
-            lock (_saveGate)
+        if (_filePath is not { } path) return;
+        lock (_saveGate)
+            _saving = _saving.ContinueWith(_ =>
             {
-                if (version != System.Threading.Volatile.Read(ref _saveVersion)) return;
-                try
-                {
-                    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                    File.WriteAllText(path, JsonSerializer.Serialize(snapshot, JsonOptions));
-                }
-                catch (IOException) { }
-                catch (UnauthorizedAccessException) { }
-            }
-        });
+                try { ExclusiveFile.Update(path, current => JsonSerializer.Serialize(change(Parse(current)), JsonOptions)); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            }, TaskScheduler.Default);
     }
 
     private static List<Entry> Load(string? path)
     {
-        if (path is null || !File.Exists(path)) return new List<Entry>();
+        try { return Parse(path is null ? null : ExclusiveFile.Read(path)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return new List<Entry>(); }
+    }
+
+    private static List<Entry> Parse(string? json)
+    {
+        if (json is null) return new List<Entry>();
         try
         {
-            return (JsonSerializer.Deserialize<List<Entry>>(File.ReadAllText(path), JsonOptions) ?? new List<Entry>())
+            return (JsonSerializer.Deserialize<List<Entry>>(json, JsonOptions) ?? new List<Entry>())
                 .Where(e => e is not null && !string.IsNullOrEmpty(e.Key) && IsDay(e.Day) && e.Count > 0)
                 .ToList();
         }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
-        {
-            return new List<Entry>();
-        }
+        catch (JsonException) { return new List<Entry>(); }
     }
 
     private static bool IsDay(string? day)

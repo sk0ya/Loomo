@@ -15,9 +15,9 @@ public class WorkspaceListViewModelTests
     {
         var dir = Directory.CreateDirectory(Path.Combine(
             Path.GetTempPath(), $"loomo-workspace-{Guid.NewGuid():N}"));
-        var store = new WorkspaceStateStore(Path.Combine(
+        var store = new WorkspaceStores(Path.Combine(
             Path.GetTempPath(), $"loomo-workspaces-{Guid.NewGuid():N}.json"));
-        var sut = new WorkspaceListViewModel(store);
+        var sut = store.List();
         WorkspaceSnapshot? activated = null;
         sut.WorkspaceActivated += (_, snapshot) => activated = snapshot;
 
@@ -34,8 +34,8 @@ public class WorkspaceListViewModelTests
         var root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"loomo-restore-{Guid.NewGuid():N}")).FullName;
         var first = Directory.CreateDirectory(Path.Combine(root, "first")).FullName;
         var second = Directory.CreateDirectory(Path.Combine(root, "second")).FullName;
-        using var store = new WorkspaceStateStore(Path.Combine(root, "data", "workspaces.json"));
-        var sut = new WorkspaceListViewModel(store);
+        using var store = new WorkspaceStores(Path.Combine(root, "data", "workspaces.json"));
+        var sut = store.List();
         sut.ActivateFolder(first);
         sut.ActivateFolder(second);
         sut.Persist();
@@ -57,9 +57,9 @@ public class WorkspaceListViewModelTests
     {
         var dir = Directory.CreateDirectory(Path.Combine(
             Path.GetTempPath(), $"loomo-workspace-{Guid.NewGuid():N}"));
-        var store = new WorkspaceStateStore(Path.Combine(
+        var store = new WorkspaceStores(Path.Combine(
             Path.GetTempPath(), $"loomo-workspaces-{Guid.NewGuid():N}.json"));
-        var sut = new WorkspaceListViewModel(store);
+        var sut = store.List();
         var activationCount = 0;
         sut.WorkspaceActivated += (_, _) => activationCount++;
 
@@ -78,12 +78,12 @@ public class WorkspaceListViewModelTests
             Path.GetTempPath(), $"loomo-workspace-{Guid.NewGuid():N}"));
         var storePath = Path.Combine(
             Path.GetTempPath(), $"loomo-workspaces-{Guid.NewGuid():N}.json");
-        var seed = new WorkspaceListViewModel(new WorkspaceStateStore(storePath));
+        var seed = new WorkspaceStores(storePath).List();
         seed.ActivateFolder(dir1.FullName);
         seed.ActivateFolder(dir2.FullName);
         seed.Persist();
 
-        var sut = new WorkspaceListViewModel(new WorkspaceStateStore(storePath));
+        var sut = new WorkspaceStores(storePath).List();
         var target = sut.Workspaces.Single(w => w.RootPath == dir1.FullName);
         WorkspaceSnapshot? activated = null;
         sut.WorkspaceActivated += (_, snapshot) => activated = snapshot;
@@ -104,9 +104,9 @@ public class WorkspaceListViewModelTests
             Path.GetTempPath(), $"loomo-workspace-{Guid.NewGuid():N}"));
         var dir2 = Directory.CreateDirectory(Path.Combine(
             Path.GetTempPath(), $"loomo-workspace-{Guid.NewGuid():N}"));
-        var store = new WorkspaceStateStore(Path.Combine(
+        var store = new WorkspaceStores(Path.Combine(
             Path.GetTempPath(), $"loomo-workspaces-{Guid.NewGuid():N}.json"));
-        var sut = new WorkspaceListViewModel(store);
+        var sut = store.List();
 
         sut.ActivateFolder(dir1.FullName);
         sut.ActivateFolder(dir2.FullName);
@@ -132,7 +132,7 @@ public class WorkspaceListViewModelTests
         var dir2 = Directory.CreateDirectory(Path.Combine(
             Path.GetTempPath(), $"loomo-workspace-{Guid.NewGuid():N}"));
         var storePath = Path.Combine(Path.GetTempPath(), $"loomo-workspaces-{Guid.NewGuid():N}.json");
-        var sut = new WorkspaceListViewModel(new WorkspaceStateStore(storePath));
+        var sut = new WorkspaceStores(storePath).List();
 
         sut.ActivateFolder(dir1.FullName);
         sut.ActivateFolder(dir2.FullName); // dir2 の方が新しい＝既定では上
@@ -143,7 +143,7 @@ public class WorkspaceListViewModelTests
 
         Assert.Equal(dir1.FullName, sut.FilteredWorkspaces[0].RootPath);
 
-        var reloaded = new WorkspaceListViewModel(new WorkspaceStateStore(storePath));
+        var reloaded = new WorkspaceStores(storePath).List();
         Assert.True(reloaded.FilteredWorkspaces[0].IsPinned);
         Assert.Equal(dir1.FullName, reloaded.FilteredWorkspaces[0].RootPath);
     }
@@ -155,8 +155,8 @@ public class WorkspaceListViewModelTests
             Path.GetTempPath(), $"loomo-ws-{Guid.NewGuid():N}"));
         var alpha = Directory.CreateDirectory(Path.Combine(root.FullName, "alpha"));
         var beta = Directory.CreateDirectory(Path.Combine(root.FullName, "beta"));
-        var sut = new WorkspaceListViewModel(new WorkspaceStateStore(Path.Combine(
-            Path.GetTempPath(), $"loomo-workspaces-{Guid.NewGuid():N}.json")));
+        var sut = new WorkspaceStores(Path.Combine(
+            Path.GetTempPath(), $"loomo-workspaces-{Guid.NewGuid():N}.json")).List();
 
         sut.ActivateFolder(alpha.FullName);
         sut.ActivateFolder(beta.FullName);
@@ -178,7 +178,7 @@ public class WorkspaceListViewModelTests
         var dir = Directory.CreateDirectory(Path.Combine(
             Path.GetTempPath(), $"loomo-workspace-{Guid.NewGuid():N}"));
         var storePath = Path.Combine(Path.GetTempPath(), $"loomo-workspaces-{Guid.NewGuid():N}.json");
-        var sut = new WorkspaceListViewModel(new WorkspaceStateStore(storePath));
+        var sut = new WorkspaceStores(storePath).List();
         sut.ActivateFolder(dir.FullName);
         var entry = sut.Workspaces.Single();
 
@@ -186,7 +186,7 @@ public class WorkspaceListViewModelTests
 
         Assert.Equal("仕事用", entry.Label);
         Assert.Equal(dir.Name, entry.Name);
-        Assert.True(new WorkspaceListViewModel(new WorkspaceStateStore(storePath))
+        Assert.True(new WorkspaceStores(storePath).List()
             .Workspaces.Single().Label == "仕事用");
 
         sut.Rename(entry, "");   // 空＝既定（フォルダ名）へ戻す
@@ -204,13 +204,13 @@ public class WorkspaceListViewModelTests
         var dir2 = Directory.CreateDirectory(Path.Combine(
             Path.GetTempPath(), $"loomo-workspace-{Guid.NewGuid():N}"));
         var storePath = Path.Combine(Path.GetTempPath(), $"loomo-workspaces-{Guid.NewGuid():N}.json");
-        var seed = new WorkspaceListViewModel(new WorkspaceStateStore(storePath));
+        var seed = new WorkspaceStores(storePath).List();
         seed.ActivateFolder(dir1.FullName);
         seed.ActivateFolder(dir2.FullName);
         seed.Persist();
 
         // 再起動相当：dir2 だけ詳細が読まれ、dir1 は索引の要約だけ
-        var sut = new WorkspaceListViewModel(new WorkspaceStateStore(storePath));
+        var sut = new WorkspaceStores(storePath).List();
         var unloaded = sut.Workspaces.Single(w => w.RootPath == dir1.FullName);
         sut.TogglePinCommand.Execute(unloaded);
         sut.Rename(unloaded, "旧プロジェクト");
@@ -218,7 +218,7 @@ public class WorkspaceListViewModelTests
         sut.ActivateWorkspaceCommand.Execute(unloaded);
         sut.Persist();
 
-        var reloaded = new WorkspaceListViewModel(new WorkspaceStateStore(storePath))
+        var reloaded = new WorkspaceStores(storePath).List()
             .Workspaces.Single(w => w.RootPath == dir1.FullName);
         Assert.True(reloaded.IsPinned);
         Assert.Equal("旧プロジェクト", reloaded.Label);
@@ -231,7 +231,7 @@ public class WorkspaceListViewModelTests
     {
         var root = Path.Combine(Path.GetTempPath(), $"loomo-store-{Guid.NewGuid():N}");
         var storePath = Path.Combine(root, "workspaces.json");
-        var store = new WorkspaceStateStore(storePath);
+        var store = new WorkspaceStores(storePath);
         var active = new WorkspaceSnapshot { RootPath = @"C:\active" };
         var multi = new WorkspaceSnapshot
         {
@@ -244,7 +244,7 @@ public class WorkspaceListViewModelTests
         };
         store.Save(new WorkspaceState { ActiveWorkspaceId = active.Id, Workspaces = [active, multi] });
 
-        var entry = new WorkspaceListViewModel(new WorkspaceStateStore(storePath))
+        var entry = new WorkspaceStores(storePath).List()
             .Workspaces.Single(w => w.RootPath == @"C:\multi");
 
         Assert.True(entry.IsMultiRoot);
@@ -259,7 +259,7 @@ public class WorkspaceListViewModelTests
     {
         var root = Path.Combine(Path.GetTempPath(), $"loomo-store-{Guid.NewGuid():N}");
         var storePath = Path.Combine(root, "workspaces.json");
-        var store = new WorkspaceStateStore(storePath);
+        var store = new WorkspaceStores(storePath);
         var plain = new WorkspaceSnapshot { RootPath = @"C:\plain" };
         var multi = new WorkspaceSnapshot
         {
@@ -268,7 +268,7 @@ public class WorkspaceListViewModelTests
         };
         store.Save(new WorkspaceState { ActiveWorkspaceId = plain.Id, Workspaces = [plain, multi] });
 
-        var sut = new WorkspaceListViewModel(new WorkspaceStateStore(storePath));
+        var sut = new WorkspaceStores(storePath).List();
         var multiEntry = sut.Workspaces.Single(w => w.RootPath == @"C:\multi");
         var plainEntry = sut.Workspaces.Single(w => w.RootPath == @"C:\plain");
         Assert.False(sut.ShowFolders);
@@ -303,7 +303,7 @@ public class WorkspaceListViewModelTests
     {
         var root = Path.Combine(Path.GetTempPath(), $"loomo-store-{Guid.NewGuid():N}");
         var storePath = Path.Combine(root, "workspaces.json");
-        var store = new WorkspaceStateStore(storePath);
+        var store = new WorkspaceStores(storePath);
         var active = new WorkspaceSnapshot
         {
             RootPath = @"C:\active",
@@ -316,7 +316,7 @@ public class WorkspaceListViewModelTests
         };
         store.Save(new WorkspaceState { ActiveWorkspaceId = active.Id, Workspaces = [active, other] });
 
-        var sut = new WorkspaceListViewModel(new WorkspaceStateStore(storePath));
+        var sut = new WorkspaceStores(storePath).List();
         string? requested = null;
         sut.FolderRemoveRequested += (_, path) => requested = path;
 
@@ -324,7 +324,7 @@ public class WorkspaceListViewModelTests
         sut.RemoveFolder(otherEntry.Folders.Single(f => !f.IsPrimary));
 
         Assert.Null(requested);
-        var reloaded = new WorkspaceListViewModel(new WorkspaceStateStore(storePath))
+        var reloaded = new WorkspaceStores(storePath).List()
             .Workspaces.Single(w => w.RootPath == @"C:\other");
         Assert.Equal([@"C:\other"], reloaded.Folders.Select(f => f.Path));   // ルートだけが残る
         Assert.False(reloaded.IsMultiRoot);
@@ -346,7 +346,7 @@ public class WorkspaceListViewModelTests
     {
         var root = Path.Combine(Path.GetTempPath(), $"loomo-store-{Guid.NewGuid():N}");
         var storePath = Path.Combine(root, "workspaces.json");
-        var store = new WorkspaceStateStore(storePath);
+        var store = new WorkspaceStores(storePath);
         var active = new WorkspaceSnapshot { RootPath = @"C:\active" };
         var other = new WorkspaceSnapshot
         {
@@ -361,7 +361,7 @@ public class WorkspaceListViewModelTests
         Assert.DoesNotContain("additionalFolders", legacy);
         File.WriteAllText(storePath, legacy);
 
-        var sut = new WorkspaceListViewModel(new WorkspaceStateStore(storePath));
+        var sut = new WorkspaceStores(storePath).List();
         var entry = sut.Workspaces.Single(w => w.RootPath == @"C:\other");
         Assert.False(entry.IsMultiRoot);
 
@@ -381,8 +381,8 @@ public class WorkspaceListViewModelTests
             Path.GetTempPath(), $"loomo-workspace-{Guid.NewGuid():N}"));
         var storePath = Path.Combine(
             Path.GetTempPath(), $"loomo-workspaces-{Guid.NewGuid():N}.json");
-        var store = new WorkspaceStateStore(storePath);
-        var sut = new WorkspaceListViewModel(store);
+        var store = new WorkspaceStores(storePath);
+        var sut = store.List();
 
         sut.ActivateFolder(dir1.FullName);
         sut.ActivateFolder(dir2.FullName); // dir2 is now active
@@ -398,7 +398,7 @@ public class WorkspaceListViewModelTests
         Assert.DoesNotContain(sut.Workspaces, w => w.RootPath == dir2.FullName);
         Assert.Equal(active.Id, removed);
         Assert.Equal(dir1.FullName, activated?.RootPath); // switched to the other workspace
-        Assert.DoesNotContain(new WorkspaceStateStore(storePath).Load().Workspaces, w => w.Id == active.Id);
+        Assert.DoesNotContain(new WorkspaceStores(storePath).Load().Workspaces, w => w.Id == active.Id);
     }
 
     /// <summary>アクティブなワークスペースを削除したとき、切替が「出ていくワークスペースを捕まえて保存する」
@@ -413,8 +413,8 @@ public class WorkspaceListViewModelTests
             Path.GetTempPath(), $"loomo-workspace-{Guid.NewGuid():N}"));
         var storePath = Path.Combine(
             Path.GetTempPath(), $"loomo-workspaces-{Guid.NewGuid():N}.json");
-        var store = new WorkspaceStateStore(storePath);
-        var sut = new WorkspaceListViewModel(store);
+        var store = new WorkspaceStores(storePath);
+        var sut = store.List();
 
         sut.ActivateFolder(dir1.FullName);
         sut.ActivateFolder(dir2.FullName); // dir2 が現在のワークスペース
@@ -425,7 +425,7 @@ public class WorkspaceListViewModelTests
         sut.SaveSnapshot(outgoing);            // 切替の途中で走る定期保存が、削除の後に届く
 
         Assert.DoesNotContain(sut.Workspaces, w => w.Id == active.Id);
-        Assert.DoesNotContain(new WorkspaceStateStore(storePath).Load().Workspaces, w => w.Id == active.Id);
+        Assert.DoesNotContain(new WorkspaceStores(storePath).Load().Workspaces, w => w.Id == active.Id);
     }
 
     [Fact]
@@ -433,9 +433,9 @@ public class WorkspaceListViewModelTests
     {
         var dir = Directory.CreateDirectory(Path.Combine(
             Path.GetTempPath(), $"loomo-workspace-{Guid.NewGuid():N}"));
-        var store = new WorkspaceStateStore(Path.Combine(
+        var store = new WorkspaceStores(Path.Combine(
             Path.GetTempPath(), $"loomo-workspaces-{Guid.NewGuid():N}.json"));
-        var sut = new WorkspaceListViewModel(store);
+        var sut = store.List();
 
         sut.ActivateFolder(dir.FullName);
         var only = sut.Workspaces.Single();
@@ -448,7 +448,7 @@ public class WorkspaceListViewModelTests
     {
         var path = Path.Combine(
             Path.GetTempPath(), $"loomo-workspaces-{Guid.NewGuid():N}.json");
-        var store = new WorkspaceStateStore(path);
+        var store = new WorkspaceStores(path);
         var workspace = new WorkspaceSnapshot
         {
             RootPath = "C:\\work",
@@ -486,7 +486,7 @@ public class WorkspaceListViewModelTests
                 ]
             }
         };
-        var store = new WorkspaceStateStore(path);
+        var store = new WorkspaceStores(path);
         store.Save(new WorkspaceState { ActiveWorkspaceId = workspace.Id, Workspaces = [workspace] });
 
         var loaded = store.LoadWorkspace(workspace.Id)!;
@@ -502,7 +502,7 @@ public class WorkspaceListViewModelTests
     public void Workspace_state_round_trips_detached_windows_per_workspace()
     {
         var path = Path.Combine(Path.GetTempPath(), $"loomo-workspaces-{Guid.NewGuid():N}.json");
-        var store = new WorkspaceStateStore(path);
+        var store = new WorkspaceStores(path);
         var first = new WorkspaceSnapshot
         {
             RootPath = @"C:\first",
@@ -539,7 +539,7 @@ public class WorkspaceListViewModelTests
     {
         var root = Path.Combine(Path.GetTempPath(), $"loomo-store-{Guid.NewGuid():N}");
         var path = Path.Combine(root, "workspaces.json");
-        var store = new WorkspaceStateStore(path);
+        var store = new WorkspaceStores(path);
         var workspace = new WorkspaceSnapshot
         {
             RootPath = @"C:\work",
@@ -582,7 +582,7 @@ public class WorkspaceListViewModelTests
     public void Startup_loads_only_active_workspace_details()
     {
         var root = Path.Combine(Path.GetTempPath(), $"loomo-store-{Guid.NewGuid():N}");
-        var store = new WorkspaceStateStore(Path.Combine(root, "workspaces.json"));
+        var store = new WorkspaceStores(Path.Combine(root, "workspaces.json"));
         var active = new WorkspaceSnapshot { RootPath = @"C:\active", TreeSelectedPath = "active detail" };
         var inactive = new WorkspaceSnapshot { RootPath = @"C:\inactive", TreeSelectedPath = "inactive detail" };
         store.Save(new WorkspaceState
@@ -599,7 +599,7 @@ public class WorkspaceListViewModelTests
     public void Legacy_single_editor_unsaved_text_is_migrated_to_a_draft_immediately()
     {
         var root = Path.Combine(Path.GetTempPath(), $"loomo-store-{Guid.NewGuid():N}");
-        var store = new WorkspaceStateStore(Path.Combine(root, "workspaces.json"));
+        var store = new WorkspaceStores(Path.Combine(root, "workspaces.json"));
         var workspace = new WorkspaceSnapshot
         {
             RootPath = @"C:\work",

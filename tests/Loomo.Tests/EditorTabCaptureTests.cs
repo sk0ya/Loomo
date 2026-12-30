@@ -127,7 +127,7 @@ public sealed class EditorTabCaptureTests
                 },
             ],
         };
-        using var store = new WorkspaceStateStore(Path.Combine(dir, "workspaces.json"));
+        using var store = new WorkspaceStores(Path.Combine(dir, "workspaces.json"));
 
         store.Save(new WorkspaceState { ActiveWorkspaceId = workspace.Id, Workspaces = [workspace] });
 

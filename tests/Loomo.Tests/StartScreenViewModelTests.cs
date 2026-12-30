@@ -11,9 +11,9 @@ public class StartScreenViewModelTests
 {
     private static (StartScreenViewModel Sut, WorkspaceListViewModel Workspaces, TabsViewModel Tabs) Create()
     {
-        var store = new WorkspaceStateStore(Path.Combine(
+        var store = new WorkspaceStores(Path.Combine(
             Path.GetTempPath(), $"loomo-workspaces-{Guid.NewGuid():N}.json"));
-        var workspaces = new WorkspaceListViewModel(store);
+        var workspaces = store.List();
         var tabs = new TabsViewModel(new TabIconService(), new LoomoSettings());
         return (new StartScreenViewModel(workspaces, tabs), workspaces, tabs);
     }
@@ -86,11 +86,11 @@ public class StartScreenViewModelTests
     public void Never_shows_when_a_workspace_already_exists()
     {
         var storePath = Path.Combine(Path.GetTempPath(), $"loomo-workspaces-{Guid.NewGuid():N}.json");
-        var seed = new WorkspaceListViewModel(new WorkspaceStateStore(storePath));
+        var seed = new WorkspaceStores(storePath).List();
         seed.ActivateFolder(NewFolder());
         seed.Persist();
 
-        var workspaces = new WorkspaceListViewModel(new WorkspaceStateStore(storePath));
+        var workspaces = new WorkspaceStores(storePath).List();
         var tabs = new TabsViewModel(new TabIconService(), new LoomoSettings());
         var sut = new StartScreenViewModel(workspaces, tabs);
         tabs.AddEditorTab(Guid.NewGuid(), null, isModified: false, isActive: true);

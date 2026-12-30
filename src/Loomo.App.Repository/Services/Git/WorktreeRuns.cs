@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text;
 using System.Text.Json;
+using sk0ya.Loomo.Core.Files;
 using sk0ya.Loomo.Core.Settings;
 
 namespace sk0ya.Loomo.App.Services;
@@ -74,23 +75,28 @@ public static class WorktreeRuns
     /// <summary>そのリポジトリのコマンドを覚える（ワークツリーが変わっても同じリポジトリなら同じコマンドを出す）。</summary>
     public static void Remember(string storePath, string repository, string command)
     {
-        var all = Load(storePath);
-        all[Key(repository)] = command.Trim();
-        Directory.CreateDirectory(Path.GetDirectoryName(storePath)!);
-        File.WriteAllText(storePath, JsonSerializer.Serialize(all, Json), new UTF8Encoding(false));
+        ExclusiveFile.Update(storePath, current =>
+        {
+            var all = Parse(current);
+            all[Key(repository)] = command.Trim();
+            return JsonSerializer.Serialize(all, Json);
+        });
     }
 
     private static Dictionary<string, string> Load(string storePath)
     {
+        try { return Parse(ExclusiveFile.Read(storePath)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return Parse(null); }
+    }
+
+    private static Dictionary<string, string> Parse(string? json)
+    {
         try
         {
-            if (File.Exists(storePath)
-                && JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(storePath)) is { } loaded)
+            if (json is not null && JsonSerializer.Deserialize<Dictionary<string, string>>(json) is { } loaded)
                 return new Dictionary<string, string>(loaded, StringComparer.OrdinalIgnoreCase);
         }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
-        {
-        }
+        catch (JsonException) { }
         return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     }
 

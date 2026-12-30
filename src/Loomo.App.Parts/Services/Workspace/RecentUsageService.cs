@@ -14,7 +14,7 @@ namespace sk0ya.Loomo.App.Services;
 ///
 /// <para><b>更新は copy-on-write。</b>存在確認・権限確認をUIスレッドから外すため、記録はスレッドプールで
 /// 走る（<see cref="RecordFileAsync"/>／<see cref="RecordFolderAsync"/>）。一方
-/// <see cref="WorkspaceSnapshot"/> は同じ瞬間に <c>WorkspaceStateStore.Save</c> が
+/// <see cref="WorkspaceSnapshot"/> は同じ瞬間に <c>WorkspaceRoomStore.Save</c> が
 /// <c>JsonSerializer</c> で直列化しうるので、共有リストをその場で <c>Clear()</c>／<c>AddRange</c> したり
 /// 既存要素を書き換えたりすると、保存が「コレクションが変更されました」で落ちる。だから常に新しい
 /// <see cref="List{T}"/>／新しい <see cref="RecentPathSnapshot"/> を組み立て、最後に参照だけ差し替える
