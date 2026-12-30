@@ -20,7 +20,7 @@ internal sealed class ClipboardHistoryFeature
     private readonly IRoomStatus _status;
     private readonly IRoomPanes _panes;
     private bool _attached;
-    private int _retries;
+    private readonly ClipboardTextCapture _capture;
 
     public ClipboardHistoryFeature(RoomTabs tabs, IRoomPalette palette, IRoomStatus status, IRoomPanes panes)
     {
@@ -28,6 +28,7 @@ internal sealed class ClipboardHistoryFeature
         _palette = palette;
         _status = status;
         _panes = panes;
+        _capture = new ClipboardTextCapture(ClipboardTextCapture.ReadOnce, text => History.Add(text));
     }
 
     public ClipboardHistory History { get; } = new();
@@ -40,38 +41,14 @@ internal sealed class ClipboardHistoryFeature
         if (hwnd == IntPtr.Zero || HwndSource.FromHwnd(hwnd) is not { } source) return;
         source.AddHook(Hook);
         _attached = AddClipboardFormatListener(hwnd);
-        Capture();
+        _ = _capture.CaptureAsync();
     }
 
     private IntPtr Hook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         if (msg == WmClipboardUpdate)
-        {
-            _retries = 0;
-            Capture();
-        }
+            _ = _capture.CaptureAsync();
         return IntPtr.Zero;
-    }
-
-    /// <summary>クリップボードの文字を読む。ほかのアプリが開いている最中は読めない（COMException）ので、少し待って 3 回まで試す。</summary>
-    private void Capture()
-    {
-        try
-        {
-            if (Clipboard.ContainsText())
-                History.Add(Clipboard.GetText());
-        }
-        catch (ExternalException) when (_retries < 3)
-        {
-            _retries++;
-            var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(80) };
-            timer.Tick += (_, _) => { timer.Stop(); Capture(); };
-            timer.Start();
-        }
-        catch (ExternalException)
-        {
-            // 読めないまま：その 1 件は溜めない（履歴が欠けるだけで、貼り付けそのものは邪魔しない）
-        }
     }
 
     /// <summary>履歴をコマンドパレットに出す。</summary>

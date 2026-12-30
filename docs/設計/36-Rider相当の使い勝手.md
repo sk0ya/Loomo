@@ -263,7 +263,7 @@ Loomo `SettingsStoreTests.Sticky_lines_breadcrumb_and_yank_highlight_round_trip_
   - 溜めるのは Windows のクリップボードに入った文字すべて（`ClipboardHistoryFeature` が WM_CLIPBOARDUPDATE を聞く）。エディタのヤンク
     （.vimrc の `clipboard=unnamed`）も、ターミナル・ブラウザ・ほかのアプリでのコピーも入る。同じ中身は 1 つにまとめて先頭へ、最大 50 件、
     100 万文字を超えるものは溜めない（`ClipboardHistory`）。**メモリの中だけ**——パスワードなどをディスクへ書き残さないよう保存しない。
-    ほかのアプリがクリップボードを開いている最中は読めないので、80ms おきに 3 回まで試す。
+    ほかのアプリがクリップボードを開いている最中は読めないので、裏のスレッドで約 3 秒まで試す（`ClipboardTextCapture`。WPF の `Clipboard` は呼んだスレッドで約 1 秒待つので使わない・2026-12-30）。
   - 一覧は新しい窓を作らずコマンドパレット（§31.18 と同じ）。1 行目の要約と行数、右の欄に全文（40 行まで）、1 件目に「いまのクリップボード」。
   - Enter で前のエディタへ Vim の `p` と同じに貼る（Editor `VimEditorControl.PutText`：改行で終わる中身は行単位で下の行に・Insert ではキャレットの位置に・
     取り消し 1 回）。貼ったあとは焦点をエディタへ戻す——実機で、貼ったあとの `u` がエディタに届かなかった（パレットが閉じたあと焦点が戻らない）。
