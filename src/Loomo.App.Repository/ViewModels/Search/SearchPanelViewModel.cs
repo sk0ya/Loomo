@@ -705,6 +705,17 @@ public sealed partial class SearchPanelViewModel : ObservableObject
         => (path ?? "").Replace('\\', '/').TrimEnd('/');
 
     /// <summary>入力が変わるたびに直前の検索をキャンセルし、少し待ってから再検索する。</summary>
+    /// <summary>その語でファイルの中身を探す（箱の帯の検索欄から）。前と同じ語でも探し直す。</summary>
+    public void SearchText(string text)
+    {
+        ShowLive();
+        Scope = SearchScope.Text;
+        if (Query == text)
+            ScheduleSearch();
+        else
+            Query = text;
+    }
+
     private void ScheduleSearch()
     {
         _cts?.Cancel();

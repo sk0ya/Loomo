@@ -7,7 +7,7 @@ using sk0ya.Loomo.App.Views;
 
 namespace ViewHarness.Scenes;
 
-/// <summary>箱の窓の上の帯（Loomo のメニュー・部屋のタブ・＋・左右に並べる・窓のボタン）。実物の <see cref="BoxWindow"/> の中身を外して描く。
+/// <summary>箱の窓の上の帯（Loomo のメニュー・部屋のタブ・＋・検索・左右に並べる・窓のボタン）。実物の <see cref="BoxWindow"/> の中身を外して描く。
 /// 部屋は起こさない（見本のタブを入れるだけ）。保存は一時フォルダーへ向ける。</summary>
 public sealed class BoxBarScene : IScene
 {
@@ -39,7 +39,14 @@ public sealed class BoxBarScene : IScene
         _box!.Rooms.Clear();
         foreach (var room in rooms)
             Add(room.Label, room.Active, room.Paired, room.Ended);
+        Refresh();
+    }
+
+    /// <summary>見本の部屋は動いていないので、検索欄は手で使える姿にする。</summary>
+    private void Refresh()
+    {
         ((IBoxView)_window).Refresh();
+        ((UIElement)_window.FindName("SearchBox")).IsEnabled = ((UIElement)_window.FindName("SearchButton")).IsEnabled = true;
     }
 
     private void Add(string label, bool active, bool paired = false, bool ended = false, int attention = 0, bool working = false)
@@ -59,7 +66,7 @@ public sealed class BoxBarScene : IScene
             Add("Terminal", active: false);
             Add("Grabble", active: false, paired: true, attention: 12);
             Add("a", active: false, paired: true, working: true);
-            ((IBoxView)_window).Refresh();
+            Refresh();
         }),
         new SceneStep("pair", () =>
         {
@@ -74,8 +81,14 @@ public sealed class BoxBarScene : IScene
         {
             Show([.. Enumerable.Range(1, 12).Select(i => ($"ワークスペース {i}", i == 3, false, false))]);
         }),
+        new SceneStep("search", () =>
+        {
+            Show(("Loomo", true, false, false), ("Editor", false, false, false));
+            ((TextBox)_window.FindName("SearchInput")).Text = "PaneVisibility";
+        }),
         new SceneStep("starting", () =>
         {
+            ((TextBox)_window.FindName("SearchInput")).Clear();
             Show(("Loomo", true, false, false));
             ((IBoxView)_window).RefreshReport(new RoomReport());
         }),

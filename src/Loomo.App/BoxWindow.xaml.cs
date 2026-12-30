@@ -46,12 +46,21 @@ internal sealed partial class BoxWindow : Window, IBoxView
         WorkspaceSwitcher.RemoveRequested += OnRemoveWorkspace;
         PopupReopenGuard.Track(WorkspacePopup);
         WorkspacePopup.Closed += (_, _) => _box.GiveForegroundSoon();
-        Deactivated += (_, _) => WorkspacePopup.IsOpen = false;
+        Deactivated += (_, _) =>
+        {
+            WorkspacePopup.IsOpen = false;
+            LeaveSearch();
+        };
         workspaces.WorkspaceRemoved += (_, id) => _ = new PtyHostClient().KillWorkspaceAsync(id);   // 常駐ホストに残るシェル（§34）
         _settingsPoll.Tick += (_, _) => _settings.Value.Poll();
 
         Bar.SizeChanged += (_, _) => FitTabs();
         RightButtons.SizeChanged += (_, _) => FitTabs();
+        TabScroll.ScrollChanged += (_, e) =>
+        {
+            if (e.ExtentWidthChange != 0)
+                FitTabs();   // 印や名前が変わってタブの幅が変わった
+        };
         StateChanged += (_, _) => OnStateChanged();
         LocationChanged += (_, _) => RememberBounds();
         SizeChanged += (_, _) => RememberBounds();
@@ -188,7 +197,7 @@ internal sealed partial class BoxWindow : Window, IBoxView
             e.Cancel = true;   // 部屋が全部閉じたら、もう一度閉じにくる
     }
 
-    private const int WmSysCommand = 0x0112, ScSize = 0xF000, ScMove = 0xF010, ScMaximize = 0xF030, HtCaption = 2;
+    private const int WmSysCommand = 0x0112, WmNcLeftButtonDown = 0x00A1, ScSize = 0xF000, ScMove = 0xF010, ScMaximize = 0xF030, HtCaption = 2;
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr w, IntPtr l, ref bool handled)
     {
@@ -202,6 +211,9 @@ internal sealed partial class BoxWindow : Window, IBoxView
                 break;
             case BoxNative.WmWindowPosChanged:
                 _box.Place();
+                break;
+            case WmNcLeftButtonDown:
+                LeaveSearch();   // 帯の空きを押した
                 break;
             case BoxNative.WmEnterSizeMove:
                 _box.OnSizing(true);
@@ -240,7 +252,7 @@ internal sealed partial class BoxWindow : Window, IBoxView
     IntPtr IBoxView.Handle => _handle;
     bool IBoxView.IsMinimized => WindowState == WindowState.Minimized;
     bool IBoxView.IsSpanned => _spanRestore is not null;
-    bool IBoxView.HoldsForeground => WorkspacePopup.IsOpen || _openMenus > 0 || !IsWindowEnabled(_handle);
+    bool IBoxView.HoldsForeground => WorkspacePopup.IsOpen || _openMenus > 0 || _searching || !IsWindowEnabled(_handle);
     bool IBoxView.HasOpenWindows => _tools.Count > 0;
 
     ScreenRect? IBoxView.Slot(int index)
@@ -263,6 +275,7 @@ internal sealed partial class BoxWindow : Window, IBoxView
         LeftSlot.Child = Cover(_box.Shown.ElementAtOrDefault(0));
         RightSlot.Child = Cover(_box.Shown.ElementAtOrDefault(1));
         ShowStart(_box.AtStart);
+        SearchBox.IsEnabled = SearchButton.IsEnabled = _box.CanSearch;
         TileButton.Visibility = _box.Rooms.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
         TileButton.ToolTip = pair ? "並べるのをやめる" : "左右に並べる";
         System.Windows.Automation.AutomationProperties.SetName(TileButton, (string)TileButton.ToolTip);
@@ -397,13 +410,82 @@ internal sealed partial class BoxWindow : Window, IBoxView
         OnMenuClosed(sender, e);
     }
 
+    // ── 帯：検索
+
+    /// <summary>検索欄に打っている。その間は前面を部屋へ渡さない。</summary>
+    private bool _searching;
+
+    private void OnSearchBoxMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        SearchInput.Focus();   // 虫眼鏡や余白を押した
+        e.Handled = true;
+    }
+
+    private void OnSearchButtonClick(object sender, RoutedEventArgs e)
+    {
+        _searching = true;
+        FitTabs();
+        UpdateLayout();
+        SearchInput.Focus();
+    }
+
+    private void OnSearchFocused(object sender, KeyboardFocusChangedEventArgs e) => _searching = true;
+
+    private void OnSearchUnfocused(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (e.NewFocus is not (MenuItem or System.Windows.Controls.ContextMenu))   // 右クリックの「貼り付け」などは、欄に居るまま
+            LeaveSearch();
+    }
+
+    /// <summary>欄から離れて、前面を部屋へ返す。焦点も外す（残すと、次に帯を押しただけで欄へ戻ってしまう）。</summary>
+    private void LeaveSearch()
+    {
+        if (!_searching)
+            return;
+        _searching = false;
+        Keyboard.ClearFocus();
+        FocusManager.SetFocusedElement(this, null);
+        FitTabs();
+        _box.GiveForegroundSoon();
+    }
+
+    private async void OnSearchKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            SearchInput.Clear();
+            LeaveSearch();
+        }
+        else if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            var text = SearchInput.Text.Trim();
+            if (text.Length == 0 || e.IsRepeat)
+                return;
+            if (await _box.SearchAsync(text))
+            {
+                SearchInput.Clear();   // 語は検索の面に出ている
+                LeaveSearch();
+            }
+            else
+                ((IBoxView)this).ShowError("ワークスペースが応答しないため、検索できませんでした。少し待ってからもう一度お試しください。");
+        }
+    }
+
     // ── 帯：タブとワークスペースの一覧
 
-    /// <summary>タブの幅を、帯に残っている幅へ収める（あふれたらホイールで横に送る）。窓を掴む余白も残す。</summary>
+    /// <summary>タブの幅を、帯に残っている幅へ収める（あふれたらホイールで横に送る）。窓を掴む余白も残す。
+    /// 検索欄は、タブが全部入るときだけ欄のまま出し、入らなければ虫眼鏡だけにする。</summary>
     private void FitTabs()
     {
-        var others = RightButtons.ActualWidth + MenuButton.ActualWidth + NewButton.ActualWidth;
-        TabScroll.MaxWidth = Math.Max(120, Bar.ActualWidth - others - 60);
+        var search = SearchBox.IsVisible ? SearchBox.ActualWidth + SearchBox.Margin.Right : SearchButton.IsVisible ? SearchButton.ActualWidth : 0;
+        var free = Bar.ActualWidth - (RightButtons.ActualWidth - search) - MenuButton.ActualWidth - NewButton.ActualWidth - 60;
+        var box = SearchBox.Width + SearchBox.Margin.Right;
+        var open = _searching || TabScroll.ExtentWidth <= free - box;
+        SearchBox.Visibility = open && !_box.AtStart ? Visibility.Visible : Visibility.Collapsed;
+        SearchButton.Visibility = open || _box.AtStart ? Visibility.Collapsed : Visibility.Visible;
+        TabScroll.MaxWidth = Math.Max(120, free - (_box.AtStart ? 0 : open ? box : SearchButton.Width));
         Resources["TabNameWidth"] = Math.Clamp(TabScroll.MaxWidth - 82, 44, 220);   // 82：印・× と余白
     }
 

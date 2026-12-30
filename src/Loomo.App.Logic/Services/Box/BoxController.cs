@@ -999,6 +999,13 @@ internal sealed class BoxController : IDisposable
             GiveForeground();
     }
 
+    /// <summary>選んでいる部屋で探せるか（ワークスペースを開いて、動いている）。</summary>
+    public bool CanSearch => Active is { IsUp: true, Folder: not null };
+
+    /// <summary>選んでいる部屋の検索の面を開いて探す。部屋が受け取れば true。</summary>
+    public async Task<bool> SearchAsync(string text)
+        => Active is { } room && await room.AskAsync(BoxOps.Search, text) is { Ok: true };
+
     /// <summary>箱の窓が前面になる・押された。</summary>
     public void OnActivated()
     {

@@ -68,6 +68,11 @@ public partial class ShellWindow : IBoxedRoomView {
             BoxNative.YieldForeground(hwnd);   // 見えない部屋へ打たせない
     }
 
+    void IBoxedRoomView.Search(string text) {
+        _vm.SearchPanel.SearchText(text);
+        OpenSearch(SearchScope.Text);
+    }
+
     void IBoxedRoomView.ApplySpan(bool on) {
         if (on == _isSpanMaximized)
             return;

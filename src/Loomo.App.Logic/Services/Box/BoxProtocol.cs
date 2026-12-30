@@ -49,6 +49,8 @@ internal static class BoxOps
     public const string Lead = "room.lead";
     /// <summary>箱の設定画面から出た知らせを、部屋の知らせとして出す。</summary>
     public const string Notify = "room.notify";
+    /// <summary>帯の検索欄に打たれた語で、ファイルの中身を探す（検索の面を開く）。</summary>
+    public const string Search = "room.search";
 
     public const string Keyboard = "Keyboard";
 

@@ -11,6 +11,8 @@ internal interface IBoxedRoomView
     void ApplySpan(bool on);
     /// <summary>窓を画面から見えなくする・戻す（焦点も中身もそのまま）。</summary>
     void ApplyVeil(bool on);
+    /// <summary>検索の面を開いて、その語でファイルの中身を探す。</summary>
+    void Search(string text);
 }
 
 /// <summary>
@@ -142,6 +144,9 @@ internal sealed class BoxedRoomFeature : IDisposable
                 break;
             case BoxOps.Span:
                 _view.ApplySpan(text == "on");
+                break;
+            case BoxOps.Search when !string.IsNullOrWhiteSpace(text):
+                _view.Search(text);
                 break;
             case BoxOps.Install:
                 return new InstanceRelay.Reply(IsKnownInstall(text) && _terminal.TryRunInVisibleTerminal(text!));

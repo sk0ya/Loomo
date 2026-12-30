@@ -53,6 +53,23 @@ public sealed class SearchPanelHighlightTests
     }
 
     [Fact]
+    public void 帯の検索欄からの語は_ほかの対象を見ていてもファイルの中身を探す()
+    {
+        var sut = CreateSut();
+        sut.Scope = SearchScope.FileName;
+        sut.Query = "loomo";
+
+        sut.SearchText("loomo");
+
+        Assert.Equal(SearchScope.Text, sut.Scope);
+        Assert.Equal("loomo", sut.Query);
+        Assert.False(sut.IsViewingTab);
+
+        sut.SearchText("needle");
+        Assert.Equal("needle", sut.Query);
+    }
+
+    [Fact]
     public void 詳細検索の空条件は走査せず入力待ちになる()
     {
         var sut = CreateSut();
