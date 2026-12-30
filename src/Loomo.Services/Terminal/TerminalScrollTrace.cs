@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Threading;
 
 namespace sk0ya.Loomo.Services.Terminal;
 
@@ -31,6 +32,7 @@ public sealed class TerminalScrollTrace(Guid tab, TerminalTraceLog log, Action<A
     private byte _direction;
     private long _first, _last;
     private int _wheels;
+    private long _pool;   // 待つ間に見た、スレッドプールの待ち行列の最大（裏の仕事が立て込んでいたか）
 
     private static long Now => Stopwatch.GetTimestamp() * 1000 / Stopwatch.Frequency;
 
@@ -76,19 +78,22 @@ public sealed class TerminalScrollTrace(Guid tab, TerminalTraceLog log, Action<A
                 _direction = input[4];
                 _first = now;
                 _wheels = 0;
+                _pool = 0;
             }
             _last = now;
+            _pool = Math.Max(_pool, ThreadPool.PendingWorkItemCount);
             _wheels++;
         }
     }
 
     internal void Output(int length, long now, Func<long> clock)
     {
-        long since, reply, sinceLast;
+        long since, reply, sinceLast, pool;
         int wheels;
         lock (_gate)
         {
             if (!_waiting) return;
+            _pool = Math.Max(_pool, ThreadPool.PendingWorkItemCount);
             if (length < RedrawLength)
             {
                 GiveUpIfOld(now);
@@ -96,13 +101,13 @@ public sealed class TerminalScrollTrace(Guid tab, TerminalTraceLog log, Action<A
             }
             _waiting = false;
             since = SinceShown(_first) ?? 0;
-            (reply, sinceLast, wheels) = (now - _first, now - _last, _wheels);
+            (reply, sinceLast, wheels, pool) = (now - _first, now - _last, _wheels, _pool);
         }
         afterDraw(() =>
         {
             var draw = clock() - now;
             if (reply >= SlowMs || draw >= SlowMs)
-                log.Scroll(tab, "scroll", since, reply: reply, sinceLast: sinceLast, wheels: wheels, draw: draw);
+                log.Scroll(tab, "scroll", since, reply: reply, sinceLast: sinceLast, wheels: wheels, draw: draw, pool: pool);
         });
     }
 
@@ -111,7 +116,7 @@ public sealed class TerminalScrollTrace(Guid tab, TerminalTraceLog log, Action<A
     {
         if (!_waiting || now - _first < WatchMs) return;
         _waiting = false;
-        log.Scroll(tab, "scroll-no-reply", SinceShown(_first) ?? 0, sinceLast: now - _last, wheels: _wheels);
+        log.Scroll(tab, "scroll-no-reply", SinceShown(_first) ?? 0, sinceLast: now - _last, wheels: _wheels, pool: _pool);
     }
 
     private long? SinceShown(long time)

@@ -19,7 +19,8 @@ namespace sk0ya.Loomo.Services.Terminal;
 /// </summary>
 public sealed class RemotePtySession : ITerminalSession
 {
-    private readonly NamedPipeClientStream _pipe;
+    /// <summary>プールを通さない読み書き（§34.16）。裏の仕事が立て込んでも、入力と出力を止めない。</summary>
+    private readonly OverlappedPipeStream _pipe;
     private int _started;
     private int _disposed;
     private int _exitRaised;
@@ -28,8 +29,8 @@ public sealed class RemotePtySession : ITerminalSession
 
     /// <summary>
     /// 送るフレームの行列。打鍵は UI スレッドから来るが、パイプへの書き込みは専用スレッドだけがする。
-    /// パイプは非同期ハンドルでホスト側に受けバッファーが無いので、同期の Write はホストが読み取るまで返らない
-    /// （スレッドプール経由の完了待ちを含む）。UI スレッドで書いていたころは1打鍵ごとにこの往復を待ち、
+    /// パイプは非同期ハンドルでホスト側に受けバッファーが無いので、同期の Write はホストが読み取るまで返らない。
+    /// UI スレッドで書いていたころは1打鍵ごとにこの往復を待ち、
     /// キーを連打すると待ちが打鍵の間隔に食い込んで UI が詰まった（実測で1打鍵平均約23ms）。
     /// 書き手が1本なので、入力・リサイズ・Kill の順番はそのまま保たれる。
     /// </summary>
@@ -44,7 +45,7 @@ public sealed class RemotePtySession : ITerminalSession
 
     internal RemotePtySession(NamedPipeClientStream pipe, bool created, int shellProcessId = 0, TerminalInputTrace? inputTrace = null)
     {
-        _pipe = pipe;
+        _pipe = new OverlappedPipeStream(pipe);
         _inputTrace = inputTrace;
         Created = created;
         ShellProcessId = shellProcessId;

@@ -36,8 +36,8 @@ public sealed class TerminalTraceLog
         => Append(JsonSerializer.Serialize(new { t = DateTime.UtcNow, tab, kind, name = name?.Length ?? 0, title = title?.Length ?? 0 }));
 
     /// <summary>タブを前に出した直後のスクロールの遅れ（<see cref="TerminalScrollTrace"/>）。長さは ms。測っていない所は書かない。</summary>
-    internal void Scroll(Guid tab, string kind, long shown, long? late = null, long? reply = null, long? sinceLast = null, int? wheels = null, long? draw = null)
-        => Append(JsonSerializer.Serialize(new { t = DateTime.UtcNow, tab, kind, shown, late, reply, sinceLast, wheels, draw }, SkipNull));
+    internal void Scroll(Guid tab, string kind, long shown, long? late = null, long? reply = null, long? sinceLast = null, int? wheels = null, long? draw = null, long? pool = null)
+        => Append(JsonSerializer.Serialize(new { t = DateTime.UtcNow, tab, kind, shown, late, reply, sinceLast, wheels, draw, pool }, SkipNull));
 
     private static readonly JsonSerializerOptions SkipNull = new()
     {
