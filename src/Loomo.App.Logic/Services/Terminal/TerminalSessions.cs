@@ -87,6 +87,7 @@ internal sealed partial class TerminalSessions
     public void ConfigureTerminalSession(TerminalTabView view, Guid tabId, Guid? workspaceId) {
         var owner = workspaceId is { } id && PersistentTerminalsEnabled ? id : (Guid?)null;
         var environment = TerminalEnvironmentFor(tabId);
+        var scroll = TraceScroll(view, tabId);
         view.SessionFactory = original => {
             var request = WithEnvironment(original, environment);
             if (owner is null)
@@ -94,6 +95,7 @@ internal sealed partial class TerminalSessions
                     request.WorkingDirectory, request.EnvironmentVariables));
             try {
                 var session = _ptyHost.OpenSession(tabId, owner.Value, request);
+                session.ScrollTrace = scroll;
                 _localTerminalTabs.TryRemove(tabId, out _);
                 _remoteTerminalSessions[tabId] = session;   // 閉じるときに預ける相手（§24.41）
                 return RememberShell(tabId, session);
@@ -108,6 +110,21 @@ internal sealed partial class TerminalSessions
                     request.WorkingDirectory, request.EnvironmentVariables));
             }
         };
+    }
+
+    /// <summary>タブを前に出した直後のスクロールが遅れたとき、どこで遅れたかを残す（§34.14）。</summary>
+    private static sk0ya.Loomo.Services.Terminal.TerminalScrollTrace? TraceScroll(TerminalTabView view, Guid tabId) {
+        if (sk0ya.Loomo.Services.Terminal.TerminalTraceLog.Current is not { } log)
+            return null;
+        // 端末の描画は Normal・Render で走る。Loaded はその後なので、届いた出力が描かれてから呼ばれる。
+        var trace = new sk0ya.Loomo.Services.Terminal.TerminalScrollTrace(tabId, log,
+            done => view.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, done));
+        view.IsVisibleChanged += (_, e) => {
+            if (e.NewValue is true) trace.Shown();
+        };
+        // Timestamp は OS がメッセージに付けた時刻（Environment.TickCount と同じ刻み）。
+        view.PreviewMouseWheel += (_, e) => trace.WheelArrived(unchecked(Environment.TickCount - e.Timestamp));
+        return trace;
     }
 
     /// <summary>タブ ID → いまのシェルの接続。シェルの PID を引くためだけに持つ（§39.4.2）。端末ビューの

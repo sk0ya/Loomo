@@ -256,6 +256,7 @@ public partial class ShellWindow : IWorkspaceRoomView {
         // タブの実体がまだ無い部屋へ移るとき）。切替の最後に保存を予約し直すので、落ち着いた状態は必ず書かれる。
         if (_workspaceTransition.IsSwitching)
             return;
+        UiStallTrace.Note("workspace-save");
         CaptureInto(_activeWorkspace);
         _vm.Tabs.SetTileMarks(TabTileMark.From(_activeWorkspace, IsPaneMaterialized));   // 組を変える操作は必ず保存を予約するので、ここで足りる
         _vm.Workspaces.SaveSnapshot(_activeWorkspace, immediate);

@@ -567,6 +567,7 @@ public partial class ShellWindow : Window {
     private async void OnLoaded(object sender, RoutedEventArgs e) {
         StartupProfiler.Mark("OnLoaded 開始");
         UiJankProfiler.Start(Dispatcher);
+        UiStallTrace.Start(Dispatcher, sk0ya.Loomo.Services.Terminal.TerminalTraceLog.Current);   // 固まったときの手がかり（§34.14）
         _vm.ClaudeUsage?.Start();
         try {
             if (_vm.Workspaces.ActiveWorkspace is { } workspace)

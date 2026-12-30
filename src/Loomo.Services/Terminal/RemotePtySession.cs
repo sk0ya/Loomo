@@ -39,6 +39,9 @@ public sealed class RemotePtySession : ITerminalSession
     /// <summary>入力の種類と長さの記録（§34.14）。書き手のスレッドだけが触る。</summary>
     private readonly TerminalInputTrace? _inputTrace;
 
+    /// <summary>タブを前に出した直後のスクロールの遅れの記録（§34.14）。<see cref="Start"/> の前に入れる。</summary>
+    public TerminalScrollTrace? ScrollTrace { get; set; }
+
     internal RemotePtySession(NamedPipeClientStream pipe, bool created, int shellProcessId = 0, TerminalInputTrace? inputTrace = null)
     {
         _pipe = pipe;
@@ -75,8 +78,10 @@ public sealed class RemotePtySession : ITerminalSession
 
     public void Write(byte[] input)
     {
-        if (input.Length > 0)
-            Send(PtyProtocol.FrameType.Input, input);
+        if (input.Length == 0)
+            return;
+        ScrollTrace?.Sent(input);
+        Send(PtyProtocol.FrameType.Input, input);
     }
 
     public void Resize(short columns, short rows) =>
@@ -204,7 +209,9 @@ public sealed class RemotePtySession : ITerminalSession
             {
                 if (frame.Type == PtyProtocol.FrameType.Output)
                 {
-                    OutputReceived?.Invoke(this, PtyProtocol.DecodeText(frame.Payload));
+                    var text = PtyProtocol.DecodeText(frame.Payload);
+                    OutputReceived?.Invoke(this, text);
+                    ScrollTrace?.Output(text.Length);   // 端末が描画を予約した後（描き終わりを測るため）
                 }
                 else if (frame.Type == PtyProtocol.FrameType.Exited)
                 {

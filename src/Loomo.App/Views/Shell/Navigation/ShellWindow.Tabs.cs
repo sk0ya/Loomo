@@ -64,6 +64,7 @@ public partial class ShellWindow {
         var tab = _terminalTabs.FirstOrDefault(t => t.Id == id);
         if (tab is null)
             return;
+        UiStallTrace.Note("terminal-tab");
         _terminalViews?.Activate(id, focusView);
         profile?.Lap("terminal.views");
         _tabs.MarkActive(tab);   // 見た時刻・選んでいるタブ・Ctrl+Tab の並び（§24.44・§24.65）

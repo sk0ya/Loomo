@@ -35,6 +35,20 @@ public sealed class TerminalTraceLog
     public void Tab(Guid tab, string kind, string? name = null, string? title = null)
         => Append(JsonSerializer.Serialize(new { t = DateTime.UtcNow, tab, kind, name = name?.Length ?? 0, title = title?.Length ?? 0 }));
 
+    /// <summary>タブを前に出した直後のスクロールの遅れ（<see cref="TerminalScrollTrace"/>）。長さは ms。測っていない所は書かない。</summary>
+    internal void Scroll(Guid tab, string kind, long shown, long? late = null, long? reply = null, long? sinceLast = null, int? wheels = null, long? draw = null)
+        => Append(JsonSerializer.Serialize(new { t = DateTime.UtcNow, tab, kind, shown, late, reply, sinceLast, wheels, draw }, SkipNull));
+
+    private static readonly JsonSerializerOptions SkipNull = new()
+    {
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
+    };
+
+    /// <summary>UI スレッドの停止。<paramref name="ms"/> は長さ、<paramref name="work"/> は走っていた処理のメソッド名、<paramref name="note"/> は
+    /// 直前の節目とそこからの ms、<paramref name="overshoot"/> は見張り役のスレッド自身の遅れ（大きければ PC 全体が止まっていた）。</summary>
+    public void UiStall(long ms, string work, string note, long noteAgo, long overshoot, int gen2)
+        => Append(JsonSerializer.Serialize(new { t = DateTime.UtcNow, kind = "ui-stall", ms, work, note, noteAgo, overshoot, gen2 }));
+
     /// <summary>積んだぶんを書き終えるまで待つ（テスト用）。</summary>
     internal void Flush()
     {

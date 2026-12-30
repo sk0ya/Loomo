@@ -113,7 +113,7 @@ internal static class UiJankProfiler
     /// <summary>DispatcherOperation の呼び出し先デリゲート（＝実行される Loomo のメソッド）を反射で取り出す。
     /// async 継続は共通ラッパ（SynchronizationContextAwaitTaskContinuation）で包まれ本体が隠れるので、
     /// フィールド内の全デリゲート／state machine を辿って、本当の async メソッド名まで掘り出す。</summary>
-    private static string DescribeOperation(DispatcherOperation op)
+    internal static string DescribeOperation(DispatcherOperation op)
     {
         try
         {
