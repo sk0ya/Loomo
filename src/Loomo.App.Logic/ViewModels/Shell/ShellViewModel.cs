@@ -16,7 +16,7 @@ public enum SidebarPanel
     Tabs,
     /// <summary>C# ソリューションツリー。C# の IDE と一緒に 2026-12-12 撤去した。軌跡が数値で記録しているので値だけ残す。</summary>
     Solution,
-    /// <summary>ワークスペースの TODO タグ一覧。</summary>
+    /// <summary>ワークスペースの TODO タグ一覧。2026-12-30 撤去した。過去の軌跡に残っているので値だけ残す。</summary>
     Todo,
     /// <summary>Azure DevOps の自分の Work Items。既定では上段バーの Git の下に住む。</summary>
     WorkItems,
@@ -48,7 +48,6 @@ public sealed partial class ShellViewModel : ObservableObject, IUserThemeOwner
     public HarnessPaneViewModel Harness { get; }
     public WorkspaceListViewModel Workspaces { get; }
     public TabsViewModel Tabs { get; }
-    public TodoTreeViewModel? TodoTree { get; }
     public RecentItemsViewModel Recent { get; }
     public SettingsViewModel Settings { get; }
     public AppearanceViewModel Appearance { get; }
@@ -193,7 +192,6 @@ public sealed partial class ShellViewModel : ObservableObject, IUserThemeOwner
         RecentItemsViewModel? recent = null,
         ActivityBarViewModel? activityBar = null,
         WorkItemsViewModel? workItems = null,
-        TodoTreeViewModel? todoTree = null,
         ClaudeUsageViewModel? claudeUsage = null,
         MouseGestureSettingsViewModel? mouseGestures = null)
     {
@@ -203,7 +201,6 @@ public sealed partial class ShellViewModel : ObservableObject, IUserThemeOwner
         Harness = harness;
         Workspaces = workspaces;
         Tabs = tabs;
-        TodoTree = todoTree;
         Recent = recent ?? new RecentItemsViewModel(new RecentUsageService());
         Settings = settings;
         Appearance = appearance;
@@ -420,11 +417,11 @@ public sealed partial class ShellViewModel : ObservableObject, IUserThemeOwner
     [RelayCommand]
     private void ShowRunning() => Activate(SidebarPanel.Running);
 
-    /// <summary>軌跡（§27）から過去のパネルへ戻る。もう出せないパネル——撤去したソリューション——は開かない。
+    /// <summary>軌跡（§27）から過去のパネルへ戻る。もう出せないパネル（撤去したソリューションと TODO の一覧）は開かない。
     /// ActivityBar のアイコンが無いので、開いてしまうと中身の無い列が残り、閉じる導線が無くなる。</summary>
     public bool RestorePanel(SidebarPanel panel)
     {
-        if (panel == SidebarPanel.Solution) return false;
+        if (panel is SidebarPanel.Solution or SidebarPanel.Todo) return false;
         Reveal(panel);
         return true;
     }

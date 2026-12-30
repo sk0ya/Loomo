@@ -184,8 +184,10 @@ public sealed class BoxTests : IDisposable
     [Fact]
     public void 箱を起こし直す役は1つだけ()
     {
-        Assert.True(BoxRevival.TryTakeTurn(-77));
-        Assert.False(BoxRevival.TryTakeTurn(-77));
+        // 役の名前は PC 全体で共通なので、同時に走る別のテスト実行と重ならない番号にする。
+        var box = -Environment.ProcessId;
+        Assert.True(BoxRevival.TryTakeTurn(box));
+        Assert.False(BoxRevival.TryTakeTurn(box));
     }
 
     [Fact]

@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 using sk0ya.Loomo.Core.Models;
 
@@ -105,9 +105,6 @@ public sealed class LoomoSettings
 
     /// <summary>サイドバーの TABS（タブ一覧）に出す種別。見出しクリックで開く設定ビューから書き戻される。</summary>
     public TabsPanelSettings TabsPanel { get; set; } = new();
-
-    /// <summary>TODO 一覧の分類・タグ表示・除外条件。</summary>
-    public TodoTreeSettings TodoTree { get; set; } = new();
 
     /// <summary>エクスプローラー（フォルダーツリー）の表示設定。関連ファイルのまとめ表示など。</summary>
     public ExplorerSettings Explorer { get; set; } = new();
@@ -501,16 +498,4 @@ public sealed class AppearanceSettings
     /// 比率を保って連動する。エディタ／ターミナルのフォントサイズ（<see cref="EditorFontSize"/> /
     /// <see cref="TerminalFontSize"/>）とは独立で連動しない。</summary>
     public double UiFontSize { get; set; }
-}
-
-/// <summary>TODO Tree の表示設定。入力中の検索語や選択位置は保存しない。</summary>
-public sealed class TodoTreeSettings
-{
-    public const string DefaultCodeExtensions = ".cs .js .jsx .ts .tsx .py .c .cpp .h .hpp .rs .go .css .scss .less .html .htm .xml .xaml .ps1 .psm1 .sh .bash .sql .yaml .yml .toml .lua .rb";
-    public bool GroupByTag { get; set; }
-    public string ExcludeGlob { get; set; } = "";
-    public string CodeExtensions { get; set; } = DefaultCodeExtensions;
-    public const string DefaultDocumentExtensions = ".md";
-    public string DocumentExtensions { get; set; } = DefaultDocumentExtensions;
-    public List<string> HiddenTags { get; set; } = new();
 }

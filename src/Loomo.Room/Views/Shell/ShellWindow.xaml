@@ -448,10 +448,9 @@
                     <GridSplitter x:Name="SidebarSectionSplitter" Grid.Row="1"
                                   Style="{StaticResource RoomRowSplitter}" ResizeBehavior="PreviousAndNext" />
 
-                    <!-- 中段区画。既定ではタブ一覧と TODO Tree が住む。 -->
+                    <!-- 中段区画。既定ではタブ一覧と動いているものが住む。 -->
                     <Grid x:Name="SecondarySidebarHost" Grid.Row="2" Background="{DynamicResource Panel}">
                         <views:TabsView x:Name="SidebarTabs" DataContext="{Binding Tabs}" />
-                        <views:TodoTreeView x:Name="SidebarTodoTree" DataContext="{Binding TodoTree}" Visibility="Collapsed" />
                         <views:RunningView x:Name="SidebarRunning" DataContext="{Binding Running}" Visibility="Collapsed" />
                     </Grid>
 

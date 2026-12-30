@@ -10,9 +10,7 @@ public sealed class EditorTodoHighlighterTests
     {
         var engine = new SyntaxEngine();
         engine.DetectLanguage(file);
-        var settings = new TodoTreeSettings();
-        return new EditorTodoHighlighter(() => settings)
-            .Highlight(file, lines, engine.Tokenize(lines), 0, lines.Length - 1);
+        return EditorTodoHighlighter.Highlight(file, lines, engine.Tokenize(lines), 0, lines.Length - 1);
     }
 
     [Fact]
@@ -23,6 +21,16 @@ public sealed class EditorTodoHighlighterTests
         Assert.Equal(1, result.Keys.Single());
         Assert.Equal("FIXME(koya):", "int x; // FIXME(koya): 直す".Substring(span.Start, span.Length));
     }
+
+    [Theory]
+    [InlineData("// 日本語 TODO: 修正", null)]
+    [InlineData("TODOS: NOTED: todo: FIXME_flag:", null)]
+    [InlineData("TODO 後で", null)]
+    [InlineData("  // TODO: 修正 FIXME: 確認", "TODO:")]
+    [InlineData("- [x] NOTE：全角コロン", "NOTE：")]
+    [InlineData("# FIXME(koya): 担当付き", "FIXME(koya):")]
+    public void タグは行頭に置きコロンを付けたものだけを塗る(string line, string? tag)
+        => Assert.Equal(tag, TodoTagSyntax.Find(line)?.Value);
 
     [Fact]
     public void 文書はコードフェンスの中を塗らない()

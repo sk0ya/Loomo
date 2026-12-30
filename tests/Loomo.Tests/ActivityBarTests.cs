@@ -8,15 +8,15 @@ namespace sk0ya.Loomo.Tests;
 /// （区画への載せ替えは <c>ShellWindow.ActivityBar.cs</c>、開閉は <see cref="ShellViewModelTests"/>）。</summary>
 public sealed class ActivityBarTests
 {
-    private static readonly string[] Known = ["explorer", "git", "workitems", "todo", "tabs"];
+    private static readonly string[] Known = ["explorer", "git", "workitems", "running", "tabs"];
 
     [Fact]
-    public void 初回起動は中段のタブ一覧の下に動いているものとTODOを配置する()
+    public void 初回起動は中段のタブ一覧の下に動いているものを配置する()
     {
         var sut = new ActivityBarViewModel();
 
         Assert.Equal(["explorer", "git", "workitems"], sut.PrimaryItems.Select(i => i.Id));
-        Assert.Equal(["tabs", "running", "todo"], sut.SecondaryItems.Select(i => i.Id));
+        Assert.Equal(["tabs", "running"], sut.SecondaryItems.Select(i => i.Id));
         Assert.Equal(ActivityBarSlot.Secondary, sut.SlotOf(SidebarPanel.Tabs));
         Assert.Equal(ActivityBarSlot.Primary, sut.SlotOf(SidebarPanel.Explorer));
     }
@@ -25,15 +25,15 @@ public sealed class ActivityBarTests
     public void 保存された並びを復元し未知のIdは読み捨てる()
     {
         var (primary, secondary) = ActivityBarViewModel.Arrange(
-            Known, ["tabs", "git", "からっぽ"], ["explorer"]);
+            Known, ["tabs", "todo", "git", "からっぽ"], ["explorer"]);
 
-        // 保存された順がそのまま並びになり、知らない Id は落ちる。
+        // 保存された順がそのまま並びになり、知らない Id（撤去した todo を含む）は落ちる。
         Assert.Equal("explorer", secondary[0]);
         Assert.Equal(["tabs", "git"], primary.Take(2));
-        // 保存に無かった項目は消さずに既定の段（既定が中段なのはタブ一覧・動いているもの・TODO）の末尾へ落とす
+        // 保存に無かった項目は消さずに既定の段（既定が中段なのはタブ一覧・動いているもの）の末尾へ落とす
         // ——アプリ更新で項目が増えても消えない。
         Assert.Equal(["tabs", "git", "workitems"], primary);
-        Assert.Equal(["explorer", "todo"], secondary);
+        Assert.Equal(["explorer", "running"], secondary);
     }
 
     [Fact]
@@ -46,7 +46,7 @@ public sealed class ActivityBarTests
         Assert.DoesNotContain("tabs", secondary);
         // 保存に無かった残りはそれぞれの既定の段の末尾へ。
         Assert.Equal(["tabs", "explorer", "workitems"], primary);
-        Assert.Equal(["git", "todo"], secondary);
+        Assert.Equal(["git", "running"], secondary);
     }
 
     [Fact]
@@ -58,7 +58,7 @@ public sealed class ActivityBarTests
 
         Assert.True(sut.Move(tabs, ActivityBarSlot.Primary, 0));
         Assert.Equal(["tabs", "explorer", "git", "workitems"], sut.PrimaryItems.Select(i => i.Id));
-        Assert.Equal(["running", "todo"], sut.SecondaryItems.Select(i => i.Id));
+        Assert.Equal(["running"], sut.SecondaryItems.Select(i => i.Id));
         Assert.Equal(ActivityBarSlot.Primary, tabs.Slot);
 
         // 同じ段の中での並べ替え（下へ動かすと抜けたぶん詰まる）。
@@ -107,11 +107,11 @@ public sealed class ActivityBarTests
         sut.Move(sut.ItemFor(SidebarPanel.Git)!, ActivityBarSlot.Secondary, 0);
 
         Assert.Equal(["explorer", "workitems"], settings.ActivityBar.Primary);
-        Assert.Equal(["git", "tabs", "running", "todo"], settings.ActivityBar.Secondary);
+        Assert.Equal(["git", "tabs", "running"], settings.ActivityBar.Secondary);
 
         // 保存した並びで起動し直すとそのまま戻る。
         var restored = new ActivityBarViewModel(settings);
-        Assert.Equal(["git", "tabs", "running", "todo"], restored.SecondaryItems.Select(i => i.Id));
+        Assert.Equal(["git", "tabs", "running"], restored.SecondaryItems.Select(i => i.Id));
     }
 
     [Fact]

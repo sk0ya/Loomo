@@ -229,8 +229,6 @@ internal static class LoomoServiceCollectionExtensions
         services.AddScoped<SearchResultTreeMapper>();
         services.AddScoped<SearchPanelQuery>();
         services.AddScoped<SearchPanelViewModel>();
-        services.AddScoped<ITodoSearchService, TodoSearchQuery>();
-        services.AddScoped<TodoTreeViewModel>();
         services.AddScoped(sp => new ProblemsViewModel(sp.GetRequiredService<IWorkspaceService>()));
         services.AddScoped<TrailViewModel>();
         services.AddScoped<ShellViewModel>();

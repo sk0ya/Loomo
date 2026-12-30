@@ -279,13 +279,29 @@ public class ShellViewModelTests
         var primary = sut.ActivePanel;
         var secondary = sut.SecondaryPanel;
 
-        sut.ActivityBar.Move(sut.ActivityBar.ItemFor(SidebarPanel.Todo)!, ActivityBarSlot.Primary, 0);
+        sut.ActivityBar.Move(sut.ActivityBar.ItemFor(SidebarPanel.Running)!, ActivityBarSlot.Primary, 0);
 
-        Assert.False(sut.IsPanelShowing(SidebarPanel.Todo));
+        Assert.False(sut.IsPanelShowing(SidebarPanel.Running));
         Assert.Equal(primary, sut.ActivePanel);
         Assert.Equal(secondary, sut.SecondaryPanel);
         Assert.True(sut.IsSidebarVisible);
         Assert.True(sut.IsSecondarySidebarVisible);
+    }
+
+    /// <summary>撤去した TODO の一覧を選んだまま終わっていた部屋は、残っている面で開き、軌跡からも開かない。</summary>
+    [Fact]
+    public void 撤去したTODOの一覧は保存と軌跡から開かない()
+    {
+        var settings = new LoomoSettings();
+        settings.ActivityBar.Primary = ["explorer", "git"];
+        settings.ActivityBar.Secondary = ["todo", "tabs", "running"];
+        settings.ActivityBar.SecondarySelection = "todo";
+        var sut = CreateSut(activityBar: new ActivityBarViewModel(settings));
+
+        Assert.Equal(["tabs", "running"], sut.ActivityBar.SecondaryItems.Select(i => i.Id));
+        Assert.Equal(SidebarPanel.Tabs, sut.SecondaryPanel);
+        Assert.False(sut.RestorePanel(SidebarPanel.Todo));
+        Assert.Equal(SidebarPanel.Tabs, sut.SecondaryPanel);
     }
 
     [Fact]
@@ -293,7 +309,6 @@ public class ShellViewModelTests
     {
         var sut = CreateSut();
 
-        sut.ActivityBar.Move(sut.ActivityBar.ItemFor(SidebarPanel.Todo)!, ActivityBarSlot.Primary, 0);
         sut.ActivityBar.Move(sut.ActivityBar.ItemFor(SidebarPanel.Running)!, ActivityBarSlot.Primary, 0);
 
         sut.ActivityBar.Move(sut.ActivityBar.ItemFor(SidebarPanel.Tabs)!, ActivityBarSlot.Primary, 0);

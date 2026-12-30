@@ -3,26 +3,32 @@ using Editor.Core.Syntax;
 
 namespace sk0ya.Loomo.App.Services;
 
-/// <summary>エディタの見えている行から TODO のタグを探して強調範囲を返す。何を TODO とするか・どの拡張子を
-/// 見るかは TODO Tree と同じ（<see cref="TodoTagSyntax"/>・TODO Tree の検索設定）。</summary>
-public sealed class EditorTodoHighlighter(Func<TodoTreeSettings> settings)
+/// <summary>エディタの見えている行から TODO のタグを探して強調範囲を返す。何を TODO とするかは
+/// <see cref="TodoTagSyntax"/>。</summary>
+public static class EditorTodoHighlighter
 {
     // 1 行だけ極端に長いファイル（圧縮済みの JS など）で UI スレッドを止めない。
     private const int MaxLineLength = 2000;
     private static readonly IReadOnlyDictionary<int, IReadOnlyList<LineHighlightSpan>> None =
         new Dictionary<int, IReadOnlyList<LineHighlightSpan>>();
 
-    private string? _codeSource, _documentSource;
-    private HashSet<string> _code = [], _documents = [];
+    /// <summary>コメントの中だけを見る拡張子。</summary>
+    private static readonly HashSet<string> CodeExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".cs", ".js", ".jsx", ".ts", ".tsx", ".py", ".c", ".cpp", ".h", ".hpp", ".rs", ".go", ".css", ".scss", ".less",
+        ".html", ".htm", ".xml", ".xaml", ".ps1", ".psm1", ".sh", ".bash", ".sql", ".yaml", ".yml", ".toml", ".lua", ".rb",
+    };
 
-    public IReadOnlyDictionary<int, IReadOnlyList<LineHighlightSpan>> Highlight(
+    /// <summary>本文の行頭を見る拡張子。</summary>
+    private static readonly HashSet<string> DocumentExtensions = new(StringComparer.OrdinalIgnoreCase) { ".md" };
+
+    public static IReadOnlyDictionary<int, IReadOnlyList<LineHighlightSpan>> Highlight(
         string? filePath, string[] lines, LineTokens[] tokens, int firstLine, int lastLine)
     {
         if (string.IsNullOrEmpty(filePath) || lines.Length == 0) return None;
-        RefreshExtensions();
         var extension = Path.GetExtension(filePath);
-        if (_code.Contains(extension)) return InCode(lines, tokens, firstLine, lastLine);
-        return _documents.Contains(extension) ? InDocument(lines, firstLine, lastLine) : None;
+        if (CodeExtensions.Contains(extension)) return InCode(lines, tokens, firstLine, lastLine);
+        return DocumentExtensions.Contains(extension) ? InDocument(lines, firstLine, lastLine) : None;
     }
 
     private static IReadOnlyDictionary<int, IReadOnlyList<LineHighlightSpan>> InCode(
@@ -41,7 +47,7 @@ public sealed class EditorTodoHighlighter(Func<TodoTreeSettings> settings)
             try
             {
                 var spans = TodoTagSyntax.FindInCode(text, tokens[index].Tokens)
-                    .Select(hit => new LineHighlightSpan(hit.Match.Index, hit.Match.Length)).ToList();
+                    .Select(hit => new LineHighlightSpan(hit.Index, hit.Length)).ToList();
                 if (spans.Count > 0) (result ??= [])[line] = spans;
             }
             catch (RegexMatchTimeoutException) { }
@@ -77,26 +83,5 @@ public sealed class EditorTodoHighlighter(Func<TodoTreeSettings> settings)
         var i = 0;
         while (i < 3 && i < text.Length && text[i] == ' ') i++;
         return i < text.Length && text[i] is '`' or '~';
-    }
-
-    private void RefreshExtensions()
-    {
-        var current = settings();
-        if (!ReferenceEquals(_codeSource, current.CodeExtensions))
-        {
-            _codeSource = current.CodeExtensions;
-            _code = Parse(_codeSource);
-        }
-        if (!ReferenceEquals(_documentSource, current.DocumentExtensions))
-        {
-            _documentSource = current.DocumentExtensions;
-            _documents = Parse(_documentSource);
-        }
-    }
-
-    private static HashSet<string> Parse(string value)
-    {
-        try { return TodoSearchQuery.ParseExtensions(value).ToHashSet(StringComparer.OrdinalIgnoreCase); }
-        catch (ArgumentException) { return []; }
     }
 }

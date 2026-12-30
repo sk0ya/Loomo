@@ -327,10 +327,6 @@ public partial class ShellWindow : Window {
         vm.FolderTree.EntryRenamed += (_, e) => OnFolderTreeEntryRenamed(e);
         vm.FolderTree.EntryDeleted += (_, path) => OnFolderTreeEntryDeleted(path);
         vm.FolderTree.RevealCurrentFileRequested += (_, _) => RevealActiveFileInFolderTree();
-        if (vm.TodoTree is { } todoTree) {
-            todoTree.OpenRequested += async (_, hit) => await TodoTree.NavigateTodoAsync(hit, preview: false);
-            todoTree.PreviewRequested += async (_, hit) => await TodoTree.NavigateTodoAsync(hit, preview: true);
-        }
         vm.SearchPanel.PreviewRequested += async (_, h) => {
             await OpenFileInPreviewTabAsync(h.FullPath);
             SupportPane.RevealSearchHit(h);

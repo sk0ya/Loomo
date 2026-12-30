@@ -19,13 +19,12 @@ public partial class ShellWindow {
     /// <summary>直前のシングル押下の時点のサイドバー状態。ダブルクリックの判断に使う。</summary>
     private ShellViewModel.SidebarSections _sidebarsBeforeClick;
 
-    /// <summary>パネル種別 → XAML で宣言したビュー。載せ替えの対象はこの7つ。</summary>
+    /// <summary>パネル種別 → XAML で宣言したビュー。載せ替えの対象はこれで全部。</summary>
     private IReadOnlyDictionary<SidebarPanel, FrameworkElement> SidebarPanelViews => _sidebarPanelViews
         ??= new Dictionary<SidebarPanel, FrameworkElement> {
             [SidebarPanel.Explorer] = SidebarFolderTree,
             [SidebarPanel.Git] = SidebarGitPanel,
             [SidebarPanel.Tabs] = SidebarTabs,
-            [SidebarPanel.Todo] = SidebarTodoTree,
             [SidebarPanel.WorkItems] = SidebarWorkItems,
             [SidebarPanel.Running] = SidebarRunning,
         };
