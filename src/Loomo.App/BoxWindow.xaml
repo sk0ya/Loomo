@@ -22,7 +22,7 @@
             <Setter Property="SnapsToDevicePixels" Value="True" />
             <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
         </Style>
-        <!-- 帯の ⚙ など（ActivityBar にあったときと同じ記号。帯の高さに合わせて小さく）。 -->
+        <!-- 帯のアイコンのボタン（帯の高さに合わせて小さく）。 -->
         <Style x:Key="BarIconButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
             <Setter Property="Width" Value="36" />
             <Setter Property="Height" Value="36" />
@@ -108,9 +108,24 @@
     </Window.Resources>
 
     <DockPanel>
-        <!-- ===== 帯：部屋のタブ・＋ …… 左右に並べる・⚙・窓のボタン ===== -->
+        <!-- ===== 帯：Loomo のメニュー・部屋のタブ・＋ …… 左右に並べる・窓のボタン ===== -->
         <Grid x:Name="Bar" DockPanel.Dock="Top" Height="36" Background="{DynamicResource ActivityBarBg}">
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="8,0,0,0">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+                <!-- 左端まで詰める：最大化中に画面の角を押しても届く。 -->
+                <Button x:Name="MenuButton" Style="{StaticResource BarIconButton}" Width="48" ToolTip="Loomo のメニュー"
+                        AutomationProperties.Name="Loomo のメニュー" Click="OnMenuClick" WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Button.ContextMenu>
+                        <ContextMenu x:Name="MainMenu" Opened="OnMainMenuOpened" Closed="OnMainMenuClosed">
+                            <MenuItem Header="設定…" Click="OnSettingsClick" />
+                            <MenuItem Header="キーボードショートカット…" Click="OnKeyboardClick" />
+                        </ContextMenu>
+                    </Button.ContextMenu>
+                    <StackPanel Orientation="Horizontal">
+                        <Image Width="18" Height="18" Source="/sk0ya.Loomo.Room;component/Assets/Loomo.ico"
+                               RenderOptions.BitmapScalingMode="HighQuality" />
+                        <Path Style="{StaticResource BarIcon}" VerticalAlignment="Center" Margin="6,1,0,0" Data="M0,0 L3.5,3.5 L7,0" />
+                    </StackPanel>
+                </Button>
                 <ScrollViewer x:Name="TabScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
                               Focusable="False" PreviewMouseWheel="OnTabWheel" WindowChrome.IsHitTestVisibleInChrome="True">
                     <ItemsControl x:Name="Tabs" ItemTemplate="{StaticResource RoomTab}">
@@ -138,8 +153,6 @@
                         AutomationProperties.Name="左右に並べる" Click="OnTileClick" Visibility="Collapsed">
                     <Path Style="{StaticResource BarIcon}" StrokeThickness="1.1" Data="M0.5,0.5 H6 V11.5 H0.5 Z M8,0.5 H13.5 V11.5 H8 Z" />
                 </Button>
-                <Button Style="{StaticResource BarIconButton}" Content="⚙" ToolTip="設定" AutomationProperties.Name="設定"
-                        Click="OnSettingsClick" />
                 <Border Width="1" Margin="6,8" Background="{DynamicResource Border}" />
                 <Button Style="{StaticResource CaptionButton}" ToolTip="最小化" AutomationProperties.Name="最小化" Click="OnMinimizeClick">
                     <Path Style="{StaticResource BarIcon}" Data="M0,5 H10" />

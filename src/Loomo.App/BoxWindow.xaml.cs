@@ -33,6 +33,7 @@ internal sealed partial class BoxWindow : Window, IBoxView
     private WindowState _lastShownState;
     private IntPtr _handle;
     private int _openMenus;
+    private DateTime _mainMenuClosedAt;
 
     public BoxWindow(BoxController box, WorkspaceListViewModel workspaces, Lazy<BoxSettingsViewModel> settings, TaskbarWorkspaceRecentService recent)
     {
@@ -376,13 +377,33 @@ internal sealed partial class BoxWindow : Window, IBoxView
         CompositionTarget.Rendering += Follow;
     }
 
+    // ── 帯：Loomo のメニュー
+
+    private void OnMenuClick(object sender, RoutedEventArgs e)
+    {
+        // 開いている間にもう一度押したとき：押し下げでメニューは閉じているので、ここで開き直さない。
+        if (PopupReopenPolicy.WasClosedRecently(_mainMenuClosedAt, DateTime.UtcNow))
+            return;
+        MainMenu.PlacementTarget = MenuButton;
+        MainMenu.Placement = PlacementMode.Bottom;
+        MainMenu.IsOpen = true;
+    }
+
+    private void OnMainMenuOpened(object sender, RoutedEventArgs e) => _openMenus++;
+
+    private void OnMainMenuClosed(object sender, RoutedEventArgs e)
+    {
+        _mainMenuClosedAt = DateTime.UtcNow;
+        OnMenuClosed(sender, e);
+    }
+
     // ── 帯：タブとワークスペースの一覧
 
     /// <summary>タブの幅を、帯に残っている幅へ収める（あふれたらホイールで横に送る）。窓を掴む余白も残す。</summary>
     private void FitTabs()
     {
-        var others = RightButtons.ActualWidth + NewButton.ActualWidth;
-        TabScroll.MaxWidth = Math.Max(120, Bar.ActualWidth - others - 8 - 60);
+        var others = RightButtons.ActualWidth + MenuButton.ActualWidth + NewButton.ActualWidth;
+        TabScroll.MaxWidth = Math.Max(120, Bar.ActualWidth - others - 60);
         Resources["TabNameWidth"] = Math.Clamp(TabScroll.MaxWidth - 82, 44, 220);   // 82：印・× と余白
     }
 
@@ -555,6 +576,8 @@ internal sealed partial class BoxWindow : Window, IBoxView
     // ── 設定の窓
 
     private void OnSettingsClick(object sender, RoutedEventArgs e) => ShowSettings();
+
+    private void OnKeyboardClick(object sender, RoutedEventArgs e) => ShowKeyboard();
 
     void IBoxView.OpenSettings(string page)
     {

@@ -7,7 +7,7 @@ using sk0ya.Loomo.App.Views;
 
 namespace ViewHarness.Scenes;
 
-/// <summary>箱の窓の上の帯（部屋のタブ・＋・左右に並べる・⚙・窓のボタン）。実物の <see cref="BoxWindow"/> の中身を外して描く。
+/// <summary>箱の窓の上の帯（Loomo のメニュー・部屋のタブ・＋・左右に並べる・窓のボタン）。実物の <see cref="BoxWindow"/> の中身を外して描く。
 /// 部屋は起こさない（見本のタブを入れるだけ）。保存は一時フォルダーへ向ける。</summary>
 public sealed class BoxBarScene : IScene
 {
