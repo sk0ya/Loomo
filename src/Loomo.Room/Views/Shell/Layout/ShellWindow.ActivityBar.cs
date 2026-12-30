@@ -118,7 +118,7 @@ public partial class ShellWindow {
     /// 収まらないと要求した高さのまま配置されて切り取られるので、はみ出している間は窓より大きい値を返す。</para></summary>
     private void LimitSecondarySectionToSidebar() {
         var max = _sidebarSectionsBothShown
-            ? SidebarSectionLimit.Max(ShellLayout.RowDefinitions[1].ActualHeight, PrimarySidebarRow.MinHeight,
+            ? SidebarSectionLimit.Max(ShellLayout.RowDefinitions[0].ActualHeight, PrimarySidebarRow.MinHeight,
                 SidebarSectionSplitter.Height, SecondarySidebarRow.MinHeight)
             : double.PositiveInfinity;
         if (SecondarySidebarRow.MaxHeight != max)

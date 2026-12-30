@@ -8,8 +8,6 @@ namespace sk0ya.Loomo.App.Views;
 public partial class ShellWindow : IBoxedRoomView {
     private BoxedRoomFeature? _boxed;
     private RoomPlace? _boxPlace;
-    private Size _ownMinSize;
-    private bool IsBoxed => _boxed is not null;
 
     /// <summary>箱の中の窓にする（Show の前に呼ぶ）。</summary>
     internal BoxedRoomFeature EnterBox(BoxLink link, InstanceRelayServer relay, RoomPlace place) {
@@ -18,11 +16,7 @@ public partial class ShellWindow : IBoxedRoomView {
         };
         box.RemoveWorkspaceRequested += RemoveWorkspaceWithConfirm;
         _boxPlace = place;
-        _startupShape = ShellWindowShape.Normal;
-        _startupBounds = new ScreenRect(place.Left, place.Top, place.Left + place.Width, place.Top + place.Height);
-        WindowStartupLocation = WindowStartupLocation.Manual;
         ShowActivated = place.Shown;
-        ShowBoxedChrome(true);
         ContentRendered += (_, _) => box.QueueReport();
         // 左右に並べて狭くなった部屋では、サイドバーが広いままだとペインと右端の帯が押し出される。決めた幅は変えず、上限だけ掛ける。
         MainArea.SizeChanged += (_, _) =>
@@ -30,32 +24,17 @@ public partial class ShellWindow : IBoxedRoomView {
         return box;
     }
 
-    private void ShowBoxedChrome(bool boxed) {
-        TitleBar.Visibility = SettingsButtons.Visibility = boxed ? Visibility.Collapsed : Visibility.Visible;
-        MainAreaFrame.Margin = boxed ? new Thickness(4, 0, 0, 6) : new Thickness(4, 0, 4, 6);   // 右の余白は箱が持つ
-        if (_ownMinSize == default)
-            _ownMinSize = new Size(MinWidth, MinHeight);
-        (MinWidth, MinHeight) = boxed ? (0, 0) : (_ownMinSize.Width, _ownMinSize.Height);   // 区画より大きいままだと、隣の部屋や箱の外へはみ出す
-        ResizeMode = boxed ? ResizeMode.NoResize : ResizeMode.CanResize;
-        WindowChrome.SetWindowChrome(this, new WindowChrome {
-            CaptionHeight = boxed ? 0 : 36, ResizeBorderThickness = new Thickness(boxed ? 0 : 6),
-            CornerRadius = default, GlassFrameThickness = default, UseAeroCaptionButtons = false,
-        });
-    }
-
-    /// <summary>タスクバーと Alt+Tab に出るのは箱だけにする。角も丸めない（箱の面の続きに見せる）。</summary>
+    /// <summary>箱が決めた場所へ置く（Show の前）。タスクバーと Alt+Tab に出るのは箱だけにする。角も丸めない（箱の面の続きに見せる）。</summary>
     private void ApplyBoxedStyle(IntPtr hwnd) {
-        if (!IsBoxed)
+        if (_boxPlace is not { } at)
             return;
-        SetTaskbarPresence(hwnd, shown: false);
+        // 拡大率の違うモニタへ移すと 1 回目は大きさが変わるので、同じモニタの上でもう 1 回置く。
+        for (var i = 0; i < 2; i++)
+            SetWindowPos(hwnd, IntPtr.Zero, at.Left, at.Top, at.Width, at.Height, SWP_NOZORDER | SWP_NOACTIVATE);
+        var style = GetWindowLongPtr(hwnd, GwlExStyle).ToInt64();
+        SetWindowLongPtr(hwnd, GwlExStyle, new IntPtr(style & ~WsExAppWindow | WsExToolWindow));
         var square = DwmDoNotRound;
         _ = DwmSetWindowAttribute(hwnd, DwmCornerPreference, ref square, sizeof(int));
-    }
-
-    private static void SetTaskbarPresence(IntPtr hwnd, bool shown) {
-        var style = GetWindowLongPtr(hwnd, GwlExStyle).ToInt64();
-        style = shown ? style & ~WsExToolWindow | WsExAppWindow : style & ~WsExAppWindow | WsExToolWindow;
-        SetWindowLongPtr(hwnd, GwlExStyle, new IntPtr(style));
     }
 
     /// <summary>窓そのものへの操作（Alt+F4・Win+↓ など）は、部屋の窓でなく箱の窓へ。</summary>
@@ -74,33 +53,13 @@ public partial class ShellWindow : IBoxedRoomView {
         return true;
     }
 
-    private void AddTaskbarRecent(WorkspaceSnapshot workspace) {
-        if (!IsBoxed)   // 箱の中では箱が載せる（タスクバーのボタンは箱のもの）
-            _taskbarWorkspaceRecent.AddRecent(workspace);
-    }
-
     // ── 箱から見える部屋（IBoxedRoomView）
 
     RoomReport IBoxedRoomView.Describe(RoomReport report) => report with {
         Window = new WindowInteropHelper(this).Handle.ToInt64(),
-        Mode = DisplayModeLabel.Text,
-        ModeDetail = MainPaneLabel.Visibility == Visibility.Visible ? MainPaneLabel.Text : "",
-        ModeToolTip = MainPaneButton.ToolTip as string ?? "",
-        ModeIcon = MainPaneIcon.Data?.ToString(System.Globalization.CultureInfo.InvariantCulture),
         Progress = (TaskbarItemInfo?.ProgressState ?? TaskbarItemProgressState.None).ToString(),
         ProgressValue = TaskbarItemInfo?.ProgressValue ?? 0,
     };
-
-    void IBoxedRoomView.OpenMenu(RoomMenu menu) {
-        if (PopupReopenGuard.ClosedSince(PaneTogglePopup, menu.PressedAt))
-            return;   // 開いているメニューのボタンを押した＝閉じるだけ
-        var at = PointFromScreen(new Point(menu.X, menu.Y));
-        PaneTogglePopup.Placement = PlacementMode.RelativePoint;
-        PaneTogglePopup.PlacementTarget = this;
-        PaneTogglePopup.VerticalOffset = at.Y;
-        PaneTogglePopup.HorizontalOffset = at.X - PaneTogglePopupRoot.Width;   // 右端の近くにあるので、右端をボタンにそろえる
-        OnMainPaneClick(this, new RoutedEventArgs());
-    }
 
     void IBoxedRoomView.ApplySpan(bool on) {
         if (on == _isSpanMaximized)

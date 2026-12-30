@@ -1,5 +1,5 @@
 namespace sk0ya.Loomo.App.Views;
-/// <summary>ShellWindow: 分割表示の保存配置（自由タイル配置に名前を付けたもの）の保存・呼び出し・巡回。 ワークスペース毎に保持し、タイトルバーのビュー・スイッチャーから切り替える。Ctrl+T で巡回する（未保存の変更は単一スクラッチ枠へ退避）。巡回の純ロジックは <see cref="LayoutCycleLogic"/>。</summary>
+/// <summary>ShellWindow: 分割表示の保存配置（自由タイル配置に名前を付けたもの）の保存・呼び出し・巡回。 ワークスペース毎に保持し、右上の並べ方のメニューから切り替える。Ctrl+T で巡回する（未保存の変更は単一スクラッチ枠へ退避）。巡回の純ロジックは <see cref="LayoutCycleLogic"/>。</summary>
 public partial class ShellWindow {
     /// <summary>保存配置の状態（<see cref="SavedLayoutSet"/>）。ここは選ぶ窓の見た目と、選んだ配置を画面へ載せることだけ。</summary>
     private readonly SavedLayoutSet _savedLayouts = new();
@@ -14,7 +14,6 @@ public partial class ShellWindow {
         var mode = CurrentDisplayMode;
         ApplyModeChoiceState(SplitModeChoice, SplitModeIcon, SplitModeText, mode == DisplayMode.Layout);
         ApplyModeChoiceState(DockModeChoice, DockModeIcon, DockModeText, mode == DisplayMode.Dock);
-        DisplayModeLabel.Text = ShellLayoutPresentation.ModeName(mode);
         // 1行に収める。折り返すとショートカットが途中で割れて読めなくなる。
         ModeDescription.Text = (mode switch {
             DisplayMode.Dock => "中央はタイル、道具は下と右の領域へ。",
@@ -23,7 +22,7 @@ public partial class ShellWindow {
             + ShellLayoutPresentation.ShortcutSuffix(_keybindings.For("mode.toggle")?.Format(), "で切り替え");
         LayoutCycleHint.Text = ShellLayoutPresentation.ShortcutHint(
             _keybindings.For("stage.cycle")?.Format(), "で順に切り替え");
-        UpdateMainPaneHeader();
+        UpdateMainPaneButton();
     }
     /// <summary>割り当てが無ければ何も出さない（未割り当てのキーを案内しないため）。</summary>
     /// <summary>表示モードのセグメント2択。選択中は面で塗り、アイコンと字面もアクセントへ寄せる

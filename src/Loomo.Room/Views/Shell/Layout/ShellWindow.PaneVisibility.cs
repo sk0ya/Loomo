@@ -30,26 +30,11 @@ public partial class ShellWindow : ITileRoomView {
     }
     private void OnMainPaneClick(object sender, RoutedEventArgs e) => TogglePopup(PaneTogglePopup, BuildPaneMenu);
     private static string PaneIconKey(PaneKind kind) => $"PaneIcon.{kind}";
-    private void UpdateMainPaneHeader() {
-        var main = PaneVisibilityPresentation.ResolveMainPane(
-            _dockActive, _dockMode.CenterPane, TopLeftPane());
-        var layoutLabel = CurrentLayoutLabel();
-        var modeLabel = ShellLayoutPresentation.ModeName(CurrentDisplayMode);
-        MainPaneIcon.Data = main is { } kind && TryFindResource(PaneIconKey(kind)) is Geometry geo ? geo : null;
-        // 分割表示＝配置名。名前の無い配置に「未保存の配置」と出すのは
-        // 情報が無いのに幅だけ取るので、その場合はモード名だけにする。
-        // ドックは「いま中央に立っている面」が現在地。分割だけが配置名を出す。
-        // 中央を畳んだドックには「いま立っている面」が無い。名前の代わりに「選択」のような
-        // 置き字を出すのは、名前の無い配置に「未保存の配置」と出すのと同じ空振りなので、
-        // 言うことが無いときはモード名だけにする。
-        var header = PaneVisibilityPresentation.MainHeader(
-            main, layoutLabel, UnsavedLayoutLabel, modeLabel, _dockActive);
-        MainPaneLabel.Text = header.Label;
-        var hasDetail = header.HasDetail;
-        MainPaneLabel.Visibility = hasDetail ? Visibility.Visible : Visibility.Collapsed;
-        MainPaneLabelSeparator.Visibility = hasDetail ? Visibility.Visible : Visibility.Collapsed;
-        MainPaneButton.ToolTip = header.ToolTip;
-        _boxed?.QueueReport();
+    private void UpdateMainPaneButton() {
+        MainPaneIcon.Data = (_dockActive ? DockModeIcon : SplitModeIcon).Data;
+        var layout = CurrentLayoutLabel();
+        MainPaneButton.ToolTip = PaneVisibilityPresentation.ModeButtonToolTip(
+            ShellLayoutPresentation.ModeName(CurrentDisplayMode), _dockActive || layout == UnsavedLayoutLabel ? null : layout);
     }
     /// <summary>ポップアップの1行。<c>[現在印 6px][8][アイコン 16px][7][ラベル]</c> という同じ文法を、
     /// 「メイン画面」も「配置」もこの1関数から作る（作り分けると左端が3種類に割れる）。</summary>
@@ -103,9 +88,8 @@ public partial class ShellWindow : ITileRoomView {
         return geometry;
     }
     private void BuildPaneMenu() {
-        // ヘッダーはタイトルバー右端に近いので、枠の左端に合わせると画面外へはみ出して切れる。右端をそろえる。
-        if (!IsBoxed)
-            PaneTogglePopup.HorizontalOffset = Math.Min(0, MainPaneButton.ActualWidth - PaneTogglePopupRoot.Width);
+        // ボタンは右端にあるので、枠の右端をそろえる。
+        PaneTogglePopup.HorizontalOffset = Math.Min(0, MainPaneButton.ActualWidth - PaneTogglePopupRoot.Width);
         MainPaneChoices.Children.Clear();
         _paneMenuRows.Clear();
         // 配置（タイルの組み方）は分割表示にしか無い概念。ドックでは見出しごと畳む（見出しだけ残すと空セクションに見える）。
@@ -194,7 +178,7 @@ public partial class ShellWindow : ITileRoomView {
     }
     private void UpdatePaneToggleStates() {
         RefreshPaneMenuStates();
-        UpdateMainPaneHeader();
+        UpdateMainPaneButton();
         if (_dockActive)
             RebuildDockBar();   // 中央の面の印はタイルの表示状態なので、ここでも帯を合わせ直す
     }

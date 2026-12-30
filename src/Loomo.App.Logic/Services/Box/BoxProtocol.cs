@@ -23,8 +23,6 @@ internal static class BoxOps
     public const string Blocker = "box.blocker";
 
     // ── 箱 → 部屋
-    /// <summary>帯のボタンの下にメニューを開く。中身は <see cref="RoomMenu"/>。</summary>
-    public const string Menu = "room.menu";
     /// <summary>ほかの部屋が開いているワークスペース（ID の並び）。部屋はそれを 2 つ目として開かない。</summary>
     public const string Others = "room.others";
     /// <summary>この部屋のまま別のワークスペースへ切り替える（フォルダーのパス）。</summary>
@@ -67,11 +65,6 @@ internal static class BoxCommand
 /// <param name="Shown">いま前に出す部屋か。false なら、焦点を奪わずに画面の外で支度だけする。</param>
 internal sealed record RoomPlace(int Left, int Top, int Width, int Height, bool Shown);
 
-/// <summary>帯の「分割」の下に開くメニュー。<paramref name="X"/>・<paramref name="Y"/> はボタンの右下の画面上の位置（物理ピクセル）。</summary>
-/// <param name="PressedAt">ボタンを押し下げた時刻（<see cref="Environment.TickCount64"/>。プロセスをまたいで同じ時計）。
-/// 押し下げで閉じたばかりのメニューを、同じ押しで開き直さないために使う。</param>
-internal sealed record RoomMenu(int X, int Y, long PressedAt);
-
 /// <summary>箱の帯に出す、部屋のいまの様子。変わるたびに部屋が送る。</summary>
 internal sealed record RoomReport
 {
@@ -83,13 +76,6 @@ internal sealed record RoomReport
     public string? Label { get; init; }
     public string[] Folders { get; init; } = [];
 
-    /// <summary>並べ方の名前（分割／ドック）と、いま中心にある面。</summary>
-    public string Mode { get; init; } = "";
-    public string ModeDetail { get; init; } = "";
-    public string ModeToolTip { get; init; } = "";
-    /// <summary>中心の面のアイコンの線（パスの文字列）。</summary>
-    public string? ModeIcon { get; init; }
-
     /// <summary>ターミナルの進捗（<c>TaskbarItemProgressState</c> の名前と 0〜1）。</summary>
     public string Progress { get; init; } = "None";
     public double ProgressValue { get; init; }
@@ -98,5 +84,5 @@ internal sealed record RoomReport
     public bool Equals(RoomReport? other)
         => other is not null && BoxOps.Write(this) == BoxOps.Write(other);
 
-    public override int GetHashCode() => HashCode.Combine(ProcessId, Label, Mode);
+    public override int GetHashCode() => HashCode.Combine(ProcessId, Label);
 }

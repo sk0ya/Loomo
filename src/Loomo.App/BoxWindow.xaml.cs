@@ -32,7 +32,6 @@ internal sealed partial class BoxWindow : Window, IBoxView
     private ScreenRect? _normalBounds, _spanRestore;
     private WindowState _lastShownState;
     private IntPtr _handle;
-    private long _menuPressedAt;
     private int _openMenus;
 
     public BoxWindow(BoxController box, WorkspaceListViewModel workspaces, Lazy<BoxSettingsViewModel> settings, TaskbarWorkspaceRecentService recent)
@@ -289,13 +288,6 @@ internal sealed partial class BoxWindow : Window, IBoxView
 
     void IBoxView.RefreshReport(RoomReport report)
     {
-        LayoutButton.Visibility = report.Mode.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        LayoutButton.ToolTip = report.ModeToolTip;
-        LayoutMode.Text = report.Mode;
-        LayoutDetail.Text = report.ModeDetail;
-        LayoutSeparator.Visibility = LayoutDetail.Visibility = report.ModeDetail.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        LayoutIcon.Data = report.ModeIcon is { } icon ? Geometry.Parse(icon) : null;
-
         TaskbarItemInfo.ProgressState = Enum.TryParse<TaskbarItemProgressState>(report.Progress, out var progress) ? progress : TaskbarItemProgressState.None;
         TaskbarItemInfo.ProgressValue = report.ProgressValue;
     }
@@ -461,15 +453,7 @@ internal sealed partial class BoxWindow : Window, IBoxView
             _workspaces.RemoveWorkspaceCommand.Execute(entry);
     }
 
-    // ── 帯：部屋のメニューと窓のボタン
-
-    private void OnMenuButtonDown(object sender, MouseButtonEventArgs e) => _menuPressedAt = Environment.TickCount64;
-
-    private void OnLayoutClick(object sender, RoutedEventArgs e)
-    {
-        var at = LayoutButton.PointToScreen(new Point(LayoutButton.ActualWidth, LayoutButton.ActualHeight));
-        _box.OpenRoomMenu(new RoomMenu((int)at.X, (int)at.Y, _menuPressedAt));
-    }
+    // ── 帯：窓のボタン
 
     private void OnMinimizeClick(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
 

@@ -8,7 +8,6 @@ internal interface IBoxedRoomView
 {
     /// <summary>窓が知っていること（並べ方の見出し・題・進捗）を書き足す。</summary>
     RoomReport Describe(RoomReport report);
-    void OpenMenu(RoomMenu menu);
     void ApplySpan(bool on);
 }
 
@@ -118,9 +117,6 @@ internal sealed class BoxedRoomFeature : IDisposable
         var text = message.Payload;
         switch (message.Op)
         {
-            case BoxOps.Menu when BoxOps.Read<RoomMenu>(text) is { } menu:
-                _view.OpenMenu(menu);
-                break;
             case BoxOps.Others:
                 _others = BoxOps.Read<Guid[]>(text)?.ToHashSet() ?? [];
                 break;

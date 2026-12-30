@@ -102,7 +102,16 @@ public partial class ShellWindow {
         WingSplitter.Visibility = Visibility.Collapsed;
         WingColumn.Width = new GridLength(0);
         WingSplitterColumn.Width = new GridLength(0);
+        PlaceMainPaneButton();
         return true;
+    }
+    /// <summary>並べ方のボタンを、右上の角で隣り合うものに合わせる：ドックの帯・畳んだ袖・細い帯の上では帯の幅いっぱい、
+    /// 開いた袖ではそのタブの列の右端。全画面（F11）では出さない。</summary>
+    private void PlaceMainPaneButton() {
+        var strip = _dockActive || _isWingCollapsed || WingHost.Visibility != Visibility.Visible;
+        MainPaneButton.Visibility = _paneFullscreen ? Visibility.Collapsed : Visibility.Visible;
+        (MainPaneButton.Width, MainPaneButton.Height) = strip ? (CollapsedWingWidth, CollapsedWingWidth) : (32, 28);
+        MainPaneButton.Margin = strip ? default : new Thickness(0, 8, 10, 0);
     }
     private void ScheduleLayoutWings() {
         if (CollapseWingsForFullscreen())
@@ -113,10 +122,11 @@ public partial class ShellWindow {
         }
         var hasWings = WingCandidates().Count > 0;   // 選択中のタブが空でも、もう一方に有れば袖は出す
         PaneLayoutDebugLog.Log($"ScheduleLayoutWings hasWings={hasWings} prevWingColumnWidth={WingColumn.Width}", withCaller: true);
-        WingColumn.Width = hasWings ? new GridLength(EffectiveWingWidth) : GridLength.Auto;
+        WingColumn.Width = new GridLength(hasWings ? EffectiveWingWidth : CollapsedWingWidth);   // 無くても、並べ方のボタンの場所は残す
         WingSplitterColumn.Width = hasWings ? new GridLength(8) : new GridLength(0);
         WingHost.Visibility = hasWings ? Visibility.Visible : Visibility.Collapsed;
         WingSplitter.Visibility = hasWings ? Visibility.Visible : Visibility.Collapsed;
+        PlaceMainPaneButton();
         if (!hasWings) {
             _layoutWingBuildPending = false;
             WingStrip.Children.Clear();
@@ -171,8 +181,7 @@ public partial class ShellWindow {
         WingHost.Visibility = hasWings ? Visibility.Visible : Visibility.Collapsed;
         WingSplitter.Visibility = WingHost.Visibility;
         WingSplitterColumn.Width = WingHost.Visibility == Visibility.Visible ? new GridLength(8) : new GridLength(0);
-        if (hasWings)
-            WingColumn.Width = new GridLength(EffectiveWingWidth);
+        WingColumn.Width = new GridLength(hasWings ? EffectiveWingWidth : CollapsedWingWidth);
         UpdateWingToolbar();
     }
     private Border BuildLayoutWingCard(PaneKind kind, double width, bool iconOnly = false) {

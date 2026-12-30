@@ -4,13 +4,9 @@ public partial class ShellWindow {
     private bool _paneFullscreen;
     private PaneKind? _fullscreenPane;
     private PaneKind? _fullscreenPreviousZoomedPane;
-    private WindowState _fullscreenPreviousWindowState;
-    private ResizeMode _fullscreenPreviousResizeMode;
     private bool _fullscreenPreviousTopmost;
     private NativeRect _fullscreenPreviousWindowRect;
-    private Rect _fullscreenPreviousRestoreBounds;
     private GridLength _fullscreenActivityBarWidth;
-    private GridLength _fullscreenTitleBarHeight;
     private GridLength _fullscreenSidebarWidth;
     private double _fullscreenSidebarMinWidth;
     private GridLength _fullscreenSidebarSplitterWidth;
@@ -44,29 +40,23 @@ public partial class ShellWindow {
         CollapseDockForFullscreen();
         _fullscreenPane = pane;
         _fullscreenPreviousZoomedPane = _zoomedPane;
-        _fullscreenPreviousWindowState = WindowState;
-        _fullscreenPreviousResizeMode = ResizeMode;
         _fullscreenPreviousTopmost = Topmost;
         _fullscreenPreviousWindowRect = windowRect;
-        _fullscreenPreviousRestoreBounds = RestoreBounds;
         _fullscreenActivityBarWidth = ActivityBarColumn.Width;
-        _fullscreenTitleBarHeight = TitleBarRow.Height;
         _fullscreenSidebarWidth = SidebarColumn.Width;
         _fullscreenSidebarMinWidth = SidebarColumn.MinWidth;
         _fullscreenSidebarSplitterWidth = SidebarSplitterColumn.Width;
         _fullscreenWingSplitterWidth = WingSplitterColumn.Width;
         _fullscreenWingWidth = WingColumn.Width;
         ActivityBarColumn.Width = new GridLength(0);
-        TitleBarRow.Height = new GridLength(0);
         SidebarColumn.MinWidth = 0;
         SidebarColumn.Width = new GridLength(0);
         SidebarSplitterColumn.Width = new GridLength(0);
         WingSplitterColumn.Width = new GridLength(0);
         WingColumn.Width = new GridLength(0);
         _zoomedPane = pane;
+        PlaceMainPaneButton();
         RebuildPaneLayout();
-        WindowState = WindowState.Normal;
-        ResizeMode = System.Windows.ResizeMode.NoResize;
         Topmost = true;
         var screen = monitorInfo.rcMonitor;
         SetWindowPos(hwnd, IntPtr.Zero, screen.Left, screen.Top, screen.Right - screen.Left, screen.Bottom - screen.Top, SwpNoZOrder | SwpNoActivate);
@@ -76,7 +66,6 @@ public partial class ShellWindow {
         var pane = _fullscreenPane;
         var hwnd = new WindowInteropHelper(this).Handle;
         ActivityBarColumn.Width = _fullscreenActivityBarWidth;
-        TitleBarRow.Height = _fullscreenTitleBarHeight;
         SidebarColumn.MinWidth = _fullscreenSidebarMinWidth;
         SidebarColumn.Width = _fullscreenSidebarWidth;
         SidebarSplitterColumn.Width = _fullscreenSidebarSplitterWidth;
@@ -87,20 +76,12 @@ public partial class ShellWindow {
         _fullscreenPane = null;
         RebuildPaneLayout();
         RestoreDockAfterFullscreen();
+        PlaceMainPaneButton();
         Topmost = _fullscreenPreviousTopmost;
-        ResizeMode = _fullscreenPreviousResizeMode;
-        WindowState = WindowState.Normal;
-        if (_fullscreenPreviousWindowState == WindowState.Maximized) {
-            Left = _fullscreenPreviousRestoreBounds.Left;
-            Top = _fullscreenPreviousRestoreBounds.Top;
-            Width = _fullscreenPreviousRestoreBounds.Width;
-            Height = _fullscreenPreviousRestoreBounds.Height;
-            WindowState = WindowState.Maximized;
-        } else if (hwnd != IntPtr.Zero) {
+        if (hwnd != IntPtr.Zero) {
             var rect = _fullscreenPreviousWindowRect;
             SetWindowPos(hwnd, IntPtr.Zero, rect.Left, rect.Top, rect.Right - rect.Left, rect.Bottom - rect.Top, SwpNoZOrder | SwpNoActivate);
         }
-        UpdateMaximizeGlyph();
         _boxed?.Fullscreen(false);
         if (pane is { } focus)
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => FocusPane(focus)));

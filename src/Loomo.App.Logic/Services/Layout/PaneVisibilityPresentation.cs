@@ -1,6 +1,5 @@
 namespace sk0ya.Loomo.App.Services;
 
-internal readonly record struct PaneMainHeader(string Label, bool HasDetail, string ToolTip);
 internal readonly record struct PaneMenuToolTips(string MainAction, string VisibilityAction);
 internal readonly record struct PaneMenuState(bool Active, bool Enabled, PaneMenuToolTips ToolTips);
 
@@ -33,20 +32,9 @@ internal static class PaneVisibilityPresentation
         _ => kind.ToString(),
     };
 
-    public static PaneMainHeader MainHeader(
-        PaneKind? main, string layoutLabel, string unsavedLayoutLabel, string modeLabel, bool showPaneName)
-    {
-        var label = showPaneName
-            ? main is { } pane ? Label(pane) : ""
-            : layoutLabel == unsavedLayoutLabel ? "" : layoutLabel;
-        var hasDetail = label.Length > 0;
-        var toolTip = main is { } selected
-            ? showPaneName
-                ? $"{modeLabel}／メイン: {Label(selected)}"
-                : $"{modeLabel}／配置: {(hasDetail ? layoutLabel : unsavedLayoutLabel)}／メイン: {Label(selected)}"
-            : "並べ方、配置、メイン画面を変更";
-        return new PaneMainHeader(label, hasDetail, toolTip);
-    }
+    /// <summary>並べ方のボタンの説明。<paramref name="layout"/> は分割で名前を付けた配置を使っているときだけ、その名前。</summary>
+    public static string ModeButtonToolTip(string mode, string? layout)
+        => layout is null ? $"画面の並べ方（{mode}）" : $"画面の並べ方（{mode}・{layout}）";
 
     public static PaneMenuToolTips MenuToolTips(
         PaneKind kind, bool docked, bool enabled, DockRegion region)

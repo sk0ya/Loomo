@@ -24,7 +24,6 @@ public partial class ShellWindow : Window {
     private readonly TrailBarController _trailBar;
     private readonly DiffSessionFactory _diffSessions;
     private readonly LoomoSettings _settings;
-    private readonly TaskbarWorkspaceRecentService _taskbarWorkspaceRecent;
     private readonly ShellAppearanceCoordinator _appearance;
     private readonly EditorSupportNavigationService _editorSupportNavigation;
     private readonly EditorSupportRegistry _editorSupports;
@@ -91,7 +90,7 @@ public partial class ShellWindow : Window {
     private Popup? _resizeHintPopup;
     private PaneSplitView? _editorViews;
     private PaneSplitView? _terminalViews;
-    public ShellWindow( ShellViewModel vm, TerminalService terminal, EditorService editor, BrowserService browser, IWorkspaceService workspace, TabIconService tabIcons, LoomoSettings settings, TaskbarWorkspaceRecentService taskbarWorkspaceRecent, EditorSupportRegistry editorSupports, EditorSupportResolver editorSupportResolver, CodeEditorSupport codeSupport, IEditorSupportViewFactory editorSupportViewFactory, sk0ya.Loomo.Services.Lsp.LspManagementService lspManagement, sk0ya.Loomo.Services.Lsp.LspWorkspaceService lspWorkspace, ILspServerAdmin lspServerAdmin, Editor.Core.Engine.VimEngineServices editorEngineServices, sk0ya.Loomo.Services.GitService git, KeybindingService keybindings, DiffSessionFactory diffSessions, sk0ya.Loomo.Services.Formatting.EditorConfigService editorConfig, IWorkspaceSearchService search, sk0ya.Loomo.Services.Terminal.PtyHostClient ptyHost, EditorGutterBaseTracker gutterBase, RepositoryActions? repositoryActions = null, GitWorkspaceStatus? gitWorkspaceStatus = null) {
+    public ShellWindow( ShellViewModel vm, TerminalService terminal, EditorService editor, BrowserService browser, IWorkspaceService workspace, TabIconService tabIcons, LoomoSettings settings, EditorSupportRegistry editorSupports, EditorSupportResolver editorSupportResolver, CodeEditorSupport codeSupport, IEditorSupportViewFactory editorSupportViewFactory, sk0ya.Loomo.Services.Lsp.LspManagementService lspManagement, sk0ya.Loomo.Services.Lsp.LspWorkspaceService lspWorkspace, ILspServerAdmin lspServerAdmin, Editor.Core.Engine.VimEngineServices editorEngineServices, sk0ya.Loomo.Services.GitService git, KeybindingService keybindings, DiffSessionFactory diffSessions, sk0ya.Loomo.Services.Formatting.EditorConfigService editorConfig, IWorkspaceSearchService search, sk0ya.Loomo.Services.Terminal.PtyHostClient ptyHost, EditorGutterBaseTracker gutterBase, RepositoryActions? repositoryActions = null, GitWorkspaceStatus? gitWorkspaceStatus = null) {
         StartupProfiler.Mark("ShellWindow ctor 開始");
         InitializeComponent();
         StartupProfiler.Mark("InitializeComponent 完了");
@@ -137,7 +136,6 @@ public partial class ShellWindow : Window {
         _tabIcons = tabIcons;
         _diffSessions = diffSessions;
         _settings = settings;
-        _taskbarWorkspaceRecent = taskbarWorkspaceRecent;
         _appearance = new ShellAppearanceCoordinator(settings, () =>
             (Application.Current?.TryFindResource("Accent") as SolidColorBrush)?.Color
             ?? Color.FromRgb(0x61, 0x48, 0xDE));
@@ -285,13 +283,9 @@ public partial class ShellWindow : Window {
         vm.Workspaces.WorkspaceRemoved += OnWorkspaceRemoved;
         vm.Recent.Changed += (_, _) => SaveActiveWorkspaceSnapshot();
         vm.Recent.NavigationRequested += OnRecentNavigationRequested;
-        if (vm.Workspaces.ActiveWorkspace is { } activeWorkspace)
-            AddTaskbarRecent(activeWorkspace);
         InitializePullRequestComments();
         InitializeProblemsWiring();
         InitializeRefactoringWiring();
-        InitializeWindowPlacement();
-        StateChanged += OnWindowStateChanged;
         Closing += OnClosing;
         Closed += OnClosed;
         Loaded += OnLoaded;
@@ -526,9 +520,10 @@ public partial class ShellWindow : Window {
         if (WingToolbarActions is null || WingCollapseIcon is null)
             return;
         WingHost.Margin = _isWingCollapsed
-            ? new Thickness(0, 8, 0, 10)
+            ? new Thickness(0, CollapsedWingWidth, 0, 10)
             : new Thickness(0, 8, 10, 10);
         WingToolbar.ColumnDefinitions[0].Width = new GridLength(_isWingCollapsed ? 48 : 32);
+        WingToolbar.ColumnDefinitions[2].Width = new GridLength(_isWingCollapsed ? 0 : 36);
         WingCollapseButton.Width = _isWingCollapsed ? 48 : 32;
         WingCollapseButton.Height = _isWingCollapsed ? 48 : 28;
         // 折りたたみ時はスクロールバー自体を見せず、ホイール／トラックパッドでの
@@ -540,6 +535,7 @@ public partial class ShellWindow : Window {
         WingCollapseIcon.Data = TryFindResource(_isWingCollapsed ? "WingIcon.Collapsed" : "WingIcon.Expanded") as Geometry;
         WingCollapseButton.ToolTip = _isWingCollapsed ? "袖を展開" : "袖を折りたたむ";
         WingSplitter.IsHitTestVisible = !_isWingCollapsed;
+        PlaceMainPaneButton();
     }
     /// <summary>Claude Code 使用量のツールチップを開く直前に、残り時間を今の時刻で書き直す。
     /// クリックで詳細を開いている間は、同じ中身を重ねて出さない。</summary>
@@ -589,7 +585,6 @@ public partial class ShellWindow : Window {
         } catch (Exception ex) {
             BrowserRoom.BrowserAddressSuggestions.SetText($"WebView2 initialization failed: {ex.Message}");
         }
-        RestoreStartupSpanMaximize();
         _ = Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() => _vm.GitSession.EnsureLoaded()));
         _ = Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(EnsureDragOverlay));
         StartupProfiler.Mark("OnLoaded 完了");

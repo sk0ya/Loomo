@@ -7,11 +7,12 @@
     xmlns:editor="clr-namespace:Editor.Controls;assembly=Editor.Controls"
     xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
     Title="Loomo" Height="800" Width="1280"
-    Background="{DynamicResource Bg}" WindowStartupLocation="CenterScreen"
-    WindowStyle="None" ResizeMode="CanResize">
+    Background="{DynamicResource Bg}" WindowStartupLocation="Manual"
+    WindowStyle="None" ResizeMode="NoResize">
 
+    <!-- 枠も上の帯も箱（Loomo.App）が持つ。部屋は、箱が決めた場所に重なる面。 -->
     <WindowChrome.WindowChrome>
-        <WindowChrome CaptionHeight="36" ResizeBorderThickness="6"
+        <WindowChrome CaptionHeight="0" ResizeBorderThickness="0"
                       CornerRadius="0" GlassFrameThickness="0"
                       UseAeroCaptionButtons="False" />
     </WindowChrome.WindowChrome>
@@ -337,8 +338,6 @@
         </DataTemplate>
     </Window.Resources>
 
-    <!-- 最大化は code-behind で制御：通常は WM_GETMINMAXINFO でワーク領域に制限し、
-         横並びのマルチモニタへは疑似最大化（SetWindowPos）で跨ぐ。タスクバーは覆わない -->
     <Border x:Name="RootBorder">
         <!-- 地の色。MainArea の外周の余白にここが見える（窓の Bg が透けると板の縁に暗い筋が出る）。 -->
         <Grid x:Name="ShellLayout" Background="{DynamicResource ActivityBarBg}">
@@ -347,7 +346,6 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
-                <RowDefinition x:Name="TitleBarRow" Height="Auto" />  <!-- タイトルバー -->
                 <RowDefinition Height="*" />     <!-- メイン領域（ペイン＋AI） -->
                 <RowDefinition Height="Auto" />  <!-- 軌跡（操作ログ）バー：空なら高さ0 -->
             </Grid.RowDefinitions>
@@ -356,17 +354,8 @@
                  バーは2本——上段（ウィンドウ上端から）と中段（縦中央から）——で、それぞれが自分の
                  サイドバー区画を持つ。どのアイコンがどちらの段に住むかは人間がドラッグ＆ドロップで
                  決め、settings.json へ持ち越す（ShellWindow.ActivityBar.cs / ActivityBarViewModel）。 -->
-            <DockPanel Grid.Column="0" Grid.Row="1" Background="{DynamicResource ActivityBarBg}"
+            <DockPanel Grid.Column="0" Background="{DynamicResource ActivityBarBg}"
                        MouseLeftButtonDown="OnActivityBarMouseDown">
-                <!-- 箱（Loomo.App）の中では箱の帯が持つので隠す（ShellWindow.Box.cs）。 -->
-                <StackPanel x:Name="SettingsButtons" DockPanel.Dock="Bottom">
-                    <Button Style="{StaticResource ActivityIconButton}" Content="⌨" ToolTip="キーボードショートカット"
-                            Tag="{Binding IsKeyboardSettingsSelected}"
-                            Command="{Binding ShowKeyboardSettingsCommand}" />
-                    <Button Style="{StaticResource ActivityIconButton}" Content="⚙" ToolTip="設定"
-                            Tag="{Binding IsSettingsSelected}"
-                            Command="{Binding ShowSettingsCommand}" />
-                </StackPanel>
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*" />   <!-- 上段バー：上端から下へ -->
@@ -400,202 +389,15 @@
                 </Grid>
             </DockPanel>
 
-            <!-- ===== カスタムタイトルバー =====
-                 出るのは部屋が単独で動くときだけ。箱（Loomo.App）の中では箱の帯がこの役をする（ShellWindow.Box.cs）。 -->
-            <Grid x:Name="TitleBar" Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2" Height="36" Background="{DynamicResource ActivityBarBg}">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0">
-                    <TextBlock Text="Loomo" VerticalAlignment="Center"
-                               FontSize="{DynamicResource Fs12}" Foreground="{DynamicResource FgDim}" Margin="0,0,12,0" />
-                    <!-- ワークスペース切替：現在のワークスペースをクリックで一覧ポップアップ
-                         （絞り込み・ピン留め・名前変更・タブ数・削除まで。ブランチ切替と同じ作り） -->
-                    <Button x:Name="WorkspaceButton" Height="24" Padding="8,0"
-                            Style="{StaticResource BranchMenuItem}"
-                            ToolTip="ワークスペースを切り替え（絞り込み・ピン留め・名前変更・追加）"
-                            Click="OnTitleBarWorkspaceClick"
-                            WindowChrome.IsHitTestVisibleInChrome="True">
-                        <StackPanel Orientation="Horizontal">
-                            <Path Width="15" Height="13" Stretch="Uniform" VerticalAlignment="Center"
-                                  Margin="0,0,6,0"
-                                  Stroke="{DynamicResource FgDim}" StrokeThickness="1.6"
-                                  Data="M1,3.5 H5 L6.2,5 H14 V12 H1 Z M1,3.5 V2 H5.5 L6.7,3.5" />
-                            <TextBlock Text="{Binding Workspaces.ActiveEntry.Label, FallbackValue=フォルダーを開く}"
-                                       FontSize="{DynamicResource Fs12}" VerticalAlignment="Center"
-                                       MaxWidth="220" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Text="▾" FontSize="{DynamicResource Fs8}" Foreground="{DynamicResource FgDim}"
-                                       VerticalAlignment="Center" Margin="5,1,0,0" />
-                        </StackPanel>
-                    </Button>
-                    <Popup x:Name="WorkspacePopup" PlacementTarget="{Binding ElementName=WorkspaceButton}"
-                           Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
-                        <views:WorkspaceSwitcherView x:Name="WorkspaceSwitcher" DataContext="{Binding Workspaces}" />
-                    </Popup>
-
-                    <!-- ブランチの切り替えメニュー。開くのは左端の Git パネルのブランチ名とリポジトリの印（場所は開くときに決める）。 -->
-                    <Popup x:Name="BranchPopup" StaysOpen="False" AllowsTransparency="True">
-                        <!-- 中身（BranchSwitcherView）は初めて開くときに作る（ShellWindow.BranchSwitcher.cs）。起動で ~30ms 使っていた。 -->
-                    </Popup>
-
-
-                </StackPanel>
-
-                <!-- ウィンドウ操作ボタン＋ペイン表示トグル（キャプション領域だがクリック可能にする） -->
-                <StackPanel x:Name="WindowControlsPanel" Orientation="Horizontal" HorizontalAlignment="Right"
-                            WindowChrome.IsHitTestVisibleInChrome="True">
-                    <!-- 表示対象と並べ方を1か所にまとめたビュー・スイッチャー。 -->
-                    <Button x:Name="MainPaneButton" Height="36" Padding="9,0"
-                            Style="{StaticResource BranchMenuItem}" Foreground="{DynamicResource Fg}"
-                            ToolTip="画面の並べ方とメイン画面を変更"
-                            Click="OnMainPaneClick" WindowChrome.IsHitTestVisibleInChrome="True">
-                        <StackPanel Orientation="Horizontal">
-                            <Path x:Name="MainPaneIcon" Style="{StaticResource PaneToggleIcon}"
-                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                            <TextBlock x:Name="DisplayModeLabel" Text="分割"
-                                       FontSize="{DynamicResource Fs12}" VerticalAlignment="Center" Margin="7,0,0,0" />
-                            <TextBlock x:Name="MainPaneLabelSeparator" Text="·" Foreground="{DynamicResource FgDim}"
-                                       FontSize="{DynamicResource Fs12}" VerticalAlignment="Center" Margin="5,0" />
-                            <TextBlock x:Name="MainPaneLabel" Text="エディタ" FontSize="{DynamicResource Fs12}"
-                                       VerticalAlignment="Center" MaxWidth="90" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Text="▾" FontSize="{DynamicResource Fs8}" Foreground="{DynamicResource FgDim}"
-                                       VerticalAlignment="Center" Margin="6,1,0,0" />
-                        </StackPanel>
-                    </Button>
-
-                    <Popup x:Name="PaneTogglePopup" PlacementTarget="{Binding ElementName=MainPaneButton}"
-                           Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
-                        <Border x:Name="PaneTogglePopupRoot" Background="{DynamicResource Panel}"
-                                BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="4"
-                                Width="420" Margin="0,2,8,8" Padding="4">
-                            <Border.Effect>
-                                <DropShadowEffect BlurRadius="8" ShadowDepth="2" Opacity="0.3" />
-                            </Border.Effect>
-                            <!-- 行の文法を全セクションで揃える：[● 現在印 6px][8][アイコン 16px][7][ラベル]。
-                                 見出しは PopupSectionLabel、区切りは見出しが担うので罫線は引かない。 -->
-                            <StackPanel>
-                                <!-- 表示モードは2択なのでセグメント（1つの枠を2分割）にする。選択中だけ面で塗る。 -->
-                                <Border BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="4"
-                                        Padding="2" Margin="2,2,2,0">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <Button x:Name="SplitModeChoice" Grid.Column="0"
-                                                Style="{StaticResource BranchMenuItem}" Click="OnChooseSplitMode"
-                                                HorizontalContentAlignment="Center" Padding="6,4"
-                                                ToolTip="複数の画面を自由に並べて表示する">
-                                            <DockPanel>
-                                                <Path x:Name="SplitModeIcon" Width="15" Height="13" Stretch="Uniform"
-                                                      StrokeThickness="1.1" Margin="0,0,7,0" VerticalAlignment="Center"
-                                                      Data="M0.5,0.5 H6 V12.5 H0.5 Z M8,0.5 H13.5 V12.5 H8 Z" />
-                                                <TextBlock x:Name="SplitModeText" Text="分割" FontWeight="SemiBold"
-                                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                            </DockPanel>
-                                        </Button>
-                                        <!-- ドック：中央はタイルのまま、道具は下／右の領域へ。アイコンは
-                                             「中央＋下辺＋右辺」＝ツールウィンドウの縁を表す。 -->
-                                        <Button x:Name="DockModeChoice" Grid.Column="1"
-                                                Style="{StaticResource BranchMenuItem}" Click="OnChooseDockMode"
-                                                HorizontalContentAlignment="Center" Padding="6,4"
-                                                ToolTip="道具の画面を下と右の領域にしまい、右端のアイコンで開閉する">
-                                            <DockPanel>
-                                                <Path x:Name="DockModeIcon" Width="15" Height="13" Stretch="Uniform"
-                                                      StrokeThickness="1.1" Margin="0,0,7,0" VerticalAlignment="Center"
-                                                      Data="M0.5,0.5 H13.5 V12.5 H0.5 Z M0.5,9 H10 M10,0.5 V12.5" />
-                                                <TextBlock x:Name="DockModeText" Text="ドック" FontWeight="SemiBold"
-                                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                            </DockPanel>
-                                        </Button>
-                                    </Grid>
-                                </Border>
-
-                                <!-- いま選んでいるモードの説明とショートカット。2択それぞれに副題を付けると
-                                     セグメントが横に潰れるので、選択中の1行だけをここに出す。 -->
-                                <TextBlock x:Name="ModeDescription" Foreground="{DynamicResource FgDim}"
-                                           FontSize="{DynamicResource Fs10}" Margin="10,6,10,0" TextWrapping="Wrap" />
-
-                                <TextBlock Text="画面" Style="{StaticResource PopupSectionLabel}" />
-                                <TextBlock Text="クリックでメインに。目のマークで部屋に出す／しまう"
-                                           Foreground="{DynamicResource FgDim}" FontSize="{DynamicResource Fs10}"
-                                           Margin="10,0,10,4" TextWrapping="Wrap" />
-                                <UniformGrid x:Name="MainPaneChoices" Columns="2" />
-
-                                <!-- 配置は分割表示のときだけ意味を持つので、ドックではセクションごと畳む。 -->
-                                <StackPanel x:Name="LayoutSection">
-                                    <DockPanel Margin="0,16,0,2">
-                                        <Button x:Name="LayoutSaveToggle" DockPanel.Dock="Right" Content="＋ 現在の配置を保存"
-                                                Style="{StaticResource BranchMenuItem}" Padding="8,2"
-                                                FontSize="{DynamicResource Fs10}" Foreground="{DynamicResource FgDim}"
-                                                Margin="0,0,4,0" Click="OnLayoutSaveToggle"
-                                                ToolTip="いまのタイル配置に名前を付けて残す" />
-                                        <TextBlock Text="配置" Style="{StaticResource PopupSectionLabel}" Margin="10,0,6,0"
-                                                   VerticalAlignment="Center" />
-                                        <TextBlock x:Name="LayoutCycleHint" Foreground="{DynamicResource FgDim}"
-                                                   FontSize="{DynamicResource Fs10}" VerticalAlignment="Center" />
-                                    </DockPanel>
-                                    <TextBlock x:Name="LayoutEmptyHint" Text="保存した配置はまだありません"
-                                               Foreground="{DynamicResource FgDim}" FontSize="{DynamicResource Fs11}"
-                                               Margin="12,5,10,2" Visibility="Collapsed" />
-                                    <UniformGrid x:Name="LayoutPopupList" Columns="2" Margin="0,3,0,0" />
-                                    <DockPanel x:Name="LayoutSaveRow" LastChildFill="True" Margin="11,6,7,2"
-                                               Visibility="Collapsed">
-                                        <Button DockPanel.Dock="Right" Content="保存"
-                                                Style="{StaticResource FlatButton}" Padding="10,3" Margin="6,0,0,0"
-                                                Click="OnLayoutSaveClick" ToolTip="現在の配置を名前を付けて保存" />
-                                        <Grid>
-                                            <TextBox x:Name="LayoutNameInput" VerticalContentAlignment="Center"
-                                                     Padding="6,2" Background="{DynamicResource Bg}" Foreground="{DynamicResource Fg}"
-                                                     BorderBrush="{DynamicResource Border}" CaretBrush="{DynamicResource Fg}"
-                                                     KeyDown="OnLayoutNameKeyDown" ToolTip="配置名（空欄なら自動命名）" />
-                                            <TextBlock Text="配置名（空欄なら自動）" Margin="8,0" VerticalAlignment="Center"
-                                                       Foreground="{DynamicResource FgDim}" FontSize="{DynamicResource Fs11}"
-                                                       IsHitTestVisible="False"
-                                                       Visibility="{Binding Text, ElementName=LayoutNameInput, Converter={StaticResource EmptyToVis}}" />
-                                        </Grid>
-                                    </DockPanel>
-                                </StackPanel>
-
-                            </StackPanel>
-                        </Border>
-                    </Popup>
-                    <Border Width="1" Margin="6,8" Background="{DynamicResource Border}" />
-                    <Button x:Name="MinimizeButton" Style="{StaticResource CaptionButton}"
-                            ToolTip="最小化" Click="OnMinimize">
-                        <Path Stretch="None" StrokeThickness="1" SnapsToDevicePixels="True"
-                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                              Data="M0,5 H10" />
-                    </Button>
-                    <!-- 跨ぎ最大化：横並びのモニタが2枚以上あるときだけ code-behind が表示する -->
-                    <Button x:Name="SpanMaximizeButton" Style="{StaticResource CaptionButton}"
-                            ToolTip="全モニタへ最大化" Click="OnSpanMaximize" Visibility="Collapsed"
-                            AutomationProperties.Name="全モニタへ最大化">
-                        <Path Stretch="None" StrokeThickness="1" SnapsToDevicePixels="True"
-                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                              Data="M0.5,0.5 H6.5 V9.5 H0.5 Z M8.5,0.5 H14.5 V9.5 H8.5 Z" />
-                    </Button>
-                    <Button x:Name="MaximizeButton" Style="{StaticResource CaptionButton}"
-                            ToolTip="最大化" Click="OnMaximizeRestore">
-                        <Path x:Name="MaximizeIcon" Stretch="None" StrokeThickness="1" SnapsToDevicePixels="True"
-                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                              Data="M0.5,0.5 H9.5 V9.5 H0.5 Z" />
-                    </Button>
-                    <Button x:Name="CloseButton" Style="{StaticResource CaptionCloseButton}"
-                            ToolTip="閉じる" Click="OnClose">
-                        <Path Stretch="None" StrokeThickness="1" SnapsToDevicePixels="True"
-                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                              Data="M0,0 L10,10 M0,10 L10,0" />
-                    </Button>
-                </StackPanel>
-            </Grid>
-
             <!-- ===== メイン領域 ===== -->
             <!-- 地（ActivityBarBg＝タイトルバー・アクティビティバー・軌跡と同じ色）。ペインとサイドバーの区画は
                  この上に置いた板（Panel）で、板どうしのすき間（スプリッターの 8px）がそのまま区切りに見える。
-                 外周にも余白を取り、板がアクティビティバー・軌跡・窓の右端に貼り付かないようにする（上はタイトルバーの帯が
-                 もともと下に余白を持つので足さない——足すと空きすぎた, 2026-12-23）
+                 外周にも余白を取り、板がアクティビティバー・軌跡に貼り付かないようにする（上は箱の帯がもともと下に余白を
+                 持つので足さない——足すと空きすぎた, 2026-12-23。右の余白は箱が持つ）
                  （ドックの右帯との間は帯の側で空ける）。 -->
             <!-- ペイン領域だけの AdornerLayer。焦点の印（PaneFocusMark）はここに描く——ウィンドウの層に描くと、
                  コマンドパレットなど本体に被せる面の上にまで枠が出た。 -->
-            <AdornerDecorator x:Name="MainAreaFrame" Grid.Row="1" Grid.Column="1" Margin="4,0,4,6">
+            <AdornerDecorator x:Name="MainAreaFrame" Grid.Column="1" Margin="4,0,0,6">
             <Grid x:Name="MainArea" Background="{DynamicResource ActivityBarBg}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition x:Name="SidebarColumn" Width="220" MinWidth="120" />   <!-- Sidebar -->
@@ -1469,6 +1271,7 @@
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="32" />
                             <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="36" />   <!-- 並べ方のボタン（MainPaneButton）の場所 -->
                         </Grid.ColumnDefinitions>
                         <Button x:Name="WingCollapseButton" Grid.Column="0" Width="32" Height="28"
                                 Padding="0" Style="{StaticResource WingCollapseButton}"
@@ -1541,10 +1344,11 @@
                 <Border x:Name="DockBar" Grid.Column="7" Grid.RowSpan="3" Visibility="Collapsed" Margin="8,0,0,0"
                         Background="{DynamicResource ActivityBarBg}">
                     <!-- 帯は「上＝中央（タイル）／真ん中＝右の領域／下＝下の領域」の3区画に割る。
+                         上の 48px は並べ方のボタン（MainPaneButton）の場所。
                          上から順に「主役の面 → 脇に添える面 → 足元の道具」で、下の区画だけは実際の
                          下の領域と位置が揃う。区画は罫線と余白ではっきり分け、空の区画も残す
                          （＝ドラッグの受け皿になる）。区画の中身は ShellWindow.Dock.cs が組む。 -->
-                    <DockPanel LastChildFill="True">
+                    <DockPanel LastChildFill="True" Margin="0,48,0,0">
                         <StackPanel x:Name="DockBarCenterZone" DockPanel.Dock="Top" Background="Transparent"
                                     AllowDrop="True" MinHeight="26" Tag="Center"
                                     DragOver="OnDockZoneDragOver" DragLeave="OnDockZoneDragLeave" Drop="OnDockZoneDrop"
@@ -1563,6 +1367,116 @@
                                     ToolTip="右の領域（ここへドラッグすると右に置く）" />
                     </DockPanel>
                 </Border>
+
+                <!-- 画面の並べ方（分割／ドック）と、出す画面を選ぶメニュー。いつも部屋の右上の角にあり、ドックの帯・袖・（袖に並べる
+                     ものが無いときは）細い帯が、その場所を空けて並ぶ。大きさは ShellWindow.StageCards.cs の PlaceMainPaneButton。 -->
+                <Button x:Name="MainPaneButton" Grid.Column="2" Grid.ColumnSpan="6" Grid.RowSpan="3" Panel.ZIndex="3"
+                        HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource ActivityIconButton}"
+                        AutomationProperties.Name="画面の並べ方" Click="OnMainPaneClick">
+                    <Path x:Name="MainPaneIcon" Style="{StaticResource PaneToggleIcon}" Width="15" Height="13" Stretch="Uniform"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                </Button>
+                <Popup x:Name="PaneTogglePopup" PlacementTarget="{Binding ElementName=MainPaneButton}"
+                       Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
+                    <Border x:Name="PaneTogglePopupRoot" Background="{DynamicResource Panel}"
+                            BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="4"
+                            Width="420" Margin="0,2,8,8" Padding="4">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="8" ShadowDepth="2" Opacity="0.3" />
+                        </Border.Effect>
+                        <!-- 行の文法を全セクションで揃える：[● 現在印 6px][8][アイコン 16px][7][ラベル]。
+                             見出しは PopupSectionLabel、区切りは見出しが担うので罫線は引かない。 -->
+                        <StackPanel>
+                            <!-- 表示モードは2択なのでセグメント（1つの枠を2分割）にする。選択中だけ面で塗る。 -->
+                            <Border BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="4"
+                                    Padding="2" Margin="2,2,2,0">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button x:Name="SplitModeChoice" Grid.Column="0"
+                                            Style="{StaticResource BranchMenuItem}" Click="OnChooseSplitMode"
+                                            HorizontalContentAlignment="Center" Padding="6,4"
+                                            ToolTip="複数の画面を自由に並べて表示する">
+                                        <DockPanel>
+                                            <Path x:Name="SplitModeIcon" Width="15" Height="13" Stretch="Uniform"
+                                                  StrokeThickness="1.1" Margin="0,0,7,0" VerticalAlignment="Center"
+                                                  Data="M0.5,0.5 H6 V12.5 H0.5 Z M8,0.5 H13.5 V12.5 H8 Z" />
+                                            <TextBlock x:Name="SplitModeText" Text="分割" FontWeight="SemiBold"
+                                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
+                                    </Button>
+                                    <!-- ドック：中央はタイルのまま、道具は下／右の領域へ。アイコンは
+                                         「中央＋下辺＋右辺」＝ツールウィンドウの縁を表す。 -->
+                                    <Button x:Name="DockModeChoice" Grid.Column="1"
+                                            Style="{StaticResource BranchMenuItem}" Click="OnChooseDockMode"
+                                            HorizontalContentAlignment="Center" Padding="6,4"
+                                            ToolTip="道具の画面を下と右の領域にしまい、右端のアイコンで開閉する">
+                                        <DockPanel>
+                                            <Path x:Name="DockModeIcon" Width="15" Height="13" Stretch="Uniform"
+                                                  StrokeThickness="1.1" Margin="0,0,7,0" VerticalAlignment="Center"
+                                                  Data="M0.5,0.5 H13.5 V12.5 H0.5 Z M0.5,9 H10 M10,0.5 V12.5" />
+                                            <TextBlock x:Name="DockModeText" Text="ドック" FontWeight="SemiBold"
+                                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
+                                    </Button>
+                                </Grid>
+                            </Border>
+
+                            <!-- いま選んでいるモードの説明とショートカット。2択それぞれに副題を付けると
+                                 セグメントが横に潰れるので、選択中の1行だけをここに出す。 -->
+                            <TextBlock x:Name="ModeDescription" Foreground="{DynamicResource FgDim}"
+                                       FontSize="{DynamicResource Fs10}" Margin="10,6,10,0" TextWrapping="Wrap" />
+
+                            <TextBlock Text="画面" Style="{StaticResource PopupSectionLabel}" />
+                            <TextBlock Text="クリックでメインに。目のマークで部屋に出す／しまう"
+                                       Foreground="{DynamicResource FgDim}" FontSize="{DynamicResource Fs10}"
+                                       Margin="10,0,10,4" TextWrapping="Wrap" />
+                            <UniformGrid x:Name="MainPaneChoices" Columns="2" />
+
+                            <!-- 配置は分割表示のときだけ意味を持つので、ドックではセクションごと畳む。 -->
+                            <StackPanel x:Name="LayoutSection">
+                                <DockPanel Margin="0,16,0,2">
+                                    <Button x:Name="LayoutSaveToggle" DockPanel.Dock="Right" Content="＋ 現在の配置を保存"
+                                            Style="{StaticResource BranchMenuItem}" Padding="8,2"
+                                            FontSize="{DynamicResource Fs10}" Foreground="{DynamicResource FgDim}"
+                                            Margin="0,0,4,0" Click="OnLayoutSaveToggle"
+                                            ToolTip="いまのタイル配置に名前を付けて残す" />
+                                    <TextBlock Text="配置" Style="{StaticResource PopupSectionLabel}" Margin="10,0,6,0"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock x:Name="LayoutCycleHint" Foreground="{DynamicResource FgDim}"
+                                               FontSize="{DynamicResource Fs10}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <TextBlock x:Name="LayoutEmptyHint" Text="保存した配置はまだありません"
+                                           Foreground="{DynamicResource FgDim}" FontSize="{DynamicResource Fs11}"
+                                           Margin="12,5,10,2" Visibility="Collapsed" />
+                                <UniformGrid x:Name="LayoutPopupList" Columns="2" Margin="0,3,0,0" />
+                                <DockPanel x:Name="LayoutSaveRow" LastChildFill="True" Margin="11,6,7,2"
+                                           Visibility="Collapsed">
+                                    <Button DockPanel.Dock="Right" Content="保存"
+                                            Style="{StaticResource FlatButton}" Padding="10,3" Margin="6,0,0,0"
+                                            Click="OnLayoutSaveClick" ToolTip="現在の配置を名前を付けて保存" />
+                                    <Grid>
+                                        <TextBox x:Name="LayoutNameInput" VerticalContentAlignment="Center"
+                                                 Padding="6,2" Background="{DynamicResource Bg}" Foreground="{DynamicResource Fg}"
+                                                 BorderBrush="{DynamicResource Border}" CaretBrush="{DynamicResource Fg}"
+                                                 KeyDown="OnLayoutNameKeyDown" ToolTip="配置名（空欄なら自動命名）" />
+                                        <TextBlock Text="配置名（空欄なら自動）" Margin="8,0" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource FgDim}" FontSize="{DynamicResource Fs11}"
+                                                   IsHitTestVisible="False"
+                                                   Visibility="{Binding Text, ElementName=LayoutNameInput, Converter={StaticResource EmptyToVis}}" />
+                                    </Grid>
+                                </DockPanel>
+                            </StackPanel>
+
+                        </StackPanel>
+                    </Border>
+                </Popup>
+                <!-- ブランチの切り替えメニュー。開くのは左端の Git パネルのブランチ名とリポジトリの印（場所は開くときに決める）。 -->
+                <Popup x:Name="BranchPopup" StaysOpen="False" AllowsTransparency="True">
+                    <!-- 中身（BranchSwitcherView）は初めて開くときに作る（ShellWindow.BranchSwitcher.cs）。起動で ~30ms 使っていた。 -->
+                </Popup>
 
                 <!-- ドックの割り当てを変えるドラッグ中だけ出す、実際の領域（中央・右・下）の受け皿。
                      列 2〜6・全行＝中央・右・下をまとめた器に重ねる。右帯（列 7）は覆わない——帯の3区画も
@@ -1649,7 +1563,7 @@
                  先頭1文字で探し方が変わり（/ ファイル・# テキスト・@ シンボル・: 行）、右半分には
                  選んでいるものの中身——場所ならプレビュー、コマンドならその詳細——を出す
                  （PalettePreviewView。設計書 §24.2）。 -->
-            <Grid x:Name="CommandPaletteOverlay" Grid.Row="1" Grid.RowSpan="2" Grid.Column="0" Grid.ColumnSpan="2"
+            <Grid x:Name="CommandPaletteOverlay" Grid.RowSpan="2" Grid.Column="0" Grid.ColumnSpan="2"
                   Panel.ZIndex="200" Visibility="Collapsed"
                   Background="#59101010" MouseLeftButtonDown="OnPaletteBackgroundMouseDown"
                   SizeChanged="OnPaletteOverlaySizeChanged">
@@ -1799,7 +1713,7 @@
                  過去の日の軌跡を表示（×で今日へ戻る）。記録は SQLite（TrailStore）へ日別・無制限に永続化。
                  配線は ShellWindow.Trail.cs、データは TrailViewModel。記録も通知も無ければ非表示で高さを取らない。
                  右端は通知欄（NotificationCenterViewModel、§21.5c）。 -->
-            <Border Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2"
+            <Border Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
                     Background="{DynamicResource ActivityBarBg}"
                     BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0"
                     Visibility="{Binding BottomBarVisible, Converter={StaticResource BoolToVis}}">
@@ -2195,13 +2109,13 @@
 
             <!-- ドラッグ中のゴースト：掴んでいるペインをカーソル追従のチップで示す。
                  全面・最前面・ヒットテスト無効（構築は ShellWindow.PaneLayout.cs）。 -->
-            <Canvas x:Name="DragGhostLayer" Grid.Column="0" Grid.ColumnSpan="2" Grid.Row="0" Grid.RowSpan="3"
+            <Canvas x:Name="DragGhostLayer" Grid.Column="0" Grid.ColumnSpan="2" Grid.RowSpan="2"
                     Panel.ZIndex="200" IsHitTestVisible="False" Visibility="Collapsed" />
 
             <!-- 右下の知らせの束：上に「留守中に起きたこと」（§24.22・閉じるまで残る）、下にトースト（自動で消える）。
                  同じ束に入れて、両方出ても重ならないようにする。下端は軌跡バー（高さ26＋境界線）の上に浮かせる——
                  バーの右端が通知欄なので、かぶせると「今届いた知らせ」がその受け皿を隠してしまう（§21.5c）。 -->
-            <StackPanel Grid.ColumnSpan="4" Grid.RowSpan="3" Panel.ZIndex="250"
+            <StackPanel Grid.ColumnSpan="2" Grid.RowSpan="2" Panel.ZIndex="250"
                         HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,8,32">
             <views:AwaySummaryCard DataContext="{Binding AwaySummary}" />
 

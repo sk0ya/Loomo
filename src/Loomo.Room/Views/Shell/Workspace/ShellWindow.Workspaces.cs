@@ -128,7 +128,6 @@ public partial class ShellWindow : IWorkspaceRoomView {
     }
     private void OnWorkspaceActivated(object? sender, WorkspaceSnapshot workspace)
     {
-        AddTaskbarRecent(workspace);
         RequestWorkspaceSwitch(workspace, captureCurrent: true);
     }
 
@@ -297,7 +296,6 @@ public partial class ShellWindow : IWorkspaceRoomView {
             CaptureLayoutSizes, ToSnapshot);
     }
     private void OnClosing(object? sender, CancelEventArgs e) {
-        SaveWindowPlacement();
         SaveActiveWorkspaceSnapshot(immediate: true);
     }
     private void OnClosed(object? sender, EventArgs e) {
@@ -321,11 +319,5 @@ public partial class ShellWindow : IWorkspaceRoomView {
             foreach (var tab in workspace.Tabs)
                 if (tab.IsRealized)
                     tab.Control.Dispose();
-    }
-    private void OnWindowStateChanged(object? sender, EventArgs e) {
-        if (WindowState == WindowState.Maximized && _isSpanMaximized)
-            ExitSpanState();
-        RememberShownWindowState();
-        UpdateMaximizeGlyph();
     }
 }

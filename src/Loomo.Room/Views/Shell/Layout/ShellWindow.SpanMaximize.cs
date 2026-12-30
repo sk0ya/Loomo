@@ -1,47 +1,9 @@
 namespace sk0ya.Loomo.App.Views;
-/// <summary>ShellWindow: カスタムタイトルバー（WindowChrome）と最大化サイズ制御（マルチモニタ跨ぎ最大化） ShellWindow: マルチモニタ跨ぎの疑似最大化（横並びモニタのワーク領域を連結した矩形へ広げ、 ペインをモニタ単位の列へ振り分けて継ぎ目跨ぎを防ぐ）。関連する Win32 P/Invoke と構造体もここに置く。 カスタムタイトルバーと WM_GETMINMAXINFO 処理は ShellWindow.WindowChrome.cs。</summary>
+/// <summary>ShellWindow: 横に並んだモニタぜんぶへの最大化のとき、ペインをモニタごとの列へ分けて継ぎ目をまたがないようにする。窓を広げるのは箱（<see cref="IBoxedRoomView.ApplySpan"/>）。</summary>
 public partial class ShellWindow {
-    private static List<RECT> GetSideBySideWorkAreas(RECT currentWork) {
-        return MonitorAreas.SideBySide(ToScreenRect(currentWork)).Select(ToNativeRect).ToList();
-    }
-    private static RECT ComputeMaximizeRect(RECT currentWork) {
-        var current = ToScreenRect(currentWork);
-        return ToNativeRect(SpanLayoutPlanner.MaximizeRect( current, GetSideBySideWorkAreas(currentWork).Select(ToScreenRect)));
-    }
-    private static ScreenRect ToScreenRect(RECT rect)
-        => new(rect.Left, rect.Top, rect.Right, rect.Bottom);
-    private static RECT ToNativeRect(ScreenRect rect)
-        => new() { Left = rect.Left, Top = rect.Top, Right = rect.Right, Bottom = rect.Bottom };
     private bool _isSpanMaximized { get => _paneLayout.IsSpanMaximized; set => _paneLayout.IsSpanMaximized = value; }
-    private RECT? _spanRestoreBounds;
     private PaneNode? _spanSavedRoot { get => _paneLayout.SpanSavedRoot; set => _paneLayout.SpanSavedRoot = value; }
-    private bool TrySpanMaximize() {
-        var hwnd = new WindowInteropHelper(this).Handle;
-        if (hwnd == IntPtr.Zero)
-            return false;
-        var monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-        if (monitor == IntPtr.Zero)
-            return false;
-        var monitorInfo = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
-        if (!GetMonitorInfo(monitor, ref monitorInfo))
-            return false;
-        var work = monitorInfo.rcWork;
-        var areas = GetSideBySideWorkAreas(work);
-        var span = ComputeMaximizeRect(work);
-        if (span.Left == work.Left && span.Right == work.Right)
-            return false; // 横並びのモニタが無い
-        if (WindowState != WindowState.Normal)
-            WindowState = WindowState.Normal;
-        if (!GetWindowRect(hwnd, out var current))
-            return false;
-        _spanRestoreBounds = current;
-        _isSpanMaximized = true;
-        ApplySpanPaneLayout(areas, span);
-        SetWindowPos(hwnd, IntPtr.Zero, span.Left, span.Top, span.Right - span.Left, span.Bottom - span.Top, SWP_NOZORDER | SWP_NOACTIVATE);
-        UpdateMaximizeGlyph();
-        return true;
-    }
-    private void ApplySpanPaneLayout(List<RECT> areas, RECT span) {
+    private void ApplySpanPaneLayout(IReadOnlyList<ScreenRect> areas, ScreenRect span) {
         _spanSavedRoot = null;
         if (areas.Count < 2 || _zoomedPane is not null)
             return;
@@ -84,37 +46,14 @@ public partial class ShellWindow {
     }
     private void ReapplySpanPaneLayout() {
         var hwnd = new WindowInteropHelper(this).Handle;
-        if (hwnd == IntPtr.Zero)
+        if (hwnd == IntPtr.Zero || MonitorAreas.Of(hwnd) is not { } current)
             return;
-        var monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-        if (monitor == IntPtr.Zero)
-            return;
-        var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
-        if (!GetMonitorInfo(monitor, ref info))
-            return;
+        var areas = MonitorAreas.SideBySide(current);
         PaneHost.UpdateLayout();
-        ApplySpanPaneLayout(GetSideBySideWorkAreas(info.rcWork), ComputeMaximizeRect(info.rcWork));
-    }
-    private void RestoreFromSpan() {
-        var hwnd = new WindowInteropHelper(this).Handle;
-        if (_spanRestoreBounds is { } rect && hwnd != IntPtr.Zero)
-            SetWindowPos(hwnd, IntPtr.Zero, rect.Left, rect.Top, rect.Right - rect.Left, rect.Bottom - rect.Top, SWP_NOZORDER | SWP_NOACTIVATE);
-        ExitSpanState();
-    }
-    private void ShrinkToSpanRestoreSizeAtCursor(IntPtr hwnd) {
-        if (_spanRestoreBounds is not { } restore)
-            return;
-        if (!GetWindowRect(hwnd, out var current) || !GetCursorPos(out var cursor))
-            return;
-        var placement = SpanPaneLayoutPolicy.RestorePlacement(
-            current.Left, current.Top, current.Right - current.Left, cursor.X,
-            restore.Left, restore.Top, restore.Right, restore.Bottom);
-        SetWindowPos(hwnd, IntPtr.Zero, placement.Left, placement.Top, placement.Width, placement.Height,
-            SWP_NOZORDER | SWP_NOACTIVATE);
+        ApplySpanPaneLayout(areas, SpanLayoutPlanner.MaximizeRect(current, areas));
     }
     private void ExitSpanState() {
         _isSpanMaximized = false;
-        _spanRestoreBounds = null;
         if (_spanSavedRoot is { } saved) {
             _spanSavedRoot = null;
             _zoomedPane = null;
@@ -122,23 +61,5 @@ public partial class ShellWindow {
             RebuildPaneLayout();
             SaveActiveWorkspaceSnapshot();
         }
-        UpdateMaximizeGlyph();
-    }
-    private void UpdateMaximizeGlyph() {
-        var maximized = _isSpanMaximized || WindowState == WindowState.Maximized;
-        MaximizeIcon.Data = maximized ? CaptionGlyphs.Restore : CaptionGlyphs.Maximize;
-        MaximizeButton.ToolTip = maximized ? "元に戻す" : "最大化";
-        SpanMaximizeButton.ToolTip = _isSpanMaximized ? "元に戻す" : "全モニタへ最大化";
-    }
-    private void UpdateSpanButtonVisibility() {
-        var visible = false;
-        var hwnd = new WindowInteropHelper(this).Handle;
-        if (hwnd != IntPtr.Zero) {
-            var monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-            var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
-            if (monitor != IntPtr.Zero && GetMonitorInfo(monitor, ref info))
-                visible = GetSideBySideWorkAreas(info.rcWork).Count >= 2;
-        }
-        SpanMaximizeButton.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
     }
 }

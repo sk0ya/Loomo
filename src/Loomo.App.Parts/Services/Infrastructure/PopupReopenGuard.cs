@@ -15,23 +15,12 @@ internal static class PopupReopenGuard {
         DependencyProperty.RegisterAttached(
             "ClosedAt", typeof(DateTime), typeof(PopupReopenGuard), new PropertyMetadata(DateTime.MinValue));
 
-    private static readonly DependencyProperty ClosedTickProperty =
-        DependencyProperty.RegisterAttached(
-            "ClosedTick", typeof(long), typeof(PopupReopenGuard), new PropertyMetadata(long.MinValue));
-
-    /// <summary>ボタンの押し下げ（<see cref="Environment.TickCount64"/>）の前後から後に閉じたか。ボタンが別のプロセスの窓に
-    /// あり、押してからここへ届くまでに時間が掛かるとき用（刻みが 16ms ほどなので少し手前まで含める）。</summary>
-    public static bool ClosedSince(Popup popup, long pressedAt)
-        => (long)popup.GetValue(ClosedTickProperty) >= pressedAt - 60;
-
     /// <summary>閉じた時刻を記録してガードを効かせる（各ポップアップにつき一度だけ呼ぶ）。</summary>
     public static void Track(Popup popup) {
         DependencyPropertyDescriptor.FromProperty(Popup.IsOpenProperty, typeof(Popup))
             ?.AddValueChanged(popup, (_, _) => {
-                if (!popup.IsOpen) {
+                if (!popup.IsOpen)
                     popup.SetValue(ClosedAtProperty, DateTime.UtcNow);
-                    popup.SetValue(ClosedTickProperty, Environment.TickCount64);
-                }
             });
     }
 

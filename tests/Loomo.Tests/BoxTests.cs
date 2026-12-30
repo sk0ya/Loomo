@@ -133,12 +133,12 @@ public sealed class BoxTests : IDisposable
     [Fact]
     public void 部屋の様子は中身で比べ_送っても変わらない()
     {
-        var report = new RoomReport { ProcessId = 3, WorkspaceId = Guid.NewGuid(), Folder = @"C:\仕事", Folders = [@"C:\仕事"], Mode = "分割" };
+        var report = new RoomReport { ProcessId = 3, WorkspaceId = Guid.NewGuid(), Folder = @"C:\仕事", Folders = [@"C:\仕事"], Label = "分割" };
 
         var received = BoxOps.Read<RoomReport>(BoxOps.Write(report));
 
         Assert.Equal(report, received);
-        Assert.NotEqual(report, received! with { Mode = "ドック" });
+        Assert.NotEqual(report, received! with { Label = "ドック" });
     }
 
     [Fact]

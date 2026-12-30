@@ -70,7 +70,7 @@ public partial class ShellWindow : IDockRoomView {
             DockRightColumn.MaxWidth = rightMax;
         var bottomMax = DockBottomRow.Height.IsAbsolute
             ? DockTrackLimit.Max(
-                ShellLayout.RowDefinitions[1].ActualHeight,
+                ShellLayout.RowDefinitions[0].ActualHeight,
                 Fixed(DockBottomSplitterRow.Height, DockBottomSplitterRow.ActualHeight),
                 CenterRow.MinHeight)
             : double.PositiveInfinity;

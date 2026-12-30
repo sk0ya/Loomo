@@ -453,18 +453,6 @@ internal sealed class BoxController : IDisposable
         }
     }
 
-    /// <summary>帯のボタンの下に、いま操作している部屋のメニューを開く。</summary>
-    public async void OpenRoomMenu(RoomMenu menu)
-    {
-        if (Active is not { IsUp: true } room)
-            return;
-        await WhenReleasedAsync();
-        Lower();
-        BoxNative.AllowSetForegroundWindow(room.ProcessId);
-        GiveForeground();
-        room.Tell(BoxOps.Menu, BoxOps.Write(menu));
-    }
-
     /// <summary>名前の付け替えなどの後、帯の名前を一覧に合わせる。</summary>
     public void RefreshLabels()
     {
