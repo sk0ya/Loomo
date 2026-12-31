@@ -11,6 +11,8 @@ public sealed class SearchScreenTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("loomo-suggest").FullName;
 
+    static SearchScreenTests() => SearchSuggestions.Wait = TimeSpan.FromMinutes(1);
+
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
     private SearchTarget Target(string name, params (string File, string Text)[] files)

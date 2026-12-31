@@ -17,8 +17,8 @@ internal static class SearchSuggestions
 {
     public const int MaxFiles = 5, MaxMatches = 8;
 
-    /// <summary>これだけ探して足りなければ、見つかったぶんだけを出す。</summary>
-    private static readonly TimeSpan Wait = TimeSpan.FromSeconds(3);
+    /// <summary>これだけ探して足りなければ、見つかったぶんだけを出す（テストは混んだ機械でも全部を待つよう延ばす）。</summary>
+    internal static TimeSpan Wait { get; set; } = TimeSpan.FromSeconds(3);
 
     public static async Task<IReadOnlyList<SearchSuggestion>> FindAsync(
         IWorkspaceSearchService search, string text, SearchPlace? place, CancellationToken cancellationToken)
