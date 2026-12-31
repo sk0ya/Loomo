@@ -8,7 +8,7 @@ namespace sk0ya.Loomo.App.Services;
 /// ターミナルの選択・画面の画像）は一時フォルダーに書いて <c>@参照</c> で、Claude Code のプロンプトへ<b>入力するだけ</b>（Enter は押さない）。
 /// 渡し先は Claude Code が動いているタブ（§24.1.1 のタイトルの印で分かる。前面のタブを先に）。人が選んだ操作でだけ呼ぶ。
 /// </summary>
-internal sealed class ClaudeInputSender(PaneActivityTracker paneActivity, IRoomTerminals terminals, IRoomPanes panes)
+internal sealed class ClaudeInputSender(PaneActivityTracker paneActivity, IRoomTerminals terminals)
 {
     /// <summary>Claude Code が動いているターミナルのタブ（前面のタブを先に）。無ければ null。</summary>
     public TerminalTab? ClaudeTab()

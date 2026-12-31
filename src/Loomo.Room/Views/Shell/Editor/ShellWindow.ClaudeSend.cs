@@ -4,7 +4,7 @@ namespace sk0ya.Loomo.App.Views;
 public partial class ShellWindow {
     private ClaudeInputSender? _claudeInput;
 
-    private ClaudeInputSender ClaudeInput => _claudeInput ??= new ClaudeInputSender(_paneActivity, this, this);
+    private ClaudeInputSender ClaudeInput => _claudeInput ??= new ClaudeInputSender(_paneActivity, this);
 
     /// <summary>ページから読んだもの（PR・Issue の Markdown）を Claude Code へ渡す（§41）。知らせの既定はブラウザの状態欄。</summary>
     private Task HandToClaudeAsync(string fileName, string markdown, Action<string>? report = null)

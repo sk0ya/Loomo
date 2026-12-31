@@ -247,7 +247,7 @@ public sealed partial class AppearanceViewModel : ObservableObject
     partial void OnSelectedTerminalThemeChanged(PresetSwatch value) =>
         ChangeTheme(_settings.Appearance.TerminalTheme, value, key => _settings.Appearance.TerminalTheme = key, "ターミナルのテーマを変更しました");
 
-    private void ChangeTheme(string? current, PresetSwatch? value, Action<string> write, string message)
+    private void ChangeTheme(string current, PresetSwatch? value, Action<string> write, string message)
     {
         // テーマひとそろいで当てている最中は ThemeSet.cs が保存・反映する。
         if (!_applyingSet && value is not null) Change(current, value.Key, write, message);

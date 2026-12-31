@@ -92,7 +92,7 @@ public sealed partial class FolderTreeViewModel : FileOperationsViewModel
     public ObservableCollection<FileNodeViewModel> Nodes { get; } = new();
 
     /// <summary>ルート切替 ComboBox の候補。先頭がワークスペースルート、以降がピン留めフォルダ。</summary>
-    public ObservableCollection<FolderRootOption>? RootOptions => Primary?.RootOptions;
+    public ObservableCollection<FolderRootOption> RootOptions => Primary?.RootOptions ?? [];
 
     /// <summary>ComboBox の選択（フォルダーが1つのときだけ使う）。候補の作り直しで一時的に null が来たときは何もしない。</summary>
     public FolderRootOption? SelectedRootOption
