@@ -4,7 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace sk0ya.Loomo.App.ViewModels;
 
 /// <summary>サイドバーに表示するパネル種別。ActivityBar のアイコン1つにつき1面で、
-/// どの段（上段／中段）のバーに置くかは人間がドラッグで決める（<see cref="ActivityBarViewModel"/>）。</summary>
+/// どの段（上段／下段）のバーに置くかは人間がドラッグで決める（<see cref="ActivityBarViewModel"/>）。</summary>
 public enum SidebarPanel
 {
     Explorer,
@@ -12,7 +12,7 @@ public enum SidebarPanel
     Appearance,
     Git,
     /// <summary>開いているタブの一覧。エクスプローラ内のセクションから独立した面へ戻し、
-    /// 既定では中段バー（2本目の ActivityBar）に住む。</summary>
+    /// 既定では上段バーの先頭に住む。</summary>
     Tabs,
     /// <summary>C# ソリューションツリー。C# の IDE と一緒に 2026-12-12 撤去した。軌跡が数値で記録しているので値だけ残す。</summary>
     Solution,
@@ -118,12 +118,12 @@ public sealed partial class ShellViewModel : ObservableObject
     [ObservableProperty]
     private SidebarPanel _activePanel = SidebarPanel.Explorer;
 
-    /// <summary>中段サイドバー区画の表示状態。中段 ActivityBar のクリックで開閉する。</summary>
+    /// <summary>下段サイドバー区画の表示状態。下段 ActivityBar のクリックで開閉する。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSidebarColumnVisible))]
     private bool _isSecondarySidebarVisible = true;
 
-    /// <summary>中段サイドバー区画に現在表示しているパネル。既定はタブ一覧。</summary>
+    /// <summary>下段サイドバー区画に現在表示しているパネル。</summary>
     [ObservableProperty]
     private SidebarPanel _secondaryPanel = SidebarPanel.Tabs;
 
@@ -247,8 +247,8 @@ public sealed partial class ShellViewModel : ObservableObject
             }
             NormalizeSections();
         };
-        // 保存された配置は既定（上段＝エクスプローラ／中段＝タブ一覧）と食い違いうる。
-        // 突き合わせずに立ち上げると、前回エクスプローラを中段へ動かしていた部屋では
+        // 保存された配置は、区画の選択の既定値と食い違いうる。
+        // 突き合わせずに立ち上げると、前回エクスプローラを下段へ動かしていた部屋では
         // 上段が空のまま開き、全部を上段へ集めていた部屋では「中身が無いのに畳めない列」が残る。
         var saved = ActivityBar.SavedState;
         _activePanel = ActivityBar.Items.FirstOrDefault(i => i.Id == saved.PrimarySelection)?.Panel ?? SidebarPanel.Explorer;
@@ -256,6 +256,9 @@ public sealed partial class ShellViewModel : ObservableObject
         _isSidebarVisible = saved.PrimaryVisible;
         _isSecondarySidebarVisible = saved.SecondaryVisible;
         NormalizeSections();
+        // 空で畳んだ段は、保存する側も畳んだことにする。残すと、次にその段へ移したパネルが再起動で勝手に開く。
+        saved.PrimaryVisible = IsSidebarVisible;
+        saved.SecondaryVisible = IsSecondarySidebarVisible;
         RefreshActivitySelection();
         UpdateGitPanelLive();
         _sectionPersistenceReady = true;
@@ -265,7 +268,7 @@ public sealed partial class ShellViewModel : ObservableObject
     [RelayCommand]
     private void ShowExplorer() => Activate(SidebarPanel.Explorer);
 
-    /// <summary>ActivityBar のタブ一覧アイコン。タブ一覧は独立した面で、既定では中段バーに住む。</summary>
+    /// <summary>ActivityBar のタブ一覧アイコン。タブ一覧は独立した面。</summary>
     [RelayCommand]
     private void ShowTabs() => Activate(SidebarPanel.Tabs);
 
@@ -290,7 +293,7 @@ public sealed partial class ShellViewModel : ObservableObject
 
     /// <summary>ActivityBar のアイコンのダブルクリック。<paramref name="before"/> は1回目のクリックより前の状態
     /// ——1回目で開閉が一度切り替わっているので、いまの状態では判断しない。
-    /// 何か開いていたなら上段・中段とも畳んで控える。全部閉じていたなら控えた状態へ戻す
+    /// 何か開いていたなら上段・下段とも畳んで控える。全部閉じていたなら控えた状態へ戻す
     /// （控えが無ければ、1回目で開いた分を畳んで閉じたままにする）。</summary>
     public void ToggleAllSidebars(SidebarSections before)
     {
@@ -321,6 +324,8 @@ public sealed partial class ShellViewModel : ObservableObject
     {
         if (changed.Contains("explorer"))
             FolderTree.TakeInFileNesting();
+        if (changed.Contains("activityBar"))
+            ActivityBar.TakeInSettings();
         if (changed.Contains("trailVisible"))
             Trail.Visible = trailVisible;
         if (changed.Contains("lsp"))

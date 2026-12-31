@@ -9,7 +9,7 @@ namespace sk0ya.Loomo.Tests;
 public sealed class ExplorerLayoutTests
 {
     [Fact]
-    public void サイドバーは上段と中段の2区画でどちらにもパネルを載せられる()
+    public void サイドバーは上段と下段の2区画でどちらにもパネルを載せられる()
     {
         var xaml = Read("src", "Loomo.Room", "Views", "Shell", "ShellWindow.xaml");
         var start = xaml.IndexOf("<Grid x:Name=\"SidebarContainer\"", StringComparison.Ordinal);
@@ -17,7 +17,7 @@ public sealed class ExplorerLayoutTests
         Assert.True(start >= 0 && end > start);
         var sidebar = xaml[start..end];
 
-        // 2区画（上段／中段）と、その境目のスプリッター。
+        // 2区画（上段／下段）と、その境目のスプリッター。
         Assert.Contains("x:Name=\"PrimarySidebarRow\"", sidebar);
         Assert.Contains("x:Name=\"SecondarySidebarRow\"", sidebar);
         Assert.Contains("<Grid x:Name=\"PrimarySidebarHost\"", sidebar);
@@ -41,7 +41,7 @@ public sealed class ExplorerLayoutTests
         Assert.DoesNotContain("CSharpSolutionExplorerView", sidebar[tree..git]);
     }
 
-    /// <summary>ActivityBar は上段・中段の2本。どちらも同じ項目テンプレートを使い、
+    /// <summary>ActivityBar は上段・下段の2本。どちらも同じ項目テンプレートを使い、
     /// 段まるごとが項目の落とし先になる（項目が1つも無い段にも落とせる）こと。</summary>
     [Fact]
     public void ActivityBarは2本ありどちらの段もドロップを受ける()
@@ -59,6 +59,16 @@ public sealed class ExplorerLayoutTests
         Assert.Contains("ItemsSource=\"{Binding ActivityBar.PrimaryItems}\"", xaml);
         Assert.Contains("ItemsSource=\"{Binding ActivityBar.SecondaryItems}\"", xaml);
         Assert.Contains("<DataTemplate x:Key=\"ActivityBarItemTemplate\">", xaml);
+    }
+
+    /// <summary>ドラッグで運ぶのは項目の Id（文字列）。項目そのものを載せると、受け側では null しか取れず、
+    /// どこへも落とせなくなる（2026-12-31 まで壊れていた）。</summary>
+    [Fact]
+    public void ActivityBarのドラッグは文字列のIdを運ぶ()
+    {
+        var code = Read("src", "Loomo.Room", "Views", "Shell", "Layout", "ShellWindow.ActivityBar.cs");
+        Assert.Contains("new DataObject(ActivityItemFormat, item.Id)", code);
+        Assert.DoesNotContain("new DataObject(ActivityItemFormat, item)", code);
     }
 
     [Fact]

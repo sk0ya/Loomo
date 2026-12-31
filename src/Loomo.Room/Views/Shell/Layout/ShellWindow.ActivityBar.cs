@@ -1,18 +1,19 @@
 ﻿namespace sk0ya.Loomo.App.Views;
-/// <summary>ShellWindow: ActivityBar 2本（上段／中段）と、それぞれが持つサイドバー区画。
+/// <summary>ShellWindow: ActivityBar 2本（上段／下段）と、それぞれが持つサイドバー区画。
 /// パネルのビューは XAML で1つずつ宣言しておき、ここが「どちらのホストの子にするか」と
 /// 「どれを見せるか」を決める——段を移しても状態（スクロール位置・展開）を持ったまま動く。
 /// 項目はドラッグ＆ドロップで段をまたげる（並びは <see cref="ViewModels.ActivityBarViewModel"/> が保存する）。</summary>
 public partial class ShellWindow {
-    /// <summary>中段区画の既定高さ（px）。スプリッターのダブルクリックでここへ戻す。</summary>
+    /// <summary>下段区画の既定高さ（px）。スプリッターのダブルクリックでここへ戻す。</summary>
     private const double DefaultSecondarySectionHeight = 200;
-    /// <summary>畳む直前の中段の高さ。開き直したときにここへ戻す。</summary>
+    /// <summary>畳む直前の下段の高さ。開き直したときにここへ戻す。</summary>
     private double _savedSecondarySectionHeight = DefaultSecondarySectionHeight;
-    /// <summary>直前の配置で上下どちらの区画も出ていたか。中段の実測値を覚えてよいのはこのときだけ
-    /// ——片方しか出ていない間の中段は行いっぱい（*）なので、その高さを覚えると開き直したときに
+    /// <summary>直前の配置で上下どちらの区画も出ていたか。下段の実測値を覚えてよいのはこのときだけ
+    /// ——片方しか出ていない間の下段は行いっぱい（*）なので、その高さを覚えると開き直したときに
     /// 上段を最小まで潰してしまう。</summary>
     private bool _sidebarSectionsBothShown = true;
-    /// <summary>ActivityBar の項目ドラッグで運ぶ中身の形式名。</summary>
+    /// <summary>ActivityBar の項目ドラッグで運ぶ中身の形式名。中身は項目の Id（文字列）。項目そのものを載せると、
+    /// OLE を通る間に直列化が要る扱いになり、受け側では null しか取れない（どこへも落とせなくなっていた）。</summary>
     private const string ActivityItemFormat = "Loomo.ActivityBarItem";
     private Point _activityDragOrigin;
     private ActivityBarItemViewModel? _activityDragItem;
@@ -75,9 +76,9 @@ public partial class ShellWindow {
     }
 
     private void ApplySidebarSectionHeights() {
-        // 配置を変える前に、いまの中段の高さを覚える——スプリッターのドラッグ後の行は px とは限らない
+        // 配置を変える前に、いまの下段の高さを覚える——スプリッターのドラッグ後の行は px とは限らない
         // （* へ変わることがある）ので Height ではなく ActualHeight を見る。覚えてよいのは
-        // 「上下どちらも出ていた」間の値だけ。片方だけのときの中段は行いっぱいなので数えない。
+        // 「上下どちらも出ていた」間の値だけ。片方だけのときの下段は行いっぱいなので数えない。
         RememberSecondarySectionHeight();
 
         var primaryShown = _vm.IsSidebarVisible
@@ -99,7 +100,7 @@ public partial class ShellWindow {
         LimitSecondarySectionToSidebar();
     }
 
-    /// <summary>中段の実測値を「人が決めた高さ」として覚える。上下どちらも出ていて、窓の都合で頭打ちに
+    /// <summary>下段の実測値を「人が決めた高さ」として覚える。上下どちらも出ていて、窓の都合で頭打ちに
     /// なっていないときだけ（<see cref="SidebarSectionLimit.IsChosenHeight"/>）。</summary>
     private void RememberSecondarySectionHeight() {
         if (_sidebarSectionsBothShown && SecondarySidebarRow.ActualHeight >= 26
@@ -107,9 +108,9 @@ public partial class ShellWindow {
             _savedSecondarySectionHeight = SecondarySidebarRow.ActualHeight;
     }
 
-    /// <summary>px で決めた中段（既定では TABS）を、いまのサイドバーに上段の最小と境目を残して収まる高さで
+    /// <summary>px で決めた下段を、いまのサイドバーに上段の最小と境目を残して収まる高さで
     /// 頭打ちにする（<see cref="SidebarSectionLimit"/>）。行の <c>MaxHeight</c> で抑えるだけなので覚えた高さは
-    /// 変わらず、窓を広げれば戻る。片方しか出ていないときの中段は * なので上限を掛けない。
+    /// 変わらず、窓を広げれば戻る。片方しか出ていないときの下段は * なので上限を掛けない。
     /// <para>器の高さはメイン領域の行（窓から決まる）で測る。サイドバー自身の <c>ActualHeight</c> は、中身が
     /// 収まらないと要求した高さのまま配置されて切り取られるので、はみ出している間は窓より大きい値を返す。</para></summary>
     private void LimitSecondarySectionToSidebar() {
@@ -160,9 +161,22 @@ public partial class ShellWindow {
             return;
         var item = _activityDragItem;
         _activityDragItem = null;   // DoDragDrop は入れ子のメッセージループなので、先に手を放す
-        var data = new DataObject(ActivityItemFormat, item);
-        DragDrop.DoDragDrop((DependencyObject)sender, data, DragDropEffects.Move);
-        HideActivityDropMarks();
+        DragActivityItem((DependencyObject)sender, item);
+    }
+
+    /// <summary>項目を運ぶ。運んでいる間だけ、空の段には落とせる場所を枠で見せる。</summary>
+    private void DragActivityItem(DependencyObject source, ActivityBarItemViewModel item) {
+        PrimaryActivityDropHint.Visibility = _vm.ActivityBar.PrimaryItems.Count == 0
+            ? Visibility.Visible : Visibility.Collapsed;
+        SecondaryActivityDropHint.Visibility = _vm.ActivityBar.SecondaryItems.Count == 0
+            ? Visibility.Visible : Visibility.Collapsed;
+        try {
+            DragDrop.DoDragDrop(source, new DataObject(ActivityItemFormat, item.Id), DragDropEffects.Move);
+        } finally {
+            PrimaryActivityDropHint.Visibility = Visibility.Collapsed;
+            SecondaryActivityDropHint.Visibility = Visibility.Collapsed;
+            HideActivityDropMarks();
+        }
     }
 
     private void OnActivityGroupDragOver(object sender, DragEventArgs e) {
@@ -173,7 +187,8 @@ public partial class ShellWindow {
         }
         var markY = ResolveActivityDropIndex(group.List, e.GetPosition((IInputElement)sender).Y).MarkY;
         group.Mark.Margin = new Thickness(6, markY, 6, 0);
-        group.Mark.Visibility = Visibility.Visible;
+        // 空の段は枠（DropHint）が落とし先を示すので、挿入線は引かない。
+        group.Mark.Visibility = group.List.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         e.Effects = DragDropEffects.Move;
         e.Handled = true;
     }
@@ -189,9 +204,9 @@ public partial class ShellWindow {
         e.Handled = true;
     }
 
-    private static ActivityBarItemViewModel? DraggedActivityItem(DragEventArgs e)
+    private ActivityBarItemViewModel? DraggedActivityItem(DragEventArgs e)
         => e.Data.GetDataPresent(ActivityItemFormat)
-            ? e.Data.GetData(ActivityItemFormat) as ActivityBarItemViewModel : null;
+            ? _vm.ActivityBar.FindById(e.Data.GetData(ActivityItemFormat) as string) : null;
 
     /// <summary>落とし先の段（Tag）と、その段の一覧・挿入線。</summary>
     private (ItemsControl List, ActivityBarSlot Slot, Border Mark)? ResolveActivityGroup(object sender)
@@ -224,7 +239,7 @@ public partial class ShellWindow {
 
     // ===== パネルの見出しを掴んで段を移す =====
     // ActivityBar のアイコンを運ぶのと同じ中身（ActivityItemFormat）を運ぶので、アイコンの列へ落としても、
-    // サイドバーの上半分（上段）／下半分（中段）へ落としてもよい。
+    // サイドバーの上半分（上段）／下半分（下段）へ落としてもよい。
 
     private Point _sidebarHeaderDragOrigin;
     private ActivityBarItemViewModel? _sidebarHeaderDragItem;
@@ -253,11 +268,10 @@ public partial class ShellWindow {
         SidebarDropPreview.Background = TranslucentAccent(0.25);
         SidebarDropOverlay.Visibility = Visibility.Visible;
         try {
-            DragDrop.DoDragDrop(SidebarContainer, new DataObject(ActivityItemFormat, item), DragDropEffects.Move);
+            DragActivityItem(SidebarContainer, item);
         } finally {
             SidebarDropOverlay.Visibility = Visibility.Collapsed;
             SidebarDropPreview.Visibility = Visibility.Collapsed;
-            HideActivityDropMarks();
         }
     }
 
@@ -283,7 +297,7 @@ public partial class ShellWindow {
         return null;
     }
 
-    /// <summary>サイドバーの受け皿：上半分＝上段・下半分＝中段。両段とも出ていれば、その段の実際の区画を塗る。</summary>
+    /// <summary>サイドバーの受け皿：上半分＝上段・下半分＝下段。両段とも出ていれば、その段の実際の区画を塗る。</summary>
     private (ActivityBarSlot Slot, Rect Preview)? ResolveSidebarDropZone(DragEventArgs e) {
         var width = SidebarDropOverlay.ActualWidth;
         var height = SidebarDropOverlay.ActualHeight;

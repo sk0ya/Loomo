@@ -296,7 +296,7 @@ public partial class ShellWindow {
         if (string.IsNullOrEmpty(path))
             return;
         _vm.RevealExplorerPanel();
-        // ツリーは SidebarContainer の直下ではなく、段ごとの区画ホスト（上段／中段）の子として
+        // ツリーは SidebarContainer の直下ではなく、段ごとの区画ホスト（上段／下段）の子として
         // 住む——しかもドラッグで段を移せる。可視の子を探す作りでは同期が黙って効かなくなるので名前で持つ。
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded,
             new Action(() => SidebarFolderTree.RevealPath(path)));

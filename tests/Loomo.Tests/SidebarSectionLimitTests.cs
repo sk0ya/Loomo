@@ -2,8 +2,8 @@ using sk0ya.Loomo.App.Layout;
 
 namespace sk0ya.Loomo.Tests;
 
-/// <summary>サイドバー中段（TABS）の上限。広い窓で決めた高さのまま窓を縮めると、上段が最小まで潰れたあと
-/// 中段だけが縮まずに残り、窓の縁を引きずる間タブ一覧が下から切れていた分の回帰テスト。</summary>
+/// <summary>サイドバー下段（TABS）の上限。広い窓で決めた高さのまま窓を縮めると、上段が最小まで潰れたあと
+/// 下段だけが縮まずに残り、窓の縁を引きずる間タブ一覧が下から切れていた分の回帰テスト。</summary>
 public class SidebarSectionLimitTests
 {
     /// <summary>サイドバーから上段の最小と境目を引いた残りが上限。</summary>
@@ -11,7 +11,7 @@ public class SidebarSectionLimitTests
     public void Leaves_room_for_the_primary_section_and_splitter()
         => Assert.Equal(607 - 80 - 5, SidebarSectionLimit.Max(607, 80, 5, 26));
 
-    /// <summary>どれだけ低くても、中段の最小より低くはしない。</summary>
+    /// <summary>どれだけ低くても、下段の最小より低くはしない。</summary>
     [Fact]
     public void Never_goes_below_the_secondary_minimum()
         => Assert.Equal(26, SidebarSectionLimit.Max(90, 80, 5, 26));

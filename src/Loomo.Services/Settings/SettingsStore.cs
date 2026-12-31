@@ -412,6 +412,7 @@ public sealed class SettingsStore
 
     private sealed class PersistedActivityBar
     {
+        public int LayoutVersion { get; set; }
         public string PrimarySelection { get; set; } = "explorer";
         public string SecondarySelection { get; set; } = "tabs";
         public bool PrimaryVisible { get; set; } = true;
@@ -422,11 +423,12 @@ public sealed class SettingsStore
         /// <summary>上段バーの項目 Id（上から順）。</summary>
         public List<string> Primary { get; set; } = new();
 
-        /// <summary>中段バーの項目 Id（上から順）。</summary>
+        /// <summary>下段バーの項目 Id（上から順）。</summary>
         public List<string> Secondary { get; set; } = new();
 
         public static PersistedActivityBar From(ActivityBarSettings a) => new()
         {
+            LayoutVersion = a.LayoutVersion,
             PrimarySelection = a.PrimarySelection,
             SecondarySelection = a.SecondarySelection,
             PrimaryVisible = a.PrimaryVisible,
@@ -440,6 +442,7 @@ public sealed class SettingsStore
         // 既存インスタンスを書き換える（DI シングルトンの参照を保つため置き換えない）。
         public void ApplyTo(ActivityBarSettings a)
         {
+            a.LayoutVersion = LayoutVersion;
             a.PrimarySelection = PrimarySelection;
             a.SecondarySelection = SecondarySelection;
             a.PrimaryVisible = PrimaryVisible;

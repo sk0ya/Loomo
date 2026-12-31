@@ -100,7 +100,7 @@ public sealed class LoomoSettings
     /// <summary>Git ペインの幅（左列・詳細列・グラフ・一覧の列）。境界をドラッグし終えたときに書き戻される。</summary>
     public GitPaneLayoutSettings GitLayout { get; set; } = new();
 
-    /// <summary>ActivityBar（左端の縦帯）の項目配置。上段バーと中段バーのどちらに何を置くかを持つ。</summary>
+    /// <summary>ActivityBar（左端の縦帯）の項目配置。上段バーと下段バーのどちらに何を置くかを持つ。</summary>
     public ActivityBarSettings ActivityBar { get; set; } = new();
 
     /// <summary>タイトルバーの項目の並びと出し入れ。</summary>
@@ -175,12 +175,15 @@ public sealed class TitleBarSettings
 }
 
 /// <summary>ActivityBar（左端の縦帯）の項目配置。Loomo の ActivityBar は上段（画面の上から）と
-/// 中段（画面の中ほどから）の2本に分かれ、それぞれが自分のサイドバー区画を持つ。ここには
+/// 下段（区切り線を挟んでその下）の2本に分かれ、それぞれが自分のサイドバー区画を持つ。ここには
 /// 項目 Id（"explorer" 等）の並びに加え、選択・開閉状態と区画の寸法を保存する。
-/// 空なら既定配置（上段＝エクスプローラ他／中段＝タブ一覧）を使う。未知の Id は読み捨て、
-/// どちらにも現れなかった項目は既定の配置先の末尾へ落とす（アプリ更新で項目が増えても消えない）。</summary>
+/// 空なら既定配置（全部が上段）を使う。未知の Id は読み捨て、
+/// どちらにも現れなかった項目は上段の末尾へ落とす（アプリ更新で項目が増えても消えない）。</summary>
 public sealed class ActivityBarSettings
 {
+    /// <summary>並びを、どの版の既定まで移し終えているか（0＝版を書いていなかった頃の設定）。</summary>
+    public int LayoutVersion { get; set; }
+
     /// <summary>各区画で最後に選んだ項目 Id と開閉状態。</summary>
     public string PrimarySelection { get; set; } = "explorer";
     public string SecondarySelection { get; set; } = "tabs";
@@ -194,7 +197,7 @@ public sealed class ActivityBarSettings
     /// <summary>上段バーの項目 Id（上から順）。</summary>
     public List<string> Primary { get; set; } = new();
 
-    /// <summary>中段バーの項目 Id（上から順）。</summary>
+    /// <summary>下段バーの項目 Id（上から順）。</summary>
     public List<string> Secondary { get; set; } = new();
 }
 

@@ -24,7 +24,7 @@ internal sealed class ShellWindowStateController
     private readonly Action _restoreFocusReturnOrigin;
     private GridLength _savedSidebarWidth = new(SidebarWidthPolicy.DefaultWidth);
     /// <summary>直前に列が出ていたか。幅の記録・復元をしてよいのは「出ている⇄畳んでいる」が
-    /// 実際に切り替わった瞬間だけ——上段と中段のどちらが変わってもこの経路は通るので、
+    /// 実際に切り替わった瞬間だけ——上段と下段のどちらが変わってもこの経路は通るので、
     /// 出たままの再入で書き戻すと、人がスプリッターで広げた今の幅を古い記録で潰してしまう。</summary>
     private bool _sidebarColumnShown;
     private readonly Func<Window> _createSettingsWindow;

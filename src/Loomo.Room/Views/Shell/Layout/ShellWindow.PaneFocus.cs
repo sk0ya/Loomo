@@ -190,7 +190,7 @@ public partial class ShellWindow {
         else if (kind == PaneKind.Browser && BrowserRoom.Views.FocusedTabId is { } bid && bid != _activeBrowserTab?.Id)
             BrowserRoom.ActivateBrowserTab(bid, focusView: false, followView: true);
     }
-    /// <summary>サイドバーへフォーカスを移す。行き先は段（上段／中段）ごとの区画で、
+    /// <summary>サイドバーへフォーカスを移す。行き先は段（上段／下段）ごとの区画で、
     /// 指定の段が畳まれていればもう一方へ回す——2区画あるので「サイドバーへ」だけでは決まらない。</summary>
     private void FocusSidebar(ActivityBarSlot slot = ActivityBarSlot.Primary) {
         var host = ResolveSidebarHost(slot);
@@ -309,7 +309,7 @@ public partial class ShellWindow {
 
     private readonly PaneFocusMark _paneFocusMark = new();
 
-    /// <summary>焦点の印を、いまの <see cref="_focusedRegion"/> の板へ載せる。サイドバーは上段・中段の
+    /// <summary>焦点の印を、いまの <see cref="_focusedRegion"/> の板へ載せる。サイドバーは上段・下段の
     /// どちらにキーボードの焦点があるかで決める。ペインを付け替えた直後（レイアウトの組み直し）は
     /// <paramref name="force"/> で載せ直す。</summary>
     private void UpdatePaneFocusMark(bool force = false) {

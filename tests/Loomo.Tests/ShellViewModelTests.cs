@@ -31,7 +31,7 @@ public class ShellViewModelTests
     [Fact]
     public void 保存した選択が配置と合わなければ同じ段の項目へ戻す()
     {
-        var settings = new LoomoSettings();
+        var settings = ActivityBarTests.SplitSettings();
         settings.ActivityBar.PrimarySelection = "tabs";
         settings.ActivityBar.SecondarySelection = "unknown";
         settings.ActivityBar.PrimaryVisible = false;
@@ -157,12 +157,12 @@ public class ShellViewModelTests
         Assert.False(sut.IsKeybindingsWindowOpen);
     }
 
-    /// <summary>タブ一覧は独立した面で、既定では中段バーに住む。押しても上段の面（エクスプローラ）は
+    /// <summary>タブ一覧は独立した面で、下段バーへ移せる。押しても上段の面（エクスプローラ）は
     /// 閉じない——2本のバーが別々の区画を持つのが要点。</summary>
     [Fact]
     public void ShowTabs_toggles_the_secondary_section_without_touching_the_primary()
     {
-        var sut = CreateSut();
+        var sut = CreateSut(activityBar: ActivityBarTests.Split());
         Assert.Equal(ActivityBarSlot.Secondary, sut.ActivityBar.SlotOf(SidebarPanel.Tabs));
 
         sut.ShowTabsCommand.Execute(null);   // 既定で開いているので畳む
@@ -177,11 +177,11 @@ public class ShellViewModelTests
         Assert.Equal(SidebarPanel.Explorer, sut.ActivePanel);
     }
 
-    /// <summary>2本のバーはそれぞれ自分の区画を持つ：上段の面と中段の面が同時に見えていること。</summary>
+    /// <summary>2本のバーはそれぞれ自分の区画を持つ：上段の面と下段の面が同時に見えていること。</summary>
     [Fact]
-    public void 上段と中段のパネルは同時に見える()
+    public void 上段と下段のパネルは同時に見える()
     {
-        var sut = CreateSut();
+        var sut = CreateSut(activityBar: ActivityBarTests.Split());
 
         Assert.True(sut.IsSidebarVisible);
         Assert.Equal(SidebarPanel.Explorer, sut.ActivePanel);
@@ -189,7 +189,7 @@ public class ShellViewModelTests
         Assert.Equal(SidebarPanel.Tabs, sut.SecondaryPanel);
         Assert.True(sut.IsSidebarColumnVisible);
 
-        // 上段を畳んでも中段は残り、列そのものは立ったまま。
+        // 上段を畳んでも下段は残り、列そのものは立ったまま。
         sut.ShowExplorerCommand.Execute(null);
         Assert.False(sut.IsSidebarVisible);
         Assert.True(sut.IsSecondarySidebarVisible);
@@ -206,7 +206,7 @@ public class ShellViewModelTests
     public void 保存された配置で起動しても区画は自分の段の面を映す()
     {
         var settings = new LoomoSettings();
-        // 前回：エクスプローラを中段へ、タブ一覧を上段へ動かしていた部屋。
+        // 前回：エクスプローラを下段へ、タブ一覧を上段へ動かしていた部屋。
         settings.ActivityBar.Primary = ["tabs", "git", "solution"];
         settings.ActivityBar.Secondary = ["explorer"];
         var sut = CreateSut(activityBar: new ActivityBarViewModel(settings));
@@ -217,7 +217,7 @@ public class ShellViewModelTests
         Assert.True(sut.IsSecondarySidebarVisible);
     }
 
-    /// <summary>全部を上段へ集めてあった部屋では、中身の無い中段は畳んだ状態で立ち上げること。
+    /// <summary>全部を上段へ集めてあった部屋では、中身の無い下段は畳んだ状態で立ち上げること。
     /// 開いたままだと「上段を閉じても空の列が残り、閉じる導線が無い」状態になる。</summary>
     [Fact]
     public void 空の段は畳んだ状態で起動する()
@@ -234,11 +234,26 @@ public class ShellViewModelTests
         Assert.False(sut.IsSidebarColumnVisible);
     }
 
+    /// <summary>見えていなかったパネルを空の段へ移して終わったら、次の起動でも見えないまま。</summary>
+    [Fact]
+    public void 空の段へ移した見えていないパネルは再起動でも開かない()
+    {
+        var settings = new LoomoSettings();
+        var first = CreateSut(activityBar: new ActivityBarViewModel(settings));
+        Assert.Equal(SidebarPanel.Explorer, first.ActivePanel);
+        first.ActivityBar.Move(first.ActivityBar.ItemFor(SidebarPanel.Tabs)!, ActivityBarSlot.Secondary, 0);
+
+        var restored = CreateSut(activityBar: new ActivityBarViewModel(settings));
+
+        Assert.False(restored.IsPanelShowing(SidebarPanel.Tabs));
+        Assert.True(restored.IsPanelShowing(SidebarPanel.Explorer));
+    }
+
     /// <summary>同じ段での並べ替えでは面を開き直さない（人間がしていないナビゲーション＝§27）。</summary>
     [Fact]
     public void 同じ段での並べ替えでは面を開き直さない()
     {
-        var sut = CreateSut();
+        var sut = CreateSut(activityBar: ActivityBarTests.Split());
         sut.ShowExplorerCommand.Execute(null);   // 上段を畳む
         Assert.False(sut.IsSidebarVisible);
 
@@ -252,7 +267,7 @@ public class ShellViewModelTests
     [Fact]
     public void 見えていた項目は移した先で見えたまま元の区画は畳む()
     {
-        var sut = CreateSut();
+        var sut = CreateSut(activityBar: ActivityBarTests.Split());
 
         sut.ActivityBar.Move(sut.ActivityBar.ItemFor(SidebarPanel.Explorer)!, ActivityBarSlot.Secondary, 0);
 
@@ -262,7 +277,7 @@ public class ShellViewModelTests
         Assert.Equal(SidebarPanel.Git, sut.ActivePanel);
         Assert.False(sut.IsSidebarVisible);
 
-        // 以後、エクスプローラのアイコンは中段の区画を開閉する。
+        // 以後、エクスプローラのアイコンは下段の区画を開閉する。
         sut.ShowExplorerCommand.Execute(null);
         Assert.False(sut.IsSecondarySidebarVisible);
         Assert.Equal(SidebarPanel.Git, sut.ActivePanel);
@@ -272,7 +287,7 @@ public class ShellViewModelTests
     [Fact]
     public void 見えていない項目は移しても表示されない()
     {
-        var sut = CreateSut();
+        var sut = CreateSut(activityBar: ActivityBarTests.Split());
         var primary = sut.ActivePanel;
         var secondary = sut.SecondaryPanel;
 
@@ -304,13 +319,13 @@ public class ShellViewModelTests
     [Fact]
     public void 段が空になったらその区画は畳む()
     {
-        var sut = CreateSut();
+        var sut = CreateSut(activityBar: ActivityBarTests.Split());
 
         sut.ActivityBar.Move(sut.ActivityBar.ItemFor(SidebarPanel.Tabs)!, ActivityBarSlot.Primary, 0);
 
         Assert.Equal(SidebarPanel.Tabs, sut.ActivePanel);
         Assert.True(sut.IsSidebarVisible);
-        Assert.False(sut.IsSecondarySidebarVisible);   // 中段は空になった
+        Assert.False(sut.IsSecondarySidebarVisible);   // 下段は空になった
     }
 
     [Fact]

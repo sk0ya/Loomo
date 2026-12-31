@@ -654,8 +654,8 @@
         </DataTemplate>
     </UserControl.Resources>
 
-    <!-- タブ一覧は独立したサイドバーパネル（SidebarPanel.Tabs）。既定では中段 ActivityBar に住み、
-         上段のパネルと同時に見ていられる。区画の高さは行（SecondarySidebarRow）が決める。 -->
+    <!-- タブ一覧は独立したサイドバーパネル（SidebarPanel.Tabs）。既定では上段 ActivityBar の先頭に住み、
+         下段へ移せば上段のパネルと同時に見ていられる。区画の高さは行（SecondarySidebarRow）が決める。 -->
     <DockPanel>
         <!-- 見出し：TABS ＋ 設定ボタン ＋ 件数。帯そのものは押さない（面の出し入れは ActivityBar、
              種別の出し入れはこの ⚙ だけ）。 -->

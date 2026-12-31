@@ -7,13 +7,13 @@ using sk0ya.Loomo.Services.Settings;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
-/// <summary>ActivityBar（左端の縦帯）の段。上段は画面の上から、中段は画面の中ほどから並ぶ。
+/// <summary>ActivityBar（左端の縦帯）の段。上段は画面の上から、下段は区切り線を挟んでそのすぐ下に並ぶ。
 /// 段はそれぞれ自分のサイドバー区画を持つので、2つのパネルを同時に見ていられる。</summary>
 public enum ActivityBarSlot
 {
     /// <summary>上段バー（ウィンドウ上端から下へ並ぶ）。</summary>
     Primary,
-    /// <summary>中段バー（ウィンドウの縦中央から下へ並ぶ）。</summary>
+    /// <summary>下段バー（上段の下の区切り線から下へ並ぶ）。</summary>
     Secondary
 }
 
@@ -72,21 +72,22 @@ public sealed partial class ActivityBarViewModel : ObservableObject
     private readonly SettingsStore? _settingsStore;
     private readonly List<ActivityBarItemViewModel> _items;
 
-    /// <summary>既定で上段に並ぶ項目 Id（上から順）。</summary>
-    public static readonly string[] DefaultPrimaryIds = ["explorer", "git"];
+    /// <summary>既定の並び（上から順）。既定では全部が上段で、下段は空。</summary>
+    public static readonly string[] DefaultIds = ["tabs", "explorer", "git"];
 
-    /// <summary>既定で中段に並ぶ項目 Id。</summary>
-    public static readonly string[] DefaultSecondaryIds = ["tabs"];
+    /// <summary>いまの既定の版。<see cref="ActivityBarSettings.LayoutVersion"/> がこれより古い設定は一度だけ移す。</summary>
+    private const int CurrentLayoutVersion = 1;
 
     public ActivityBarViewModel(LoomoSettings? settings = null, SettingsStore? settingsStore = null)
     {
         _settings = settings;
         _settingsStore = settingsStore;
+        if (settings is not null) MoveOldDefault(settings.ActivityBar);
         _items =
         [
+            new("tabs", SidebarPanel.Tabs, "▤", "タブ一覧", "TabsPanelButton"),
             new("explorer", SidebarPanel.Explorer, "🗂", "エクスプローラ", "ExplorerPanelButton"),
             new("git", SidebarPanel.Git, "⎇", "Git", "GitPanelButton"),
-            new("tabs", SidebarPanel.Tabs, "▤", "タブ一覧", "TabsPanelButton"),
         ];
 
         var layout = Arrange(
@@ -102,7 +103,7 @@ public sealed partial class ActivityBarViewModel : ObservableObject
     /// <summary>上段バーの項目（上から順）。</summary>
     public ObservableCollection<ActivityBarItemViewModel> PrimaryItems { get; }
 
-    /// <summary>中段バーの項目（上から順）。</summary>
+    /// <summary>下段バーの項目（上から順）。</summary>
     public ObservableCollection<ActivityBarItemViewModel> SecondaryItems { get; }
 
     /// <summary>全項目（段をまたぐ）。</summary>
@@ -113,6 +114,9 @@ public sealed partial class ActivityBarViewModel : ObservableObject
 
     public ObservableCollection<ActivityBarItemViewModel> ItemsIn(ActivityBarSlot slot)
         => slot == ActivityBarSlot.Primary ? PrimaryItems : SecondaryItems;
+
+    /// <summary>保存用の Id から項目を引く（ドラッグで運ぶのも Id）。</summary>
+    public ActivityBarItemViewModel? FindById(string? id) => _items.FirstOrDefault(i => i.Id == id);
 
     public ActivityBarItemViewModel? ItemFor(SidebarPanel panel)
         => _items.FirstOrDefault(i => i.Panel == panel);
@@ -162,6 +166,44 @@ public sealed partial class ActivityBarViewModel : ObservableObject
         return true;
     }
 
+    /// <summary>別の部屋が並びを変えた：この部屋のバーにも当てる。当てないと、この部屋が次に保存したときに
+    /// 古い並びへ戻してしまう。並びが同じなら何もしない。</summary>
+    public void TakeInSettings()
+    {
+        if (_settings is null) return;
+        var layout = Arrange(_items.Select(i => i.Id).ToList(), _settings.ActivityBar.Primary, _settings.ActivityBar.Secondary);
+        if (layout.Primary.SequenceEqual(PrimaryItems.Select(i => i.Id))
+            && layout.Secondary.SequenceEqual(SecondaryItems.Select(i => i.Id)))
+            return;
+        var moved = _items.Where(i => i.Slot != (layout.Secondary.Contains(i.Id)
+            ? ActivityBarSlot.Secondary : ActivityBarSlot.Primary)).ToList();
+        PrimaryItems.Clear();
+        SecondaryItems.Clear();
+        foreach (var id in layout.Primary) PrimaryItems.Add(ItemById(id));
+        foreach (var id in layout.Secondary) SecondaryItems.Add(ItemById(id));
+        foreach (var item in PrimaryItems) item.Slot = ActivityBarSlot.Primary;
+        foreach (var item in SecondaryItems) item.Slot = ActivityBarSlot.Secondary;
+        foreach (var item in moved)
+            ItemMoved?.Invoke(this, new ActivityBarItemMoved(item, SlotChanged: true));
+    }
+
+    /// <summary>以前の既定（上段＝エクスプローラ・Git／下段＝タブ一覧）のままの設定を、一度だけいまの既定へ移す。
+    /// 人が並べ替えた配置には触らない。版を書くので、移したあとで以前の並びに戻した人のものも動かさない。</summary>
+    private static void MoveOldDefault(ActivityBarSettings saved)
+    {
+        if (saved.LayoutVersion >= CurrentLayoutVersion) return;
+        saved.LayoutVersion = CurrentLayoutVersion;
+        if (!saved.Primary.SequenceEqual(["explorer", "git"]) || !saved.Secondary.SequenceEqual(["tabs"])) return;
+        saved.Primary = [.. DefaultIds];
+        saved.Secondary = [];
+        // タブ一覧だけを出していた人には、移した先でもタブ一覧を見せる。
+        if (!saved.PrimaryVisible && saved.SecondaryVisible)
+        {
+            saved.PrimarySelection = "tabs";
+            saved.PrimaryVisible = true;
+        }
+    }
+
     private ActivityBarItemViewModel ItemById(string id) => _items.First(i => i.Id == id);
 
     internal ActivityBarSettings SavedState => _settings?.ActivityBar ?? new();
@@ -176,7 +218,7 @@ public sealed partial class ActivityBarViewModel : ObservableObject
     }
 
     /// <summary>保存された並びを今の項目一覧へ突き合わせる（純ロジック）。未知の Id は捨て、
-    /// 重複は先に出た方を採り、どちらの段にも現れなかった項目は既定の段の末尾へ落とす。
+    /// 重複は先に出た方を採り、どちらの段にも現れなかった項目は上段の末尾へ落とす。
     /// 保存が空（初回起動）なら既定配置をそのまま使う。</summary>
     public static (List<string> Primary, List<string> Secondary) Arrange(
         IReadOnlyList<string> known,
@@ -187,8 +229,7 @@ public sealed partial class ActivityBarViewModel : ObservableObject
         var secondary = new List<string>();
         if (savedPrimary.Count == 0 && savedSecondary.Count == 0)
         {
-            primary.AddRange(DefaultPrimaryIds.Where(known.Contains));
-            secondary.AddRange(DefaultSecondaryIds.Where(known.Contains));
+            primary.AddRange(DefaultIds.Where(known.Contains));
             return (primary, secondary);
         }
 
@@ -197,9 +238,8 @@ public sealed partial class ActivityBarViewModel : ObservableObject
             if (known.Contains(id) && placed.Add(id)) primary.Add(id);
         foreach (var id in savedSecondary)
             if (known.Contains(id) && placed.Add(id)) secondary.Add(id);
-        // 保存後に増えた項目は消さずに既定の段へ。
-        foreach (var id in known.Where(id => !placed.Contains(id)))
-            (DefaultSecondaryIds.Contains(id) ? secondary : primary).Add(id);
+        // 保存後に増えた項目は消さずに上段へ。
+        primary.AddRange(known.Where(id => !placed.Contains(id)));
         return (primary, secondary);
     }
 }

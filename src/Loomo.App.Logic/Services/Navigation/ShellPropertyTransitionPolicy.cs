@@ -11,7 +11,7 @@ internal readonly record struct ShellPropertyEffects(
     ActivityBarSlot? FocusSidebarSlot = null);
 
 /// <summary>ShellViewModel の状態変更から、画面側で行う遷移効果を決める。
-/// サイドバーは上段・中段の2区画あり、どちらが動いたかで軌跡へ書く面とフォーカス先が変わる。</summary>
+/// サイドバーは上段・下段の2区画あり、どちらが動いたかで軌跡へ書く面とフォーカス先が変わる。</summary>
 internal static class ShellPropertyTransitionPolicy
 {
     internal static ShellPropertyEffects Resolve(ShellViewModel viewModel, string? propertyName)

@@ -178,7 +178,7 @@ public partial class ShellWindow {
     private void ToggleZoomFor(PaneKind kind) => ZoomPane(_zoomedPane == kind ? null : kind);
     private void HideFocusedRegion() {
         if (_focusedRegion is { IsSidebar: true }) {
-            // サイドバーは上段・中段の2区画。「いま居る領域を畳む」なら列ごと畳む。
+            // サイドバーは上段・下段の2区画。「いま居る領域を畳む」なら列ごと畳む。
             _vm.IsSidebarVisible = false;
             _vm.IsSecondarySidebarVisible = false;
             return;
