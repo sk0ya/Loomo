@@ -72,7 +72,7 @@ public class ShellViewModelTests
         // 実アプリと同じく Git パネルと Diff ペインで1つを共有する（Singleton 相当）。
         var compareBase = new GitCompareBaseViewModel(git);
         var diffSessionVm = new DiffSessionViewModel(git, new FakeEditorService(), workspace,
-            diffFiles, new DiffSessionQuery(git), new DiffSessionCommandHandler(git), new LoomoSettings(),
+            diffFiles, new DiffSessionQuery(git), new LoomoSettings(),
             compareBase);
         var gitPanelVm = new GitPanelViewModel(
             git, new FakeEditorService(), workspace, rootSwitch, compareBase);

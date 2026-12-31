@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.Core.Diff;
 using sk0ya.Loomo.Core.Markdown;
+using static sk0ya.Loomo.App.Services.DiffContent;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
@@ -35,6 +36,17 @@ public sealed partial class DiffSessionViewModel
     /// <summary>レンダリング差分のページ内の変更グループ数。レンダリング表示中の「次/前の差分」は
     /// テキスト行（組み立てていない）ではなくこれを行き先にする。HTML と同じく<b>HTML より先に入れる</b>。</summary>
     public int MarkdownRenderChangeCount { get; private set; }
+
+    private readonly DiffBinaryCompareBuilder _binaryCompare;
+
+    /// <summary>選んでいる項目を前後に並べて見せているか（画像・PDF で、通しの表示・コンフリクト解消の表示でない）。</summary>
+    public bool IsBinaryCompareActive => UseBinaryCompare(SelectedFile) && !Conflict.IsConflictMode;
+
+    /// <summary>この読込で前後に並べるか。<b>選択中ではなく読込対象の項目</b>で決める（Markdown の描画と同じ理由）。
+    /// アドホック比較（素材の全文 2 つ）はテキストなので対象にしない。</summary>
+    private bool UseBinaryCompare(DiffFileItem? item)
+        => !IsContinuous && item is { IsCompare: false } && BinaryComparePage.KindOf(item.FullPath) != BinaryPreviewKind.None
+           && (item.Entry is not null || item.CompareBaseFile is not null || (item.CommitFile is not null && _commitRange is not null));
 
     /// <summary>選択中のファイルはレンダリング表示できるか（＝Markdown で、コンフリクト解消表示中でない）。
     /// ヘッダーのトグルはこれが false のときは<b>出さない</b>（押せるのに何も起きない項目を作らない・§24.7）。

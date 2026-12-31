@@ -394,7 +394,7 @@ public sealed class GitComparePanelTests : IAsyncLifetime
 
     private DiffSessionViewModel CreateDiff()
         => new(_git, new FakeEditorService(), _workspace, new DiffFileGateway(),
-            new DiffSessionQuery(_git), new DiffSessionCommandHandler(_git), new LoomoSettings(),
+            new DiffSessionQuery(_git), new LoomoSettings(),
             _compareBase);
 
     private void SelectBase(GitCompareBaseKind kind, string branch)

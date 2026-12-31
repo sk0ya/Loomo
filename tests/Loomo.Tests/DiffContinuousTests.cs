@@ -10,7 +10,7 @@ public sealed class DiffContinuousTests
     private static DiffFileItem Item(string name)
         => new() { FullPath = @"C:\repo\" + name, DisplayPath = name, Badge = "M" };
 
-    private static DiffSessionViewModel.ContinuousPart Part(DiffFileItem item, params DiffRowVm[] rows)
+    private static ContinuousPart Part(DiffFileItem item, params DiffRowVm[] rows)
         => new(item, rows, rows.Select(_ => (Editor.Core.Syntax.SyntaxToken[]?)null).ToList(),
             rows.Select(_ => (IReadOnlyList<TextSpan>?)null).ToList());
 
@@ -22,11 +22,11 @@ public sealed class DiffContinuousTests
         var a = Item("a.cs");
         var b = Item("b.cs");
 
-        var rows = DiffSessionViewModel.JoinForTests(
+        var rows = DiffContent.Join(
         [
             Part(a, Row(DiffLineKind.Gap, "@@ -1,2 +1,2 @@"), Row(DiffLineKind.Removed, "-x"), Row(DiffLineKind.Added, "+y")),
             Part(b, Row(DiffLineKind.Gap, "@@ -5,1 +5,2 @@"), Row(DiffLineKind.Context, " k"), Row(DiffLineKind.Added, "+z")),
-        ], omittedFiles: 0);
+        ], omittedFiles: 0).Rows;
 
         Assert.Equal(8, rows.Count);
         Assert.Equal("━━ a.cs　+1 −1", rows[0].Text);
@@ -41,11 +41,11 @@ public sealed class DiffContinuousTests
     {
         var a = Item("a.cs");
         var b = Item("b.cs");
-        var rows = DiffSessionViewModel.JoinForTests(
+        var rows = DiffContent.Join(
         [
             Part(a, Row(DiffLineKind.Gap, "@@ -1,1 +1,1 @@"), Row(DiffLineKind.Added, "+y")),
             Part(b, Row(DiffLineKind.Gap, "@@ -10,2 +10,2 @@"), Row(DiffLineKind.Context, " k"), Row(DiffLineKind.Added, "+z")),
-        ], omittedFiles: 0);
+        ], omittedFiles: 0).Rows;
 
         var (owner, start, count) = DiffSessionViewModel.ContinuousSlice(rows, 6);
 
@@ -57,7 +57,7 @@ public sealed class DiffContinuousTests
     [Fact]
     public void 上限で打ち切ったら残りの数を出す()
     {
-        var rows = DiffSessionViewModel.JoinForTests([Part(Item("a.cs"), Row(DiffLineKind.Added, "+y"))], omittedFiles: 3);
+        var rows = DiffContent.Join([Part(Item("a.cs"), Row(DiffLineKind.Added, "+y"))], omittedFiles: 3).Rows;
 
         Assert.Contains("残り 3 ファイル", rows[^1].Text);
         Assert.Null(rows[^1].Owner);

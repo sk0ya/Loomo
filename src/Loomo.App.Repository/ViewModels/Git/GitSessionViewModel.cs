@@ -31,7 +31,7 @@ public enum GitSessionMode
 /// rebase / merge / cherry-pick / reset などサイドバーに収まらない操作を担う。
 /// 名前入力（新規ブランチ等）や破壊的操作の確認はビュー側ダイアログで行い、ここは git 操作に徹する。
 /// </summary>
-public sealed partial class GitSessionViewModel : ObservableObject
+public sealed partial class GitSessionViewModel : OperationViewModel
 {
     private readonly GitService _git;
     private readonly IEditorService _editor;
@@ -58,11 +58,10 @@ public sealed partial class GitSessionViewModel : ObservableObject
         ? $"このワークスペースのリポジトリ（{untrustedPath}）は今のユーザーの持ち物ではないため、git が扱いを拒否しています。サイドバーの Git パネルから信頼できます。"
         : "このワークスペースは git リポジトリではありません。サイドバーの Git パネルから初期化できます。";
     [ObservableProperty] private string _branchLabel = "";
-    [ObservableProperty] private bool _isBusy;
-    [ObservableProperty] private string _statusMessage = "";
-    [ObservableProperty] private bool _statusIsError;
     /// <summary>現在のリポジトリがGitHub.comにある場合のWeb URL。</summary>
-    [ObservableProperty] private string? _gitHubRepositoryUrl;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsGitHubRepository), nameof(GitHubRepositoryLabel))]
+    private string? _gitHubRepositoryUrl;
 
     public bool IsGitHubRepository => !string.IsNullOrWhiteSpace(GitHubRepositoryUrl);
     public string GitHubRepositoryLabel => GitHubRepositoryUrl is { } url
@@ -83,12 +82,7 @@ public sealed partial class GitSessionViewModel : ObservableObject
     [ObservableProperty] private bool _commitDetailVisible = true;
 
     partial void OnCommitDetailVisibleChanged(bool value)
-    {
-        if (_settings is null) return;
-        _settings.GitCommitDetailVisible = value;
-        try { _settingsStore?.Save(_settings); }
-        catch { /* 永続化に失敗しても表示切替自体は効かせる */ }
-    }
+        => SettingsStore.Change(_settingsStore, _settings, s => s.GitCommitDetailVisible = value);
 
     /// <summary>
     /// 本体に出している面（履歴／操作ログ）。ペインヘッダーの切替で選び、設定へ持ち越す。
@@ -124,10 +118,7 @@ public sealed partial class GitSessionViewModel : ObservableObject
         OnPropertyChanged(nameof(IsHistoryModeChecked));
         if (value == GitSessionMode.Reflog && _loaded && IsRepository)
             _ = Reflog.EnsureLoadedAsync();
-        if (_settings is null) return;
-        _settings.GitSessionMode = value.ToString();
-        try { _settingsStore?.Save(_settings); }
-        catch { /* 永続化に失敗しても切替自体は効かせる */ }
+        SettingsStore.Change(_settingsStore, _settings, s => s.GitSessionMode = value.ToString());
     }
 
     /// <summary>左列のブランチ一覧（タグ／リモート／サブモジュールを含む縦列）を表示するか。
@@ -139,10 +130,7 @@ public sealed partial class GitSessionViewModel : ObservableObject
         // ワークツリーの未コミット件数は左列が見えている間だけ数える（畳んでいる間は数えても出す場所が無い）。
         if (value && _loaded && IsRepository)
             _ = ReloadWorktreesAsync();
-        if (_settings is null) return;
-        _settings.GitBranchColumnVisible = value;
-        try { _settingsStore?.Save(_settings); }
-        catch { /* 永続化に失敗しても表示切替自体は効かせる */ }
+        SettingsStore.Change(_settingsStore, _settings, s => s.GitBranchColumnVisible = value);
     }
 
     /// <summary>人が決めた幅（左列・詳細列・グラフ・一覧の列）。ビューが境界のドラッグを終えたときに
@@ -150,12 +138,7 @@ public sealed partial class GitSessionViewModel : ObservableObject
     public GitPaneLayoutSettings Layout { get; }
 
     /// <summary><see cref="Layout"/> を設定へ書き出す。ドラッグ中の毎回ではなく、終えたときだけ呼ぶ。</summary>
-    public void SaveLayout()
-    {
-        if (_settings is null) return;
-        try { _settingsStore?.Save(_settings); }
-        catch { /* 永続化に失敗しても幅の変更自体は効かせる */ }
-    }
+    public void SaveLayout() => SettingsStore.Change(_settingsStore, _settings);
 
     /// <summary>コミット一覧の列の並び（隠している列も含む。<see cref="GitLogColumnLayout"/>）。</summary>
     public IReadOnlyList<string> LogColumnOrder { get; private set; } = GitLogColumnLayout.DefaultOrder;
@@ -175,11 +158,8 @@ public sealed partial class GitSessionViewModel : ObservableObject
         LogColumnOrder = order;
         LogHiddenColumns = hidden;
         LogColumnsChanged?.Invoke(this, EventArgs.Empty);
-        if (_settings is null) return;
-        _settings.GitLogColumns.Order = order.ToList();
-        _settings.GitLogColumns.Hidden = hidden.ToList();
-        try { _settingsStore?.Save(_settings); }
-        catch { /* 永続化に失敗しても表示の変更自体は効かせる */ }
+        SettingsStore.Change(_settingsStore, _settings,
+            s => (s.GitLogColumns.Order, s.GitLogColumns.Hidden) = (order.ToList(), hidden.ToList()));
     }
 
     /// <summary>サブモジュールが1つも無いか。</summary>
@@ -236,11 +216,8 @@ public sealed partial class GitSessionViewModel : ObservableObject
     /// <summary>ブランチの行にワークツリーの印を付け直す。絞り込みのツリーは別のノードなので、それぞれに付ける。</summary>
     private void ApplyWorktreeMarks()
     {
-        GitPaneTreeComposer.ApplyWorktreeMarks(BranchTree, Worktrees, WorktreeAgentMarks, WorktreeRunMarks);
-        if (!ReferenceEquals(FilteredBranchTree, BranchTree))
-            GitPaneTreeComposer.ApplyWorktreeMarks(FilteredBranchTree, Worktrees, WorktreeAgentMarks, WorktreeRunMarks);
-        if (!ReferenceEquals(PaneTree, BranchTree))
-            GitPaneTreeComposer.ApplyWorktreeMarks(PaneTree, Worktrees, WorktreeAgentMarks, WorktreeRunMarks);
+        foreach (var tree in new[] { BranchTree, FilteredBranchTree, PaneTree }.Distinct())
+            GitPaneTreeComposer.ApplyWorktreeMarks(tree, Worktrees, WorktreeAgentMarks, WorktreeRunMarks);
     }
 
     /// <summary>絞り込み中か（解除ボタンの出し入れ）。判定は一覧を絞る側と<b>同じ述語</b>にする
@@ -315,8 +292,7 @@ public sealed partial class GitSessionViewModel : ObservableObject
         Commands.StatusChanged += (_, status) =>
         {
             IsBusy = status.IsBusy;
-            StatusIsError = status.IsError;
-            StatusMessage = status.Message;
+            SetStatus(status.Message, status.IsError);
         };
         _git.RepositoryChanged += OnRepositoryChanged;
         // 対象のリポジトリが替わった（起動時にワークスペースのフォルダーが入った・リポジトリの切替）ときも読み直す。
@@ -470,8 +446,14 @@ public sealed partial class GitSessionViewModel : ObservableObject
             .OrderBy(remote => string.Equals(remote.Name, "origin", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
             .Select(remote => GitHostingUrl.TryGetGitHubRepositoryUrl(remote.Url, out var url) ? url : null)
             .FirstOrDefault(url => url is not null);
-        _ = RefreshBranchPullRequestsAsync();
-        _ = RefreshCommitBuildsAsync(remoteUrls);
+        _ = _pullRequestLookup.RefreshAsync(_git, IsGitHubRepository ? PullRequestSource : null, pulls =>
+        {
+            _branchPullRequests = BranchPullRequests.ByHead(pulls ?? []);
+            ApplyBranchPullRequests();
+        });
+        _ = _buildLookup.RefreshAsync<IReadOnlyList<CommitBuild>>(_git,
+            CommitBuildSource is { } source && remoteUrls.Count > 0 ? root => source(root, remoteUrls) : null,
+            builds => History.SetBuilds(CommitBuildMarks.Summarize(builds ?? [])));
         Tags = overview.Tags;
         Submodules = overview.Submodules;
         await ReloadWorktreesAsync();
@@ -513,106 +495,19 @@ public sealed partial class GitSessionViewModel : ObservableObject
     /// </summary>
     public Func<string, IReadOnlyList<GitRemoteInfo>, Task<IReadOnlyList<CommitBuild>>>? CommitBuildSource { get; set; }
 
-    private string? _buildsRoot;
-    private DateTime _buildsFetchedUtc;
-    private bool _buildsLoading;
-
-    /// <summary>間を空けてビルドの様子を引き直す（PR の印と同じ間隔）。失敗は黙って印を出さない——添え物なので一覧を止めない。</summary>
-    private async Task RefreshCommitBuildsAsync(IReadOnlyList<GitRemoteInfo> remotes, bool force = false)
-    {
-        var root = _git.RootPath;
-        if (CommitBuildSource is null || string.IsNullOrEmpty(root) || remotes.Count == 0)
-        {
-            History.SetBuilds(new Dictionary<string, CommitBuildSummary>());
-            _buildsRoot = root;
-            return;
-        }
-        var sameRoot = string.Equals(root, _buildsRoot, StringComparison.OrdinalIgnoreCase);
-        if (_buildsLoading || (!force && sameRoot && DateTime.UtcNow - _buildsFetchedUtc < PullRequestRefreshInterval))
-            return;
-        if (!sameRoot)
-            History.SetBuilds(new Dictionary<string, CommitBuildSummary>());
-        _buildsRoot = root;
-        _buildsLoading = true;
-        _buildsFetchedUtc = DateTime.UtcNow;
-        try
-        {
-            var builds = await CommitBuildSource(root, remotes);
-            if (string.Equals(_git.RootPath, root, StringComparison.OrdinalIgnoreCase))
-                History.SetBuilds(CommitBuildMarks.Summarize(builds));
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            System.Diagnostics.Debug.WriteLine($"[Git] ビルドの取得に失敗: {ex.Message}");
-        }
-        finally
-        {
-            _buildsLoading = false;
-        }
-    }
-
     /// <summary>PR の印を押した（§24.27 の操作を開く）。</summary>
     public event Action<Loomo.Services.GitHub.GitHubPullRequest>? BranchPullRequestOpenRequested;
 
-    /// <summary>同じリポジトリを引き直すまでの間（保存のたびに走る RefreshAsync から gh を毎回起こさない）。</summary>
-    internal static readonly TimeSpan PullRequestRefreshInterval = TimeSpan.FromMinutes(2);
-
+    private readonly GitSideLookup _pullRequestLookup = new(), _buildLookup = new();
     private IReadOnlyDictionary<string, Loomo.Services.GitHub.GitHubPullRequest> _branchPullRequests =
         new Dictionary<string, Loomo.Services.GitHub.GitHubPullRequest>();
-    private string? _pullRequestsRoot;
-    private DateTime _pullRequestsFetchedUtc;
-    private bool _pullRequestsLoading;
-
-    /// <summary>GitHub のリポジトリなら、間を空けて PR を引き直す。失敗（未ログイン・ネットワーク）は黙って印を出さない
-    /// ——添え物なので一覧を止めない。間を空けるのは失敗しても同じ（何度も gh を起こさない）。</summary>
-    private async Task RefreshBranchPullRequestsAsync(bool force = false)
-    {
-        var root = _git.RootPath;
-        if (PullRequestSource is null || !IsGitHubRepository || string.IsNullOrEmpty(root))
-        {
-            SetBranchPullRequests(new Dictionary<string, Loomo.Services.GitHub.GitHubPullRequest>(), root);
-            return;
-        }
-        var sameRoot = string.Equals(root, _pullRequestsRoot, StringComparison.OrdinalIgnoreCase);
-        if (_pullRequestsLoading || (!force && sameRoot && DateTime.UtcNow - _pullRequestsFetchedUtc < PullRequestRefreshInterval))
-            return;
-        if (!sameRoot)
-            SetBranchPullRequests(new Dictionary<string, Loomo.Services.GitHub.GitHubPullRequest>(), root);
-        _pullRequestsLoading = true;
-        _pullRequestsFetchedUtc = DateTime.UtcNow;
-        try
-        {
-            var pulls = await PullRequestSource(root);
-            // 待っている間に対象のリポジトリが替わっていたら捨てる（前のリポジトリの PR を今の一覧に付けない）。
-            if (string.Equals(_git.RootPath, root, StringComparison.OrdinalIgnoreCase))
-                SetBranchPullRequests(BranchPullRequests.ByHead(pulls), root);
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            System.Diagnostics.Debug.WriteLine($"[Git] PR の取得に失敗: {ex.Message}");
-        }
-        finally
-        {
-            _pullRequestsLoading = false;
-        }
-    }
-
-    private void SetBranchPullRequests(IReadOnlyDictionary<string, Loomo.Services.GitHub.GitHubPullRequest> byHead, string? root)
-    {
-        _branchPullRequests = byHead;
-        _pullRequestsRoot = root;
-        ApplyBranchPullRequests();
-    }
 
     /// <summary>いまのツリー（全体・サイドバーの絞り込み・ペインの絞り込み）に PR を付け直す。
     /// 絞り込みのツリーは別のノードなので、それぞれに付ける。</summary>
     private void ApplyBranchPullRequests()
     {
-        BranchPullRequests.Apply(BranchTree, _branchPullRequests);
-        if (!ReferenceEquals(FilteredBranchTree, BranchTree))
-            BranchPullRequests.Apply(FilteredBranchTree, _branchPullRequests);
-        if (!ReferenceEquals(PaneFilteredBranchTree, BranchTree))
-            BranchPullRequests.Apply(PaneFilteredBranchTree, _branchPullRequests);
+        foreach (var tree in new[] { BranchTree, FilteredBranchTree, PaneFilteredBranchTree }.Distinct())
+            BranchPullRequests.Apply(tree, _branchPullRequests);
     }
 
     [RelayCommand]
@@ -638,12 +533,6 @@ public sealed partial class GitSessionViewModel : ObservableObject
     /// <summary>絞り込みを解除して一覧を元のツリーへ戻す（ペイン左列の「✕」と Esc から）。</summary>
     [RelayCommand]
     private void ClearPaneBranchFilter() => PaneBranchFilter = "";
-
-    partial void OnGitHubRepositoryUrlChanged(string? value)
-    {
-        OnPropertyChanged(nameof(IsGitHubRepository));
-        OnPropertyChanged(nameof(GitHubRepositoryLabel));
-    }
 
     /// <summary>空語のときは <see cref="BranchTree"/> をそのまま指す（作り直さない＝開閉状態が生きる）。</summary>
     private void UpdateFilteredBranchTree() =>
@@ -695,14 +584,13 @@ public sealed partial class GitSessionViewModel : ObservableObject
         _git.SetActiveRootForPath(fullPath);
         var root = _git.RootPath;
         if (string.IsNullOrEmpty(root)) return;
-        _loaded = true;
         await RefreshAsync();
         await History.ShowPathAsync(root, fullPath, selectCommitHash, lineRange);
     }
 
     public async Task SelectCommitAsync(string hash)
     {
-        if (!_loaded) { _loaded = true; await RefreshAsync(); }
+        if (!_loaded) await RefreshAsync();
         await History.SelectCommitAsync(hash);
     }
 
@@ -719,7 +607,6 @@ public sealed partial class GitSessionViewModel : ObservableObject
     {
         _git.SetActiveRootForPath(repository);
         if (string.IsNullOrEmpty(_git.RootPath)) return false;
-        _loaded = true;
         await RefreshAsync();
         await History.SelectCommitAsync(hash);
         return History.SelectedLogRow?.Hash is { } selected && selected.StartsWith(hash, StringComparison.OrdinalIgnoreCase);
@@ -731,7 +618,6 @@ public sealed partial class GitSessionViewModel : ObservableObject
     {
         _git.SetActiveRootForPath(repository);
         if (_git.RootPath is not { Length: > 0 } root || !SameFolder(root, repository)) return null;
-        _loaded = true;
         await RefreshAsync();
         return await History.SelectCommitsAsync(hashes);
     }
@@ -751,8 +637,7 @@ public sealed partial class GitSessionViewModel : ObservableObject
         var full = _query.ResolveExistingChangedFile(relativePath);
         if (full is null)
         {
-            StatusIsError = true;
-            StatusMessage = $"ファイルが見つかりません: {relativePath}";
+            SetStatus($"ファイルが見つかりません: {relativePath}", isError: true);
             return;
         }
         await _editor.OpenFileAsync(full);
@@ -783,18 +668,14 @@ public sealed partial class GitSessionViewModel : ObservableObject
     public IReadOnlyList<string> RemoteBranchNames =>
         _allBranches.Where(branch => branch.IsRemote).Select(branch => branch.Name).ToList();
 
-    [RelayCommand]
-    private void OpenPullRequests()
-    {
-        if (GitHubRepositoryUrl is { } url)
-            OpenHostingUrlRequested?.Invoke(this, $"{url}/pulls");
-    }
+    [RelayCommand] private void OpenPullRequests() => OpenHosting(HostingUrl("pulls"));
+    [RelayCommand] private void OpenIssues() => OpenHosting(HostingUrl("issues"));
 
-    [RelayCommand]
-    private void OpenIssues()
+    private string? HostingUrl(string path) => GitHubRepositoryUrl is { } url ? $"{url}/{path}" : null;
+
+    private void OpenHosting(string? url)
     {
-        if (GitHubRepositoryUrl is { } url)
-            OpenHostingUrlRequested?.Invoke(this, $"{url}/issues");
+        if (url is not null) OpenHostingUrlRequested?.Invoke(this, url);
     }
 
     public async Task<string> GetCombinedCommitMessageAsync(IReadOnlyList<GitLogRow> rows)
@@ -862,9 +743,8 @@ public sealed partial class GitSessionViewModel : ObservableObject
     public void OpenReflogOperationDiff(GitReflogRow row)
     {
         if (row.Entry is not { PreviousHash: { } previous } entry || !entry.MovedCommit) return;
-        var from = previous[..Math.Min(7, previous.Length)];
         DiffOpenRequested?.Invoke(this, new DiffOpenTarget.CommitRange(
-            previous, entry.Hash, $"{entry.Selector} の前後（{from} → {entry.ShortHash}）"));
+            previous, entry.Hash, $"{entry.Selector} の前後（{DiffOpenTarget.Short(previous)} → {entry.ShortHash}）"));
     }
 
     /// <summary>操作ログで選んだ記録のコミットの1ファイルを差分ウィンドウで（コミット詳細と同じ経路）。</summary>
@@ -898,14 +778,10 @@ public sealed partial class GitSessionViewModel : ObservableObject
 
     /// <summary>このコミットの GitHub 上のページ。GitHub リポジトリでなければ null。</summary>
     public string? CommitHostingUrl(GitLogRow row) =>
-        GitHubRepositoryUrl is { } url && row.Hash is { Length: > 0 } hash ? $"{url}/commit/{hash}" : null;
+        row.Hash is { Length: > 0 } hash ? HostingUrl($"commit/{hash}") : null;
 
     /// <summary>このコミットの GitHub ページを内蔵ブラウザで開く。</summary>
-    public void OpenCommitOnHosting(GitLogRow row)
-    {
-        if (CommitHostingUrl(row) is { } url)
-            OpenHostingUrlRequested?.Invoke(this, url);
-    }
+    public void OpenCommitOnHosting(GitLogRow row) => OpenHosting(CommitHostingUrl(row));
 
     /// <summary>コミットのフルパッチ本文（クリップボードへ渡す用）。</summary>
     public Task<string> GetCommitPatchAsync(GitLogRow row) =>
@@ -914,15 +790,13 @@ public sealed partial class GitSessionViewModel : ObservableObject
     /// <summary>コミットのフルパッチをエディタの仮想ドキュメントで開く。</summary>
     public async Task OpenPatchAsync(GitLogRow row)
     {
-        if (row.Hash is null) return;
-        var patch = await _query.GetCommitPatchAsync(row.Hash);
-        await _editor.OpenDocumentAsync(new EditorDocument
-        {
-            FileName = $"commit-{row.ShortHash}.diff",
-            Content = patch,
-            OnSaved = _ => { },  // 読み取り専用の用途
-        });
+        if (row.Hash is { } hash)
+            await OpenTextAsync($"commit-{row.ShortHash}.diff", await _query.GetCommitPatchAsync(hash));
     }
+
+    /// <summary>読むための本文をエディタで開く（保存先は無い）。</summary>
+    private Task OpenTextAsync(string fileName, string content)
+        => _editor.OpenDocumentAsync(new EditorDocument { FileName = fileName, Content = content, OnSaved = _ => { } });
 
     // ===== 特定リビジョンのファイル =====
     //
@@ -936,24 +810,8 @@ public sealed partial class GitSessionViewModel : ObservableObject
     /// <summary>そのコミット時点の内容をエディタの仮想ドキュメントで開く（読み取り専用の用途）。</summary>
     public async Task OpenFileAtRevisionAsync(GitLogRow row)
     {
-        if (await RevisionTargetAsync(row) is not { } target) return;
-        var (hash, shortHash, path) = target;
-
-        var result = await _query.GetFileAtRevisionAsync(hash, path);
-        if (!result.Success)
-        {
-            SetError(result.Message);
-            return;
-        }
-
-        var name = System.IO.Path.GetFileNameWithoutExtension(path);
-        var extension = System.IO.Path.GetExtension(path);
-        await _editor.OpenDocumentAsync(new EditorDocument
-        {
-            FileName = $"{name}@{shortHash}{extension}",
-            Content = result.Output,
-            OnSaved = _ => { },  // 過去の版なので保存先は無い
-        });
+        if (await ReadRevisionAsync(row) is not var (shortHash, path, content)) return;
+        await OpenTextAsync($"{Path.GetFileNameWithoutExtension(path)}@{shortHash}{Path.GetExtension(path)}", content);
     }
 
     /// <summary>
@@ -963,21 +821,11 @@ public sealed partial class GitSessionViewModel : ObservableObject
     /// </summary>
     public async Task CompareFileWithRevisionAsync(GitLogRow row)
     {
-        if (await RevisionTargetAsync(row) is not { } target) return;
-        var (hash, shortHash, path) = target;
-
-        var result = await _query.GetFileAtRevisionAsync(hash, path);
-        if (!result.Success)
-        {
-            SetError(result.Message);
-            return;
-        }
-
+        if (await ReadRevisionAsync(row) is not var (shortHash, path, content)) return;
         var fullPath = _query.ToFullPath(path);
         var (currentTitle, currentText) = await ReadWorkingTreeAsync(fullPath);
-        var name = System.IO.Path.GetFileName(path);
         DiffOpenRequested?.Invoke(this, new DiffOpenTarget.Comparison(new DiffComparison(
-            $"{name}@{shortHash}", result.Output, currentTitle, currentText,
+            $"{Path.GetFileName(path)}@{shortHash}", content, currentTitle, currentText,
             FilePath: fullPath ?? "", FileIsLeft: false)));
     }
 
@@ -988,6 +836,16 @@ public sealed partial class GitSessionViewModel : ObservableObject
         var (hash, shortHash, path) = target;
         // path はその版での名前。書き戻し先はいまの名前なので、両方を渡す。
         await Commands.RestoreFileAtRevisionAsync(hash, shortHash, path, History.ScopedPath);
+    }
+
+    /// <summary>そのコミット時点の中身。読めなければ理由を出して null。</summary>
+    private async Task<(string ShortHash, string Path, string Content)?> ReadRevisionAsync(GitLogRow row)
+    {
+        if (await RevisionTargetAsync(row) is not var (hash, shortHash, path)) return null;
+        var result = await _query.GetFileAtRevisionAsync(hash, path);
+        if (result.Success) return (shortHash, path, result.Output);
+        SetStatus(result.Message, isError: true);
+        return null;
     }
 
     /// <summary>この節の操作の前提（ファイル履歴＋コミット行）が揃っているか。揃っていなければ null。
@@ -1001,7 +859,7 @@ public sealed partial class GitSessionViewModel : ObservableObject
         if (row.Hash is not { } hash || History.ScopedPath is not { Length: > 0 } path
             || !History.IsFileScoped)
             return null;
-        return (hash, row.ShortHash ?? hash[..Math.Min(7, hash.Length)],
+        return (hash, row.ShortHash ?? DiffOpenTarget.Short(hash),
             await ResolveRevisionPathAsync(hash, path));
     }
 
@@ -1023,11 +881,11 @@ public sealed partial class GitSessionViewModel : ObservableObject
 
     private static async Task<(string Title, string Text)> ReadWorkingTreeAsync(string? fullPath)
     {
-        if (fullPath is null || !System.IO.File.Exists(fullPath))
+        if (fullPath is null || !File.Exists(fullPath))
             return ("現在（作業ツリーに無し）", "");
         try
         {
-            return ("現在", await System.IO.File.ReadAllTextAsync(fullPath));
+            return ("現在", await File.ReadAllTextAsync(fullPath));
         }
         catch (Exception exception)
         {
@@ -1035,18 +893,11 @@ public sealed partial class GitSessionViewModel : ObservableObject
         }
     }
 
-    private void SetError(string message)
-    {
-        StatusIsError = true;
-        StatusMessage = message;
-    }
-
     // ===== 進行中操作 =====
 
     [RelayCommand] private Task ContinueOperationAsync() => Commands.ContinueAsync(_status);
     [RelayCommand] private Task SkipOperationAsync() => Commands.SkipAsync(_status);
     [RelayCommand] private Task AbortOperationAsync() => Commands.AbortAsync(_status);
-
 }
 
 /// <summary>1コミットの1ファイルを差分ウィンドウで開く要求。</summary>

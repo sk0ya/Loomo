@@ -14,6 +14,7 @@ using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.Core.Abstractions;
 using sk0ya.Loomo.Core.Diff;
 using sk0ya.Loomo.Services;
+using static sk0ya.Loomo.App.Services.DiffContent;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
@@ -93,32 +94,6 @@ public sealed partial class DiffSessionViewModel
         ReplaceIfChanged(SideRows, rows.ToList());
     }
 
-    /// <summary>統合表示の組み立て結果（行＋その行の構文トークン）。行と色付けを一組で運ぶための器。</summary>
-    private sealed record UnifiedContent(
-        List<DiffRowVm> Rows, IReadOnlyList<SyntaxToken[]?> Syntax, IReadOnlyList<IReadOnlyList<TextSpan>?> Inline)
-    {
-        /// <summary>移動したブロックの印（§24.70）。行内差分は移動の行から外してある。</summary>
-        public IReadOnlyList<DiffMove?> Moves { get; init; } = DiffMoveHighlighter.None;
-
-        public string LineEndingNotice { get; init; } = "";
-
-        /// <summary>移動の印を付け、移動の行の行内差分を外した組（同じかたまりの無関係な行と対になった範囲を出さない）。</summary>
-        public UnifiedContent WithMoves()
-        {
-            var moves = DiffMoveHighlighter.ForUnified(Rows);
-            return this with { Moves = moves, Inline = DiffMoveHighlighter.WithoutMovedInline(Inline, moves) };
-        }
-    }
-
-    /// <summary>左右並び表示の組み立て結果。構文の色はエディタ自身が付ける。</summary>
-    private sealed record SideContent(List<DiffSideRowVm> Rows)
-    {
-        public string LineEndingNotice { get; init; } = "";
-    }
-
-    private static string LineEndingNoticeOf(PatchLineEndings endings)
-        => endings.Direction;
-
     /// <summary>
     /// 差分本体を読み込む。全行を組み立ててから、現在の表示と異なるときだけ差し替える
     /// （Clear→await→再追加だと自動更新のたびに空白が見えてチラつくため）。
@@ -134,38 +109,24 @@ public sealed partial class DiffSessionViewModel
         }
         if (IsContinuous)
         {
-            LineEndingNotice = "";
             // 通しで読む（§24.50）：一覧の全ファイルを 1 本に。選んでいるファイルに関わらず同じ中身。
             var continuous = await BuildContinuousContentAsync();
             if (version != _diffLoadVersion)
                 return;
             MarkdownRenderHtml = null;
-            UnifiedSyntax = continuous.Syntax;
-            UnifiedInline = continuous.Inline;
-            UnifiedMoves = continuous.Moves;
-            ReplaceIfChanged(DiffRows, continuous.Rows);
+            ShowUnified(continuous);
             return;
         }
-        if (UseMarkdownRender(item))
+        if (UseMarkdownRender(item) || UseBinaryCompare(item))
         {
-            // レンダリング表示中はテキスト行を組み立てない（画面から退けてあるものを作っても捨てるだけ）。
-            var render = await BuildMarkdownRenderAsync(item!);
+            // Markdown の描画（§24.10）と、画像・PDF の前後の版の並び（§24.116）。どちらもテキスト行は組み立てない
+            // （画面から退けてあるものを作っても捨てるだけ）。
+            var render = await (UseMarkdownRender(item) ? BuildMarkdownRenderAsync(item!) : _binaryCompare.BuildAsync(item!, _commitRange));
             if (version != _diffLoadVersion)
                 return; // より新しい読込が始まっている
             ApplyMarkdownRender(render);
             return;
         }
-        if (UseBinaryCompare(item))
-        {
-            // 画像・PDF は前後の版を左右に並べる（§24.116）。テキストの行（git の「Binary files differ」）は作らない。
-            var render = await BuildBinaryCompareAsync(item!);
-            if (version != _diffLoadVersion)
-                return;
-            ApplyMarkdownRender(render);
-            return;
-        }
-        if (version != _diffLoadVersion)
-            return;                  // より新しい読込が始まっている
         // モードを戻したら前の HTML を残さない。**世代チェックの内側で**消すのが要点——外でやると、
         // 遅れて再開した古い読込が、既に出ている新しいレンダリング結果を消して真っ白なペインにする。
         MarkdownRenderHtml = null;
@@ -189,12 +150,18 @@ public sealed partial class DiffSessionViewModel
             var content = await BuildUnifiedContentAsync(item, context, stageMap);
             if (version != _diffLoadVersion)
                 return;
-            UnifiedSyntax = content.Syntax;
-            UnifiedInline = content.Inline;
-            UnifiedMoves = content.Moves;
-            LineEndingNotice = content.LineEndingNotice;
-            ReplaceIfChanged(DiffRows, content.Rows);
+            ShowUnified(content);
         }
+    }
+
+    /// <summary>統合表示の行を、1 対 1 の色・行内差分・移動の印と一緒に差し替える。</summary>
+    private void ShowUnified(UnifiedContent content)
+    {
+        UnifiedSyntax = content.Syntax;
+        UnifiedInline = content.Inline;
+        UnifiedMoves = content.Moves;
+        LineEndingNotice = content.LineEndingNotice;
+        ReplaceIfChanged(DiffRows, content.Rows);
     }
 
     /// <summary>同一内容なら再描画しない差し替え（行 VM は record なので値比較）。差し替えの知らせは 1 回だけ出す。</summary>
@@ -204,9 +171,6 @@ public sealed partial class DiffSessionViewModel
             return;
         target.ReplaceAll(rows);
     }
-
-    /// <summary>左右並びの全文表示で使うコンテキスト行数（ファイル全体を含めるための大きな値）。</summary>
-    private const int FullFileContext = 1_000_000;
 
     /// <summary>
     /// 取得済み Git パッチのキャッシュ（同一ファイル参照×コンテキスト行数で引く）。表示形式の切替
@@ -248,8 +212,6 @@ public sealed partial class DiffSessionViewModel
         return text;
     }
 
-    private const string NoDiffMessage = "（差分はありません）";
-
     // 差分の組み立て（LCS・パッチ解析・字句解析）は WPF に一切触れない純粋な計算だが、行数に比例して
     // 重い（数千行で数百ms〜）。UI スレッドで走らせるとその間ペインごと固まるので Task.Run へ逃がす。
     // 逃がせるのはここまで——この後の FlowDocument 構築とレイアウトは UI スレッドでしかできない。
@@ -270,9 +232,8 @@ public sealed partial class DiffSessionViewModel
             var (oldText, newText) = (comparison.LeftText, comparison.RightText);
             return await Task.Run(() =>
             {
-                var rows = new List<DiffRowVm>();
-                foreach (var line in DiffUtil.Compute(oldText, newText, context, options))
-                    rows.Add(new DiffRowVm(line.Kind.ToString(), line.Text));
+                var rows = DiffUtil.Compute(oldText, newText, context, options)
+                    .Select(line => new DiffRowVm(line.Kind.ToString(), line.Text)).ToList();
                 // アドホック比較は全文2つから組み立てる経路で、行は本文そのもの（パッチの1文字プレフィックス無し）。
                 return new UnifiedContent(
                     rows, DiffSyntaxHighlighter.ForUnified(path, hasPatchPrefix: false, rows),
@@ -284,48 +245,16 @@ public sealed partial class DiffSessionViewModel
         if (text.Length == 0) return await ExplainEmptyDiffAsync(item, context, options);
         return await Task.Run(() =>
         {
-            var hidden = HiddenPatchRows(text, context);
-            var rows = new List<DiffRowVm>();
-            foreach (var raw in text.Replace("\r\n", "\n").Split('\n').Skip(hidden))
-                rows.Add(new DiffRowVm(SideBySideDiff.ClassifyPatchLine(raw).ToString(), raw) { Prefixed = true });
+            var rows = PatchRows(text, context);
             if (stageMap is not null) rows = MarkStaged(rows, text, context, stageMap);
             return new UnifiedContent(
                 rows, DiffSyntaxHighlighter.ForUnified(path, hasPatchPrefix: true, rows),
                 DiffInlineHighlighter.ForUnified(rows, hasPatchPrefix: true))
             {
-                LineEndingNotice = LineEndingNoticeOf(PatchLineEndings.Read(text)),
+                LineEndingNotice = PatchLineEndings.Read(text).Direction,
             }.WithMoves();
         });
     }
-
-    /// <summary>
-    /// 統合表示で隠すパッチ先頭の行数。<c>diff --git</c>・<c>index</c>・<c>---</c>/<c>+++</c>（と新規・削除のモード行）は、
-    /// どのファイルかを一覧と見出しが既に言っているので、読む邪魔でしかない（左右の表示も隠している）。
-    /// 全文はハンクが 1 つでファイルの 1 行目から始まるので、唯一の <c>@@</c> まで隠す（行番号は @@ が無ければ 1 行目から
-    /// 数える＝<see cref="DiffRowLineMapper.LineForUnifiedRow"/>）。折りたたむ表示はハンクの切れ目に @@ が要るので、その手前まで。
-    /// 行の添字をパッチの行へ戻す所（ステージの印・選んだ行の行番号）は、必ずこの数だけずらして数える。
-    /// 折りたたむ表示で、名前の変更・モードの変更などを言う行が混じる見出しは、それが中身なので残す（0）。
-    /// </summary>
-    internal static int HiddenPatchRows(string patch, int context)
-    {
-        var lines = patch.Replace("\r\n", "\n").Split('\n');
-        for (var i = 0; i < lines.Length; i++)
-        {
-            if (lines[i].StartsWith("@@", StringComparison.Ordinal))
-                return context == FullFileContext ? i + 1 : i;
-            if (context != FullFileContext && !IsPlainPatchChrome(lines[i]))
-                return 0;
-        }
-        return 0;   // ハンクの無いパッチ（バイナリ・モード変更だけ）は見出しが中身なので残す
-    }
-
-    private static bool IsPlainPatchChrome(string line)
-        => line.StartsWith("diff --git ", StringComparison.Ordinal)
-           || line.StartsWith("index ", StringComparison.Ordinal)
-           || line.StartsWith("--- ", StringComparison.Ordinal)
-           || line.StartsWith("+++ ", StringComparison.Ordinal)
-           || line.StartsWith("new file mode ", StringComparison.Ordinal)
-           || line.StartsWith("deleted file mode ", StringComparison.Ordinal);
 
     private async Task<SideContent> BuildSideContentAsync(DiffFileItem? item, StagedChangeMap? stageMap = null)
     {
@@ -353,7 +282,7 @@ public sealed partial class DiffSessionViewModel
             var sideRows = ToSideRows(rows);
             return new SideContent(stageMap is null ? sideRows : MarkStaged(sideRows, stageMap))
             {
-                LineEndingNotice = LineEndingNoticeOf(PatchLineEndings.Read(text)),
+                LineEndingNotice = PatchLineEndings.Read(text).Direction,
             };
         });
     }
@@ -370,14 +299,8 @@ public sealed partial class DiffSessionViewModel
         var endings = PatchLineEndings.Read(plain);
         return UnifiedMessage(endings.Any && !endings.HasOtherChanges
             ? $"（改行コードだけの変更です：{endings.Direction}）"
-            : "（空白だけの変更です。空白を「比べる」にすると出ます）") with { LineEndingNotice = LineEndingNoticeOf(endings) };
+            : "（空白だけの変更です。空白を「比べる」にすると出ます）") with { LineEndingNotice = endings.Direction };
     }
-
-    private static UnifiedContent UnifiedMessage(string message)
-        => new([new DiffRowVm("Header", message)], DiffSyntaxHighlighter.None, DiffInlineHighlighter.None);
-
-    private static SideContent SideMessage(string message)
-        => new([SharedRow("Header", message)]);
 
     /// <summary>行の出どころを差し替える。見出し・編集できるかが変わるので、行が同じでもビューに知らせる。</summary>
     private void SetSideShown(DiffShownSides shown)
@@ -408,6 +331,14 @@ public sealed partial class DiffSessionViewModel
     // 差分本体は HEAD↔作業ツリーの1枚。行番号は「削除行＝HEAD の行」「追加行＝作業ツリーの行」で受け取り、
     // StagedChangeMap でステージ済み／未ステージに振り分けてから、それぞれの git 差分の行番号でパッチを作る。
 
+    /// <summary>選んだ行を、ステージ済み／未ステージのどちらの差分のどの行かに分ける。</summary>
+    private async Task<(string Staged, string Unstaged, StagedChangeMap.StageSplit Split)> SplitSelectionAsync(
+        DiffFileItem item, IReadOnlySet<int> headLines, IReadOnlySet<int> worktreeLines)
+    {
+        var (staged, unstaged) = await GetStagePatchesAsync(item);
+        return (staged, unstaged, StagedChangeMap.Build(staged, unstaged).Split(headLines, worktreeLines));
+    }
+
     /// <summary>このファイルの HEAD↔インデックス（ステージ済み）とインデックス↔作業ツリー（未ステージ）の差分。
     /// 操作のたびに取り直す（キャッシュすると、別の場所でステージした後に古い行番号でパッチを作る）。</summary>
     private async Task<(string Staged, string Unstaged)> GetStagePatchesAsync(DiffFileItem item)
@@ -424,26 +355,6 @@ public sealed partial class DiffSessionViewModel
             return null;
         var (staged, unstaged) = await GetStagePatchesAsync(item);
         return await Task.Run(() => StagedChangeMap.Build(staged, unstaged));
-    }
-
-    private static List<DiffSideRowVm> MarkStaged(List<DiffSideRowVm> rows, StagedChangeMap map)
-        => rows.Select(row => row with
-        {
-            LeftStaged = row.LeftKind == "Removed" && int.TryParse(row.LeftLine, out var head) && map.IsStagedRemoval(head),
-            RightStaged = row.RightKind == "Added" && int.TryParse(row.RightLine, out var work) && map.IsStagedAddition(work),
-        }).ToList();
-
-    /// <summary>統合表示の行（パッチを改行で分割したものと1対1）へ印を付ける。</summary>
-    private static List<DiffRowVm> MarkStaged(List<DiffRowVm> rows, string patch, int context, StagedChangeMap map)
-    {
-        var lines = UnifiedPatchEditor.DescribeLines(patch);
-        var hidden = HiddenPatchRows(patch, context);   // 全文で隠した先頭の行ぶん、行の添字とパッチの行がずれる
-        return rows.Select((row, i) => i + hidden < lines.Count && lines[i + hidden] is { Marker: not '\0' } line
-            ? row with
-            {
-                Staged = line.Marker == '-' ? map.IsStagedRemoval(line.OldLine) : map.IsStagedAddition(line.NewLine),
-            }
-            : row).ToList();
     }
 
     /// <summary>統合表示で選んだ行（<see cref="DiffRows"/> の添字）を、HEAD／作業ツリーの行番号へ直す。</summary>
@@ -478,8 +389,7 @@ public sealed partial class DiffSessionViewModel
         if (!CanStageLines || SelectedFile is not { } item) return;
         if (headLines.Count == 0 && worktreeLines.Count == 0) return;
 
-        var (stagedPatch, unstagedPatch) = await GetStagePatchesAsync(item);
-        var split = StagedChangeMap.Build(stagedPatch, unstagedPatch).Split(headLines, worktreeLines);
+        var (stagedPatch, unstagedPatch, split) = await SplitSelectionAsync(item, headLines, worktreeLines);
         // ステージ＝未ステージの差分（インデックス↔作業ツリー）から選んだ行だけをインデックスへ順適用。
         // アンステージ＝ステージ済みの差分（HEAD↔インデックス）から選んだ行だけをインデックスへ逆適用。
         var reduced = stage
@@ -494,10 +404,7 @@ public sealed partial class DiffSessionViewModel
 
         // 成功すると RepositoryChanged が RefreshAsync を呼び、行の印・一覧の印が付け直される（行は消えない）。
         var result = await _git.ForItem(item).Diffs.ApplyCachedPatchAsync(reduced.Patch, reverse: !stage);
-        if (result.Success)
-            SetStatus($"{item.DisplayPath} の {reduced.LineCount} 行を{verb}しました。", isError: false);
-        else
-            SetStatus($"{verb}に失敗しました: {result.Message.Trim()}", isError: true);
+        Show(result.Describe($"{item.DisplayPath} の {reduced.LineCount} 行を{verb}しました。", $"{verb}に失敗しました"));
     }
 
     /// <summary>
@@ -509,8 +416,7 @@ public sealed partial class DiffSessionViewModel
         if (!CanDiscardLines || SelectedFile is not { } item) return;
         if (headLines.Count == 0 && worktreeLines.Count == 0) return;
 
-        var (stagedPatch, unstagedPatch) = await GetStagePatchesAsync(item);
-        var split = StagedChangeMap.Build(stagedPatch, unstagedPatch).Split(headLines, worktreeLines);
+        var (_, unstagedPatch, split) = await SplitSelectionAsync(item, headLines, worktreeLines);
         var reduced = UnifiedPatchEditor.BuildReverseDiscardPatchForLines(
             unstagedPatch, split.Unstaged.OldLines, split.Unstaged.NewLines);
         if (reduced.IsEmpty)
@@ -520,16 +426,13 @@ public sealed partial class DiffSessionViewModel
             return;
         }
 
-        var answer = Dialogs.Message(
-            Application.Current?.MainWindow!,
-            $"{item.DisplayPath} の選んだ {reduced.LineCount} 行ぶんの変更を破棄しますか？\n作業ツリーのその変更が失われます。",
-            "変更の破棄", MessageBoxButton.YesNo, MessageBoxImage.Warning);
-        if (answer != MessageBoxResult.Yes) return;
+        if (!Dialogs.Confirm(
+                $"{item.DisplayPath} の選んだ {reduced.LineCount} 行ぶんの変更を破棄しますか？\n作業ツリーのその変更が失われます。",
+                "変更の破棄")) return;
 
         // 適用が成功すると GitService が RepositoryChanged を発火し、一覧・差分は自動で読み直される。
-        var result = await _commands.ApplyReverseAsync(reduced.Patch,
-            $"{item.DisplayPath} の {reduced.LineCount} 行を破棄しました。", item);
-        SetStatus(result.Message, !result.Success);
+        Show((await _git.ForItem(item).Commits.ApplyReverseDiscardPatchAsync(reduced.Patch))
+            .Describe($"{item.DisplayPath} の {reduced.LineCount} 行を破棄しました。", "選択行の破棄に失敗しました"));
     }
 
     /// <summary>コミット（範囲）の差分で、選んだ変更を作業ツリーで打ち消せるか（§24.83）。通しで読んでいる間は行が複数のファイルに
@@ -555,30 +458,13 @@ public sealed partial class DiffSessionViewModel
             SetStatus("打ち消す変更がありません（変更の行を選んでください）。", isError: false);
             return;
         }
-        var answer = Dialogs.Message(
-            Application.Current?.MainWindow!,
-            $"{item.DisplayPath} の選んだ {reduced.LineCount} 行ぶんの変更を、作業ツリーで打ち消しますか？\n" +
-            "このコミットのその変更だけを逆向きに当てます（コミットは作らず、ステージにも触りません）。",
-            "コミットの変更を打ち消す", MessageBoxButton.YesNo, MessageBoxImage.Question);
-        if (answer != MessageBoxResult.Yes) return;
+        if (!Dialogs.Confirm(
+                $"{item.DisplayPath} の選んだ {reduced.LineCount} 行ぶんの変更を、作業ツリーで打ち消しますか？\n" +
+                "このコミットのその変更だけを逆向きに当てます（コミットは作らず、ステージにも触りません）。",
+                "コミットの変更を打ち消す", MessageBoxImage.Question)) return;
 
-        var result = await _git.ForItem(item).Commits.ApplyReverseDiscardPatchAsync(reduced.Patch);
-        SetStatus(result.Success
-                ? $"{item.DisplayPath} の {reduced.LineCount} 行ぶんを作業ツリーで打ち消しました（作業ツリーの変更として残っています）。"
-                : $"打ち消せませんでした（その後の編集で周りが変わっているかもしれません）: {result.Message.Trim()}",
-            !result.Success);
-    }
-
-    private static DiffSideRowVm SharedRow(string kind, string text) => new(kind, text, kind, text, "", "");
-
-    private static List<DiffSideRowVm> ToSideRows(IReadOnlyList<SideBySideRow> source)
-    {
-        var rows = new List<DiffSideRowVm>(source.Count);
-        foreach (var row in source)
-            rows.Add(new DiffSideRowVm(
-                row.LeftKind.ToString(), row.LeftText, row.RightKind.ToString(), row.RightText,
-                row.LeftLine?.ToString() ?? "", row.RightLine?.ToString() ?? ""));
-        return rows;
+        Show((await _git.ForItem(item).Commits.ApplyReverseDiscardPatchAsync(reduced.Patch)).Describe(
+            $"{item.DisplayPath} の {reduced.LineCount} 行ぶんを作業ツリーで打ち消しました（作業ツリーの変更として残っています）。",
+            "打ち消せませんでした（その後の編集で周りが変わっているかもしれません）"));
     }
 }
-

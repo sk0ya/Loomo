@@ -129,4 +129,16 @@ public sealed class DiffFileItem
     /// 作業ツリー項目（<see cref="Entry"/>）とは排他で、こちらが非 null の項目には
     /// ステージ／破棄／行単位の適用は存在しない（<see cref="CanDiscard"/> が false のまま）。</summary>
     public GitCompareFile? CompareBaseFile { get; init; }
+
+    /// <summary>渡されたファイル（<see cref="NormalizePath"/> した絶対パス）のどれかか。名前を変えたものは元の名前でも当てる。</summary>
+    internal bool IsAnyOf(IReadOnlySet<string> paths, string root)
+        => (FullPath.Length > 0 && paths.Contains(NormalizePath(FullPath)))
+           || (CommitFile?.OrigPath is { Length: > 0 } orig && paths.Contains(NormalizePath(Path.Combine(RepositoryRoot ?? root, orig))));
+
+    /// <summary>比べるためのパスの形（区切りを \ に揃えた絶対パス）。</summary>
+    internal static string NormalizePath(string path)
+    {
+        try { return Path.GetFullPath(path).TrimEnd('\\', '/'); }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return path; }
+    }
 }

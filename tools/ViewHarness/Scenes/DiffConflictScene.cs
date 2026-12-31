@@ -59,7 +59,7 @@ public sealed class DiffConflictScene : IScene
         workspace.OpenFolder(_repo);
         _git = new GitService(workspace);
         _vm = new DiffSessionViewModel(_git, new NoEditor(), workspace, new DiffFileGateway(),
-            new DiffSessionQuery(_git), new DiffSessionCommandHandler(_git), new LoomoSettings(),
+            new DiffSessionQuery(_git), new LoomoSettings(),
             new GitCompareBaseViewModel(_git));
         var view = new DiffSessionView { DataContext = _vm };
         view.ShowStandaloneToolbar();

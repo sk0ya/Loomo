@@ -51,7 +51,7 @@ public sealed partial class GitSessionViewModel
         var last = LastTerminalCommand?.Invoke();
         if (GitBisectParser.VerdictFromExitCode(last?.ExitCode) is not { } verdict)
         {
-            SetError("ターミナルで終わったコマンドがまだありません（終了コードが分かるのは、シェル統合の効いたターミナルで走らせたものです）。");
+            SetStatus("ターミナルで終わったコマンドがまだありません（終了コードが分かるのは、シェル統合の効いたターミナルで走らせたものです）。", isError: true);
             return Task.CompletedTask;
         }
         return MarkBisectAsync(verdict, last!.Value.Command);

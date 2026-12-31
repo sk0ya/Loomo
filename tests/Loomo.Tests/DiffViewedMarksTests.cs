@@ -165,7 +165,7 @@ public sealed class DiffViewedMarksTests : IDisposable
         var workspace = new FakeWorkspaceService(Repo);
         var git = new GitService(workspace);
         var vm = new DiffSessionViewModel(git, new FakeEditorService(), workspace, new DiffFileGateway(),
-            new DiffSessionQuery(git), new DiffSessionCommandHandler(git), new LoomoSettings(),
+            new DiffSessionQuery(git), new LoomoSettings(),
             new GitCompareBaseViewModel(git), store);
         var show = vm.ShowWorkingTreeFileAsync(Entry());
         PumpUntil(() => show.IsCompleted && vm.Files.Count == 1);

@@ -1,22 +1,17 @@
 using System.Globalization;
-using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Media;
-using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.Core.Markdown;
-using sk0ya.Loomo.Services;
 
-namespace sk0ya.Loomo.App.ViewModels;
+namespace sk0ya.Loomo.App.Services;
 
 /// <summary>
-/// DiffSessionViewModel の「画像・PDF の変更を前後に並べる」パート（§24.116・VS Code 1.149 の PDF の比較）。
+/// 画像・PDF の変更を前後に並べるページの組み立て（§24.116・VS Code 1.149 の PDF の比較）。
 /// テキストとして読めないので「テキスト／描画」の切り替えは出さず、選んだら最初から並べる。器は Markdown の描画表示（§24.10）と
-/// 同じ（<see cref="MarkdownRenderHtml"/> と <c>preview.loomo</c> の対応づけ）——WebView2 は初めて並べるときに作る。
+/// 同じ（<see cref="DiffSessionViewModel.MarkdownRenderHtml"/> と <c>preview.loomo</c> の対応づけ）——WebView2 は初めて並べるときに作る。
 /// <para>前と後の版は一時フォルダーへ写す（git の版は <c>cat-file --filters</c> でバイトのまま、作業ツリーはファイルを写す）。
 /// 一時フォルダーはこの Loomo のプロセスごとに 1 つで、対応づけを張り替えないよう同じフォルダーの下に読込ごとの番号の
 /// フォルダーを作り、2 つ前より古いものは消す（一時フォルダーは Diff ごと）。前の起動が残したものは、初めて並べるときに片づける。</para>
 /// </summary>
-public sealed partial class DiffSessionViewModel
+internal sealed class DiffBinaryCompareBuilder(GitService workspaceGit)
 {
     private static readonly string BinaryCompareRoot =
         Path.Combine(Path.GetTempPath(), "Loomo", "diff-binary");
@@ -29,16 +24,8 @@ public sealed partial class DiffSessionViewModel
         Path.Combine(BinaryCompareProcessFolder, Guid.NewGuid().ToString("N")[..8]);
     private int _binaryCompareSequence;
 
-    /// <summary>選んでいる項目を前後に並べて見せているか（画像・PDF で、通しの表示・コンフリクト解消の表示でない）。</summary>
-    public bool IsBinaryCompareActive => UseBinaryCompare(SelectedFile) && !Conflict.IsConflictMode;
-
-    /// <summary>この読込で前後に並べるか。<b>選択中ではなく読込対象の項目</b>で決める（Markdown の描画と同じ理由）。
-    /// アドホック比較（素材の全文 2 つ）はテキストなので対象にしない。</summary>
-    private bool UseBinaryCompare(DiffFileItem? item)
-        => !IsContinuous && item is { IsCompare: false } && BinaryComparePage.KindOf(item.FullPath) != BinaryPreviewKind.None
-           && (item.Entry is not null || item.CompareBaseFile is not null || (item.CommitFile is not null && _commitRange is not null));
-
-    private async Task<MarkdownDiffRender> BuildBinaryCompareAsync(DiffFileItem item)
+    /// <param name="commitRange">見ているコミット範囲。<see cref="DiffFileItem.CommitFile"/> の項目だけが使う。</param>
+    public async Task<MarkdownDiffRender> BuildAsync(DiffFileItem item, (string? From, string To)? commitRange)
     {
         var kind = BinaryComparePage.KindOf(item.FullPath);
         var sequence = Interlocked.Increment(ref _binaryCompareSequence);
@@ -60,9 +47,9 @@ public sealed partial class DiffSessionViewModel
         }
 
         BinaryCompareSide left, right;
-        if (item.CommitFile is { } commitFile && _commitRange is { } range)
+        if (item.CommitFile is { } commitFile && commitRange is { } range)
         {
-            var git = _git.ForItem(item);
+            var git = workspaceGit.ForItem(item);
             var shortTo = ShortHash(range.To);
             var leftTitle = range.From is { } from ? $"前：{ShortHash(from)}" : $"前：{shortTo} の親";
             left = commitFile.Status == 'A'
@@ -77,7 +64,7 @@ public sealed partial class DiffSessionViewModel
             var leftTitle = $"前：{compare.BaseRef}";
             left = compare.Change.Status == 'A'
                 ? new BinaryCompareSide(leftTitle, null, AddedMessage, Absent: true)
-                : await FromRevisionAsync(_git, compare.BaseRef, compare.Change.OrigPath ?? compare.Change.Path, "l", leftTitle, AddedMessage);
+                : await FromRevisionAsync(workspaceGit, compare.BaseRef, compare.Change.OrigPath ?? compare.Change.Path, "l", leftTitle, AddedMessage);
             right = await FromWorkingTreeAsync();
         }
         else
@@ -86,7 +73,7 @@ public sealed partial class DiffSessionViewModel
             const string leftTitle = "前：HEAD";
             left = entry.IndexStatus is 'A' or '?' || entry.WorkStatus == '?'
                 ? new BinaryCompareSide(leftTitle, null, AddedMessage, Absent: true)
-                : await FromRevisionAsync(_git.ForItem(item), "HEAD", entry.OrigPath ?? entry.Path, "l", leftTitle, AddedMessage);
+                : await FromRevisionAsync(workspaceGit.ForItem(item), "HEAD", entry.OrigPath ?? entry.Path, "l", leftTitle, AddedMessage);
             right = await FromWorkingTreeAsync();
         }
 

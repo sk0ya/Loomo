@@ -133,7 +133,6 @@ internal static class LoomoServiceCollectionExtensions
         services.AddScoped<GitSessionViewModel>();
         services.AddScoped<DiffFileGateway>();
         services.AddScoped<DiffSessionQuery>();
-        services.AddScoped<DiffSessionCommandHandler>();
         services.AddScoped<DiffSessionViewModel>();
         // 切り離しウィンドウ用にもう1つ立てるための生成器（ペインの VM を奪わないため）。
         services.AddScoped<DiffSessionFactory>();

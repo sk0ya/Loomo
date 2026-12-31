@@ -24,14 +24,13 @@ public sealed class DiffSessionFactory
     private readonly IWorkspaceService _workspace;
     private readonly DiffFileGateway _files;
     private readonly DiffSessionQuery _query;
-    private readonly DiffSessionCommandHandler _commands;
     private readonly LoomoSettings _settings;
     private readonly GitCompareBaseViewModel _compareBase;
     private readonly DiffViewedStore? _viewed;
 
     public DiffSessionFactory(
         GitService git, IEditorService editor, IWorkspaceService workspace,
-        DiffFileGateway files, DiffSessionQuery query, DiffSessionCommandHandler commands,
+        DiffFileGateway files, DiffSessionQuery query,
         LoomoSettings settings, GitCompareBaseViewModel compareBase, DiffViewedStore? viewed = null)
     {
         _viewed = viewed;
@@ -40,11 +39,10 @@ public sealed class DiffSessionFactory
         _workspace = workspace;
         _files = files;
         _query = query;
-        _commands = commands;
         _settings = settings;
         _compareBase = compareBase;
     }
 
     public DiffSessionViewModel Create() =>
-        new(_git, _editor, _workspace, _files, _query, _commands, _settings, _compareBase, _viewed);
+        new(_git, _editor, _workspace, _files, _query, _settings, _compareBase, _viewed);
 }

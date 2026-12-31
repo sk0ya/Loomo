@@ -57,7 +57,7 @@ public sealed partial class DiffSessionViewModel
     {
         if (!HasSessionFileFilter || _scope is not { SessionFiles: { } mine } scope)
             return result;
-        var kept = result.Items.Where(item => IsSessionFile(item, mine, scope.Root)).ToList();
+        var kept = result.Items.Where(item => item.IsAnyOf(mine, scope.Root)).ToList();
         _scopeFileCount = result.Items.Count;
         _sessionFileCount = kept.Count;
         NotifySessionFileFilter();
@@ -71,21 +71,5 @@ public sealed partial class DiffSessionViewModel
                 ? $"この会話のファイルに変更はありません（ほかの変更 {others}）。チェック「この会話のファイルだけ」を外すと見られます。"
                 : result.EmptyMessage,
         };
-    }
-
-    /// <summary>一覧の項目がこの会話のファイルか。名前を変えたものは元の名前でも当てる。</summary>
-    internal static bool IsSessionFile(DiffFileItem item, IReadOnlySet<string> sessionFiles, string root)
-    {
-        if (item.FullPath.Length > 0 && sessionFiles.Contains(NormalizeSessionPath(item.FullPath)))
-            return true;
-        return item.CommitFile?.OrigPath is { Length: > 0 } orig
-               && sessionFiles.Contains(NormalizeSessionPath(Path.Combine(item.RepositoryRoot ?? root, orig)));
-    }
-
-    /// <summary>比べるためのパスの形（区切りを \ に揃えた絶対パス）。</summary>
-    internal static string NormalizeSessionPath(string path)
-    {
-        try { return Path.GetFullPath(path).TrimEnd('\\', '/'); }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return path; }
     }
 }

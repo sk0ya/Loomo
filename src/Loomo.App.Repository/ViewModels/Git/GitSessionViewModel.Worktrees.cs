@@ -354,10 +354,4 @@ public sealed partial class GitSessionViewModel
         return new GitCompareBaseSelection(
             isBranch ? GitCompareBaseKind.Branch : GitCompareBaseKind.Revision, from.Value);
     }
-
-    private void SetStatus(string message, bool isError)
-    {
-        StatusMessage = message;
-        StatusIsError = isError;
-    }
 }

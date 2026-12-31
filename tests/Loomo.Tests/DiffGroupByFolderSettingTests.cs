@@ -15,7 +15,7 @@ public sealed class DiffGroupByFolderSettingTests
         var workspace = new FakeWorkspaceService();
         var git = new GitService(workspace);
         return new DiffSessionViewModel(git, new FakeEditorService(), workspace, new DiffFileGateway(),
-            new DiffSessionQuery(git), new DiffSessionCommandHandler(git), settings,
+            new DiffSessionQuery(git), settings,
             new GitCompareBaseViewModel(git), settingsStore: store);
     }
 

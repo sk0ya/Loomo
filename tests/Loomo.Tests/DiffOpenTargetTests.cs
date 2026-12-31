@@ -17,7 +17,7 @@ public class DiffOpenTargetTests
         var workspace = new FakeWorkspaceService();
         var git = new GitService(workspace);
         return new DiffSessionViewModel(git, new FakeEditorService(), workspace, new DiffFileGateway(),
-            new DiffSessionQuery(git), new DiffSessionCommandHandler(git), new LoomoSettings(),
+            new DiffSessionQuery(git), new LoomoSettings(),
             new GitCompareBaseViewModel(git));
     }
 

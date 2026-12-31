@@ -20,7 +20,7 @@ public class DiffLayoutChoiceTests
         var workspace = new FakeWorkspaceService();
         var git = new GitService(workspace);
         return new DiffSessionViewModel(git, new FakeEditorService(), workspace, new DiffFileGateway(),
-            new DiffSessionQuery(git), new DiffSessionCommandHandler(git), new LoomoSettings(),
+            new DiffSessionQuery(git), new LoomoSettings(),
             new GitCompareBaseViewModel(git));
     }
 
@@ -113,15 +113,15 @@ public class DiffLayoutChoiceTests
     [Fact]
     public void 全文は_at_at_まで_折りたたむ統合は_at_at_の手前までパッチの見出しを隠す()
     {
-        Assert.Equal(5, DiffSessionViewModel.HiddenPatchRows(FullPatch, 1_000_000));
-        Assert.Equal(4, DiffSessionViewModel.HiddenPatchRows(FullPatch, 3));   // ハンクの切れ目の @@ は残す
-        Assert.Equal(5, DiffSessionViewModel.HiddenPatchRows(
+        Assert.Equal(5, DiffContent.HiddenPatchRows(FullPatch, 1_000_000));
+        Assert.Equal(4, DiffContent.HiddenPatchRows(FullPatch, 3));   // ハンクの切れ目の @@ は残す
+        Assert.Equal(5, DiffContent.HiddenPatchRows(
             "diff --git a/n.cs b/n.cs\nnew file mode 100644\nindex 0000000..2222222\n--- /dev/null\n+++ b/n.cs\n@@ -0,0 +1 @@\n+x\n", 3));
         // 名前の変更を言う行は中身なので、折りたたむ統合では見出しごと残す
-        Assert.Equal(0, DiffSessionViewModel.HiddenPatchRows(
+        Assert.Equal(0, DiffContent.HiddenPatchRows(
             "diff --git a/a.cs b/b.cs\nsimilarity index 90%\nrename from a.cs\nrename to b.cs\n--- a/a.cs\n+++ b/b.cs\n@@ -1 +1 @@\n-a\n+b\n", 3));
         // ハンクの無いパッチ（バイナリなど）は見出しが中身なので残す
-        Assert.Equal(0, DiffSessionViewModel.HiddenPatchRows("diff --git a/p.png b/p.png\nBinary files differ\n", 1_000_000));
+        Assert.Equal(0, DiffContent.HiddenPatchRows("diff --git a/p.png b/p.png\nBinary files differ\n", 1_000_000));
     }
 
     [Fact]

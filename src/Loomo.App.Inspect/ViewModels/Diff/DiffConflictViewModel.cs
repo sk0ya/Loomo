@@ -77,55 +77,40 @@ public sealed partial class DiffConflictViewModel : ObservableObject
 
     public event Action<int>? ScrollToConflictRequested;
 
+    private List<ConflictRegionVm> Regions => ConflictBlocks.OfType<ConflictRegionVm>().ToList();
+
     private void MoveConflictCursor(int delta)
     {
-        var regions = ConflictBlocks.OfType<ConflictRegionVm>().ToList();
-        if (regions.Count == 0) return;
-        _conflictCursor = ((_conflictCursor + delta) % regions.Count + regions.Count) % regions.Count;
-        SetCurrentConflict(regions, _conflictCursor);
+        if (Regions.Count is > 0 and var count)
+            FocusConflict(((_conflictCursor + delta) % count + count) % count);
     }
 
-    private void FocusFirstConflict()
-    {
-        var regions = ConflictBlocks.OfType<ConflictRegionVm>().ToList();
-        if (regions.Count == 0) { ConflictPositionText = ""; return; }
-        _conflictCursor = 0;
-        SetCurrentConflict(regions, 0);
-    }
-
+    /// <summary>解決した衝突の次（無ければ最後）へ。</summary>
     private void FocusConflictNear(int resolvedRegionIndex)
     {
-        var regions = ConflictBlocks.OfType<ConflictRegionVm>().ToList();
-        if (regions.Count == 0)
-        {
-            _conflictCursor = -1;
-            ConflictPositionText = "";
-            return;
-        }
-        var next = regions.FindIndex(r => r.Index > resolvedRegionIndex);
-        _conflictCursor = next >= 0 ? next : regions.Count - 1;
-        SetCurrentConflict(regions, _conflictCursor);
+        var next = Regions.FindIndex(r => r.Index > resolvedRegionIndex);
+        FocusConflict(next >= 0 ? next : Regions.Count - 1);
     }
 
-    private void SetCurrentConflict(IReadOnlyList<ConflictRegionVm> regions, int cursor)
+    /// <summary><paramref name="cursor"/> 番目の衝突へ移る。衝突が残っていなければ位置を消す。</summary>
+    private void FocusConflict(int cursor)
     {
+        var regions = Regions;
+        _conflictCursor = regions.Count == 0 ? -1 : cursor;
+        ConflictPositionText = regions.Count == 0 ? "" : $"{cursor + 1} / {regions.Count}";
+        if (regions.Count == 0) return;
         var current = regions[cursor];
         foreach (var r in regions) r.IsCurrent = ReferenceEquals(r, current);
-        ConflictPositionText = $"{cursor + 1} / {regions.Count}";
         ScrollToConflictRequested?.Invoke(current.Index);
     }
 
     public void FocusConflictRegion(ConflictRegionVm region)
     {
-        var regions = ConflictBlocks.OfType<ConflictRegionVm>().ToList();
-        var index = regions.IndexOf(region);
-        if (index < 0) return;
-        _conflictCursor = index;
-        SetCurrentConflict(regions, index);
+        if (Regions.IndexOf(region) is >= 0 and var index) FocusConflict(index);
     }
 
     private ConflictRegionVm? CurrentConflictRegion() =>
-        ConflictBlocks.OfType<ConflictRegionVm>().FirstOrDefault(r => r.IsCurrent);
+        Regions.Find(r => r.IsCurrent);
 
     [RelayCommand]
     private Task AcceptCurrentOursAsync() => AcceptRegionAsync(CurrentConflictRegion(), ConflictResolution.Ours);
@@ -251,7 +236,7 @@ public sealed partial class DiffConflictViewModel : ObservableObject
             _conflictParsed = parsed;
             _conflictTotalCount = parsed.Regions.Count(r => r.Kind == ConflictRegionKind.Conflict);
             RebuildConflictDisplay(parsed);
-            FocusFirstConflict();
+            FocusConflict(0);
             return;
         }
 
@@ -290,71 +275,54 @@ public sealed partial class DiffConflictViewModel : ObservableObject
     private Task AcceptBothAsync(ConflictRegionVm? region) => AcceptRegionAsync(region, ConflictResolution.Both);
 
     [RelayCommand]
-    private async Task ApplyResultTextAsync(ConflictRegionVm? region)
-    {
-        if (region is null || _conflictParsed is null) return;
-        if (_selectedFile is not { Entry: not null } item) return;
+    private Task ApplyResultTextAsync(ConflictRegionVm? region)
+        => ResolveAsync(region, (parsed, r) => ConflictMarkerParser.ResolveRegionWithLines(parsed, r.Index,
+            r.ResultText.Length == 0 ? [] : r.ResultText.Replace("\r\n", "\n").Split('\n')));
 
-        var lines = region.ResultText.Length == 0
-            ? Array.Empty<string>()
-            : region.ResultText.Replace("\r\n", "\n").Split('\n');
+    private Task AcceptRegionAsync(ConflictRegionVm? region, ConflictResolution resolution)
+        => ResolveAsync(region, (parsed, r) => ConflictMarkerParser.ResolveRegion(parsed, r.Index, resolution));
 
-        string resolved;
-        try
-        {
-            resolved = ConflictMarkerParser.ResolveRegionWithLines(_conflictParsed, region.Index, lines);
-        }
-        catch (ArgumentException)
-        {
-            return; // リージョン構成が既に変わっている（多重クリック等）
-        }
-
-        await WriteResolvedAsync(item, resolved, region.Index);
-    }
-
-    private async Task AcceptRegionAsync(ConflictRegionVm? region, ConflictResolution resolution)
+    /// <summary>衝突を 1 つ解決した本文を書き、残りを出し直す。</summary>
+    private async Task ResolveAsync(ConflictRegionVm? region, Func<ParsedConflictFile, ConflictRegionVm, string> resolve)
     {
         if (region is null || _conflictParsed is null) return;
         if (_selectedFile is not { Entry: not null } item) return;
 
         string resolved;
-        try
-        {
-            resolved = ConflictMarkerParser.ResolveRegion(_conflictParsed, region.Index, resolution);
-        }
-        catch (ArgumentException)
-        {
-            return; // リージョン構成が既に変わっている（多重クリック等）
-        }
+        try { resolved = resolve(_conflictParsed, region); }
+        catch (ArgumentException) { return; }   // リージョン構成が既に変わっている（多重クリック等）
 
-        await WriteResolvedAsync(item, resolved, region.Index);
-    }
-
-    private async Task WriteResolvedAsync(DiffFileItem item, string resolved, int resolvedRegionIndex)
-    {
         var previous = _conflictRawText;
+        if (!await WriteAsync(item, resolved)) return;
+        if (previous is not null)
+        {
+            _conflictUndoStack.Push((previous, region.Index));
+            CanUndoResolve = true;
+        }
+        _conflictUndoPath = item.FullPath;
+        ShowConflictText(resolved);
+        FocusConflictNear(region.Index);
+    }
+
+    private void ShowConflictText(string raw)
+    {
+        _conflictRawText = raw;
+        _conflictParsed = ConflictMarkerParser.Parse(raw);
+        RebuildConflictDisplay(_conflictParsed);
+    }
+
+    private async Task<bool> WriteAsync(DiffFileItem item, string text)
+    {
         try
         {
-            await _files.WriteTextAsync(item.FullPath, resolved);
+            await _files.WriteTextAsync(item.FullPath, text);
+            return true;
         }
         catch (Exception ex)
         {
             SetStatus($"書き込みに失敗しました: {ex.Message}", isError: true);
-            return;
+            return false;
         }
-
-        if (previous is not null)
-        {
-            _conflictUndoStack.Push((previous, resolvedRegionIndex));
-            CanUndoResolve = true;
-        }
-        _conflictUndoPath = item.FullPath;
-        _conflictRawText = resolved;
-
-        var reparsed = ConflictMarkerParser.Parse(resolved);
-        _conflictParsed = reparsed;
-        RebuildConflictDisplay(reparsed);
-        FocusConflictNear(resolvedRegionIndex);
     }
 
     [RelayCommand]
@@ -365,40 +333,25 @@ public sealed partial class DiffConflictViewModel : ObservableObject
         if (!string.Equals(item.FullPath, _conflictUndoPath, StringComparison.OrdinalIgnoreCase)) return;
 
         var (raw, regionIndex) = _conflictUndoStack.Peek();
-        try
-        {
-            await _files.WriteTextAsync(item.FullPath, raw);
-        }
-        catch (Exception ex)
-        {
-            SetStatus($"書き込みに失敗しました: {ex.Message}", isError: true);
-            return;
-        }
+        if (!await WriteAsync(item, raw)) return;
         _conflictUndoStack.Pop();
         CanUndoResolve = _conflictUndoStack.Count > 0;
-        _conflictRawText = raw;
-
-        var reparsed = ConflictMarkerParser.Parse(raw);
-        _conflictParsed = reparsed;
-        RebuildConflictDisplay(reparsed);
-
-        var regions = ConflictBlocks.OfType<ConflictRegionVm>().ToList();
-        var cursor = regions.FindIndex(r => r.Index == regionIndex);
-        if (regions.Count > 0)
-        {
-            _conflictCursor = cursor >= 0 ? cursor : 0;
-            SetCurrentConflict(regions, _conflictCursor);
-        }
+        ShowConflictText(raw);
+        FocusConflict(Math.Max(0, Regions.FindIndex(r => r.Index == regionIndex)));
     }
 
     [RelayCommand]
     private async Task MarkResolvedAsync()
     {
-        if (!CanMarkResolved || _selectedFile is not { Entry: not null } item) return;
-        var result = await _git.ForItem(item).Commits.StageAsync(item.Entry.Path);
-        SetStatus(result.Success
-            ? $"{item.DisplayPath} を解決済みにしました。"
-            : $"解決済みにできませんでした: {Truncate(result.Message)}", isError: !result.Success);
+        if (CanMarkResolved && _selectedFile is { Entry: not null } item)
+            await StageResolvedAsync(item, "解決済みにしました。");
+    }
+
+    private async Task StageResolvedAsync(DiffFileItem item, string done)
+    {
+        var result = (await _git.ForItem(item).Commits.StageAsync(item.Entry!.Path))
+            .Describe($"{item.DisplayPath} を{done}", "解決済みにできませんでした");
+        SetStatus(result.Note ?? result.Message, isError: !result.Success);
     }
 
     [RelayCommand]
@@ -410,19 +363,8 @@ public sealed partial class DiffConflictViewModel : ObservableObject
     private async Task AcceptWholeFileAsync(string? content)
     {
         if (content is null || _selectedFile is not { Entry: not null } item) return;
-        try
-        {
-            await _files.WriteTextAsync(item.FullPath, content);
-        }
-        catch (Exception ex)
-        {
-            SetStatus($"書き込みに失敗しました: {ex.Message}", isError: true);
-            return;
-        }
-        var result = await _git.ForItem(item).Commits.StageAsync(item.Entry.Path);
-        SetStatus(result.Success
-            ? $"{item.DisplayPath} を解決済みにしました。"
-            : $"解決済みにできませんでした: {Truncate(result.Message)}", isError: !result.Success);
+        if (await WriteAsync(item, content))
+            await StageResolvedAsync(item, "解決済みにしました。");
     }
 
     [RelayCommand]
@@ -438,16 +380,8 @@ public sealed partial class DiffConflictViewModel : ObservableObject
             SetStatus($"削除に失敗しました: {ex.Message}", isError: true);
             return;
         }
-        var result = await _git.ForItem(item).Commits.StageAsync(item.Entry.Path);
-        SetStatus(result.Success
-            ? $"{item.DisplayPath} を削除して解決済みにしました。"
-            : $"解決済みにできませんでした: {Truncate(result.Message)}", isError: !result.Success);
+        await StageResolvedAsync(item, "削除して解決済みにしました。");
     }
-    private void SetStatus(string message, bool isError) => _reportStatus(message, isError);
 
-    private static string Truncate(string text)
-    {
-        var trimmed = text.Trim();
-        return trimmed.Length <= 300 ? trimmed : trimmed[..300] + "…";
-    }
+    private void SetStatus(string message, bool isError) => _reportStatus(message, isError);
 }

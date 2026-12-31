@@ -117,7 +117,7 @@ public class DiffBinaryCompareTests : IDisposable
         var workspace = new FakeWorkspaceService(_repo);
         var git = new GitService(workspace);
         var vm = new DiffSessionViewModel(git, new FakeEditorService(), workspace, new DiffFileGateway(),
-            new DiffSessionQuery(git), new DiffSessionCommandHandler(git), new LoomoSettings(),
+            new DiffSessionQuery(git), new LoomoSettings(),
             new GitCompareBaseViewModel(git));
 
         var show = vm.ShowCommitFileAsync(hash, "コミット", Path.Combine(_repo, "logo.png"), 1);
@@ -183,7 +183,7 @@ public class DiffBinaryCompareTests : IDisposable
         var workspace = new FakeWorkspaceService(_repo);
         var git = new GitService(workspace);
         var vm = new DiffSessionViewModel(git, new FakeEditorService(), workspace, new DiffFileGateway(),
-            new DiffSessionQuery(git), new DiffSessionCommandHandler(git), new LoomoSettings(),
+            new DiffSessionQuery(git), new LoomoSettings(),
             new GitCompareBaseViewModel(git));
         Assert.True(vm.IsSideBySide);
         var show = vm.ShowWorkingTreeFileAsync(entry);
@@ -196,7 +196,7 @@ public class DiffBinaryCompareTests : IDisposable
         var workspace = new FakeWorkspaceService(_repo);
         var git = new GitService(workspace);
         var vm = new DiffSessionViewModel(git, new FakeEditorService(), workspace, new DiffFileGateway(),
-            new DiffSessionQuery(git), new DiffSessionCommandHandler(git), new LoomoSettings(),
+            new DiffSessionQuery(git), new LoomoSettings(),
             new GitCompareBaseViewModel(git));
         var show = vm.ShowWorkingTreeFileAsync(entry);
         PumpUntil(() => show.IsCompleted && vm.MarkdownRenderHtml is not null);

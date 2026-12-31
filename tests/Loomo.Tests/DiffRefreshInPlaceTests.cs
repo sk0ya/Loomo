@@ -40,7 +40,7 @@ public sealed class DiffRefreshInPlaceTests : IDisposable
         var workspace = new FakeWorkspaceService(_repo);
         var git = new GitService(workspace);
         var vm = new DiffSessionViewModel(git, new FakeEditorService(), workspace, new DiffFileGateway(),
-            new DiffSessionQuery(git), new DiffSessionCommandHandler(git), new LoomoSettings(),
+            new DiffSessionQuery(git), new LoomoSettings(),
             new GitCompareBaseViewModel(git), new DiffViewedStore(Path.Combine(_repo, "viewed.json")));
         var entry = new GitChangeEntry("src/a.txt", null, ' ', 'M', IsUntracked: false, IsConflicted: false);
         Run(vm.ShowWorkingTreeFileAsync(entry));

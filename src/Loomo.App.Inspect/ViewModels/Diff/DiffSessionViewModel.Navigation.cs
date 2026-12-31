@@ -64,16 +64,14 @@ public sealed partial class DiffSessionViewModel
     {
         if (IsMarkdownRenderActive || anchor < 0) return anchor;
         var end = anchor;
-        if (IsSideBySide)
-        {
-            while (end + 1 < SideRows.Count && IsSideChangeRow(SideRows[end + 1])) end++;
-        }
-        else
-        {
-            while (end + 1 < DiffRows.Count && DiffRows[end + 1].Kind is "Added" or "Removed") end++;
-        }
+        while (IsChangeRow(end + 1)) end++;
         return end;
     }
+
+    /// <summary>いま出している形式の <paramref name="index"/> 行目が変更の行か（範囲の外は false）。</summary>
+    private bool IsChangeRow(int index) => IsSideBySide
+        ? index < SideRows.Count && IsSideChangeRow(SideRows[index])
+        : index < DiffRows.Count && DiffRows[index].Kind is ("Added" or "Removed");
 
     private static bool IsSideChangeRow(DiffSideRowVm row)
         => row.LeftKind is "Removed" or "Empty" || row.RightKind is "Added" or "Empty";
@@ -130,21 +128,20 @@ public sealed partial class DiffSessionViewModel
     }
 
     /// <summary>最初の変更ブロックへジャンプする（ファイル跨ぎはしない）。</summary>
-    public void JumpToFirstChange()
-    {
-        var anchors = ChangeAnchors();
-        if (anchors.Count == 0) { ResetChangeCursor(); return; }
-        SetChangeCursor(0, anchors);
-        ScrollToRowRequested?.Invoke(anchors[0]);
-    }
+    public void JumpToFirstChange() => JumpToChange(0, ChangeAnchors());
 
     /// <summary>最後の変更ブロックへジャンプする（前のファイルへ跨いだ直後用。ファイル跨ぎはしない）。</summary>
     private void JumpToLastChange()
     {
         var anchors = ChangeAnchors();
+        JumpToChange(anchors.Count - 1, anchors);
+    }
+
+    private void JumpToChange(int cursor, IReadOnlyList<int> anchors)
+    {
         if (anchors.Count == 0) { ResetChangeCursor(); return; }
-        SetChangeCursor(anchors.Count - 1, anchors);
-        ScrollToRowRequested?.Invoke(anchors[_changeCursor]);
+        SetChangeCursor(cursor, anchors);
+        ScrollToRowRequested?.Invoke(anchors[cursor]);
     }
 
     /// <summary>
@@ -154,30 +151,11 @@ public sealed partial class DiffSessionViewModel
     private void JumpChange(bool forward)
     {
         var anchors = ChangeAnchors();
-        if (forward)
-        {
-            if (_changeCursor + 1 < anchors.Count)
-            {
-                SetChangeCursor(_changeCursor + 1, anchors);
-                ScrollToRowRequested?.Invoke(anchors[_changeCursor]);
-            }
-            else
-            {
-                MoveToAdjacentFile(forward: true); // 末尾を越える → 次ファイルの最初へ
-            }
-        }
+        var next = _changeCursor + (forward ? 1 : -1);
+        if (next >= 0 && next < anchors.Count)
+            JumpToChange(next, anchors);
         else
-        {
-            if (_changeCursor > 0)
-            {
-                SetChangeCursor(_changeCursor - 1, anchors);
-                ScrollToRowRequested?.Invoke(anchors[_changeCursor]);
-            }
-            else
-            {
-                MoveToAdjacentFile(forward: false); // 先頭より前 → 前ファイルの最後へ
-            }
-        }
+            MoveToAdjacentFile(forward);
     }
 
     /// <summary>隣のファイルを選択し、その差分の最初／最後の変更へ自動ジャンプさせる（端なら何もしない）。</summary>
@@ -206,37 +184,10 @@ public sealed partial class DiffSessionViewModel
     {
         // レンダリング表示にはテキスト行が無い（組み立てていない行を当てると、隠れた古い行へ飛んだことにされる）。
         if (IsMarkdownRenderActive) return false;
-        int best = -1;
-        int bestLine = int.MinValue;
-        if (IsSideBySide)
-        {
-            // 左右表示は各行が新側行番号（RightLine）を直接持っている
-            for (var i = 0; i < SideRows.Count; i++)
-            {
-                if (!int.TryParse(SideRows[i].RightLine, out var rl) || rl > newLine) continue;
-                if (rl == newLine) { best = i; break; }
-                if (rl > bestLine) { bestLine = rl; best = i; }
-            }
-        }
-        else
-        {
-            // 統合表示は @@ ハンク見出しから新側の行番号を数える（Added/Context が新側の1行を消費）
-            int counter = -1;
-            for (var i = 0; i < DiffRows.Count; i++)
-            {
-                var row = DiffRows[i];
-                if (row.Kind == "Gap")
-                {
-                    if (SideBySideDiff.TryParseHunkStarts(row.Text, out _, out var newStart))
-                        counter = newStart;
-                    continue;
-                }
-                if (counter < 0 || row.Kind is not ("Added" or "Context")) continue;
-                if (counter == newLine) { best = i; break; }
-                if (counter < newLine && counter > bestLine) { bestLine = counter; best = i; }
-                counter++;
-            }
-        }
+        var (best, bestLine) = (-1, int.MinValue);
+        foreach (var (row, line) in NewSideLines())
+            if (line <= newLine && line > bestLine)
+                (best, bestLine) = (row, line);
         if (best < 0) return false;
         ResetChangeCursor(); // 次/前の変更ジャンプは先頭からやり直す
         ScrollToRowRequested?.Invoke(best);
@@ -251,27 +202,28 @@ public sealed partial class DiffSessionViewModel
         // それを数えると、隠れた行へ「飛んだ」ことになって画面は動かないか、いきなり次のファイルへ移る。
         if (IsMarkdownRenderActive)
             return Enumerable.Range(0, MarkdownRenderChangeCount).ToList();
-        var anchors = new List<int>();
-        var inBlock = false;
-        if (IsSideBySide)
+        var rows = IsSideBySide ? SideRows.Count : DiffRows.Count;
+        return Enumerable.Range(0, rows).Where(i => IsChangeRow(i) && (i == 0 || !IsChangeRow(i - 1))).ToList();
+    }
+
+    /// <summary>新側の行番号を持つ行（行の添字と番号）。左右表示は行が番号を直接持ち、統合表示は @@ の見出しから数える
+    /// （Added/Context が新側の 1 行を消費する）。</summary>
+    private IEnumerable<(int Row, int Line)> NewSideLines()
+    {
+        var next = -1;
+        for (var i = 0; i < (IsSideBySide ? SideRows.Count : DiffRows.Count); i++)
         {
-            for (var i = 0; i < SideRows.Count; i++)
+            if (IsSideBySide)
             {
-                var changed = IsSideChangeRow(SideRows[i]);
-                if (changed && !inBlock) anchors.Add(i);
-                inBlock = changed;
+                if (int.TryParse(SideRows[i].RightLine, out var line)) yield return (i, line);
             }
-        }
-        else
-        {
-            for (var i = 0; i < DiffRows.Count; i++)
+            else if (DiffRows[i].Kind == "Gap")
             {
-                var changed = DiffRows[i].Kind is "Added" or "Removed";
-                if (changed && !inBlock) anchors.Add(i);
-                inBlock = changed;
+                if (SideBySideDiff.TryParseHunkStarts(DiffRows[i].Text, out _, out var start)) next = start;
             }
+            else if (next >= 0 && DiffRows[i].Kind is ("Added" or "Context"))
+                yield return (i, next++);
         }
-        return anchors;
     }
 }
 

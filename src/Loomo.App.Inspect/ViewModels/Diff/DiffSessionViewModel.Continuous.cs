@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Editor.Core.Syntax;
 using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.Core.Diff;
+using static sk0ya.Loomo.App.Services.DiffContent;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
@@ -93,6 +94,11 @@ public sealed partial class DiffSessionViewModel
             NotifyLayoutChoice();   // 選択だけ揃え直す（押したボタンと値がずれていても戻す）
             return;
         }
+        ApplyLayout(sideBySide, continuous, fullFile);
+    }
+
+    private void ApplyLayout(bool sideBySide, bool continuous, bool fullFile)
+    {
         _switchingLayout = true;
         try
         {
@@ -107,21 +113,14 @@ public sealed partial class DiffSessionViewModel
         OnLayoutChanged();
     }
 
-    partial void OnIsContinuousChanged(bool value)
-    {
-        if (_switchingLayout) return;
-        OnLayoutChanged();
-    }
-
-    partial void OnIsFullFileUnifiedChanged(bool value)
-    {
-        if (_switchingLayout) return;
-        OnLayoutChanged();
-    }
+    partial void OnIsSideBySideChanged(bool value) => OnLayoutChanged();
+    partial void OnIsContinuousChanged(bool value) => OnLayoutChanged();
+    partial void OnIsFullFileUnifiedChanged(bool value) => OnLayoutChanged();
 
     /// <summary>表示形式（左右・統合・全文・通し）が変わった後始末。どの値が変わっても同じ。</summary>
     private void OnLayoutChanged()
     {
+        if (_switchingLayout) return;   // まとめて切り替えている途中（書き終えてから 1 回だけ済ませる）
         NotifyLayoutChoice();
         UpdateCanDiscard();
         ResetChangeCursor();
@@ -138,12 +137,6 @@ public sealed partial class DiffSessionViewModel
         OnPropertyChanged(nameof(LayoutIndex));
         OnPropertyChanged(nameof(LayoutLabel));
     }
-
-    /// <summary>ファイルの見出しの行。どのファイルか・増減の行数。</summary>
-    internal static DiffRowVm ContinuousFileHeader(DiffFileItem item, int added, int removed, bool viewed = false)
-        => new("Header", viewed
-            ? $"━━ {item.DisplayPath}　+{added} −{removed}　✓ 見た（畳んだ）"
-            : $"━━ {item.DisplayPath}　+{added} −{removed}", Owner: item);
 
     /// <summary>一覧の全ファイルを 1 本にする。各ファイルの行は 1 ファイルの統合表示と同じ組み立て（パッチのキャッシュも共有）。</summary>
     private async Task<UnifiedContent> BuildContinuousContentAsync()
@@ -166,46 +159,6 @@ public sealed partial class DiffSessionViewModel
         var joined = Join(parts, files.Count - parts.Count);
         return await Task.Run(() => joined.WithMoves());
     }
-
-    /// <summary>1 ファイル分の行と、その行の構文・行内差分。</summary>
-    internal sealed record ContinuousPart(
-        DiffFileItem Item, IReadOnlyList<DiffRowVm> Rows,
-        IReadOnlyList<SyntaxToken[]?> Syntax, IReadOnlyList<IReadOnlyList<TextSpan>?> Inline, bool Viewed = false);
-
-    /// <summary>ファイルごとの行を、見出しを挟んで 1 本につなぐ。構文・行内差分は行と 1 対 1 のまま（見出しは色なし）。</summary>
-    private static UnifiedContent Join(IReadOnlyList<ContinuousPart> parts, int omittedFiles)
-    {
-        var rows = new List<DiffRowVm>();
-        var syntax = new List<SyntaxToken[]?>();
-        var inline = new List<IReadOnlyList<TextSpan>?>();
-        foreach (var part in parts)
-        {
-            var added = part.Rows.Count(r => r.Kind == nameof(DiffLineKind.Added));
-            var removed = part.Rows.Count(r => r.Kind == nameof(DiffLineKind.Removed));
-            rows.Add(ContinuousFileHeader(part.Item, added, removed, part.Viewed));
-            syntax.Add(null);
-            inline.Add(null);
-            if (part.Viewed)
-                continue;
-            for (var i = 0; i < part.Rows.Count; i++)
-            {
-                rows.Add(part.Rows[i] with { Owner = part.Item });
-                syntax.Add(i < part.Syntax.Count ? part.Syntax[i] : null);
-                inline.Add(i < part.Inline.Count ? part.Inline[i] : null);
-            }
-        }
-        if (omittedFiles > 0)
-        {
-            rows.Add(new DiffRowVm("Header", $"…ここまで（残り {omittedFiles} ファイルは一覧から 1 つずつ開いてください）"));
-            syntax.Add(null);
-            inline.Add(null);
-        }
-        return rows.Count == 0 ? UnifiedMessage(NoDiffMessage) : new UnifiedContent(rows, syntax, inline);
-    }
-
-    /// <summary>テスト用：つないだ行だけ。</summary>
-    internal static IReadOnlyList<DiffRowVm> JoinForTests(IReadOnlyList<ContinuousPart> parts, int omittedFiles)
-        => Join(parts, omittedFiles).Rows;
 
     /// <summary>そのファイルの見出しの行（無ければ -1）。</summary>
     internal static int ContinuousHeaderRow(IReadOnlyList<DiffRowVm> rows, DiffFileItem? item)

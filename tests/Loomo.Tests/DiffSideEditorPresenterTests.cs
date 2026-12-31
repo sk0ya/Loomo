@@ -275,7 +275,7 @@ public class DiffSideEditorPresenterTests : IDisposable
         var workspace = new FakeWorkspaceService(_repo);
         var git = new GitService(workspace);
         var vm = new DiffSessionViewModel(git, new FakeEditorService(), workspace, new DiffFileGateway(),
-            new DiffSessionQuery(git), new DiffSessionCommandHandler(git), new LoomoSettings(),
+            new DiffSessionQuery(git), new LoomoSettings(),
             new GitCompareBaseViewModel(git));
         var presenter = new DiffSideEditorPresenter(() => vm, new Border(), new Border(), new VimStatusBar());
         presenter.Configure(() => new VimEditorControl(new VimEditorControlOptions { WatchFileOnDisk = false }), _ => { }, docs);

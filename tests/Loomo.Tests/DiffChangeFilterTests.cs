@@ -39,7 +39,7 @@ public sealed class DiffChangeFilterTests
         var workspace = new FakeWorkspaceService();
         var git = new GitService(workspace);
         var sut = new DiffSessionViewModel(git, new FakeEditorService(), workspace, new DiffFileGateway(),
-            new DiffSessionQuery(git), new DiffSessionCommandHandler(git), new LoomoSettings(),
+            new DiffSessionQuery(git), new LoomoSettings(),
             new GitCompareBaseViewModel(git));
         sut.ShowComparison(new DiffComparison("A", "x\nLogger.Write();\n", "B", "x\nLogger.Flush();\n"));
         sut.ShowComparison(new DiffComparison("C", "y\n", "D", "z\n"));

@@ -19,7 +19,7 @@ using sk0ya.Loomo.Services.Settings;
 namespace sk0ya.Loomo.App.ViewModels;
 
 /// <summary>作業ツリー、コミット範囲、アドホック比較の差分表示を調停する。</summary>
-public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
+public sealed partial class DiffSessionViewModel : OperationViewModel, IDisposable
 {
     private readonly GitService _git;
     private readonly IEditorService _editor;
@@ -27,7 +27,6 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
     private readonly DiffFileGateway _files;
     public DiffConflictViewModel Conflict { get; }
     private readonly DiffSessionQuery _query;
-    private readonly DiffSessionCommandHandler _commands;
     /// <summary>Markdown レンダリング差分の配色（プレビューと同じ <c>Appearance.MarkdownPreviewTheme</c>）を
     /// 引くために持つ。<b>必須</b>——既定へ落ちるオーバーロードを置くと、既定値の写しが増えて
     /// プレビューと静かにズレる（LSP のテーブルで踏んだのと同じ轍）。</summary>
@@ -70,13 +69,32 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
 
     /// <summary>Git の表示対象を差し替える唯一の入口。解決待ち・失敗の状態も一緒に片づける
     /// （片づけ忘れると、別の差分を開いた後に古い2点比較が割り込んで一覧を書き換える）。</summary>
-    private void SetCommitRange((string? From, string To)? range)
+    /// <param name="label">対象の札。null なら今のまま。</param>
+    private void SetCommitRange((string? From, string To)? range, string? label = null,
+        DiffOpenTarget.PointsRange? pending = null, string? failure = null)
     {
         _commitRange = range;
         ForgetLineOriginTrace();
-        _pendingRange = null;
-        _rangeFailure = null;
+        _pendingRange = pending;
+        _rangeFailure = failure;
         _liveRange = null;
+        if (label is not null) GitTargetLabel = label;
+        OnPropertyChanged(nameof(CanOpenCommitInGit));
+        UpdateCanDiscard();
+    }
+
+    /// <summary>Git の差分へ切り替えて読む（切り替えに伴う自動の読み直しと重ねず、1 回だけ）。</summary>
+    private Task ShowGitAsync(bool force = false, bool quiet = false)
+    {
+        SetSourceQuietly(DiffSource.Git);
+        return RefreshAsync(force, quiet);
+    }
+
+    private void SetSourceQuietly(DiffSource source)
+    {
+        _suppressModeChangeRefresh = true;
+        try { Source = source; }
+        finally { _suppressModeChangeRefresh = false; }
     }
 
     /// <summary>いま見ているコミット範囲の元になった、端が作業中の状態の 2 点比較（Claude の変更の範囲など）。範囲の端は
@@ -104,11 +122,7 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
     partial void OnGroupFilesByFolderChanged(bool value)
     {
         if (_settings.DiffGroupFilesByFolder != value)
-        {
-            _settings.DiffGroupFilesByFolder = value;
-            try { _settingsStore?.Save(_settings); }
-            catch { /* 永続化に失敗しても表示の切り替え自体は効かせる */ }
-        }
+            SettingsStore.Change(_settingsStore, _settings, s => s.DiffGroupFilesByFolder = value);
         if (Files.Count == 0) return;
         var selected = SelectedFile;
         ReplaceFileTree(DiffFileTreeNode.Build(Files.ToList(), value));
@@ -122,7 +136,9 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
     /// <para>既定は「量の違いを無視」（<c>-b</c>）。要素で包み直しただけの字下げの付け直しで、中身の同じ行まで
     /// 赤と緑のかたまりに入り、本当の変更が埋もれていた。字下げを足した・消した（0 ↔ あり）行は -b でも残る。</para>
     /// </summary>
-    [ObservableProperty] private DiffWhitespace _whitespace = DiffWhitespace.IgnoreChange;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsWhitespaceCompare), nameof(IsWhitespaceIgnoreChange), nameof(IsWhitespaceIgnoreAll))]
+    private DiffWhitespace _whitespace = DiffWhitespace.IgnoreChange;
 
     /// <summary>改行コード（CRLF／LF）の違いを無視する（<c>--ignore-cr-at-eol</c>）。改行コードを付け替えただけの行を消す。</summary>
     [ObservableProperty] private bool _ignoreLineEndings;
@@ -197,8 +213,6 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] private DiffFileItem? _selectedFile;
     [ObservableProperty] private string _emptyMessage = "";
-    [ObservableProperty] private string _statusMessage = "";
-    [ObservableProperty] private bool _statusIsError;
     [ObservableProperty] private bool _canDiscardSelected;
     [ObservableProperty] private bool _canDiscardLines;
 
@@ -207,10 +221,8 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _canStageLines;
 
-
-    /// <summary>比較の照会が長引いている（帯と「中止」を出す）。すぐ終わる読み込みでは出さない——
-    /// 出たり消えたりするとちらつくだけなので、<see cref="BusyDelay"/> を過ぎたものだけ。</summary>
-    [ObservableProperty] private bool _isBusy;
+    /// <summary>長引いている比較の照会の進み具合（<see cref="OperationViewModel.IsBusy"/> の間、帯と「中止」を出す）。すぐ終わる
+    /// 読み込みでは出さない——出たり消えたりするとちらつくだけなので、<see cref="BusyDelay"/> を過ぎたものだけ。</summary>
     [ObservableProperty] private string _busyMessage = "";
 
     /// <summary>変更ファイルのフラットな一覧（選択・「次／前のファイル」の正本）。並びは <see cref="FileTree"/> の深さ優先順。</summary>
@@ -233,7 +245,7 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
     /// 引くための設定。Markdown プレビューと同じ見え方にするための一次情報なので必須。</param>
     public DiffSessionViewModel(
         GitService git, IEditorService editor, IWorkspaceService workspace,
-        DiffFileGateway files, DiffSessionQuery query, DiffSessionCommandHandler commands,
+        DiffFileGateway files, DiffSessionQuery query,
         LoomoSettings settings, GitCompareBaseViewModel compareBase, DiffViewedStore? viewed = null,
         SettingsStore? settingsStore = null)
     {
@@ -245,7 +257,7 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
         _workspace = workspace;
         _files = files;
         _query = query;
-        _commands = commands;
+        _binaryCompare = new DiffBinaryCompareBuilder(git);
         _settings = settings;
         CompareBase = compareBase;
         // 基準の切替は git status の出力には現れない（ポーリング署名も動かない）ので、
@@ -261,7 +273,7 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
             DispatchRefresh();
         };
         CompareBase.Changed += _onCompareBaseChanged;
-        Conflict = new DiffConflictViewModel(files, git, ClearDiffForConflict, SetStatus, (filePath, hash) =>
+        Conflict = new DiffConflictViewModel(files, git, ClearDiffBody, SetStatus, (filePath, hash) =>
         {
             // Git ペインは選んでいるリポジトリでコミットを探すので、そのファイルのリポジトリへ合わせてから渡す。
             _git.SetActiveRootForPath(filePath);
@@ -376,7 +388,7 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
         _git.CancelCompareWork();
     }
 
-    private void ClearDiffForConflict()
+    private void ClearDiffBody()
     {
         DiffRows.Clear();
         SetSideRowsItem(null);
@@ -466,9 +478,7 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
         {
             ResetCommitScope();
             ForgetReturnableGitTarget();
-            SetCommitRange(null);
-            OnPropertyChanged(nameof(CanOpenCommitInGit));
-            GitTargetLabel = "";
+            SetCommitRange(null, "");
         }
         UpdateCanDiscard();
         if (!_suppressModeChangeRefresh)
@@ -589,14 +599,7 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
         CanDiscardLines = CanStageLines;
     }
 
-    partial void OnWhitespaceChanged(DiffWhitespace value)
-    {
-        OnPropertyChanged(nameof(IsWhitespaceCompare));
-        OnPropertyChanged(nameof(IsWhitespaceIgnoreChange));
-        OnPropertyChanged(nameof(IsWhitespaceIgnoreAll));
-        OnComparisonChanged();
-    }
-
+    partial void OnWhitespaceChanged(DiffWhitespace value) => OnComparisonChanged();
     partial void OnIgnoreLineEndingsChanged(bool value) => OnComparisonChanged();
 
     private void OnComparisonChanged()
@@ -607,12 +610,6 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ComparisonLabel));
         ResetChangeCursor();
         _ = LoadAndAutoJumpAsync(SelectedFile);
-    }
-
-    partial void OnIsSideBySideChanged(bool value)
-    {
-        if (_switchingLayout) return;   // 表示形式の 3 択から切り替えている途中（SetLayout が最後にまとめて済ませる）
-        OnLayoutChanged();
     }
 
     /// <summary>差分を読み込み、最初の変更への自動ジャンプを要求する。</summary>
@@ -654,30 +651,29 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
                 return ShowCommitScopeAsync(scope);
             case DiffOpenTarget.Comparison c:
                 ShowComparison(c.Value);
-                return Task.CompletedTask;
+                break;
             case DiffOpenTarget.ComparisonSet set:
                 ShowComparisons(set.Values);
-                return Task.CompletedTask;
+                break;
             case DiffOpenTarget.Request request:
                 ShowComparisons(request.Values);
-                return Task.CompletedTask;
+                break;
             case DiffOpenTarget.CommitRange r:
                 ShowCommitRange(r.FromHash, r.ToHash, r.Label);
-                return Task.CompletedTask;
+                break;
             case DiffOpenTarget.CommitFile f:
                 return ShowCommitFileAsync(f.Hash, f.Label, f.Path, f.LineInCommit, f.FromHash);
             case DiffOpenTarget.WorkingTreeFile w:
                 return ShowWorkingTreeFileAsync(w.Entry);
             case DiffOpenTarget.CompareBase b:
                 ShowCompareBase(b.Selection);
-                return Task.CompletedTask;
+                break;
             case DiffOpenTarget.PointsRange p:
                 ShowPointsRange(p);
                 _scopeSeed = p;
-                return Task.CompletedTask;
-            default:
-                return Task.CompletedTask;
+                break;
         }
+        return Task.CompletedTask;
     }
 
     /// <summary>
@@ -687,18 +683,10 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
     /// </summary>
     public void ShowCompareBase(GitCompareBaseSelection selection)
     {
-        _loaded = true;
-        SetCommitRange(null);
-        OnPropertyChanged(nameof(CanOpenCommitInGit));
-        GitTargetLabel = "";
-        // 基準の切替は Changed 経由でこの VM も読み直す。Git モードへの切替も読み直しを出すので、
-        // 二重になった分は RefreshAsync の世代番号が古い方の適用を捨てる。
+        SetCommitRange(null, "");
+        // 基準の切替は Changed 経由でもこの VM を読み直す。二重になった分は RefreshAsync の世代番号が古い方の適用を捨てる。
         CompareBase.Apply(selection);
-        UpdateCanDiscard();
-        if (!IsGitMode)
-            IsGitMode = true;
-        else
-            _ = RefreshAsync();
+        _ = ShowGitAsync();
     }
 
     /// <summary>
@@ -707,37 +695,25 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
     /// </summary>
     public void ShowPointsRange(DiffOpenTarget.PointsRange range)
     {
-        _loaded = true;
         ForgetReturnableGitTarget();
-        SetCommitRange(null);
         PinRangeRepository();
-        _pendingRange = range;
-        OnPropertyChanged(nameof(CanOpenCommitInGit));
-        GitTargetLabel = range.Label;
-        ReplaceFileTree(Array.Empty<DiffFileTreeNode>());
+        SetCommitRange(null, range.Label, pending: range);
+        ReplaceFileTree([]);
         SelectedFile = null;
         EmptyMessage = "";
-        UpdateCanDiscard();
-        if (!IsGitMode)
-            IsGitMode = true;
-        else
-            _ = RefreshAsync();
+        _ = ShowGitAsync();
     }
 
     /// <summary>Git コミット範囲の差分を表示する。</summary>
     public void ShowCommitRange(string? fromHash, string toHash, string label)
+        => _ = ShowCommitRangeAsync((fromHash, toHash), label);
+
+    private Task ShowCommitRangeAsync((string? From, string To) range, string label)
     {
-        _loaded = true;
         ForgetReturnableGitTarget();
         PinRangeRepository();
-        SetCommitRange((fromHash, toHash));
-        OnPropertyChanged(nameof(CanOpenCommitInGit));
-        GitTargetLabel = label;
-        UpdateCanDiscard();
-        if (!IsGitMode)
-            IsGitMode = true;  // OnIsGitModeChanged 経由で更新が走る
-        else
-            _ = RefreshAsync();
+        SetCommitRange(range, label);
+        return ShowGitAsync();
     }
 
     /// <summary>
@@ -755,28 +731,7 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
         // ものとして解決され、コミット範囲の変更に一致しない＝下の target が見つからない）。
         if (!string.IsNullOrEmpty(filePath))
             _git.SetActiveRootForPath(filePath);
-        _loaded = true;
-        ForgetReturnableGitTarget();
-        PinRangeRepository();
-        SetCommitRange((fromHash, hash));
-        OnPropertyChanged(nameof(CanOpenCommitInGit));
-        GitTargetLabel = label;
-        UpdateCanDiscard();
-        if (!IsGitMode)
-        {
-            // 生成された setter を通すと OnIsGitModeChanged が RefreshAsync を fire-and-forget で
-            // 走らせて下の await と競合するため、この変更での自動更新だけ抑止する。
-            _suppressModeChangeRefresh = true;
-            try
-            {
-                IsGitMode = true;
-            }
-            finally
-            {
-                _suppressModeChangeRefresh = false;
-            }
-        }
-        await RefreshAsync();
+        await ShowCommitRangeAsync((fromHash, hash), label);
 
         var display = _query.ToDisplayPath(filePath ?? "", _rangeRepository);
         var target = Files.FirstOrDefault(f =>
@@ -800,12 +755,8 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
     /// 1枚で、どこまでステージしたかは行の印で見せる。</remarks>
     public async Task ShowWorkingTreeFileAsync(GitChangeEntry entry)
     {
-        _loaded = true;
-        SetCommitRange(null);
-        GitTargetLabel = "";
-        IsGitMode = true;
-        UpdateCanDiscard();  // 既に Git モードだと IsGitMode の setter は何も通知しない
-        await RefreshAsync();
+        SetCommitRange(null, "");
+        await ShowGitAsync();
         SelectedFile = Files.FirstOrDefault(f =>
                 string.Equals(f.DisplayPath, entry.Path, StringComparison.OrdinalIgnoreCase))
             ?? SelectedFile;
@@ -957,19 +908,9 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
             _comparisons.Insert(slot >= 0 ? slot : 0, comparison);
 
         _pendingCompareSelect = comparison;
-        _loaded = true;
-        // Source の変更で走る自動更新は抑止して、下の force 付き1回にまとめる
-        // （同じ内容の一覧に見えても本文が変わり得るので、こちらは必ず組み直す）。
-        _suppressModeChangeRefresh = true;
-        try
-        {
-            Source = DiffSource.Compare;
-        }
-        finally
-        {
-            _suppressModeChangeRefresh = false;
-        }
-        SetStatus("", isError: false);
+        // 同じ内容の一覧に見えても本文が変わり得るので、必ず組み直す（切り替えに伴う読み直しとは重ねない）。
+        SetSourceQuietly(DiffSource.Compare);
+        SetStatus("");
         NotifyStockedComparisons();
         _ = RefreshAsync(force: true);
     }
@@ -1103,10 +1044,7 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
                 range, GitTargetLabel, _rangeRepository, SelectedFile?.DisplayPath);
             ReturnableGitTargetLabel = GitTargetLabel;
         }
-        SetCommitRange(null);
-        OnPropertyChanged(nameof(CanOpenCommitInGit));
-        GitTargetLabel = "";
-        UpdateCanDiscard();
+        SetCommitRange(null, "");
         _ = RefreshAsync();
     }
 
@@ -1117,12 +1055,8 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
         if (_returnableGitTarget is not { } target || HasGitTarget) return;
         ForgetReturnableGitTarget();
         ResetCommitScope();
-        _loaded = true;
         _rangeRepository = target.Repository;   // 開いたときのリポジトリへ固定し直す（いま選んでいるものではなく）
-        SetCommitRange(target.Range);
-        OnPropertyChanged(nameof(CanOpenCommitInGit));
-        GitTargetLabel = target.Label;
-        UpdateCanDiscard();
+        SetCommitRange(target.Range, target.Label);
         await RefreshAsync();
         if (target.SelectedDisplayPath is { } path
             && Files.FirstOrDefault(f => string.Equals(f.DisplayPath, path, StringComparison.OrdinalIgnoreCase)) is { } file)
@@ -1262,13 +1196,7 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
         _reselectingSameFile = reselect is not null;
         try { SelectedFile = reselect ?? Files.FirstOrDefault(); }
         finally { _reselectingSameFile = false; }
-        if (SelectedFile is null)
-        {
-            DiffRows.Clear();
-            SetSideRowsItem(null);
-            SetSideShown(DiffShownSides.Both);
-            SideRows.Clear();
-        }
+        if (SelectedFile is null) ClearDiffBody();
         if (IsChapterView) await LoadAndAutoJumpAsync(null);
     }
 
@@ -1290,8 +1218,7 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
         if (!ReferenceEquals(_pendingRange, pending)) return refreshGeneration == Volatile.Read(ref _refreshGeneration);
         if (range.HasError)
         {
-            SetCommitRange(null);
-            _rangeFailure = range.Error;
+            SetCommitRange(null, failure: range.Error);
         }
         else
         {
@@ -1302,8 +1229,6 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
                 TrackOtherRepositories();   // 選んでいるリポジトリの外（ワークツリー）の書き込みも拾えるように見張る
             }
         }
-        OnPropertyChanged(nameof(CanOpenCommitInGit));
-        UpdateCanDiscard();
         return true;
     }
 
@@ -1317,10 +1242,7 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
     {
         if (_commitRange is not null)
         {
-            SetCommitRange(null);
-            _rangeFailure = message;
-            OnPropertyChanged(nameof(CanOpenCommitInGit));
-            UpdateCanDiscard();
+            SetCommitRange(null, failure: message);
             ClearFiles(message);
             return true;
         }
@@ -1340,10 +1262,7 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
         EmptyMessage = emptyMessage;
         OnPropertyChanged(nameof(FileListHeader));
         SelectedFile = null;
-        DiffRows.Clear();
-        SetSideRowsItem(null);
-        SetSideShown(DiffShownSides.Both);
-        SideRows.Clear();
+        ClearDiffBody();
     }
 
     // ===== 操作 =====
@@ -1400,23 +1319,13 @@ public sealed partial class DiffSessionViewModel : ObservableObject, IDisposable
         if (item?.Entry is not { } entry || _commitRange is not null) return;
 
         var detail = entry.IsUntracked ? "未追跡ファイルなので削除されます。" : "作業ツリーの変更が失われます。";
-        var answer = Dialogs.Message(
-            Application.Current?.MainWindow!,
-            $"{item.DisplayPath} の変更を破棄しますか？\n{detail}",
-            "変更の破棄", MessageBoxButton.YesNo, MessageBoxImage.Warning);
-        if (answer != MessageBoxResult.Yes) return;
+        if (!Dialogs.Confirm($"{item.DisplayPath} の変更を破棄しますか？\n{detail}", "変更の破棄")) return;
 
         // 破棄が成功すると GitService が RepositoryChanged を発火し、一覧は自動で読み直される。
-        var result = await _commands.DiscardAsync(item);
-        SetStatus(result.Message, !result.Success);
+        Show((await _git.ForItem(item).Commits.DiscardAsync(entry))
+            .Describe($"{item.DisplayPath} の変更を破棄しました。", "破棄に失敗しました"));
     }
 
     /// <summary>View（右クリック操作など）からペイン下部の実行結果メッセージを出す。</summary>
     public void SetStatusMessage(string message, bool isError) => SetStatus(message, isError);
-
-    private void SetStatus(string message, bool isError)
-    {
-        StatusMessage = message;
-        StatusIsError = isError;
-    }
 }
