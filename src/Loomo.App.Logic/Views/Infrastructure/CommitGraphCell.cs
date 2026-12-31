@@ -25,7 +25,7 @@ namespace sk0ya.Loomo.App.Views;
 /// 右側は切る。</para>
 ///
 /// <para>色は枝の番号から引く。テーマに依らない固定色にしてあるのは参照バッジ
-/// （<c>GitRefKindToBrushConverter</c>）と同じ考え方で、明暗どちらの地の上でも読める彩度に寄せている。</para>
+/// （<c>GitStatusColor.RefKind</c>）と同じ考え方で、明暗どちらの地の上でも読める彩度に寄せている。</para>
 /// </summary>
 public sealed class CommitGraphCell : FrameworkElement
 {

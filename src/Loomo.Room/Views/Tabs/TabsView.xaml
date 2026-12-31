@@ -326,10 +326,10 @@
                                        Visibility="{Binding ProblemMark.Text, Converter={StaticResource NonEmptyToVis}}">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
-                                        <Setter Property="Foreground" Value="#CCA700" />
+                                        <Setter Property="Foreground" Value="{DynamicResource ProblemWarning}" />
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding ProblemMark.HasErrors}" Value="True">
-                                                <Setter Property="Foreground" Value="#E57373" />
+                                                <Setter Property="Foreground" Value="{DynamicResource ErrorText}" />
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -423,7 +423,7 @@
                     <Setter TargetName="EntryTitle" Property="Foreground" Value="{DynamicResource Fg}" />
                 </MultiDataTrigger>
                 <DataTrigger Binding="{Binding IsTerminalLastFailed}" Value="True">
-                    <Setter TargetName="EntrySummary" Property="Foreground" Value="#E57373" />
+                    <Setter TargetName="EntrySummary" Property="Foreground" Value="{DynamicResource ErrorText}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsTerminalRunning}" Value="True">
                     <Setter TargetName="EntrySummary" Property="Foreground" Value="{DynamicResource Accent}" />

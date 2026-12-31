@@ -73,7 +73,7 @@
                                                    FontSize="{DynamicResource Fs11}" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                     <TextBlock Grid.Column="2" Text="{Binding LastCommitText}" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="3" Text="{Binding AheadText}" Foreground="#FFE5A23B"
+                                    <TextBlock Grid.Column="3" Text="{Binding AheadText}" Foreground="{DynamicResource WarningText}"
                                                VerticalAlignment="Center" ToolTip="上流へまだ送っていないコミット" />
                                     <TextBlock Grid.Column="4" Text="{Binding PullRequestText}" VerticalAlignment="Center"
                                                ToolTip="オープンな PR がある（最初の印は付けません）" />

@@ -22,7 +22,7 @@
                 <Trigger Property="IsChecked" Value="True">
                     <Setter Property="Background" Value="#223D6B45" />
                     <Setter Property="BorderBrush" Value="#554BA35A" />
-                    <Setter Property="Foreground" Value="#FF8FD19E" />
+                    <Setter Property="Foreground" Value="{DynamicResource ToggleOnText}" />
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -226,10 +226,17 @@
                                        Visibility="{Binding ProblemMark.Text, Converter={StaticResource NonEmptyToVis}}">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
-                                        <Setter Property="Foreground" Value="#CCA700" />
+                                        <Setter Property="Foreground" Value="{DynamicResource ProblemWarning}" />
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding ProblemMark.HasErrors}" Value="True">
-                                                <Setter Property="Foreground" Value="#E57373" />
+                                                <Setter Property="Foreground" Value="{DynamicResource ErrorText}" />
+                                            </DataTrigger>
+                                            <!-- 選んだ行（アクセントの地）では、名前と同じ色にする。 -->
+                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsMultiSelected}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>

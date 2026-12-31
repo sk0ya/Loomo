@@ -71,9 +71,9 @@
         </Style>
 
         <!-- 行の警告（重複・連鎖の影）。押すと当該キーで絞り込むのでボタンだが、見た目はリンク。
-             色はテーマ非依存の警告色（Git の変更色と同系）。 -->
+             色は警告の文字色。 -->
         <Style x:Key="WarningLink" TargetType="Button">
-            <Setter Property="Foreground" Value="#E0A030" />
+            <Setter Property="Foreground" Value="{DynamicResource WarningText}" />
             <Setter Property="FontSize" Value="{DynamicResource Fs11}" />
             <Setter Property="HorizontalAlignment" Value="Left" />
             <Setter Property="Cursor" Value="Hand" />

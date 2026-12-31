@@ -472,7 +472,7 @@
                                 Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Border}"
                                 BorderThickness="1" Padding="2" Margin="0,2,0,0" MaxHeight="220">
                             <StackPanel>
-                                <TextBlock Text="{Binding AddressError}" Foreground="#FFE06C75"
+                                <TextBlock Text="{Binding AddressError}" Foreground="{DynamicResource ErrorText}"
                                            FontSize="{DynamicResource Fs11}" Margin="4,2"
                                            TextTrimming="CharacterEllipsis"
                                            Visibility="{Binding HasAddressError, Converter={StaticResource BoolToVis}}" />

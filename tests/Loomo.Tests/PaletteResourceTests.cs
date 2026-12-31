@@ -66,9 +66,9 @@ public class PaletteResourceTests
         });
     }
 
-    /// <summary>Git の状態色は暗い地に合わせた色がもとなので、明るいテーマでは読める濃さまで落とす。暗いテーマの見た目は変えない。</summary>
+    /// <summary>Git の状態・警告・エラーの文字色は暗い地に合わせた色がもとなので、明るいテーマでは読める濃さまで落とす。暗いテーマの見た目は変えない。</summary>
     [Fact]
-    public void 明るいテーマでもGitの状態色が読める()
+    public void 明るいテーマでも状態と警告の文字色が読める()
     {
         foreach (var theme in Enum.GetValues<AppTheme>().Select(BuiltInThemes.For))
         {
@@ -78,7 +78,8 @@ public class PaletteResourceTests
                 Assert.Equal(Color.FromRgb(0xE2, 0xC0, 0x8D), p["GitModified"]);
                 continue;
             }
-            foreach (var key in new[] { "GitModified", "GitAdded", "GitDeleted", "GitRenamed", "GitConflicted", "GitStaged", "GitIgnored" })
+            foreach (var key in new[] { "GitModified", "GitAdded", "GitDeleted", "GitRenamed", "GitConflicted", "GitStaged", "GitIgnored",
+                         "GitRemote", "GitIncoming", "ProblemWarning", "WarningText", "ErrorText", "ToggleOnText" })
                 foreach (var surface in new[] { "Bg", "BgAlt" })
                     Assert.True(ThemeManager.Contrast(p[key], p[surface]) >= (key == "GitIgnored" ? 3.0 : 4.5),
                         $"{theme.Name}: {surface} の上の {key} が {ThemeManager.Contrast(p[key], p[surface]):0.00}");

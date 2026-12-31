@@ -514,7 +514,7 @@ public static class AppPaletteBuilder
         var bg = t["background"];
         var header = ThemeManager.PaneHeaderTint(bg, accent, t["dim"]);
 
-        Color Git(string hex, double contrast = 4.5) => GitColor(t.IsLight, CustomThemeFormat.Parse(hex), bg, t["surface"], contrast);
+        Color Readable(string hex, double contrast = 4.5) => ReadableOnLight(t.IsLight, CustomThemeFormat.Parse(hex), bg, t["surface"], contrast);
 
         var search = t["searchHighlight"];
         return new Dictionary<string, Color>
@@ -542,19 +542,25 @@ public static class AppPaletteBuilder
             ["SymProperty"] = t["symProperty"],
             ["SymField"] = t["symField"],
             ["SymConstant"] = t["symConstant"],
-            ["GitModified"] = Git("#E2C08D"),
-            ["GitAdded"] = Git("#73C991"),
-            ["GitDeleted"] = Git("#C74E39"),
-            ["GitRenamed"] = Git("#6CB6FF"),
-            ["GitConflicted"] = Git("#E4676B"),
-            ["GitStaged"] = Git("#C792EA"),
-            ["GitIgnored"] = Git("#7F8490", 3.0),   // 無視対象は控えめのままにする
+            ["GitModified"] = Readable("#E2C08D"),
+            ["GitAdded"] = Readable("#73C991"),
+            ["GitDeleted"] = Readable("#C74E39"),
+            ["GitRenamed"] = Readable("#6CB6FF"),
+            ["GitConflicted"] = Readable("#E4676B"),
+            ["GitStaged"] = Readable("#C792EA"),
+            ["GitIgnored"] = Readable("#7F8490", 3.0),   // 無視対象は控えめのままにする
+            ["GitRemote"] = Readable("#9DA5B4"),
+            ["GitIncoming"] = Readable("#4FC1FF"),
+            ["ProblemWarning"] = Readable("#CCA700"),
+            ["WarningText"] = Readable("#E5A23B", 5.2),   // 同じ色を薄く敷いた札の上にも載る
+            ["ErrorText"] = Readable("#E57373"),
+            ["ToggleOnText"] = Readable("#8FD19E", 5.2),  // 緑を薄く敷いたボタンの上に載る
         };
     }
 
-    /// <summary>Git の状態色。もとの色は暗い地に合わせてあるので、明るいテーマでは色味を保ったまま、
+    /// <summary>意味で決まる文字色（Git の状態・警告・エラー）。もとの色は暗い地に合わせてあるので、明るいテーマでは色味を保ったまま、
     /// 本体と一段の面のどちらの上でも <paramref name="contrast"/> に届くまで濃くする。</summary>
-    private static Color GitColor(bool light, Color color, Color background, Color surface, double contrast)
+    private static Color ReadableOnLight(bool light, Color color, Color background, Color surface, double contrast)
     {
         if (!light) return color;
         var result = color;

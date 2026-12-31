@@ -57,7 +57,7 @@
         </Border>
 
         <TextBlock x:Name="ErrorText" Grid.Row="3"
-                   Foreground="#FFE4676B"
+                   Foreground="{DynamicResource ErrorText}"
                    FontSize="{DynamicResource Fs11}"
                    TextWrapping="Wrap"
                    Visibility="Collapsed"

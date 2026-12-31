@@ -57,7 +57,7 @@
         <!-- 基準を解決できなかった理由（空リポジトリ・ブランチ不在・分岐点なし）。
              黙って作業ツリーへ落とさず、なぜ空なのかをここに出す。 -->
         <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" MaxWidth="320"
-                   FontSize="{DynamicResource Fs11}" Foreground="#FFE57373" Margin="0,3,0,0"
+                   FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource ErrorText}" Margin="0,3,0,0"
                    Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}" />
     </StackPanel>
 </UserControl>

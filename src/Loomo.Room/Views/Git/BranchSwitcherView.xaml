@@ -129,7 +129,7 @@
                 <Button Style="{StaticResource BranchMenuItem}" FontSize="{DynamicResource Fs12}"
                         Content="＋ 新しいブランチ" Click="OnNewBranchClick" />
                 <TextBlock x:Name="StatusText" Margin="10,2,10,4" FontSize="{DynamicResource Fs11}"
-                           Foreground="#FFE57373" TextWrapping="Wrap"
+                           Foreground="{DynamicResource ErrorText}" TextWrapping="Wrap"
                            MaxHeight="80" Visibility="Collapsed" />
             </StackPanel>
 

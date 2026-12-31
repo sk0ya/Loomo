@@ -112,6 +112,7 @@ public class UserThemeTests
             "Fg", "FgDim", "SearchHighlight", "SelectionBg", "Success", "Error",
             "SymNamespace", "SymType", "SymInterface", "SymEnum", "SymMethod", "SymProperty", "SymField", "SymConstant",
             "GitModified", "GitAdded", "GitDeleted", "GitRenamed", "GitConflicted", "GitStaged", "GitIgnored",
+            "GitRemote", "GitIncoming", "ProblemWarning", "WarningText", "ErrorText", "ToggleOnText",
         ];
         return keys;
     }

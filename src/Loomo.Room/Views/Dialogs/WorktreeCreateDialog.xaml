@@ -80,7 +80,7 @@
                   Foreground="{DynamicResource Fg}" Content="Claude Code で始める（課題の番号とタイトルを渡す）" />
 
         <TextBlock x:Name="ErrorText" Grid.Row="7" Grid.Column="0" Grid.ColumnSpan="2"
-                   Foreground="#FFE4676B" FontSize="{DynamicResource Fs11}" TextWrapping="Wrap"
+                   Foreground="{DynamicResource ErrorText}" FontSize="{DynamicResource Fs11}" TextWrapping="Wrap"
                    Visibility="Collapsed" Margin="0,8,0,0" />
 
         <StackPanel Grid.Row="8" Grid.Column="0" Grid.ColumnSpan="2" Orientation="Horizontal"

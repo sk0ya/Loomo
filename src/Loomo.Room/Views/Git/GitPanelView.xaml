@@ -683,7 +683,7 @@
                         <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding StatusIsError}" Value="True">
-                                <Setter Property="Foreground" Value="#FFE57373" />
+                                <Setter Property="Foreground" Value="{DynamicResource ErrorText}" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding StatusMessage}" Value="">
                                 <Setter Property="Visibility" Value="Collapsed" />
@@ -700,7 +700,7 @@
             <!-- 基準に対する変更一覧そのものが取れなかった理由。黙って「変更なし」に見せないための一行
                  （基準を解決できなかった理由は上の GitCompareBaseView が出すので、ここには出ない）。 -->
             <TextBlock DockPanel.Dock="Top" Margin="12,0,12,4" FontSize="{DynamicResource Fs11}"
-                       Text="{Binding CompareBaseError}" TextWrapping="Wrap" Foreground="#FFE57373"
+                       Text="{Binding CompareBaseError}" TextWrapping="Wrap" Foreground="{DynamicResource ErrorText}"
                        Visibility="{Binding CompareBaseError, Converter={StaticResource NonEmptyToVis}}" />
 
             <!-- 変更一覧。上はステージ済み（プレーンなリスト＝コミット対象）、下は作業ツリーを

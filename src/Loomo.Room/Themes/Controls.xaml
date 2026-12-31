@@ -23,7 +23,6 @@
     <conv:AllTrueToVisibilityConverter x:Key="AllTrueToVisibilityConverter" />
     <conv:EqualityToVisibilityConverter x:Key="EqualityToVis" />
     <conv:DictionaryLookupConverter x:Key="DictionaryLookup" />
-    <conv:GitRefKindToBrushConverter x:Key="GitRefKindBrush" />
     <conv:RelativeDateConverter x:Key="RelativeDate" />
     <conv:LastPathSegmentConverter x:Key="LastPathSegment" />
 

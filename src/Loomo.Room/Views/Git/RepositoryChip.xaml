@@ -50,9 +50,8 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
-        <!-- 変更の数。選んだ行（アクセントの地）の上では状態色が読めないので、行の文字と同じ色にする。 -->
-        <Style x:Key="ChangesPart" TargetType="Button" BasedOn="{StaticResource ChipPart}">
-            <Setter Property="Foreground" Value="{DynamicResource GitModified}" />
+        <!-- 状態を色で表す部分。選んだ行（アクセントの地）の上では状態色が読めないので、行の文字と同じ色にする。 -->
+        <Style x:Key="StatePart" TargetType="Button" BasedOn="{StaticResource ChipPart}">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=TreeViewItem}, FallbackValue=False}" Value="True">
                     <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
@@ -61,6 +60,15 @@
                     <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
                 </DataTrigger>
             </Style.Triggers>
+        </Style>
+        <Style x:Key="ChangesPart" TargetType="Button" BasedOn="{StaticResource StatePart}">
+            <Setter Property="Foreground" Value="{DynamicResource GitModified}" />
+        </Style>
+        <Style x:Key="IncomingPart" TargetType="Button" BasedOn="{StaticResource StatePart}">
+            <Setter Property="Foreground" Value="{DynamicResource GitIncoming}" />
+        </Style>
+        <Style x:Key="AlertPart" TargetType="Button" BasedOn="{StaticResource StatePart}">
+            <Setter Property="Foreground" Value="{DynamicResource ErrorText}" />
         </Style>
     </UserControl.Resources>
 
@@ -97,14 +105,14 @@
         </Button>
         <Button Style="{StaticResource ChipPart}" Content="{Binding AheadText}" Command="{Binding FetchCommand}"
                 ToolTip="送っていないコミット（押すと取得）" />
-        <Button Style="{StaticResource ChipPart}" Content="{Binding BehindText}" Command="{Binding PullCommand}"
-                Foreground="#4FC1FF" ToolTip="取り込んでいないコミット（押すと取り込み）" />
+        <Button Style="{StaticResource IncomingPart}" Content="{Binding BehindText}" Command="{Binding PullCommand}"
+                ToolTip="取り込んでいないコミット（押すと取り込み）" />
         <Button Style="{StaticResource ChangesPart}" Content="{Binding ChangesText}" Command="{Binding OpenChangesCommand}"
                 ToolTip="変更のあるファイル（押すと Git パネル）" />
-        <Button Style="{StaticResource ChipPart}" Content="{Binding OperationText}" Command="{Binding OpenChangesCommand}"
-                Foreground="#E57373" FontWeight="SemiBold" ToolTip="途中で止まっている操作（押すと Git パネル）" />
-        <Button Style="{StaticResource ChipPart}" Content="{Binding ConflictText}" Command="{Binding OpenChangesCommand}"
-                Foreground="#E57373" FontWeight="SemiBold" ToolTip="競合（押すと Git パネル）" />
+        <Button Style="{StaticResource AlertPart}" Content="{Binding OperationText}" Command="{Binding OpenChangesCommand}"
+                FontWeight="SemiBold" ToolTip="途中で止まっている操作（押すと Git パネル）" />
+        <Button Style="{StaticResource AlertPart}" Content="{Binding ConflictText}" Command="{Binding OpenChangesCommand}"
+                FontWeight="SemiBold" ToolTip="競合（押すと Git パネル）" />
         <TextBlock Text="…" Margin="2,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource FgDim}"
                    FontSize="{DynamicResource Fs11}" ToolTip="取得中">
             <TextBlock.Style>
@@ -118,11 +126,18 @@
                 </Style>
             </TextBlock.Style>
         </TextBlock>
-        <TextBlock Text="✕" Margin="2,0,0,0" VerticalAlignment="Center" Foreground="#E57373"
+        <TextBlock Text="✕" Margin="2,0,0,0" VerticalAlignment="Center"
                    FontSize="{DynamicResource Fs11}" ToolTip="{Binding LastError}">
             <TextBlock.Style>
                 <Style TargetType="TextBlock">
+                    <Setter Property="Foreground" Value="{DynamicResource ErrorText}" />
                     <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=TreeViewItem}, FallbackValue=False}" Value="True">
+                            <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}, FallbackValue=False}" Value="True">
+                            <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
+                        </DataTrigger>
                         <DataTrigger Binding="{Binding LastError}" Value="">
                             <Setter Property="Visibility" Value="Collapsed" />
                         </DataTrigger>

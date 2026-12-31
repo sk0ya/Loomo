@@ -76,7 +76,7 @@
                                     <TextBlock Grid.Column="2" Text="{Binding SizeText}" TextAlignment="Right"
                                                Margin="0,0,10,0" VerticalAlignment="Center" FontFamily="Consolas" />
                                     <TextBlock Grid.Column="3" Text="{Binding LastActivityText}" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="4" Text="{Binding ChangesText}" Foreground="#FFE5A23B"
+                                    <TextBlock Grid.Column="4" Text="{Binding ChangesText}" Foreground="{DynamicResource WarningText}"
                                                VerticalAlignment="Center" ToolTip="未コミットの変更（未追跡を含む）" />
                                     <TextBlock Grid.Column="5" Text="{Binding ReasonText}" TextTrimming="CharacterEllipsis"
                                                Foreground="{DynamicResource FgDim}" VerticalAlignment="Center"

@@ -139,7 +139,7 @@
                                       ToolTip="どのブランチ・タグからも辿れないコミットだけを表示（リセットやリベースで外れたもの）">
                             <TextBlock FontSize="{DynamicResource Fs12}">
                                 <Run Text="⚠ 辿れないコミット" /><Run Text=" " /><Run
-                                    Text="{Binding Reflog.LostCount, Mode=OneWay}" Foreground="#FFE5A23B" />
+                                    Text="{Binding Reflog.LostCount, Mode=OneWay}" Foreground="{DynamicResource WarningText}" />
                             </TextBlock>
                         </ToggleButton>
                     </WrapPanel>
@@ -190,7 +190,7 @@
                                 <Border DockPanel.Dock="Right" Style="{StaticResource LostBadge}" Margin="6,0,0,0"
                                         ToolTip="どのブランチ・タグからも辿れないコミット（ブランチを作れば取り戻せる）"
                                         Visibility="{Binding IsLost, Converter={StaticResource BoolToVis}}">
-                                    <TextBlock Text="辿れない" FontSize="{DynamicResource Fs10}" Foreground="#FFE5A23B" />
+                                    <TextBlock Text="辿れない" FontSize="{DynamicResource Fs10}" Foreground="{DynamicResource WarningText}" />
                                 </Border>
                                 <TextBlock DockPanel.Dock="Left" Text="{Binding TimeLabel}" Width="40"
                                            FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource Fs11}"

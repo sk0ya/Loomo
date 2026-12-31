@@ -51,7 +51,7 @@
                    Text="左と右の中身の差をそのまま比べます。ワークツリーは未コミットの編集と新しいファイルも含めます。右がいま開いているワークツリーなら、差分の右側をその場で編集できます。&#x0a;自分が入れた変更だけを見たいときは、ワークツリーの右クリック「ブランチ元から入れた変更」を使ってください。" />
 
         <TextBlock x:Name="ErrorText" Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="3"
-                   Foreground="#FFE4676B" FontSize="{DynamicResource Fs11}" TextWrapping="Wrap"
+                   Foreground="{DynamicResource ErrorText}" FontSize="{DynamicResource Fs11}" TextWrapping="Wrap"
                    Visibility="Collapsed" Margin="0,8,0,0" />
 
         <StackPanel Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3" Orientation="Horizontal"
