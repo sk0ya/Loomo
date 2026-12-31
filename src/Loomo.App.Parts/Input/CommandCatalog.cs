@@ -116,7 +116,6 @@ public static class CommandCatalog
         new CommandDescriptor("sidebar.running", CatRoom, "動いているものを開く", null),   // 名前はサイドバーにあった頃のまま（人の割り当てを残す）
         new CommandDescriptor("room.workItems", CatRoom, "自分の Work Items を開く", null),
         new CommandDescriptor("pane.files", CatRoom, "ファイル一覧を開く", null),   // 名前はペインだった頃のまま（人の割り当てを残す）
-        new CommandDescriptor("pane.grabble", CatRoom, "Grabble を開く", null),   // 同上
         new CommandDescriptor("room.tile", CatRoom, "ワークスペースを左右に並べる／並べるのをやめる", null),
         new CommandDescriptor("room.moveLeft", CatRoom, "このワークスペースのタブを左へ動かす", null),
         new CommandDescriptor("room.moveRight", CatRoom, "このワークスペースのタブを右へ動かす", null),
@@ -176,6 +175,8 @@ public static class CommandCatalog
         new CommandDescriptor("pane.browserSupport", CatPane, "ブラウザサポートを開く", null),
         // Viewer（頼むと生える道具・§44.2）も既定キーなし。
         new CommandDescriptor("pane.viewer", CatPane, "Viewerを開く", null),
+        // Grabble（思いつきを話題ごとに整理する道具）も既定キーなし（脇に出しておく面）。
+        new CommandDescriptor("pane.grabble", CatPane, "Grabble を開く", null),
 
         // ===== 検索 =====
         // pane.search は検索の画面の外では開く、検索の画面内では次の対象へ切り替える。

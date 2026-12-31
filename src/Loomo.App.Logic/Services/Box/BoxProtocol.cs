@@ -92,7 +92,7 @@ internal static class BoxCommand
     public const string Move = "move", ToggleMaximize = "maximize", Minimize = "minimize", CloseBox = "closeAll";
     public const string NewRoom = "new", NextRoom = "next", PreviousRoom = "previous", TileRoom = "tile", CloseRoom = "close";
     public const string MoveRoomLeft = "moveLeft", MoveRoomRight = "moveRight", RoomToNewWindow = "newWindow";
-    public const string ShowRunning = "running", ShowWorkItems = "workItems", ShowFiles = "files", ShowGrabble = "grabble";
+    public const string ShowRunning = "running", ShowWorkItems = "workItems", ShowFiles = "files";
     /// <summary>部屋で検索の画面を開いた。探す場所を検索欄のものに合わせてほしい。</summary>
     public const string SearchPlace = "searchPlace";
     /// <summary>部屋の検索の画面で、このワークスペースだけに戻した。検索欄も合わせてほしい。</summary>

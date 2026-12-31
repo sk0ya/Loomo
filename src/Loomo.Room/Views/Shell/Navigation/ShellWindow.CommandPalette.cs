@@ -269,7 +269,6 @@ public partial class ShellWindow {
         list.Add(new("ワークスペースのタブ", "動いているもの", () => _boxed?.Command(BoxCommand.ShowRunning), Sc("sidebar.running"), "sidebar.running"));
         list.Add(new("ワークスペースのタブ", "自分の Work Items（Azure DevOps）", () => _boxed?.Command(BoxCommand.ShowWorkItems), Sc("room.workItems"), "room.workItems"));
         list.Add(new("ワークスペースのタブ", "ファイル一覧", () => _boxed?.Command(BoxCommand.ShowFiles), Sc("pane.files"), "pane.files"));
-        list.Add(new("ワークスペースのタブ", "Grabble", () => _boxed?.Command(BoxCommand.ShowGrabble), Sc("pane.grabble"), "pane.grabble"));
         list.Add(new("サイドバー", "設定", () => _vm.ShowSettingsCommand.Execute(null), Sc("sidebar.settings"), "sidebar.settings"));
         list.Add(new("サイドバー", "外観（テーマ）", () => _vm.ShowAppearanceCommand.Execute(null), Sc("sidebar.appearance"), "sidebar.appearance"));
         list.Add(new("外観", "カラーテーマを選ぶ", () => ThemePicker.Open(), Sc("appearance.pickTheme"), "appearance.pickTheme") { Keywords = "theme color テーマ 配色" });

@@ -5,19 +5,18 @@ using sk0ya.Loomo.Services.Grabble;
 
 namespace sk0ya.Loomo.Tests;
 
-/// <summary>Grabble：ページの頼み（ブリッジの op）への答え方と、claude -p の出力の読み方（純粋・一時フォルダー）。</summary>
+/// <summary>Grabble のペイン：ページの頼み（ブリッジの op）への答え方と、claude -p の出力の読み方（純粋・一時フォルダー）。</summary>
 public sealed class GrabbleFeatureTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "loomo-grabble-test-" + Guid.NewGuid().ToString("N"));
     private readonly List<(string Prompt, string? Tier, string? System)> _asked = [];
-    private readonly GrabbleStateStore _store;
     private readonly GrabbleFeature _feature;
     private static readonly Guid Ws = Guid.Parse("0123456789abcdef0123456789abcdef");
     private static string Page(Guid ws) => GrabbleFeature.PageUri(ws, light: false);
 
     public GrabbleFeatureTests()
     {
-        _feature = new GrabbleFeature(_store = new GrabbleStateStore(_dir), (prompt, tier, system) =>
+        _feature = new GrabbleFeature(new GrabbleStateStore(_dir), (prompt, tier, system) =>
         {
             _asked.Add((prompt, tier, system));
             return Task.FromResult(new GrabbleClaudeResult("{\"islands\":[]}", "claude-haiku", new GrabbleClaudeUsage(2, 30, 700, 0), null));
@@ -93,23 +92,6 @@ public sealed class GrabbleFeatureTests : IDisposable
         Assert.Equal("{\"b\":2}", Result(await _feature.HandleAsync("""{"id":10,"op":"stateLoad"}""", Page(other)), 10).GetString());
         Assert.Equal(JsonValueKind.Null,
             Result(await _feature.HandleAsync("""{"id":11,"op":"stateLoad"}""", Page(Guid.NewGuid())), 11).ValueKind);
-    }
-
-    /// <summary>書くのは箱、読むのは部屋（別のプロセス）。書いている最中に読んでも、欠けたメモや「無い」にはならない。</summary>
-    [Fact]
-    public async Task State_ReadByAnotherStore_IsNeverPartial()
-    {
-        using var writer = new GrabbleStateStore(_dir);
-        using var reader = new GrabbleStateStore(_dir);
-        writer.Save(Ws, new string('a', 200_000));
-        writer.Flush();
-        for (var i = 0; i < 20; i++)
-        {
-            writer.Save(Ws, new string((char)('b' + i), 200_000));
-            var text = await reader.LoadAsync(Ws);
-            Assert.Equal(200_000, text?.Length);
-            Assert.Single(text!.Distinct());
-        }
     }
 
     [Fact]
@@ -221,9 +203,8 @@ public sealed class GrabbleFeatureTests : IDisposable
     public async Task Notes_AreReadFromTheWorkspacesSavedState()
     {
         await _feature.HandleAsync(JsonSerializer.Serialize(new { id = 1, op = "stateSave", content = NotesJson }), Page(Ws));
-        _store.Flush();
-        Assert.Contains("明日の会議の資料を作る", GrabbleNotes.Describe(await new GrabbleStateStore(_dir).LoadAsync(Ws)));
-        Assert.Equal(GrabbleNotes.Empty, GrabbleNotes.Describe(await new GrabbleStateStore(_dir).LoadAsync(Guid.NewGuid())));
+        Assert.Contains("明日の会議の資料を作る", GrabbleNotes.Describe(await _feature.LoadNotesAsync(Ws)));
+        Assert.Equal(GrabbleNotes.Empty, GrabbleNotes.Describe(await _feature.LoadNotesAsync(Guid.NewGuid())));
     }
 
     [Fact]

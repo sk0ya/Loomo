@@ -172,9 +172,6 @@ public sealed class TitleBarSettings
     public List<string> Left { get; set; } = [];
     public List<string> Right { get; set; } = [];
     public List<string> Hidden { get; set; } = [];
-    /// <summary>Grabble の窓の大きさ（部屋を並べる区画に対する割合）。</summary>
-    public double GrabbleWidth { get; set; } = 0.5;
-    public double GrabbleHeight { get; set; } = 0.7;
 }
 
 /// <summary>ActivityBar（左端の縦帯）の項目配置。Loomo の ActivityBar は上段（画面の上から）と

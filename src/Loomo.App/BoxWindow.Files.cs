@@ -23,7 +23,6 @@ internal sealed partial class BoxWindow
         {
             _running.Close();
             _work.Close();
-            _grabbleWindow.Dismiss();
             if (_filesView is null)
             {
                 _filesView = new FilesBoardView { Margin = new Thickness(4), DataContext = _files.Value };   // 余白は大きさを変える縁

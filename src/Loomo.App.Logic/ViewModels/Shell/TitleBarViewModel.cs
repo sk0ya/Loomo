@@ -22,9 +22,9 @@ public sealed class TitleBarItem(string id, string label, TitleBarViewModel owne
 /// メニュー・タブ・＋・窓のボタンは無いと操作できなくなるので、ここには含めない。</summary>
 public sealed class TitleBarViewModel : ObservableObject
 {
-    public const string Running = "running", WorkItems = "workitems", Files = "files", Grabble = "grabble", Search = "search", Tile = "tile";
+    public const string Running = "running", WorkItems = "workitems", Files = "files", Search = "search", Tile = "tile";
 
-    private static readonly string[] DefaultLeft = [Running, WorkItems, Files, Grabble], DefaultRight = [Search, Tile];
+    private static readonly string[] DefaultLeft = [Running, WorkItems, Files], DefaultRight = [Search, Tile];
 
     private readonly LoomoSettings _settings;
     private readonly SettingsStore? _store;
@@ -37,7 +37,6 @@ public sealed class TitleBarViewModel : ObservableObject
             new(Running, "動いているもの", this),
             new(WorkItems, "自分の Work Items", this),
             new(Files, "ファイル一覧", this),
-            new(Grabble, "Grabble", this),
             new(Search, "検索", this),
             new(Tile, "左右に並べる", this),
         ];
@@ -55,17 +54,6 @@ public sealed class TitleBarViewModel : ObservableObject
     public IReadOnlyList<TitleBarItem> ShownRight => Shown(Right);
 
     private IReadOnlyList<TitleBarItem> Shown(IEnumerable<string> ids) => ids.Where(id => !IsHidden(id)).Select(id => Items.First(i => i.Id == id)).ToList();
-
-    /// <summary>Grabble の窓の大きさ（部屋を並べる区画に対する割合）。</summary>
-    public (double Width, double Height) GrabbleSize => (Share(_settings.TitleBar.GrabbleWidth, 0.5), Share(_settings.TitleBar.GrabbleHeight, 0.7));
-
-    public void ResizeGrabble(double width, double height)
-    {
-        (_settings.TitleBar.GrabbleWidth, _settings.TitleBar.GrabbleHeight) = (Share(width, 0.5), Share(height, 0.7));
-        _store?.Save(_settings);
-    }
-
-    private static double Share(double value, double fallback) => double.IsFinite(value) ? Math.Clamp(value, 0.2, 1) : fallback;
 
     /// <summary>並びか出し入れが変わった。</summary>
     public event Action? Changed;

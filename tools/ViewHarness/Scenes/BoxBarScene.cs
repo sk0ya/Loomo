@@ -33,7 +33,7 @@ public sealed class BoxBarScene : IScene
         _window = new BoxWindow(_box, workspaces, new Lazy<BoxSettingsViewModel>(() => throw new NotSupportedException()), new TaskbarWorkspaceRecentService(),
             _titleBar = new TitleBarViewModel(settings), new WorkItemsViewModel(settings, new SettingsStore(Path.Combine(temp, "settings.json")), new AzureDevOpsPatStore(),
                 new AzureDevOpsSignIn(Path.Combine(temp, "msal")), new AzureDevOpsWorkItemClient()),
-            new Lazy<FilesBoardViewModel>(() => throw new NotSupportedException()), new Lazy<GrabbleFeature>(() => throw new NotSupportedException()));
+            new Lazy<FilesBoardViewModel>(() => throw new NotSupportedException()));
         Show(("Loomo", true, false, false));
         var content = (FrameworkElement)_window.Content;
         _window.Content = null;

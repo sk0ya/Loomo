@@ -21,7 +21,7 @@ public partial class ShellWindow {
             ClaudeHooks, ClaudeStop, ClaudeChanges, Provenance,
             this, this, this, this, this, this,
             () => TerminalOutputs.Active, id => TerminalStatus.Title(id),
-            new GrabbleStateStore(GrabbleStateStore.DefaultDirectory), () => _vm.Workspaces.ActiveWorkspace?.Id);
+            Grabble, () => _vm.Workspaces.ActiveWorkspace?.Id);
         feature.ReviewMarksChanged += control => _pullRequestComments.RefreshExtraMarkers(control);
         return feature;
     }

@@ -27,8 +27,6 @@ internal interface IBoxView
     void ToggleWorkItems();
     /// <summary>ファイル一覧を開く（開いていれば閉じる）。</summary>
     void ToggleFiles();
-    /// <summary>Grabble を開く（開いていれば閉じる）。</summary>
-    void ToggleGrabble();
     /// <summary>ファイル一覧の、そのワークスペースのカラムで場所を出す。</summary>
     void ShowFiles(FilesPlaceOrder order);
     void ShowError(string message);
@@ -607,7 +605,6 @@ internal sealed partial class BoxController : IDisposable
             case BoxCommand.ShowRunning: _view?.ToggleRunning(); break;
             case BoxCommand.ShowWorkItems: _view?.ToggleWorkItems(); break;
             case BoxCommand.ShowFiles: _view?.ToggleFiles(); break;
-            case BoxCommand.ShowGrabble: _view?.ToggleGrabble(); break;
             case BoxCommand.SearchPlace: SendSearchPlace(); break;
             case BoxCommand.SearchHere: SearchIn(null); break;
             case BoxCommand.NextRoom when _layout.Neighbour(1) is { } next: Select(next); break;

@@ -27,7 +27,7 @@ public sealed class DockLayoutCoordinator
     public static readonly PaneKind[] DockOrder =
     [
         PaneKind.Editor, PaneKind.Terminal, PaneKind.Browser, PaneKind.EditorSupport, PaneKind.Git,
-        PaneKind.Viewer,
+        PaneKind.Viewer, PaneKind.Grabble,
     ];
 
     /// <summary>ドックに出せる面か（＝<see cref="DockOrder"/> に居るか）。
@@ -53,6 +53,8 @@ public sealed class DockLayoutCoordinator
             [PaneKind.Git] = DockRegion.Bottom,
             // Viewerは脇に出しておく小さな道具（§44.2）。
             [PaneKind.Viewer] = DockRegion.Right,
+            // Grabble は作業の脇に出しておいて、思いついたら打つ面（Viewer と同じ右）。
+            [PaneKind.Grabble] = DockRegion.Right,
         };
 
     /// <summary>ドックをまだ一度も組んでいない部屋を復元するときに、下／右へ出しておく面。
