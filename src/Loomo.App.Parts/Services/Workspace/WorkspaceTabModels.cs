@@ -118,6 +118,9 @@ internal sealed record BrowserTab(Guid Id, WebView2CompositionControl InitialVie
         /// <summary>このタブで何を調べ始めたか（§41.12。右クリック「ブラウザへ送る」で付き、子のタブへ引き継ぐ）。</summary>
         public BrowserSearchOrigin? SearchOrigin { get; set; }
 
+        /// <summary>人が開いた「新しいタブ」か（§41.15。空白のページは、ポップアップや HTML を流し込むタブも使うので URL では分からない）。</summary>
+        public bool IsStartPage { get; init; }
+
         /// <summary>最後に得たページタイトル。WebView2未実体化時の保存・復元にも使用する。</summary>
         public string? Title { get; set; }
 

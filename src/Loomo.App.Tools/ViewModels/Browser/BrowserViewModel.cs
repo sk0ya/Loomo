@@ -460,6 +460,10 @@ public sealed partial class BrowserViewModel : ObservableObject
             _ = Library;
     }
 
+    /// <summary>見たことのある、自分のパソコンのサーバーのページ（新しいタブの一覧・§41.15）。</summary>
+    internal IReadOnlyList<BrowserHistoryEntry> LocalHistory()
+        => Library.History.Where(h => LocalServers.LocalUri(h.Url) is not null).ToList();
+
     /// <summary>バーのブックマークを開く（フォルダーの項目は帯から落ちる一枚を開くだけで、ここへは来ない）。</summary>
     [RelayCommand]
     private void OpenBookmarkBarItem(BrowserBookmarkBarItemViewModel? item)

@@ -340,7 +340,7 @@
             <Grid Grid.Column="4" Margin="6,0">
                 <TextBox x:Name="BrowserAddressBox" MinHeight="28"
                          VerticalContentAlignment="Center"
-                         KeyDown="OnBrowserAddressKeyDown"
+                         PreviewKeyDown="OnBrowserAddressKeyDown"
                          TextChanged="OnBrowserAddressTextChanged"
                          LostKeyboardFocus="OnBrowserAddressLostFocus" />
                 <!-- 空の欄の案内（空白のページのとき・打ち始めたら消える）。押下は下の欄へ通す。 -->

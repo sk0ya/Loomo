@@ -3,7 +3,22 @@ namespace sk0ya.Loomo.App.Views;
 /// <summary>ShellWindow: ブラウザペイン（§21.5・<see cref="BrowserPaneController"/>）を組み立てる。軌跡と切り離した窓は下の <see cref="IBrowserPaneView"/> の実装。</summary>
 public partial class ShellWindow : IBrowserPaneView, IBrowserPaneChromeHost {
     private BrowserPaneController? _browserRoomFeature;
-    private BrowserPaneController BrowserRoom => _browserRoomFeature ??= new BrowserPaneController(this, _browser, _tabIcons, _editor, () => _keyboard, BrowserSupport, BrowserScreen, BrowserImport, BrowserPane, () => PaneContent<BrowserPaneChromeView>(BrowserChromeHost), BrowserFindBox, BrowserContentHost, _tabs, _vm, _settings, this, this, this, this, this);
+    private BrowserPaneController BrowserRoom => _browserRoomFeature ??= CreateBrowserRoom();
+    private BrowserPaneController CreateBrowserRoom() {
+        var browser = new BrowserPaneController(this, _browser, _tabIcons, _editor, () => _keyboard, TerminalStatus, this, BrowserSupport, BrowserScreen, BrowserImport, BrowserPane, () => PaneContent<BrowserPaneChromeView>(BrowserChromeHost), BrowserFindBox, BrowserContentHost, _tabs, _vm, _settings, this, this, this, this, this);
+        // 新しいタブの一覧は、初めて出すときに作ってページの上へ重ねる。
+        LocalServerListView? list = null;
+        var model = browser.StartPage.Model;
+        model.PropertyChanged += (_, _) => {
+            if (list is null) {
+                if (!model.IsShown)
+                    return;
+                BrowserSideGrid.Children.Add(list = new LocalServerListView(model));
+            }
+            list.Visibility = model.IsShown ? Visibility.Visible : Visibility.Collapsed;
+        };
+        return browser;
+    }
     private void OnBrowserBack(object sender, RoutedEventArgs e) => BrowserRoom.OnBrowserBack(sender, e);
     private void OnBrowserForward(object sender, RoutedEventArgs e) => BrowserRoom.OnBrowserForward(sender, e);
     private void OnBrowserReload(object sender, RoutedEventArgs e) => BrowserRoom.OnBrowserReload(sender, e);

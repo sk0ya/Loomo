@@ -54,7 +54,7 @@ internal sealed partial class BrowserPaneController
 
     /// <param name="keyboard">キーの振り分け（ブラウザで押したキーを部屋のコマンドへ渡す）。</param>
     public BrowserPaneController(IBrowserPaneView view, BrowserService browserService, TabIconService tabIcons, EditorService editorService,
-        Func<KeyboardDispatcher?> keyboard, BrowserSupportFeature browserSupport, BrowserScreenFeature browserScreen, BrowserImportFeature browserImport,
+        Func<KeyboardDispatcher?> keyboard, TerminalStatusBoard terminalStatus, IRoomTerminals terminals, BrowserSupportFeature browserSupport, BrowserScreenFeature browserScreen, BrowserImportFeature browserImport,
         DockPanel browserPane, Func<IBrowserPaneChrome> realizeChrome, TextBox browserFindBox, Grid browserContentHost, RoomTabs tabs, ShellViewModel vm, LoomoSettings settings, IRoomBrowser browser, IRoomEditors editors, IRoomPanes panes, IRoomWorkspace room, IRoomWindow window)
     {
         this.view = view;
@@ -81,7 +81,12 @@ internal sealed partial class BrowserPaneController
         this.panes = panes;
         this.room = room;
         this.window = window;
+        StartPage = new BrowserStartPage(vm.Browser, terminalStatus, terminals, browserPane, () => _activeBrowserTab, () => Views.LeafCount > 1);
+        StartPage.Model.OpenRequested += NavigateBrowser;
     }
+
+    /// <summary>新しいタブに並べる、動いているローカルのサーバー（§41.15）。</summary>
+    public BrowserStartPage StartPage { get; }
 
     private System.Windows.Threading.Dispatcher Dispatcher => window.Window.Dispatcher;
     private List<BrowserTab> _browserTabs => _tabs.Browsers;
@@ -127,7 +132,9 @@ internal sealed partial class BrowserPaneController
         => BrowserNavigationCommand.ReloadOrStop(
             ActiveBrowserCore, _activeBrowserTab?.IsLoading == true);
     public async void OnBrowserNewTab(object sender, RoutedEventArgs e) {
-        await CreateBrowserTabAsync(DefaultBrowserUrl);
+        // 動いているローカルのサーバーがあれば、それを並べた空白のページ。無ければ既定のページ。
+        var servers = StartPage.HasServers();
+        await CreateBrowserTabAsync(servers ? StartPageUrl : DefaultBrowserUrl, requestedTitle: servers ? StartPageTitle : null);
         FocusBrowserAddress();
         SaveActiveWorkspaceSnapshot();
     }
@@ -236,7 +243,8 @@ internal sealed partial class BrowserPaneController
         var id = requestedId ?? Guid.NewGuid();
         var view = CreateBrowserView();
         var tab = new BrowserTab(id, view) {
-            PendingUrl = navigateSelf ? WorkspaceSessionCoordinator.NormalizeBrowserAddress(url, DefaultBrowserUrl) : null
+            PendingUrl = navigateSelf ? WorkspaceSessionCoordinator.NormalizeBrowserAddress(url, DefaultBrowserUrl) : null,
+            IsStartPage = navigateSelf && url == StartPageUrl && (requestedTitle is null or "" or StartPageTitle or StartPageUrl)
         };
         AttachBrowserView(tab, view);
         Views.Park(view);
@@ -587,7 +595,13 @@ internal sealed partial class BrowserPaneController
     public void OnBrowserAddressTextChanged(object sender, TextChangedEventArgs e)
         => BrowserAddressSuggestions.OnTextChanged();
     public void OnBrowserAddressKeyDown(object sender, KeyEventArgs e)
-        => BrowserAddressSuggestions.HandleKey(e);
+    {
+        if (Chrome.AddressBox.Text.Length == 0 && !_vm.Browser.IsSuggestionsOpen && StartPage.HandleAddressKey(e.Key)) {
+            e.Handled = true;
+            return;
+        }
+        BrowserAddressSuggestions.HandleKey(e);
+    }
     public void OnBrowserAddressLostFocus(object sender, RoutedEventArgs e)
         => BrowserAddressSuggestions.OnLostFocus();
 
@@ -609,6 +623,7 @@ internal sealed partial class BrowserPaneController
             return;
         BrowserDisplayMapper.ApplyToolbar(
             _vm.Browser, tab.View.TryCore(), tab.IsLoading, tab.View.ZoomFactor);
+        StartPage.Update();
         UpdatePageErrors(tab);
     }
 

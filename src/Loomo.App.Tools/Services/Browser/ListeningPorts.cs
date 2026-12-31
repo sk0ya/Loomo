@@ -1,3 +1,5 @@
+using System.Net;
+
 namespace sk0ya.Loomo.App.Services;
 
 /// <summary>
@@ -17,13 +19,24 @@ internal static class ListeningPorts
     /// <summary>そのポートで待ち受けているプロセス（無ければ空）。</summary>
     public static IReadOnlyList<int> OwnersOf(int port)
     {
-        var owners = new List<int>();
-        Collect(AfInet, rowSize: 24, portOffset: 8, pidOffset: 20, port, owners);
-        Collect(AfInet6, rowSize: 56, portOffset: 20, pidOffset: 52, port, owners);
-        return owners.Distinct().ToList();
+        return Rows().Where(row => row.Port == port).Select(row => row.Pid).Distinct().ToList();
     }
 
-    private static void Collect(int family, int rowSize, int portOffset, int pidOffset, int port, List<int> owners)
+    /// <summary><c>localhost</c> で繋がる待ち受けの全部（ループバックか、全部のアドレスで待っているもの）。</summary>
+    public static IReadOnlyList<(int Port, int Pid)> ReachableFromLocalhost()
+        => Rows().Where(row => row.Address.Equals(IPAddress.Any) || row.Address.Equals(IPAddress.IPv6Any) || IPAddress.IsLoopback(row.Address))
+            .Select(row => (row.Port, row.Pid)).Distinct().ToList();
+
+    private static List<(IPAddress Address, int Port, int Pid)> Rows()
+    {
+        var rows = new List<(IPAddress, int, int)>();
+        Collect(AfInet, rowSize: 24, addressOffset: 4, addressSize: 4, portOffset: 8, pidOffset: 20, rows);
+        Collect(AfInet6, rowSize: 56, addressOffset: 0, addressSize: 16, portOffset: 20, pidOffset: 52, rows);
+        return rows;
+    }
+
+    private static void Collect(int family, int rowSize, int addressOffset, int addressSize, int portOffset, int pidOffset,
+        List<(IPAddress, int, int)> rows)
     {
         var size = 0;
         GetExtendedTcpTable(IntPtr.Zero, ref size, false, family, TcpTableOwnerPidListener, 0);
@@ -38,8 +51,9 @@ internal static class ListeningPorts
             for (var i = 0; i < count; i++)
             {
                 var row = buffer + 4 + i * rowSize;
-                if (NetworkPort(Marshal.ReadInt32(row + portOffset)) == port)
-                    owners.Add(Marshal.ReadInt32(row + pidOffset));
+                var address = new byte[addressSize];
+                Marshal.Copy(row + addressOffset, address, 0, addressSize);
+                rows.Add((new IPAddress(address), NetworkPort(Marshal.ReadInt32(row + portOffset)), Marshal.ReadInt32(row + pidOffset)));
             }
         }
         finally
