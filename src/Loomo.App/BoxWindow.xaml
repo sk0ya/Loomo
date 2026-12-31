@@ -195,6 +195,11 @@
                             Click="OnFilesClick">
                         <Path Style="{StaticResource BarIcon}" Data="{StaticResource FilesGlyph}" />
                     </Button>
+                    <!-- これも載せると直下に出る。 -->
+                    <Button x:Name="GrabbleButton" Style="{StaticResource BarIconButton}" AutomationProperties.Name="Grabble"
+                            Click="OnGrabbleClick">
+                        <Path Style="{StaticResource BarIcon}" Data="{StaticResource GrabbleGlyph}" />
+                    </Button>
                 </StackPanel>
                 <ScrollViewer x:Name="TabScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
                               Focusable="False" PreviewMouseWheel="OnTabWheel" WindowChrome.IsHitTestVisibleInChrome="True">

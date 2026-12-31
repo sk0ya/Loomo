@@ -43,7 +43,7 @@ internal sealed class LoomoMcpFeature(
     IRoomViewers viewers,
     Func<TerminalCommandOutputs?> terminalOutputs,
     Func<Guid, string?> terminalTitle,
-    GrabbleFeature grabble,
+    GrabbleStateStore grabble,
     Func<Guid?> activeWorkspace)
 {
     /// <summary>シェルの最初のプロンプトを待つ長さ（Claude の道具の答えもその間待たせる）。</summary>
@@ -253,7 +253,7 @@ internal sealed class LoomoMcpFeature(
     {
         if (activeWorkspace() is not { } id)
             return new LoomoRoomResult(true, "No workspace is open in Loomo, so there are no Grabble notes to read.");
-        var text = GrabbleNotes.Describe(await grabble.LoadNotesAsync(id));
+        var text = GrabbleNotes.Describe(await grabble.LoadAsync(id));
         if (text != GrabbleNotes.Empty)
             ToastService.Info("Claude が Grabble のメモを読みました");
         return new LoomoRoomResult(true, text);

@@ -53,6 +53,7 @@ internal sealed partial class BoxApp : Application
                 ? sp.GetRequiredService<WorkspaceRoomStore>().LoadWorkspace(workspace.Id)?.Files?.Migrate().Columns.FirstOrDefault()
                 : null,
         });
+        services.AddSingleton(_ => new GrabbleFeature());   // 終わるときに、積んである保存を書き終える
         _services = services.BuildServiceProvider();
         _services.GetRequiredService<AppBootstrapper>().Initialize();
 
@@ -64,7 +65,8 @@ internal sealed partial class BoxApp : Application
             new Lazy<BoxSettingsViewModel>(() => _services.GetRequiredService<BoxSettingsViewModel>()),
             _services.GetRequiredService<TaskbarWorkspaceRecentService>(), _services.GetRequiredService<TitleBarViewModel>(),
             _services.GetRequiredService<WorkItemsViewModel>(),
-            new Lazy<FilesBoardViewModel>(() => _services.GetRequiredService<FilesBoardViewModel>()));
+            new Lazy<FilesBoardViewModel>(() => _services.GetRequiredService<FilesBoardViewModel>()),
+            new Lazy<GrabbleFeature>(() => _services.GetRequiredService<GrabbleFeature>()));
         MainWindow = window;
         SessionEnding += (_, _) => window.IsSessionEnding = true;   // サインアウト：部屋には Windows がそれぞれ知らせる
         window.ContentRendered += (_, _) =>

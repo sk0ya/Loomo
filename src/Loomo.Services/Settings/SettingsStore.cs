@@ -404,10 +404,19 @@ public sealed class SettingsStore
         public List<string>? Left { get; set; }
         public List<string>? Right { get; set; }
         public List<string>? Hidden { get; set; }
+        public double? GrabbleWidth { get; set; }
+        public double? GrabbleHeight { get; set; }
 
-        public static PersistedTitleBar From(TitleBarSettings t) => new() { Left = [.. t.Left], Right = [.. t.Right], Hidden = [.. t.Hidden] };
+        public static PersistedTitleBar From(TitleBarSettings t) => new()
+        {
+            Left = [.. t.Left], Right = [.. t.Right], Hidden = [.. t.Hidden], GrabbleWidth = t.GrabbleWidth, GrabbleHeight = t.GrabbleHeight,
+        };
 
-        public void ApplyTo(TitleBarSettings t) => (t.Left, t.Right, t.Hidden) = (Left ?? [], Right ?? [], Hidden ?? []);
+        public void ApplyTo(TitleBarSettings t)
+        {
+            (t.Left, t.Right, t.Hidden) = (Left ?? [], Right ?? [], Hidden ?? []);
+            (t.GrabbleWidth, t.GrabbleHeight) = (GrabbleWidth ?? t.GrabbleWidth, GrabbleHeight ?? t.GrabbleHeight);
+        }
     }
 
     private sealed class PersistedActivityBar

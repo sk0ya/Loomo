@@ -180,6 +180,7 @@ public class TerminalSideTests(WpfViewHost host)
     [InlineData(PaneKind.Harness)]
     [InlineData(PaneKind.TerminalSupport)]
     [InlineData(PaneKind.BrowserSupport)]
+    [InlineData(PaneKind.Grabble)]
     public void Retired_panes_are_not_offered(PaneKind kind)
     {
         Assert.False(DockLayoutCoordinator.IsDockable(kind));

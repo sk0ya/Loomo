@@ -17,7 +17,7 @@ public static class PaletteCatalogCommands
              || id.StartsWith("tab.switchRecent", StringComparison.Ordinal)
              || id.StartsWith("tab.goto", StringComparison.Ordinal)
              || id.StartsWith("pane.resize.", StringComparison.Ordinal)
-             || id is "pane.viewer" or "pane.grabble" or "mode.toggle");
+             || id is "pane.viewer" or "mode.toggle");
 
     /// <summary>
     /// <paramref name="listed"/>（手書きの一覧）に無いカタログの操作を、パレットの行にして返す。

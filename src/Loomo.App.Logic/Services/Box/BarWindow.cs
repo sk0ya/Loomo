@@ -4,7 +4,7 @@ using static sk0ya.Loomo.App.Views.WindowNative;
 
 namespace sk0ya.Loomo.App.Services;
 
-/// <summary>箱の帯のボタンの直下に開く、大きさを変えられる窓（ファイル一覧 §26.10）。載せて開く・押して固定する、の決まりは <see cref="BarPopup"/> と同じ。
+/// <summary>箱の帯のボタンの直下に開く、大きさを変えられる窓（ファイル一覧 §26.10・Grabble §26.11）。載せて開く・押して固定する、の決まりは <see cref="BarPopup"/> と同じ。
 /// <para>Popup と違い、固定している間はマウスを掴まない：右クリックのメニュー・確認の窓・よそへのドラッグの間も開いたままにでき、
 /// 日本語入力も部屋と同じに使える。外を押すと前面が移るので、それで閉じる。</para></summary>
 internal sealed class BarWindow : Window
@@ -59,7 +59,7 @@ internal sealed class BarWindow : Window
         PreviewMouseDown += (_, _) => Pin();
         KeyDown += (_, e) =>
         {
-            if (e.Key != Key.Escape || e.Handled)
+            if (e.Key != Key.Escape || e.Handled || e.OriginalSource is Views.LoomoWebView2)   // ページの中の Esc は、ページがメニューを閉じるのに使うことがある
                 return;
             e.Handled = true;   // 焦点のあった部品が消えて、中身がキーを受けていないとき
             Dismiss();

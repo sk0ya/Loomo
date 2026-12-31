@@ -36,9 +36,9 @@ internal sealed partial class BoxWindow : Window, IBoxView
     private DateTime _mainMenuClosedAt;
 
     public BoxWindow(BoxController box, WorkspaceListViewModel workspaces, Lazy<BoxSettingsViewModel> settings, TaskbarWorkspaceRecentService recent,
-        TitleBarViewModel titleBar, WorkItemsViewModel workItems, Lazy<FilesBoardViewModel> files)
+        TitleBarViewModel titleBar, WorkItemsViewModel workItems, Lazy<FilesBoardViewModel> files, Lazy<GrabbleFeature> grabble)
     {
-        (_box, _workspaces, _settings, _recent, _titleBar, _workItems, _files) = (box, workspaces, settings, recent, titleBar, workItems, files);
+        (_box, _workspaces, _settings, _recent, _titleBar, _workItems, _files, _grabble) = (box, workspaces, settings, recent, titleBar, workItems, files, grabble);
         InitializeComponent();
         TaskbarItemInfo = new TaskbarItemInfo();
         Tabs.ItemsSource = box.Rooms;
@@ -261,7 +261,7 @@ internal sealed partial class BoxWindow : Window, IBoxView
     IntPtr IBoxView.Handle => _handle;
     bool IBoxView.IsMinimized => WindowState == WindowState.Minimized;
     bool IBoxView.IsSpanned => _spanRestore is not null;
-    bool IBoxView.HoldsForeground => WorkspacePopup.IsOpen || _running.IsPinned || _work.IsPinned || _filesWindow.IsPinned || _openMenus > 0 || _searching || !IsWindowEnabled(_handle);
+    bool IBoxView.HoldsForeground => WorkspacePopup.IsOpen || _running.IsPinned || _work.IsPinned || _filesWindow.IsPinned || _grabbleWindow.IsPinned || _openMenus > 0 || _searching || !IsWindowEnabled(_handle);
     bool IBoxView.HasOpenWindows => _tools.Count > 0;
 
     ScreenRect? IBoxView.Slot(int index)
@@ -293,6 +293,7 @@ internal sealed partial class BoxWindow : Window, IBoxView
         SearchPlaceButton.ToolTip = $"探す場所：{SearchPlaceText.Text}";   // 長い名前は欄では切れる
         ShowItems();
         RefreshFiles();
+        RefreshGrabble();
         TileButton.ToolTip = pair ? "並べるのをやめる" : "左右に並べる";
         System.Windows.Automation.AutomationProperties.SetName(TileButton, (string)TileButton.ToolTip);
         if (pair)
@@ -377,6 +378,7 @@ internal sealed partial class BoxWindow : Window, IBoxView
         else
             _work.Close();
         _filesWindow.OnForeground(on);
+        _grabbleWindow.OnForeground(on);
     }
 
     void IBoxView.ShowError(string message) => Dialogs.Message(this, message, "Loomo", MessageBoxButton.OK, MessageBoxImage.Error);

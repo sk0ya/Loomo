@@ -374,7 +374,7 @@ public sealed class OrderService
         return (process.ExitCode, (await output.ConfigureAwait(false)).Trim() is { Length: > 0 } text ? text : await error.ConfigureAwait(false));
     }
 
-    /// <summary>claude（Claude Code）の実行ファイルを PATH と既定のインストール先から探す。Grabble のペインも使う。</summary>
+    /// <summary>claude（Claude Code）の実行ファイルを PATH と既定のインストール先から探す。Grabble も使う。</summary>
     internal static string ResolveClaude()
     {
         foreach (var folder in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator))

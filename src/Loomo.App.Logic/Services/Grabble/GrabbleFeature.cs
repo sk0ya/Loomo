@@ -1,13 +1,14 @@
 using System.IO;
 using System.Text;
 using System.Text.Json;
+using sk0ya.Loomo.Core.Files;
 using sk0ya.Loomo.Core.Settings;
 using sk0ya.Loomo.Services.Grabble;
 
 namespace sk0ya.Loomo.App.Services;
 
 /// <summary>
-/// Grabble のペイン（思いついたことを1行ずつ入力すると、Claude が話題ごとに整理する道具）の部屋の側。
+/// Grabble（思いついたことを1行ずつ入力すると、Claude が話題ごとに整理する道具・§26.11）の、箱の側。
 /// Grabble は Web のページ（https://github.com/sk0ya/Grabble）で、Loomo はそれを WebView2 に載せ、ページの頼み
 /// （ブリッジの op）に答える。約束は Grabble の docs/ブリッジ.md。形は Pochi のブリッジ（<see cref="PochiBridgeFeature"/>）と同じで、
 /// ページが <c>{id, op, …}</c> を送り、ここが <c>{id, result}</c> を返す。
@@ -17,7 +18,7 @@ namespace sk0ya.Loomo.App.Services;
 ///   受け取れることは <c>hello</c> の ops の <c>claudeSystem</c> で名乗る（名乗らないホストには、ページは1通にまとめて送る）。</item>
 /// <item><c>stateLoad</c>／<c>stateSave</c>：メモはワークスペースごとに持つ（部屋を切り替えるとメモも切り替わる）。</item>
 /// </list>
-/// どのワークスペースのメモかは、ページの URL（<c>ws=</c>）で決める。ペインがその時点の部屋を覚えていると、
+/// どのワークスペースのメモかは、ページの URL（<c>ws=</c>）で決める。窓がその時点の部屋を覚えていると、
 /// 切り替えの直前に前のページが送った保存が新しい部屋へ書かれてしまう——メッセージの送り主の URL なら取り違えない。
 /// </summary>
 internal sealed class GrabbleFeature : IDisposable
@@ -34,7 +35,7 @@ internal sealed class GrabbleFeature : IDisposable
     private readonly Func<string, string?, string?, Task<GrabbleClaudeResult>> _claude;
 
     public GrabbleFeature()
-        : this(new GrabbleStateStore(Path.Combine(LoomoDataPaths.Roaming, "grabble")),
+        : this(new GrabbleStateStore(GrabbleStateStore.DefaultDirectory),
             (prompt, tier, system) => GrabbleClaude.RunAsync(prompt, tier, system)) { }
 
     /// <param name="claude">(prompt, tier, system) → 答え。</param>
@@ -123,21 +124,17 @@ internal sealed class GrabbleFeature : IDisposable
     private static string? Text(JsonElement root, string name)
         => root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
-    /// <summary>その部屋のメモ（ページの状態の JSON）を読む。Claude の <c>grabble_notes</c>（読むだけ）が使う。</summary>
-    public Task<string?> LoadNotesAsync(Guid workspace) => _store.LoadAsync(workspace);
-
-    /// <summary>積んである保存を書き終えるまで待つ（終了時）。</summary>
-    public void Flush() => _store.Flush();
-
     public void Dispose() => _store.Dispose();
 }
 
 /// <summary>Grabble のメモ（ページの状態の JSON）をワークスペースごとに 1 ファイルで持つ。中身は解釈しない。
-/// 書き込みは UI スレッドの外（<see cref="DeferredWriteQueue"/>）。ページは打鍵のたびには保存しない（まとめてから 1 回）が、
-/// それでも入力の続く間に何度も来るので、追い越された書き込みは捨てる。</summary>
+/// 書くのは箱、読むのは箱と部屋（Claude の <c>grabble_notes</c>）——別のプロセスなので、書きかけを読まないよう
+/// <see cref="ExclusiveFile"/> で差し替える。書き込みは UI スレッドの外（<see cref="DeferredWriteQueue"/>）。</summary>
 internal sealed class GrabbleStateStore(string directory) : IDisposable
 {
     private readonly DeferredWriteQueue _writes = new("Grabble:state");
+
+    public static string DefaultDirectory => Path.Combine(LoomoDataPaths.Roaming, "grabble");
 
     public string PathFor(Guid workspace) => Path.Combine(directory, workspace.ToString("N") + ".json");
 
@@ -146,8 +143,7 @@ internal sealed class GrabbleStateStore(string directory) : IDisposable
         _writes.Flush();   // 積んである書き込みより前を読まない
         try
         {
-            var path = PathFor(workspace);
-            return File.Exists(path) ? File.ReadAllText(path) : null;
+            return ExclusiveFile.Read(PathFor(workspace));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -155,12 +151,13 @@ internal sealed class GrabbleStateStore(string directory) : IDisposable
         }
     });
 
-    public void Save(Guid workspace, string content)
-        => _writes.Enqueue(new FileWritePlan()
-            .EnsureDirectory(directory)
-            .WriteAllText(PathFor(workspace), content, new UTF8Encoding(false)));
+    public void Save(Guid workspace, string content) => _writes.Enqueue(() => ExclusiveFile.Update(PathFor(workspace), _ => content));
 
     public void Flush() => _writes.Flush();
 
-    public void Dispose() => _writes.Dispose();
+    public void Dispose()
+    {
+        _writes.Flush();
+        _writes.Dispose();
+    }
 }
