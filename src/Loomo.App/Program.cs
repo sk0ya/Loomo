@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.IO;
 using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
 using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.Core.Settings;
 
@@ -17,6 +19,10 @@ internal static class Program
     {
         // データのフォルダーの指定（LOOMO_DATA_DIR）を読んで、子のプロセスへは渡さない（LoomoDataPaths.Capture）。
         LoomoDataPaths.Capture();
+
+        // 箱の窓（帯・ファイル一覧・設定）は CPU で描く。GPU で描くと、窓ごとの描画先と Direct3D のぶんを開いている間ずっと抱え、
+        // 閉じて隠した一覧の窓も離さない（§31.22）。部屋は別のプロセスなので GPU のまま。
+        RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
 
         // 乗り換えで前の Loomo に起こされた：前の Loomo が常駐ホストのシェルを放すまで待つ（同じシェルは先勝ち・§34.5）。
         if (StartupArguments.TryGetHandoffFrom(args) is { } previous)

@@ -141,6 +141,9 @@
         </Style>
 
         <Style x:Key="FilesRow" TargetType="ListBoxItem" BasedOn="{StaticResource Plate}">
+            <!-- 行の中身は表示形式のトリガーが効くまで畳まれていて、最初の計算では高さが無い。下限が無いと画面に全行が入ると
+                 見なされ、見えない行まで作る（フォルダーを開くのが数十秒止まる）。どの表示形式の行も 24 以上ある。 -->
+            <Setter Property="MinHeight" Value="24" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="Border.CornerRadius" Value="3" />
             <Style.Triggers>
@@ -216,9 +219,6 @@
         </ItemsPanelTemplate>
         <ItemsPanelTemplate x:Key="FilesIconItemsPanel">
             <WrapPanel Orientation="Horizontal" />
-        </ItemsPanelTemplate>
-        <ItemsPanelTemplate x:Key="FilesGroupItemsPanel">
-            <logic:FilesGroupItemsPanel />
         </ItemsPanelTemplate>
     </UserControl.Resources>
 
@@ -621,6 +621,7 @@
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                          VirtualizingStackPanel.IsVirtualizing="True"
                          VirtualizingStackPanel.VirtualizationMode="Recycling"
+                         VirtualizingPanel.IsVirtualizingWhenGrouping="True"
                          SelectionChanged="OnSelectionChanged"
                          PreviewMouseRightButtonDown="OnListPreviewMouseRightButtonDown"
                          MouseDoubleClick="OnListMouseDoubleClick"
@@ -656,10 +657,12 @@
                         </ControlTemplate>
                     </ListBox.Template>
                     <ListBox.GroupStyle>
+                        <!-- グループを積むパネルは必ず VirtualizingStackPanel。ほかのパネルを置くと、グループ化していないときまで
+                             一覧の仮想化が切れ、フォルダーの全行を作って固まる。項目の並べ方（縦・折り返し）は ItemsPanel が持つ。 -->
                         <GroupStyle>
                             <GroupStyle.Panel>
                                 <ItemsPanelTemplate>
-                                    <logic:FilesGroupItemsPanel />
+                                    <VirtualizingStackPanel />
                                 </ItemsPanelTemplate>
                             </GroupStyle.Panel>
                             <GroupStyle.HeaderTemplate>
