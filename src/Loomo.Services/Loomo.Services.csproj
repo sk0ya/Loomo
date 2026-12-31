@@ -210,6 +210,8 @@
     <!-- 1.0.80: 画面の同じ範囲の重なった切り抜きを外し、GPU 描画用のメモリを減らす（§31.22）（2026-12-31 公開） -->
     <!-- 1.0.81: 画面を映さない HeadlessTerminal（常駐ホスト）は履歴の行を縮めて持つ。1 万行 × 4 本で 79→28.5MB（§34.17）
          （2026-12-31 公開） -->
+    <!-- 1.0.82: 使っていない公開 API と重複の整理。設定・プロファイル・セッションログを外したので、フォントを指定していないときは
+         Cascadia Mono になり、%APPDATA%\ConPtyTerminal\logs への記録は書かれなくなる（2027-01-01 公開） -->
     <!-- 版は Directory.Build.props の TerminalPackageVersion（常駐ホストと共有するため一か所）。参照は eng/LocalTerminal.props
          （-p:UseLocalTerminal=true でプロジェクト参照へ切り替わる）。 -->
   </ItemGroup>
