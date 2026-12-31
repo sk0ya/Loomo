@@ -1,8 +1,10 @@
 # わざと：長い名前は「…」にする。狭いカラムでは名前より先に「種類」を詰める（列の境を引けば広がる）
 16 | 文字の欠け | FilesBoardCell#text | 「…」で省略されている: 「とても長い名前のワークスペースでカラムの幅を使い切ってしまうもの」
+16 | 文字の欠け | FilesColumnView#BreadcrumbScroll | 「…」で省略されている: 「とても長い名前のワークスペースでカラムの幅を使い切ってしまうもの」
 16 | 文字の欠け | FilesColumnView#DetailsLayout | 「…」で省略されている: 「Markdown ソース ファイル」
 16 | 文字の欠け | FilesColumnView#DetailsLayout | 「…」で省略されている: 「とても長い名前のファイルで一覧の名前の列に収まりきらないもの.txt」
 20 | 文字の欠け | FilesBoardCell#text | 「…」で省略されている: 「とても長い名前のワークスペースでカラムの幅を使い切ってしまうもの」
+20 | 文字の欠け | FilesColumnView#BreadcrumbScroll | 「…」で省略されている: 「とても長い名前のワークスペースでカラムの幅を使い切ってしまうもの」
 20 | 文字の欠け | FilesColumnView#DetailsLayout | 「…」で省略されている: 「CSPROJ ファイル」
 20 | 文字の欠け | FilesColumnView#DetailsLayout | 「…」で省略されている: 「Markdown ソース ファイル」
 20 | 文字の欠け | FilesColumnView#DetailsLayout | 「…」で省略されている: 「Text ソース ファイル」
@@ -12,17 +14,17 @@
 # わざと：入りきらないパスは末尾（いまのフォルダー）を見せ、左は横に送る（前からの作り）
 16 | 文字の欠け | FilesColumnView#BreadcrumbScroll | 枠の外にあって見えない: 「›」
 16 | 文字の欠け | FilesColumnView#b | 「…」で省略されている: 「とても長い名前のワークスペースでカラムの幅を使い切ってしまうもの」
-16 | 文字の欠け | FilesColumnView#b | 枠の外にあって見えない: 「C:\」
-16 | 文字の欠け | FilesColumnView#b | 枠の外にあって見えない: 「Public」
-16 | 文字の欠け | FilesColumnView#b | 枠の外にあって見えない: 「Users」
-16 | 文字の欠け | FilesColumnView#b | 置かれた枠に左右を切られている: 「Documents」
-16 | 文字の欠け | FilesColumnView#b | 置かれた枠に左右を切られている: 「Public」
+16 | 文字の欠け | FilesColumnView#BreadcrumbScroll | 枠の外にあって見えない: 「C:\」
+16 | 文字の欠け | FilesColumnView#BreadcrumbScroll | 枠の外にあって見えない: 「Public」
+16 | 文字の欠け | FilesColumnView#BreadcrumbScroll | 枠の外にあって見えない: 「Users」
+16 | 文字の欠け | FilesColumnView#BreadcrumbScroll | 置かれた枠に左右を切られている: 「Documents」
+16 | 文字の欠け | FilesColumnView#BreadcrumbScroll | 置かれた枠に左右を切られている: 「Public」
 20 | 文字の欠け | FilesColumnView#BreadcrumbScroll | 枠の外にあって見えない: 「›」
 20 | 文字の欠け | FilesColumnView#BreadcrumbScroll | 置かれた枠に左右を切られている: 「›」
 20 | 文字の欠け | FilesColumnView#b | 「…」で省略されている: 「とても長い名前のワークスペースでカラムの幅を使い切ってしまうもの」
-20 | 文字の欠け | FilesColumnView#b | 枠の外にあって見えない: 「C:\」
-20 | 文字の欠け | FilesColumnView#b | 枠の外にあって見えない: 「Documents」
-20 | 文字の欠け | FilesColumnView#b | 枠の外にあって見えない: 「Public」
-20 | 文字の欠け | FilesColumnView#b | 枠の外にあって見えない: 「Users」
-20 | 文字の欠け | FilesColumnView#b | 置かれた枠に左右を切られている: 「Documents」
-20 | 文字の欠け | FilesColumnView#b | 置かれた枠に左右を切られている: 「loomo-vh-files」
+20 | 文字の欠け | FilesColumnView#BreadcrumbScroll | 枠の外にあって見えない: 「C:\」
+20 | 文字の欠け | FilesColumnView#BreadcrumbScroll | 枠の外にあって見えない: 「Documents」
+20 | 文字の欠け | FilesColumnView#BreadcrumbScroll | 枠の外にあって見えない: 「Public」
+20 | 文字の欠け | FilesColumnView#BreadcrumbScroll | 枠の外にあって見えない: 「Users」
+20 | 文字の欠け | FilesColumnView#BreadcrumbScroll | 置かれた枠に左右を切られている: 「Documents」
+20 | 文字の欠け | FilesColumnView#BreadcrumbScroll | 置かれた枠に左右を切られている: 「loomo-vh-files」

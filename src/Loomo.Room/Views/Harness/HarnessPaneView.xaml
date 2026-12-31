@@ -9,27 +9,8 @@
         <!-- 一覧の行。選択中は選択色（SelectionBg）で塗る——Border 色だとホバー（BgAlt）と見分けが付かず、HighContrast では
              明るい水色の上に色付きの文字が読めなかった。選択中の行の色付きの文字は各テンプレートの末尾の IsSelected の
              トリガーで本文色に揃える（Error・Accent は選択色の上で読めない組み合わせがある） -->
-        <Style x:Key="HarnessListItem" TargetType="ListBoxItem">
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Style x:Key="HarnessListItem" TargetType="ListBoxItem" BasedOn="{StaticResource ListRow}">
             <Setter Property="Padding" Value="6,2" />
-            <Setter Property="Foreground" Value="{DynamicResource Fg}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="b" Background="Transparent" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="b" Property="Background" Value="{DynamicResource BgAlt}" />
-                            </Trigger>
-                            <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="b" Property="Background" Value="{DynamicResource SelectionBg}" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
         </Style>
 
         <Style x:Key="HarnessList" TargetType="ListBox">

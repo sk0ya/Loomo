@@ -1,32 +1,24 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Linq;
-using CommunityToolkit.Mvvm.ComponentModel;
 using sk0ya.Loomo.App.Services;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
 /// <summary>
-/// Diff ペインの「変更ファイル一覧」1ノード。フォルダ階層を持つ（サイドバー Git パネルの
-/// <see cref="GitChangeTreeNode"/>・コミット詳細の <see cref="CommitFileNode"/> と同じ組み方）。
+/// Diff ペインの「変更ファイル一覧」1ノード。
 /// 選択の正本は VM の <see cref="DiffSessionViewModel.SelectedFile"/>（フラットな <see cref="DiffSessionViewModel.Files"/> の要素）で、
 /// このツリーはその見せ方。アドホック比較の項目はパスを持たないことがあるので階層に割らず最上位に並べる。
 /// </summary>
-public sealed class DiffFileTreeNode : ObservableObject
+public sealed class DiffFileTreeNode : FileTreeNode<DiffFileTreeNode>
 {
-    private bool _isExpanded = true;
     private bool _isSelected;
 
-    private DiffFileTreeNode(string name, DiffFileTreeNode? parent, DiffFileItem? file, string folder = "")
+    private DiffFileTreeNode(string name, DiffFileItem? file = null, string folder = "") : base(name)
     {
-        Name = name;
-        Parent = parent;
         File = file;
         Folder = folder;
     }
-
-    public string Name { get; private set; }
 
     /// <summary>フォルダーで分けない一覧（<see cref="Build(IEnumerable{DiffFileItem}, bool)"/> の既定）で、
     /// ファイル名の後ろに淡く添えるフォルダー（ルートからの相対・ルート直下なら空）。階層で見せるときは空。</summary>
@@ -75,7 +67,7 @@ public sealed class DiffFileTreeNode : ObservableObject
         if (char.IsUpper(c) && !char.IsUpper(prev)) return true;
         return char.IsDigit(c) != char.IsDigit(prev);
     }
-    public DiffFileTreeNode? Parent { get; private set; }
+
     /// <summary>ファイル行ならその項目。フォルダ行は null。</summary>
     public DiffFileItem? File { get; private set; }
 
@@ -87,23 +79,13 @@ public sealed class DiffFileTreeNode : ObservableObject
         OnPropertyChanged(nameof(File));
         OnPropertyChanged(nameof(ToolTipText));
     }
-    public bool IsDirectory => File is null;
-    public ObservableCollection<DiffFileTreeNode> Children { get; } = new();
-
-    /// <summary>配下のファイル件数（フォルダ行の右に出す）。</summary>
-    public int LeafCount { get; private set; }
+    public override bool IsDirectory => File is null;
 
     /// <summary>読み直しをまたいで開閉状態を引き継ぐための鍵（フォルダ行だけ意味を持つ）。
     /// 圧縮した見出し（src/Loomo.App）ではなく、根からの相対パスそのもの。</summary>
     public string Key => Parent is null ? Name : $"{Parent.Key}/{Name}";
 
     public string ToolTipText => File?.DisplayPath ?? Key;
-
-    public bool IsExpanded
-    {
-        get => _isExpanded;
-        set => SetProperty(ref _isExpanded, value);
-    }
 
     private bool _isTouchedByHoveredCommit;
 
@@ -167,53 +149,26 @@ public sealed class DiffFileTreeNode : ObservableObject
     /// </summary>
     public static IReadOnlyList<DiffFileTreeNode> Build(IEnumerable<DiffFileItem> items, bool groupByFolder = false)
     {
-        var root = new DiffFileTreeNode("", null, null);
         var comparisons = new List<DiffFileTreeNode>();
-        var flat = new List<DiffFileTreeNode>();
+        var files = new List<DiffFileItem>();
         foreach (var item in items)
         {
             if (item.IsCompare)
-                comparisons.Add(new DiffFileTreeNode(item.DisplayPath, null, item));
-            else if (groupByFolder)
-                root.Add(item);
+                comparisons.Add(new DiffFileTreeNode(item.DisplayPath, item));
             else
-                flat.Add(FlatLeaf(item));
+                files.Add(item);
         }
         if (!groupByFolder)
         {
-            var ordered = flat
+            var ordered = files.Select(FlatLeaf)
                 .OrderBy(n => n.Folder, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(n => n.Name, StringComparer.OrdinalIgnoreCase);
             return comparisons.Concat(ordered).ToArray();
         }
-        root.CompactAndSort();
-        root.Recalculate();
+        var root = Grow(new DiffFileTreeNode(""), files, item => item.DisplayPath,
+            name => new DiffFileTreeNode(name), (name, item) => new DiffFileTreeNode(name, item));
         foreach (var child in root.Children) child.Parent = null;
         return comparisons.Concat(root.Children).ToArray();
-    }
-
-    /// <summary>ファイル行を画面に並ぶ順（深さ優先）で列挙する。「次／前のファイル」はこの順で進む。</summary>
-    public static IEnumerable<DiffFileTreeNode> Leaves(IEnumerable<DiffFileTreeNode> nodes)
-    {
-        foreach (var node in nodes)
-        {
-            if (!node.IsDirectory)
-                yield return node;
-            foreach (var leaf in Leaves(node.Children))
-                yield return leaf;
-        }
-    }
-
-    /// <summary>フォルダ行を深さ優先で列挙する。</summary>
-    public static IEnumerable<DiffFileTreeNode> Directories(IEnumerable<DiffFileTreeNode> nodes)
-    {
-        foreach (var node in nodes)
-        {
-            if (!node.IsDirectory) continue;
-            yield return node;
-            foreach (var dir in Directories(node.Children))
-                yield return dir;
-        }
     }
 
     private static DiffFileTreeNode FlatLeaf(DiffFileItem item)
@@ -221,66 +176,7 @@ public sealed class DiffFileTreeNode : ObservableObject
         var path = item.DisplayPath.Replace('\\', '/').TrimEnd('/');
         var slash = path.LastIndexOf('/');
         return slash < 0
-            ? new DiffFileTreeNode(path, null, item)
-            : new DiffFileTreeNode(path[(slash + 1)..], null, item, path[..slash]);
-    }
-
-    private void Add(DiffFileItem item)
-    {
-        var parts = item.DisplayPath.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
-        var current = this;
-        for (var i = 0; i < parts.Length - 1; i++)
-        {
-            var name = parts[i];
-            var next = current.Children.FirstOrDefault(n => n.IsDirectory
-                && string.Equals(n.Name, name, StringComparison.OrdinalIgnoreCase));
-            if (next is null)
-            {
-                next = new DiffFileTreeNode(name, current, null);
-                current.Children.Add(next);
-            }
-            current = next;
-        }
-        current.Children.Add(new DiffFileTreeNode(parts.LastOrDefault() ?? item.DisplayPath, current, item));
-    }
-
-    /// <summary>子がフォルダ1つだけの階層を src/Loomo.App のようにまとめ、狭い列で縦長になるのを防ぐ。</summary>
-    private void CompactAndSort()
-    {
-        foreach (var child in Children.ToArray()) child.CompactAndSort();
-        if (Parent is not null)
-        {
-            while (Children.Count == 1 && Children[0].IsDirectory)
-            {
-                var only = Children[0];
-                Name += "/" + only.Name;
-                Children.Clear();
-                foreach (var grandChild in only.Children)
-                {
-                    grandChild.Parent = this;
-                    Children.Add(grandChild);
-                }
-            }
-        }
-        var ordered = Children.OrderByDescending(n => n.IsDirectory)
-            .ThenBy(n => n.Name, StringComparer.OrdinalIgnoreCase).ToArray();
-        Children.Clear();
-        foreach (var child in ordered) Children.Add(child);
-    }
-
-    private void Recalculate()
-    {
-        if (Children.Count == 0)
-        {
-            LeafCount = IsDirectory ? 0 : 1;
-            return;
-        }
-        var total = 0;
-        foreach (var child in Children)
-        {
-            child.Recalculate();
-            total += child.LeafCount;
-        }
-        LeafCount = total;
+            ? new DiffFileTreeNode(path, item)
+            : new DiffFileTreeNode(path[(slash + 1)..], item, path[..slash]);
     }
 }

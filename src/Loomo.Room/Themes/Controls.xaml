@@ -72,101 +72,152 @@
     </Style>
 
     <!-- ===== Flat button ===== -->
-    <Style x:Key="FlatButton" TargetType="Button">
-        <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
-        <Setter Property="Background" Value="{DynamicResource Accent}" />
+    <!-- 押せる物と一覧の行の土台：角丸の面に中身を載せるだけの型（ボタン・トグル・ラジオ・ListBoxItem で共用）。
+         ここから BasedOn して、違う所の Setter と Style.Triggers（ホバー・選択・無効の色）だけを書く。型は書き直さない。
+         色はコントロール自身の Background / BorderBrush に効くので、使う側で直に Background を書くとホバーの色が負ける——
+         色違いが要るときは、それも名前つきの Style にする（例：QuietButton）。 -->
+    <Style x:Key="Plate" TargetType="ContentControl">
+        <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="Padding" Value="12,6" />
-        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Template">
             <Setter.Value>
-                <ControlTemplate TargetType="Button">
-                    <Border x:Name="b" Background="{TemplateBinding Background}"
-                            CornerRadius="4" Padding="{TemplateBinding Padding}">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center">
+                <ControlTemplate TargetType="ContentControl">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}"
+                            CornerRadius="{TemplateBinding Border.CornerRadius}">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 同じ土台で、中の文字がボタンの Foreground に従う（文字のボタンはふつうこちら）。 -->
+    <Style x:Key="TextPlate" TargetType="ContentControl">
+        <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}"
+                            CornerRadius="{TemplateBinding Border.CornerRadius}">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
                             <ContentPresenter.Resources>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource ContentText}" />
                             </ContentPresenter.Resources>
                         </ContentPresenter>
                     </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="b" Property="Background" Value="{DynamicResource AccentHover}" />
-                        </Trigger>
-                        <Trigger Property="IsEnabled" Value="False">
-                            <Setter TargetName="b" Property="Opacity" Value="0.5" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <Style x:Key="FlatButton" TargetType="Button" BasedOn="{StaticResource TextPlate}">
+        <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Background" Value="{DynamicResource Accent}" />
+        <Setter Property="Padding" Value="12,6" />
+        <Setter Property="Border.CornerRadius" Value="4" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource AccentHover}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.5" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <!-- ===== Danger flat button =====
          取り消せない操作（削除・破棄）の実行ボタン。FlatButton と同じ形で、塗りだけ Error 色にする。
          ホバーは色相を変えず明るさだけ落とす（AccentHover を当てると青くなるため）。 -->
+    <!-- 一覧の行。選んだ行は選択色。 -->
+    <Style x:Key="ListRow" TargetType="ListBoxItem" BasedOn="{StaticResource Plate}">
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource BgAlt}" />
+            </Trigger>
+            <Trigger Property="IsSelected" Value="True">
+                <Setter Property="Background" Value="{DynamicResource SelectionBg}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- 選んだ行を控えめに塗る一覧（Git のログなど、行に色の付いた印があるもの）。 -->
+    <Style x:Key="QuietListRow" TargetType="ListBoxItem" BasedOn="{StaticResource ListRow}">
+        <Style.Triggers>
+            <Trigger Property="IsSelected" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Border}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- ポップアップの中に横へ並ぶ操作のボタン。 -->
+    <Style x:Key="PopupOpButton" TargetType="Button" BasedOn="{StaticResource Plate}">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Height" Value="26" />
+        <Setter Property="Margin" Value="0,0,2,0" />
+        <Setter Property="Padding" Value="8,0" />
+        <Setter Property="Border.CornerRadius" Value="4" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource BgAlt}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.4" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- 並んだボタンの控えめなほう（取り消しなど）。 -->
+    <Style x:Key="QuietButton" TargetType="Button" BasedOn="{StaticResource FlatButton}">
+        <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+        <Setter Property="Background" Value="{DynamicResource BgAlt}" />
+    </Style>
+
     <Style x:Key="FlatDangerButton" TargetType="Button" BasedOn="{StaticResource FlatButton}">
-        <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
         <Setter Property="Background" Value="{DynamicResource Error}" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Button">
-                    <Border x:Name="b" Background="{TemplateBinding Background}"
-                            CornerRadius="4" Padding="{TemplateBinding Padding}">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <ContentPresenter.Resources>
-                                <Style TargetType="TextBlock" BasedOn="{StaticResource ContentText}" />
-                            </ContentPresenter.Resources>
-                        </ContentPresenter>
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="b" Property="Opacity" Value="0.85" />
-                        </Trigger>
-                        <Trigger Property="IsEnabled" Value="False">
-                            <Setter TargetName="b" Property="Opacity" Value="0.5" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Error}" />
+                <Setter Property="Opacity" Value="0.85" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <!-- ===== Secondary (ghost / outline) button =====
          アクセント色の塗りボタン（FlatButton）と対。主要でない操作（モデル入手など）を
          枠線だけの控えめな見た目にして、画面内でアクセント色を主要操作だけに絞る。 -->
-    <Style x:Key="SecondaryButton" TargetType="Button">
-        <Setter Property="Foreground" Value="{DynamicResource Fg}" />
-        <Setter Property="Background" Value="Transparent" />
+    <Style x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource TextPlate}">
+        <Setter Property="Cursor" Value="Hand" />
         <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="10,5" />
-        <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Button">
-                    <Border x:Name="b" Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="4" Padding="{TemplateBinding Padding}">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <ContentPresenter.Resources>
-                                <Style TargetType="TextBlock" BasedOn="{StaticResource ContentText}" />
-                            </ContentPresenter.Resources>
-                        </ContentPresenter>
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="b" Property="Background" Value="{DynamicResource BgAlt}" />
-                            <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource AccentHover}" />
-                        </Trigger>
-                        <Trigger Property="IsEnabled" Value="False">
-                            <Setter TargetName="b" Property="Opacity" Value="0.5" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
+        <Setter Property="Border.CornerRadius" Value="4" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource BgAlt}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentHover}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.5" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <!-- ===== タイトルバーの項目の絵。箱の帯（BoxWindow）と設定の「タイトルバー」で同じものを使う ===== -->
@@ -177,33 +228,18 @@
     <StreamGeometry x:Key="TileGlyph">M0.5,0.5 H6 V11.5 H0.5 Z M8,0.5 H13.5 V11.5 H8 Z</StreamGeometry>
 
     <!-- ===== Icon (activity bar) button ===== -->
-    <Style x:Key="IconButton" TargetType="Button">
+    <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource TextPlate}">
         <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Width" Value="48" />
         <Setter Property="Height" Value="48" />
         <Setter Property="FontSize" Value="{DynamicResource Fs20}" />
         <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Button">
-                    <Border x:Name="b" Background="{TemplateBinding Background}">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <ContentPresenter.Resources>
-                                <Style TargetType="TextBlock" BasedOn="{StaticResource ContentText}" />
-                            </ContentPresenter.Resources>
-                        </ContentPresenter>
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="b" Property="Background" Value="{DynamicResource BgAlt}" />
-                            <Setter Property="Foreground" Value="{DynamicResource Fg}" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource BgAlt}" />
+                <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <!-- ===== ActivityBar icon button =====
@@ -284,87 +320,48 @@
 
     <!-- ===== Mode segment button (ペインヘッダーのチャット/ワークフロー切替) =====
          Tag="active"（選択中）でアクセント背景に。ヘッダーのドラッグ十字を継承しないよう Cursor=Hand を明示。 -->
-    <Style x:Key="ModeSegButton" TargetType="Button">
+    <Style x:Key="ModeSegButton" TargetType="Button" BasedOn="{StaticResource TextPlate}">
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
         <Setter Property="FontSize" Value="{DynamicResource Fs11}" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Button">
-                    <Border x:Name="b" Background="Transparent" CornerRadius="4" Padding="10,1">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <ContentPresenter.Resources>
-                                <Style TargetType="TextBlock" BasedOn="{StaticResource ContentText}" />
-                            </ContentPresenter.Resources>
-                        </ContentPresenter>
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="b" Property="Background" Value="{DynamicResource Bg}" />
-                        </Trigger>
-                        <Trigger Property="Tag" Value="active">
-                            <Setter TargetName="b" Property="Background" Value="{DynamicResource Accent}" />
-                            <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
+        <Setter Property="Padding" Value="10,1" />
+        <Setter Property="Border.CornerRadius" Value="4" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Bg}" />
+            </Trigger>
+            <Trigger Property="Tag" Value="active">
+                <Setter Property="Background" Value="{DynamicResource Accent}" />
+                <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <!-- ===== Caption (custom title bar) button ===== -->
-    <Style x:Key="CaptionButton" TargetType="Button">
+    <Style x:Key="CaptionButton" TargetType="Button" BasedOn="{StaticResource TextPlate}">
         <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderThickness" Value="0" />
-        <!-- ペインヘッダー（Cursor=SizeAll）内に置かれてもドラッグ用十字を継承しないよう明示 -->
+        <!-- 置き場所（帯の Cursor=SizeAll）の十字を継がない。 -->
         <Setter Property="Cursor" Value="Arrow" />
         <Setter Property="Width" Value="46" />
         <Setter Property="Height" Value="36" />
         <Setter Property="FontFamily" Value="Segoe UI Symbol" />
         <Setter Property="FontSize" Value="{DynamicResource Fs11}" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Button">
-                    <Border x:Name="b" Background="{TemplateBinding Background}">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <ContentPresenter.Resources>
-                                <Style TargetType="TextBlock" BasedOn="{StaticResource ContentText}" />
-                            </ContentPresenter.Resources>
-                        </ContentPresenter>
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="b" Property="Background" Value="{DynamicResource BgAlt}" />
-                            <Setter Property="Foreground" Value="{DynamicResource Fg}" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource BgAlt}" />
+                <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <!-- 閉じるボタン（ホバーで赤） -->
     <Style x:Key="CaptionCloseButton" TargetType="Button" BasedOn="{StaticResource CaptionButton}">
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Button">
-                    <Border x:Name="b" Background="{TemplateBinding Background}">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <ContentPresenter.Resources>
-                                <Style TargetType="TextBlock" BasedOn="{StaticResource ContentText}" />
-                            </ContentPresenter.Resources>
-                        </ContentPresenter>
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="b" Property="Background" Value="#FFC42B1C" />
-                            <Setter Property="Foreground" Value="#FFFFFFFF" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="#FFC42B1C" />
+                <Setter Property="Foreground" Value="#FFFFFFFF" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <!-- ===== TextBox ===== -->
@@ -1013,21 +1010,12 @@
         </Style.Triggers>
     </Style>
 
-    <Style x:Key="PaneHeaderTabButton" TargetType="Button">
-        <Setter Property="Background" Value="Transparent" />
+    <Style x:Key="PaneHeaderTabButton" TargetType="Button" BasedOn="{StaticResource Plate}">
         <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
         <Setter Property="Focusable" Value="False" />
-        <!-- 帯（Cursor=SizeAll）の十字を継がない -->
         <Setter Property="Cursor" Value="Arrow" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Button">
-                    <Border Background="{TemplateBinding Background}" Padding="8,0">
-                        <ContentPresenter VerticalAlignment="Center" />
-                    </Border>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
+        <Setter Property="Padding" Value="8,0" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     </Style>
 
     <!-- ペインの見出しに出すタブ（PaneHeaderTabs・§21.4）。空いている幅に収まるだけ並べ、ホイールで送る・掴んで並べ替える。見ているタブは本文の色＋アクセントの下線。
@@ -1106,31 +1094,20 @@
     </Style>
 
     <!-- ペインのヘッダーの切り替え：入っている間はアクセント色／切れている間はグレーの線画アイコン。 -->
-    <Style x:Key="PaneToggle" TargetType="ToggleButton">
+    <Style x:Key="PaneToggle" TargetType="ToggleButton" BasedOn="{StaticResource Plate}">
         <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Cursor" Value="Arrow" />
         <Setter Property="Width" Value="40" />
         <Setter Property="Height" Value="36" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="ToggleButton">
-                    <Border x:Name="b" Background="{TemplateBinding Background}">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="b" Property="Background" Value="{DynamicResource BgAlt}" />
-                            <Setter Property="Foreground" Value="{DynamicResource Fg}" />
-                        </Trigger>
-                        <Trigger Property="IsChecked" Value="True">
-                            <Setter Property="Foreground" Value="{DynamicResource Accent}" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource BgAlt}" />
+                <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <!-- PaneToggle 内に置く線画アイコンの共通設定（16x16・親の Foreground で描く） -->
@@ -1390,33 +1367,16 @@
 
     <!-- ブランチポップアップの行（新規作成ボタン等）。ホバーで背景を付ける素のメニュー風ボタン。
          箱の帯・Git パネルのブランチ名・BranchSwitcherView が共用する。 -->
-    <Style x:Key="BranchMenuItem" TargetType="Button">
-        <Setter Property="Foreground" Value="{DynamicResource Fg}" />
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderThickness" Value="0" />
+    <Style x:Key="BranchMenuItem" TargetType="Button" BasedOn="{StaticResource TextPlate}">
+        <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Padding" Value="10,5" />
         <Setter Property="HorizontalContentAlignment" Value="Left" />
-        <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Button">
-                    <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="3"
-                            Padding="{TemplateBinding Padding}">
-                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                          VerticalAlignment="Center">
-                            <ContentPresenter.Resources>
-                                <Style TargetType="TextBlock" BasedOn="{StaticResource ContentText}" />
-                            </ContentPresenter.Resources>
-                        </ContentPresenter>
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="b" Property="Background" Value="{DynamicResource BgAlt}" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
+        <Setter Property="Border.CornerRadius" Value="3" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource BgAlt}" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <!-- ブランチ1行。左＝現在印＋名前、右＝上流との差と最終コミット（右揃えで列に見える）。
@@ -1443,7 +1403,8 @@
                 </TextBlock.Style>
             </TextBlock>
 
-            <TextBlock Text="{Binding Label}" FontSize="{DynamicResource Fs12}"
+            <!-- 右の 1px：測った幅ちょうどだと画素への丸めで足りなくなり、余白があるのに「ma…」と省かれる。 -->
+            <TextBlock Text="{Binding Label}" FontSize="{DynamicResource Fs12}" Padding="0,0,1,0"
                        TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
                 <TextBlock.Style>
                     <Style TargetType="TextBlock">
@@ -1580,16 +1541,17 @@
         </views:BranchRowPanel>
     </HierarchicalDataTemplate>
 
-    <!-- ツリー項目：FolderTree と同じ作り（ヘッダ行だけをホバー/選択ハイライト・子に左ガイド線）。
-         選択は控えめな Border 色（現在ブランチの ✓ と紛れないように） -->
-    <Style x:Key="BranchTreeItem" TargetType="TreeViewItem">
-        <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
-        <!-- 選択中の行の塗り。既定は控えめな Border 色。「いま開いているもの」を示す一覧（差分のファイル一覧）は
-             BasedOn した側で SelectionBg へ上書きする。 -->
-        <Setter Property="Background" Value="{DynamicResource Border}" />
+    <!-- ツリーの行：矢印＋行の中身、子は左にガイド線を引いて字下げ。標準の TreeViewItem は OS の選択色と矢印を使い、
+         テーマを替えると浮く。画面ごとの違いは views:TreeRow の添付プロパティ（ホバーの色・矢印の幅・字下げ・葉の矢印）と、
+         IsSelected のトリガーで変える Background で渡す。 -->
+    <Style x:Key="TreeRowItem" TargetType="TreeViewItem">
         <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+        <Setter Property="BorderThickness" Value="1,0,0,0" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="Padding" Value="4,1" />
+        <Setter Property="views:TreeRow.Hover" Value="{DynamicResource BgAlt}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TreeViewItem">
@@ -1599,51 +1561,54 @@
                             <RowDefinition />
                         </Grid.RowDefinitions>
 
-                        <!-- ヘッダ行（矢印＋名前）。Bd は子を含まないので、子のホバーで親は光らない -->
-                        <Border x:Name="Bd" Grid.Row="0" Background="Transparent" CornerRadius="3">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <!-- 矢印列はフォルダ行だけ。リーフ行は確保せず左へ詰める -->
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-
-                                <ToggleButton x:Name="Expander" Grid.Column="0"
-                                              ClickMode="Press" Focusable="False"
-                                              IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}}">
-                                    <ToggleButton.Template>
-                                        <ControlTemplate TargetType="ToggleButton">
-                                            <Border Background="Transparent" Width="13" Height="14">
-                                                <Path x:Name="Arrow" Width="8" Height="8" Stretch="Uniform"
-                                                      HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                      Fill="{DynamicResource FgDim}" Data="M0,0 L4,4 L0,8 Z" />
-                                            </Border>
-                                            <ControlTemplate.Triggers>
-                                                <Trigger Property="IsChecked" Value="True">
-                                                    <Setter TargetName="Arrow" Property="RenderTransform">
-                                                        <Setter.Value>
-                                                            <RotateTransform Angle="90" CenterX="4" CenterY="4" />
-                                                        </Setter.Value>
-                                                    </Setter>
-                                                </Trigger>
-                                                <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="Arrow" Property="Fill" Value="{DynamicResource Fg}" />
-                                                </Trigger>
-                                            </ControlTemplate.Triggers>
-                                        </ControlTemplate>
-                                    </ToggleButton.Template>
-                                </ToggleButton>
-
-                                <ContentPresenter x:Name="PART_Header" Grid.Column="1"
-                                                  ContentSource="Header"
-                                                  Margin="{TemplateBinding Padding}"
-                                                  HorizontalAlignment="Stretch" VerticalAlignment="Center" />
-                            </Grid>
-                        </Border>
-
-                        <!-- 子要素：矢印列ぶんだけインデントし、左に淡いガイド線 -->
-                        <Border Grid.Row="1" Margin="11,0,0,0"
-                                BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0">
+                        <!-- Bd は子を含まない：TreeViewItem.IsMouseOver で塗ると、子に載せたとき親まで光る。 -->
+                        <Grid x:Name="Bd" Background="Transparent">
+                            <Border x:Name="HoverFill" Background="{TemplateBinding views:TreeRow.Hover}" CornerRadius="3"
+                                    Visibility="Hidden" />
+                            <Border Background="{TemplateBinding Background}" CornerRadius="3">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ToggleButton x:Name="Expander" ClickMode="Press" Focusable="False"
+                                                  Width="{TemplateBinding views:TreeRow.ArrowWidth}"
+                                                  Visibility="{TemplateBinding views:TreeRow.LeafArrow}"
+                                                  IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}}">
+                                        <ToggleButton.Template>
+                                            <ControlTemplate TargetType="ToggleButton">
+                                                <Border Background="Transparent" MinHeight="14">
+                                                    <Path x:Name="Arrow" Width="8" Height="8" Stretch="Uniform"
+                                                          HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                          Fill="{DynamicResource FgDim}" Data="M0,0 L4,4 L0,8 Z" />
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsChecked" Value="True">
+                                                        <Setter TargetName="Arrow" Property="RenderTransform">
+                                                            <Setter.Value>
+                                                                <RotateTransform Angle="90" CenterX="4" CenterY="4" />
+                                                            </Setter.Value>
+                                                        </Setter>
+                                                    </Trigger>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Arrow" Property="Fill" Value="{DynamicResource Fg}" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </ToggleButton.Template>
+                                    </ToggleButton>
+                                    <ContentPresenter x:Name="PART_Header" Grid.Column="1" ContentSource="Header"
+                                                      Margin="{TemplateBinding Padding}"
+                                                      HorizontalAlignment="Stretch" VerticalAlignment="Center">
+                                        <ContentPresenter.Resources>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource ContentText}" />
+                                        </ContentPresenter.Resources>
+                                    </ContentPresenter>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                        <Border Grid.Row="1" Margin="{TemplateBinding views:TreeRow.Indent}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
                             <ItemsPresenter x:Name="ItemsHost" />
                         </Border>
                     </Grid>
@@ -1651,16 +1616,11 @@
                         <Trigger Property="IsExpanded" Value="False">
                             <Setter TargetName="ItemsHost" Property="Visibility" Value="Collapsed" />
                         </Trigger>
-                        <!-- リーフは矢印を消すが Hidden で列は残す。Collapsed にすると同じ階層でも
-                             フォルダ行より 13px 左へ出て、左端が階段状になり一覧として読めなくなる -->
-                        <Trigger Property="HasItems" Value="False">
-                            <Setter TargetName="Expander" Property="Visibility" Value="Hidden" />
+                        <Trigger Property="HasItems" Value="True">
+                            <Setter TargetName="Expander" Property="Visibility" Value="Visible" />
                         </Trigger>
                         <Trigger SourceName="Bd" Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BgAlt}" />
-                        </Trigger>
-                        <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{Binding Background, RelativeSource={RelativeSource TemplatedParent}}" />
+                            <Setter TargetName="HoverFill" Property="Visibility" Value="Visible" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -1668,36 +1628,45 @@
         </Setter>
     </Style>
 
+    <!-- Git の一覧の行。選択は控えめな Border 色（現在ブランチの ✓ と紛れないように）。 -->
+    <Style x:Key="BranchTreeItem" TargetType="TreeViewItem" BasedOn="{StaticResource TreeRowItem}">
+        <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+        <Style.Triggers>
+            <Trigger Property="IsSelected" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Border}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- ファイル・検索結果の行。選択はアクセント色。 -->
+    <Style x:Key="AccentTreeItem" TargetType="TreeViewItem" BasedOn="{StaticResource TreeRowItem}">
+        <Setter Property="views:TreeRow.Hover" Value="{DynamicResource Border}" />
+        <Setter Property="views:TreeRow.ArrowWidth" Value="16" />
+        <Setter Property="views:TreeRow.Indent" Value="16,0,0,0" />
+        <Setter Property="Padding" Value="2,1" />
+        <Style.Triggers>
+            <Trigger Property="IsSelected" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Accent}" />
+                <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- ===== テーマ追従カレンダー（軌跡バーの日付選択で使用） =====
          WPF 標準の Calendar は白背景がテンプレートに焼き込まれているため、
          CalendarItem / 日ボタン / 月・年ボタンを差し替えてパレットの DynamicResource に追従させる。 -->
 
     <!-- ヘッダーの「2026年7月」と前後移動ボタン -->
-    <Style x:Key="ThemedCalendarHeaderButton" TargetType="Button">
-        <Setter Property="Foreground" Value="{DynamicResource Fg}" />
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderThickness" Value="0" />
+    <Style x:Key="ThemedCalendarHeaderButton" TargetType="Button" BasedOn="{StaticResource TextPlate}">
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FontSize" Value="{DynamicResource Fs12}" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Button">
-                    <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="3"
-                            Padding="{TemplateBinding Padding}">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <ContentPresenter.Resources>
-                                <Style TargetType="TextBlock" BasedOn="{StaticResource ContentText}" />
-                            </ContentPresenter.Resources>
-                        </ContentPresenter>
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="b" Property="Background" Value="{DynamicResource BgAlt}" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
+        <Setter Property="Padding" Value="1" />
+        <Setter Property="Border.CornerRadius" Value="3" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource BgAlt}" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <!-- 月表示の日ボタン -->
@@ -1949,39 +1918,22 @@
 
     <!-- ツールバー用の軽量トグルボタン（選択時は SelectionBg で塗る）。素の ToggleButton は
          OS 配色でダークテーマから浮くため、フラットなテーマ配色で描き直す。 -->
-    <Style x:Key="ToolbarToggleButton" TargetType="ToggleButton">
-        <Setter Property="Foreground" Value="{DynamicResource Fg}" />
-        <Setter Property="Background" Value="Transparent" />
+    <Style x:Key="ToolbarToggleButton" TargetType="ToggleButton" BasedOn="{StaticResource TextPlate}">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FontSize" Value="{DynamicResource Fs12}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="8,2" />
-        <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="FontSize" Value="{DynamicResource Fs12}" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="ToggleButton">
-                    <Border x:Name="bg" Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="3" Padding="{TemplateBinding Padding}">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <ContentPresenter.Resources>
-                                <Style TargetType="TextBlock" BasedOn="{StaticResource ContentText}" />
-                            </ContentPresenter.Resources>
-                        </ContentPresenter>
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="bg" Property="Background" Value="{DynamicResource BgAlt}" />
-                        </Trigger>
-                        <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="bg" Property="Background" Value="{DynamicResource SelectionBg}" />
-                            <Setter TargetName="bg" Property="BorderBrush" Value="{DynamicResource Accent}" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
+        <Setter Property="Border.CornerRadius" Value="3" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource BgAlt}" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter Property="Background" Value="{DynamicResource SelectionBg}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <!-- ===== ペインヘッダーのツールバー ===== -->
@@ -2098,63 +2050,29 @@
 
     <!-- Diff のソース切替（Git / 比較）・表示形式などのセグメントボタン。選択中はファイル一覧のカラム切替と
          同じくアクセント色で示す（Border 色の塗りだけでは、どちらが選ばれているか暗いテーマで読めなかった）。 -->
-    <Style x:Key="SourceToggle" TargetType="RadioButton">
+    <Style x:Key="SegmentToggle" TargetType="ToggleButton" BasedOn="{StaticResource Plate}">
         <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
         <Setter Property="FontSize" Value="{DynamicResource Fs12}" />
-        <Setter Property="Padding" Value="9,0" />
         <Setter Property="MinHeight" Value="20" />
         <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="b" Background="Transparent" CornerRadius="3"
-                            Padding="{TemplateBinding Padding}">
-                        <ContentPresenter VerticalAlignment="Center" />
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="b" Property="Background" Value="{DynamicResource Border}" />
-                            <Setter Property="Foreground" Value="{DynamicResource Fg}" />
-                        </Trigger>
-                        <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="b" Property="Background" Value="{DynamicResource SelectionBg}" />
-                            <Setter Property="Foreground" Value="{DynamicResource Fg}" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
+        <Setter Property="Padding" Value="9,0" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Border.CornerRadius" Value="3" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Border}" />
+                <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter Property="Background" Value="{DynamicResource SelectionBg}" />
+                <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
+    <Style x:Key="SourceToggle" TargetType="RadioButton" BasedOn="{StaticResource SegmentToggle}" />
 
     <!-- セグメントの中に置く単独のオン／オフ（「空白無視」など）。見た目は SourceToggle と同じで、
          押すたびに入／切が替わる（RadioButton は一度入れると押しても切れない）。 -->
-    <Style x:Key="SegmentToggle" TargetType="ToggleButton">
-        <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
-        <Setter Property="FontSize" Value="{DynamicResource Fs12}" />
-        <Setter Property="Padding" Value="9,0" />
-        <Setter Property="MinHeight" Value="20" />
-        <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="ToggleButton">
-                    <Border x:Name="b" Background="Transparent" CornerRadius="3"
-                            Padding="{TemplateBinding Padding}">
-                        <ContentPresenter VerticalAlignment="Center" />
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="b" Property="Background" Value="{DynamicResource Border}" />
-                            <Setter Property="Foreground" Value="{DynamicResource Fg}" />
-                        </Trigger>
-                        <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="b" Property="Background" Value="{DynamicResource SelectionBg}" />
-                            <Setter Property="Foreground" Value="{DynamicResource Fg}" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
 
     <!-- ヘッダーの単独のオン／オフ（Diff の「空白無視」など）。PaneHeaderGhostButton と同じ静けさ（線画アイコン＋
          短い文言）で、入っている間だけ選択色の地とアクセントのアイコンで示す。以前はこれを 1 個だけ SegmentGroup の

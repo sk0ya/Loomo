@@ -846,7 +846,11 @@
                             <Style TargetType="TreeViewItem" BasedOn="{StaticResource BranchTreeItem}">
                                 <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
                                 <!-- 選択中の行＝右に開いているファイル。ホバー（BgAlt）と見分けが付くよう選択色で塗る。 -->
-                                <Setter Property="Background" Value="{DynamicResource SelectionBg}" />
+                                <Style.Triggers>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource SelectionBg}" />
+                                    </Trigger>
+                                </Style.Triggers>
                             </Style>
                         </TreeView.ItemContainerStyle>
                         <TreeView.ItemTemplate>
@@ -1252,7 +1256,7 @@
                                                      IsChecked="{Binding IsWhitespaceIgnoreAll}" />
                                         <Border Height="1" Margin="4,3" Background="{DynamicResource Border}" />
                                         <!-- 3 択とは別の入／切。選んでも閉じない（空白と一緒に決められるように）。 -->
-                                        <ToggleButton Style="{StaticResource SegmentToggle}" MinHeight="24" HorizontalContentAlignment="Left"
+                                        <ToggleButton Style="{StaticResource SegmentToggle}" MinHeight="24"
                                                       Content="改行コードの違いを無視"
                                                       ToolTip="CRLF と LF の違いだけの行を変更として出さない（git diff --ignore-cr-at-eol）"
                                                       IsChecked="{Binding IgnoreLineEndings}" />
@@ -1612,23 +1616,14 @@
                                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel"
                                      ScrollViewer.HorizontalScrollBarVisibility="Auto">
                                 <ListBox.ItemContainerStyle>
-                                    <Style TargetType="ListBoxItem">
-                                        <Setter Property="Padding" Value="0" />
+                                    <Style TargetType="ListBoxItem" BasedOn="{StaticResource Plate}">
                                         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                        <Setter Property="Template">
-                                            <Setter.Value>
-                                                <ControlTemplate TargetType="ListBoxItem">
-                                                    <Border x:Name="Sel" Background="Transparent">
-                                                        <ContentPresenter />
-                                                    </Border>
-                                                    <ControlTemplate.Triggers>
-                                                        <Trigger Property="IsSelected" Value="True">
-                                                            <Setter TargetName="Sel" Property="Background" Value="{DynamicResource SelectionBg}" />
-                                                        </Trigger>
-                                                    </ControlTemplate.Triggers>
-                                                </ControlTemplate>
-                                            </Setter.Value>
-                                        </Setter>
+                                        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                                        <Style.Triggers>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource SelectionBg}" />
+                                            </Trigger>
+                                        </Style.Triggers>
                                     </Style>
                                 </ListBox.ItemContainerStyle>
                                 <ListBox.ItemTemplate>

@@ -52,25 +52,19 @@
         </Style>
 
         <!-- 色の欄 1 つ＝押せるタイル。押すとピッカーが横に出る。 -->
-        <Style x:Key="SlotTile" TargetType="Button">
+        <Style x:Key="SlotTile" TargetType="Button" BasedOn="{StaticResource Plate}">
             <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="6" Padding="6,5"
-                                BorderThickness="1" BorderBrush="Transparent">
-                            <ContentPresenter />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="b" Property="Background" Value="{DynamicResource BgAlt}" />
-                                <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource Border}" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="6,5" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Stretch" />
+            <Setter Property="Border.CornerRadius" Value="6" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource BgAlt}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
 
         <!-- 見本の中の等幅の行 -->

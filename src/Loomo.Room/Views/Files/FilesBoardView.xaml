@@ -5,37 +5,24 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
         <!-- カラム数の切替。分割の形を線画で示す。 -->
-        <Style x:Key="FilesColumnToggle" TargetType="RadioButton">
+        <Style x:Key="FilesColumnToggle" TargetType="RadioButton" BasedOn="{StaticResource Plate}">
             <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocusFrame}" />
             <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Cursor" Value="Hand" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Padding" Value="7,3" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="b" Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="3" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="b" Property="Background" Value="{DynamicResource BgAlt}" />
-                                <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource Border}" />
-                            </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="b" Property="Background" Value="{DynamicResource SelectionBg}" />
-                                <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource Accent}" />
-                                <Setter Property="Foreground" Value="{DynamicResource Fg}" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+            <Setter Property="Border.CornerRadius" Value="3" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource BgAlt}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+                </Trigger>
+                <Trigger Property="IsChecked" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SelectionBg}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+                    <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
         <Style x:Key="HeaderGlyph" TargetType="Path">
             <Setter Property="Stretch" Value="Uniform" />

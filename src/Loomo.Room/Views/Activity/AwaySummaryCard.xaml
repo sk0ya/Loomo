@@ -16,7 +16,7 @@
                         VerticalAlignment="Top" Content="×" Foreground="{DynamicResource FgDim}"
                         ToolTip="閉じる" Command="{Binding CloseCommand}" />
                 <!-- 日報の下書きなどへ貼れるよう、並んでいる行を Markdown でクリップボードへ（§24.23）。 -->
-                <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Height="20" Padding="6,0"
+                <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Height="20"
                         Margin="0,0,2,0" VerticalAlignment="Top" Content="コピー" Foreground="{DynamicResource FgDim}"
                         FontSize="{DynamicResource Fs11}"
                         ToolTip="この一覧を Markdown でコピー（日報の下書きに）" Command="{Binding CopyCommand}" />

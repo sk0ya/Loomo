@@ -72,6 +72,9 @@ Loomo は人間の作業場（部屋）。機能が揃っていても、手順�
 
 ### 部品（Loomo の約束）
 - ボタン・トグルには必ず Controls.xaml のスタイルを当てる（暗黙のスタイルが無いので、当て忘れると既定の白いボタンになる）。
+- 新しい型が要るときも `ControlTemplate` は書き直さない。ボタン・トグル・ラジオは `Plate`（中の文字が前景色に従うなら `TextPlate`）、
+  一覧の行は `ListRow`／`QuietListRow`、ツリーの行は `BranchTreeItem`／`AccentTreeItem`（違いは `views:TreeRow` の添付プロパティ）から
+  `BasedOn` し、違う Setter と Style.Triggers だけを書く。使う側で直に `Background` を書くとホバーの色が負けるので、色違いは名前つきの Style にする。
   どれを使うかは `style-gallery` シーンで見比べる：主の操作 FlatButton／従の操作 SecondaryButton／アイコン IconButton（ToolTip 必須）／
   ペインヘッダー PaneHeaderToolButton・PaneHeaderGhostButton・PaneHeaderDangerButton／切り替え SegmentGroup＋SegmentToggle。
 - 別窓は SettingsWindow（自前のタイトルバー）に載せる。Windows 既定のタイトルバーで部屋から浮かせない。

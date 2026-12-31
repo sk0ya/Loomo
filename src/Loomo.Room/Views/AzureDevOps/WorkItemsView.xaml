@@ -15,35 +15,24 @@
 
     <UserControl.Resources>
         <!-- 1行＝押せるボタン（素の ItemsControl の行は UIA に出ず、押せる要素が無いと実機で押せない）。 -->
-        <Style x:Key="WorkItemRowButton" TargetType="Button">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Foreground" Value="{DynamicResource Fg}" />
-            <Setter Property="BorderThickness" Value="0" />
+        <Style x:Key="WorkItemRowButton" TargetType="Button" BasedOn="{StaticResource Plate}">
             <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Padding" Value="5,2" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="5,2" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Row" Background="{TemplateBinding Background}" BorderThickness="1" BorderBrush="Transparent"
-                                Padding="{TemplateBinding Padding}" CornerRadius="2">
-                            <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource Border}" />
-                            </Trigger>
-                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource SelectionBg}" />
-                            </DataTrigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource Accent}" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+            <Setter Property="Border.CornerRadius" Value="2" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource Border}" />
+                </Trigger>
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SelectionBg}" />
+                </DataTrigger>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
 
         <!-- 見出しの小さなボタン。IconButton の 48px 角は見出しに大きすぎる。 -->
@@ -242,7 +231,7 @@
                            FontSize="{DynamicResource Fs12}" Foreground="{DynamicResource FgDim}"
                            Visibility="{Binding FilterText, Converter={StaticResource EmptyToVis}}" />
                 <Button Style="{StaticResource IconButton}" Content="×" HorizontalAlignment="Right"
-                        Width="Auto" Height="Auto" Padding="5,0" ToolTip="絞り込みを外す"
+                        Width="Auto" Height="Auto" ToolTip="絞り込みを外す"
                         Command="{Binding ClearFilterCommand}"
                         Visibility="{Binding HasAnyFilter, Converter={StaticResource BoolToVis}}" />
             </Grid>

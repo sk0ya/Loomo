@@ -4,35 +4,7 @@
     xmlns:local="clr-namespace:sk0ya.Loomo.App.Views">
 
     <UserControl.Resources>
-        <!-- 同期帯のボタン。アイコン＋名前＋件数を1行に載せるので可変幅。
-             件数の色分けは中の TextBlock 側で行うので、ここでは前景色を触らない。 -->
-        <Style x:Key="SyncOpButton" TargetType="Button">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Height" Value="26" />
-            <Setter Property="Padding" Value="8,0" />
-            <Setter Property="Margin" Value="0,0,2,0" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="4"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="b" Property="Background" Value="{DynamicResource BgAlt}" />
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="b" Property="Opacity" Value="0.4" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
+        <!-- 同期帯のボタン（PopupOpButton）の中の名前。 -->
         <Style x:Key="SyncOpLabel" TargetType="TextBlock">
             <Setter Property="FontSize" Value="{DynamicResource Fs12}" />
             <Setter Property="VerticalAlignment" Value="Center" />
@@ -87,7 +59,7 @@
                     <StackPanel Orientation="Horizontal">
                         <StackPanel Orientation="Horizontal"
                                     IsEnabled="{Binding HasRemote}">
-                        <Button Style="{StaticResource SyncOpButton}"
+                        <Button Style="{StaticResource PopupOpButton}"
                                 ToolTip="フェッチ（リモートの最新を取得する。作業ツリーは変えない）"
                                 Command="{Binding FetchCommand}">
                             <StackPanel Orientation="Horizontal">
@@ -96,7 +68,7 @@
                                 <TextBlock Text="フェッチ" Style="{StaticResource SyncOpLabel}" />
                             </StackPanel>
                         </Button>
-                        <Button Style="{StaticResource SyncOpButton}"
+                        <Button Style="{StaticResource PopupOpButton}"
                                 ToolTip="プル（上流の変更を現在ブランチへ取り込む）"
                                 Command="{Binding PullCommand}">
                             <StackPanel Orientation="Horizontal">
@@ -119,9 +91,9 @@
                         </Button>
                         <!-- プルの取り込み方（Rider の Update Project 相当）。既定の1クリックは素の pull のまま
                              残し、方式を選びたいときだけこの「▾」を開く。 -->
-                        <Button x:Name="PullOptions" Style="{StaticResource SyncOpButton}" Padding="3,0" Margin="-4,0,2,0"
+                        <Button x:Name="PullOptions" Style="{StaticResource PopupOpButton}" Padding="3,0" Margin="-4,0,2,0"
                                 Content="▾" ToolTip="プルの取り込み方を選ぶ" />
-                        <Button Style="{StaticResource SyncOpButton}"
+                        <Button Style="{StaticResource PopupOpButton}"
                                 ToolTip="プッシュ（現在ブランチのコミットを上流へ送る。上流未設定なら作成する）"
                                 Command="{Binding PushCommand}">
                             <StackPanel Orientation="Horizontal">
@@ -144,7 +116,7 @@
                         </Button>
                         <!-- 強制プッシュはここ（メニューの中）に置く。リベース・amend・スカッシュの後に
                              必ず要る操作なのに入口が無かったが、1クリック目に出しては事故るため。 -->
-                        <Button x:Name="PushOptions" Style="{StaticResource SyncOpButton}" Padding="3,0" Margin="-4,0,2,0"
+                        <Button x:Name="PushOptions" Style="{StaticResource PopupOpButton}" Padding="3,0" Margin="-4,0,2,0"
                                 Content="▾" ToolTip="プッシュの方式を選ぶ" />
                         </StackPanel>
                     </StackPanel>

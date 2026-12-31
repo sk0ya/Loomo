@@ -27,9 +27,7 @@
                     MinWidth="120"
                     Click="OnApply" />
             <Button Content="キャンセル"
-                    Style="{StaticResource FlatButton}"
-                    Background="{DynamicResource BgAlt}"
-                    Foreground="{DynamicResource Fg}"
+                    Style="{StaticResource QuietButton}"
                     IsCancel="True"
                     MinWidth="92"
                     Margin="8,0,0,0"

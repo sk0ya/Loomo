@@ -20,13 +20,13 @@ namespace sk0ya.Loomo.Tests;
 /// 組む内部モデル（<see cref="OutlineNode"/>／<see cref="CallPanels"/>／<see cref="LspNoticeModel.Notice"/>）を
 /// 直接流し込む。着地位置やハイライトの見た目そのものは対象外（それは要手動目視）。
 /// </summary>
-[Collection(WpfWindowCollection.Name)]
-public class CodeOutlineViewTests
+[Collection(WpfViewTests.Name)]
+public class CodeOutlineViewTests(WpfViewHost host)
 {
     [Fact]
     public void アウトラインクリックはシンボル名の行列を通知する()
     {
-        RunSta(() =>
+        host.Run(() =>
         {
             var view = new CodeOutlineView();
             var window = new Window { Width = 360, Height = 640, Content = view, ShowInTaskbar = false };
@@ -63,7 +63,7 @@ public class CodeOutlineViewTests
     [Fact]
     public void CurrentだけをLSPパネルと独立して更新できる()
     {
-        RunSta(() =>
+        host.Run(() =>
         {
             var vm = new CodeOutlineViewModel();
             vm.ShowOutline(
@@ -95,7 +95,7 @@ public class CodeOutlineViewTests
     [Fact]
     public void ビュー_アウトラインと呼び出しパネルを構築できる()
     {
-        RunSta(() =>
+        host.Run(() =>
         {
             var view = new CodeOutlineView();
             var window = new Window { Width = 360, Height = 640, Content = view, ShowInTaskbar = false };
@@ -135,7 +135,7 @@ public class CodeOutlineViewTests
     [Fact]
     public void 呼び出しパネルクリックは行と列を通知する()
     {
-        RunSta(() =>
+        host.Run(() =>
         {
             var view = new CodeOutlineView();
             var window = new Window { Width = 360, Height = 640, Content = view, ShowInTaskbar = false };
@@ -176,7 +176,7 @@ public class CodeOutlineViewTests
     [Fact]
     public void ビュー_未導入案内はインストールと設定ボタンを出す()
     {
-        RunSta(() =>
+        host.Run(() =>
         {
             var view = new CodeOutlineView();
             var window = new Window { Width = 360, Height = 640, Content = view, ShowInTaskbar = false };
@@ -217,7 +217,7 @@ public class CodeOutlineViewTests
     [Fact]
     public void 大きいアウトラインは見えている行しか作らない()
     {
-        RunSta(() =>
+        host.Run(() =>
         {
             var view = new CodeOutlineView();
             var window = new Window { Width = 360, Height = 640, Content = view, ShowInTaskbar = false };
@@ -243,7 +243,7 @@ public class CodeOutlineViewTests
     [Fact]
     public void ツリーが長くても呼び出しパネルは画面内に残る()
     {
-        RunSta(() =>
+        host.Run(() =>
         {
             var view = new CodeOutlineView();
             var window = new Window { Width = 360, Height = 640, Content = view, ShowInTaskbar = false };
@@ -323,21 +323,6 @@ public class CodeOutlineViewTests
             count += CountDescendants<T>(child);
         }
         return count;
-    }
-
-    private static void RunSta(Action body)
-    {
-        Exception? ex = null;
-        var thread = new Thread(() =>
-        {
-            try { body(); }
-            catch (Exception e) { ex = e; }
-            finally { Dispatcher.CurrentDispatcher.InvokeShutdown(); }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-        if (ex is not null) throw ex;
     }
 
     private static void Pump()

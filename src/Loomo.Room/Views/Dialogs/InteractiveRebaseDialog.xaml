@@ -23,12 +23,9 @@
                    Text="順序を変更し、各コミットのアクションを選んで実行してください（Reword は先にメッセージを入力します）。実行するとコミットは作り直されます。" />
 
         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,6">
-            <Button Content="↑ 上へ" Style="{StaticResource FlatButton}" Background="{DynamicResource BgAlt}"
-                    Foreground="{DynamicResource Fg}" Margin="0,0,6,0" Click="OnMoveUp" />
-            <Button Content="↓ 下へ" Style="{StaticResource FlatButton}" Background="{DynamicResource BgAlt}"
-                    Foreground="{DynamicResource Fg}" Margin="0,0,6,0" Click="OnMoveDown" />
-            <Button x:Name="EditMessageButton" Content="メッセージを編集…" Style="{StaticResource FlatButton}"
-                    Background="{DynamicResource BgAlt}" Foreground="{DynamicResource Fg}"
+            <Button Content="↑ 上へ" Style="{StaticResource QuietButton}" Margin="0,0,6,0" Click="OnMoveUp" />
+            <Button Content="↓ 下へ" Style="{StaticResource QuietButton}" Margin="0,0,6,0" Click="OnMoveDown" />
+            <Button x:Name="EditMessageButton" Content="メッセージを編集…" Style="{StaticResource QuietButton}"
                     IsEnabled="False" Click="OnEditMessage" />
         </StackPanel>
 
@@ -75,9 +72,7 @@
                     MinWidth="76"
                     Click="OnOk" />
             <Button Content="キャンセル"
-                    Style="{StaticResource FlatButton}"
-                    Background="{DynamicResource BgAlt}"
-                    Foreground="{DynamicResource Fg}"
+                    Style="{StaticResource QuietButton}"
                     IsCancel="True"
                     MinWidth="92"
                     Margin="8,0,0,0" />

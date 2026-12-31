@@ -28,28 +28,20 @@
 
         <!-- 押せる行：背景なしのボタン。素の ItemsControl の行はマウスで押せる形にしないと、ダブルクリックの
              受け口を別に作ることになる（Hyperlink／Focusable の罠を避けて Button で受ける）。 -->
-        <Style x:Key="RowButton" TargetType="Button">
-            <Setter Property="Foreground" Value="{DynamicResource Fg}" />
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Style x:Key="RowButton" TargetType="Button" BasedOn="{StaticResource Plate}">
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="b" Background="Transparent" Padding="10,2">
-                            <ContentPresenter HorizontalAlignment="Stretch" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="b" Property="Background" Value="{DynamicResource BgAlt}" />
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="b" Property="Background" Value="{DynamicResource Border}" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+            <Setter Property="Padding" Value="10,2" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Stretch" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource BgAlt}" />
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource Border}" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
 
         <Style x:Key="SmallButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
@@ -76,33 +68,28 @@
 
         <!-- ツリーに出す種類の切り替え（§39.9）。キー設定の観点チップと同じ丸い形で、色の付いた印と件数を添える。
              点いている種類だけがツリーに出る。 -->
-        <Style x:Key="KindChip" TargetType="ToggleButton">
+        <Style x:Key="KindChip" TargetType="ToggleButton" BasedOn="{StaticResource Plate}">
             <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
             <Setter Property="FontSize" Value="{DynamicResource Fs11}" />
             <Setter Property="Margin" Value="0,0,2,3" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ToggleButton">
-                        <Border x:Name="b" CornerRadius="10" Padding="5,1,6,1" Background="Transparent"
-                                BorderBrush="{DynamicResource Border}" BorderThickness="1">
-                            <ContentPresenter VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="b" Property="Background" Value="{DynamicResource BgAlt}" />
-                                <Setter Property="Foreground" Value="{DynamicResource Fg}" />
-                            </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="b" Property="Background" Value="{DynamicResource SelectionBg}" />
-                                <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource AccentHover}" />
-                                <Setter Property="Foreground" Value="{DynamicResource Fg}" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+            <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="5,1,6,1" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Border.CornerRadius" Value="10" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource BgAlt}" />
+                    <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+                </Trigger>
+                <Trigger Property="IsChecked" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SelectionBg}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentHover}" />
+                    <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
 
         <!-- チップの中身：印（色）・名前・件数（薄く） -->
@@ -297,8 +284,8 @@
                         <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Margin="6,0,0,0" Content="記録"
                                 Command="{Binding OpenTranscriptCommand}" ToolTip="このセッションの記録（jsonl）をエディタで開く"
                                 Visibility="{Binding HasClaudeSession, Converter={StaticResource BoolToVis}}" />
-                        <Button Style="{StaticResource RowButton}" Padding="0" Command="{Binding GoToTerminalCommand}"
-                                ToolTip="{Binding TabName}" HorizontalContentAlignment="Left">
+                        <Button Style="{StaticResource RowButton}" Command="{Binding GoToTerminalCommand}"
+                                ToolTip="{Binding TabName}">
                             <TextBlock FontSize="{DynamicResource Fs12}" FontWeight="SemiBold" Text="{Binding ClaudeTitle}"
                                        TextTrimming="CharacterEllipsis" />
                         </Button>

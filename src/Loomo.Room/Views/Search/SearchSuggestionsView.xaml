@@ -7,35 +7,28 @@
         <ListBox x:Name="Rows" Focusable="False" Background="Transparent" BorderThickness="0" MaxHeight="640"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="検索の候補">
             <ListBox.ItemContainerStyle>
-                <Style TargetType="ListBoxItem">
+                <Style TargetType="ListBoxItem" BasedOn="{StaticResource Plate}">
+                    <EventSetter Event="PreviewMouseLeftButtonUp" Handler="OnRowClick" />
                     <Setter Property="Focusable" Value="False" />
                     <Setter Property="IsEnabled" Value="{Binding CanChoose}" />
                     <Setter Property="AutomationProperties.Name" Value="{Binding Text}" />
-                    <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+                    <Setter Property="Padding" Value="8,4" />
                     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                    <EventSetter Event="PreviewMouseLeftButtonUp" Handler="OnRowClick" />
-                    <Setter Property="Template">
-                        <Setter.Value>
-                            <ControlTemplate TargetType="ListBoxItem">
-                                <Border x:Name="Bd" Background="Transparent" CornerRadius="3" Padding="8,4">
-                                    <ContentPresenter />
-                                </Border>
-                                <ControlTemplate.Triggers>
-                                    <Trigger Property="IsMouseOver" Value="True">
-                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Border}" />
-                                    </Trigger>
-                                    <Trigger Property="IsSelected" Value="True">
-                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Accent}" />
-                                        <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
-                                    </Trigger>
-                                    <Trigger Property="IsEnabled" Value="False">
-                                        <Setter TargetName="Bd" Property="Padding" Value="8,4,8,1" />
-                                        <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
-                                    </Trigger>
-                                </ControlTemplate.Triggers>
-                            </ControlTemplate>
-                        </Setter.Value>
-                    </Setter>
+                    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                    <Setter Property="Border.CornerRadius" Value="3" />
+                    <Style.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Background" Value="{DynamicResource Border}" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter Property="Background" Value="{DynamicResource Accent}" />
+                            <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Padding" Value="8,4,8,1" />
+                            <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
+                        </Trigger>
+                    </Style.Triggers>
                 </Style>
             </ListBox.ItemContainerStyle>
             <ListBox.ItemTemplate>

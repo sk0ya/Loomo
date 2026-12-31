@@ -8,21 +8,9 @@
     Background="{DynamicResource BgAlt}">
 
     <UserControl.Resources>
-        <Style x:Key="SidebarTabButton" TargetType="Button">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
+        <Style x:Key="SidebarTabButton" TargetType="Button" BasedOn="{StaticResource Plate}">
             <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
-                        </Border>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+            <Setter Property="Padding" Value="1" />
         </Style>
 
         <!-- 見出しの設定ボタン（⚙）。これを押したときだけ設定ビューを出す。見出し帯そのものを
@@ -508,7 +496,6 @@
                         <StackPanel>
                             <ToggleButton x:Name="HeaderSite"
                                           Style="{DynamicResource TabsGroupHeaderToggle}"
-                                          Background="Transparent" BorderThickness="0"
                                           Padding="0" Margin="0"
                                           HorizontalContentAlignment="Stretch"
                                           IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
@@ -549,35 +536,17 @@
 
         <!-- GroupStyle の見出しに OS 標準の青い ToggleButton クロームを出さない。
              背景・文字・ホバーは Loomo の DynamicResource だけで描く。 -->
-        <Style x:Key="TabsGroupHeaderToggle" TargetType="ToggleButton">
-            <Setter Property="Background" Value="Transparent" />
+        <Style x:Key="TabsGroupHeaderToggle" TargetType="ToggleButton" BasedOn="{StaticResource Plate}">
             <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="0" />
             <Setter Property="Margin" Value="0" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="VerticalContentAlignment" Value="Center" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ToggleButton">
-                        <Border x:Name="HeaderRow"
-                                Background="{TemplateBinding Background}"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter
-                                HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="HeaderRow" Property="Background"
-                                        Value="{DynamicResource BgAlt}" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource BgAlt}" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
         <!-- 棚の1行（§24.29）。各種類のグループの末尾に畳んだ「棚」の中に並ぶ。 -->
         <DataTemplate x:Key="ShelfEntryTemplate">

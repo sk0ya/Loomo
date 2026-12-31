@@ -49,33 +49,22 @@ public sealed partial class GitChangeItem : ObservableObject
 }
 
 /// <summary>ディレクトリ階層と親子連動チェックを持つGit変更ノード。</summary>
-public sealed class GitChangeTreeNode : ObservableObject
+public sealed class GitChangeTreeNode : FileTreeNode<GitChangeTreeNode>
 {
     private bool? _isChecked;
-    private bool _isExpanded = true;
 
-    private GitChangeTreeNode(string name, GitChangeTreeNode? parent, GitChangeItem? change)
+    private GitChangeTreeNode(string name, GitChangeItem? change = null) : base(name)
     {
-        Name = name;
-        Parent = parent;
         Change = change;
         _isChecked = change?.IsChecked ?? false;
     }
 
-    public string Name { get; private set; }
-    public GitChangeTreeNode? Parent { get; private set; }
     public GitChangeItem? Change { get; }
-    public bool IsDirectory => Change is null;
+    public override bool IsDirectory => Change is null;
     public bool IsSection { get; private set; }
-    public int LeafCount { get; private set; }
-    public ObservableCollection<GitChangeTreeNode> Children { get; } = new();
 
-    /// <summary>展開中か。ディレクトリ／セクション行のツリーアイテムと TwoWay で結ぶ。</summary>
-    public bool IsExpanded
-    {
-        get => _isExpanded;
-        set => SetProperty(ref _isExpanded, value);
-    }
+    /// <summary>この行の変更（フォルダー・区分の行なら配下の全部）。</summary>
+    public IEnumerable<GitChangeItem> Changes => Leaves([this]).Select(leaf => leaf.Change!);
 
     public bool? IsChecked
     {
@@ -89,74 +78,19 @@ public sealed class GitChangeTreeNode : ObservableObject
     }
 
     public static GitChangeTreeNode Build(IEnumerable<GitChangeItem> items)
-    {
-        var root = new GitChangeTreeNode("", null, null);
-        foreach (var item in items.OrderBy(i => i.Entry.Path, StringComparer.OrdinalIgnoreCase))
-            root.Add(item);
-        root.CompactAndSort();
-        root.Recalculate();
-        return root;
-    }
+        => Grow(new GitChangeTreeNode(""), items, item => item.Entry.Path,
+            name => new GitChangeTreeNode(name), (name, item) => new GitChangeTreeNode(name, item));
 
     public static GitChangeTreeNode BuildSection(string name, IEnumerable<GitChangeItem> items, bool expanded = true)
     {
-        var materialized = items.ToArray();
-        var root = Build(materialized);
+        var root = Build(items);
         root.Name = name;
         root.IsSection = true;
-        root.LeafCount = materialized.Length;
         root.IsExpanded = expanded;
         return root;
     }
 
-    private void Add(GitChangeItem item)
-    {
-        var parts = item.Entry.Path.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
-        var current = this;
-        for (var i = 0; i < parts.Length - 1; i++)
-        {
-            var name = parts[i];
-            var next = current.Children.FirstOrDefault(n => n.IsDirectory
-                && string.Equals(n.Name, name, StringComparison.OrdinalIgnoreCase));
-            if (next is null)
-            {
-                next = new GitChangeTreeNode(name, current, null);
-                current.Children.Add(next);
-            }
-            current = next;
-        }
-        current.Children.Add(new GitChangeTreeNode(parts.LastOrDefault() ?? item.FileName, current, item));
-    }
-
-    /// <summary>子がディレクトリ1つだけの階層を src/Loomo.App のようにまとめ、縦長化を防ぐ。</summary>
-    private void CompactAndSort()
-    {
-        foreach (var child in Children.ToArray()) child.CompactAndSort();
-        if (Parent is not null)
-        {
-            while (Children.Count == 1 && Children[0].IsDirectory)
-            {
-                var only = Children[0];
-                Name += "/" + only.Name;
-                Children.Clear();
-                foreach (var grandChild in only.Children)
-                {
-                    grandChild.Parent = this;
-                    Children.Add(grandChild);
-                }
-            }
-        }
-        var ordered = Children.OrderByDescending(n => n.IsDirectory)
-            .ThenBy(n => n.Name, StringComparer.OrdinalIgnoreCase).ToArray();
-        Children.Clear();
-        foreach (var child in ordered) Children.Add(child);
-    }
-
-    private void Recalculate()
-    {
-        foreach (var child in Children) child.Recalculate();
-        UpdateFromChildren();
-    }
+    protected override void OnChildrenReady() => UpdateFromChildren();
 
     private void UpdateFromChildren()
     {
@@ -871,7 +805,7 @@ public sealed partial class GitPanelViewModel : ObservableObject
         {
             var against = await _git.Status.GetLineStatsAsync(cached: false, baseRef);
             foreach (var node in WorkingTreeSections)
-                foreach (var item in Leaves(node))
+                foreach (var item in node.Changes)
                     item.LineStat = against.GetValueOrDefault(item.Entry.Path);
             return;
         }
@@ -885,14 +819,6 @@ public sealed partial class GitPanelViewModel : ObservableObject
             item.LineStat = staged.GetValueOrDefault(item.Entry.Path);
         foreach (var item in Changes)
             item.LineStat = unstaged.GetValueOrDefault(item.Entry.Path);
-    }
-
-    private static IEnumerable<GitChangeItem> Leaves(GitChangeTreeNode node)
-    {
-        if (node.Change is { } change) yield return change;
-        foreach (var child in node.Children)
-            foreach (var leaf in Leaves(child))
-                yield return leaf;
     }
 
     /// <summary>

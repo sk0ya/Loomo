@@ -1,37 +1,37 @@
 # わざと：長いコマンドは「…」で省く（ツールチップに全文が出る）
-16 | 文字の欠け | LocalServerListView#Row | 「…」で省略されている: 「とても長い名前のターミナルのタブ  ·  dotnet run --projec…」
-20 | 文字の欠け | LocalServerListView#Row | 「…」で省略されている: 「とても長い名前のターミナルのタブ  ·  dotnet run --projec…」
+16 | 文字の欠け | LocalServerListView#List | 「…」で省略されている: 「とても長い名前のターミナルのタブ  ·  dotnet run --projec…」
+20 | 文字の欠け | LocalServerListView#List | 「…」で省略されている: 「とても長い名前のターミナルのタブ  ·  dotnet run --projec…」
 
 # わざと：入りきらない行は、縦に送って見る（many・many-last）
 16 | 文字の欠け | LocalServerListView | 枠の外にあって見えない: 「動いているローカルのサーバー」
-16 | 文字の欠け | LocalServerListView#Row | 枠の外にあって見えない: 「localhost:5170」
-16 | 文字の欠け | LocalServerListView#Row | 枠の外にあって見えない: 「localhost:5171」
-16 | 文字の欠け | LocalServerListView#Row | 枠の外にあって見えない: 「localhost:5172」
-16 | 文字の欠け | LocalServerListView#Row | 枠の外にあって見えない: 「localhost:5173」
-16 | 文字の欠け | LocalServerListView#Row | 枠の外にあって見えない: 「localhost:5174」
-16 | 文字の欠け | LocalServerListView#Row | 枠の外にあって見えない: 「localhost:5176」
-16 | 文字の欠け | LocalServerListView#Row | 枠の外にあって見えない: 「localhost:5177」
-16 | 文字の欠け | LocalServerListView#Row | 枠の外にあって見えない: 「localhost:5178」
-16 | 文字の欠け | LocalServerListView#Row | 枠の外にあって見えない: 「localhost:5179」
-16 | 文字の欠け | LocalServerListView#Row | 枠の外にあって見えない: 「localhost:5180」
-16 | 文字の欠け | LocalServerListView#Row | 枠の外にあって見えない: 「localhost:5181」
-16 | 文字の欠け | LocalServerListView#Row | 枠の外にあって見えない: 「node」
-16 | 文字の欠け | LocalServerListView#Row | 置かれた枠に上下を切られている: 「localhost:5175」
-16 | 文字の欠け | LocalServerListView#Row | 置かれた枠に上下を切られている: 「node」
+16 | 文字の欠け | LocalServerListView#List | 枠の外にあって見えない: 「localhost:5170」
+16 | 文字の欠け | LocalServerListView#List | 枠の外にあって見えない: 「localhost:5171」
+16 | 文字の欠け | LocalServerListView#List | 枠の外にあって見えない: 「localhost:5172」
+16 | 文字の欠け | LocalServerListView#List | 枠の外にあって見えない: 「localhost:5173」
+16 | 文字の欠け | LocalServerListView#List | 枠の外にあって見えない: 「localhost:5174」
+16 | 文字の欠け | LocalServerListView#List | 枠の外にあって見えない: 「localhost:5176」
+16 | 文字の欠け | LocalServerListView#List | 枠の外にあって見えない: 「localhost:5177」
+16 | 文字の欠け | LocalServerListView#List | 枠の外にあって見えない: 「localhost:5178」
+16 | 文字の欠け | LocalServerListView#List | 枠の外にあって見えない: 「localhost:5179」
+16 | 文字の欠け | LocalServerListView#List | 枠の外にあって見えない: 「localhost:5180」
+16 | 文字の欠け | LocalServerListView#List | 枠の外にあって見えない: 「localhost:5181」
+16 | 文字の欠け | LocalServerListView#List | 枠の外にあって見えない: 「node」
+16 | 文字の欠け | LocalServerListView#List | 置かれた枠に上下を切られている: 「localhost:5175」
+16 | 文字の欠け | LocalServerListView#List | 置かれた枠に上下を切られている: 「node」
 20 | 文字の欠け | LocalServerListView | 枠の外にあって見えない: 「動いているローカルのサーバー」
-20 | 文字の欠け | LocalServerListView#Row | 枠の外にあって見えない: 「localhost:5170」
-20 | 文字の欠け | LocalServerListView#Row | 枠の外にあって見えない: 「localhost:5171」
-20 | 文字の欠け | LocalServerListView#Row | 枠の外にあって見えない: 「localhost:5172」
-20 | 文字の欠け | LocalServerListView#Row | 枠の外にあって見えない: 「localhost:5173」
-20 | 文字の欠け | LocalServerListView#Row | 枠の外にあって見えない: 「localhost:5174」
-20 | 文字の欠け | LocalServerListView#Row | 枠の外にあって見えない: 「localhost:5175」
-20 | 文字の欠け | LocalServerListView#Row | 枠の外にあって見えない: 「localhost:5176」
-20 | 文字の欠け | LocalServerListView#Row | 枠の外にあって見えない: 「localhost:5177」
-20 | 文字の欠け | LocalServerListView#Row | 枠の外にあって見えない: 「localhost:5178」
-20 | 文字の欠け | LocalServerListView#Row | 枠の外にあって見えない: 「localhost:5179」
-20 | 文字の欠け | LocalServerListView#Row | 枠の外にあって見えない: 「localhost:5180」
-20 | 文字の欠け | LocalServerListView#Row | 枠の外にあって見えない: 「localhost:5181」
-20 | 文字の欠け | LocalServerListView#Row | 枠の外にあって見えない: 「node」
-20 | 文字の欠け | LocalServerListView#Row | 置かれた枠に上下を切られている: 「localhost:5174」
-20 | 文字の欠け | LocalServerListView#Row | 置かれた枠に上下を切られている: 「localhost:5176」
-20 | 文字の欠け | LocalServerListView#Row | 置かれた枠に上下を切られている: 「node」
+20 | 文字の欠け | LocalServerListView#List | 枠の外にあって見えない: 「localhost:5170」
+20 | 文字の欠け | LocalServerListView#List | 枠の外にあって見えない: 「localhost:5171」
+20 | 文字の欠け | LocalServerListView#List | 枠の外にあって見えない: 「localhost:5172」
+20 | 文字の欠け | LocalServerListView#List | 枠の外にあって見えない: 「localhost:5173」
+20 | 文字の欠け | LocalServerListView#List | 枠の外にあって見えない: 「localhost:5174」
+20 | 文字の欠け | LocalServerListView#List | 枠の外にあって見えない: 「localhost:5175」
+20 | 文字の欠け | LocalServerListView#List | 枠の外にあって見えない: 「localhost:5176」
+20 | 文字の欠け | LocalServerListView#List | 枠の外にあって見えない: 「localhost:5177」
+20 | 文字の欠け | LocalServerListView#List | 枠の外にあって見えない: 「localhost:5178」
+20 | 文字の欠け | LocalServerListView#List | 枠の外にあって見えない: 「localhost:5179」
+20 | 文字の欠け | LocalServerListView#List | 枠の外にあって見えない: 「localhost:5180」
+20 | 文字の欠け | LocalServerListView#List | 枠の外にあって見えない: 「localhost:5181」
+20 | 文字の欠け | LocalServerListView#List | 枠の外にあって見えない: 「node」
+20 | 文字の欠け | LocalServerListView#List | 置かれた枠に上下を切られている: 「localhost:5174」
+20 | 文字の欠け | LocalServerListView#List | 置かれた枠に上下を切られている: 「localhost:5176」
+20 | 文字の欠け | LocalServerListView#List | 置かれた枠に上下を切られている: 「node」

@@ -8,27 +8,16 @@
          タブの WebView2 を載せる BrowserContentHost とページ内検索の欄は ShellWindow.xaml に残る（見えていなくても復元で使う）。 -->
     <UserControl.Resources>
         <!-- ブラウザのブックマーク／履歴／候補の1行（行全体が押せるフラットボタン）。 -->
-        <Style x:Key="BrowserRowButton" TargetType="Button">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
+        <Style x:Key="BrowserRowButton" TargetType="Button" BasedOn="{StaticResource Plate}">
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Padding" Value="6,3" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Row" Background="{TemplateBinding Background}"
-                                Padding="{TemplateBinding Padding}" CornerRadius="2">
-                            <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource Border}" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+            <Setter Property="Border.CornerRadius" Value="2" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource Border}" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
 
         <!-- 行の頭に出す<b>サイトのアイコン</b>（favicon・§21.5.1）。まだ届かない／取れないときは
@@ -368,7 +357,7 @@
             </Grid>
 
             <!-- 等倍でないときだけ倍率を出す（押すと 100% に戻る）。 -->
-            <Button Grid.Column="5" Style="{StaticResource CaptionButton}" Height="28" Padding="6,0"
+            <Button Grid.Column="5" Style="{StaticResource CaptionButton}" Height="28"
                     ToolTip="表示倍率を 100% に戻す（Ctrl+0）" Click="OnBrowserZoomReset"
                     Visibility="{Binding Browser.ShowZoom, Converter={StaticResource BoolToVis}}">
                 <TextBlock Text="{Binding Browser.ZoomPercent, StringFormat={}{0}%}"

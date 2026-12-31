@@ -3,8 +3,8 @@
 20 | 文字の欠け | BrowserPaneChromeView#BrowserAddressBox | 入力欄の値が欄に収まらない: 「https://github.com/sample-organization/s…」
 
 # 見間違い：画像では ☆ は欠けていない（代わりの字形の幅を多めに測っている。ボタンを広げても消えない）
-16 | 文字の欠け | BrowserPaneChromeView#b | 切れている: 「☆」
-20 | 文字の欠け | BrowserPaneChromeView#b | 切れている: 「☆」
+16 | 文字の欠け | BrowserPaneChromeView | 切れている: 「☆」
+20 | 文字の欠け | BrowserPaneChromeView | 切れている: 「☆」
 
 # わざと：狭い幅では案内を「…」で省く
 16 | 文字の欠け | BrowserPaneChromeView | 「…」で省略されている: 「ブックマークはまだありません（☆ か Ctrl+D で追加）」

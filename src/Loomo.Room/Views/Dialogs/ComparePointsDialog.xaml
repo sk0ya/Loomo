@@ -35,7 +35,7 @@
 
         <!-- 左右の入れ替え。2行ぶんの高さにまたがって置く。 -->
         <Button Grid.Row="0" Grid.RowSpan="2" Grid.Column="2" Content="⇅" ToolTip="左右を入れ替える"
-                Style="{StaticResource FlatButton}" Background="{DynamicResource BgAlt}" Foreground="{DynamicResource Fg}"
+                Style="{StaticResource QuietButton}"
                 Margin="8,0,0,8" MinWidth="32" Click="OnSwap" />
 
         <TextBlock Grid.Row="1" Grid.Column="0" Text="右（先）" VerticalAlignment="Center" Margin="0,0,12,8" />
@@ -57,8 +57,7 @@
         <StackPanel Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3" Orientation="Horizontal"
                     HorizontalAlignment="Right" Margin="0,16,0,0">
             <Button Content="比較" Style="{StaticResource FlatButton}" IsDefault="True" MinWidth="76" Click="OnOk" />
-            <Button Content="キャンセル" Style="{StaticResource FlatButton}"
-                    Background="{DynamicResource BgAlt}" Foreground="{DynamicResource Fg}"
+            <Button Content="キャンセル" Style="{StaticResource QuietButton}"
                     IsCancel="True" MinWidth="92" Margin="8,0,0,0" />
         </StackPanel>
     </Grid>

@@ -5,33 +5,8 @@
 
     <UserControl.Resources>
         <!-- 絞り込み欄の隣に置く表示切替ボタン（BranchSwitcherView の帯のボタンと同じ手触り）。 -->
-        <Style x:Key="WorkspaceOpButton" TargetType="Button">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Height" Value="26" />
-            <Setter Property="Padding" Value="8,0" />
-            <Setter Property="Margin" Value="0,0,2,0" />
-            <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+        <Style x:Key="WorkspaceOpButton" TargetType="Button" BasedOn="{StaticResource PopupOpButton}">
             <Setter Property="FontSize" Value="{DynamicResource Fs12}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="4"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="b" Property="Background" Value="{DynamicResource BgAlt}" />
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="b" Property="Opacity" Value="0.4" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
         </Style>
 
         <!-- 行の中に置くピン留めトグル。押しても行の切替は起こさない（OnListClick が Button 上を無視する）。

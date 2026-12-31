@@ -23,38 +23,25 @@
              ツールバーを出すため（ShellWindow のリソースはあちらの視覚ツリーに無い）。 -->
 
         <!-- 袖のヘッダー用。折りたたみ操作はタブ群から少し離れた、独立したアイコンボタンとして見せる。 -->
-        <Style x:Key="WingCollapseButton" TargetType="Button">
+        <Style x:Key="WingCollapseButton" TargetType="Button" BasedOn="{StaticResource Plate}">
             <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
-            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Cursor" Value="Hand" />
             <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="bg" Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="6">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="bg" Property="Background" Value="{DynamicResource BgAlt}" />
-                                <Setter TargetName="bg" Property="BorderBrush" Value="{DynamicResource Accent}" />
-                                <Setter Property="Foreground" Value="{DynamicResource Fg}" />
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="bg" Property="Background" Value="{DynamicResource SelectionBg}" />
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="bg" Property="Opacity" Value="0.35" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+            <Setter Property="Border.CornerRadius" Value="6" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource BgAlt}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+                    <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SelectionBg}" />
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.35" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
 
         <!-- 袖の「すべて／メイン／サブ」。外枠の中で選択状態を背景面＋下線で示し、
@@ -110,32 +97,20 @@
         <StreamGeometry x:Key="WingIcon.Collapsed">M5.5,2.5 L11,8 L5.5,13.5</StreamGeometry>
 
         <!-- PaneToggle と同じ見た目の、状態を持たない単発アクションボタン（例: EditorSupport の「ブラウザで開く」）。 -->
-        <Style x:Key="PaneActionButton" TargetType="Button">
+        <Style x:Key="PaneActionButton" TargetType="Button" BasedOn="{StaticResource Plate}">
             <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Cursor" Value="Arrow" />
             <Setter Property="Width" Value="40" />
             <Setter Property="Height" Value="36" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="b" Background="{TemplateBinding Background}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="b" Property="Background" Value="{DynamicResource BgAlt}" />
-                                <Setter Property="Foreground" Value="{DynamicResource Fg}" />
-                            </Trigger>
-                            <!-- 無効時ははっきり薄く（「押せそうに見えて押せない」を避ける）。 -->
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="b" Property="Opacity" Value="0.3" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource BgAlt}" />
+                    <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.3" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
 
         <!-- PaneActionButton 内に置く線画アイコンの共通設定（PaneToggleIcon の Button 版）。 -->
@@ -396,7 +371,7 @@
                                    Text="{Binding ClaudeContext}" ToolTip="{Binding ClaudeContextToolTip}"
                                    Visibility="{Binding HasClaudeContext, Converter={StaticResource BoolToVis}}" />
                         <Button x:Name="ClaudeUsageButton" DockPanel.Dock="Right" DataContext="{Binding ClaudeUsage}"
-                                Style="{StaticResource CaptionButton}" Height="24" Padding="6,0" Margin="0,0,4,0"
+                                Style="{StaticResource CaptionButton}" Height="24" Margin="0,0,4,0"
                                 Visibility="{Binding IsVisible, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}"
                                 Command="{Binding RefreshCommand}" Click="OnClaudeUsageClick"
                                 ToolTipOpening="OnClaudeUsageToolTipOpening"
@@ -972,8 +947,7 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="36" />   <!-- 並べ方のボタン（MainPaneButton）の場所 -->
                         </Grid.ColumnDefinitions>
-                        <Button x:Name="WingCollapseButton" Grid.Column="0" Width="32" Height="28"
-                                Padding="0" Style="{StaticResource WingCollapseButton}"
+                        <Button x:Name="WingCollapseButton" Grid.Column="0" Width="32" Height="28" Style="{StaticResource WingCollapseButton}"
                                 ToolTip="袖を折りたたむ" Click="OnToggleWingCollapsed">
                             <Path x:Name="WingCollapseIcon" Style="{StaticResource PaneActionIcon}"
                                   Data="{StaticResource WingIcon.Expanded}" />
@@ -1489,13 +1463,13 @@
                                     <!-- 最新（今）へ戻る：過去日表示・過去地点へのスクラブどちらからも
                                          ライブの最新地点へ1回で戻す。押したらポップアップを閉じる。 -->
                                     <Button DockPanel.Dock="Top" Style="{StaticResource FlatButton}"
-                                            Padding="10,4" FontSize="{DynamicResource Fs12}" HorizontalContentAlignment="Left"
+                                            Padding="10,4" FontSize="{DynamicResource Fs12}"
                                             Content="⟳ 最新に戻る" ToolTip="ライブの最新地点（今）へ戻る"
                                             Click="OnTrailBackToLatestFromPopup" />
                                     <!-- この日のまとめ（§24.23）：カレンダーで選んでいる日の、しおり・コマンド・Git・
                                          変更中のファイルを右下のカードに出す。押したらポップアップは閉じる。 -->
                                     <Button DockPanel.Dock="Top" Style="{StaticResource FlatButton}"
-                                            Padding="10,4" Margin="0,2,0,0" FontSize="{DynamicResource Fs12}" HorizontalContentAlignment="Left"
+                                            Padding="10,4" Margin="0,2,0,0" FontSize="{DynamicResource Fs12}"
                                             Content="≡ この日のまとめ" ToolTip="この日のしおり・コマンド・Git・変更中のファイルをまとめて見る"
                                             Click="OnTrailDaySummaryFromPopup" />
                                     <Border DockPanel.Dock="Top" Height="1" Margin="4,3"

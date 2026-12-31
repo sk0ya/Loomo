@@ -40,7 +40,7 @@ public partial class GitSessionView : UserControl
         // コミットの変更ファイルを、作業ツリーの実体としてほかのペインへ運ぶ（§24.102）。その版の中身ではない——版は「この版を開く」。
         ItemsFileDragSource.Attach(CommitFileList, item =>
             item is CommitFileNode node && Vm is { } vm
-                ? CommitFileLeaves(node).Select(vm.ChangedFilePathOf).OfType<string>() : []);
+                ? node.Paths.Select(vm.ChangedFilePathOf).OfType<string>() : []);
         _columnVisibilityController = new GitSessionColumnVisibilityController(
             BranchSplitterColumn, BranchColumn, BranchSplitter, BranchListArea, BranchOpListGroup, BranchOpBar,
             CommitDetailSplitterColumn, CommitDetailColumn, CommitDetailSplitter, CommitDetailPanel);
@@ -64,9 +64,6 @@ public partial class GitSessionView : UserControl
     }
 
     private GitSessionViewModel? Vm => DataContext as GitSessionViewModel;
-
-    private static IEnumerable<string> CommitFileLeaves(CommitFileNode node)
-        => node.NavigatePath is { } path ? [path] : node.Children.SelectMany(CommitFileLeaves);
 
     // ===== コミット詳細（変更ファイル一覧）のリンク描画 =====
 

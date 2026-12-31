@@ -35,8 +35,7 @@
             <Button Content="上書き" Style="{StaticResource FlatButton}" MinWidth="78" Click="OnOverwrite" />
             <Button Content="スキップ" Style="{StaticResource FlatButton}" MinWidth="78" Margin="8,0,0,0" Click="OnSkip" />
             <Button Content="名前を変更" Style="{StaticResource FlatButton}" MinWidth="92" Margin="8,0,0,0" Click="OnRename" />
-            <Button Content="キャンセル" Style="{StaticResource FlatButton}" Background="{DynamicResource BgAlt}"
-                    Foreground="{DynamicResource Fg}" MinWidth="88" Margin="8,0,0,0" IsCancel="True" Click="OnCancel" />
+            <Button Content="キャンセル" Style="{StaticResource QuietButton}" MinWidth="88" Margin="8,0,0,0" IsCancel="True" Click="OnCancel" />
         </StackPanel>
     </Grid>
 </Window>

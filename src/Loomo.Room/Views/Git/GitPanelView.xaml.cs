@@ -16,14 +16,11 @@ public partial class GitPanelView
                 ? [path] : []);
         ItemsFileDragSource.Attach(WorkingTree, item =>
             item is GitChangeTreeNode node && DataContext is GitPanelViewModel vm
-                ? GitChangeLeaves(node).Select(vm.WorkingFilePathOf).OfType<string>() : []);
+                ? node.Changes.Select(vm.WorkingFilePathOf).OfType<string>() : []);
         // コミットメッセージで、変えたファイル名・識別子を補完する（§24.95）。
         new CommitMessageCompletionController(CommitMessageBox, () =>
             DataContext is GitPanelViewModel vm ? vm.LoadCommitCompletionCandidatesAsync() : Task.FromResult<IReadOnlyList<string>>([]));
     }
-
-    private static IEnumerable<GitChangeItem> GitChangeLeaves(GitChangeTreeNode node)
-        => node.Change is { } change ? [change] : node.Children.SelectMany(GitChangeLeaves);
 
     /// <summary>ブランチ名を押した。切り替えのメニューは部屋（ShellWindow）が、押したボタンの下に開く。</summary>
     public static readonly System.Windows.RoutedEvent BranchMenuRequestedEvent = System.Windows.EventManager.RegisterRoutedEvent(

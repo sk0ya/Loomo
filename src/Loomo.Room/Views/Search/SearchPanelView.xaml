@@ -7,146 +7,58 @@
 
     <UserControl.Resources>
         <!-- テーマ対応のトグル（Aa / .*）。チェック時は Accent で塗る。 -->
-        <Style x:Key="SearchToggle" TargetType="ToggleButton">
-            <Setter Property="Foreground" Value="{DynamicResource Fg}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ToggleButton">
-                        <Border x:Name="b" Background="{DynamicResource Bg}" CornerRadius="3"
-                                BorderBrush="{DynamicResource Border}" BorderThickness="1">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}">
-                                <ContentPresenter.Resources>
-                                    <Style TargetType="TextBlock" BasedOn="{StaticResource ContentText}" />
-                                </ContentPresenter.Resources>
-                            </ContentPresenter>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="b" Property="Background" Value="{DynamicResource BgAlt}" />
-                            </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="b" Property="Background" Value="{DynamicResource Accent}" />
-                                <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource Accent}" />
-                                <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+        <Style x:Key="SearchToggle" TargetType="ToggleButton" BasedOn="{StaticResource TextPlate}">
+            <Setter Property="Background" Value="{DynamicResource Bg}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="1" />
+            <Setter Property="Border.CornerRadius" Value="3" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource BgAlt}" />
+                </Trigger>
+                <Trigger Property="IsChecked" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource Accent}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+                    <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
 
         <!-- 検索フォルダー欄の小ボタン（参照／リセット）。テーマ対応・低主張。 -->
-        <Style x:Key="FolderBarButton" TargetType="Button">
+        <Style x:Key="FolderBarButton" TargetType="Button" BasedOn="{StaticResource TextPlate}">
             <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="MinHeight" Value="20" />
-            <Setter Property="Padding" Value="6,0" />
             <Setter Property="FontSize" Value="{DynamicResource Fs11}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="b" Background="{DynamicResource Bg}" CornerRadius="3"
-                                BorderBrush="{DynamicResource Border}" BorderThickness="1">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
-                                              Margin="{TemplateBinding Padding}">
-                                <ContentPresenter.Resources>
-                                    <Style TargetType="TextBlock" BasedOn="{StaticResource ContentText}" />
-                                </ContentPresenter.Resources>
-                            </ContentPresenter>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="b" Property="Background" Value="{DynamicResource BgAlt}" />
-                                <Setter Property="Foreground" Value="{DynamicResource Fg}" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+            <Setter Property="Background" Value="{DynamicResource Bg}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="6,0" />
+            <Setter Property="Border.CornerRadius" Value="3" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource BgAlt}" />
+                    <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
 
-        <!-- テーマ対応の TreeViewItem（既定の Windows 配色を使わせない）。ホバー＝Border、選択＝Accent。
-             グループは既定で展開（IsExpanded=True）。一致行は子を持たないので矢印は畳む。
-             子リスト（ItemsPresenter のパネル）も VirtualizingStackPanel にして、展開中の配下も
-             見えている分しかコンテナを作らせない（結果ツリー全体の UI 仮想化はこれと
-             ResultTree 側の設定の両方があって初めて効く）。 -->
-        <Style x:Key="SearchTreeItem" TargetType="TreeViewItem">
+        <!-- 結果の行。一致行は子を持たないので矢印の列ごと詰める。子リスト（ItemsPresenter のパネル）も
+             VirtualizingStackPanel にして、展開中の配下も見えている分しかコンテナを作らせない（結果ツリー全体の
+             UI 仮想化はこれと ResultTree 側の設定の両方があって初めて効く）。 -->
+        <Style x:Key="SearchTreeItem" TargetType="TreeViewItem" BasedOn="{StaticResource AccentTreeItem}">
             <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
-            <Setter Property="Foreground" Value="{DynamicResource Fg}" />
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="Padding" Value="4,2" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="views:TreeRow.ArrowWidth" Value="13" />
+            <Setter Property="views:TreeRow.Indent" Value="11,0,0,0" />
+            <Setter Property="views:TreeRow.LeafArrow" Value="Collapsed" />
             <Setter Property="ItemsPanel">
                 <Setter.Value>
                     <ItemsPanelTemplate>
                         <VirtualizingStackPanel />
                     </ItemsPanelTemplate>
-                </Setter.Value>
-            </Setter>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="TreeViewItem">
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition />
-                            </Grid.RowDefinitions>
-                            <Border x:Name="Bd" Grid.Row="0" Background="Transparent" CornerRadius="3">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <ToggleButton x:Name="Expander" Grid.Column="0"
-                                                  ClickMode="Press" Focusable="False"
-                                                  IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}}">
-                                        <ToggleButton.Template>
-                                            <ControlTemplate TargetType="ToggleButton">
-                                                <Border Background="Transparent" Width="13" Height="14">
-                                                    <Path x:Name="Arrow" Width="8" Height="8" Stretch="Uniform"
-                                                          HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                          Fill="{DynamicResource FgDim}" Data="M0,0 L4,4 L0,8 Z" />
-                                                </Border>
-                                                <ControlTemplate.Triggers>
-                                                    <Trigger Property="IsChecked" Value="True">
-                                                        <Setter TargetName="Arrow" Property="RenderTransform">
-                                                            <Setter.Value>
-                                                                <RotateTransform Angle="90" CenterX="4" CenterY="4" />
-                                                            </Setter.Value>
-                                                        </Setter>
-                                                    </Trigger>
-                                                </ControlTemplate.Triggers>
-                                            </ControlTemplate>
-                                        </ToggleButton.Template>
-                                    </ToggleButton>
-                                    <ContentPresenter x:Name="PART_Header" Grid.Column="1" ContentSource="Header"
-                                                      Margin="{TemplateBinding Padding}" VerticalAlignment="Center"
-                                                      HorizontalAlignment="Stretch">
-                                        <ContentPresenter.Resources>
-                                            <Style TargetType="TextBlock" BasedOn="{StaticResource ContentText}" />
-                                        </ContentPresenter.Resources>
-                                    </ContentPresenter>
-                                </Grid>
-                            </Border>
-                            <Border Grid.Row="1" Margin="11,0,0,0">
-                                <ItemsPresenter x:Name="ItemsHost" />
-                            </Border>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsExpanded" Value="False">
-                                <Setter TargetName="ItemsHost" Property="Visibility" Value="Collapsed" />
-                            </Trigger>
-                            <Trigger Property="HasItems" Value="False">
-                                <Setter TargetName="Expander" Property="Visibility" Value="Collapsed" />
-                            </Trigger>
-                            <Trigger SourceName="Bd" Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Border}" />
-                            </Trigger>
-                            <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Accent}" />
-                                <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>

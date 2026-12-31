@@ -58,8 +58,7 @@
 
         <TextBlock Grid.Row="3" Grid.Column="0" Text="置き場所" VerticalAlignment="Center" Margin="0,0,12,8" />
         <DockPanel Grid.Row="3" Grid.Column="1" Margin="0,0,0,8">
-            <Button DockPanel.Dock="Right" Content="参照…" Style="{StaticResource FlatButton}"
-                    Background="{DynamicResource BgAlt}" Foreground="{DynamicResource Fg}"
+            <Button DockPanel.Dock="Right" Content="参照…" Style="{StaticResource QuietButton}"
                     Margin="6,0,0,0" MinWidth="64" Click="OnBrowse" />
             <TextBox x:Name="PathBox" MinHeight="26" VerticalContentAlignment="Center" />
         </DockPanel>
@@ -87,8 +86,7 @@
         <StackPanel Grid.Row="8" Grid.Column="0" Grid.ColumnSpan="2" Orientation="Horizontal"
                     HorizontalAlignment="Right" Margin="0,16,0,0">
             <Button Content="作成" Style="{StaticResource FlatButton}" IsDefault="True" MinWidth="76" Click="OnOk" />
-            <Button Content="キャンセル" Style="{StaticResource FlatButton}"
-                    Background="{DynamicResource BgAlt}" Foreground="{DynamicResource Fg}"
+            <Button Content="キャンセル" Style="{StaticResource QuietButton}"
                     IsCancel="True" MinWidth="92" Margin="8,0,0,0" />
         </StackPanel>
     </Grid>
