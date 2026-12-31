@@ -894,6 +894,12 @@ internal sealed partial class BoxController : IDisposable
         // 全画面の部屋は最前面にいる。その下へ並べると、箱まで最前面になって居座る。
         if (Active is not { Visible: true, Fullscreen: false } active || !ownDialog && RoomAt(front) is null)
             return;
+        // 部屋が忙しいと、最前面から下りるのが遅れる。下りる前にその下へ並べると、箱が最前面になって部屋を覆う。
+        if (BoxNative.IsTopmost(active.Window))
+        {
+            _ = OrderWhenLoweredAsync(active);
+            return;
+        }
         BoxNative.PutBelow(view.Handle, active.Window);
         foreach (var room in Stacked.Where(r => r != active))
             BoxNative.PutBelow(room.Window, active.Window);
@@ -1160,12 +1166,20 @@ internal sealed partial class BoxController : IDisposable
         _giving = false;
         if (_view is not { } view || _closing || view.HoldsForeground)
             return;
-        Lower();
         var front = BoxNative.GetForegroundWindow();
         if (front == view.Handle || RoomAt(front) is { } room && room != Active)
             GiveForeground();
+        // 渡せなかったら部屋を下ろさない。前面の箱が部屋を覆い、もう前面なので押しても「前面になった」が来ず、直るきっかけが無い。
+        if (BoxNative.GetForegroundWindow() == view.Handle)
+        {
+            if (!view.IsMinimized && Stacked.Any())
+                Trace("box-keeps-front");
+        }
         else
+        {
+            Lower();
             Order();
+        }
         await Task.Delay(150);   // 出し入れ・重なりは部屋の側で済むので、落ち着いてからもう一度並べる
         if (!_raised && !view.HoldsForeground)
             Order();

@@ -26,6 +26,7 @@ internal sealed partial class BoxApp : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         _crashes = new CrashReporter(this);
+        sk0ya.Loomo.Services.Terminal.TerminalTraceLog.StartBox();   // 箱が部屋を覆ったときの手がかり（§21.6.1）
         base.OnStartup(e);
         Dialogs.Use(LoomoMessageBox.Show, InputDialog.Prompt);
 

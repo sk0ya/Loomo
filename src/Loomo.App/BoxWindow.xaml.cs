@@ -220,6 +220,9 @@ internal sealed partial class BoxWindow : Window, IBoxView
             case BoxNative.WmActivate when (w.ToInt64() & 0xFFFF) != 0 && (w.ToInt64() >> 16 & 0xFFFF) == 0:
                 _box.OnActivated();
                 break;
+            case BoxNative.WmSetCursor:
+                _box.OnCursorOverBox();
+                break;
             case BoxNative.WmWindowPosChanged:
                 _box.Place();
                 break;

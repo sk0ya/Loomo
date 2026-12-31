@@ -11,7 +11,7 @@ internal static class BoxNative
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     private static extern int SetCurrentProcessExplicitAppUserModelID(string id);
 
-    public const int WmActivate = 0x06, WmClose = 0x10, WmMouseActivate = 0x21, WmWindowPosChanged = 0x47, WmDisplayChange = 0x7E,
+    public const int WmActivate = 0x06, WmClose = 0x10, WmSetCursor = 0x20, WmMouseActivate = 0x21, WmWindowPosChanged = 0x47, WmDisplayChange = 0x7E,
         WmEnterSizeMove = 0x231, WmExitSizeMove = 0x232;
 
     private const uint NoSize = 1, NoMove = 2, NoZOrder = 4, NoActivate = 0x10, Show = 0x40, NoOwnerZOrder = 0x200, Async = 0x4000;
@@ -41,6 +41,23 @@ internal static class BoxNative
         var answers = SendMessageTimeout(window, 0, IntPtr.Zero, IntPtr.Zero, 2, 50, out _) != IntPtr.Zero;
         SetWindowPos(window, after, 0, 0, 0, 0, OrderOnly | (answers ? 0 : Async));
     }
+
+    /// <summary>その窓が、もう 1 つの窓より手前にあるか（どちらも見えているとき）。</summary>
+    public static bool IsAbove(IntPtr window, IntPtr other)
+    {
+        if (!IsWindowVisible(window) || !IsWindowVisible(other))
+            return false;
+        // 数えている間に並びが変わっても、回り続けないように。
+        for (var (next, i) = (GetWindow(window, 2), 0); next != IntPtr.Zero && i < 5000; next = GetWindow(next, 2), i++)
+            if (next == other)
+                return true;
+        return false;
+    }
+
+    public static (int X, int Y)? Cursor => GetCursorPos(out var at) ? (at.X, at.Y) : null;
+
+    [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr window, uint relation);
+    [DllImport("user32.dll")] private static extern bool GetCursorPos(out ScreenPoint point);
 
     public static bool IsTopmost(IntPtr window) => (GetWindowLongPtr(window, -20).ToInt64() & 8) != 0;
 

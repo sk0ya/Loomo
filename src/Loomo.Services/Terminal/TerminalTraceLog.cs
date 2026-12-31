@@ -25,7 +25,12 @@ public sealed class TerminalTraceLog
     /// <summary>この Loomo の記録先。起動時に <see cref="Start"/> で入る。null（テスト）なら何も残さない。</summary>
     public static TerminalTraceLog? Current { get; private set; }
 
-    public static void Start() => Current = new TerminalTraceLog(Path.Combine(LoomoDataPaths.Roaming, "terminal-trace.jsonl"));
+    public static void Start() => Start("terminal-trace.jsonl");
+
+    /// <summary>箱の記録先。部屋と同じファイルへ書くと、同時に書いたときに行が落ちるので分ける。</summary>
+    public static void StartBox() => Start("box-trace.jsonl");
+
+    private static void Start(string file) => Current = new TerminalTraceLog(Path.Combine(LoomoDataPaths.Roaming, file));
 
     /// <summary>端末へ送ったひとかたまり。<paramref name="length"/> はバイト数。</summary>
     internal void Input(DateTime timeUtc, Guid tab, string kind, int length)
@@ -50,6 +55,10 @@ public sealed class TerminalTraceLog
     public void UiStall(long ms, string work, string note, long noteAgo, long overshoot, int gen2,
         int msg = 0, long msgAgo = 0, int sent = 0, long sentAgo = 0)
         => Append(JsonSerializer.Serialize(new { t = DateTime.UtcNow, kind = "ui-stall", ms, work, note, noteAgo, overshoot, gen2, msg, msgAgo, sent, sentAgo }));
+
+    /// <summary>箱と部屋の窓の重なり（§21.6.1）。<paramref name="front"/> は前面の窓の種類、<paramref name="holds"/> は箱が前面を渡さずにいるか。</summary>
+    public void Box(string kind, string front, bool raised, bool giving, bool holds, bool boxTop, bool roomTop, long ms, int tries)
+        => Append(JsonSerializer.Serialize(new { t = DateTime.UtcNow, kind, front, raised, giving, holds, boxTop, roomTop, ms, tries }));
 
     /// <summary>積んだぶんを書き終えるまで待つ（テスト用）。</summary>
     internal void Flush()
