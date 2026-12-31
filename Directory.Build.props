@@ -34,10 +34,11 @@
          EditorTheme.BracketPairBrushes。§36.10）（2026-12-26 公開）。
          1.0.127（滑らかなスクロール scrollanimation・ホストの文字を p と同じに貼る VimEditorControl.PutText。§36.11）（2026-12-26 公開）。
          1.0.128（Cascadia を Windows のフォントフォルダーのファイルで名指しする EditorFonts。Windows Terminal の更新で消えるファイルを掴まない）（2026-12-27 公開）。
-         1.0.129（閉じたエディタの IME の受け口を TSF に残さない。残ると次に焦点が動いたとき textinputframework.dll の中で落ちた）（2026-12-30 公開）を
+         1.0.129（閉じたエディタの IME の受け口を TSF に残さない。残ると次に焦点が動いたとき textinputframework.dll の中で落ちた）（2026-12-30 公開）。
+         1.0.130（重複と使われていない公開 API の整理。見た目と操作は変えていない）（2027-01-01 公開）を
          nuget.org 最新版として使用する。 -->
     <UseLocalEditor Condition="'$(UseLocalEditor)' == ''">false</UseLocalEditor>
-    <EditorPackageVersion Condition="'$(EditorPackageVersion)' == ''">1.0.129</EditorPackageVersion>
+    <EditorPackageVersion Condition="'$(EditorPackageVersion)' == ''">1.0.130</EditorPackageVersion>
     <!-- sk0ya.Terminal.Controls の版。本体（Loomo.Services）と端末の常駐ホスト（Loomo.Pty.Host、§34）が
          同じ版を参照するので、ここ一か所で決める。版ごとの変更点は Loomo.Services.csproj の注記にある。 -->
     <TerminalPackageVersion Condition="'$(TerminalPackageVersion)' == ''">1.0.81</TerminalPackageVersion>
