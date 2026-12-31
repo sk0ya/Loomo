@@ -115,23 +115,6 @@ public class UserThemeTests
         return keys;
     }
 
-    /// <summary>同梱のパレットのキーと、アプリの画面のテーマから作るパレットのキーが一対一（足りないと一部だけ既定に落ちる）。</summary>
-    [Fact]
-    public void アプリの画面のパレットは同梱のパレットとキーが一致する()
-    {
-        RunSta(() =>
-        {
-            _ = System.IO.Packaging.PackUriHelper.UriSchemePack;
-            _ = Application.ResourceAssembly;
-            var dark = new ResourceDictionary
-            {
-                Source = new Uri("pack://application:,,,/sk0ya.Loomo.Room;component/Themes/Palette.Dark.xaml", UriKind.Absolute)
-            };
-            var built = AppPaletteBuilder.Build(Read(CustomThemeKind.App, """{ "background": "#111111", "foreground": "#EEEEEE" }"""));
-            Assert.Equal(dark.Keys.Cast<string>().OrderBy(k => k), built.Keys.OrderBy(k => k));
-        });
-    }
-
     [Fact]
     public void 保存値のuser鍵はその種類の解決口にだけ届く()
     {
@@ -220,21 +203,13 @@ public class UserThemeTests
     {
         RunSta(() =>
         {
-            _ = System.IO.Packaging.PackUriHelper.UriSchemePack;
-            _ = Application.ResourceAssembly;
-            foreach (var theme in Enum.GetValues<AppTheme>())
-            {
-                foreach (var kind in Enum.GetValues<CustomThemeKind>())
+            foreach (var kind in Enum.GetValues<CustomThemeKind>())
+                foreach (var theme in BuiltInThemes.All(kind))
                 {
-                    var seed = AppearanceViewModel.SeedFromBuiltIn(kind, theme.ToString());
-                    var draft = new CustomThemeDraft(kind) { Name = $"{theme} をもとに" };
-                    foreach (var (k, v) in seed) draft.Values[k] = v;
-                    var t = CustomThemeDraft.FromJson(kind, draft.ToJson()).Derive();
-                    Assert.Equal($"{theme} をもとに", t.Name);
-                    if (kind == CustomThemeKind.App)
-                        Assert.True(t.IsLight == theme.IsLight(), $"{theme}: 写しの明暗が元のテーマと違う");
+                    var t = CustomThemeDraft.FromJson(kind, CustomThemeDraft.From(theme).ToJson()).Derive();
+                    Assert.Equal(theme.Name, t.Name);
+                    Assert.Equal(theme.IsLight, t.IsLight);
                 }
-            }
         });
     }
 
@@ -248,7 +223,7 @@ public class UserThemeTests
             var name = theme.ToString();
             if (theme is not AppTheme.Dracula)
                 Assert.NotSame(EditorTheme.Dracula, ShellAppearanceCoordinator.ResolveEditorTheme(name));
-            var preview = MarkdownPage.NormalizeStyle(name);
+            var preview = MarkdownPage.PreviewTheme(name).Id;
             Assert.True(theme is AppTheme.Dracula || preview != "Dracula", $"{theme}: プレビューが既定へ落ちた");
         }
     }

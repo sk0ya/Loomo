@@ -292,7 +292,7 @@ internal static class CodeOutline
     /// <summary>
     /// シンボル種別 → 表示バッジ（1 文字グリフ・テーマ追従の色リソースキー・ツールチップ）。等幅の色付き
     /// アイコンで走査性を上げつつ横幅を詰める（<c>Title</c> に正式名）。<c>BrushKey</c> はパレット
-    /// （<c>Palette.*.xaml</c>）の <c>Sym*</c> ブラシキーで、ビューが <c>SetResourceReference</c> で張るため
+    /// （<see cref="AppPalette"/>）の <c>Sym*</c> ブラシキーで、ビューが <c>SetResourceReference</c> で張るため
     /// テーマ切替（Light/HighContrast 等の背景差）に追従する（以前は <c>#RRGGBB</c> のテーマ非依存固定色で、
     /// 白背景テーマでバッジが読めなかった）。
     /// </summary>

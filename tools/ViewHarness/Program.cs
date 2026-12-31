@@ -60,7 +60,8 @@ public static class Program
               ?? throw new ArgumentException($"シーン '{opt.Scene}' がない。--list で一覧。");
 
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-        foreach (var part in new[] { "Themes/Palette.Dark.xaml", "Themes/Typography.xaml", "Themes/Controls.xaml" })
+        app.Resources.MergedDictionaries.Add(new AppPalette { Theme = AppTheme.Dark });
+        foreach (var part in new[] { "Themes/Typography.xaml", "Themes/Controls.xaml" })
             app.Resources.MergedDictionaries.Add(Pack(part));
 
         Directory.CreateDirectory(opt.Out);
@@ -72,10 +73,7 @@ public static class Program
 
         foreach (var themeName in opt.Themes)
         {
-            // ThemeManager は相対 URI（Themes/Palette.*.xaml）で読むので、入口がハーネスだと解決できず黙って Dark のまま。
-            // パレットは Loomo.App の pack URI で差し替える。
-            var theme = Enum.Parse<AppTheme>(themeName, ignoreCase: true);
-            app.Resources.MergedDictionaries[0] = Pack($"Themes/Palette.{theme}.xaml");
+            app.Resources.MergedDictionaries[0] = new AppPalette { Theme = Enum.Parse<AppTheme>(themeName, ignoreCase: true) };
             foreach (var px in opt.Fonts)
             {
                 fontManager.Apply(px);

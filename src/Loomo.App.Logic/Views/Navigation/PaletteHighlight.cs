@@ -51,7 +51,7 @@ public static class PaletteHighlight
             {
                 // 印は「文字の地色＋太字」。文字色をアクセントにすると、アクセントで塗った選択行の上で
                 // 同系色どうしになって消える——一番見ている行の一致だけ読めない、という裏返しになる。
-                // SearchHighlight は選択行・通常行のどちらでも読めるよう作ってある半透明色（Palette.*）。
+                // SearchHighlight は選択行・通常行のどちらでも読めるよう作ってある半透明色（AppPalette）。
                 run.SetResourceReference(TextElement.BackgroundProperty, "SearchHighlight");
                 run.FontWeight = FontWeights.Bold;
             }

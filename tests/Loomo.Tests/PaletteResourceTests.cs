@@ -10,72 +10,36 @@ using sk0ya.Loomo.Core.Models;
 namespace sk0ya.Loomo.Tests;
 
 /// <summary>
-/// カラーテーマのパレット辞書（<c>Themes/Palette.&lt;AppTheme&gt;.xaml</c>）の健全性。
-/// <see cref="AppTheme"/> に値を足してパレットを作り忘れる／キーを取りこぼすと、実行時に
-/// その色だけ既定へフォールバックして「一部だけ配色が崩れたテーマ」になり、目視でしか気づけない。
-/// ここでキー構成が Dark と一対一であることと、明暗判定（<see cref="AppThemeExtensions.IsLight"/>）が
-/// 実際の背景色と食い違っていないことを機械的に押さえる。
+/// 同梱テーマの色の表（<see cref="BuiltInThemes"/>）の健全性。<see cref="AppTheme"/> に値を足して段を書き忘れる／色を
+/// 取りこぼすと、その部分だけ配色が崩れて目視でしか気づけないので、ここで機械的に押さえる。
 /// </summary>
 public class PaletteResourceTests
 {
     [Fact]
-    public void 全テーマのパレットが存在しキー構成がDarkと一致する()
+    public void どのテーマも表に段があり_色の数が欄の数と一致する()
     {
-        RunSta(() =>
-        {
-            var baseline = Load(AppTheme.Dark).Keys.Cast<object>().Select(k => k.ToString()!).OrderBy(k => k).ToArray();
-            Assert.NotEmpty(baseline);
-
-            foreach (var theme in Enum.GetValues<AppTheme>())
-            {
-                var dict = Load(theme);
-                var keys = dict.Keys.Cast<object>().Select(k => k.ToString()!).OrderBy(k => k).ToArray();
-                Assert.True(baseline.SequenceEqual(keys),
-                    $"{theme}: キーが Dark と一致しません（不足: {string.Join(",", baseline.Except(keys))} / " +
-                    $"余分: {string.Join(",", keys.Except(baseline))}）");
-
-                // 値はすべて SolidColorBrush（Controls.xaml 側が Background/Foreground へ直接流すため）。
-                foreach (var key in keys)
-                    Assert.True(dict[key] is SolidColorBrush, $"{theme}.{key} が SolidColorBrush ではありません");
-            }
-        });
+        foreach (var theme in Enum.GetValues<AppTheme>())
+            Assert.Equal(theme.ToString(), BuiltInThemes.For(theme).Id);   // 無ければ Dark に落ちる
+        foreach (var kind in Enum.GetValues<CustomThemeKind>())
+            foreach (var theme in BuiltInThemes.All(kind))
+                Assert.Equal(ThemeSchemas.For(kind).Slots.Count + (kind == CustomThemeKind.App ? 1 : 0), theme.Colors.Count);
     }
 
+    /// <summary>エディタのライブラリが持つ配色は、色見本と「もとに作る」のために表にも写してある。写しがずれていないこと。</summary>
     [Fact]
-    public void 明色テーマの判定が実際の背景色と一致する()
+    public void ライブラリの配色の写しが本物と一致する()
     {
-        RunSta(() =>
+        foreach (var name in new[] { "Dark", "Dracula", "Nord", "TokyoNight", "OneDark" })
         {
-            foreach (var theme in Enum.GetValues<AppTheme>())
-            {
-                var bg = ((SolidColorBrush)Load(theme)["Bg"]).Color;
-                var luminance = (0.299 * bg.R + 0.587 * bg.G + 0.114 * bg.B) / 255.0;
-                Assert.True(theme.IsLight() == luminance > 0.5,
-                    $"{theme}: IsLight()={theme.IsLight()} だが背景 {bg} の明度は {luminance:0.00}");
-            }
-        });
-    }
-
-    /// <summary>アクセント背景に載せる文字（AccentFg）が、実行時に
-    /// <see cref="ThemeManager.AccentForeground"/> が作る色と一致すること。実行時は常に生成した色を
-    /// 使うので、パレット側の手書き値がずれていると「ファイルを読んで分かる色」と「実際に出る色」が
-    /// 食い違う（純白のまま置き去りになる、が実際に起きた）。</summary>
-    [Fact]
-    public void 各テーマのAccentFgがアクセントから生成した色と一致する()
-    {
-        RunSta(() =>
-        {
-            foreach (var theme in Enum.GetValues<AppTheme>())
-            {
-                var dict = Load(theme);
-                Color Color(string key) => ((SolidColorBrush)dict[key]).Color;
-
-                var accent = Color("Accent");
-                var expected = ThemeManager.AccentForeground(accent);
-                Assert.True(expected == Color("AccentFg"),
-                    $"{theme}: AccentFg が {Color("AccentFg")} だが、Accent {accent} からの生成値は {expected}");
-            }
-        });
+            var real = ShellAppearanceCoordinator.ResolveEditorTheme(name);
+            var copy = EditorThemePresets.TryGet(name)!;
+            foreach (var get in new Func<Editor.Controls.Themes.EditorTheme, Brush>[]
+                     {
+                         t => t.Background, t => t.Foreground, t => t.TokenComment, t => t.TokenKeyword, t => t.TokenString, t => t.TokenNumber,
+                         t => t.TokenType, t => t.TokenFunction, t => t.TokenAttribute, t => t.DiagnosticError, t => t.DiagnosticWarning, t => t.GitAdded,
+                     })
+                Assert.Equal(((SolidColorBrush)get(real)).Color, ((SolidColorBrush)get(copy)).Color);
+        }
     }
 
     /// <summary>アクセント背景・選択行背景の文字が読める明暗差を保つこと。アクセントはテーマごとに
@@ -120,37 +84,6 @@ public class PaletteResourceTests
                 }
     }
 
-    /// <summary>ペインヘッダーの帯（PaneHeaderBg）が、ペイン本体（Panel）から「一段持ち上がった面」に
-    /// 見えること。同色だと帯が背景へ溶けて、どこからどこまでが1つのペインか読めなくなる（実際にそうなって
-    /// いた）。向きは ActivityBarBg と同じ規則——暗色テーマは明るく、明色テーマは暗く——で、量はテーマを
-    /// またいで同じに見えるようコントラスト比で揃える。上限も置くのは、帯が主張しすぎて中身より目立つのを
-    /// 防ぐため（見出しは案内であって主役ではない）。</summary>
-    [Fact]
-    public void ペインヘッダーの帯が本体から一段持ち上がっている()
-    {
-        RunSta(() =>
-        {
-            foreach (var theme in Enum.GetValues<AppTheme>())
-            {
-                var dict = Load(theme);
-                Color Color(string key) => ((SolidColorBrush)dict[key]).Color;
-
-                var panel = Color("Panel");
-                var header = Color("PaneHeaderBg");
-
-                var contrast = ThemeManager.Contrast(panel, header);
-                Assert.True(contrast is >= 1.12 and <= 1.26,
-                    $"{theme}: Panel {panel} × PaneHeaderBg {header} のコントラストが {contrast:0.000}（1.12〜1.26 の外）");
-
-                static double Luminance(Color c) => (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255.0;
-                var lifted = Luminance(header) > Luminance(panel);
-                Assert.True(lifted == !theme.IsLight(),
-                    $"{theme}: PaneHeaderBg {header} は Panel {panel} より" +
-                    $"{(lifted ? "明るい" : "暗い")}が、{(theme.IsLight() ? "明色" : "暗色")}テーマでは逆向きにする");
-            }
-        });
-    }
-
     /// <summary>実行時にアクセントの色味で作るペインヘッダーの帯（<see cref="ThemeManager.PaneHeaderTint"/>）が、
     /// どのテーマ × どのアクセントでも「見出しだと分かる」強さで本体から持ち上がり、しかも見出しの文字
     /// （Fg / FgDim）が読めること。灰色の持ち上げだけ（1.18 前後）ではヘッダーと中身の区別がつかなかった。</summary>
@@ -184,7 +117,7 @@ public class PaletteResourceTests
 
                     static double Luminance(Color c) => (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255.0;
                     var lifted = Luminance(header) > Luminance(panel);
-                    Assert.True(lifted == !theme.IsLight(), $"{theme}/{accent}: 帯 {header} の明暗の向きが逆");
+                    Assert.True(lifted == !BuiltInThemes.For(theme).IsLight, $"{theme}/{accent}: 帯 {header} の明暗の向きが逆");
 
                     // 文字の読みやすさは「本体の上で読めていた量をほぼ保つ」で測る。Solarized のように本体の上でも
                     // Fg が 4.5 ぎりぎりのテーマがあり、絶対値で縛ると帯を持ち上げる余地がない。
@@ -219,19 +152,7 @@ public class PaletteResourceTests
         return Color.FromRgb(B(r + m), B(g + m), B(b + m));
     }
 
-    private static ResourceDictionary Load(AppTheme theme)
-    {
-        // pack: の URI スキームと WebRequest ハンドラは、それぞれ PackUriHelper と Application の
-        // 静的初期化で登録される。アプリ本体と違い Application インスタンスが無いテストでは、
-        // 両方に触って初期化を促さないと UriFormatException / NotSupportedException になる。
-        _ = System.IO.Packaging.PackUriHelper.UriSchemePack;
-        _ = Application.ResourceAssembly;
-        return new ResourceDictionary
-        {
-            Source = new Uri(
-                $"pack://application:,,,/sk0ya.Loomo.Room;component/Themes/Palette.{theme}.xaml", UriKind.Absolute)
-        };
-    }
+    private static ResourceDictionary Load(AppTheme theme) => new AppPalette { Theme = theme };
 
     private static void RunSta(Action body)
     {

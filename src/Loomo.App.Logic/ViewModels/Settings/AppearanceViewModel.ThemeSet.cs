@@ -153,7 +153,7 @@ public sealed partial class AppearanceViewModel
     {
         var editor = Same(EditorThemes, app.Key) ?? SelectedEditorTheme;
         var terminal = Same(TerminalThemes, app.Key) ?? SelectedTerminalTheme;
-        var preview = Same(PreviewThemes, app.Key) ?? Same(PreviewThemes, MarkdownPage.NormalizeStyle(app.Key)) ?? SelectedPreviewTheme;
+        var preview = Same(PreviewThemes, UserThemes.IsUserKey(app.Key) ? null : MarkdownPage.PreviewTheme(app.Key).Key) ?? SelectedPreviewTheme;
         _applyingSet = true;
         try
         {
@@ -237,7 +237,7 @@ public sealed partial class AppearanceViewModel
         if (_pendingApp is not { } app) return;
         _pendingApp = null;
         if (UserThemes.TryGet(CustomThemeKind.App, app.Key) is { } user)
-            _themeManager.ApplyUserTheme(user);
+            _themeManager.ApplyTheme(user);
         else if (Enum.TryParse<AppTheme>(app.Key, out var theme))
             _themeManager.ApplyTheme(theme);
         AppearanceChanged?.Invoke();

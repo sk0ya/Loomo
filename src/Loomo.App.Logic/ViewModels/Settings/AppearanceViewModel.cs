@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.Core.Models;
@@ -18,19 +19,19 @@ public sealed partial class AppearanceViewModel : ObservableObject
     private readonly ThemeManager _themeManager;
     private readonly UiFontManager _UiFontManager;
 
-    /// <summary>アプリ全体のカラーテーマの選択肢。<see cref="AppTheme"/> に値を足すだけで増やせる。</summary>
+    /// <summary>アプリ全体のカラーテーマの選択肢（<see cref="BuiltInThemes"/> と自分のテーマ）。</summary>
     public IReadOnlyList<PresetSwatch> Themes { get; private set; }
 
     /// <summary>アクセントカラーの選択肢。先頭は「テーマ既定」（Hex 空）。</summary>
     public IReadOnlyList<AccentSwatch> Accents { get; }
 
-    /// <summary>エディタの配色テーマの選択肢。チップの色はライブラリ各プリセットの背景／文字／アクセント。</summary>
+    /// <summary>エディタの配色テーマの選択肢。</summary>
     public IReadOnlyList<PresetSwatch> EditorThemes { get; private set; }
 
     /// <summary>Markdownプレビューの配色テーマの選択肢。</summary>
     public IReadOnlyList<PresetSwatch> PreviewThemes { get; private set; }
 
-    /// <summary>ターミナルの配色テーマの選択肢（背景／文字色／カーソル色）。</summary>
+    /// <summary>ターミナルの配色テーマの選択肢。</summary>
     public IReadOnlyList<PresetSwatch> TerminalThemes { get; private set; }
 
     /// <summary>アプリ UI 全体の基準フォントサイズ（本文の px）の選択肢。既定は 16px。</summary>
@@ -121,77 +122,6 @@ public sealed partial class AppearanceViewModel : ObservableObject
         PreviewThemeField = new(this, CustomThemeKind.Preview, "Markdown プレビューのテーマ",
             "Markdown プレビューの自分のテーマを作る・直す画面を開きます。作ったテーマは ★ 付きで一覧に並びます。");
 
-        // チップの色は各テーマの固定代表色（適用中の配色とは独立に表示）。Key は永続化値／照合に使う。
-        Themes = new[]
-        {
-            // 暗色系
-            new PresetSwatch(nameof(AppTheme.Dark),            "ダーク",             "#1E1E1E", "#0E639C", "#D4D4D4"),
-            new PresetSwatch(nameof(AppTheme.SolarizedDark),   "Solarized Dark",     "#002B36", "#268BD2", "#93A1A1"),
-            new PresetSwatch(nameof(AppTheme.Nord),            "Nord",               "#2E3440", "#5E81AC", "#D8DEE9"),
-            new PresetSwatch(nameof(AppTheme.Dracula),         "Dracula",            "#282A36", "#BD93F9", "#F8F8F2"),
-            new PresetSwatch(nameof(AppTheme.TokyoNight),      "Tokyo Night",        "#1A1B26", "#7AA2F7", "#C0CAF5"),
-            new PresetSwatch(nameof(AppTheme.OneDark),         "One Dark",           "#282C34", "#61AFEF", "#ABB2BF"),
-            new PresetSwatch(nameof(AppTheme.Monokai),         "Monokai",            "#272822", "#66D9EF", "#F8F8F2"),
-            new PresetSwatch(nameof(AppTheme.GruvboxDark),     "Gruvbox Dark",       "#282828", "#D79921", "#EBDBB2"),
-            new PresetSwatch(nameof(AppTheme.CatppuccinMocha), "Catppuccin Mocha",   "#1E1E2E", "#89B4FA", "#CDD6F4"),
-            new PresetSwatch(nameof(AppTheme.Kanagawa),        "Kanagawa",           "#1F1F28", "#7E9CD8", "#DCD7BA"),
-            new PresetSwatch(nameof(AppTheme.RosePine),        "Rosé Pine",          "#191724", "#C4A7E7", "#E0DEF4"),
-            new PresetSwatch(nameof(AppTheme.EverforestDark),  "Everforest Dark",    "#2D353B", "#A7C080", "#D3C6AA"),
-            new PresetSwatch(nameof(AppTheme.NightOwl),        "Night Owl",          "#011627", "#82AAFF", "#D6DEEB"),
-            new PresetSwatch(nameof(AppTheme.AyuDark),         "Ayu Dark",           "#0B0E14", "#E6B450", "#BFBDB6"),
-            new PresetSwatch(nameof(AppTheme.GitHubDark),        "GitHub Dark",        "#0D1117", "#2F81F7", "#E6EDF3"),
-            new PresetSwatch(nameof(AppTheme.CatppuccinFrappe),  "Catppuccin Frappé",  "#303446", "#8CAAEE", "#C6D0F5"),
-            new PresetSwatch(nameof(AppTheme.CatppuccinMacchiato),"Catppuccin Macchiato","#24273A", "#8AADF4", "#CAD3F5"),
-            new PresetSwatch(nameof(AppTheme.KanagawaDragon),    "Kanagawa Dragon",    "#181616", "#8BA4B0", "#C5C9C5"),
-            new PresetSwatch(nameof(AppTheme.Palenight),         "Palenight",          "#292D3E", "#82AAFF", "#BFC7D5"),
-            new PresetSwatch(nameof(AppTheme.Oxocarbon),         "Oxocarbon",          "#161616", "#78A9FF", "#F2F4F8"),
-            new PresetSwatch(nameof(AppTheme.Poimandres),        "Poimandres",         "#1B1E28", "#5DE4C7", "#E4F0FB"),
-            new PresetSwatch(nameof(AppTheme.Vesper),            "Vesper",             "#101010", "#FFC799", "#FFFFFF"),
-            // 2026-12-23 追加
-            new PresetSwatch(nameof(AppTheme.TokyoNightStorm), "Tokyo Night Storm", "#24283B", "#7AA2F7", "#C0CAF5"),
-            new PresetSwatch(nameof(AppTheme.TokyoNightMoon), "Tokyo Night Moon", "#222436", "#82AAFF", "#C8D3F5"),
-            new PresetSwatch(nameof(AppTheme.RosePineMoon), "Rosé Pine Moon", "#232136", "#C4A7E7", "#E0DEF4"),
-            new PresetSwatch(nameof(AppTheme.AyuMirage), "Ayu Mirage", "#1F2430", "#FFCC66", "#CCCAC2"),
-            new PresetSwatch(nameof(AppTheme.GitHubDarkDimmed), "GitHub Dark Dimmed", "#22272E", "#539BF5", "#ADBAC7"),
-            new PresetSwatch(nameof(AppTheme.GruvboxMaterial), "Gruvbox Material", "#282828", "#7DAEA3", "#D4BE98"),
-            new PresetSwatch(nameof(AppTheme.Nightfox), "Nightfox", "#192330", "#719CD6", "#CDCECF"),
-            new PresetSwatch(nameof(AppTheme.Carbonfox), "Carbonfox", "#161616", "#78A9FF", "#F2F4F8"),
-            new PresetSwatch(nameof(AppTheme.Duskfox), "Duskfox", "#232136", "#569FBA", "#E0DEF4"),
-            new PresetSwatch(nameof(AppTheme.Terafox), "Terafox", "#152528", "#5A93AA", "#E6EAEA"),
-            new PresetSwatch(nameof(AppTheme.IcebergDark), "Iceberg Dark", "#161821", "#84A0C6", "#C6C8D1"),
-            new PresetSwatch(nameof(AppTheme.FlexokiDark), "Flexoki Dark", "#100F0F", "#4385BE", "#CECDC3"),
-            new PresetSwatch(nameof(AppTheme.Zenburn), "Zenburn", "#3F3F3F", "#8CD0D3", "#DCDCCC"),
-            new PresetSwatch(nameof(AppTheme.Melange), "Melange", "#292522", "#E49B5D", "#ECE1D7"),
-            new PresetSwatch(nameof(AppTheme.ModusVivendi), "Modus Vivendi", "#000000", "#2FAFFF", "#FFFFFF"),
-            new PresetSwatch(nameof(AppTheme.Synthwave84), "Synthwave '84", "#262335", "#FF7EDB", "#F0EFF1"),
-            new PresetSwatch(nameof(AppTheme.Cobalt2), "Cobalt2", "#193549", "#FFC600", "#FFFFFF"),
-            new PresetSwatch(nameof(AppTheme.Horizon), "Horizon", "#1C1E26", "#E95678", "#D5D8DA"),
-            new PresetSwatch(nameof(AppTheme.MaterialOcean), "Material Ocean", "#0F111A", "#84FFFF", "#A6ACCD"),
-            new PresetSwatch(nameof(AppTheme.Andromeda), "Andromeda", "#23262E", "#00E8C6", "#D5CED9"),
-            new PresetSwatch(nameof(AppTheme.Sonokai), "Sonokai", "#2C2E34", "#76CCE0", "#E2E2E3"),
-            new PresetSwatch(nameof(AppTheme.TomorrowNight), "Tomorrow Night", "#1D1F21", "#81A2BE", "#C5C8C6"),
-            new PresetSwatch(nameof(AppTheme.HighContrast),    "高コントラスト",     "#000000", "#1AEBFF", "#FFFFFF"),
-            // 明色系
-            new PresetSwatch(nameof(AppTheme.Light),           "ライト",             "#FFFFFF", "#005FB8", "#1F1F1F"),
-            new PresetSwatch(nameof(AppTheme.SolarizedLight),  "Solarized Light",    "#FDF6E3", "#1E76B8", "#586E75"),
-            new PresetSwatch(nameof(AppTheme.CatppuccinLatte), "Catppuccin Latte",   "#EFF1F5", "#1E66F5", "#4C4F69"),
-            new PresetSwatch(nameof(AppTheme.RosePineDawn),    "Rosé Pine Dawn",     "#FAF4ED", "#907AA9", "#575279"),
-            new PresetSwatch(nameof(AppTheme.GruvboxLight),    "Gruvbox Light",      "#FBF1C7", "#B57614", "#3C3836"),
-            new PresetSwatch(nameof(AppTheme.OneLight),        "One Light",          "#FAFAFA", "#4078F2", "#383A42"),
-            new PresetSwatch(nameof(AppTheme.GitHubLight),       "GitHub Light",       "#FFFFFF", "#0969DA", "#1F2328"),
-            new PresetSwatch(nameof(AppTheme.TokyoNightDay),     "Tokyo Night Day",    "#E1E2E7", "#2E7DE9", "#3760BF"),
-            new PresetSwatch(nameof(AppTheme.EverforestLight),   "Everforest Light",   "#FDF6E3", "#8DA101", "#5C6A72"),
-            new PresetSwatch(nameof(AppTheme.AyuLight),          "Ayu Light",          "#F8F9FA", "#FFAA33", "#5C6166"),
-            new PresetSwatch(nameof(AppTheme.KanagawaLotus),     "Kanagawa Lotus",     "#F2ECBC", "#4D699B", "#545464"),
-            new PresetSwatch(nameof(AppTheme.Dayfox), "Dayfox", "#F6F2EE", "#2848A9", "#3D2B5A"),
-            new PresetSwatch(nameof(AppTheme.IcebergLight), "Iceberg Light", "#E8E9EC", "#2D539E", "#33374C"),
-            new PresetSwatch(nameof(AppTheme.FlexokiLight), "Flexoki Light", "#FFFCF0", "#205EA6", "#100F0F"),
-            new PresetSwatch(nameof(AppTheme.ModusOperandi), "Modus Operandi", "#FFFFFF", "#0031A9", "#000000"),
-            new PresetSwatch(nameof(AppTheme.Tomorrow), "Tomorrow", "#FFFFFF", "#4271AE", "#4D4D4C"),
-            new PresetSwatch(nameof(AppTheme.NightOwlLight), "Night Owl Light", "#FBFBFB", "#4876D6", "#403F53"),
-            new PresetSwatch(nameof(AppTheme.PaperColorLight), "PaperColor Light", "#EEEEEE", "#0087AF", "#444444"),
-        };
-
         // 色相順に並べる（青→紫→赤→橙→黄→緑→水色→無彩色）。同じ色相は明るい方を後ろに置く。
         Accents = new[]
         {
@@ -237,210 +167,9 @@ public sealed partial class AppearanceViewModel : ObservableObject
             new AccentSwatch("グラファイト","#FF4B5563"),
         };
 
-        // 代表色は ShellAppearanceCoordinator.ResolveEditorTheme が返す配色（背景／アクセント／文字）と一致させる。
-        // 先頭5つはライブラリ内蔵、残りは Loomo 側定義（EditorThemePresets）。
-        EditorThemes = new[]
-        {
-            new PresetSwatch("Dracula",         "Dracula",          "#282A36", "#BD93F9", "#F8F8F2"),
-            // ライブラリ内蔵の Dark は背景が純黒（#1E1E1E ではない）。チップも実際の色に合わせる。
-            new PresetSwatch("Dark",            "Dark",             "#000000", "#569CD6", "#FFFFFF"),
-            new PresetSwatch("Nord",            "Nord",             "#2E3440", "#88C0D0", "#D8DEE9"),
-            new PresetSwatch("TokyoNight",      "Tokyo Night",      "#1A1B26", "#7AA2F7", "#C0CAF5"),
-            new PresetSwatch("OneDark",         "One Dark",         "#282C34", "#61AFEF", "#ABB2BF"),
-            new PresetSwatch("SolarizedDark",   "Solarized Dark",   "#002B36", "#268BD2", "#93A1A1"),
-            new PresetSwatch("Monokai",         "Monokai",          "#272822", "#66D9EF", "#F8F8F2"),
-            new PresetSwatch("GruvboxDark",     "Gruvbox Dark",     "#282828", "#FABD2F", "#EBDBB2"),
-            new PresetSwatch("CatppuccinMocha", "Catppuccin Mocha", "#1E1E2E", "#89B4FA", "#CDD6F4"),
-            new PresetSwatch("Kanagawa",        "Kanagawa",         "#1F1F28", "#7E9CD8", "#DCD7BA"),
-            new PresetSwatch("RosePine",        "Rosé Pine",        "#191724", "#C4A7E7", "#E0DEF4"),
-            new PresetSwatch("EverforestDark",  "Everforest Dark",  "#2D353B", "#A7C080", "#D3C6AA"),
-            new PresetSwatch("NightOwl",        "Night Owl",        "#011627", "#82AAFF", "#D6DEEB"),
-            new PresetSwatch("AyuDark",         "Ayu Dark",         "#0B0E14", "#E6B450", "#BFBDB6"),
-            new PresetSwatch("GitHubDark",        "GitHub Dark",      "#0D1117", "#58A6FF", "#E6EDF3"),
-            new PresetSwatch("CatppuccinFrappe",  "Catppuccin Frappé","#303446", "#8CAAEE", "#C6D0F5"),
-            new PresetSwatch("CatppuccinMacchiato","Catppuccin Macchiato","#24273A", "#8AADF4", "#CAD3F5"),
-            new PresetSwatch("KanagawaDragon",    "Kanagawa Dragon",  "#181616", "#8BA4B0", "#C5C9C5"),
-            new PresetSwatch("Palenight",         "Palenight",        "#292D3E", "#82AAFF", "#BFC7D5"),
-            new PresetSwatch("Oxocarbon",         "Oxocarbon",        "#161616", "#78A9FF", "#F2F4F8"),
-            new PresetSwatch("Poimandres",        "Poimandres",       "#1B1E28", "#5DE4C7", "#A6ACCD"),
-            new PresetSwatch("Vesper",            "Vesper",           "#101010", "#FFC799", "#FFFFFF"),
-            new PresetSwatch("TokyoNightStorm", "Tokyo Night Storm", "#24283B", "#7AA2F7", "#C0CAF5"),
-            new PresetSwatch("TokyoNightMoon", "Tokyo Night Moon", "#222436", "#82AAFF", "#C8D3F5"),
-            new PresetSwatch("RosePineMoon", "Rosé Pine Moon", "#232136", "#C4A7E7", "#E0DEF4"),
-            new PresetSwatch("AyuMirage", "Ayu Mirage", "#1F2430", "#FFCC66", "#CCCAC2"),
-            new PresetSwatch("GitHubDarkDimmed", "GitHub Dark Dimmed", "#22272E", "#539BF5", "#ADBAC7"),
-            new PresetSwatch("GruvboxMaterial", "Gruvbox Material", "#282828", "#7DAEA3", "#D4BE98"),
-            new PresetSwatch("Nightfox", "Nightfox", "#192330", "#719CD6", "#CDCECF"),
-            new PresetSwatch("Carbonfox", "Carbonfox", "#161616", "#78A9FF", "#F2F4F8"),
-            new PresetSwatch("Duskfox", "Duskfox", "#232136", "#569FBA", "#E0DEF4"),
-            new PresetSwatch("Terafox", "Terafox", "#152528", "#5A93AA", "#E6EAEA"),
-            new PresetSwatch("IcebergDark", "Iceberg Dark", "#161821", "#84A0C6", "#C6C8D1"),
-            new PresetSwatch("FlexokiDark", "Flexoki Dark", "#100F0F", "#4385BE", "#CECDC3"),
-            new PresetSwatch("Zenburn", "Zenburn", "#3F3F3F", "#8CD0D3", "#DCDCCC"),
-            new PresetSwatch("Melange", "Melange", "#292522", "#E49B5D", "#ECE1D7"),
-            new PresetSwatch("ModusVivendi", "Modus Vivendi", "#000000", "#2FAFFF", "#FFFFFF"),
-            new PresetSwatch("Synthwave84", "Synthwave '84", "#262335", "#FF7EDB", "#F0EFF1"),
-            new PresetSwatch("Cobalt2", "Cobalt2", "#193549", "#FFC600", "#FFFFFF"),
-            new PresetSwatch("Horizon", "Horizon", "#1C1E26", "#E95678", "#D5D8DA"),
-            new PresetSwatch("MaterialOcean", "Material Ocean", "#0F111A", "#84FFFF", "#A6ACCD"),
-            new PresetSwatch("Andromeda", "Andromeda", "#23262E", "#00E8C6", "#D5CED9"),
-            new PresetSwatch("Sonokai", "Sonokai", "#2C2E34", "#76CCE0", "#E2E2E3"),
-            new PresetSwatch("TomorrowNight", "Tomorrow Night", "#1D1F21", "#81A2BE", "#C5C8C6"),
-            new PresetSwatch("HighContrast",    "高コントラスト",   "#000000", "#1AEBFF", "#FFFFFF"),
-            new PresetSwatch("Light",           "ライト",           "#FFFFFF", "#005FB8", "#1F1F1F"),
-            new PresetSwatch("SolarizedLight",  "Solarized Light",  "#FDF6E3", "#1E76B8", "#586E75"),
-            new PresetSwatch("CatppuccinLatte", "Catppuccin Latte", "#EFF1F5", "#1E66F5", "#4C4F69"),
-            new PresetSwatch("RosePineDawn",    "Rosé Pine Dawn",   "#FAF4ED", "#907AA9", "#575279"),
-            new PresetSwatch("GruvboxLight",    "Gruvbox Light",    "#FBF1C7", "#B57614", "#3C3836"),
-            new PresetSwatch("OneLight",        "One Light",        "#FAFAFA", "#4078F2", "#383A42"),
-            new PresetSwatch("GitHubLight",       "GitHub Light",     "#FFFFFF", "#0969DA", "#1F2328"),
-            new PresetSwatch("TokyoNightDay",     "Tokyo Night Day",  "#E1E2E7", "#2E7DE9", "#3760BF"),
-            new PresetSwatch("EverforestLight",   "Everforest Light", "#FDF6E3", "#8DA101", "#5C6A72"),
-            new PresetSwatch("AyuLight",          "Ayu Light",        "#F8F9FA", "#FFAA33", "#5C6166"),
-            new PresetSwatch("KanagawaLotus",     "Kanagawa Lotus",   "#F2ECBC", "#4D699B", "#545464"),
-            new PresetSwatch("Dayfox", "Dayfox", "#F6F2EE", "#2848A9", "#3D2B5A"),
-            new PresetSwatch("IcebergLight", "Iceberg Light", "#E8E9EC", "#2D539E", "#33374C"),
-            new PresetSwatch("FlexokiLight", "Flexoki Light", "#FFFCF0", "#205EA6", "#100F0F"),
-            new PresetSwatch("ModusOperandi", "Modus Operandi", "#FFFFFF", "#0031A9", "#000000"),
-            new PresetSwatch("Tomorrow", "Tomorrow", "#FFFFFF", "#4271AE", "#4D4D4C"),
-            new PresetSwatch("NightOwlLight", "Night Owl Light", "#FBFBFB", "#4876D6", "#403F53"),
-            new PresetSwatch("PaperColorLight", "PaperColor Light", "#EEEEEE", "#0087AF", "#444444"),
-        };
-
-        PreviewThemes = new[]
-        {
-            new PresetSwatch("Dracula",         "Dracula",          "#282A36", "#8BE9FD", "#F8F8F2"),
-            new PresetSwatch("Dark",            "Dark",             "#1E1E1E", "#4FC1FF", "#D4D4D4"),
-            new PresetSwatch("Light",           "Light",            "#FFFFFF", "#0969DA", "#24292F"),
-            new PresetSwatch("GitHub",          "GitHub",           "#FFFFFF", "#CF222E", "#24292F"),
-            new PresetSwatch("Nord",            "Nord",             "#2E3440", "#88C0D0", "#D8DEE9"),
-            new PresetSwatch("TokyoNight",      "Tokyo Night",      "#1A1B26", "#7AA2F7", "#C0CAF5"),
-            new PresetSwatch("OneDark",         "One Dark",         "#282C34", "#61AFEF", "#ABB2BF"),
-            new PresetSwatch("SolarizedDark",   "Solarized Dark",   "#002B36", "#268BD2", "#93A1A1"),
-            new PresetSwatch("Monokai",         "Monokai",          "#272822", "#66D9EF", "#F8F8F2"),
-            new PresetSwatch("GruvboxDark",     "Gruvbox Dark",     "#282828", "#FABD2F", "#EBDBB2"),
-            new PresetSwatch("CatppuccinMocha", "Catppuccin Mocha", "#1E1E2E", "#89B4FA", "#CDD6F4"),
-            new PresetSwatch("Kanagawa",        "Kanagawa",         "#1F1F28", "#7E9CD8", "#DCD7BA"),
-            new PresetSwatch("RosePine",        "Rosé Pine",        "#191724", "#C4A7E7", "#E0DEF4"),
-            new PresetSwatch("EverforestDark",  "Everforest Dark",  "#2D353B", "#A7C080", "#D3C6AA"),
-            new PresetSwatch("NightOwl",        "Night Owl",        "#011627", "#82AAFF", "#D6DEEB"),
-            new PresetSwatch("AyuDark",         "Ayu Dark",         "#0B0E14", "#59C2FF", "#BFBDB6"),
-            new PresetSwatch("GitHubDark",        "GitHub Dark",      "#0D1117", "#58A6FF", "#E6EDF3"),
-            new PresetSwatch("CatppuccinFrappe",  "Catppuccin Frappé","#303446", "#8CAAEE", "#C6D0F5"),
-            new PresetSwatch("CatppuccinMacchiato","Catppuccin Macchiato","#24273A", "#8AADF4", "#CAD3F5"),
-            new PresetSwatch("KanagawaDragon",    "Kanagawa Dragon",  "#181616", "#8BA4B0", "#C5C9C5"),
-            new PresetSwatch("Palenight",         "Palenight",        "#292D3E", "#82AAFF", "#BFC7D5"),
-            new PresetSwatch("Oxocarbon",         "Oxocarbon",        "#161616", "#78A9FF", "#F2F4F8"),
-            new PresetSwatch("Poimandres",        "Poimandres",       "#1B1E28", "#ADD7FF", "#E4F0FB"),
-            new PresetSwatch("Vesper",            "Vesper",           "#101010", "#FFC799", "#FFFFFF"),
-            new PresetSwatch("TokyoNightStorm", "Tokyo Night Storm", "#24283B", "#7AA2F7", "#C0CAF5"),
-            new PresetSwatch("TokyoNightMoon", "Tokyo Night Moon", "#222436", "#82AAFF", "#C8D3F5"),
-            new PresetSwatch("RosePineMoon", "Rosé Pine Moon", "#232136", "#3E8FB0", "#E0DEF4"),
-            new PresetSwatch("AyuMirage", "Ayu Mirage", "#1F2430", "#73D0FF", "#CCCAC2"),
-            new PresetSwatch("GitHubDarkDimmed", "GitHub Dark Dimmed", "#22272E", "#539BF5", "#ADBAC7"),
-            new PresetSwatch("GruvboxMaterial", "Gruvbox Material", "#282828", "#7DAEA3", "#D4BE98"),
-            new PresetSwatch("Nightfox", "Nightfox", "#192330", "#719CD6", "#CDCECF"),
-            new PresetSwatch("Carbonfox", "Carbonfox", "#161616", "#78A9FF", "#F2F4F8"),
-            new PresetSwatch("Duskfox", "Duskfox", "#232136", "#569FBA", "#E0DEF4"),
-            new PresetSwatch("Terafox", "Terafox", "#152528", "#5A93AA", "#E6EAEA"),
-            new PresetSwatch("IcebergDark", "Iceberg Dark", "#161821", "#84A0C6", "#C6C8D1"),
-            new PresetSwatch("FlexokiDark", "Flexoki Dark", "#100F0F", "#4385BE", "#CECDC3"),
-            new PresetSwatch("Zenburn", "Zenburn", "#3F3F3F", "#8CD0D3", "#DCDCCC"),
-            new PresetSwatch("Melange", "Melange", "#292522", "#A3A9CE", "#ECE1D7"),
-            new PresetSwatch("ModusVivendi", "Modus Vivendi", "#000000", "#2FAFFF", "#FFFFFF"),
-            new PresetSwatch("Synthwave84", "Synthwave '84", "#262335", "#03EDF9", "#F0EFF1"),
-            new PresetSwatch("Cobalt2", "Cobalt2", "#193549", "#0088FF", "#FFFFFF"),
-            new PresetSwatch("Horizon", "Horizon", "#1C1E26", "#26BBD9", "#D5D8DA"),
-            new PresetSwatch("MaterialOcean", "Material Ocean", "#0F111A", "#82AAFF", "#A6ACCD"),
-            new PresetSwatch("Andromeda", "Andromeda", "#23262E", "#7CB7FF", "#D5CED9"),
-            new PresetSwatch("Sonokai", "Sonokai", "#2C2E34", "#76CCE0", "#E2E2E3"),
-            new PresetSwatch("TomorrowNight", "Tomorrow Night", "#1D1F21", "#81A2BE", "#C5C8C6"),
-            new PresetSwatch("SolarizedLight",  "Solarized Light",  "#FDF6E3", "#268BD2", "#586E75"),
-            new PresetSwatch("CatppuccinLatte", "Catppuccin Latte", "#EFF1F5", "#1E66F5", "#4C4F69"),
-            new PresetSwatch("RosePineDawn",    "Rosé Pine Dawn",   "#FAF4ED", "#907AA9", "#575279"),
-            new PresetSwatch("GruvboxLight",    "Gruvbox Light",    "#FBF1C7", "#076678", "#3C3836"),
-            new PresetSwatch("OneLight",        "One Light",        "#FAFAFA", "#4078F2", "#383A42"),
-            new PresetSwatch("TokyoNightDay",     "Tokyo Night Day",  "#E1E2E7", "#2E7DE9", "#3760BF"),
-            new PresetSwatch("EverforestLight",   "Everforest Light", "#FDF6E3", "#3A94C5", "#5C6A72"),
-            new PresetSwatch("AyuLight",          "Ayu Light",        "#F8F9FA", "#399EE6", "#5C6166"),
-            new PresetSwatch("KanagawaLotus",     "Kanagawa Lotus",   "#F2ECBC", "#4D699B", "#545464"),
-            new PresetSwatch("Dayfox", "Dayfox", "#F6F2EE", "#2848A9", "#3D2B5A"),
-            new PresetSwatch("IcebergLight", "Iceberg Light", "#E8E9EC", "#2D539E", "#33374C"),
-            new PresetSwatch("FlexokiLight", "Flexoki Light", "#FFFCF0", "#205EA6", "#100F0F"),
-            new PresetSwatch("ModusOperandi", "Modus Operandi", "#FFFFFF", "#0031A9", "#000000"),
-            new PresetSwatch("Tomorrow", "Tomorrow", "#FFFFFF", "#4271AE", "#4D4D4C"),
-            new PresetSwatch("NightOwlLight", "Night Owl Light", "#FBFBFB", "#4876D6", "#403F53"),
-            new PresetSwatch("PaperColorLight", "PaperColor Light", "#EEEEEE", "#0087AF", "#444444"),
-        };
-
-        TerminalThemes = new[]
-        {
-            new PresetSwatch("Dark",            "Dark",             "#1E1E1E", "#5FAFFF", "#D4D4D4"),
-            new PresetSwatch("Dracula",         "Dracula",          "#282A36", "#BD93F9", "#F8F8F2"),
-            new PresetSwatch("Nord",            "Nord",             "#2E3440", "#88C0D0", "#D8DEE9"),
-            new PresetSwatch("SolarizedDark",   "Solarized Dark",   "#002B36", "#268BD2", "#93A1A1"),
-            new PresetSwatch("TokyoNight",      "Tokyo Night",      "#1A1B26", "#7AA2F7", "#C0CAF5"),
-            new PresetSwatch("OneDark",         "One Dark",         "#282C34", "#61AFEF", "#ABB2BF"),
-            new PresetSwatch("Monokai",         "Monokai",          "#272822", "#66D9EF", "#F8F8F2"),
-            new PresetSwatch("GruvboxDark",     "Gruvbox Dark",     "#282828", "#FABD2F", "#EBDBB2"),
-            new PresetSwatch("CatppuccinMocha", "Catppuccin Mocha", "#1E1E2E", "#89B4FA", "#CDD6F4"),
-            new PresetSwatch("Kanagawa",        "Kanagawa",         "#1F1F28", "#7E9CD8", "#DCD7BA"),
-            new PresetSwatch("RosePine",        "Rosé Pine",        "#191724", "#C4A7E7", "#E0DEF4"),
-            new PresetSwatch("EverforestDark",  "Everforest Dark",  "#2D353B", "#A7C080", "#D3C6AA"),
-            new PresetSwatch("NightOwl",        "Night Owl",        "#011627", "#82AAFF", "#D6DEEB"),
-            new PresetSwatch("AyuDark",         "Ayu Dark",         "#0B0E14", "#E6B450", "#BFBDB6"),
-            new PresetSwatch("GitHubDark",        "GitHub Dark",      "#0D1117", "#58A6FF", "#E6EDF3"),
-            new PresetSwatch("CatppuccinFrappe",  "Catppuccin Frappé","#303446", "#8CAAEE", "#C6D0F5"),
-            new PresetSwatch("CatppuccinMacchiato","Catppuccin Macchiato","#24273A", "#8AADF4", "#CAD3F5"),
-            new PresetSwatch("KanagawaDragon",    "Kanagawa Dragon",  "#181616", "#8BA4B0", "#C5C9C5"),
-            new PresetSwatch("Palenight",         "Palenight",        "#292D3E", "#82AAFF", "#BFC7D5"),
-            new PresetSwatch("Oxocarbon",         "Oxocarbon",        "#161616", "#33B1FF", "#F2F4F8"),
-            new PresetSwatch("Poimandres",        "Poimandres",       "#1B1E28", "#89DDFF", "#A6ACCD"),
-            new PresetSwatch("Vesper",            "Vesper",           "#101010", "#FFC799", "#FFFFFF"),
-            new PresetSwatch("TokyoNightStorm", "Tokyo Night Storm", "#24283B", "#7AA2F7", "#C0CAF5"),
-            new PresetSwatch("TokyoNightMoon", "Tokyo Night Moon", "#222436", "#82AAFF", "#C8D3F5"),
-            new PresetSwatch("RosePineMoon", "Rosé Pine Moon", "#232136", "#3E8FB0", "#E0DEF4"),
-            new PresetSwatch("AyuMirage", "Ayu Mirage", "#1F2430", "#73D0FF", "#CCCAC2"),
-            new PresetSwatch("GitHubDarkDimmed", "GitHub Dark Dimmed", "#22272E", "#539BF5", "#ADBAC7"),
-            new PresetSwatch("GruvboxMaterial", "Gruvbox Material", "#282828", "#7DAEA3", "#D4BE98"),
-            new PresetSwatch("Nightfox", "Nightfox", "#192330", "#719CD6", "#CDCECF"),
-            new PresetSwatch("Carbonfox", "Carbonfox", "#161616", "#78A9FF", "#F2F4F8"),
-            new PresetSwatch("Duskfox", "Duskfox", "#232136", "#569FBA", "#E0DEF4"),
-            new PresetSwatch("Terafox", "Terafox", "#152528", "#5A93AA", "#E6EAEA"),
-            new PresetSwatch("IcebergDark", "Iceberg Dark", "#161821", "#84A0C6", "#C6C8D1"),
-            new PresetSwatch("FlexokiDark", "Flexoki Dark", "#100F0F", "#4385BE", "#CECDC3"),
-            new PresetSwatch("Zenburn", "Zenburn", "#3F3F3F", "#8CD0D3", "#DCDCCC"),
-            new PresetSwatch("Melange", "Melange", "#292522", "#A3A9CE", "#ECE1D7"),
-            new PresetSwatch("ModusVivendi", "Modus Vivendi", "#000000", "#2FAFFF", "#FFFFFF"),
-            new PresetSwatch("Synthwave84", "Synthwave '84", "#262335", "#03EDF9", "#F0EFF1"),
-            new PresetSwatch("Cobalt2", "Cobalt2", "#193549", "#0088FF", "#FFFFFF"),
-            new PresetSwatch("Horizon", "Horizon", "#1C1E26", "#26BBD9", "#D5D8DA"),
-            new PresetSwatch("MaterialOcean", "Material Ocean", "#0F111A", "#82AAFF", "#A6ACCD"),
-            new PresetSwatch("Andromeda", "Andromeda", "#23262E", "#7CB7FF", "#D5CED9"),
-            new PresetSwatch("Sonokai", "Sonokai", "#2C2E34", "#76CCE0", "#E2E2E3"),
-            new PresetSwatch("TomorrowNight", "Tomorrow Night", "#1D1F21", "#81A2BE", "#C5C8C6"),
-            new PresetSwatch("Light",           "Light",            "#FFFFFF", "#0037DA", "#1F1F1F"),
-            new PresetSwatch("SolarizedLight",  "Solarized Light",  "#FDF6E3", "#268BD2", "#586E75"),
-            new PresetSwatch("CatppuccinLatte", "Catppuccin Latte", "#EFF1F5", "#1E66F5", "#4C4F69"),
-            new PresetSwatch("RosePineDawn",    "Rosé Pine Dawn",   "#FAF4ED", "#907AA9", "#575279"),
-            new PresetSwatch("GruvboxLight",    "Gruvbox Light",    "#FBF1C7", "#B57614", "#3C3836"),
-            new PresetSwatch("OneLight",        "One Light",        "#FAFAFA", "#4078F2", "#383A42"),
-            new PresetSwatch("GitHubLight",       "GitHub Light",     "#FFFFFF", "#0969DA", "#1F2328"),
-            new PresetSwatch("TokyoNightDay",     "Tokyo Night Day",  "#E1E2E7", "#2E7DE9", "#3760BF"),
-            new PresetSwatch("EverforestLight",   "Everforest Light", "#FDF6E3", "#3A94C5", "#5C6A72"),
-            new PresetSwatch("AyuLight",          "Ayu Light",        "#F8F9FA", "#399EE6", "#5C6166"),
-            new PresetSwatch("KanagawaLotus",     "Kanagawa Lotus",   "#F2ECBC", "#4D699B", "#545464"),
-            new PresetSwatch("Dayfox", "Dayfox", "#F6F2EE", "#2848A9", "#3D2B5A"),
-            new PresetSwatch("IcebergLight", "Iceberg Light", "#E8E9EC", "#2D539E", "#33374C"),
-            new PresetSwatch("FlexokiLight", "Flexoki Light", "#FFFCF0", "#205EA6", "#100F0F"),
-            new PresetSwatch("ModusOperandi", "Modus Operandi", "#FFFFFF", "#0031A9", "#000000"),
-            new PresetSwatch("Tomorrow", "Tomorrow", "#FFFFFF", "#4271AE", "#4D4D4C"),
-            new PresetSwatch("NightOwlLight", "Night Owl Light", "#FBFBFB", "#4876D6", "#403F53"),
-            new PresetSwatch("PaperColorLight", "PaperColor Light", "#EEEEEE", "#0087AF", "#444444"),
-        };
-
-        // 同梱の選択肢を控え、自分のテーマ（themes/*.json）を後ろに足す。保存し直すと並べ直す。
-        InitUserThemes();
+        // 同梱のテーマの後ろに自分のテーマ（themes/*.json）を足す。保存し直すと並べ直す。
+        ComposeChoices();
+        UserThemes.Changed += () => Application.Current?.Dispatcher.BeginInvoke(RefreshUserThemes);
 
         ReadSelections();
     }
@@ -468,9 +197,9 @@ public sealed partial class AppearanceViewModel : ObservableObject
         _accentColor = settings.AccentColor ?? "";
         _selectedTheme = CurrentThemeChoice();
         _selectedAccent = Accents.FirstOrDefault(a => string.Equals(a.Hex, _accentColor, StringComparison.OrdinalIgnoreCase));
-        _selectedEditorTheme = Match(EditorThemes, ap.EditorTheme, 0);
-        _selectedPreviewTheme = Match(PreviewThemes, ap.MarkdownPreviewTheme, 0);
-        _selectedTerminalTheme = Match(TerminalThemes, ap.TerminalTheme, 0);
+        _selectedEditorTheme = Match(EditorThemes, ap.EditorTheme, "Dracula");
+        _selectedPreviewTheme = Match(PreviewThemes, ap.MarkdownPreviewTheme, "Dracula");
+        _selectedTerminalTheme = Match(TerminalThemes, ap.TerminalTheme, "Dark");
         _selectedPaneOpenBehavior = PaneOpenBehaviors.FirstOrDefault(c => c.Value == settings.PaneOpenBehavior)
             ?? PaneOpenBehaviors[0];
         _selectedPaneSubDirection = PaneSubDirections.FirstOrDefault(c => c.Value == settings.PaneSubDirection)
@@ -495,10 +224,10 @@ public sealed partial class AppearanceViewModel : ObservableObject
     }
 #pragma warning restore MVVMTK0034
 
-    /// <summary>Key が保存値と一致する選択肢を返す。無ければ <paramref name="fallbackIndex"/> 番目（既定）。</summary>
-    private static PresetSwatch Match(IReadOnlyList<PresetSwatch> choices, string? key, int fallbackIndex) =>
+    /// <summary>Key が保存値と一致する選択肢を返す。無ければ <paramref name="fallback"/>（既定）。</summary>
+    private static PresetSwatch Match(IReadOnlyList<PresetSwatch> choices, string? key, string fallback) =>
         choices.FirstOrDefault(c => string.Equals(c.Key, key, StringComparison.OrdinalIgnoreCase))
-        ?? choices[fallbackIndex];
+        ?? choices.First(c => c.Key == fallback);
 
     /// <summary>アプリ全体テーマ（設定の一覧で選んだ）：同じ名前のエディタ・ターミナル・プレビューのテーマも一緒に当てる。
     /// 保存は少し待ってから（矢印で送り続ける間は書かない）。仕組みは AppearanceViewModel.ThemeSet.cs。</summary>

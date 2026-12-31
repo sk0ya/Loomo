@@ -16,11 +16,7 @@ internal static class MarkdownPage
         var t = title != null ? MarkdownRenderer.Encode(title) : "Preview";
         var css = PreviewCss(styleName);
         var baseTag = string.IsNullOrEmpty(baseHref) ? "" : $"<base href=\"{MarkdownRenderer.EncodeAttribute(baseHref)}\">";
-        var mermaidTheme = UserThemes.TryGet(CustomThemeKind.Preview, NormalizeStyle(styleName)) is { } user ? (user.IsLight ? "default" : "dark")
-            : NormalizeStyle(styleName) is "Light" or "GitHub" or "SolarizedLight" or "CatppuccinLatte"
-            or "RosePineDawn" or "GruvboxLight" or "OneLight"
-            or "TokyoNightDay" or "EverforestLight" or "AyuLight" or "KanagawaLotus" or "Dayfox" or "IcebergLight" or "FlexokiLight" or "ModusOperandi" or "Tomorrow" or "NightOwlLight" or "PaperColorLight"
-            ? "default" : "dark";
+        var mermaidTheme = PreviewTheme(styleName).IsLight ? "default" : "dark";
 
         // 描画モード（ページ側 JS が読む）。marp は本文を空のステージにし、生 Markdown を JS へ渡す。
         var modeJs = mode == PreviewMode.Marp ? "marp" : "document";
@@ -959,154 +955,26 @@ internal static class MarkdownPage
             """;
     }
 
-    /// <summary>保存名を正規の名前にする。自分のテーマ（<c>user:&lt;id&gt;</c>）はそのまま返す
-    /// （各 Css は <see cref="UserThemes.TryGet"/> で Markdown プレビューのテーマを引いて組む）。</summary>
-    public static string NormalizeStyle(string? styleName) =>
-        UserThemes.IsUserKey(styleName?.Trim()) ? styleName!.Trim() :
-        styleName?.Trim().ToLowerInvariant() switch
+    /// <summary>設定の保存名からプレビューのテーマを引く。高コントラストは専用が無いので Dark、GitHub Light は GitHub。
+    /// 無い名前（消した自分のテーマなど）は既定の Dracula。</summary>
+    public static CustomTheme PreviewTheme(string? styleName) =>
+        UserThemes.Find(CustomThemeKind.Preview, styleName?.Trim().ToLowerInvariant() switch
         {
-            "dark" or "highcontrast" => "Dark",
-            "light" => "Light",
-            "github" or "githublight" => "GitHub",
-            "nord" => "Nord",
-            "tokyonight" => "TokyoNight",
-            "onedark" => "OneDark",
-            "solarizeddark" => "SolarizedDark",
-            "monokai" => "Monokai",
-            "gruvboxdark" => "GruvboxDark",
-            "catppuccinmocha" => "CatppuccinMocha",
-            "kanagawa" => "Kanagawa",
-            "rosepine" => "RosePine",
-            "everforestdark" => "EverforestDark",
-            "nightowl" => "NightOwl",
-            "ayudark" => "AyuDark",
-            "solarizedlight" => "SolarizedLight",
-            "catppuccinlatte" => "CatppuccinLatte",
-            "rosepinedawn" => "RosePineDawn",
-            "gruvboxlight" => "GruvboxLight",
-            "onelight" => "OneLight",
-            "githubdark" => "GitHubDark",
-            "catppuccinfrappe" => "CatppuccinFrappe",
-            "catppuccinmacchiato" => "CatppuccinMacchiato",
-            "kanagawadragon" => "KanagawaDragon",
-            "palenight" => "Palenight",
-            "oxocarbon" => "Oxocarbon",
-            "poimandres" => "Poimandres",
-            "vesper" => "Vesper",
-            "tokyonightday" => "TokyoNightDay",
-            "everforestlight" => "EverforestLight",
-            "ayulight" => "AyuLight",
-            "kanagawalotus" => "KanagawaLotus",
-            "tokyonightstorm" => "TokyoNightStorm",
-            "tokyonightmoon" => "TokyoNightMoon",
-            "rosepinemoon" => "RosePineMoon",
-            "ayumirage" => "AyuMirage",
-            "githubdarkdimmed" => "GitHubDarkDimmed",
-            "gruvboxmaterial" => "GruvboxMaterial",
-            "nightfox" => "Nightfox",
-            "carbonfox" => "Carbonfox",
-            "duskfox" => "Duskfox",
-            "terafox" => "Terafox",
-            "icebergdark" => "IcebergDark",
-            "flexokidark" => "FlexokiDark",
-            "zenburn" => "Zenburn",
-            "melange" => "Melange",
-            "modusvivendi" => "ModusVivendi",
-            "synthwave84" => "Synthwave84",
-            "cobalt2" => "Cobalt2",
-            "horizon" => "Horizon",
-            "materialocean" => "MaterialOcean",
-            "andromeda" => "Andromeda",
-            "sonokai" => "Sonokai",
-            "tomorrownight" => "TomorrowNight",
-            "dayfox" => "Dayfox",
-            "iceberglight" => "IcebergLight",
-            "flexokilight" => "FlexokiLight",
-            "modusoperandi" => "ModusOperandi",
-            "tomorrow" => "Tomorrow",
-            "nightowllight" => "NightOwlLight",
-            "papercolorlight" => "PaperColorLight",
-            _ => "Dracula",
-        };
+            "highcontrast" => "Dark",
+            "githublight" => "GitHub",
+            _ => styleName,
+        }) ?? BuiltInThemes.Find(CustomThemeKind.Preview, "Dracula")!;
 
-    /// <summary>プレビューの配色（自分のテーマなら Markdown プレビューのテーマ、同梱なら下の表）。</summary>
+    /// <summary>行番号・補足など、読み飛ばす文字の色（JSON・ログ・差分の表示）。Dark の控えめな文字は引用のための水色なので、灰色にする。</summary>
+    public static string Muted(CustomTheme theme) => theme is { BuiltIn: true, Id: "Dark" } ? "#858585" : theme.Hex("dim");
+
+    /// <summary>プレビューの配色。</summary>
     private static string PreviewCss(string styleName)
     {
-        var key = NormalizeStyle(styleName);
-        if (UserThemes.TryGet(CustomThemeKind.Preview, key) is { } u)
-            return BaseCss(u.Hex("background"), u.Hex("foreground"), u.Hex("codeBackground"), u.Hex("border"),
-                u.Hex("link"), u.Hex("heading"), u.Hex("strong"), u.Hex("dim"), u.Hex("code"));
-        var c = BuiltInPreviewColors(key);
-        return BaseCss(c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8]);
+        var t = PreviewTheme(styleName);
+        return BaseCss(t.Hex("background"), t.Hex("foreground"), t.Hex("codeBackground"), t.Hex("border"),
+            t.Hex("link"), t.Hex("heading"), t.Hex("strong"), t.Hex("dim"), t.Hex("code"));
     }
-
-    /// <summary>同梱のプレビュー配色 9 色（背景・文字・コードの背景・罫線・リンク・見出し・強調・控えめ・コード）。
-    /// 自分のテーマを「〜をもとに」作るときの写し元にもなる。</summary>
-    internal static string[] BuiltInPreviewColors(string styleName) => NormalizeStyle(styleName) switch
-    {
-        "Light" => ["#FFFFFF", "#24292F", "#F6F8FA", "#D0D7DE", "#0969DA", "#8250DF", "#953800", "#57606A", "#116329"],
-        "GitHub" => ["#FFFFFF", "#24292F", "#F6F8FA", "#D0D7DE", "#0969DA", "#24292F", "#CF222E", "#57606A", "#0550AE"],
-        "Dark" => ["#1E1E1E", "#D4D4D4", "#252526", "#3C3C3C", "#4FC1FF", "#DCDCAA", "#CE9178", "#9CDCFE", "#B5CEA8"],
-        "Nord" => ["#2E3440", "#D8DEE9", "#3B4252", "#4C566A", "#88C0D0", "#81A1C1", "#D08770", "#616E88", "#A3BE8C"],
-        "TokyoNight" => ["#1A1B26", "#C0CAF5", "#24283B", "#414868", "#7AA2F7", "#BB9AF7", "#E0AF68", "#565F89", "#9ECE6A"],
-        "OneDark" => ["#282C34", "#ABB2BF", "#21252B", "#3E4451", "#61AFEF", "#C678DD", "#E5C07B", "#5C6370", "#98C379"],
-        "SolarizedDark" => ["#002B36", "#93A1A1", "#073642", "#586E75", "#268BD2", "#2AA198", "#CB4B16", "#586E75", "#859900"],
-        "Monokai" => ["#272822", "#F8F8F2", "#3E3D32", "#49483E", "#66D9EF", "#F92672", "#FD971F", "#75715E", "#A6E22E"],
-        "GruvboxDark" => ["#282828", "#EBDBB2", "#32302F", "#504945", "#83A598", "#FABD2F", "#FE8019", "#A89984", "#B8BB26"],
-        "CatppuccinMocha" => ["#1E1E2E", "#CDD6F4", "#181825", "#313244", "#89B4FA", "#CBA6F7", "#FAB387", "#9399B2", "#A6E3A1"],
-        "Kanagawa" => ["#1F1F28", "#DCD7BA", "#2A2A37", "#363646", "#7E9CD8", "#957FB8", "#FFA066", "#9C9A8E", "#98BB6C"],
-        "RosePine" => ["#191724", "#E0DEF4", "#1F1D2E", "#403D52", "#C4A7E7", "#9CCFD8", "#EBBCBA", "#908CAA", "#F6C177"],
-        "EverforestDark" => ["#2D353B", "#D3C6AA", "#343F44", "#475258", "#7FBBB3", "#A7C080", "#E69875", "#9DA9A0", "#DBBC7F"],
-        "NightOwl" => ["#011627", "#D6DEEB", "#0B2942", "#1D3B53", "#82AAFF", "#C792EA", "#F78C6C", "#8BA1B1", "#ADDB67"],
-        "AyuDark" => ["#0B0E14", "#BFBDB6", "#0F131A", "#1E232B", "#59C2FF", "#E6B450", "#F29668", "#8A9199", "#AAD94C"],
-        "SolarizedLight" => ["#FDF6E3", "#586E75", "#EEE8D5", "#DDD6C1", "#268BD2", "#2AA198", "#CB4B16", "#93A1A1", "#6D8A00"],
-        "CatppuccinLatte" => ["#EFF1F5", "#4C4F69", "#E6E9EF", "#CCD0DA", "#1E66F5", "#8839EF", "#D9730D", "#7C7F93", "#40A02B"],
-        "RosePineDawn" => ["#FAF4ED", "#575279", "#F2E9E1", "#DFD8D0", "#907AA9", "#286983", "#B4637A", "#797593", "#3E7B7F"],
-        "GruvboxLight" => ["#FBF1C7", "#3C3836", "#F2E5BC", "#D5C4A1", "#076678", "#B57614", "#9D0006", "#7C6F64", "#79740E"],
-        "OneLight" => ["#FAFAFA", "#383A42", "#F0F0F1", "#D3D3D4", "#4078F2", "#A626A4", "#E45649", "#7C7F8A", "#50A14F"],
-        "GitHubDark" => ["#0D1117", "#E6EDF3", "#161B22", "#30363D", "#58A6FF", "#D2A8FF", "#FFA657", "#8B949E", "#7EE787"],
-        "CatppuccinFrappe" => ["#303446", "#C6D0F5", "#292C3C", "#414559", "#8CAAEE", "#CA9EE6", "#EF9F76", "#949CBB", "#A6D189"],
-        "CatppuccinMacchiato" => ["#24273A", "#CAD3F5", "#1E2030", "#363A4F", "#8AADF4", "#C6A0F6", "#F5A97F", "#939AB7", "#A6DA95"],
-        "KanagawaDragon" => ["#181616", "#C5C9C5", "#201D1D", "#393836", "#8BA4B0", "#8992A7", "#B6927B", "#A6A69C", "#8A9A7B"],
-        "Palenight" => ["#292D3E", "#BFC7D5", "#242837", "#3A3F58", "#82AAFF", "#C792EA", "#F78C6C", "#8087AB", "#C3E88D"],
-        "Oxocarbon" => ["#161616", "#F2F4F8", "#262626", "#393939", "#78A9FF", "#BE95FF", "#FF7EB6", "#A8A8A8", "#3DDBD9"],
-        "Poimandres" => ["#1B1E28", "#E4F0FB", "#171922", "#303340", "#ADD7FF", "#5DE4C7", "#FCC5E9", "#767C9D", "#89DDFF"],
-        "Vesper" => ["#101010", "#FFFFFF", "#161616", "#282828", "#FFC799", "#FFFFFF", "#FFC799", "#A0A0A0", "#99FFE4"],
-        "TokyoNightDay" => ["#E1E2E7", "#3760BF", "#D0D5E3", "#B4B8CF", "#2E7DE9", "#9854F1", "#B15C00", "#6172B0", "#587539"],
-        "EverforestLight" => ["#FDF6E3", "#5C6A72", "#F4F0D9", "#E0DCC7", "#3A94C5", "#8DA101", "#F57D26", "#939F91", "#35A77C"],
-        "AyuLight" => ["#F8F9FA", "#5C6166", "#F0F1F2", "#DCDDDE", "#399EE6", "#FA8D3E", "#A37ACC", "#8A9199", "#86B300"],
-        "KanagawaLotus" => ["#F2ECBC", "#545464", "#E7DBA0", "#D5CEA3", "#4D699B", "#624C83", "#CC6D00", "#8A8980", "#6F894E"],
-        "TokyoNightStorm" => ["#24283B", "#C0CAF5", "#1F2335", "#3B4261", "#7AA2F7", "#BB9AF7", "#FF9E64", "#565F89", "#9ECE6A"],
-        "TokyoNightMoon" => ["#222436", "#C8D3F5", "#1E2030", "#3B4261", "#82AAFF", "#C099FF", "#FF966C", "#636DA6", "#C3E88D"],
-        "RosePineMoon" => ["#232136", "#E0DEF4", "#2A273F", "#44415A", "#3E8FB0", "#C4A7E7", "#EA9A97", "#6E6A86", "#3E8FB0"],
-        "AyuMirage" => ["#1F2430", "#CCCAC2", "#1C212B", "#343F4C", "#73D0FF", "#DFBFFF", "#FFA659", "#707A8C", "#D5FF80"],
-        "GitHubDarkDimmed" => ["#22272E", "#ADBAC7", "#2D333B", "#444C56", "#539BF5", "#B083F0", "#F69D50", "#768390", "#57AB5A"],
-        "GruvboxMaterial" => ["#282828", "#D4BE98", "#32302F", "#504945", "#7DAEA3", "#D3869B", "#E78A4E", "#928374", "#A9B665"],
-        "Nightfox" => ["#192330", "#CDCECF", "#212E3F", "#39506D", "#719CD6", "#9D79D6", "#F4A261", "#738091", "#81B29A"],
-        "Carbonfox" => ["#161616", "#F2F4F8", "#252525", "#3D3D3D", "#78A9FF", "#BE95FF", "#FF7EB6", "#6E6F70", "#25BE6A"],
-        "Duskfox" => ["#232136", "#E0DEF4", "#2D2A45", "#4B4673", "#569FBA", "#C4A7E7", "#EA9A97", "#817C9C", "#A3BE8C"],
-        "Terafox" => ["#152528", "#E6EAEA", "#1D3337", "#254147", "#5A93AA", "#AD5C7C", "#FF8349", "#6D7F8B", "#7AA4A1"],
-        "IcebergDark" => ["#161821", "#C6C8D1", "#1E2132", "#2E3244", "#84A0C6", "#A093C7", "#E2A478", "#6B7089", "#B4BE82"],
-        "FlexokiDark" => ["#100F0F", "#CECDC3", "#1C1B1A", "#343331", "#4385BE", "#8B7EC8", "#DA702C", "#878580", "#879A39"],
-        "Zenburn" => ["#3F3F3F", "#DCDCCC", "#383838", "#4F4F4F", "#8CD0D3", "#DC8CC3", "#DFAF8F", "#7F9F7F", "#7F9F7F"],
-        "Melange" => ["#292522", "#ECE1D7", "#34302C", "#403A36", "#A3A9CE", "#CF9BC2", "#E49B5D", "#867462", "#85B695"],
-        "ModusVivendi" => ["#000000", "#FFFFFF", "#1E1E1E", "#535353", "#2FAFFF", "#B6A0FF", "#FF9F80", "#989898", "#44BC44"],
-        "Synthwave84" => ["#262335", "#F0EFF1", "#241B2F", "#34294F", "#03EDF9", "#FF7EDB", "#F97E72", "#848BBD", "#72F1B8"],
-        "Cobalt2" => ["#193549", "#FFFFFF", "#15232D", "#234E6D", "#0088FF", "#FB94FF", "#FF9D00", "#0088FF", "#3AD900"],
-        "Horizon" => ["#1C1E26", "#D5D8DA", "#232530", "#2E303E", "#26BBD9", "#EE64AE", "#FAB795", "#6C6F93", "#29D398"],
-        "MaterialOcean" => ["#0F111A", "#A6ACCD", "#090B10", "#1F2233", "#82AAFF", "#C792EA", "#F78C6C", "#717CB4", "#C3E88D"],
-        "Andromeda" => ["#23262E", "#D5CED9", "#1B1D23", "#373941", "#7CB7FF", "#C74DED", "#F39C12", "#8A8C93", "#96E072"],
-        "Sonokai" => ["#2C2E34", "#E2E2E3", "#33353F", "#414550", "#76CCE0", "#B39DF3", "#F39660", "#7F8490", "#9ED072"],
-        "TomorrowNight" => ["#1D1F21", "#C5C8C6", "#282A2E", "#373B41", "#81A2BE", "#B294BB", "#DE935F", "#969896", "#B5BD68"],
-        "Dayfox" => ["#F6F2EE", "#3D2B5A", "#EBE5DF", "#D3C7BB", "#2848A9", "#6E33CE", "#955F61", "#837A72", "#396847"],
-        "IcebergLight" => ["#E8E9EC", "#33374C", "#DCDFE7", "#CAD0DE", "#2D539E", "#7759B4", "#C57339", "#8389A3", "#668E3D"],
-        "FlexokiLight" => ["#FFFCF0", "#100F0F", "#F2F0E5", "#DAD8CE", "#205EA6", "#5E409D", "#BC5215", "#6F6E69", "#66800B"],
-        "ModusOperandi" => ["#FFFFFF", "#000000", "#F2F2F2", "#C4C4C4", "#0031A9", "#721045", "#973300", "#595959", "#006800"],
-        "Tomorrow" => ["#FFFFFF", "#4D4D4C", "#EFEFEF", "#D6D6D6", "#4271AE", "#8959A8", "#F5871F", "#8E908C", "#718C00"],
-        "NightOwlLight" => ["#FBFBFB", "#403F53", "#F0F0F0", "#D9D9D9", "#4876D6", "#994CC3", "#C96765", "#989FB1", "#08916A"],
-        "PaperColorLight" => ["#EEEEEE", "#444444", "#E4E4E4", "#BCBCBC", "#0087AF", "#8700AF", "#D75F00", "#878787", "#008700"],
-        _ => ["#282A36", "#F8F8F2", "#1E1F29", "#44475A", "#8BE9FD", "#BD93F9", "#FFB86C", "#6272A4", "#50FA7B"],
-    };
 
     // 背景色の明度からネイティブ UI（既定スクロールバー等）の配色モードを決める。
     private static string ColorScheme(string hexBg)

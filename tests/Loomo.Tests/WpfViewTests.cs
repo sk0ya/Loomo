@@ -40,7 +40,8 @@ public sealed class WpfViewHost : IDisposable
                 // DI コンテナと ShellWindow まで組み上がってしまう。必要なのはテーマ辞書だけ。
                 // 最後のウィンドウを閉じても止まらないよう、終了は明示のみにする。
                 var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-                foreach (var name in new[] { "Palette.Dark", "Typography", "Controls" })
+                app.Resources.MergedDictionaries.Add(new sk0ya.Loomo.App.Services.AppPalette { Theme = sk0ya.Loomo.Core.Models.AppTheme.Dark });
+                foreach (var name in new[] { "Typography", "Controls" })
                     app.Resources.MergedDictionaries.Add(new ResourceDictionary
                     {
                         Source = new Uri(

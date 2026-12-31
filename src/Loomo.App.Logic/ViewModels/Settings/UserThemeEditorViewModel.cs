@@ -93,7 +93,7 @@ public sealed partial class UserThemeEditorViewModel : ObservableObject, IDispos
             Slots.Add(slot);
         }
 
-        BaseChoices = _appearance.BuiltInChoices(Kind);
+        BaseChoices = BuiltInThemes.All(Kind).Select(AppearanceViewModel.Chip).ToArray();
         var selectedKey = _appearance.SelectedKey(Kind);
         SelectedBase = BaseChoices.FirstOrDefault(c => c.Key == selectedKey) ?? BaseChoices.FirstOrDefault();
 
@@ -282,8 +282,8 @@ public sealed partial class UserThemeEditorViewModel : ObservableObject, IDispos
     {
         if (!Flush()) return;
         var baseChoice = SelectedBase ?? BaseChoices.First();
-        var draft = new CustomThemeDraft(Kind) { Name = $"{baseChoice.Name} をもとに" };
-        foreach (var (k, v) in AppearanceViewModel.SeedFromBuiltIn(Kind, baseChoice.Key)) draft.Values[k] = v;
+        var draft = CustomThemeDraft.From(BuiltInThemes.Find(Kind, baseChoice.Key)!);
+        draft.Name = $"{baseChoice.Name} をもとに";
         CreateFile(draft, $"「{draft.Name}」を作りました");
     }
 

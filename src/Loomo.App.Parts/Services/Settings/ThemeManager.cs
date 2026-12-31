@@ -7,7 +7,7 @@ using sk0ya.Loomo.Core.Models;
 namespace sk0ya.Loomo.App.Services;
 
 /// <summary>カラーテーマ（配色）とアクセントカラーの適用。
-/// 配色は <see cref="Application"/> のマージ辞書から <c>Themes/Palette.*.xaml</c> を差し替える。
+/// 配色は <see cref="Application"/> のマージ辞書の <see cref="AppPalette"/> を差し替える。
 /// アクセントは <see cref="Application.Resources"/> 直下にブラシを置いてパレット定義を上書きする
 /// （マージ辞書より直下のキーが優先されるため、テーマを切り替えても上書きは保持される）。
 /// スタイル類は色を DynamicResource で参照しているため、いずれの変更も UI 全体へ即時反映される。</summary>
@@ -16,67 +16,46 @@ public sealed class ThemeManager
     private const string AccentKey = "Accent";
     private const string AccentHoverKey = "AccentHover";
     private const string AccentFgKey = "AccentFg";
-    private const string PanelKey = "Panel";
-    private const string PaneHeaderBgKey = "PaneHeaderBg";
-    private const string FgDimKey = "FgDim";
 
-    private AppTheme _theme = AppTheme.Dark;
-    private CustomTheme? _userTheme;
     private string? _accent;
 
     /// <summary>いま当たっている配色が明色か。テーマ切替に追随しない外部コントロール（TSV グリッド・
-    /// Markdown 表の編集窓など）へ明暗どちらの配色を渡すかはこれで決める。同梱テーマなら
-    /// <see cref="AppThemeExtensions.IsLight"/>、自分のテーマならその背景の明るさ。</summary>
+    /// Markdown 表の編集窓など）へ明暗どちらの配色を渡すかはこれで決める。
+    /// テーマの背景の明るさで決まる。</summary>
     public static bool IsLightActive { get; private set; }
 
-    /// <summary>コード側で組んだパレット辞書（自分のテーマ）。差し替えるときに目印にする。</summary>
-    private static ResourceDictionary? _builtPalette;
-
     /// <summary>テーマとアクセントをまとめて適用する（起動時に使用）。</summary>
-    public void Apply(AppTheme theme, string? accentColor)
-    {
-        _theme = theme;
-        _accent = accentColor;
-        ApplyPalette(theme);
-        ApplyAccent(accentColor);
-    }
+    public void Apply(AppTheme theme, string? accentColor) => Apply(null, theme, accentColor);
 
     /// <summary>自分のテーマ（アプリの画面の <see cref="CustomTheme"/>）を当てる。見つからない（ファイルを消した・読めない）
     /// ときは <paramref name="fallback"/> の同梱テーマで開く（起動時に画面が出ないまま落ちるのを防ぐ）。</summary>
     public void Apply(CustomTheme? userTheme, AppTheme fallback, string? accentColor)
     {
         _accent = accentColor;
-        if (userTheme is null) { Apply(fallback, accentColor); return; }
-        _theme = fallback;
-        ApplyUserTheme(userTheme);
+        ApplyTheme(userTheme ?? BuiltInThemes.For(fallback));
     }
 
-    /// <summary>テーマ（パレット）だけを切り替える。現在のアクセント上書きは維持する。</summary>
-    public void ApplyTheme(AppTheme theme)
-    {
-        _theme = theme;
-        _userTheme = null;
-        ApplyPalette(theme);
-        ApplyAccent(_accent);   // パレット差し替え後も上書きを保つ
-    }
+    /// <summary>同梱テーマへ切り替える。アクセント上書きは維持する。</summary>
+    public void ApplyTheme(AppTheme theme) => ApplyTheme(BuiltInThemes.For(theme));
 
-    /// <summary>自分のテーマへ切り替える（保存し直したときもこれで当て直す）。アクセント上書きは維持する。</summary>
-    public void ApplyUserTheme(CustomTheme theme)
+    /// <summary>テーマだけを切り替える（自分のテーマを保存し直したときもこれで当て直す）。アクセント上書きは維持する。</summary>
+    public void ApplyTheme(CustomTheme theme)
     {
-        _userTheme = theme;
         IsLightActive = theme.IsLight;
+        // ファイル種別アイコンは DynamicResource を経由しない（描画済みの DrawingImage なので）ため、
+        // 明暗どちらの配色を使うかをここで教える。切り替わった場合はツリー側が引き直す。
         ViewModels.FileIcons.UseLightPalette = theme.IsLight;
 
-        var dict = new ResourceDictionary();
-        foreach (var (key, color) in AppPaletteBuilder.Build(theme))
+        if (Application.Current is { } app)
         {
-            var brush = new SolidColorBrush(color);
-            brush.Freeze();
-            dict[key] = brush;
+            var merged = app.Resources.MergedDictionaries;
+            var palette = new AppPalette(theme);
+            if (merged.OfType<AppPalette>().FirstOrDefault() is { } existing)
+                merged[merged.IndexOf(existing)] = palette;   // パレットは Controls.xaml より前に保つ
+            else
+                merged.Insert(0, palette);
         }
-        ReplacePalette(dict);
-        _builtPalette = dict;
-        ApplyAccent(_accent);
+        ApplyAccent(_accent);   // パレット差し替え後も上書きを保つ
     }
 
     /// <summary>アクセントカラーだけを切り替える。null/空ならテーマ既定へ戻す。</summary>
@@ -84,59 +63,6 @@ public sealed class ThemeManager
     {
         _accent = accentColor;
         ApplyAccent(accentColor);
-    }
-
-    private static void ApplyPalette(AppTheme theme)
-    {
-        // ファイル種別アイコンは DynamicResource を経由しない（描画済みの DrawingImage なので）ため、
-        // 明暗どちらの配色を使うかをここで教える。切り替わった場合はツリー側が引き直す。
-        ViewModels.FileIcons.UseLightPalette = theme.IsLight();
-        IsLightActive = theme.IsLight();
-
-        var app = Application.Current;
-        if (app is null) return;
-
-        var dict = LoadPalette(theme);
-        // 対応するパレットが見つからない（列挙子追加漏れ・設定ファイル破損など）場合は
-        // 既定の Dark へフォールバックし、起動時に画面が出ないまま落ちるのを防ぐ。
-        if (dict is null && theme != AppTheme.Dark)
-            dict = LoadPalette(AppTheme.Dark);
-        if (dict is null) return;
-        ReplacePalette(dict);
-        _builtPalette = null;
-    }
-
-    /// <summary>マージ辞書のパレットを差し替える。同梱テーマは Source（Palette.*.xaml）で、自分のテーマは
-    /// コードで組んだ辞書そのもので見分ける。</summary>
-    private static void ReplacePalette(ResourceDictionary dict)
-    {
-        var app = Application.Current;
-        if (app is null) return;
-        var merged = app.Resources.MergedDictionaries;
-        var existing = merged.FirstOrDefault(d =>
-            ReferenceEquals(d, _builtPalette)
-            || d.Source is { } s && s.OriginalString.Contains("Palette.", StringComparison.OrdinalIgnoreCase));
-
-        if (existing is not null)
-            merged[merged.IndexOf(existing)] = dict;   // パレットは Controls.xaml より前に保つ
-        else
-            merged.Insert(0, dict);
-    }
-
-    /// <summary>パレット辞書を読み込む。リソースが存在しない場合は null を返す（例外は投げない）。</summary>
-    private static ResourceDictionary? LoadPalette(AppTheme theme)
-    {
-        try
-        {
-            return new ResourceDictionary
-            {
-                Source = new Uri($"/sk0ya.Loomo.Room;component/Themes/Palette.{theme}.xaml", UriKind.Relative)
-            };
-        }
-        catch
-        {
-            return null;
-        }
     }
 
     private static void ApplyAccent(string? accentColor)
@@ -151,44 +77,12 @@ public sealed class ThemeManager
             res.Remove(AccentKey);
             res.Remove(AccentHoverKey);
             res.Remove(AccentFgKey);
-            // 文字色はパレット既定のアクセントからも同じ規則で作る（手書き値とカスタム指定で
-            // 見え方が変わらないよう、規則を一本にする）。Remove 済みなのでマージ辞書側が引ける。
-            if (res[AccentKey] is SolidColorBrush palette)
-            {
-                res[AccentFgKey] = new SolidColorBrush(AccentForeground(palette.Color));
-                ApplyPaneHeader(res, palette.Color);
-            }
             return;
         }
 
         res[AccentKey] = new SolidColorBrush(color);
         res[AccentHoverKey] = new SolidColorBrush(Lighten(color, 0.18));
         res[AccentFgKey] = new SolidColorBrush(AccentForeground(color));
-        ApplyPaneHeader(res, color);
-    }
-
-    /// <summary>ペインヘッダー（と切り離し窓のタイトルバー）の帯を<b>テーマ自身の色</b>で塗る。
-    /// パレットの PaneHeaderBg は灰色の一段持ち上げだけで、本体・ほかの chrome と同じ灰色の仲間に
-    /// 見えて「どこが見出しか」が読めなかった。一方で利用者が選んだアクセント（臙脂など）を混ぜると、
-    /// 帯が画面のあちこちで同じ色を叫び、焦点のあるペインの印も埋もれた。そこで帯にはパレットに書かれた
-    /// テーマの Accent（Vesper なら琥珀、Tokyo Night なら青）を混ぜ、設定のアクセント上書きは使わない。
-    /// パレット側の値は Application 無しで辞書だけ読む場面（テスト・デザイナ）の既定として残す。</summary>
-    private static void ApplyPaneHeader(ResourceDictionary res, Color fallbackAccent)
-    {
-        res.Remove(PaneHeaderBgKey);   // 前回の上書きを外してからパレットの Panel を引く
-        if (res[PanelKey] is SolidColorBrush panel)
-            res[PaneHeaderBgKey] = new SolidColorBrush(PaneHeaderTint(
-                panel.Color, PaletteAccent(res) ?? fallbackAccent, (res[FgDimKey] as SolidColorBrush)?.Color));
-    }
-
-    /// <summary>いま当たっているパレット（同梱の Palette.*.xaml か、自分のテーマで組んだ辞書）に書かれた
-    /// Accent。Application.Resources 直下のアクセント上書きは見ない。</summary>
-    private static Color? PaletteAccent(ResourceDictionary res)
-    {
-        var palette = res.MergedDictionaries.FirstOrDefault(d =>
-            ReferenceEquals(d, _builtPalette)
-            || d.Source is { } s && s.OriginalString.Contains("Palette.", StringComparison.OrdinalIgnoreCase));
-        return palette?[AccentKey] is SolidColorBrush b ? b.Color : null;
     }
 
     /// <summary>帯の目標コントラスト（Panel との比）。暗色テーマ。灰色の持ち上げ（1.18 前後）よりはっきり強くし、
@@ -201,7 +95,9 @@ public sealed class ThemeManager
     /// <summary>帯の上の FgDim（見出しの文字）に残すコントラストの下限。</summary>
     public const double PaneHeaderMinTextContrast = 2.8;
 
-    /// <summary>Panel をアクセントへ寄せた帯の色。寄せる割合は固定にせず、Panel とのコントラストが
+    /// <summary>ペインヘッダー（と切り離し窓のタイトルバー）の帯の色：Panel を<b>テーマ自身の</b>アクセントへ寄せる。灰色の
+    /// 持ち上げだけでは「どこが見出しか」が読めず、利用者が選んだアクセントを混ぜると帯が画面のあちこちで同じ色を叫び、
+    /// 焦点のあるペインの印も埋もれるので、設定のアクセント上書きは使わない（Vesper なら琥珀、Tokyo Night なら青）。寄せる割合は固定にせず、Panel とのコントラストが
     /// <see cref="PaneHeaderContrast"/> に届く最小の量を探す（アクセントの明暗に関わらず同じ強さに見せる）。
     /// 向きは ActivityBarBg と同じ規則——暗色テーマは明るく、明色テーマは暗く——で、アクセントへ寄せても
     /// 逆向きになる・届かない（Panel に近い明るさのアクセント）ときは白／黒へ足して確保する。

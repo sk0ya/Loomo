@@ -178,7 +178,7 @@ public static class ThemeSchemas
     public static IReadOnlyList<ThemeSchema> All { get; } = [App, Editor, Terminal, Preview];
 }
 
-/// <summary>読み込んだ自分のテーマ 1 つ。<see cref="Colors"/> は全部の欄が埋まった色（自動の欄も決まっている）。</summary>
+/// <summary>テーマ 1 つ（自分のテーマか <see cref="BuiltInThemes">同梱</see>）。<see cref="Colors"/> は全部の欄が埋まった色（自動の欄も決まっている）。</summary>
 public sealed class CustomTheme
 {
     public const string KeyPrefix = "user:";
@@ -192,7 +192,10 @@ public sealed class CustomTheme
     /// <summary>ファイルに書いてあった欄（それ以外は自動）。</summary>
     public required IReadOnlyDictionary<string, Color> Explicit { get; init; }
 
-    public string Key => KeyPrefix + Id;
+    public bool BuiltIn { get; init; }
+
+    /// <summary>設定に保存する値。</summary>
+    public string Key => BuiltIn ? Id : KeyPrefix + Id;
     public ThemeSchema Schema => ThemeSchemas.For(Kind);
     public Color this[string key] => Colors[key];
     public string Hex(string key) => CustomThemeFormat.Hex(Colors[key]);
@@ -417,6 +420,10 @@ public static class UserThemes
         return All(kind).FirstOrDefault(t => string.Equals(t.Id, id, StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>設定の保存値からその種類のテーマを引く（自分のテーマも同梱も）。無ければ null。</summary>
+    public static CustomTheme? Find(CustomThemeKind kind, string? key) =>
+        IsUserKey(key) ? TryGet(kind, key) : BuiltInThemes.Find(kind, key);
+
     public static void Reload()
     {
         var all = ImmutableDictionary.CreateBuilder<CustomThemeKind, ImmutableArray<CustomTheme>>();
@@ -491,9 +498,8 @@ public static class UserThemes
     }
 }
 
-/// <summary>アプリの画面のテーマ → パレット（<c>Palette.Dark.xaml</c> と同じキー）。同梱テーマに課している決まり
-/// （AccentFg は <see cref="ThemeManager.AccentForeground"/>、ペインヘッダーの帯は実行時と同じ
-/// <see cref="ThemeManager.PaneHeaderTint"/>）をここで満たす。</summary>
+/// <summary>アプリの画面のテーマ → パレット（<see cref="AppPalette"/> に入れるブラシの鍵と色）。
+/// AccentFg は <see cref="ThemeManager.AccentForeground"/>、ペインヘッダーの帯は <see cref="ThemeManager.PaneHeaderTint"/> から作る。</summary>
 public static class AppPaletteBuilder
 {
     public static IReadOnlyDictionary<string, Color> Build(CustomTheme t)
@@ -501,13 +507,11 @@ public static class AppPaletteBuilder
         var accent = t["accent"];
         var accentFg = ThemeManager.AccentForeground(accent);
         static double L(Color c) => (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255.0;
-        var hover = L(accentFg) > L(accent)
+        var hover = t.Colors.TryGetValue(BuiltInThemes.AccentHover, out var written) ? written : L(accentFg) > L(accent)
             ? CustomThemeFormat.Mix(accent, Colors.Black, 0.15)
             : CustomThemeFormat.Mix(accent, Colors.White, 0.18);
 
         var bg = t["background"];
-        // 実行時は ThemeManager.ApplyPaneHeader が同じ式で上書きする。ここでもその値にしておけば、
-        // 辞書だけで塗る見本（編集画面）も実行時と同じ帯になる。
         var header = ThemeManager.PaneHeaderTint(bg, accent, t["dim"]);
 
         var search = t["searchHighlight"];

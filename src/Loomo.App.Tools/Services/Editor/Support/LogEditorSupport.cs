@@ -248,40 +248,14 @@ internal static class LogPreviewPage
             """;
     }
 
-    // テーマ別パレット（bg, fg, panel, border, muted, error, warn, info, debug）。Markdown/JSON プレビューと
-    // 色味をそろえる。styleName の正規化は MarkdownPage と共有。
-    private static string Css(string styleName) => MarkdownPage.NormalizeStyle(styleName) switch
+    private static string Css(string styleName)
     {
-        var key when UserThemes.TryGet(CustomThemeKind.Preview, key) is { } u => Base(u.Hex("background"), u.Hex("foreground"), u.Hex("codeBackground"), u.Hex("border"), u.Hex("dim"),
-            u.Hex("red"), u.Hex("yellow"), u.Hex("link"), u.Hex("dim")),
-        "Light" => Base("#FFFFFF", "#24292F", "#F6F8FA", "#D0D7DE", "#6E7781",
-                        "#CF222E", "#9A6700", "#0550AE", "#6E7781"),
-        "GitHub" => Base("#FFFFFF", "#24292F", "#F6F8FA", "#D0D7DE", "#6E7781",
-                         "#CF222E", "#9A6700", "#0550AE", "#6E7781"),
-        "Dark" => Base("#1E1E1E", "#D4D4D4", "#252526", "#3C3C3C", "#858585",
-                       "#F48771", "#CCA700", "#4FC1FF", "#808080"),
-        "Nord" => Base("#2E3440", "#D8DEE9", "#3B4252", "#4C566A", "#616E88",
-                       "#BF616A", "#EBCB8B", "#88C0D0", "#616E88"),
-        "TokyoNight" => Base("#1A1B26", "#C0CAF5", "#24283B", "#414868", "#565F89",
-                             "#F7768E", "#E0AF68", "#7AA2F7", "#565F89"),
-        "OneDark" => Base("#282C34", "#ABB2BF", "#21252B", "#3E4451", "#5C6370",
-                          "#E06C75", "#E5C07B", "#61AFEF", "#5C6370"),
-        "SolarizedDark" => Base("#002B36", "#93A1A1", "#073642", "#586E75", "#586E75",
-                                "#DC322F", "#B58900", "#268BD2", "#586E75"),
-        "Monokai" => Base("#272822", "#F8F8F2", "#3E3D32", "#49483E", "#75715E",
-                          "#F92672", "#E6DB74", "#66D9EF", "#75715E"),
-        _ => Base("#282A36", "#F8F8F2", "#1E1F29", "#44475A", "#6272A4",
-                  "#FF5555", "#F1FA8C", "#8BE9FD", "#6272A4"),
-    };
-
-    private static string Base(
-        string bg, string fg, string panel, string border, string muted,
-        string error, string warn, string info, string debug)
-    {
-        var scheme = bg == "#FFFFFF" ? "light" : "dark";
+        var t = MarkdownPage.PreviewTheme(styleName);
+        var (bg, fg, panel, border, muted) = (t.Hex("background"), t.Hex("foreground"), t.Hex("codeBackground"), t.Hex("border"), MarkdownPage.Muted(t));
+        var (error, warn, info, debug) = (t.Hex("red"), t.Hex("yellow"), t.Hex("link"), muted);
         return $$"""
             * { box-sizing: border-box; margin: 0; padding: 0; }
-            html { color-scheme: {{scheme}}; scrollbar-color: {{border}} transparent; scrollbar-width: thin; }
+            html { color-scheme: {{(t.IsLight ? "light" : "dark")}}; scrollbar-color: {{border}} transparent; scrollbar-width: thin; }
             ::-webkit-scrollbar { width: 12px; height: 12px; }
             ::-webkit-scrollbar-track { background: transparent; }
             ::-webkit-scrollbar-thumb {

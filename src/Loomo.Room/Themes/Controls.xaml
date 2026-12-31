@@ -4,7 +4,7 @@
     xmlns:conv="urn:sk0ya-loomo-app:Converters"
     xmlns:views="urn:sk0ya-loomo-app:Views">
 
-    <!-- 配色（ブラシ）は Palette.Dark.xaml / Palette.Light.xaml に分離。
+    <!-- 配色（ブラシ）は AppPalette に分離。
          ここのスタイルはブラシを DynamicResource で参照し、テーマ切替で即時反映される。 -->
 
     <!-- ===== Converters ===== -->

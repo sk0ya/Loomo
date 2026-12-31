@@ -567,40 +567,18 @@ internal static class JsonPreviewPage
             """;
     }
 
-    // テーマ別パレット（bg, fg, panel, border, muted, key, str, num, kw, punct）。Markdown プレビューと
-    // 色味をそろえる。styleName の正規化は MarkdownPage と共有。
-    private static string Css(string styleName) => MarkdownPage.NormalizeStyle(styleName) switch
+    private static string Css(string styleName)
     {
-        var key when UserThemes.TryGet(CustomThemeKind.Preview, key) is { } u => Base(u.Hex("background"), u.Hex("foreground"), u.Hex("codeBackground"), u.Hex("border"), u.Hex("dim"),
-            u.Hex("link"), u.Hex("code"), u.Hex("strong"), u.Hex("heading"), u.Hex("foreground")),
-        "Light" => Base("#FFFFFF", "#24292F", "#F6F8FA", "#D0D7DE", "#6E7781",
-                        "#0550AE", "#0A3069", "#116329", "#CF222E", "#24292F"),
-        "GitHub" => Base("#FFFFFF", "#24292F", "#F6F8FA", "#D0D7DE", "#6E7781",
-                         "#0550AE", "#0A3069", "#116329", "#CF222E", "#24292F"),
-        "Dark" => Base("#1E1E1E", "#D4D4D4", "#252526", "#3C3C3C", "#858585",
-                       "#9CDCFE", "#CE9178", "#B5CEA8", "#569CD6", "#D4D4D4"),
-        "Nord" => Base("#2E3440", "#D8DEE9", "#3B4252", "#4C566A", "#616E88",
-                       "#88C0D0", "#A3BE8C", "#B48EAD", "#81A1C1", "#D8DEE9"),
-        "TokyoNight" => Base("#1A1B26", "#C0CAF5", "#24283B", "#414868", "#565F89",
-                             "#7AA2F7", "#9ECE6A", "#E0AF68", "#BB9AF7", "#C0CAF5"),
-        "OneDark" => Base("#282C34", "#ABB2BF", "#21252B", "#3E4451", "#5C6370",
-                          "#61AFEF", "#98C379", "#D19A66", "#C678DD", "#ABB2BF"),
-        "SolarizedDark" => Base("#002B36", "#93A1A1", "#073642", "#586E75", "#586E75",
-                                "#268BD2", "#859900", "#CB4B16", "#2AA198", "#93A1A1"),
-        "Monokai" => Base("#272822", "#F8F8F2", "#3E3D32", "#49483E", "#75715E",
-                          "#66D9EF", "#E6DB74", "#AE81FF", "#F92672", "#F8F8F2"),
-        _ => Base("#282A36", "#F8F8F2", "#1E1F29", "#44475A", "#6272A4",
-                  "#8BE9FD", "#F1FA8C", "#BD93F9", "#FF79C6", "#F8F8F2"),
-    };
-
-    private static string Base(
-        string bg, string fg, string panel, string border, string muted,
-        string key, string str, string num, string kw, string punct)
-    {
-        var scheme = bg == "#FFFFFF" ? "light" : "dark";
+        var t = MarkdownPage.PreviewTheme(styleName);
+        var (bg, fg, panel, border, muted) = (t.Hex("background"), t.Hex("foreground"), t.Hex("codeBackground"), t.Hex("border"), MarkdownPage.Muted(t));
+        // 値の色は同じ名前のエディタのテーマにそろえる（自分のプレビューのテーマには対が無いので、その中の色で塗る）。
+        var code = t.BuiltIn ? BuiltInThemes.Find(CustomThemeKind.Editor, t.Id == "GitHub" ? "GitHubLight" : t.Id) : null;
+        var key = t.Hex("link");
+        var (str, num, kw) = code is null ? (t.Hex("code"), t.Hex("strong"), t.Hex("heading")) : (code.Hex("string"), code.Hex("number"), code.Hex("keyword"));
+        var punct = fg;
         return $$"""
             * { box-sizing: border-box; margin: 0; padding: 0; }
-            html { color-scheme: {{scheme}}; scrollbar-color: {{border}} transparent; scrollbar-width: thin; }
+            html { color-scheme: {{(t.IsLight ? "light" : "dark")}}; scrollbar-color: {{border}} transparent; scrollbar-width: thin; }
             ::-webkit-scrollbar { width: 12px; height: 12px; }
             ::-webkit-scrollbar-track { background: transparent; }
             ::-webkit-scrollbar-thumb {
