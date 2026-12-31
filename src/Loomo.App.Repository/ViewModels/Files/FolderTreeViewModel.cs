@@ -48,9 +48,6 @@ public sealed partial class FolderTreeViewModel : FileOperationsViewModel
     public bool IsMultiRootWorkspace => _roots.Count > 1;
 
     [ObservableProperty]
-    private string _rootLabel = "(フォルダ未選択)";
-
-    [ObservableProperty]
     private bool _hideIgnoredFiles = true;
 
     [ObservableProperty]

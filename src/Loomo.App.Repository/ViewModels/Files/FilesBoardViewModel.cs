@@ -173,7 +173,7 @@ public sealed partial class FilesBoardViewModel : ObservableObject, IDisposable
             return;
         if (place.Kind != FilesPlaceKind.Workspace)
             column.Content.OpenPlace(place);
-        else if (SameFolder(column.Tab.Folder, place.FullPath))
+        else if (FilePathRelations.AreEqual(column.Tab.Folder, place.FullPath))
             column.Content.Navigate(place.FullPath);
         else if (Find(place.FullPath) is { } tab)
             Choose(column, tab);
@@ -201,7 +201,7 @@ public sealed partial class FilesBoardViewModel : ObservableObject, IDisposable
     {
         foreach (var column in Columns.DistinctBy(c => c.Tab.Folder, StringComparer.OrdinalIgnoreCase))
         {
-            var snapshot = (ActiveColumn is { } active && SameFolder(active.Tab.Folder, column.Tab.Folder) ? active : column).Content.Capture();
+            var snapshot = (ActiveColumn is { } active && FilePathRelations.AreEqual(active.Tab.Folder, column.Tab.Folder) ? active : column).Content.Capture();
             var folder = column.Tab.Folder;
             _state.Folders[folder] = snapshot;
             _store.Update(s => s.Folders[folder] = snapshot);
@@ -217,13 +217,13 @@ public sealed partial class FilesBoardViewModel : ObservableObject, IDisposable
     public void SetTabs(IReadOnlyList<FilesTab> tabs, IReadOnlyList<FilesTab>? closed = null)
     {
         // 1 枚のときは選んでいるタブに付いて行く。
-        if (!SameFolder(_tabs.FirstOrDefault(t => t.IsActive)?.Folder, tabs.FirstOrDefault(t => t.IsActive)?.Folder))
+        if (!FilePathRelations.AreEqual(_tabs.FirstOrDefault(t => t.IsActive)?.Folder, tabs.FirstOrDefault(t => t.IsActive)?.Folder))
             _chosen[MaxColumns] = null;
         if (IsShown && tabs.Count == 0)
             Save();   // 開いたまま Loomo を終えると、閉じる前にタブが無くなる
         (_tabs, _closed) = (tabs, closed ?? []);
         Arrange();
-        foreach (var gone in _workspaces.Keys.Where(f => tabs.All(t => !SameFolder(t.Folder, f)) && Columns.All(c => !SameFolder(c.Tab.Folder, f) || Find(f) is null)).ToList())
+        foreach (var gone in _workspaces.Keys.Where(f => tabs.All(t => !FilePathRelations.AreEqual(t.Folder, f)) && Columns.All(c => !FilePathRelations.AreEqual(c.Tab.Folder, f) || Find(f) is null)).ToList())
         {
             _workspaces[gone].Dispose();
             _workspaces.Remove(gone);
@@ -234,7 +234,7 @@ public sealed partial class FilesBoardViewModel : ObservableObject, IDisposable
     public IReadOnlyList<FilesTab> Tabs => _tabs;
     public IReadOnlyList<FilesTab> ClosedTabs => _closed;
     private IEnumerable<FilesTab> All => _tabs.Concat(_closed);
-    private FilesTab? Find(string? folder) => folder is null ? null : All.FirstOrDefault(t => SameFolder(t.Folder, folder));
+    private FilesTab? Find(string? folder) => All.FirstOrDefault(t => FilePathRelations.AreEqual(t.Folder, folder));
 
     /// <summary>そのカラムを、別のワークスペースに替える。</summary>
     public void Choose(FilesBoardColumn column, FilesTab tab)
@@ -242,7 +242,7 @@ public sealed partial class FilesBoardViewModel : ObservableObject, IDisposable
         var index = Columns.ToList().IndexOf(column);
         if (index < 0)
             return;
-        _chosen[ChosenAt(index)] = SameFolder(Default(index)?.Folder, tab.Folder) ? null : tab.Folder;
+        _chosen[ChosenAt(index)] = FilePathRelations.AreEqual(Default(index)?.Folder, tab.Folder) ? null : tab.Folder;
         Arrange();
         SetActive(Columns[index]);
         Save();
@@ -254,7 +254,7 @@ public sealed partial class FilesBoardViewModel : ObservableObject, IDisposable
     {
         if (Find(folder) is not { } tab || Columns.Count == 0)
             return;
-        if (Columns.FirstOrDefault(c => SameFolder(c.Tab.Folder, folder)) is { } shown)
+        if (Columns.FirstOrDefault(c => FilePathRelations.AreEqual(c.Tab.Folder, folder)) is { } shown)
             SetActive(shown);
         else
             Choose(ActiveColumn ?? Columns[0], tab);
@@ -285,7 +285,7 @@ public sealed partial class FilesBoardViewModel : ObservableObject, IDisposable
         var next = new List<FilesBoardColumn>();
         for (var i = 0; i < tabs.Count; i++)
         {
-            var place = ColumnCount > 1 && SameFolder(_slots[i]?.Folder, tabs[i].Folder) ? _slots[i]!.Place : null;
+            var place = ColumnCount > 1 && FilePathRelations.AreEqual(_slots[i]?.Folder, tabs[i].Folder) ? _slots[i]!.Place : null;
             var content = contents[i] ??= workspaces[i].Column(contents.Contains, place);
             if (ColumnCount > 1)
                 _slots[i] = null;
@@ -333,7 +333,7 @@ public sealed partial class FilesBoardViewModel : ObservableObject, IDisposable
             };
             workspace.PlacesChanged += () =>
             {
-                if (SameFolder(ActiveColumn?.Tab.Folder, tab.Folder))
+                if (FilePathRelations.AreEqual(ActiveColumn?.Tab.Folder, tab.Folder))
                     ShowPlaces();
             };
         }
@@ -407,9 +407,6 @@ public sealed partial class FilesBoardViewModel : ObservableObject, IDisposable
         if (command.CanExecute(null))
             command.Execute(null);
     }
-
-    private static bool SameFolder(string? a, string? b)
-        => a is not null && b is not null && string.Equals(WorkspacePaths.Normalize(a), WorkspacePaths.Normalize(b), StringComparison.OrdinalIgnoreCase);
 
     public void Dispose()
     {

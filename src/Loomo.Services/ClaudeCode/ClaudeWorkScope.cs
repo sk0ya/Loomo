@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using sk0ya.Loomo.Core.Files;
 
 namespace sk0ya.Loomo.Services.ClaudeCode;
 
@@ -43,9 +44,9 @@ public sealed record ClaudeWorkScope(string RepositoryRoot, string StartCommit, 
     {
         if (SessionFiles.Count == 0)
             return 0;
-        var mine = new HashSet<string>(SessionFiles.Select(ClaudeWorkScopeResolver.NormalizePath), StringComparer.OrdinalIgnoreCase);
-        return changed.Count(file => mine.Contains(ClaudeWorkScopeResolver.NormalizePath(Path.Combine(RepositoryRoot, file.Path)))
-            || (file.OrigPath is { Length: > 0 } orig && mine.Contains(ClaudeWorkScopeResolver.NormalizePath(Path.Combine(RepositoryRoot, orig)))));
+        var mine = new HashSet<string>(SessionFiles.Select(WorkspacePaths.Normalize), StringComparer.OrdinalIgnoreCase);
+        return changed.Count(file => mine.Contains(WorkspacePaths.Normalize(Path.Combine(RepositoryRoot, file.Path)))
+            || (file.OrigPath is { Length: > 0 } orig && mine.Contains(WorkspacePaths.Normalize(Path.Combine(RepositoryRoot, orig)))));
     }
 }
 
@@ -168,7 +169,7 @@ public static class ClaudeWorkScopeResolver
                     continue;   // コマンドで通っただけ（読んだ・ビルドした）の場所
                 scope = scope with
                 {
-                    SessionFiles = written.Concat(committed).Concat(byShell).Select(NormalizePath).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
+                    SessionFiles = written.Concat(committed).Concat(byShell).Select(WorkspacePaths.Normalize).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
                     ChangedFiles = changed,
                 };
             }
@@ -466,13 +467,6 @@ public static class ClaudeWorkScopeResolver
     internal static IReadOnlyList<string> ParseNameList(string output)
         => output.Split('\0').Select(part => part.Trim('\n', '\r')).Where(part => part.Length > 0).ToList();
 
-    /// <summary>比べるためのパスの形（区切りを \ に揃えた絶対パス）。</summary>
-    internal static string NormalizePath(string path)
-    {
-        try { return Path.GetFullPath(path).TrimEnd('\\', '/'); }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return path; }
-    }
-
     /// <summary>
     /// 会話のコマンドが書いたファイルを当てる手がかり（§15.4）：動かした間（前は 1 秒・後は 2 秒の余裕）と、コマンドに名前の出たパス。
     /// <list type="bullet">
@@ -495,7 +489,7 @@ public static class ClaudeWorkScopeResolver
             _runs = runs;
             _windows = runs.Select(Window).ToList();
             _writingWindows = runs.Where(run => !run.MovesHistory).Select(Window).ToList();
-            _named = new HashSet<string>(runs.SelectMany(run => run.Paths).Select(NormalizePath), StringComparer.OrdinalIgnoreCase);
+            _named = new HashSet<string>(runs.SelectMany(run => run.Paths).Select(WorkspacePaths.Normalize), StringComparer.OrdinalIgnoreCase);
         }
 
         private static (DateTime From, DateTime To) Window(ClaudeShellRun run)
@@ -553,9 +547,9 @@ public static class ClaudeWorkScopeResolver
                 yield break;
             foreach (var change in changed)
             {
-                var path = NormalizePath(Path.Combine(root, change.Path));
+                var path = WorkspacePaths.Normalize(Path.Combine(root, change.Path));
                 var named = _named.Contains(path)
-                            || (change.OrigPath is { Length: > 0 } orig && _named.Contains(NormalizePath(Path.Combine(root, orig))));
+                            || (change.OrigPath is { Length: > 0 } orig && _named.Contains(WorkspacePaths.Normalize(Path.Combine(root, orig))));
                 bool mine;
                 try
                 {

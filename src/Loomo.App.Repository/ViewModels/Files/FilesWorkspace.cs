@@ -65,13 +65,11 @@ internal sealed class FilesWorkspace : IDisposable
     /// <summary>部屋で足し外ししたフォルダーに合わせる。</summary>
     public void SetFolders(IReadOnlyList<string> folders)
     {
-        foreach (var gone in _workspace.Folders.Skip(1).Where(f => folders.All(n => !Same(n, f))).ToList())
+        foreach (var gone in _workspace.Folders.Skip(1).Where(f => folders.All(n => !FilePathRelations.AreEqual(n, f))).ToList())
             _workspace.RemoveFolder(gone);
-        foreach (var added in folders.Where(n => _workspace.Folders.All(f => !Same(n, f))))
+        foreach (var added in folders.Where(n => _workspace.Folders.All(f => !FilePathRelations.AreEqual(n, f))))
             _workspace.AddFolder(added);
     }
-
-    private static bool Same(string a, string b) => string.Equals(WorkspacePaths.Normalize(a), WorkspacePaths.Normalize(b), StringComparison.OrdinalIgnoreCase);
 
     public bool Owns(FilesColumnViewModel column) => _columns.Contains(column);
 
@@ -121,10 +119,10 @@ internal sealed class FilesWorkspace : IDisposable
         public IReadOnlyList<string> AllPins => _pins;
         public event EventHandler? PinsChanged;
 
-        public bool IsPinned(string fullPath) => _pins.Any(p => Same(p, fullPath));
+        public bool IsPinned(string fullPath) => _pins.Any(p => FilePathRelations.AreEqual(p, fullPath));
 
         public bool CanPin(string fullPath)
-            => hasRoom() && workspace.Contains(fullPath) && Directory.Exists(fullPath) && !IsPinned(fullPath) && workspace.Folders.All(f => !Same(f, fullPath));
+            => hasRoom() && workspace.Contains(fullPath) && Directory.Exists(fullPath) && !IsPinned(fullPath) && workspace.Folders.All(f => !FilePathRelations.AreEqual(f, fullPath));
 
         public void Pin(string fullPath) => Set(fullPath, on: true);
         public void Unpin(string fullPath) => Set(fullPath, on: false);

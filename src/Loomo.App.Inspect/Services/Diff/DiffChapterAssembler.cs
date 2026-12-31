@@ -1,4 +1,5 @@
 using Editor.Core.Syntax;
+using sk0ya.Loomo.Core.Files;
 using sk0ya.Loomo.Core.Diff;
 using static sk0ya.Loomo.App.Services.DiffContent;
 
@@ -106,7 +107,7 @@ internal static class DiffChapterAssembler
         try
         {
             return file.IsAnyOf(
-                new HashSet<string>(StringComparer.OrdinalIgnoreCase) { DiffFileItem.NormalizePath(Path.Combine(root, place.Path)) }, root);
+                new HashSet<string>(StringComparer.OrdinalIgnoreCase) { WorkspacePaths.Normalize(Path.Combine(root, place.Path)) }, root);
         }
         catch (ArgumentException) { return false; }
     }

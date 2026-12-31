@@ -1,3 +1,5 @@
+using sk0ya.Loomo.Core.Files;
+
 namespace sk0ya.Loomo.App.ViewModels;
 
 /// <summary>
@@ -40,15 +42,5 @@ public sealed class CommitDraftBook
 
     // 末尾の区切りの有無で別の鍵にならないようにそろえる（`C:\work\app` と `C:\work\app\`）。
     private static string? Key(string? root)
-    {
-        if (string.IsNullOrWhiteSpace(root)) return null;
-        try
-        {
-            return Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
-        }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
-        {
-            return root.TrimEnd('\\', '/');
-        }
-    }
+        => WorkspacePaths.Normalize(root) is { Length: > 0 } key ? key : null;
 }

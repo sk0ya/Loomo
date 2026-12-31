@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using sk0ya.Loomo.Core.Files;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using sk0ya.Loomo.Services.ClaudeCode;
@@ -247,7 +248,7 @@ public sealed partial class DiffSessionViewModel
         _scope = new DiffCommitScope(target.RepositoryRoot, start, tip, target.ToRef is null, target.Label, caption)
         {
             SessionCommits = target.SessionCommits.ToHashSet(StringComparer.OrdinalIgnoreCase),
-            SessionFiles = target.SessionFiles?.Select(DiffFileItem.NormalizePath).ToHashSet(StringComparer.OrdinalIgnoreCase),
+            SessionFiles = target.SessionFiles?.Select(WorkspacePaths.Normalize).ToHashSet(StringComparer.OrdinalIgnoreCase),
         };
         // 札から開いたら、まずこの会話のファイルだけ（場所を移るときは選んでいたほうのまま）。
         if (!_switchingPlace)

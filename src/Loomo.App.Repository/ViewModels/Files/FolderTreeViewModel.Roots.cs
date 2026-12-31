@@ -200,7 +200,6 @@ public sealed partial class FolderTreeViewModel : IFolderPinStore
     private void ShowSingle(FolderTreeRootState state)
     {
         OnPropertyChanged(nameof(SelectedRootOption));
-        RootLabel = FolderTreeRootState.NameOf(state.DisplayedPath);
 
         // 検索の画面の既定の開始フォルダーを表示ルートへ追従させる。
         CurrentRootChanged?.Invoke(this, state.DisplayedPath);

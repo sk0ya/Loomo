@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using sk0ya.Loomo.Services;
+using sk0ya.Loomo.Core.Files;
 
 namespace sk0ya.Loomo.App.Services;
 
@@ -54,20 +55,15 @@ internal static class WorktreeAgentMarks
             if (bySlug is not null) return bySlug;
         }
         if (agent.WorkingDirectory is not { Length: > 0 } cwd) return null;
-        var full = Normalize(cwd);
+        var full = WorkspacePaths.Normalize(cwd);
         return candidates
-            .Select(w => (Worktree: w, Root: Normalize(w.Path)))
+            .Select(w => (Worktree: w, Root: WorkspacePaths.Normalize(w.Path)))
             .Where(c => IsSameOrUnder(full, c.Root))
             .OrderByDescending(c => c.Root.Length)
             .Select(c => c.Worktree)
             .FirstOrDefault();
     }
 
-    private static string Normalize(string path)
-    {
-        try { return Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar); }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return path; }
-    }
 
     private static bool IsSameOrUnder(string path, string root)
         => path.Equals(root, StringComparison.OrdinalIgnoreCase)

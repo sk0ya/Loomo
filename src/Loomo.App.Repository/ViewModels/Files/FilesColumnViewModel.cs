@@ -268,7 +268,7 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
     /// <summary>移る先の実パス。いまの場所を「戻る」に積む。移らないとき（実在しない・同じ場所）は null。</summary>
     private string? PushHistory(string? path)
     {
-        if (!TryNormalizeFolder(path, out var target) || FilePathRelations.AreEqual(target, CurrentFolder))
+        if (ExistingFolder(path) is not { } target || FilePathRelations.AreEqual(target, CurrentFolder))
             return null;
         if (CurrentFolder.Length > 0)
             _back.Add(CurrentFolder);
@@ -483,9 +483,8 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
 
         // 前回のフォルダーが無くなっていても黙って別の場所を出さず、そこにいたまま知らせる（IsFolderMissing）。
         var target = snapshot?.CurrentFolder;
-        if (!TryNormalizeFolder(target, out var folder) && target is not null && Path.IsPathFullyQualified(target))
-            folder = target;
-        if (folder.Length == 0 && !TryNormalizeFolder(fallbackFolder, out folder))
+        var folder = ExistingFolder(target) ?? (Path.IsPathFullyQualified(target ?? "") ? target : ExistingFolder(fallbackFolder));
+        if (folder is null)
         {
             IsFolderMissing = false;
             CurrentFolder = "";
@@ -765,24 +764,17 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
                 && (ignoreWidth || Math.Abs(p.First.Width - p.Second.Width) <= 0.5));
 
     private static readonly IReadOnlyList<FilesColumnSettingSnapshot> DefaultLayout =
-        CreateColumnSettings()
-            .Select(setting => new FilesColumnSettingSnapshot
-            {
-                Key = setting.Key,
-                IsVisible = true,
-                Width = setting.DefaultWidth,
-            })
-            .ToList();
+        Capture(CreateColumnSettings());
 
-    private FilesColumnLayoutSnapshot CaptureLayout() => new()
-    {
-        Columns = ColumnSettings.Select(setting => new FilesColumnSettingSnapshot
+    private FilesColumnLayoutSnapshot CaptureLayout() => new() { Columns = Capture(ColumnSettings) };
+
+    private static List<FilesColumnSettingSnapshot> Capture(IEnumerable<FilesColumnSetting> settings)
+        => settings.Select(setting => new FilesColumnSettingSnapshot
         {
             Key = setting.Key,
             IsVisible = setting.IsVisible,
             Width = setting.Width,
-        }).ToList(),
-    };
+        }).ToList();
 
     private void ApplyLayout(IReadOnlyList<FilesColumnSettingSnapshot> saved)
     {
@@ -1138,25 +1130,7 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
     private GitRepositoryInfo? RepositoryOf(string? path)
         => path is not null && _workspace.Contains(path) ? _gitStatus?.Catalog.KnownRepositoryFor(path) : null;
 
-    private static bool TryNormalizeFolder(string? path, out string folder)
-    {
-        folder = "";
-        if (string.IsNullOrWhiteSpace(path))
-            return false;
-        string full;
-        try
-        {
-            full = Path.GetFullPath(path);
-        }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
-        {
-            return false;
-        }
-        if (!Directory.Exists(full))
-            return false;
-        folder = full;
-        return true;
-    }
+    private static string? ExistingFolder(string? path) => Directory.Exists(path) ? Path.GetFullPath(path) : null;
 
     public void Dispose()
     {
