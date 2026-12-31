@@ -64,12 +64,16 @@ internal sealed class VimRoomCommands
     /// <summary>エディタの Ex コマンドが部屋へ頼むことを受ける。</summary>
     public void Wire(VimEditorControl control) {
         control.Workbench = new EditorTabWorkbench(this, control);
-        control.WindowCloseRequested += async (_, e) => await OnVimWindowCloseAsync(control, e);
-        control.QuitRequested += async (_, e) => await OnVimQuitAllAsync(e);
+        control.WindowCloseRequested += async (_, e) => await OnVimWindowCloseAsync(control, e.AfterWrite);
+        control.QuitRequested += async (_, e) => await OnVimQuitAllAsync(e.AfterWrite);
         control.WindowCommandRequested += (_, e) => OnVimWindowCommand(control, e);
         control.WindowNavRequested += (_, e) => OnVimWindowNav(e.Dir);
         control.GrepRequested += (_, e) => StartVimGrep(control, e.Pattern, e.FileGlob, e.IgnoreCase);
-        control.ProjectReplaceRequested += (_, e) => StartVimProjectReplace(control, e);
+        // :greplace /pat/rep/ — 検索の画面に検索と置換を入れておく（書き換えは人が「すべて置換」で確かめてから）
+        control.ProjectReplaceRequested += (_, e) => {
+            StartVimGrep(control, e.Pattern, e.FileGlob, e.IgnoreCase);
+            PrefillQuickfixReplace(e.Replacement);
+        };
         control.QuickfixReplaceRequested += (_, replacement) => PrefillQuickfixReplace(replacement);
         control.QuickfixOpenRequested += (_, _) => ShowSearchPaneForQuickfix();
         control.QuickfixCloseRequested += (_, _) => searchScreen.Hide();
@@ -88,11 +92,11 @@ internal sealed class VimRoomCommands
 
     // ── :q :wq :x / :qa :wqa :xa ─────────────────────────────────────
 
-    private async Task OnVimWindowCloseAsync(VimEditorControl control, WindowCloseRequestedEventArgs e) {
+    private async Task OnVimWindowCloseAsync(VimEditorControl control, bool afterWrite) {
         // 閉じるのは、そのエディタが今の打鍵の後始末（コマンドラインを消す・Normal へ戻る）を終えてから
         await Dispatcher.Yield(DispatcherPriority.Background);
         // :wq / :x は保存を頼んだ直後に来る。走っている保存に相乗りして、書けてから閉じる。
-        if (e.AfterWrite && !await editors.SaveControlAsync(control))
+        if (afterWrite && !await editors.SaveControlAsync(control))
             return;
         if (EditorTabOf(control) is not { } tab)
             return;
@@ -105,9 +109,9 @@ internal sealed class VimRoomCommands
 
     private Task? _vimSaveAll;
 
-    private async Task OnVimQuitAllAsync(QuitRequestedEventArgs e) {
+    private async Task OnVimQuitAllAsync(bool afterWrite) {
         await Dispatcher.Yield(DispatcherPriority.Background);
-        if (e.AfterWrite && _vimSaveAll is { } saving) {
+        if (afterWrite && _vimSaveAll is { } saving) {
             try { await saving; }
             catch (Exception ex) {
                 ToastService.Error($"保存に失敗したのでタブを閉じませんでした: {ex.Message}");
@@ -363,12 +367,6 @@ internal sealed class VimRoomCommands
             tab.Control.ExecuteCommand(command);
         }
         editors.ActiveTab?.Control.ShowStatusMessage($"{targets.Count} {(perFile ? "ファイル" : "か所")}で :{command} を実行しました");
-    }
-
-    // :greplace /pat/rep/ — 検索の画面に検索と置換を入れておく（書き換えは人が「すべて置換」で確かめてから）
-    private void StartVimProjectReplace(VimEditorControl control, ProjectReplaceRequestedEventArgs e) {
-        StartVimGrep(control, e.Pattern, e.FileGlob, e.IgnoreCase);
-        PrefillQuickfixReplace(e.Replacement);
     }
 
     private void PrefillQuickfixReplace(string replacement) {
