@@ -151,17 +151,6 @@ public sealed class GitPaneTreeComposerTests
         Assert.Equal("", feature.AgentMark);
     }
 
-    [Theory]
-    [InlineData(null, GitTreeMenuKind.Branch, false, true)]
-    [InlineData(null, GitTreeMenuKind.Tag, false, false)]
-    [InlineData(GitTreeMenuKind.BranchWorktree, GitTreeMenuKind.Branch, false, false)]
-    [InlineData(GitTreeMenuKind.BranchWorktree, GitTreeMenuKind.Branch, true, true)]
-    [InlineData(GitTreeMenuKind.Worktree, GitTreeMenuKind.Worktree, false, true)]
-    [InlineData(GitTreeMenuKind.Tag, GitTreeMenuKind.Submodule, false, false)]
-    [InlineData(GitTreeMenuKind.Submodule, GitTreeMenuKind.Submodule, false, true)]
-    public void 右クリックメニューは行の種類の項目だけ出す(string? itemTag, string kind, bool hasWorktree, bool visible)
-        => Assert.Equal(visible, GitTreeMenuKind.IsVisible(itemTag, kind, hasWorktree));
-
     [Fact]
     public void コミット一覧のF5は読み直し()
         => Assert.Equal(GitLogKeyCommand.Reload,

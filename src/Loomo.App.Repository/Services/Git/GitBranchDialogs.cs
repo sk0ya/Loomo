@@ -43,20 +43,18 @@ internal static class GitBranchDialogs
         };
     }
 
-    /// <summary>ローカル削除と取り違えないよう、リモートブランチ削除を明示して確認する。</summary>
-    public static bool ConfirmDeleteRemoteBranch(Window? owner, string remoteBranch) =>
-        Dialogs.Message(owner,
-            $"リモート上のブランチ {remoteBranch} を削除します。\n" +
-            "リモートから消えるため、他の人の作業にも影響します。\n\n実行しますか？",
-            "リモートブランチの削除", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
+    /// <summary>git が「取り込まれていないので消さない」と断ったか（強制なら消せる）。</summary>
+    public static bool RequiresForceDelete(string errorMessage)
+        => errorMessage.Contains("not fully merged", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>現在の上流または既定リモートの同名ブランチを候補にした上流入力を表示する。</summary>
     public static string? PromptUpstream(Window? owner, GitSessionViewModel vm, GitBranchInfo branch)
     {
-        var arguments = GitBranchActionPolicy.UpstreamPrompt(
-            branch.Name, branch.Upstream, vm.RemoteLabel, vm.RemoteBranchNames);
+        var candidates = vm.RemoteBranchNames.OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase).Take(12).ToList();
         return Dialogs.Prompt(owner, "上流を設定",
-            $"{branch.Name} の上流を入力してください（例: origin/main）{arguments.CandidateHint}",
-            arguments.InitialValue);
+            $"{branch.Name} の上流を入力してください（例: origin/main）"
+            + (candidates.Count > 0 ? "\n\n候補: " + string.Join(", ", candidates) : ""),
+            branch.Upstream is { Length: > 0 } current ? current
+                : vm.RemoteLabel.Length > 0 ? $"{vm.RemoteLabel}/{branch.Name}" : "");
     }
 }

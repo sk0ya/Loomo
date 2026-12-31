@@ -237,12 +237,6 @@ public sealed partial class GitSessionViewModel
         System.Threading.CancellationToken cancellationToken)
         => _git.InspectWorktreesAsync(worktrees, progress, cancellationToken);
 
-    public Task<GitCommandResult?> LockWorktreeAsync(GitWorktreeInfo worktree, string? reason)
-        => Commands.LockWorktreeAsync(worktree, reason);
-
-    public Task<GitCommandResult?> UnlockWorktreeAsync(GitWorktreeInfo worktree)
-        => Commands.UnlockWorktreeAsync(worktree);
-
     public void OpenWorktree(GitWorktreeInfo worktree, GitWorktreeOpenMode mode)
     {
         if (!worktree.Exists)

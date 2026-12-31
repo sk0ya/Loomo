@@ -44,6 +44,4 @@ public sealed class GitSubmoduleService
         return _mutations.ExecuteAsync(args.ToArray());
     }
 
-    public Task<GitCommandResult> SynchronizeAsync() =>
-        _mutations.ExecuteAsync("submodule", "sync", "--recursive");
 }

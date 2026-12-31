@@ -409,9 +409,6 @@ public sealed class GitBranchService
         ? _mutations.ExecuteAsync("checkout", "-m", "--track", branch)
         : _mutations.ExecuteAsync("checkout", "-m", branch);
 
-    public Task<GitCommandResult> CheckoutCommitAsync(string hash) =>
-        _mutations.ExecuteAsync("checkout", "--detach", hash);
-
     public Task<GitCommandResult> CreateBranchAsync(string name, string? startPoint = null) =>
         startPoint is null
             ? _mutations.ExecuteAsync("switch", "-c", name)
@@ -442,12 +439,6 @@ public sealed class GitBranchService
 
     public Task<GitCommandResult> DeleteTagAsync(string name) =>
         _mutations.ExecuteAsync("tag", "-d", name);
-
-    public Task<GitCommandResult> PushTagAsync(string name) =>
-        _mutations.ExecuteAsync("push", "origin", name);
-
-    public Task<GitCommandResult> PushAllTagsAsync() =>
-        _mutations.ExecuteAsync("push", "--tags");
 
     internal static (int Ahead, int Behind, bool Gone) ParseTrack(string track)
     {

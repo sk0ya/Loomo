@@ -62,7 +62,7 @@ public sealed partial class GitSessionViewModel
     {
         if (IsBusy) return;
         _bisectStep = null;
-        await Commands.RunExternalAsync("bisect の終了", _git.BisectResetAsync);
+        await Commands.RunAsync("bisect の終了", _git.BisectResetAsync);
         await RefreshBisectStateAsync();
     }
 
@@ -79,7 +79,7 @@ public sealed partial class GitSessionViewModel
         string label, Func<Task<(GitCommandResult Result, GitBisectStep Step)>> run)
     {
         var step = new GitBisectStep();
-        var result = await Commands.RunExternalAsync(label, async () =>
+        var result = await Commands.RunAsync(label, async () =>
         {
             var (r, s) = await run();
             step = s;
@@ -99,7 +99,7 @@ public sealed partial class GitSessionViewModel
         }
         _bisectStep = null;
         var subject = step.Found is { } found ? (await _git.RunAsync("log", "-1", "--format=%s", found)).Output.Trim() : null;
-        await Commands.RunExternalAsync("bisect の終了（元の場所へ戻る）", _git.BisectResetAsync);
+        await Commands.RunAsync("bisect の終了（元の場所へ戻る）", _git.BisectResetAsync);
         await RefreshBisectStateAsync();
         if (step.Found is { } culprit)
         {

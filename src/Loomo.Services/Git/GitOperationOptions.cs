@@ -1,13 +1,5 @@
 namespace sk0ya.Loomo.Services;
 
-/// <summary>git reset のモード。</summary>
-public enum GitResetMode
-{
-    Soft,
-    Mixed,
-    Hard
-}
-
 /// <summary>
 /// git pull の取り込み方。<see cref="Merge"/> は素の <c>git pull</c>（設定 <c>pull.rebase</c> に従う）で、
 /// 残り2つは明示的に方式を指定する（Rider の Update Project 相当）。

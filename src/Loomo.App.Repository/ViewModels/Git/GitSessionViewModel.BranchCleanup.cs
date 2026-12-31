@@ -77,7 +77,7 @@ public sealed partial class GitSessionViewModel
 
         static string Reason(GitCommandResult? result)
             => result is null ? "ほかの Git 操作の実行中でした"
-                : GitBranchActionPolicy.RequiresForceDelete(result.Message) ? "取り込まれていないコミットがあります（「取り込まれていないものも消す」で -D）"
+                : GitBranchDialogs.RequiresForceDelete(result.Message) ? "取り込まれていないコミットがあります（「取り込まれていないものも消す」で -D）"
                 : result.Message.Trim() is { Length: > 0 } message ? message.Split('\n')[0].Trim()
                 : "削除できませんでした";
     }

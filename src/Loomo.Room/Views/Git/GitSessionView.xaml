@@ -462,16 +462,9 @@
 
                             <!-- 方式（マージ／リベース／早送りのみ）を並べる幅は無いので右クリックへ逃がす。
                                  1クリックの既定は素の pull のまま。 -->
-                            <Button Style="{StaticResource BranchOpSyncButton}"
+                            <Button x:Name="PullButton" Style="{StaticResource BranchOpSyncButton}"
                                     ToolTip="プル（上流の変更を現在ブランチへ取り込む）／右クリックで取り込み方を選ぶ"
                                     IsEnabled="{Binding HasRemote}" Command="{Binding PullCommand}">
-                                <Button.ContextMenu>
-                                    <ContextMenu>
-                                        <MenuItem Header="マージで取り込む（既定）" Click="OnBarPullMerge" />
-                                        <MenuItem Header="リベースで取り込む（--rebase）" Click="OnBarPullRebase" />
-                                        <MenuItem Header="早送りできるときだけ（--ff-only）" Click="OnBarPullFastForward" />
-                                    </ContextMenu>
-                                </Button.ContextMenu>
                                 <Grid>
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="*" />
@@ -497,15 +490,9 @@
 
                             <!-- 強制プッシュは右クリックの中に置く。リベース・amend の後に必ず要るが、
                                  1クリック目に出してよい操作ではない。 -->
-                            <Button Style="{StaticResource BranchOpSyncButton}"
+                            <Button x:Name="PushButton" Style="{StaticResource BranchOpSyncButton}"
                                     ToolTip="プッシュ（現在ブランチのコミットを上流へ送る）／右クリックで強制プッシュ"
                                     IsEnabled="{Binding HasRemote}" Command="{Binding PushCommand}">
-                                <Button.ContextMenu>
-                                    <ContextMenu>
-                                        <MenuItem Header="プッシュ（既定）" Click="OnBarPushNormal" />
-                                        <MenuItem Header="強制プッシュ（--force-with-lease）…" Click="OnBarPushForce" />
-                                    </ContextMenu>
-                                </Button.ContextMenu>
                                 <Grid>
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="*" />
@@ -540,44 +527,10 @@
                                  帯に並べると一覧の高さぶんボタンが立って、見たいものより目立っていた。 -->
                             <Button x:Name="BranchOpCreate" Style="{StaticResource BranchOpButton}" Content="＋"
                                     ToolTip="作成…（ブランチ・ワークツリー・タグ）"
-                                    AutomationProperties.Name="作成"
-                                    Click="OnBarButtonMenu">
-                                <Button.ContextMenu>
-                                    <ContextMenu>
-                                        <MenuItem Header="新しいブランチ…（選んだブランチが起点。無選択なら現在ブランチ）"
-                                                  Click="OnBarBranchCreate" />
-                                        <MenuItem Header="ワークツリー…（別の場所に置いて並行作業）" Click="OnWorktreeCreate" />
-                                        <MenuItem Header="タグ…" Click="OnTagCreate" />
-                                    </ContextMenu>
-                                </Button.ContextMenu>
-                            </Button>
+                                    AutomationProperties.Name="作成" />
                             <Button x:Name="BranchOpMore" Style="{StaticResource BranchOpButton}" Content="⋯"
                                     ToolTip="その他（比較・片付け・同期・展開）"
-                                    AutomationProperties.Name="その他"
-                                    Click="OnBarButtonMenu">
-                                <Button.ContextMenu>
-                                    <ContextMenu>
-                                        <MenuItem Header="2点を選んで比較…（ブランチ・タグ・ワークツリーの作業中の状態）"
-                                                  Click="OnComparePoints" />
-                                        <Separator />
-                                        <!-- 終わったブランチ／ワークツリーを理由・大きさつきで並べて、選んで消す（§24.69／§24.55）。 -->
-                                        <MenuItem Header="ブランチの片付け…" Click="OnBranchesCleanup" />
-                                        <MenuItem Header="ワークツリーの片付け…" Click="OnWorktreesCleanup" />
-                                        <MenuItem Header="消したワークツリーを戻す…" Click="OnWorktreesRestore" />
-                                        <MenuItem Header="フォルダーが消えたワークツリーを一覧から外す（掃除）" Click="OnWorktreesPrune" />
-                                        <Separator />
-                                        <MenuItem Header="すべてのタグをプッシュ" Click="OnTagsPushAll" />
-                                        <MenuItem x:Name="BarMenuSubmodulesSync" Header="サブモジュールを同期" Click="OnSubmodulesSync" />
-                                        <Separator />
-                                        <MenuItem Header="すべて展開" Click="OnBarExpandAll" />
-                                        <MenuItem Header="すべて折りたたむ" Click="OnBarCollapseAll" />
-                                        <Separator />
-                                        <!-- 相手のワークツリーでの編集は、こちらのリポジトリ監視に現れない＝±N は手で数え直す。 -->
-                                        <MenuItem Header="読み直す（ワークツリーの件数も数え直す）" InputGestureText="F5"
-                                                  Click="OnReloadAll" />
-                                    </ContextMenu>
-                                </Button.ContextMenu>
-                            </Button>
+                                    AutomationProperties.Name="その他" />
                             </StackPanel>
                         </StackPanel>
                     </Border>
@@ -634,97 +587,9 @@
                                   ItemTemplate="{StaticResource BranchNodeTemplate}"
                                   ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                   MouseDoubleClick="OnBranchDoubleClick"
-                                  SelectedItemChanged="OnBranchSelectionChanged"
                                   PreviewKeyDown="OnBranchListKeyDown"
                                   PreviewTextInput="OnBranchListTextInput"
                                   PreviewMouseRightButtonDown="OnListRightClickSelect">
-                            <!-- 行のクリック／右クリック＝その行1つに効く操作。行の種類（ブランチ・ワークツリー・タグ・
-                                 サブモジュール）で出す項目を替える＝Tag の印（PrepareTreeMenu）。印の無い項目は
-                                 ブランチ用。フォルダ／見出しではメニューを出さない。
-                                 種類ごとに別の ContextMenu を持たないのは、1つの TreeView に付けられるメニューが1つで、
-                                 Style や資源に置いたメニューは Click が結線されないため（行テンプレートに置くと
-                                 x:Name で可否を切り替えられない）。 -->
-                            <TreeView.ContextMenu>
-                                <ContextMenu>
-                                    <MenuItem Header="このブランチのコミットを表示" Click="OnBranchShowLog" />
-                                    <MenuItem Header="作業ツリーと比較">
-                                        <MenuItem Header="このブランチと比較" Click="OnBranchCompareWorkingTree" />
-                                        <MenuItem Header="分岐点と比較（自分が入れた変更だけ）" Click="OnBranchCompareMergeBase" />
-                                    </MenuItem>
-                                    <!-- このブランチを置いているワークツリー（別の場所）。ワークツリーそのものの行では
-                                         中身をこの階層へ持ち上げる（PrepareTreeMenu）。 -->
-                                    <MenuItem x:Name="BranchMenuWorktree" Header="ワークツリー" Tag="branch-worktree">
-                                        <!-- いちばん多い問い（このワークツリーで何を変えたか）。元＝作ったときの起点、
-                                             記録が無ければ reflog、それも無ければ既定ブランチ。 -->
-                                        <MenuItem x:Name="WorktreeMenuCompareFromOrigin" Header="ブランチ元から入れた変更"
-                                                  FontWeight="SemiBold" Click="OnWorktreeCompareFromOrigin" Tag="worktree"
-                                                  ToolTip="ブランチ元との分岐点から、このワークツリーの作業中の状態（未コミット込み）まで" />
-                                        <MenuItem x:Name="WorktreeMenuCompare" Header="作業ツリーと比較（向こうの作業中の状態）"
-                                                  Click="OnWorktreeCompare" Tag="worktree" />
-                                        <MenuItem Header="2点比較…" Click="OnWorktreeComparePoints" Tag="worktree" />
-                                        <Separator Tag="worktree" />
-                                        <MenuItem x:Name="WorktreeMenuOpenWorkspace" Header="ワークスペースとして開く"
-                                                  Click="OnWorktreeOpenWorkspace" Tag="worktree" />
-                                        <MenuItem x:Name="WorktreeMenuAddFolder" Header="今のワークスペースにフォルダーとして追加"
-                                                  Click="OnWorktreeAddFolder" Tag="worktree" />
-                                        <MenuItem x:Name="WorktreeMenuTerminal" Header="ターミナルでこの場所へ移動"
-                                                  Click="OnWorktreeTerminal" Tag="worktree" />
-                                        <MenuItem x:Name="WorktreeMenuRunCommand" Header="このワークツリーでコマンドを実行…"
-                                                  Click="OnWorktreeRunCommand" Tag="worktree"
-                                                  ToolTip="ここを場所にした新しいターミナルのタブで回し、結果（✓／✗）を行に出す。コマンドはリポジトリごとに覚える" />
-                                        <MenuItem x:Name="WorktreeMenuExplorer" Header="エクスプローラーで開く"
-                                                  Click="OnWorktreeExplorer" Tag="worktree" />
-                                        <MenuItem Header="パスをコピー" Click="OnWorktreeCopyPath" Tag="worktree" />
-                                        <Separator Tag="worktree" />
-                                        <MenuItem x:Name="WorktreeMenuLock" Header="ロック…（掃除・削除から守る）" Click="OnWorktreeLock" Tag="worktree" />
-                                        <MenuItem x:Name="WorktreeMenuUnlock" Header="ロック解除" Click="OnWorktreeUnlock" Tag="worktree" />
-                                        <!-- フォルダーを動かして見失ったものを、動かした先で繋ぎ直す（§24.75）。消えたものだけに出す。 -->
-                                        <MenuItem x:Name="WorktreeMenuRepair" Header="動かした先を選んで繋ぎ直す…" Click="OnWorktreeRepair" Tag="worktree" />
-                                        <MenuItem x:Name="WorktreeMenuRemove" Header="ワークツリーを削除…（ブランチは残る）" Click="OnWorktreeRemove" Tag="worktree" />
-                                    </MenuItem>
-                                    <Separator />
-                                    <MenuItem x:Name="BranchMenuCheckout" Header="チェックアウト" Click="OnBranchCheckout" />
-                                    <MenuItem x:Name="BranchMenuMerge" Header="現在のブランチへマージ">
-                                        <MenuItem Header="可能ならFast-forward（git の既定）" Click="OnBranchMerge" />
-                                        <MenuItem Header="Fast-forwardのみでマージ" Click="OnBranchMergeFastForwardOnly" />
-                                        <MenuItem Header="マージコミットを作成してマージ" Click="OnBranchMergeNoFastForward" />
-                                        <MenuItem Header="スカッシュマージ（コミットは別途実行）" Click="OnBranchMergeSquash" />
-                                    </MenuItem>
-                                    <MenuItem x:Name="BranchMenuRebase" Header="現在のブランチをこのブランチへリベース" Click="OnBranchRebase" />
-                                    <!-- 並び：毎日使うプル／プッシュを先に、たまにしか触らない上流の設定はその後ろ、
-                                         取り返しのつかない削除は誤クリックしにくい最下段（Rider 等と同じ）。 -->
-                                    <Separator />
-                                    <MenuItem x:Name="BranchMenuPull" Header="プル" Click="OnBranchPull" />
-                                    <MenuItem x:Name="BranchMenuPush" Header="プッシュ" Click="OnBranchPush" />
-                                    <MenuItem x:Name="BranchMenuPushForce" Header="強制プッシュ（--force-with-lease）…"
-                                              Click="OnBranchPushForce" />
-                                    <Separator />
-                                    <MenuItem x:Name="BranchMenuSetUpstream" Header="上流を設定…" Click="OnBranchSetUpstream" />
-                                    <MenuItem x:Name="BranchMenuUnsetUpstream" Header="上流を解除" Click="OnBranchUnsetUpstream" />
-                                    <Separator />
-                                    <MenuItem Header="ここから新しいブランチを作成…" Click="OnBranchCreateFrom" />
-                                    <MenuItem x:Name="BranchMenuCreateWorktree" Header="ワークツリーとして別の場所に置く…"
-                                              Click="OnBranchCreateWorktree" />
-                                    <MenuItem Header="ブランチ名をコピー" Click="OnBranchCopyName" />
-                                    <Separator />
-                                    <MenuItem x:Name="BranchMenuDelete" Header="削除" InputGestureText="Del" Click="OnBranchDelete" />
-                                    <MenuItem x:Name="BranchMenuDeleteRemote" Header="リモートから削除…"
-                                              Click="OnBranchDeleteRemote" />
-
-                                    <!-- タグの行 -->
-                                    <MenuItem Header="チェックアウト（detached）" Click="OnTagCheckout" Tag="tag" />
-                                    <MenuItem Header="プッシュ" Click="OnTagPush" Tag="tag" />
-                                    <MenuItem Header="タグ名をコピー" Click="OnTagCopyName" Tag="tag" />
-                                    <Separator Tag="tag" />
-                                    <MenuItem Header="削除" Click="OnTagDelete" Tag="tag" />
-
-                                    <!-- サブモジュールの行 -->
-                                    <MenuItem Header="初期化" Click="OnSubmoduleInit" Tag="submodule" />
-                                    <MenuItem Header="更新" Click="OnSubmoduleUpdate" Tag="submodule" />
-                                    <Separator Tag="submodule" />
-                                    <MenuItem Header="パスをコピー" Click="OnSubmoduleCopyPath" Tag="submodule" />
-                                </ContextMenu>
-                            </TreeView.ContextMenu>
                         </TreeView>
                     </DockPanel>
                 </DockPanel>
@@ -874,7 +739,6 @@
                              LostKeyboardFocus="OnLogListLostFocus"
                              MouseDoubleClick="OnCommitShowDiff"
                              PreviewMouseRightButtonDown="OnListRightClickSelect"
-                             ContextMenuOpening="OnCommitContextMenuOpening"
                              FontFamily="{DynamicResource MonoFont}">
                         <ListView.View>
                             <!-- 列の並び・表示／非表示は見出しの右クリック（とドラッグ）で変えられ、設定へ残る
@@ -1119,88 +983,6 @@
                                 </GridViewColumn>
                             </GridView>
                         </ListView.View>
-                        <!-- コミット行の右クリック。よく押す順（見る→ここから作る→取り込む→外へ出す）に上から並べ、
-                             履歴の書き換えだけは頻度に関係なく最下段に置く。
-                             同じ問いの変種（リセットの3段階・コピーの各項目・取り込み方）は子メニューへ畳んで、
-                             最上位は「何をしたいか」の粒度だけにする。選択数・ファイル履歴・GitHub の有無で
-                             出し入れするものは OnCommitContextMenuOpening が切り替える。 -->
-                        <ListView.ContextMenu>
-                            <ContextMenu>
-                                <!-- いまのブランチが既定ブランチから分かれて入れたコミットをまとめて選ぶ（§24.76）。選べば詳細がまとめた変更になる。 -->
-                                <MenuItem x:Name="SelectBranchOwnMenuItem" Click="OnSelectBranchOwnCommits" />
-                                <MenuItem Header="DIFF ペインで差分を表示（複数選択で範囲比較）" Click="OnCommitShowDiff"
-                                          FontWeight="SemiBold" />
-                                <!-- 右側が作業ツリーそのもの＝このコミット以降の変更を見ながらその場で直せる。 -->
-                                <MenuItem x:Name="CompareWorkingTreeMenuItem" Header="作業ツリーと比較（このコミット以降の変更すべて）"
-                                          Click="OnCommitCompareWorkingTree" />
-                                <!-- 一覧の見え方を変えるだけの読み取り操作なので「見る」の組に置く。
-                                     作者が無い行では消えるので、単独の組にすると区切り線だけが二重に残る。 -->
-                                <MenuItem x:Name="FilterByAuthorMenuItem" Header="この作者のコミットだけ表示"
-                                          Click="OnCommitFilterByAuthor" />
-                                <!-- ファイル履歴（パス絞り込み）中だけ出す「その頃のこのファイル」。
-                                     OnCommitContextMenuOpening が表示を切り替える。 -->
-                                <Separator x:Name="FileRevisionSeparator" />
-                                <MenuItem x:Name="FileRevisionMenuItem" Header="この版のファイル">
-                                    <MenuItem Header="エディタで開く" Click="OnCommitOpenFileRevision" />
-                                    <MenuItem Header="現在のファイルと比較" Click="OnCommitCompareFileRevision" />
-                                    <MenuItem Header="この版の内容へ戻す…" Click="OnCommitRestoreFileRevision" />
-                                </MenuItem>
-                                <Separator />
-                                <MenuItem Header="ここから作成">
-                                    <MenuItem Header="新しいブランチ…（作成して切り替え）" Click="OnCommitCreateBranch" />
-                                    <MenuItem Header="タグ…" Click="OnCommitCreateTag" />
-                                    <MenuItem Header="ワークツリー…（別の場所で作業）" Click="OnCommitCreateWorktree" />
-                                </MenuItem>
-                                <MenuItem Header="チェックアウト（detached HEAD）" Click="OnCommitCheckout" />
-                                <MenuItem Header="bisect：ここは良かった（いまは悪い）として始める" Click="OnCommitStartBisect"
-                                          ToolTip="この版といまの HEAD の間で、最初に悪くなったコミットを二分探索で探します（git bisect）" />
-                                <Separator />
-                                <MenuItem Header="現在のブランチへ取り込む">
-                                    <MenuItem Header="チェリーピック" Click="OnCommitCherryPick" />
-                                    <MenuItem Header="チェリーピック（コミットせず作業ツリーへ）"
-                                              Click="OnCommitCherryPickNoCommit" />
-                                    <Separator />
-                                    <MenuItem Header="リバート（打ち消しコミットを作成）" Click="OnCommitRevert" />
-                                    <MenuItem Header="リバート（コミットせず作業ツリーへ）"
-                                              Click="OnCommitRevertNoCommit" />
-                                </MenuItem>
-                                <Separator />
-                                <MenuItem x:Name="OpenOnHostingMenuItem" Header="GitHub で開く"
-                                          Click="OnCommitOpenOnHosting" />
-                                <MenuItem Header="パッチ">
-                                    <MenuItem Header="エディタで開く" Click="OnCommitOpenPatch" />
-                                    <MenuItem Header="クリップボードへコピー" Click="OnCommitCopyPatch" />
-                                </MenuItem>
-                                <MenuItem Header="コピー">
-                                    <MenuItem Header="ハッシュ" Click="OnCommitCopyHash" />
-                                    <MenuItem Header="短縮ハッシュ" Click="OnCommitCopyShortHash" />
-                                    <MenuItem Header="件名" Click="OnCommitCopySubject" />
-                                    <MenuItem Header="作成者" Click="OnCommitCopyAuthor" />
-                                    <MenuItem Header="ハッシュと件名" Click="OnCommitCopySummary" />
-                                    <!-- 踏むとこの部屋の Git ペインでこのコミットを選ぶリンク（§24.74）。 -->
-                                    <MenuItem Header="このコミットへのリンク（loomo://）" Click="OnCommitCopyLoomoLink" />
-                                    <MenuItem x:Name="CopyHostingUrlMenuItem" Header="GitHub のリンク"
-                                              Click="OnCommitCopyHostingUrl" />
-                                </MenuItem>
-                                <!-- 履歴が書き換わる操作はここへまとめ、ブランチメニューの「削除」と同じく誤クリックしにくい
-                                     最下段に置く（押す前に「書き換える」と読める）。
-                                     スカッシュは2件以上、インタラクティブリベースは単一選択のときだけ出す。 -->
-                                <Separator />
-                                <MenuItem Header="履歴を書き換える">
-                                    <MenuItem Header="コミットメッセージを修正…" Click="OnCommitRewriteMessage" />
-                                    <MenuItem x:Name="InteractiveRebaseMenuItem"
-                                              Header="ここからインタラクティブリベース…" Click="OnCommitInteractiveRebase" />
-                                    <MenuItem x:Name="SquashMenuItem"
-                                              Header="選択したコミットをスカッシュ（1つにまとめる）…" Click="OnCommitSquash" />
-                                    <Separator />
-                                    <MenuItem Header="ここまでリセット">
-                                        <MenuItem Header="soft（コミットだけ取り消す）" Click="OnCommitResetSoft" />
-                                        <MenuItem Header="mixed（ステージも取り消す）" Click="OnCommitResetMixed" />
-                                        <MenuItem Header="hard（作業ツリーごと捨てる）…" Click="OnCommitResetHard" />
-                                    </MenuItem>
-                                </MenuItem>
-                            </ContextMenu>
-                        </ListView.ContextMenu>
                     </ListView>
 
                     <!-- 列幅ドラッグをヘッダー行の細い当たり判定に限定せず、一覧本体からも行える
@@ -1235,21 +1017,7 @@
                                   ItemTemplate="{StaticResource CommitFileNodeTemplate}"
                                   ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                   PreviewMouseRightButtonDown="OnListRightClickSelect"
-                                  ContextMenuOpening="OnCommitFileContextMenuOpening"
                                   MouseDoubleClick="OnCommitFileDoubleClick">
-                            <TreeView.ContextMenu>
-                                <ContextMenu>
-                                    <MenuItem Header="差分を別ウィンドウで表示" Click="OnCommitFileDiffWindow"
-                                              FontWeight="SemiBold" />
-                                    <MenuItem Header="エディタで開く" Click="OnCommitFileOpen" />
-                                    <MenuItem Header="パスをコピー" Click="OnCommitFileCopyPath" />
-                                    <!-- 履歴を書き換える操作なので区切って最後に置く（§24.62）。 -->
-                                    <Separator x:Name="CommitFileUncommitSeparator" />
-                                    <MenuItem x:Name="CommitFileUncommitMenuItem"
-                                              Header="このコミットから外す（作業ツリーへ戻す）…"
-                                              Click="OnCommitFileUncommit" />
-                                </ContextMenu>
-                            </TreeView.ContextMenu>
                         </TreeView>
 
                         <GridSplitter Grid.Row="1" Style="{StaticResource GitRowSplitter}" />

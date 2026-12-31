@@ -777,27 +777,6 @@ public sealed partial class GitSessionViewModel : ObservableObject
     [RelayCommand] private Task PullAsync() => Commands.PullAsync();
     [RelayCommand] private Task PushAsync() => Commands.PushAsync();
 
-    /// <summary>取り込み方を選んでプルする（ビューのプルボタンのメニューから）。</summary>
-    public Task<GitCommandResult?> PullWithModeAsync(GitPullMode mode) => Commands.PullAsync(mode);
-
-    /// <summary>強制プッシュ（<c>--force-with-lease</c>）。確認ダイアログはビュー側で出す。</summary>
-    public Task<GitCommandResult?> PushForceAsync() => Commands.PushForceAsync();
-
-    public Task<GitCommandResult?> PullBranchAsync(GitBranchInfo branch) =>
-        Commands.PullBranchAsync(branch);
-
-    public Task<GitCommandResult?> PushBranchAsync(GitBranchInfo branch, bool force = false) =>
-        Commands.PushBranchAsync(branch, RemoteLabel, force);
-
-    public Task<GitCommandResult?> DeleteRemoteBranchAsync(GitBranchInfo branch) =>
-        Commands.DeleteRemoteBranchAsync(branch);
-
-    public Task<GitCommandResult?> SetUpstreamAsync(GitBranchInfo branch, string upstream) =>
-        Commands.SetUpstreamAsync(branch, upstream);
-
-    public Task<GitCommandResult?> UnsetUpstreamAsync(GitBranchInfo branch) =>
-        Commands.UnsetUpstreamAsync(branch);
-
     /// <summary>
     /// 上流の候補（リモート追跡ブランチ名）。上流を設定するダイアログの初期値・候補表示に使う。
     /// </summary>

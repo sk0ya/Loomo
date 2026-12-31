@@ -12,14 +12,24 @@ namespace sk0ya.Loomo.App.Views;
 
 /// <summary>
 /// Git ペインの「操作ログ」面。取り戻す・戻す操作はコミット一覧と同じ
-/// <see cref="GitSessionOperationController"/> へ、記録を <see cref="GitReflogRow.ToLogRow"/> で渡して通す
+/// <see cref="GitCommitMenu"/> へ、記録を <see cref="GitReflogRow.ToLogRow"/> で渡して通す
 /// （確認ダイアログの文面や実行中表示まで、履歴の面と同じにするため）。
 /// </summary>
 public partial class GitReflogView : UserControl
 {
+    private readonly GitCommitMenu _commitMenu;
+
     public GitReflogView()
     {
         InitializeComponent();
+        _commitMenu = new GitCommitMenu(() => Vm, new GitDialogs(() => Window.GetWindow(this)));
+        MenuRow.Attach(ReflogList, Rows);
+        MenuRow.Attach(ResetButton, () => Selected is { } row ? ResetRows(row) : [], PlacementMode.Bottom);
+        MenuRow.Attach(DetailFileList, () => SelectedFile is not { } file ? [] :
+        [
+            new("差分を別ウィンドウで表示", OpenFileDiffWindow) { Bold = true },
+            new("パスをコピー", () => ClipboardText.Set(file.Path)),
+        ]);
         DataContextChanged += (_, _) =>
         {
             if (Vm?.Layout.ReflogDetailWidth is { } width)
@@ -29,16 +39,6 @@ public partial class GitReflogView : UserControl
 
     private GitSessionViewModel? Vm => DataContext as GitSessionViewModel;
     private GitReflogRow? Selected => Vm?.Reflog.SelectedRow;
-
-    private string? Prompt(GitOperationPrompt request) => InputDialog.Prompt(
-        Window.GetWindow(this), request.Title, request.Message, request.InitialValue,
-        allowEmpty: request.AllowEmpty, multiline: request.Multiline);
-
-    private bool Confirm(GitOperationConfirmation request) =>
-        LoomoMessageBox.Show(Window.GetWindow(this), request.Message, request.Title,
-            MessageBoxButton.YesNo,
-            request.Severity == GitConfirmationSeverity.Warning
-                ? MessageBoxImage.Warning : MessageBoxImage.Question) == MessageBoxResult.Yes;
 
     // ===== 幅 =====
 
@@ -96,18 +96,26 @@ public partial class GitReflogView : UserControl
         }
     }
 
-    /// <summary>行が無い所（見出し・余白）ではメニューを出さず、意味を成さない項目は無効にする。</summary>
-    private void OnContextMenuOpening(object sender, ContextMenuEventArgs e)
-    {
-        if (Selected is not { } row)
-        {
-            e.Handled = true;
-            return;
-        }
-        MenuOperationDiff.IsEnabled = row.Entry.MovedCommit;
+    private IEnumerable<MenuRow?> Rows() => Vm is not { } vm || Selected is not { } row ? [] :
+    [
+        new("このコミットの差分を表示", ShowCommitDiff) { Bold = true },
+        new("この操作で変わった内容を表示（前 → 後）", () => vm.OpenReflogOperationDiff(row)) { Enabled = row.Entry.MovedCommit },
+        new("作業ツリーと比較", () => vm.CompareCommitWithWorkingTree(row.ToLogRow())),
         // どの ref からも辿れないコミットは履歴の一覧に出てこない＝押しても見つからない。
-        MenuShowInHistory.IsEnabled = !row.IsLost;
-    }
+        new("コミット履歴で表示", () => vm.ShowReflogCommitInHistoryAsync(row)) { Enabled = !row.IsLost },
+        MenuRow.Separator,
+        new("ここから新しいブランチを作成…（取り戻す）", () => _commitMenu.CreateBranchAsync(row.ToLogRow())),
+        new("チェックアウト（detached HEAD）", () => _commitMenu.CheckoutAsync(row.ToLogRow())),
+        MenuRow.Group("現在のブランチをこの状態へ戻す", ResetRows(row)),
+        MenuRow.Separator,
+        MenuRow.Group("コピー",
+            new("ハッシュ", () => ClipboardText.Set(row.Entry.Hash)),
+            new("位置指定（HEAD@{n}）", () => ClipboardText.Set(row.Selector)),
+            new("説明", () => ClipboardText.Set(row.Description))),
+    ];
+
+    private MenuRow[] ResetRows(GitReflogRow row) => _commitMenu.ResetRows(row.ToLogRow(),
+        "soft（コミットだけ戻す・変更はステージに残す）", "mixed（ステージも戻す・変更は作業ツリーに残す）", "hard（作業ツリーごと戻す）…");
 
     // ===== 見る =====
 
@@ -125,49 +133,11 @@ public partial class GitReflogView : UserControl
             vm.OpenReflogOperationDiff(row);
     }
 
-    private void OnCompareWorkingTree(object sender, RoutedEventArgs e)
+    private async void OnCreateBranch(object sender, RoutedEventArgs e)
     {
-        if (Vm is { } vm && Selected is { } row)
-            vm.CompareCommitWithWorkingTree(row.ToLogRow());
+        if (Vm is not null && Selected is { } row)
+            await _commitMenu.CreateBranchAsync(row.ToLogRow());
     }
-
-    private async void OnShowInHistory(object sender, RoutedEventArgs e)
-    {
-        if (Vm is { } vm && Selected is { } row)
-            await vm.ShowReflogCommitInHistoryAsync(row);
-    }
-
-    // ===== 取り戻す・戻す =====
-
-    private async void OnCreateBranch(object sender, RoutedEventArgs e) =>
-        await Execute(GitCommitOperation.CreateBranch);
-
-    private async void OnCheckout(object sender, RoutedEventArgs e) =>
-        await Execute(GitCommitOperation.Checkout);
-
-    private async void OnResetSoft(object sender, RoutedEventArgs e) => await Execute(GitCommitOperation.ResetSoft);
-    private async void OnResetMixed(object sender, RoutedEventArgs e) => await Execute(GitCommitOperation.ResetMixed);
-    private async void OnResetHard(object sender, RoutedEventArgs e) => await Execute(GitCommitOperation.ResetHard);
-
-    /// <summary>「この状態へ戻す ▾」は左クリックで方式のメニューを開く（1クリックでリセットを走らせない）。</summary>
-    private void OnResetButtonClick(object sender, RoutedEventArgs e)
-    {
-        if (ResetButton.ContextMenu is not { } menu) return;
-        menu.PlacementTarget = ResetButton;
-        menu.Placement = PlacementMode.Bottom;
-        menu.IsOpen = true;
-    }
-
-    private Task Execute(GitCommitOperation operation) => Selected is { } row
-        ? GitSessionOperationController.ExecuteCommitAsync(
-            Vm, row.ToLogRow(), operation, prompt: Prompt, confirm: Confirm)
-        : Task.CompletedTask;
-
-    // ===== 写す =====
-
-    private void OnCopyHash(object sender, RoutedEventArgs e) => ClipboardText.Set(Selected?.Entry.Hash);
-    private void OnCopySelector(object sender, RoutedEventArgs e) => ClipboardText.Set(Selected?.Selector);
-    private void OnCopyDescription(object sender, RoutedEventArgs e) => ClipboardText.Set(Selected?.Description);
 
     // ===== 詳細の変更ファイル =====
 
@@ -179,13 +149,10 @@ public partial class GitReflogView : UserControl
         OpenFileDiffWindow();
     }
 
-    private void OnDetailFileDiffWindow(object sender, RoutedEventArgs e) => OpenFileDiffWindow();
-
     private void OpenFileDiffWindow()
     {
         if (Vm is { } vm && Selected is { } row && SelectedFile is { } file)
             vm.RequestReflogFileDiffWindow(row, file.Path);
     }
 
-    private void OnDetailFileCopyPath(object sender, RoutedEventArgs e) => ClipboardText.Set(SelectedFile?.Path);
 }

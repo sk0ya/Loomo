@@ -3,6 +3,7 @@ using System;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.App.ViewModels;
@@ -26,15 +27,15 @@ namespace sk0ya.Loomo.App.Views;
 /// </summary>
 public partial class BranchSwitcherView : UserControl
 {
-    private GitBranchTreeMenuController _branchMenuController = null!;
+    private readonly GitBranchMenu _branchMenu;
 
     public BranchSwitcherView()
     {
         InitializeComponent();
-        _branchMenuController = new GitBranchTreeMenuController(
-            Tree, () => Vm?.HasRemote == true,
-            MenuCheckout, MenuMerge, MenuRebase, MenuDelete, MenuDeleteRemote,
-            MenuSetUpstream, MenuUnsetUpstream, MenuPull, MenuPush, MenuPushForce);
+        _branchMenu = new GitBranchMenu(() => Vm, new GitDialogs(() => Window.GetWindow(this)), closing: Close);
+        _ = new GitBranchTreeMenuController(Tree, node => _branchMenu.SwitcherRows(node, CheckoutAsync));
+        MenuRow.Attach(PullOptions, _branchMenu.PullRows, PlacementMode.Bottom);
+        MenuRow.Attach(PushOptions, _branchMenu.PushRows, PlacementMode.Bottom);
     }
 
     /// <summary>ポップアップを閉じてほしい（チェックアウト成功・ダイアログを出す直前など）。
@@ -70,30 +71,6 @@ public partial class BranchSwitcherView : UserControl
         StatusText.Visibility = Visibility.Visible;
     }
 
-    private string? PromptGitOperation(GitOperationPrompt request) => InputDialog.Prompt(
-        Window.GetWindow(this), request.Title, request.Message, request.InitialValue,
-        allowEmpty: request.AllowEmpty, multiline: request.Multiline);
-
-    private bool ConfirmGitOperation(GitOperationConfirmation request) =>
-        LoomoMessageBox.Show(Window.GetWindow(this), request.Message, request.Title,
-            MessageBoxButton.YesNo,
-            request.Severity == GitConfirmationSeverity.Warning
-                ? MessageBoxImage.Warning : MessageBoxImage.Question) == MessageBoxResult.Yes;
-
-    private async Task ExecuteSelectedBranchOperationAsync(GitBranchOperation operation)
-    {
-        if (Vm is not { } vm || Target is not { } branch)
-            return;
-        var owner = Window.GetWindow(this);
-        Close();
-        await GitSessionOperationController.ExecuteBranchAsync(vm, branch, operation,
-            confirmForcePush: target => GitBranchDialogs.ConfirmForcePush(owner, target),
-            confirmRemoteDelete: target => GitBranchDialogs.ConfirmDeleteRemoteBranch(owner, target),
-            promptUpstream: (session, target) => GitBranchDialogs.PromptUpstream(owner, session, target),
-            prompt: PromptGitOperation,
-            confirm: ConfirmGitOperation);
-    }
-
     /// <summary>Esc で絞り込みを消す（空ならポップアップごと閉じる）。</summary>
     private void OnFilterKeyDown(object sender, KeyEventArgs e)
     {
@@ -117,63 +94,10 @@ public partial class BranchSwitcherView : UserControl
             vm.OpenWorktree(worktree, GitWorktreeOpenMode.Workspace);
     }
 
-    // ===== 一覧 =====
-
-    // ===== 行の右クリックメニュー =====
-
-    private BranchTreeNode? SelectedNode => Tree.SelectedItem as BranchTreeNode;
-    private GitBranchInfo? Target => _branchMenuController.Target ?? SelectedNode?.Branch;
-
-    // ===== 同期帯の「▾」（方式を選ぶ） =====
-
-    /// <summary>ボタンに付けたメニューを左クリックで開く（右クリック専用のままだと誰も気づかない）。</summary>
-    private static void OpenMenu(object sender)
+    /// <summary>失敗の理由はポップアップの中に出すので、成功するまで閉じない。</summary>
+    private async Task CheckoutAsync(GitBranchInfo branch)
     {
-        if (sender is not FrameworkElement { ContextMenu: { } menu } element) return;
-        menu.PlacementTarget = element;
-        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
-        menu.IsOpen = true;
-    }
-
-    private void OnPullOptions(object sender, RoutedEventArgs e) => OpenMenu(sender);
-    private void OnPushOptions(object sender, RoutedEventArgs e) => OpenMenu(sender);
-
-    private Task PullWithModeAsync(GitPullMode mode) =>
-        Vm is { } vm ? vm.PullWithModeAsync(mode) : Task.CompletedTask;
-
-    private async void OnPullMerge(object sender, RoutedEventArgs e) =>
-        await PullWithModeAsync(GitPullMode.Merge);
-    private async void OnPullRebase(object sender, RoutedEventArgs e) =>
-        await PullWithModeAsync(GitPullMode.Rebase);
-    private async void OnPullFastForward(object sender, RoutedEventArgs e) =>
-        await PullWithModeAsync(GitPullMode.FastForwardOnly);
-
-    private async void OnPushNormal(object sender, RoutedEventArgs e)
-    {
-        if (Vm is not { } vm) return;
-        await vm.Commands.PushAsync();
-    }
-
-    private async void OnPushForce(object sender, RoutedEventArgs e)
-    {
-        if (Vm is not { } vm) return;
-        var owner = Window.GetWindow(this);
-        var target = GitBranchActionPolicy.ForcePushTarget(vm.UpstreamLabel);
-        Close();
-        if (GitBranchDialogs.ConfirmForcePush(owner, target))
-            await vm.PushForceAsync();
-    }
-
-    private async void OnMenuCheckout(object sender, RoutedEventArgs e)
-    {
-        if (Vm is not { } vm || Target is not { } branch) return;
-        // 別のワークツリーが持っているブランチは git がチェックアウトさせない——そこへ移ることと読む。
-        if (vm.WorktreeHolding(branch) is { } holder)
-        {
-            Close();
-            vm.OpenWorktree(holder, GitWorktreeOpenMode.Workspace);
-            return;
-        }
+        if (Vm is not { } vm || _branchMenu.OpenHolder(branch)) return;
         var result = await vm.Commands.CheckoutBranchAsync(branch);
         if (result is { Success: true })
             Close();
@@ -181,49 +105,9 @@ public partial class BranchSwitcherView : UserControl
             ShowError(result.Message);
     }
 
-    private async void OnMenuMerge(object sender, RoutedEventArgs e) =>
-        await ExecuteSelectedBranchOperationAsync(GitBranchOperation.Merge);
-
-    private async void OnMenuRebase(object sender, RoutedEventArgs e) =>
-        await ExecuteSelectedBranchOperationAsync(GitBranchOperation.Rebase);
-
-    private async void OnMenuCreateFrom(object sender, RoutedEventArgs e) =>
-        await ExecuteSelectedBranchOperationAsync(GitBranchOperation.CreateFrom);
-
-    private void OnMenuCopyName(object sender, RoutedEventArgs e)
-    {
-        if (Target is { } branch)
-            ClipboardText.Set(branch.Name);
-        Close();
-    }
-
-    private async void OnMenuPull(object sender, RoutedEventArgs e) =>
-        await ExecuteSelectedBranchOperationAsync(GitBranchOperation.Pull);
-
-    private async void OnMenuPush(object sender, RoutedEventArgs e) =>
-        await ExecuteSelectedBranchOperationAsync(GitBranchOperation.Push);
-
-    private async void OnMenuPushForce(object sender, RoutedEventArgs e) =>
-        await ExecuteSelectedBranchOperationAsync(GitBranchOperation.ForcePush);
-
-    private async void OnMenuDeleteRemote(object sender, RoutedEventArgs e) =>
-        await ExecuteSelectedBranchOperationAsync(GitBranchOperation.DeleteRemote);
-
-    private async void OnMenuSetUpstream(object sender, RoutedEventArgs e) =>
-        await ExecuteSelectedBranchOperationAsync(GitBranchOperation.SetUpstream);
-
-    private async void OnMenuUnsetUpstream(object sender, RoutedEventArgs e) =>
-        await ExecuteSelectedBranchOperationAsync(GitBranchOperation.UnsetUpstream);
-
-    private async void OnMenuDelete(object sender, RoutedEventArgs e) =>
-        await ExecuteSelectedBranchOperationAsync(GitBranchOperation.Delete);
-
-    // ===== 新規作成 =====
-
     private async void OnNewBranchClick(object sender, RoutedEventArgs e)
     {
-        if (Vm is not { } vm) return;
-        Close();
-        await GitSessionOperationController.CreateBranchAsync(vm, start: null, prompt: PromptGitOperation);
+        if (Vm is not null)
+            await _branchMenu.CreateBranchAsync(start: null);
     }
 }

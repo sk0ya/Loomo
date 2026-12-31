@@ -33,26 +33,22 @@ internal sealed class GitCommitFileInteractionPresenter
         }
     }
 
-    internal void OpenDiffWindow()
+    /// <summary>変更ファイルの右クリックの並び。ファイルの行の上（かキーボード）でだけ出す。</summary>
+    internal IEnumerable<MenuRow?> Rows(ContextMenuEventArgs e, GitCommitMenu commit)
     {
-        if (_getViewModel() is { } vm && SelectedFile?.NavigatePath is { } path)
-            vm.RequestChangedFileDiffWindow(path);
-    }
-
-    internal async Task OpenFileAsync()
-    {
-        if (_getViewModel() is { } vm && SelectedFile?.NavigatePath is { } path)
-            await vm.OpenChangedFileAsync(path);
-    }
-
-    internal void OnContextMenuOpening(ContextMenuEventArgs e)
-    {
-        var pointerOnRow = WpfTreeTraversal.FindAncestor<TreeViewItem>(
-            e.OriginalSource as DependencyObject) is not null;
-        e.Handled = !GitSessionMenuPolicyMapper.CanOpenChangedFileMenu(
-            keyboardInvocation: e.CursorLeft < 0,
-            pointerOnRow: pointerOnRow,
-            hasSelectedFile: SelectedFile?.NavigatePath is not null);
+        var onRow = e.CursorLeft < 0 || WpfTreeTraversal.FindAncestor<TreeViewItem>(e.OriginalSource as DependencyObject) is not null;
+        if (!onRow || _getViewModel() is not { } vm || SelectedFile?.NavigatePath is not { } path)
+            return [];
+        return
+        [
+            new("差分を別ウィンドウで表示", () => vm.RequestChangedFileDiffWindow(path)) { Bold = true },
+            new("エディタで開く", () => vm.OpenChangedFileAsync(path)),
+            new("パスをコピー", () => ClipboardText.Set(path)),
+            // 履歴を書き換える操作なので区切って最後に置く（§24.62）。
+            MenuRow.Separator,
+            commit.UncommitTarget is null ? null
+                : new("このコミットから外す（作業ツリーへ戻す）…", () => commit.UncommitFilesAsync(SelectedPaths())),
+        ];
     }
 
     /// <summary>選んでいる行のファイル。フォルダーなら、その下のファイル全部。</summary>
@@ -72,7 +68,4 @@ internal sealed class GitCommitFileInteractionPresenter
                 Collect(child);
         }
     }
-
-    internal void CopyPath()
-        => ClipboardText.Set(SelectedFile?.NavigatePath);
 }

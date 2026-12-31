@@ -15,23 +15,9 @@ namespace sk0ya.Loomo.App.Services;
 internal sealed class GitBranchTreeMenuController
 {
     private readonly TreeView _tree;
-    private readonly Func<bool> _hasRemote;
     private readonly bool _deferSingleClick;
-    private readonly MenuItem _checkout;
-    private readonly MenuItem _merge;
-    private readonly MenuItem? _mergeStrategy;
-    private readonly MenuItem _rebase;
-    private readonly MenuItem _delete;
-    private readonly MenuItem _deleteRemote;
-    private readonly MenuItem _setUpstream;
-    private readonly MenuItem _unsetUpstream;
-    private readonly MenuItem _pull;
-    private readonly MenuItem _push;
-    private readonly MenuItem _pushForce;
-    private readonly ButtonBase? _operationCheckout;
-    private readonly ButtonBase? _operationMerge;
-    private readonly ButtonBase? _operationDelete;
-    private readonly Func<BranchTreeNode, bool>? _prepareNode;
+    private readonly ContextMenu _menu = new();
+    private readonly Func<BranchTreeNode, IEnumerable<MenuRow?>> _rows;
     private DispatcherTimer? _menuTimer;
     private TreeViewItem? _pendingItem;
     private int _downClickCount;
@@ -58,54 +44,21 @@ internal sealed class GitBranchTreeMenuController
 
     internal GitBranchTreeMenuController(
         TreeView tree,
-        Func<bool> hasRemote,
-        MenuItem checkout,
-        MenuItem merge,
-        MenuItem rebase,
-        MenuItem delete,
-        MenuItem deleteRemote,
-        MenuItem setUpstream,
-        MenuItem unsetUpstream,
-        MenuItem pull,
-        MenuItem push,
-        MenuItem pushForce,
-        bool deferSingleClick = false,
-        MenuItem? mergeStrategy = null,
-        ButtonBase? operationCheckout = null,
-        ButtonBase? operationMerge = null,
-        ButtonBase? operationDelete = null,
-        Func<BranchTreeNode, bool>? prepareNode = null)
+        Func<BranchTreeNode, IEnumerable<MenuRow?>> rows,
+        bool deferSingleClick = false)
     {
         _tree = tree;
-        _hasRemote = hasRemote;
+        _rows = rows;
         _deferSingleClick = deferSingleClick;
-        _checkout = checkout;
-        _merge = merge;
-        _mergeStrategy = mergeStrategy;
-        _rebase = rebase;
-        _delete = delete;
-        _deleteRemote = deleteRemote;
-        _setUpstream = setUpstream;
-        _unsetUpstream = unsetUpstream;
-        _pull = pull;
-        _push = push;
-        _pushForce = pushForce;
-        _operationCheckout = operationCheckout;
-        _operationMerge = operationMerge;
-        _operationDelete = operationDelete;
-        _prepareNode = prepareNode;
+        _tree.ContextMenu = _menu;
 
         _tree.PreviewMouseLeftButtonDown += OnTreeLeftButtonDown;
         _tree.PreviewMouseLeftButtonUp += OnTreeLeftButtonUp;
         _tree.ContextMenuOpening += OnContextMenuOpening;
         _tree.PreviewMouseRightButtonDown += OnTreeRightButtonDown;
-        if (_tree.ContextMenu is { } menu)
-        {
-            menu.Closed += OnMenuClosed;
-            if (_deferSingleClick)
-                menu.AddHandler(Mouse.PreviewMouseDownOutsideCapturedElementEvent,
-                    new MouseButtonEventHandler(OnMenuDownOutside), handledEventsToo: true);
-        }
+        if (_deferSingleClick)
+            _menu.AddHandler(Mouse.PreviewMouseDownOutsideCapturedElementEvent,
+                new MouseButtonEventHandler(OnMenuDownOutside), handledEventsToo: true);
     }
 
     /// <summary>
@@ -114,22 +67,6 @@ internal sealed class GitBranchTreeMenuController
     /// （<see cref="GitBranchTreeClickPolicy.IsDoubleClickAfterMenuDismiss"/>）。
     /// </summary>
     internal event Action<object?>? DoubleClickAfterMenuDismiss;
-
-    /// <summary>メニューの対象の行（ブランチ・タグ・サブモジュール・ワークツリー）。閉じたら外す。</summary>
-    internal BranchTreeNode? TargetNode { get; private set; }
-
-    internal GitBranchInfo? Target => TargetNode?.Branch;
-
-    internal void UpdateSelectionActions(GitBranchInfo? branch)
-    {
-        var availability = branch is null ? null : GitBranchActionPolicy.ForBranch(branch, _hasRemote());
-        if (_operationCheckout is not null)
-            _operationCheckout.IsEnabled = availability?.CanCheckout == true;
-        if (_operationMerge is not null)
-            _operationMerge.IsEnabled = availability?.CanMerge == true;
-        if (_operationDelete is not null)
-            _operationDelete.IsEnabled = availability?.CanDelete == true;
-    }
 
     internal void CancelPendingMenu()
     {
@@ -163,8 +100,6 @@ internal sealed class GitBranchTreeMenuController
         if (_deferSingleClick && e.ClickCount > 1)
             CancelPendingMenu();
     }
-
-    private void OnMenuClosed(object? sender, RoutedEventArgs e) => TargetNode = null;
 
     /// <summary>
     /// メニューを開いている間（マウスをキャプチャしている間）に外を左で押した＝メニューを閉じるクリック。
@@ -225,7 +160,6 @@ internal sealed class GitBranchTreeMenuController
 
         if (node.IsFolder)
         {
-            TargetNode = null;
             row.IsExpanded = !row.IsExpanded;
             return;
         }
@@ -237,25 +171,17 @@ internal sealed class GitBranchTreeMenuController
 
     private void OnTreeRightButtonDown(object sender, MouseButtonEventArgs e)
     {
-        TargetNode = null;
-        if (FindRow(e.OriginalSource) is not { } item)
-            return;
-        item.IsSelected = true;
-        TargetNode = item.DataContext as BranchTreeNode;
+        if (FindRow(e.OriginalSource) is { } item)
+            item.IsSelected = true;
     }
 
     private void OnContextMenuOpening(object sender, ContextMenuEventArgs e)
     {
         var item = FindRow(e.OriginalSource);
-        TargetNode = item?.DataContext as BranchTreeNode ?? _tree.SelectedItem as BranchTreeNode;
-        if (!PrepareMenu(TargetNode))
-        {
+        if (!FillMenu(item?.DataContext as BranchTreeNode ?? _tree.SelectedItem as BranchTreeNode))
             e.Handled = true;
-            return;
-        }
-
-        if (item is not null && _tree.ContextMenu is { } menu)
-            PlaceMenu(menu, item);
+        else if (item is not null)
+            PlaceMenu(item);
     }
 
     private static TreeViewItem? FindRow(object? source)
@@ -294,54 +220,24 @@ internal sealed class GitBranchTreeMenuController
 
     private void OpenMenu(TreeViewItem item)
     {
-        if (_tree.ContextMenu is not { } menu
-            || item is not { IsLoaded: true, DataContext: BranchTreeNode { IsFolder: false } node })
+        if (item is not { IsLoaded: true, DataContext: BranchTreeNode node })
             return;
-
-        if (menu.IsOpen)
-            menu.IsOpen = false;
-        TargetNode = node;
-        if (!PrepareMenu(node))
+        _menu.IsOpen = false;
+        if (!FillMenu(node))
             return;
-
-        PlaceMenu(menu, item);
-        menu.IsOpen = true;
+        PlaceMenu(item);
+        _menu.IsOpen = true;
     }
 
-    private static void PlaceMenu(ContextMenu menu, TreeViewItem item)
+    private void PlaceMenu(TreeViewItem item)
     {
-        menu.PlacementTarget = item;
-        menu.Placement = PlacementMode.Right;
-        menu.HorizontalOffset = 4;
-        menu.StaysOpen = false;
+        _menu.PlacementTarget = item;
+        _menu.Placement = PlacementMode.Right;
+        _menu.HorizontalOffset = 4;
+        _menu.StaysOpen = false;
     }
 
-    /// <summary>
-    /// メニューを対象の行に合わせる。フォルダ・見出しなら出さない。ブランチ以外の行（タグ・サブモジュール・
-    /// ワークツリー）は持ち主（<c>prepareNode</c>）が項目の出し分けを持つ——無ければ出さない
-    /// （ブランチ切替ポップアップのツリーにはブランチしか居ない）。
-    /// </summary>
-    private bool PrepareMenu(BranchTreeNode? node)
-    {
-        if (node is not { IsFolder: false })
-            return false;
-        if (_prepareNode is not null && !_prepareNode(node))
-            return false;
-        if (node.Branch is not { } branch)
-            return _prepareNode is not null;
-        var availability = GitBranchActionPolicy.ForBranch(branch, _hasRemote());
-        _checkout.IsEnabled = availability.CanCheckout;
-        _merge.IsEnabled = availability.CanMerge;
-        if (_mergeStrategy is not null)
-            _mergeStrategy.IsEnabled = availability.CanMerge;
-        _rebase.IsEnabled = availability.CanRebase;
-        _delete.IsEnabled = availability.CanDelete;
-        _deleteRemote.Visibility = availability.ShowRemoteDelete ? Visibility.Visible : Visibility.Collapsed;
-        _setUpstream.IsEnabled = availability.CanSetUpstream;
-        _unsetUpstream.IsEnabled = availability.CanUnsetUpstream;
-        _pull.IsEnabled = availability.CanPull;
-        _push.IsEnabled = availability.CanPush;
-        _pushForce.IsEnabled = availability.CanPush;
-        return true;
-    }
+    /// <summary>メニューを対象の行の並びにする。フォルダー・見出しなら出さない。</summary>
+    private bool FillMenu(BranchTreeNode? node)
+        => node is { IsFolder: false } && MenuRow.Fill(_menu, _rows(node));
 }

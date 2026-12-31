@@ -411,9 +411,6 @@ public sealed class GitRebaseService
         return result;
     }
 
-    public Task<GitCommandResult> ResetAsync(string hash, GitResetMode mode) =>
-        _mutations.ExecuteAsync("reset", $"--{mode.ToString().ToLowerInvariant()}", hash);
-
     public async Task<string> GetCommitMessageAsync(string hash, CancellationToken cancellationToken = default)
     {
         var result = await _runner.RunAsync(

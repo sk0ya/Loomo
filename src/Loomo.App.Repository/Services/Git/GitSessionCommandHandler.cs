@@ -34,28 +34,6 @@ public sealed class GitSessionCommandHandler
 
     public Task<GitCommandResult?> PushAsync() => RunAsync("プッシュ", _git.PushAsync);
 
-    /// <summary>強制プッシュ（<c>--force-with-lease</c>）。確認は呼び出し側（ビュー）の責務。</summary>
-    public Task<GitCommandResult?> PushForceAsync() =>
-        RunAsync("強制プッシュ", () => _git.PushAsync(force: true));
-
-    public Task<GitCommandResult?> PullBranchAsync(GitBranchInfo branch) =>
-        RunAsync($"{branch.Name} をプル", () => _git.PullBranchAsync(branch));
-    public Task<GitCommandResult?> PushBranchAsync(
-        GitBranchInfo branch, string? defaultRemote, bool force = false) =>
-        RunAsync(force ? $"{branch.Name} を強制プッシュ" : $"{branch.Name} をプッシュ",
-            () => _git.PushBranchAsync(branch, defaultRemote, force));
-
-    /// <summary>リモート上のブランチを削除する（一覧の <c>origin/foo</c> 行に効く）。</summary>
-    public Task<GitCommandResult?> DeleteRemoteBranchAsync(GitBranchInfo branch) =>
-        RunAsync($"リモートから削除 {branch.Name}", () => _git.DeleteRemoteBranchAsync(branch.Name));
-
-    public Task<GitCommandResult?> SetUpstreamAsync(GitBranchInfo branch, string upstream) =>
-        RunAsync($"{branch.Name} の上流を {upstream} に設定",
-            () => _git.SetUpstreamAsync(branch.Name, upstream));
-
-    public Task<GitCommandResult?> UnsetUpstreamAsync(GitBranchInfo branch) =>
-        RunAsync($"{branch.Name} の上流を解除", () => _git.UnsetUpstreamAsync(branch.Name));
-
     /// <summary>作業ツリーのファイルをそのコミット時点の内容へ戻す。</summary>
     public Task<GitCommandResult?> RestoreFileAtRevisionAsync(
         string hash, string shortHash, string relativePath, string? renamedTo = null) =>
@@ -117,8 +95,6 @@ public sealed class GitSessionCommandHandler
         return result;
     }
 
-    public Task<GitCommandResult?> RebaseAsync(GitBranchInfo branch) =>
-        RunAsync($"{branch.Name} へリベース", () => _git.RebaseAsync(branch.Name));
     public Task<(IReadOnlyList<RebasePlanEntry> Entries, string? Error)> GetRebaseCandidatesAsync(GitLogRow row) =>
         row.Hash is null
             ? Task.FromResult<(IReadOnlyList<RebasePlanEntry>, string?)>((Array.Empty<RebasePlanEntry>(), null))
@@ -131,48 +107,13 @@ public sealed class GitSessionCommandHandler
         RunAsync($"タグ作成 {name}", () => _git.CreateTagAsync(name, target,
             string.IsNullOrWhiteSpace(message) ? null : message));
 
-    public Task<GitCommandResult?> DeleteTagAsync(GitTagInfo tag) =>
-        RunAsync($"タグ削除 {tag.Name}", () => _git.DeleteTagAsync(tag.Name));
-    public Task<GitCommandResult?> PushTagAsync(GitTagInfo tag) =>
-        RunAsync($"タグ {tag.Name} をプッシュ", () => _git.PushTagAsync(tag.Name));
-    public Task<GitCommandResult?> PushAllTagsAsync() => RunAsync("すべてのタグをプッシュ", _git.PushAllTagsAsync);
-    public Task<GitCommandResult?> CheckoutTagAsync(GitTagInfo tag) =>
-        RunAsync($"チェックアウト {tag.Name}", () => _git.CheckoutCommitAsync(tag.Name));
-
-    public Task<GitCommandResult?> InitSubmoduleAsync(GitSubmoduleInfo submodule) =>
-        RunAsync($"サブモジュール初期化 {submodule.Path}", () => _git.SubmoduleInitAsync(submodule.Path));
-    public Task<GitCommandResult?> UpdateSubmoduleAsync(GitSubmoduleInfo submodule) =>
-        RunAsync($"サブモジュール更新 {submodule.Path}", () => _git.SubmoduleUpdateAsync(submodule.Path));
-    public Task<GitCommandResult?> SyncSubmodulesAsync() => RunAsync("サブモジュール同期", _git.SubmoduleSyncAsync);
-
     public Task<GitCommandResult?> AddWorktreeAsync(GitWorktreeAddRequest request) =>
         RunAsync($"ワークツリー作成 {Path.GetFileName(request.Path)}", () => _git.AddWorktreeAsync(request));
     public Task<GitCommandResult?> RemoveWorktreeAsync(GitWorktreeInfo worktree, bool force) =>
         RunAsync($"ワークツリー削除 {worktree.DisplayName}", () => _git.RemoveWorktreeAsync(worktree.Path, force));
     public Task<GitCommandResult?> PruneWorktreesAsync() => RunAsync("ワークツリーの掃除", _git.PruneWorktreesAsync);
-    public Task<GitCommandResult?> LockWorktreeAsync(GitWorktreeInfo worktree, string? reason) =>
-        RunAsync($"ワークツリーのロック {worktree.DisplayName}", () => _git.LockWorktreeAsync(worktree.Path, reason));
     public Task<GitCommandResult?> RepairWorktreeAsync(GitWorktreeInfo worktree, string movedPath) =>
         RunAsync($"ワークツリーを繋ぎ直す {worktree.DisplayName}", () => _git.RepairWorktreeAsync(movedPath));
-    public Task<GitCommandResult?> UnlockWorktreeAsync(GitWorktreeInfo worktree) =>
-        RunAsync($"ワークツリーのロック解除 {worktree.DisplayName}", () => _git.UnlockWorktreeAsync(worktree.Path));
-
-    public Task<GitCommandResult?> CheckoutCommitAsync(GitLogRow row) => ForCommit(row, "チェックアウト", _git.CheckoutCommitAsync);
-    public Task<GitCommandResult?> CherryPickAsync(GitLogRow row) => ForCommit(row, "チェリーピック", _git.CherryPickAsync);
-
-    /// <summary>コミットを作らず、取り込んだ変更をステージ済みのまま作業ツリーへ残す。</summary>
-    public Task<GitCommandResult?> CherryPickNoCommitAsync(GitLogRow row) =>
-        ForCommit(row, "チェリーピック（コミットなし）", _git.CherryPickNoCommitAsync);
-
-    public Task<GitCommandResult?> RevertAsync(GitLogRow row) => ForCommit(row, "リバート", _git.RevertAsync);
-
-    /// <summary>打ち消しコミットを作らず、打ち消す変更だけ作業ツリーへ残す。</summary>
-    public Task<GitCommandResult?> RevertNoCommitAsync(GitLogRow row) =>
-        ForCommit(row, "リバート（コミットなし）", _git.RevertNoCommitAsync);
-    public Task<GitCommandResult?> ResetAsync(GitLogRow row, GitResetMode mode) => row.Hash is null
-        ? Task.FromResult<GitCommandResult?>(null)
-        : RunAsync($"リセット（{mode.ToString().ToLowerInvariant()}）{row.ShortHash}",
-            () => _git.ResetAsync(row.Hash, mode));
     public Task<string> GetCommitMessageAsync(GitLogRow row) => row.Hash is null
         ? Task.FromResult("") : _git.GetCommitMessageAsync(row.Hash);
     public Task<GitCommandResult?> RewriteCommitMessageAsync(GitLogRow row, string message) => row.Hash is null
@@ -250,16 +191,14 @@ public sealed class GitSessionCommandHandler
         _ => Task.FromResult<GitCommandResult?>(null),
     };
 
-    private Task<GitCommandResult?> ForCommit(
-        GitLogRow row, string label, Func<string, Task<GitCommandResult>> operation) => row.Hash is null
-        ? Task.FromResult<GitCommandResult?>(null)
-        : RunAsync($"{label} {row.ShortHash}", () => operation(row.Hash));
+    /// <summary>git の 1 コマンドを、多重実行の抑止と実行中・結果の表示つきで走らせる。</summary>
+    public Task<GitCommandResult?> RunAsync(string label, params string[] arguments)
+        => RunAsync(label, () => _git.MutateAsync(arguments));
 
-    /// <summary>この Handler に無い操作（bisect・§24.100）も、同じ多重実行の抑止と実行中・結果の表示で走らせる。</summary>
-    public Task<GitCommandResult?> RunExternalAsync(string label, Func<Task<GitCommandResult>> operation)
-        => RunAsync(label, operation);
+    public Task<GitCommandResult?> RunAsync(string label, Func<GitService, Task<GitCommandResult>> operation)
+        => RunAsync(label, () => operation(_git));
 
-    private async Task<GitCommandResult?> RunAsync(string label, Func<Task<GitCommandResult>> operation)
+    public async Task<GitCommandResult?> RunAsync(string label, Func<Task<GitCommandResult>> operation)
     {
         if (Interlocked.CompareExchange(ref _busy, 1, 0) != 0) return null;
         StatusChanged?.Invoke(this, new(true, false, $"{label}を実行中…"));

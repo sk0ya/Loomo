@@ -8,11 +8,7 @@ using sk0ya.Loomo.Services;
 
 namespace sk0ya.Loomo.Tests;
 
-/// <summary>
-/// 左列のツリーの右クリックメニュー（§24.17.3）を、実際にビューを組んで確かめる。1つの TreeView に付けられる
-/// メニューは1つなので、行の種類で項目を出し分け、ワークツリーの項目はブランチの行では「ワークツリー」の
-/// 下位メニューに、ブランチを持たないワークツリーの行では最上段へ持ち上げる。
-/// </summary>
+/// <summary>Git ペインの右クリックの並び（§24.17.3）。行の種類・選んだ件数で何が出るかと、項目が実際の git に効くこと。</summary>
 [Collection(WpfViewTests.Name)]
 public sealed class GitPaneTreeMenuViewTests
 {
@@ -22,75 +18,76 @@ public sealed class GitPaneTreeMenuViewTests
 
     private static readonly GitWorktreeInfo Linked = new() { Path = @"C:\work\app.worktrees\feature", Branch = "feature" };
 
-    [Fact]
-    public void ブランチの行ではワークツリーを下位メニューにまとめタグの項目は出さない()
-    {
-        _host.Run(() =>
-        {
-            var view = CreateView();
-            var node = new BranchTreeNode { Label = "feature", Branch = new GitBranchInfo("feature", false, false, null) };
-            node.Worktree = Linked;
-
-            Assert.True(view.PrepareTreeMenu(node));
-
-            var menu = TreeMenu(view);
-            var worktree = (MenuItem)view.FindName("BranchMenuWorktree")!;
-            Assert.Equal(Visibility.Visible, worktree.Visibility);
-            Assert.Contains("feature", (string)worktree.Header);
-            Assert.Contains(worktree.Items.OfType<MenuItem>(), item => (string)item.Header == "ワークスペースとして開く");
-            Assert.All(TopLevel(menu, GitTreeMenuKind.Tag), item => Assert.Equal(Visibility.Collapsed, item.Visibility));
-            // 既に別の場所に置いているブランチを、もう一度「別の場所に置く」ことはできない（git が拒む）
-            Assert.Equal(Visibility.Collapsed, ((MenuItem)view.FindName("BranchMenuCreateWorktree")!).Visibility);
-        });
-    }
+    private static readonly GitLogRow Commit = new("* ", "0123456789abcdef0123456789abcdef01234567", "0123456", "作者", "2026-12-31 10:00", "", "件名");
 
     [Fact]
-    public void ブランチを持たないワークツリーの行では項目を最上段へ持ち上げ戻せる()
+    public void ブランチの行ではワークツリーを下位メニューにまとめる() => _host.Run(() =>
     {
-        _host.Run(() =>
-        {
-            var view = CreateView();
-            var menu = TreeMenu(view);
-            var worktree = (MenuItem)view.FindName("BranchMenuWorktree")!;
-            var detached = new BranchTreeNode { Label = "(detached)", IsWorktreeItem = true };
-            detached.Worktree = Linked with { Branch = null, IsDetached = true };
+        var node = new BranchTreeNode { Label = "feature", Branch = new GitBranchInfo("feature", false, false, null) };
+        Assert.Contains("ワークツリーとして別の場所に置く…", Headers(BranchMenu().TreeRows(node)));
 
-            Assert.True(view.PrepareTreeMenu(detached));
-            Assert.Empty(worktree.Items);
-            Assert.Equal(Visibility.Collapsed, worktree.Visibility);
-            var hoisted = TopLevel(menu, GitTreeMenuKind.Worktree).ToList();
-            Assert.NotEmpty(hoisted);
-            // ロック解除・繋ぎ直しは、ロック中／フォルダーが消えたものにだけ出す（この行はどちらでもない）
-            Assert.All(hoisted.Where(item => item.Name is not ("WorktreeMenuUnlock" or "WorktreeMenuRepair")),
-                item => Assert.Equal(Visibility.Visible, item.Visibility));
-            Assert.Equal(Visibility.Collapsed, ((MenuItem)view.FindName("WorktreeMenuUnlock")!).Visibility);
-            Assert.All(TopLevel(menu, null), item => Assert.Equal(Visibility.Collapsed, item.Visibility));
-
-            // 次にブランチの行を開いたら、下位メニューへ戻っている
-            var branch = new BranchTreeNode { Label = "feature", Branch = new GitBranchInfo("feature", false, false, null) };
-            branch.Worktree = Linked;
-            Assert.True(view.PrepareTreeMenu(branch));
-            Assert.Equal(hoisted.Count, worktree.Items.Count);
-            Assert.Empty(TopLevel(menu, GitTreeMenuKind.Worktree));
-        });
-    }
+        node.Worktree = Linked;
+        var items = Items(BranchMenu().TreeRows(node));
+        var worktree = items.Single(item => (string)item.Header == "ワークツリー（feature）");
+        Assert.Contains("ワークスペースとして開く", worktree.Items.OfType<MenuItem>().Select(item => (string)item.Header));
+        // 既に別の場所に置いているブランチを、もう一度「別の場所に置く」ことはできない（git が拒む）
+        Assert.DoesNotContain("ワークツリーとして別の場所に置く…", items.Select(item => (string)item.Header));
+        // リモートが無いのでプッシュは押せない
+        Assert.False(items.Single(item => (string)item.Header == "プッシュ").IsEnabled);
+    });
 
     [Fact]
-    public void フォルダや見出しではメニューを出さない()
+    public void ブランチを持たないワークツリーの行では項目を最上段に出す() => _host.Run(() =>
     {
-        _host.Run(() =>
-        {
-            var view = CreateView();
-            Assert.False(view.PrepareTreeMenu(new BranchTreeNode { Label = "タグ", IsSection = true }));
-        });
+        var node = new BranchTreeNode { Label = "(detached)", IsWorktreeItem = true };
+        node.Worktree = Linked with { Branch = null, IsDetached = true };
+
+        var headers = Headers(BranchMenu().TreeRows(node));
+
+        Assert.Equal("ブランチ元から入れた変更", headers[0]);
+        // ロック解除・繋ぎ直しは、ロック中／フォルダーが消えたものにだけ出す（この行はどちらでもない）
+        Assert.DoesNotContain("ロック解除", headers);
+        Assert.DoesNotContain("動かした先を選んで繋ぎ直す…", headers);
+        Assert.DoesNotContain("チェックアウト", headers);
+    });
+
+    [Fact]
+    public void フォルダや見出しではメニューを出さない() => _host.Run(() =>
+        Assert.Empty(Items(BranchMenu().TreeRows(new BranchTreeNode { Label = "タグ", IsSection = true }))));
+
+    [Fact]
+    public void コミットの項目は選んだ件数で替わり区切りは重ならない() => _host.Run(() =>
+    {
+        var menu = new GitCommitMenu(ViewModel(), new GitDialogs(() => null));
+        var one = new ContextMenu();
+        Assert.True(MenuRow.Fill(one, menu.Rows([Commit])));
+        Assert.Contains("作業ツリーと比較（このコミット以降の変更すべて）", one.Items.OfType<MenuItem>().Select(i => (string)i.Header));
+        Assert.DoesNotContain("この版のファイル", one.Items.OfType<MenuItem>().Select(i => (string)i.Header));   // ファイル履歴のときだけ
+        Assert.IsNotType<Separator>(one.Items[^1]);
+        Assert.All(Enumerable.Range(1, one.Items.Count - 1),
+            i => Assert.False(one.Items[i] is Separator && one.Items[i - 1] is Separator));
+
+        Assert.Contains("選択したコミットをスカッシュ（1つにまとめる）…", Rewrite([Commit, Commit]));
+        Assert.DoesNotContain("ここからインタラクティブリベース…", Rewrite([Commit, Commit]));
+        Assert.Contains("ここからインタラクティブリベース…", Rewrite([Commit]));
+        Assert.Empty(menu.Rows([]));
+
+        IEnumerable<string> Rewrite(IReadOnlyList<GitLogRow> rows)
+            => menu.Rows(rows).Single(row => row?.Header == "履歴を書き換える")!.Items.OfType<MenuRow>().Select(row => row.Header);
+    });
+
+    private static List<MenuItem> Items(IEnumerable<MenuRow?> rows)
+    {
+        var menu = new ContextMenu();
+        MenuRow.Fill(menu, rows);
+        return menu.Items.OfType<MenuItem>().ToList();
     }
 
-    private static ContextMenu TreeMenu(GitSessionView view) => ((TreeView)view.FindName("BranchList")!).ContextMenu!;
+    private static List<string> Headers(IEnumerable<MenuRow?> rows) => Items(rows).Select(item => (string)item.Header).ToList();
 
-    private static IEnumerable<FrameworkElement> TopLevel(ContextMenu menu, string? tag)
-        => menu.Items.OfType<FrameworkElement>().Where(item => (item.Tag as string) == tag);
+    private static GitBranchMenu BranchMenu() => new(ViewModel(), new GitDialogs(() => null));
 
-    private static GitSessionView CreateView()
+    private static Func<GitSessionViewModel?> ViewModel()
     {
         var root = Path.Combine(Path.GetTempPath(), "loomo-git-tree-menu", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -101,6 +98,6 @@ public sealed class GitPaneTreeMenuViewTests
         var vm = new GitSessionViewModel(git, new FakeEditorService(), query,
             new GitSessionCommandHandler(git), new GitHistoryViewModel(query),
             new GitRepositoryStripViewModel(git, workspace));
-        return new GitSessionView { DataContext = vm };
+        return () => vm;
     }
 }

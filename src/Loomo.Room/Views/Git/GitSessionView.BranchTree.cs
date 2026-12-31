@@ -8,60 +8,12 @@ using sk0ya.Loomo.App.ViewModels;
 namespace sk0ya.Loomo.App.Views;
 
 /// <summary>
-/// GitSessionView: 左列のツリー（ブランチ・ワークツリー・タグ・サブモジュール、§24.17.3）の右クリックメニューの
-/// 出し分けと、ふだん畳んでおく絞り込み欄。
+/// GitSessionView: 左列のツリー（§24.17.3）の、ふだん畳んでおく絞り込み欄。
 /// </summary>
 public partial class GitSessionView
 {
-    /// <summary>「ワークツリー」の下位メニューの中身。ブランチの行ではその下位メニューに、ブランチを持たない
-    /// ワークツリーの行ではメニューの最上段へ持ち上げて出す（1項目だけの下位メニューを開かせない）。</summary>
-    private List<FrameworkElement> _treeMenuWorktreeItems = new();
-
     /// <summary>絞り込み欄を開いているか（文字を打った／"/"）。フォーカスが外れたら畳む。</summary>
     private bool _branchFilterOpen;
-
-    private void CaptureTreeMenuWorktreeItems()
-        => _treeMenuWorktreeItems = BranchMenuWorktree.Items.OfType<FrameworkElement>().ToList();
-
-    /// <summary>
-    /// ツリーの右クリック（と単クリックのメニュー）を行の種類に合わせる。項目の <c>Tag</c> が種類の印で、
-    /// 印の無い項目はブランチ用。ブランチの可否（チェックアウトできるか等）はこの後で
-    /// <see cref="GitBranchTreeMenuController"/> が付ける。
-    /// </summary>
-    internal bool PrepareTreeMenu(BranchTreeNode node)
-    {
-        var kind = GitTreeMenuKind.Of(node);
-        if (kind is null || BranchList.ContextMenu is not { } menu)
-            return false;
-
-        MoveWorktreeItems(menu, hoist: kind == GitTreeMenuKind.Worktree);
-        foreach (var element in menu.Items.OfType<FrameworkElement>())
-            element.Visibility = GitTreeMenuKind.IsVisible(element.Tag as string, kind, node.HasWorktree)
-                ? Visibility.Visible : Visibility.Collapsed;
-        // git は同じブランチを2か所に置けないので、既に置いているブランチには「別の場所に置く」を出さない。
-        BranchMenuCreateWorktree.Visibility = kind == GitTreeMenuKind.Branch && !node.HasWorktree && node.Branch?.IsRemote != true
-            ? Visibility.Visible : Visibility.Collapsed;
-
-        if (node.Worktree is { } worktree)
-        {
-            BranchMenuWorktree.Header = $"ワークツリー（{worktree.FolderName}）";
-            PrepareWorktreeMenu(worktree);
-        }
-        return true;
-    }
-
-    private void MoveWorktreeItems(ContextMenu menu, bool hoist)
-    {
-        if (_treeMenuWorktreeItems.Count == 0) return;
-        var target = hoist ? menu.Items : BranchMenuWorktree.Items;
-        if (target.Contains(_treeMenuWorktreeItems[0])) return;
-        var source = hoist ? BranchMenuWorktree.Items : menu.Items;
-        foreach (var item in _treeMenuWorktreeItems)
-        {
-            source.Remove(item);
-            target.Add(item);
-        }
-    }
 
     // ===== 絞り込み欄（ふだん畳む）=====
 

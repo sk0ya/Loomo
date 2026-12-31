@@ -35,13 +35,6 @@ internal static class GitSessionSelectionPresenter
             ? clickedBranch
             : selectedBranch;
 
-    internal static void OpenCommitDiff(
-        GitSessionViewModel? viewModel, System.Collections.IEnumerable selectedItems)
-    {
-        if (viewModel is not null)
-            viewModel.OpenDiffForCommits(GitCommitSelectionMapper.Commits(selectedItems));
-    }
-
     private static DependencyObject? FindRowContainer(object? originalSource)
     {
         var element = originalSource as DependencyObject;

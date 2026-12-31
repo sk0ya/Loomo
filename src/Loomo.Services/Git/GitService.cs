@@ -212,7 +212,6 @@ public sealed class GitService
     /// フォルダー」で、<b>互換の口</b>——新しいコードは <see cref="ForPath"/> で対象を明示する（§40.3 規約2）。</summary>
     public string? RootPath => _rootState.CurrentRoot;
 
-
     /// <summary>Git 操作の対象フォルダーを明示的に切り替える（ワークスペースフォルダーでなければ無視）。</summary>
     public void SetActiveRoot(string? path) => _rootState.SetRoot(path);
 
@@ -891,8 +890,6 @@ public sealed class GitService
         return gitDir is not null && System.IO.File.Exists(System.IO.Path.Combine(gitDir, "BISECT_START"));
     }
 
-    public Task<GitCommandResult> CheckoutCommitAsync(string hash) => _branches.CheckoutCommitAsync(hash);
-
     public Task<GitCommandResult> CreateBranchAsync(string name, string? startPoint = null) =>
         _branches.CreateBranchAsync(name, startPoint);
 
@@ -903,8 +900,6 @@ public sealed class GitService
         => _branches.CreateTagAsync(name, target, message);
 
     public Task<GitCommandResult> DeleteTagAsync(string name) => _branches.DeleteTagAsync(name);
-    public Task<GitCommandResult> PushTagAsync(string name) => _branches.PushTagAsync(name);
-    public Task<GitCommandResult> PushAllTagsAsync() => _branches.PushAllTagsAsync();
 
     public Task<GitCommandResult> SubmoduleInitAsync(string? path = null) => string.IsNullOrEmpty(path)
         ? _submodules.InitializeAsync()
@@ -912,8 +907,6 @@ public sealed class GitService
 
     public Task<GitCommandResult> SubmoduleUpdateAsync(string? path = null, bool init = true, bool recursive = true)
         => _submodules.UpdateAsync(path, init, recursive);
-
-    public Task<GitCommandResult> SubmoduleSyncAsync() => _submodules.SynchronizeAsync();
 
     public Task<GitCommandResult> MergeAsync(string branch, GitMergeStrategy strategy = GitMergeStrategy.Default) =>
         _merge.MergeAsync(branch, strategy);
@@ -926,10 +919,6 @@ public sealed class GitService
     public Task<GitCommandResult> RebaseSkipAsync() => _rebase.SkipAsync();
     public Task<GitCommandResult> RebaseAbortAsync() => _rebase.AbortAsync();
 
-    public Task<GitCommandResult> CherryPickAsync(string hash) => _merge.CherryPickAsync(hash);
-
-    /// <summary>コミットせずに変更だけ取り込む（<c>cherry-pick --no-commit</c>）。</summary>
-    public Task<GitCommandResult> CherryPickNoCommitAsync(string hash) => _merge.CherryPickNoCommitAsync(hash);
     public Task<GitCommandResult> CherryPickContinueAsync() => _merge.ContinueCherryPickAsync();
     public Task<GitCommandResult> CherryPickSkipAsync() => _merge.SkipCherryPickAsync();
     public Task<GitCommandResult> CherryPickAbortAsync() => _merge.AbortCherryPickAsync();
@@ -944,9 +933,6 @@ public sealed class GitService
     public Task<GitCommandResult> ApplyMailboxAbortAsync() => _merge.AbortApplyMailboxAsync();
 
     public Task<GitCommandResult> RevertAsync(string hash) => _merge.RevertAsync(hash);
-
-    /// <summary>打ち消しコミットを作らず、打ち消す変更だけ作業ツリーへ入れる（<c>revert --no-commit</c>）。</summary>
-    public Task<GitCommandResult> RevertNoCommitAsync(string hash) => _merge.RevertNoCommitAsync(hash);
 
     public Task<GitCommandResult> StashPushAsync(string? message, bool includeUntracked) =>
         _stashes.PushAsync(message, includeUntracked);
@@ -963,8 +949,6 @@ public sealed class GitService
 
     public Task<GitCommandResult> ApplyCachedPatchAsync(string patch, bool reverse) =>
         _diff.ApplyCachedPatchAsync(patch, reverse);
-
-    public Task<GitCommandResult> ResetAsync(string hash, GitResetMode mode) => _rebase.ResetAsync(hash, mode);
 
     public Task<string> GetCommitMessageAsync(
         string hash, System.Threading.CancellationToken cancellationToken = default) =>
@@ -990,6 +974,9 @@ public sealed class GitService
         => _rebase.InteractiveRebaseAsync(fromHash, plan, newMessages);
 
     public Task<GitCommandResult> RunAsync(params string[] args) => _runner.RunAsync(args);
+
+    /// <summary>リポジトリを変える 1 コマンドを走らせ、変わったことを知らせる。</summary>
+    public Task<GitCommandResult> MutateAsync(params string[] args) => _mutations.ExecuteAsync(args);
 
     /// <summary>外部変更を取り込む前など、次の照会を必ず Git へ通すためのキャッシュ破棄。</summary>
     /// <summary>ワークツリー一覧のキャッシュだけを捨てる。ワークツリーは Loomo の外（エージェント等）で作られ・

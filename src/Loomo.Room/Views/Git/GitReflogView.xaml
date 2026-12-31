@@ -182,8 +182,7 @@
                          VirtualizingPanel.VirtualizationMode="Recycling"
                          MouseDoubleClick="OnRowDoubleClick"
                          PreviewKeyDown="OnListKeyDown"
-                         PreviewMouseRightButtonDown="OnListRightClickSelect"
-                         ContextMenuOpening="OnContextMenuOpening">
+                         PreviewMouseRightButtonDown="OnListRightClickSelect">
                     <ListBox.GroupStyle>
                         <GroupStyle>
                             <GroupStyle.HeaderTemplate>
@@ -225,30 +224,6 @@
                             </DockPanel>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
-                    <!-- 行の右クリック。上から「見る」→「取り戻す・戻す」→「写す」。 -->
-                    <ListBox.ContextMenu>
-                        <ContextMenu>
-                            <MenuItem Header="このコミットの差分を表示" FontWeight="SemiBold" Click="OnShowCommitDiff" />
-                            <MenuItem x:Name="MenuOperationDiff" Header="この操作で変わった内容を表示（前 → 後）"
-                                      Click="OnShowOperationDiff" />
-                            <MenuItem Header="作業ツリーと比較" Click="OnCompareWorkingTree" />
-                            <MenuItem x:Name="MenuShowInHistory" Header="コミット履歴で表示" Click="OnShowInHistory" />
-                            <Separator />
-                            <MenuItem Header="ここから新しいブランチを作成…（取り戻す）" Click="OnCreateBranch" />
-                            <MenuItem Header="チェックアウト（detached HEAD）" Click="OnCheckout" />
-                            <MenuItem Header="現在のブランチをこの状態へ戻す">
-                                <MenuItem Header="soft（コミットだけ戻す・変更はステージに残す）" Click="OnResetSoft" />
-                                <MenuItem Header="mixed（ステージも戻す・変更は作業ツリーに残す）" Click="OnResetMixed" />
-                                <MenuItem Header="hard（作業ツリーごと戻す）…" Click="OnResetHard" />
-                            </MenuItem>
-                            <Separator />
-                            <MenuItem Header="コピー">
-                                <MenuItem Header="ハッシュ" Click="OnCopyHash" />
-                                <MenuItem Header="位置指定（HEAD@{n}）" Click="OnCopySelector" />
-                                <MenuItem Header="説明" Click="OnCopyDescription" />
-                            </MenuItem>
-                        </ContextMenu>
-                    </ListBox.ContextMenu>
                 </ListBox>
 
                 <TextBlock Margin="16,20" HorizontalAlignment="Center" VerticalAlignment="Top"
@@ -309,16 +284,7 @@
                         <Button Style="{StaticResource ReflogActionButton}" Content="＋ ブランチを作成…" Click="OnCreateBranch"
                                 ToolTip="このコミットから新しいブランチを作る（辿れないコミットを取り戻す定番の方法）" />
                         <Button x:Name="ResetButton" Style="{StaticResource ReflogActionButton}" Content="この状態へ戻す ▾"
-                                Click="OnResetButtonClick"
-                                ToolTip="現在のブランチをこのコミットへリセットする（soft／mixed／hard を選ぶ）">
-                            <Button.ContextMenu>
-                                <ContextMenu>
-                                    <MenuItem Header="soft（コミットだけ戻す・変更はステージに残す）" Click="OnResetSoft" />
-                                    <MenuItem Header="mixed（ステージも戻す・変更は作業ツリーに残す）" Click="OnResetMixed" />
-                                    <MenuItem Header="hard（作業ツリーごと戻す）…" Click="OnResetHard" />
-                                </ContextMenu>
-                            </Button.ContextMenu>
-                        </Button>
+                                ToolTip="現在のブランチをこのコミットへリセットする（soft／mixed／hard を選ぶ）" />
                     </WrapPanel>
 
                     <TextBlock Margin="0,4,0,2" FontSize="{DynamicResource Fs11}" FontWeight="SemiBold"
@@ -345,12 +311,6 @@
                             </DockPanel>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
-                    <ListBox.ContextMenu>
-                        <ContextMenu>
-                            <MenuItem Header="差分を別ウィンドウで表示" FontWeight="SemiBold" Click="OnDetailFileDiffWindow" />
-                            <MenuItem Header="パスをコピー" Click="OnDetailFileCopyPath" />
-                        </ContextMenu>
-                    </ListBox.ContextMenu>
                 </ListBox>
 
                 <GridSplitter Grid.Row="2" Style="{DynamicResource GitRowSplitter}" />
