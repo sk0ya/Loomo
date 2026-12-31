@@ -62,6 +62,7 @@ public partial class ShellWindow {
         AttachEditorSupportMirrorLinks(view);
         return item;
     }
+    /// <summary>タブを別ウィンドウへ出す。TABS の右クリックと、ペインのヘッダーのタブの右クリックが使う。</summary>
     private void OnSidebarTabDetachRequested(object? sender, TabEntryViewModel tab) {
         if (tab.Kind == TabEntryKind.Terminal) {
             MoveTerminalToWindow(tab.Id);
@@ -75,17 +76,6 @@ public partial class ShellWindow {
         if (item is not null)
             Detached.Detach(item);
     }
-    private void OnDetachEditorPane(object sender, RoutedEventArgs e) {
-        var id = _editorViews?.FocusedTabId ?? _activeEditorTab?.Id;
-        if (id is { } tabId && TryCreateEditorMirrorItem(tabId) is { } item)
-            Detached.Detach(item);
-    }
-    private void OnDetachTerminalPane(object sender, RoutedEventArgs e) {
-        if ((_terminalViews?.FocusedTabId ?? _activeTerminalTab?.Id) is { } id)
-            MoveTerminalToWindow(id);
-    }
-    private void OnDetachBrowserPane(object sender, RoutedEventArgs e)
-        => Detached.Detach(CreateBrowserSpinoffItem(_activeBrowserTab));
     private void OnDetachEditorSupport(object sender, RoutedEventArgs e) {
         var source = (_editorSupport.Source ?? _activeEditorTab)?.Control;
         if (source is null)

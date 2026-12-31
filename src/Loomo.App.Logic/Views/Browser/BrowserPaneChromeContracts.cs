@@ -31,7 +31,6 @@ internal interface IBrowserPaneChromeHost
     void OnPaneTitleMouseDown(object sender, MouseButtonEventArgs e);
     void OnPaneTitleMouseMove(object sender, MouseEventArgs e);
     void OnHidePane(object sender, RoutedEventArgs e);
-    void OnDetachBrowserPane(object sender, RoutedEventArgs e);
     void OnTabOverflowClick(object sender, RoutedEventArgs e);
     void OnPaneHeaderTitleMouseDown(object sender, MouseButtonEventArgs e);
     void OnPaneHeaderTitleRightClick(object sender, MouseButtonEventArgs e);

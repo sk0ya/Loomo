@@ -41,6 +41,7 @@ public partial class ShellWindow {
         AddPaneHeaderCloseItem(menu, "これより前のタブを閉じる", tab, WorkspaceTabCloseScope.Before, enabled: index > 0);
         AddPaneHeaderCloseItem(menu, "すべて閉じる", tab, WorkspaceTabCloseScope.All, enabled: true);
         AddPaneHeaderTileItems(menu, tab);
+        AddPaneHeaderDestinationItems(menu, tab);
         if (tab.CanRename) {
             menu.Items.Add(new Separator());
             var rename = new MenuItem { Header = "名前を付ける…" };
@@ -65,6 +66,27 @@ public partial class ShellWindow {
         if (tab.Kind == TabEntryKind.Editor)
             AddEditorFileMenuItems(menu, tab);
         menu.IsOpen = true;
+    }
+
+    /// <summary>タブの行き先（別ウィンドウ・他の Loomo・ほかのワークツリー）とピン留め。項目名も処理も TABS の右クリックと同じ。</summary>
+    private void AddPaneHeaderDestinationItems(ContextMenu menu, TabEntryViewModel tab) {
+        menu.Items.Add(new Separator());
+        AddEditorFileItem(menu, tab.DetachHeader, () => _vm.Tabs.DetachTabCommand.Execute(tab));
+        if (tab.CanOpenInOtherRoom)
+            AddDestinationSubmenu("他の Loomo で開く", item => TabDestinationMenus.FillOtherRoomsAsync(item, tab));
+        if (tab.HasRealFile)
+            AddDestinationSubmenu("ほかのワークツリーで", item => TabDestinationMenus.FillWorktreesAsync(item, tab, _vm.Tabs));
+        if (tab.CanShelve)
+            AddEditorFileItem(menu, tab.IsPinned ? "ピン留めを外す" : "ピン留め", () => _vm.Tabs.TogglePinTabCommand.Execute(tab));
+
+        void AddDestinationSubmenu(string header, Func<MenuItem, Task> fill) {
+            var item = AddEditorFileSubmenu(menu, header);
+            item.Items.Add(new MenuItem { Header = TabDestinationMenus.SearchingHeader, IsEnabled = false });   // ▸ を出すための仮置き
+            item.SubmenuOpened += (_, e) => {
+                if (ReferenceEquals(e.OriginalSource, item))   // 子の SubmenuOpened も上がってくる
+                    _ = fill(item);
+            };
+        }
     }
 
     private void AddPaneHeaderCloseItem(

@@ -49,7 +49,6 @@ public partial class ShellWindow : IBrowserPaneView, IBrowserPaneChromeHost {
     void IBrowserPaneChromeHost.OnPaneTitleMouseDown(object sender, MouseButtonEventArgs e) => OnPaneTitleMouseDown(sender, e);
     void IBrowserPaneChromeHost.OnPaneTitleMouseMove(object sender, MouseEventArgs e) => OnPaneTitleMouseMove(sender, e);
     void IBrowserPaneChromeHost.OnHidePane(object sender, RoutedEventArgs e) => OnHidePane(sender, e);
-    void IBrowserPaneChromeHost.OnDetachBrowserPane(object sender, RoutedEventArgs e) => OnDetachBrowserPane(sender, e);
     void IBrowserPaneChromeHost.OnTabOverflowClick(object sender, RoutedEventArgs e) => OnTabOverflowClick(sender, e);
     void IBrowserPaneChromeHost.OnPaneHeaderTitleMouseDown(object sender, MouseButtonEventArgs e) => OnPaneHeaderTitleMouseDown(sender, e);
     void IBrowserPaneChromeHost.OnPaneHeaderTitleRightClick(object sender, MouseButtonEventArgs e) => OnPaneHeaderTitleRightClick(sender, e);
