@@ -20,9 +20,10 @@ namespace sk0ya.Loomo.Pty.Host;
 /// <param name="loomoAlive">Loomo が動いているか。null なら、話したことのある Loomo か、同じ名前の本体のプロセスが生きているかで見る。</param>
 /// <param name="otherLoomoAlive">終わろうとしている Loomo のほかに、まだホストと話していない Loomo が動いているか。null なら同じ実行ファイル名の
 /// プロセスで見る。テストは差し替える：同じ名前（testhost）の別のテスト実行が並んでいると「最後」と見なされず、時間切れになる。</param>
+/// <param name="heapTrim">落ち着いたときのヒープの片付け（§34.17）。null ならしない（テストの既定：テストのプロセスごと止めない）。</param>
 internal sealed class PtyHostServer(string pipeName, TimeSpan? idleExit, Action? lastClientLeft = null, string? archiveDirectory = null,
     string? restoreDirectory = null, TimeSpan? abandonedExit = null, Func<bool>? loomoAlive = null,
-    Func<bool>? otherLoomoAlive = null)
+    Func<bool>? otherLoomoAlive = null, HostHeapTrim? heapTrim = null)
 {
     private readonly object _gate = new();
     private readonly Dictionary<Guid, HostSession> _sessions = new();
@@ -373,6 +374,7 @@ internal sealed class PtyHostServer(string pipeName, TimeSpan? idleExit, Action?
         while (true)
         {
             Thread.Sleep(TimeSpan.FromSeconds(2));
+            heapTrim?.Tick();   // 見回りのスレッドを増やさず、ここに相乗りする
             List<HostSession> expired;
             var now = DateTime.UtcNow;
             lock (_gate)

@@ -20,7 +20,7 @@ try
     new PtyHostServer(pipeName, idleExit: TimeSpan.FromMinutes(1), lastClientLeft: () => Environment.Exit(0),
         archiveDirectory: TerminalArchive.DefaultDirectory, restoreDirectory: TerminalScreenRestore.DefaultDirectory,
         // 版の入れ替えの隙間（数秒）や、落ちた Loomo を開き直すまでの間は待つ。それを過ぎても誰もいなければ片付ける。
-        abandonedExit: TimeSpan.FromMinutes(10)).Run();
+        abandonedExit: TimeSpan.FromMinutes(10), heapTrim: new HostHeapTrim()).Run();
     return 0;
 }
 catch (Exception ex)
