@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Windows.Input;
 using Xunit;
 using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.Services;
@@ -10,6 +11,18 @@ namespace sk0ya.Loomo.Tests;
 public sealed class AwaySummaryTests
 {
     private static readonly DateTime T0 = new(2026, 10, 5, 3, 0, 0, DateTimeKind.Utc);
+
+    [Theory]
+    [InlineData(Key.A, true)]
+    [InlineData(Key.Escape, true)]
+    [InlineData(Key.Down, true)]
+    [InlineData(Key.ImeProcessed, true)]   // 日本語入力中の打鍵
+    [InlineData(Key.LeftAlt, false)]
+    [InlineData(Key.LWin, false)]
+    [InlineData(Key.RightShift, false)]
+    [InlineData(Key.LeftCtrl, false)]
+    public void TypingDismissesTheCardButModifiersAloneDoNot(Key key, bool dismisses) =>
+        Assert.Equal(dismisses, AwaySummaryFeature.IsDismissKey(key));
 
     [Fact]
     public void ShortDeactivationIsNotAway()

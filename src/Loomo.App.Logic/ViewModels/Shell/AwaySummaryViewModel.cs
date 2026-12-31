@@ -8,7 +8,7 @@ namespace sk0ya.Loomo.App.ViewModels;
 /// <summary>
 /// 「留守中に起きたこと」のカード（右下・トーストの上）。§24.22。
 /// <para>トーストと違って<b>自動では消えない</b>——離れていた人が戻って最初に読むもので、5秒で消えたら
-/// 読む前に無くなる。閉じるのは ×・Esc、手を付けずに置いた時間（留守中のまとめだけ・ShellWindow が数える）、
+/// 読む前に無くなる。閉じるのは ×、キー入力と手を付けずに置いた時間（留守中のまとめだけ・AwaySummaryFeature が見る）、
 /// 次の離席から戻ったとき（新しいまとめで置き換わる）。
 /// 行を押すと、その出来事の「次の一手」を開く（開き方は ShellWindow が決める）。</para>
 /// </summary>
@@ -37,7 +37,7 @@ public sealed partial class AwaySummaryViewModel : ObservableObject
     /// （§24.23）で置き換わっても別に覚えておく。</summary>
     public AwaySummary? LastAway { get; private set; }
 
-    /// <summary>戻ったときに<b>向こうから</b>出したまとめ。手を付けずに置けば消え、Esc でも閉じる。自分で開いた
+    /// <summary>戻ったときに<b>向こうから</b>出したまとめ。手を付けずに置けば消え、キーを打っても閉じる。自分で開いた
     /// もの（「この日のまとめ」§24.23・「もう一度表示」）は読みに来たものなので、× で閉じるまで残す。</summary>
     public bool AutoDismiss { get; private set; }
 

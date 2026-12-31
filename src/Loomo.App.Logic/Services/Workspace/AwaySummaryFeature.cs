@@ -136,15 +136,18 @@ internal sealed class AwaySummaryFeature(
             _dismissTimer.Start();
     }
 
-    /// <summary>キー入力：戻りの合図に加えて、Esc で向こうから出したまとめを閉じる。Esc は<b>食べない</b>——Vim の
-    /// 挿入モード抜けやダイアログの取り消しはそのまま効き、ついでにカードも片付く（読み損ねても「もう一度表示」で戻せる）。
-    /// 自分で開いたまとめ（この日のまとめ・もう一度表示）は Esc では閉じない——Vim では Esc は息をするように押す。</summary>
+    /// <summary>キー入力：戻りの合図に加えて、向こうから出したまとめを閉じる——打ち始めた人はもう仕事に戻っている。
+    /// キーは<b>食べない</b>（打った文字も Esc もそのまま届く。読み損ねても「もう一度表示」で戻せる）。
+    /// 自分で開いたまとめ（この日のまとめ・もう一度表示）は読みに来たものなので、キーでは閉じない。</summary>
     private void OnKey(KeyEventArgs e)
     {
         OnInput();
-        if (e.Key == Key.Escape && card is { IsVisible: true, AutoDismiss: true })
+        if (IsDismissKey(e.Key == Key.System ? e.SystemKey : e.Key) && card is { IsVisible: true, AutoDismiss: true })
             card.CloseCommand.Execute(null);
     }
+
+    /// <summary>まとめを閉じるキーか。修飾キーだけの押下は数えない（Alt+Tab や Win+Shift+S は打ち始めた合図ではない）。</summary>
+    internal static bool IsDismissKey(Key key) => key != Key.None && !KeyChord.IsModifierKey(key);
 
     private void OnInput()
     {
