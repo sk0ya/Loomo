@@ -37,7 +37,7 @@ internal static class ExternalOpenRouting
         if (request.WorkspaceFolder is { } folder)
         {
             var owner = instances
-                .Where(i => i.Folders.Any(f => SamePath(f, folder)))
+                .Where(i => i.Folders.Any(f => FilePathRelations.AreEqual(f, folder)))
                 .MaxBy(i => i.LastActiveUtc);
             folders[owner?.ProcessId ?? self] = folder;
         }
@@ -61,7 +61,7 @@ internal static class ExternalOpenRouting
             // 含む部屋が無い：リンクが指す部屋のフォルダーがあれば、自分がその部屋を開いてそこで。
             // （フォルダーを開いている部屋があれば OwnerOf がそれを返しているので、ここへ来るのはどこも開いていないとき）
             // 自分が別のフォルダーを開く役を既に持っていれば、そちらを優先して直近の部屋へ回す。
-            if (location.Folder is { } linkFolder && (!folders.TryGetValue(self, out var own) || SamePath(own, linkFolder)))
+            if (location.Folder is { } linkFolder && (!folders.TryGetValue(self, out var own) || FilePathRelations.AreEqual(own, linkFolder)))
             {
                 folders[self] = linkFolder;
                 Add(locations, self, location);
@@ -101,20 +101,5 @@ internal static class ExternalOpenRouting
         if (!map.TryGetValue(key, out var list))
             map[key] = list = [];
         list.Add(value);
-    }
-
-    private static bool SamePath(string a, string b)
-    {
-        try
-        {
-            return string.Equals(
-                Path.TrimEndingDirectorySeparator(Path.GetFullPath(a)),
-                Path.TrimEndingDirectorySeparator(Path.GetFullPath(b)),
-                StringComparison.OrdinalIgnoreCase);
-        }
-        catch (Exception)
-        {
-            return false;
-        }
     }
 }

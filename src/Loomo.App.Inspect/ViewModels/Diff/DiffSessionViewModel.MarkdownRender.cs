@@ -1,6 +1,4 @@
-using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
-using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.Core.Diff;
 using sk0ya.Loomo.Core.Markdown;
 using static sk0ya.Loomo.App.Services.DiffContent;

@@ -53,12 +53,7 @@ internal sealed partial class BrowserImportFeature
     /// <b>Chrome から移す唯一の道</b>——アプリ束縛暗号の項目は外から解けないので、
     /// ブラウザ自身に正規の手続き（Windows のログイン認証つき）で書き出させたものを受ける。</summary>
     private async Task ImportPasswordsFromCsvAsync(BrowserImportWorkflowController workflow) {
-        var dialog = new Microsoft.Win32.OpenFileDialog {
-            Title = "ブラウザが書き出したパスワード CSV",
-            Filter = "CSV ファイル|*.csv|すべてのファイル|*.*",
-        };
-        if (dialog.ShowDialog() != true)
-            return;
-        await workflow.ImportPasswordsFromCsvAsync(dialog.FileName);
+        if (FilePicker.Open("ブラウザが書き出したパスワード CSV", "CSV ファイル (*.csv)|*.csv") is { } path)
+            await workflow.ImportPasswordsFromCsvAsync(path);
     }
 }

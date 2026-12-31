@@ -125,7 +125,7 @@ internal sealed partial class BoxController : IDisposable
         _searchIn = state.SearchIn;
         foreach (var folder in state.Rooms)
             Add(folder);
-        BoxRoom? Find(string? folder) => folder is null ? null : _layout.Rooms.FirstOrDefault(r => SamePath(r.Folder, folder));
+        BoxRoom? Find(string? folder) => folder is null ? null : _layout.Rooms.FirstOrDefault(r => FilePathRelations.AreEqual(r.Folder, folder));
         if (Find(state.Left) is { } left && Find(state.Right) is { } right)
             _layout.RestorePair(left, right);
         if (_layout.Rooms.Count == 0 && request.IsEmpty)
@@ -689,9 +689,6 @@ internal sealed partial class BoxController : IDisposable
 
     private BoxRoom? RoomOf(Guid workspace) => _layout.Rooms.FirstOrDefault(r => !r.HasEnded && r.Report.WorkspaceId == workspace);
 
-    private static bool SamePath(string? a, string? b)
-        => a is not null && b is not null && string.Equals(Path.TrimEndingDirectorySeparator(a), Path.TrimEndingDirectorySeparator(b), StringComparison.OrdinalIgnoreCase);
-
     // ── 頼みを受ける
 
     private async Task<InstanceRelay.Reply?> FromOutsideAsync(InstanceRelay.Message message)
@@ -809,7 +806,7 @@ internal sealed partial class BoxController : IDisposable
         if (report.Folder is { } opened)
         {
             room.Folder = opened;
-            if (!SamePath(folder, opened))
+            if (!FilePathRelations.AreEqual(folder, opened))
                 _view?.AddRecent(opened, report.Label);
         }
         if (first)
@@ -1114,10 +1111,10 @@ internal sealed partial class BoxController : IDisposable
     /// <summary>そのワークスペースのタブへ移って（開いていなければ新しいタブで）、頼まれたものを開く。</summary>
     private async Task OpenInAsync(string folder, ExternalOpenRequest request)
     {
-        if (_layout.Rooms.FirstOrDefault(r => !r.HasEnded && SamePath(r.Folder, folder)) is not { } room)
+        if (_layout.Rooms.FirstOrDefault(r => !r.HasEnded && FilePathRelations.AreEqual(r.Folder, folder)) is not { } room)
         {
             // ほかの Loomo の窓で開いているなら、2 つ目を開かずそちらへ渡す。
-            var elsewhere = (await InstanceRelayClient.ProbeAsync()).FirstOrDefault(i => i.Folders.Any(f => SamePath(f, folder)));
+            var elsewhere = (await InstanceRelayClient.ProbeAsync()).FirstOrDefault(i => i.Folders.Any(f => FilePathRelations.AreEqual(f, folder)));
             if (elsewhere is not null && await InstanceRelayClient.OpenAsync(elsewhere.ProcessId, request))
                 return;
             if (Directory.Exists(folder))

@@ -1,10 +1,5 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Editor.Core.Syntax;
-using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.Core.Diff;
 using static sk0ya.Loomo.App.Services.DiffContent;
 

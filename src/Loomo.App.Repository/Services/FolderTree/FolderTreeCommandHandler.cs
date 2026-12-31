@@ -186,7 +186,7 @@ public sealed class FolderTreeCommandHandler
         var sourceDirectories = candidates.Where(Directory.Exists).ToArray();
         var sources = candidates
             .Where(path => !sourceDirectories.Any(parent =>
-                !PathsEqual(path, parent) && IsPathWithin(path, parent)))
+                !FilePathRelations.AreEqual(path, parent) && IsPathWithin(path, parent)))
             .ToArray();
 
         var parent = Path.GetDirectoryName(sources[0])
@@ -278,7 +278,7 @@ public sealed class FolderTreeCommandHandler
         foreach (var file in Directory.EnumerateFiles(directory, "*", options))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (PathsEqual(file, temporary) || PathsEqual(file, destination))
+            if (FilePathRelations.AreEqual(file, temporary) || FilePathRelations.AreEqual(file, destination))
                 continue;
             var relative = Path.GetRelativePath(directory, file).Replace(Path.DirectorySeparatorChar, '/');
             await AddFileAsync(archive, file, entryRoot + "/" + relative, cancellationToken)
@@ -364,12 +364,12 @@ public sealed class FolderTreeCommandHandler
         if (!isDirectory && !File.Exists(source))
             throw new InvalidOperationException("貼り付け元が見つかりません。");
         var targetDir = Resolve(targetDirectory);
-        if (isDirectory && (PathsEqual(source, targetDir) || IsPathUnder(targetDir, source)))
+        if (isDirectory && (FilePathRelations.AreEqual(source, targetDir) || IsPathUnder(targetDir, source)))
             throw new InvalidOperationException("フォルダーを自身の中へは貼り付けできません。");
 
         var name = Path.GetFileName(source.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
         var destination = Resolve(Path.Combine(targetDir, name));
-        if (move && PathsEqual(source, destination)) return new FilePasteResult(destination);
+        if (move && FilePathRelations.AreEqual(source, destination)) return new FilePasteResult(destination);
 
         if (File.Exists(destination) || Directory.Exists(destination))
         {
@@ -586,10 +586,6 @@ public sealed class FolderTreeCommandHandler
         foreach (var directory in Directory.EnumerateDirectories(source))
             CopyDirectoryTree(directory, Path.Combine(destination, Path.GetFileName(directory)));
     }
-
-    private static bool PathsEqual(string left, string right) =>
-        string.Equals(Path.GetFullPath(left).TrimEnd('\\', '/'),
-            Path.GetFullPath(right).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
 
     private static bool IsPathUnder(string path, string directory)
     {

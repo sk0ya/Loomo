@@ -1,7 +1,6 @@
 using System.Net.Http;
 using System.Net.Http.Headers;
 using CommunityToolkit.Mvvm.ComponentModel;
-using sk0ya.Loomo.Services;
 
 namespace sk0ya.Loomo.App.ViewModels;
 

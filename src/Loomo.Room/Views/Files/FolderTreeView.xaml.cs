@@ -72,10 +72,9 @@ public partial class FolderTreeView : UserControl
         if (DataContext is not FolderTreeViewModel vm)
             return;
 
-        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "ワークスペースに追加するフォルダーを選択" };
-        if (dlg.ShowDialog(Window.GetWindow(this)) == true && !vm.AddFolderToWorkspace(dlg.FolderName))
+        if (FilePicker.Folder("ワークスペースに追加するフォルダーを選択") is { } folder && !vm.AddFolderToWorkspace(folder))
             Services.ToastService.Info(
-                $"「{WorkspacePaths.FolderName(dlg.FolderName)}」は追加しませんでした（既にワークスペースに含まれるフォルダーです）。");
+                $"「{WorkspacePaths.FolderName(folder)}」は追加しませんでした（既にワークスペースに含まれるフォルダーです）。");
     }
 
     private void OnTreeMouseDoubleClick(object sender, MouseButtonEventArgs e)

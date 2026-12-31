@@ -1,6 +1,3 @@
-using System.IO;
-using sk0ya.Loomo.Services;
-
 namespace sk0ya.Loomo.App.ViewModels;
 
 /// <summary>

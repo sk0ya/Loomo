@@ -1,5 +1,3 @@
-using System.Windows.Media;
-
 namespace sk0ya.Loomo.App.ViewModels;
 
 /// <summary>カラーピッカーの「テーマの色から」に並べる 1 色（欄の名前と色）。

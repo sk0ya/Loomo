@@ -27,9 +27,9 @@ internal static class MarkdownLocalLinkMoveCoordinator
         var destinationPath = workspace.ResolvePath(Path.Combine(
             documentDirectory,
             Uri.UnescapeDataString(destination).Replace('/', Path.DirectorySeparatorChar)));
-        if (PathsEqual(sourcePath, documentPath))
+        if (FilePathRelations.AreEqual(sourcePath, documentPath))
             throw new InvalidOperationException("編集中の Markdown ファイル自身はこの操作では移動できません。");
-        if (PathsEqual(sourcePath, destinationPath))
+        if (FilePathRelations.AreEqual(sourcePath, destinationPath))
             return new(false, destination);
         if (File.Exists(destinationPath) || Directory.Exists(destinationPath))
             throw new InvalidOperationException("移動先には同名のファイルまたはフォルダーが既にあります。");
@@ -61,9 +61,6 @@ internal static class MarkdownLocalLinkMoveCoordinator
         notifyEntryMoved(sourcePath, destinationPath, isDirectory);
         return new(true, destination);
     }
-
-    private static bool PathsEqual(string left, string right)
-        => string.Equals(Path.GetFullPath(left), Path.GetFullPath(right), StringComparison.OrdinalIgnoreCase);
 
     private static IReadOnlyList<string> CreateMissingDirectories(string directory)
     {

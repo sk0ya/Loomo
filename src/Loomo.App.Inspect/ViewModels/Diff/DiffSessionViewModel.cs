@@ -1,20 +1,8 @@
 ﻿using sk0ya.Loomo.App.Views;
-using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.IO;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using sk0ya.Loomo.Core.Abstractions;
 using sk0ya.Loomo.Core.Diff;
-using sk0ya.Loomo.App.Services;
-using sk0ya.Loomo.Services;
-using sk0ya.Loomo.Services.Settings;
 
 namespace sk0ya.Loomo.App.ViewModels;
 

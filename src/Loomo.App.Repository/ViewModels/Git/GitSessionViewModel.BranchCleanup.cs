@@ -1,11 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
-using sk0ya.Loomo.App.Services;
-using sk0ya.Loomo.Services;
-
 namespace sk0ya.Loomo.App.ViewModels;
 
 /// <summary>ブランチを片付けた結果（§24.69）。<see cref="Failed"/> は「名前: 理由」。</summary>

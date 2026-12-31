@@ -3,7 +3,6 @@ using System.Windows.Data;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using sk0ya.Loomo.Core.Git;
-using sk0ya.Loomo.Services;
 
 namespace sk0ya.Loomo.App.ViewModels;
 

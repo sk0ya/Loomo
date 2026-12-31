@@ -225,7 +225,7 @@ internal sealed class DiffSideEditorPresenter : IDisposable
         {
             // 映していたタブが閉じられた：未保存の編集は Editor 側で保存か破棄が済んでいる。ディスクから出し直す。
             var linkClosed = _link is not null && LiveLink() is null;
-            if (!PathEquals(_editablePath, editablePath) || linkClosed)
+            if (!FilePathRelations.AreEqual(_editablePath, editablePath) || linkClosed)
             {
                 _editablePath = Path.GetFullPath(editablePath);
                 OpenEditable(right, _editablePath, keepView: linkClosed);
@@ -513,7 +513,7 @@ internal sealed class DiffSideEditorPresenter : IDisposable
     private void OnDocumentLoaded(VimEditorControl control)
     {
         if (_adopting || _disposed || _right is null || _editablePath is not { } path) return;
-        if (!PathEquals(control.FilePath, path)) return;
+        if (!FilePathRelations.AreEqual(control.FilePath, path)) return;
         if (_link is not null && !ReferenceEquals(_link.Source, control)) return;   // 別のビュー（分割）の読み込み
         OpenEditable(_right, path, keepView: true);
         _ = RediffAsync();
@@ -589,7 +589,7 @@ internal sealed class DiffSideEditorPresenter : IDisposable
         // 取り直している間に別のファイルへ移った（または読み直した）なら捨てる。世代だけでは、
         // 未保存の確認ダイアログの間に割り込んだ継続を止められない。
         if (generation != _rediffGeneration || _disposed
-            || !ReferenceEquals(vm.SideRowsItem, item) || !PathEquals(_editablePath, path)
+            || !ReferenceEquals(vm.SideRowsItem, item) || !FilePathRelations.AreEqual(_editablePath, path)
             || _right.Text != text)
             return;
         vm.ApplyLiveSideRows(rows);
@@ -615,8 +615,4 @@ internal sealed class DiffSideEditorPresenter : IDisposable
         try { target.ScrollToOffset(source.VerticalOffset, source.HorizontalOffset); }
         finally { _syncingScroll = false; }
     }
-
-    private static bool PathEquals(string? a, string? b)
-        => a is not null && b is not null
-           && string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
 }

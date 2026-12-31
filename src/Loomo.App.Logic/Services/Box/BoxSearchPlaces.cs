@@ -34,12 +34,9 @@ internal static class BoxSearchPlaces
     /// <summary>部屋へ渡す場所。選んでいるワークスペースだけなら null（いつもの検索になり、置換もできる）。</summary>
     public static SearchPlace? Resolve(string? value, string? activeRoot, IReadOnlyList<SearchTarget> targets)
         => value == All ? new SearchPlace(AllLabel, targets)
-            : Find(value, targets) is { } one && !Same(one.RootPath, activeRoot) ? new SearchPlace(one.Label, [one])
+            : Find(value, targets) is { } one && !FilePathRelations.AreEqual(one.RootPath, activeRoot) ? new SearchPlace(one.Label, [one])
             : null;
 
     private static SearchTarget? Find(string? value, IReadOnlyList<SearchTarget> targets)
-        => value is null or All ? null : targets.FirstOrDefault(t => Same(t.RootPath, value));
-
-    private static bool Same(string a, string? b)
-        => b is not null && string.Equals(a.TrimEnd('\\', '/'), b.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
+        => value is null or All ? null : targets.FirstOrDefault(t => FilePathRelations.AreEqual(t.RootPath, value));
 }

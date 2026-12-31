@@ -38,19 +38,5 @@ public static class EditorSupportAutoReload
         string? changedPath, IEditorSupportProvider? provider, string? filePath, bool paneShowing)
         => changedPath is not null
            && WatchTarget(provider, filePath, paneShowing) is { } target
-           && PathEquals(changedPath, target);
-
-    /// <summary>同じファイルを指しているか（相対・大文字小文字の違いを吸収する）。</summary>
-    private static bool PathEquals(string left, string right)
-    {
-        try
-        {
-            return string.Equals(
-                Path.GetFullPath(left), Path.GetFullPath(right), StringComparison.OrdinalIgnoreCase);
-        }
-        catch
-        {
-            return string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
-        }
-    }
+           && FilePathRelations.AreEqual(changedPath, target);
 }

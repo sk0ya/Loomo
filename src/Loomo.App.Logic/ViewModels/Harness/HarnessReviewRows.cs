@@ -1,7 +1,5 @@
-using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using sk0ya.Loomo.Core.Harness;
-using sk0ya.Loomo.Services;
 
 namespace sk0ya.Loomo.App.ViewModels;
 

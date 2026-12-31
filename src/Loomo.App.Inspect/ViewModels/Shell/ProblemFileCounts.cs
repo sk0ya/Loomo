@@ -1,8 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-
 namespace sk0ya.Loomo.App.ViewModels;
 
 /// <summary>1ファイル（またはフォルダーの配下全体）のエラーと警告の数（§24.33）。情報・ヒントは数えない

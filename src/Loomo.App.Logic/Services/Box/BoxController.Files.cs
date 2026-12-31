@@ -11,13 +11,13 @@ internal sealed partial class BoxController : IFilesRooms
     /// <summary>開いていないワークスペース（ピン留め、最近使った順）。</summary>
     public IReadOnlyList<FilesTab> ClosedFilesTabs()
         => [.. (_workspaces?.Workspaces ?? [])
-            .Where(w => !string.IsNullOrWhiteSpace(w.RootPath) && !_layout.Rooms.Any(r => !r.Closing && SamePath(r.Folder, w.RootPath)))
+            .Where(w => !string.IsNullOrWhiteSpace(w.RootPath) && !_layout.Rooms.Any(r => !r.Closing && FilePathRelations.AreEqual(r.Folder, w.RootPath)))
             .OrderByDescending(w => w.IsPinned).ThenByDescending(w => w.LastUsedUtc)
             .Select(w => new FilesTab(w.RootPath, w.Label, [.. w.Folders.Select(f => f.Path)], IsActive: false, IsOpen: false))];
 
     public void OpenWorkspace(string folder) => _ = OpenInAsync(folder, new ExternalOpenRequest(folder, [], []));
 
-    private BoxRoom? RoomIn(string folder) => _layout.Rooms.FirstOrDefault(r => !r.HasEnded && SamePath(r.Folder, folder));
+    private BoxRoom? RoomIn(string folder) => _layout.Rooms.FirstOrDefault(r => !r.HasEnded && FilePathRelations.AreEqual(r.Folder, folder));
 
     public Task<FilesFacts?> FactsAsync(string folder) => AskFactsAsync(folder, BoxOps.FilesFacts, null);
     public Task<FilesFacts?> PinAsync(string folder, FilesPin pin) => AskFactsAsync(folder, BoxOps.FilesPin, BoxOps.Write(pin));

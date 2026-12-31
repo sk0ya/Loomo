@@ -1,7 +1,3 @@
-using System.IO;
-using System.Windows;
-using System.Windows.Media;
-
 namespace sk0ya.Loomo.App.ViewModels;
 
 // ツリー・検索結果の行に出すファイル種別アイコン。形と色は Catppuccin の VS Code アイコン (MIT) 由来で、

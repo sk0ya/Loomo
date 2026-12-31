@@ -1,9 +1,5 @@
 using System.Collections.ObjectModel;
-using System.IO;
-using System.Linq;
-using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
-using sk0ya.Loomo.App.Services;
 
 namespace sk0ya.Loomo.App.ViewModels;
 

@@ -20,7 +20,7 @@ internal static class MarkdownLocalLinkTextRewriter
                     && FileLinkResolver.TryResolve(
                         workspace, link.Text, documentPath,
                         out var resolved, out _, out _, out _)
-                    && PathsEqual(resolved, sourcePath))
+                    && FilePathRelations.AreEqual(resolved, sourcePath))
                     replacements.Add((offset + link.Start, link.End - link.Start));
             }
             offset += line.Length + 1;
@@ -30,8 +30,4 @@ internal static class MarkdownLocalLinkTextRewriter
                 .Insert(replacement.Start, destination);
         return text;
     }
-
-    private static bool PathsEqual(string left, string right)
-        => string.Equals(WorkspacePaths.Normalize(left), WorkspacePaths.Normalize(right),
-            StringComparison.OrdinalIgnoreCase);
 }

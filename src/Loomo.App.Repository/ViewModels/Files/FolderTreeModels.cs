@@ -1,5 +1,4 @@
 using CommunityToolkit.Mvvm.ComponentModel;
-using sk0ya.Loomo.App.Services;
 namespace sk0ya.Loomo.App.ViewModels;
 
 // 「ターミナルへ送る」要求の対象。フォルダなら cd、ファイルならパスをプロンプトへ入力する。

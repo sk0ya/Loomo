@@ -1,5 +1,3 @@
-using sk0ya.Loomo.Services;
-
 namespace sk0ya.Loomo.App.ViewModels;
 
 /// <param name="Staged">変更行（Added/Removed）がステージ済みか（作業ツリーの差分だけが持つ）。</param>

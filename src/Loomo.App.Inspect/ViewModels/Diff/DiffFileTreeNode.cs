@@ -1,8 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using sk0ya.Loomo.App.Services;
-
 namespace sk0ya.Loomo.App.ViewModels;
 
 /// <summary>

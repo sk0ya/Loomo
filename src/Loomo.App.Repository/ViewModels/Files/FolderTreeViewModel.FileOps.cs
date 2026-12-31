@@ -1,5 +1,3 @@
-using sk0ya.Loomo.App.Services;
-
 namespace sk0ya.Loomo.App.ViewModels;
 
 /// <summary>ファイル操作のうち、ツリーだけの部分（共通は <see cref="FileOperationsViewModel"/>）。</summary>

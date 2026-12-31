@@ -25,18 +25,11 @@ internal sealed partial class DefinitionsFeature
     /// 定義の持ち出し（§45.9 P5）。Viewer の定義を人が選んだフォルダーへ書き出し、別の PC で取り込む。
     /// 許しは持ち出さない（<see cref="LoomoDefinitions"/>）。フォルダーは人が選ぶ（標準のフォルダー選択）。
     /// </summary>
-    private static string LoomoAppDataRoot()
-        => LoomoDataPaths.Roaming;
-
     public void ExportLoomoDefinitions() {
-        var dialog = new OpenFolderDialog {
-            Title = "定義を書き出すフォルダーを選ぶ",
-            Multiselect = false,
-        };
-        if (dialog.ShowDialog(window.Window) != true)
+        if (FilePicker.Folder("定義を書き出すフォルダーを選ぶ") is not { } folder)
             return;
         try {
-            var count = LoomoDefinitions.Export(LoomoAppDataRoot(), dialog.FolderName);
+            var count = LoomoDefinitions.Export(LoomoDataPaths.Roaming, folder);
             ToastService.Info($"定義を書き出しました：Viewer {count} 件。許しは含めていません");
         } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
             ToastService.Error($"定義を書き出せませんでした：{ex.Message}");
@@ -44,14 +37,10 @@ internal sealed partial class DefinitionsFeature
     }
 
     public void ImportLoomoDefinitions() {
-        var dialog = new OpenFolderDialog {
-            Title = "取り込む定義（書き出したフォルダー）を選ぶ",
-            Multiselect = false,
-        };
-        if (dialog.ShowDialog(window.Window) != true)
+        if (FilePicker.Folder("取り込む定義（書き出したフォルダー）を選ぶ") is not { } folder)
             return;
         try {
-            var count = LoomoDefinitions.Import(dialog.FolderName, LoomoAppDataRoot());
+            var count = LoomoDefinitions.Import(folder, LoomoDataPaths.Roaming);
             ToastService.Info($"定義を取り込みました：Viewer {count} 件。"
                 + "Viewer は、この PC で一度許すまで走りません");
         } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException

@@ -27,7 +27,7 @@ public sealed record PaletteFileScope(string? Root, string Query, string? Note)
 
         var top = Path.TrimEndingDirectorySeparator(Path.GetFullPath(workspaceFolder));
         var root = Path.GetDirectoryName(Path.GetFullPath(activeFilePath)) ?? top;
-        for (var i = 0; i < ups && !SameFolder(root, top); i++)
+        for (var i = 0; i < ups && !FilePathRelations.AreEqual(root, top); i++)
             root = Path.GetDirectoryName(root) ?? top;
         return new PaletteFileScope(root, rest, null);
     }
@@ -58,7 +58,4 @@ public sealed record PaletteFileScope(string? Root, string Query, string? Note)
     private static bool StartsWithMarker(string text, string marker)
         => text.StartsWith(marker, StringComparison.Ordinal)
            || text.StartsWith(marker.Replace('/', '\\'), StringComparison.Ordinal);
-
-    private static bool SameFolder(string a, string b)
-        => string.Equals(Path.TrimEndingDirectorySeparator(a), Path.TrimEndingDirectorySeparator(b), StringComparison.OrdinalIgnoreCase);
 }

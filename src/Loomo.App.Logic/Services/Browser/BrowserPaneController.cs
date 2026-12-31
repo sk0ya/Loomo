@@ -926,11 +926,10 @@ internal sealed partial class BrowserPaneController
     /// <summary>展開済みフォルダーを選んで入れる（自分で作った拡張機能・手元で展開した crx）。
     /// <b>フォルダーは複製しない</b>——使う側の持ち物で、更新もその場で行われるべきものだから。</summary>
     private async Task InstallBrowserExtensionFromFolderAsync() {
-        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "拡張機能のフォルダー（manifest.json のある場所）" };
-        if (dialog.ShowDialog(window.Window) != true)
+        if (FilePicker.Folder("拡張機能のフォルダー（manifest.json のある場所）") is not { } folder)
             return;
         await BrowserExtensionInstallController.InstallFromFolderAsync(
-            _vm.Browser, _extensionStore, dialog.FolderName, EnsureBrowserProfileAsync,
+            _vm.Browser, _extensionStore, folder, EnsureBrowserProfileAsync,
             CompleteBrowserExtensionInstallAsync);
     }
 

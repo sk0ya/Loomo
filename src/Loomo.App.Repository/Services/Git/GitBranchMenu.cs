@@ -259,14 +259,8 @@ internal sealed class GitBranchMenu(
 
     private async Task RepairAsync(GitWorktreeInfo worktree)
     {
-        var parent = Path.GetDirectoryName(worktree.Path);
-        var picker = new Microsoft.Win32.OpenFolderDialog
-        {
-            Title = $"「{worktree.DisplayName}」を動かした先のフォルダーを選択",
-            InitialDirectory = Directory.Exists(parent) ? parent : "",
-        };
-        if (picker.ShowDialog(dialogs.Owner()) == true
-            && await Vm.RepairWorktreeAsync(worktree, picker.FolderName) is { } problem)
+        if (FilePicker.Folder($"「{worktree.DisplayName}」を動かした先のフォルダーを選択", Path.GetDirectoryName(worktree.Path)) is { } moved
+            && await Vm.RepairWorktreeAsync(worktree, moved) is { } problem)
             dialogs.Problem("ワークツリーを繋ぎ直す", problem);
     }
 

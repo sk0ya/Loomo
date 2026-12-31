@@ -1,18 +1,6 @@
-
-
-using System;
-using System.Collections.Generic;
-using System.Collections.ObjectModel;
-using System.ComponentModel;
-using System.Linq;
-using System.Threading.Tasks;
-using System.Windows;
 using System.Windows.Data;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using sk0ya.Loomo.App.Services;
-using sk0ya.Loomo.Core.Abstractions;
-using sk0ya.Loomo.Services;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
@@ -617,13 +605,10 @@ public sealed partial class GitSessionViewModel : OperationViewModel
     public async Task<int?> SelectCommitsInRepositoryAsync(string repository, IReadOnlyList<string> hashes)
     {
         _git.SetActiveRootForPath(repository);
-        if (_git.RootPath is not { Length: > 0 } root || !SameFolder(root, repository)) return null;
+        if (_git.RootPath is not { Length: > 0 } root || !FilePathRelations.AreEqual(root, repository)) return null;
         await RefreshAsync();
         return await History.SelectCommitsAsync(hashes);
     }
-
-    private static bool SameFolder(string a, string b)
-        => string.Equals(Path.GetFullPath(a).TrimEnd('\\', '/'), Path.GetFullPath(b).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>コミットの変更ファイルの、作業ツリーの実体（ドラッグで運ぶ・§24.102）。無ければ null。</summary>
     public string? ChangedFilePathOf(string relativePath) => _query.ResolveExistingChangedFile(relativePath);

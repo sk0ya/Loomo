@@ -452,7 +452,7 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
 
         var seed = WorktreeRoomSeed.Seed(current, request, exists);
         // 畳み先は本体のワークツリー。本体へ移るときは（ワークツリーの部屋から写したとしても）子にしない。
-        seed.WorktreeOf = SamePath(fullPath, request.Main) ? null : Path.GetFullPath(request.Main);
+        seed.WorktreeOf = FilePathRelations.AreEqual(fullPath, request.Main) ? null : Path.GetFullPath(request.Main);
         AddRoom(seed);
         _rooms.SaveDeferred(seed);
         Activate(seed);
@@ -511,11 +511,8 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
     public DateTime? LastUsedOfRoot(string path)
         => FindByRoot(path) is { LastUsedUtc: var used } && used != default ? used : null;
 
-    private static bool SamePath(string a, string? b)
-        => WorkspacePaths.IsWithin(a, b) && WorkspacePaths.IsWithin(b, a);
-
     private WorkspaceSnapshot? FindByRoot(string fullPath)
-        => _state.Workspaces.FirstOrDefault(w => SamePath(w.RootPath, fullPath));
+        => _state.Workspaces.FirstOrDefault(w => FilePathRelations.AreEqual(w.RootPath, fullPath));
 
     private bool CanRemoveWorkspace(WorkspaceEntryViewModel? entry)
         => entry is not null;
@@ -753,37 +750,10 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
     /// 中身が同じなら触らない（開いたままのポップアップで選択やスクロールが飛ばないように）。</summary>
     private void RebuildFiltered()
     {
-        var terms = Filter.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var matched = Workspaces
-            .Where(w => terms.All(t =>
-                w.Label.Contains(t, StringComparison.OrdinalIgnoreCase) ||
-                w.RootPath.Contains(t, StringComparison.OrdinalIgnoreCase)))
-            .OrderByDescending(w => w.IsPinned)
-            .ThenByDescending(w => w.LastUsedUtc)
-            .ToList();
-
-        // ワークツリーの部屋は本体の部屋の直下へ畳む（§24.17.1）。本体が絞り込みで外れたら上の階層へ出す。
-        // 親は「本体のワークツリーをルートに持つ部屋」。目印はパスなので、親の部屋が後から作られても畳める。
-        var next = new List<WorkspaceEntryViewModel>(matched.Count);
-        foreach (var top in matched.Where(w => w.WorktreeOf is not { } main
-                                               || !matched.Any(p => p != w && SamePath(p.RootPath, main))))
-        {
-            top.IsNested = false;
-            next.Add(top);
-            foreach (var child in matched.Where(w => w != top && w.WorktreeOf is { } main
-                                                     && SamePath(top.RootPath, main)))
-            {
-                child.IsNested = true;
-                next.Add(child);
-            }
-        }
-        // 親子が入れ子になった（本来作らない形の）保存でも、行を落とさない。
-        foreach (var orphan in matched.Where(w => !next.Contains(w)))
-        {
-            orphan.IsNested = false;
-            next.Add(orphan);
-        }
-
+        var rows = WorkspaceListOrder.Arrange(Workspaces, Filter);
+        foreach (var (entry, isNested) in rows)
+            entry.IsNested = isNested;
+        var next = rows.Select(row => row.Entry).ToList();
         if (FilteredWorkspaces.SequenceEqual(next))
             return;
 
@@ -796,12 +766,7 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
             SelectedWorkspace = next.FirstOrDefault();
     }
 
-    internal static string DisplayName(string path)
-    {
-        var trimmed = path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        var name = Path.GetFileName(trimmed);
-        return string.IsNullOrWhiteSpace(name) ? path : name;
-    }
+    internal static string DisplayName(string path) => FilePathRelations.FileNameOrPath(path);
 
     /// <summary>最終利用の相対表記（「たった今」「3時間前」…、1か月以上前は日付）。</summary>
     internal static string RelativeTime(DateTime utc)

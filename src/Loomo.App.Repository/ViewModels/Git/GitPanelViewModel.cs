@@ -443,6 +443,7 @@ public sealed partial class GitPanelViewModel : OperationViewModel
             AmendOriginHint = "";
             CommitMessage = _messageBeforeAmend;
             _messageBeforeAmend = "";
+            return;
         }
         _messageBeforeAmend = CommitMessage;
         _amendCommitsLoaded = false;

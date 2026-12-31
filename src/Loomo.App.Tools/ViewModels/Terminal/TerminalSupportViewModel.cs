@@ -1,6 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.Core.Tasks;
 using sk0ya.Loomo.Services.ClaudeCode;
 
