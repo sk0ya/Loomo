@@ -53,7 +53,6 @@ public partial class ShellWindow : IBrowserPaneView, IBrowserPaneChromeHost {
     void IBrowserPaneChromeHost.OnTabOverflowClick(object sender, RoutedEventArgs e) => OnTabOverflowClick(sender, e);
     void IBrowserPaneChromeHost.OnPaneHeaderTitleMouseDown(object sender, MouseButtonEventArgs e) => OnPaneHeaderTitleMouseDown(sender, e);
     void IBrowserPaneChromeHost.OnPaneHeaderTitleRightClick(object sender, MouseButtonEventArgs e) => OnPaneHeaderTitleRightClick(sender, e);
-    void IBrowserPaneChromeHost.OnPaneHeaderCloseTab(object sender, RoutedEventArgs e) => OnPaneHeaderCloseTab(sender, e);
     void IBrowserPaneChromeHost.OnBrowserNewTab(object sender, RoutedEventArgs e) => OnBrowserNewTab(sender, e);
     void IBrowserPaneChromeHost.OnBrowserPageErrorsClick(object sender, RoutedEventArgs e) => OnBrowserPageErrorsClick(sender, e);
     void IBrowserPaneChromeHost.OnBrowserBack(object sender, RoutedEventArgs e) => OnBrowserBack(sender, e);

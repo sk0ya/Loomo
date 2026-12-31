@@ -105,25 +105,7 @@
             </Setter>
         </Style>
 
-        <!-- ペインの線画アイコン（16x16）。トグルとメインペイン表示ヘッダーで共有する単一ソース。
-             code-behind（UpdatePaneToggleStates）は PaneKind→キー名で引いてヘッダーへ流し込む。 -->
-        <StreamGeometry x:Key="PaneIcon.Terminal">M2.5,4 L7,8 L2.5,12 M9,12.5 H13.5</StreamGeometry>
-        <StreamGeometry x:Key="PaneIcon.Editor">M10.5,2.5 L13.5,5.5 L6.5,12.5 L3,13 L3.5,9.5 Z M9,4 L12,7</StreamGeometry>
-        <StreamGeometry x:Key="PaneIcon.EditorSupport">M8,4 C6.5,3 4.5,3 2.5,3.8 V11.8 C4.5,11 6.5,11 8,12 C9.5,11 11.5,11 13.5,11.8 V3.8 C11.5,3 9.5,3 8,4 M8,4 V12</StreamGeometry>
-        <StreamGeometry x:Key="PaneIcon.Browser">M8,2.5 A5.5,5.5 0 1 0 8,13.5 A5.5,5.5 0 1 0 8,2.5 M2.5,8 H13.5 M8,2.5 C5.8,5.3 5.8,10.7 8,13.5 M8,2.5 C10.2,5.3 10.2,10.7 8,13.5</StreamGeometry>
-        <StreamGeometry x:Key="PaneIcon.Git">M4.5,3.8 m-1.7,0 a1.7,1.7 0 1 0 3.4,0 a1.7,1.7 0 1 0 -3.4,0 M4.5,12.2 m-1.7,0 a1.7,1.7 0 1 0 3.4,0 a1.7,1.7 0 1 0 -3.4,0 M11.5,5.2 m-1.7,0 a1.7,1.7 0 1 0 3.4,0 a1.7,1.7 0 1 0 -3.4,0 M4.5,5.5 V10.5 M11.5,6.9 C11.5,9.2 4.5,8.3 4.5,10.5</StreamGeometry>
-        <StreamGeometry x:Key="PaneIcon.Diff">M5,2.5 V7.5 M2.5,5 H7.5 M8.5,11.5 H13.5</StreamGeometry>
-        <StreamGeometry x:Key="PaneIcon.Search">M6.8,2.5 A4.3,4.3 0 1 0 6.8,11.1 A4.3,4.3 0 1 0 6.8,2.5 M9.9,9.9 L13.5,13.5</StreamGeometry>
-        <!-- ファイル一覧：フォルダー＋行（＝中身を並べて見る面） -->
-        <StreamGeometry x:Key="PaneIcon.Files">M2,4 H6 L7.5,5.8 H14 V12.5 H2 Z M4.5,8.2 H11.5 M4.5,10.4 H11.5</StreamGeometry>
-        <!-- ターミナルサポートの切り替え（Terminal ヘッダー）：右側に面が付いたペイン -->
-        <StreamGeometry x:Key="PaneIcon.TerminalSupport">M2,3.5 H14 V13 H2 Z M9,3.5 V13 M4,6.5 L6,8.2 L4,10 M11,6.5 H12.2 M11,9.5 H12.2</StreamGeometry>
-        <!-- Viewer：土から生えた芽（頼むと生える道具・§44.2） -->
-        <!-- Grabble：掴む手（思いつきを掴んで話題へ運ぶ） -->
-        <StreamGeometry x:Key="PaneIcon.Grabble">M5,14 V7.5 M5,8 V3.5 C5,2.3 7,2.3 7,3.5 V7.5 M7,7 V2.5 C7,1.3 9,1.3 9,2.5 V7.5 M9,7.5 V3.5 C9,2.3 11,2.3 11,3.5 V8 M11,8 V6 C11,4.8 13,4.8 13,6 V10 C13,12.5 11.5,14 9,14 H5 C4,14 2.5,12 2.5,10.5</StreamGeometry>
-        <StreamGeometry x:Key="PaneIcon.Viewer">M2,13.5 H14 M8,13.5 V7 M8,9 C5.5,9 4,7.5 4,5 C6.5,5 8,6.5 8,9 M8,7 C8,4.5 9.5,3 12,3 C12,5.5 10.5,7 8,7</StreamGeometry>
-        <!-- トレース：時系列の点（＝AI操作の足跡を並べて読む面）。ドックの帯にも並ぶので、
-             アイコンの無いペインが1つでもあると無地のボタンになる。 -->
+        <!-- ペインの線画アイコン（PaneIcon.*）は Controls.xaml に置く（ブラウザの帯など、部屋の窓の外で組む View も使う）。 -->
         <StreamGeometry x:Key="WingIcon.Expanded">M10.5,2.5 L5,8 L10.5,13.5</StreamGeometry>
         <StreamGeometry x:Key="WingIcon.Collapsed">M5.5,2.5 L11,8 L5.5,13.5</StreamGeometry>
 
@@ -387,7 +369,8 @@
                                Tag="Terminal" Cursor="SizeAll"
                                AllowDrop="True" DragOver="OnPaneHeaderTabDragOver" Drop="OnPaneHeaderTabDrop"
                                PreviewMouseLeftButtonDown="OnPaneTitleMouseDown" PreviewMouseMove="OnPaneTitleMouseMove">
-                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="Terminal" />
+                        <ContentControl DockPanel.Dock="Left" Style="{StaticResource PaneHeaderIcon}" Content="{StaticResource PaneIcon.Terminal}"
+                            ToolTip="ターミナル" AutomationProperties.Name="ターミナル" />
                         <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
                                 Content="—" FontSize="{DynamicResource Fs13}" ToolTip="このペインを隠す"
                                 Tag="Terminal" Click="OnHidePane" />
@@ -397,8 +380,6 @@
                                   Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                   Data="M2,4 H8 V10 H2 Z M6,4 V2 H13 V9 H8" />
                         </Button>
-                        <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
-                                Content="+" FontSize="{DynamicResource Fs15}" ToolTip="新しいタブ" Click="OnTerminalNewTab" />
                         <!-- ターミナルサポート（§39.6）を右側に出す／隠す。開閉はワークスペースごとに覚える -->
                         <ToggleButton x:Name="TerminalSideToggle" DockPanel.Dock="Right"
                                       Style="{StaticResource PaneToggle}" Width="30" Height="24"
@@ -407,11 +388,6 @@
                                       AutomationProperties.Name="ターミナルサポートを右側に表示">
                             <Path Style="{StaticResource PaneToggleIcon}" Data="{StaticResource PaneIcon.TerminalSupport}" />
                         </ToggleButton>
-                        <!-- タブ一覧。ヘッダーにタブ帯は置かない（タブはサイドバーの TABS で見る）が、TABS を畳んでいる／
-                             ステージ・切り離し中でも、このペインのタブへ直接飛べる口として残す -->
-                        <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="24" Height="24"
-                                Content="▾" FontSize="{DynamicResource Fs11}" ToolTip="タブ一覧"
-                                Tag="Terminal" Click="OnTabOverflowClick" />
                         <!-- Claude Code の使用量（5時間枠）。ターミナルで Claude Code を回しながら残りを周辺視野で見る。
                              詳細（週枠・リセット時刻）はツールチップ、クリックで今すぐ取り直す。未ログインなら出さない -->
                         <!-- 前に出ているタブの Claude Code セッションのコンテキスト量（§38.4）。SessionStart フックで
@@ -488,21 +464,21 @@
                                   Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                   Data="M7,1.5 V7.5 M4,4.5 H10 M4,11 H10" />
                         </Button>
-                        <!-- 見ているタブの見出し（シェルが付けるタイトル）。帯を外した代わりに、何を映しているかをここで言う。
-                             見出しは「見ているタブ」そのものとして扱う：ホバーで × ／中クリックで閉じる／右クリックで閉じる操作 -->
+                        <!-- 最近使ったタブ（3 枚まで・§21.4）と、すぐ隣に「タブ一覧」「新しいタブ」。タブはクリックで切り替え／ホバーで × ／
+                             中クリックで閉じる／右クリックでタブの操作。空いている所の右クリックは、見ているタブの操作 -->
                         <Grid Background="Transparent" Tag="{Binding Tabs.ActiveTerminalTab}"
                               MouseDown="OnPaneHeaderTitleMouseDown" MouseRightButtonUp="OnPaneHeaderTitleRightClick">
-                            <DockPanel HorizontalAlignment="Left" Margin="2,0,8,0">
-                                <Button Style="{StaticResource PaneHeaderTabClose}" ToolTip="このタブを閉じる（中クリックでも）"
-                                        Tag="{Binding Tabs.ActiveTerminalTab}" Click="OnPaneHeaderCloseTab" />
-                                <Ellipse Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center"
-                                         Fill="{Binding Tabs.ActiveTerminalTab.ColorBrush}"
-                                         Visibility="{Binding Tabs.ActiveTerminalTab.HasColor, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" />
-                                <TextBlock Text="{Binding Tabs.ActiveTerminalTab.Title}"
-                                           ToolTip="{Binding Tabs.ActiveTerminalTab.Title}"
-                                           VerticalAlignment="Center"
-                                           FontSize="{DynamicResource Fs12}" Foreground="{DynamicResource Fg}"
-                                           TextTrimming="CharacterEllipsis" />
+                            <!-- 右は空けておく：タブで埋まっても、ペインを掴む場所が残る -->
+                            <DockPanel HorizontalAlignment="Left" Margin="0,0,16,0">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="Auto" MinWidth="26" Height="Auto"
+                                        Content="+" FontSize="{DynamicResource Fs15}" ToolTip="新しいタブ" AutomationProperties.Name="新しいタブ"
+                                        Click="OnTerminalNewTab" />
+                                <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="Auto" MinWidth="24" Height="Auto"
+                                        ToolTip="タブ一覧" AutomationProperties.Name="タブ一覧" Tag="Terminal" Click="OnTabOverflowClick">
+                                    <TextBlock Text="{Binding Tabs.TerminalHeader.OverflowLabel}" Margin="6,0" FontSize="{DynamicResource Fs11}"
+                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                </Button>
+                                <ItemsControl Style="{StaticResource PaneHeaderTabStrip}" DataContext="{Binding Tabs.TerminalHeader}" />
                             </DockPanel>
                         </Grid>
                     </DockPanel>
@@ -561,7 +537,8 @@
                                Tag="Editor" Cursor="SizeAll"
                                AllowDrop="True" DragOver="OnPaneHeaderTabDragOver" Drop="OnPaneHeaderTabDrop"
                                PreviewMouseLeftButtonDown="OnPaneTitleMouseDown" PreviewMouseMove="OnPaneTitleMouseMove">
-                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="Editor" />
+                        <ContentControl DockPanel.Dock="Left" Style="{StaticResource PaneHeaderIcon}" Content="{StaticResource PaneIcon.Editor}"
+                            ToolTip="エディタ" AutomationProperties.Name="エディタ" />
                         <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
                                 Content="—" FontSize="{DynamicResource Fs13}" ToolTip="このペインを隠す"
                                 Tag="Editor" Click="OnHidePane" />
@@ -571,8 +548,6 @@
                                   Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                   Data="M2,4 H8 V10 H2 Z M6,4 V2 H13 V9 H8" />
                         </Button>
-                        <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
-                                Content="+" FontSize="{DynamicResource Fs15}" ToolTip="新しいタブ" Click="OnEditorNewTab" />
                         <!-- アウトライン：見ているファイルの構造（Markdown は見出し、それ以外は言語サーバーのシンボル）を右端に出す -->
                         <ToggleButton x:Name="EditorOutlineToggle" DockPanel.Dock="Right"
                                       Style="{StaticResource PaneToggle}" Width="30" Height="24"
@@ -581,28 +556,21 @@
                             <Path Style="{StaticResource PaneToggleIcon}"
                                   Data="M3,4 H13 M3,7.5 H10 M3,11 H12 M3,14.5 H8" />
                         </ToggleButton>
-                        <!-- タブ一覧。ヘッダーにタブ帯は置かない（タブはサイドバーの TABS で見る）が、TABS を畳んでいる／
-                             ステージ・切り離し中でも、このペインのタブへ直接飛べる口として残す -->
-                        <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="24" Height="24"
-                                Content="▾" FontSize="{DynamicResource Fs11}" ToolTip="タブ一覧"
-                                Tag="Editor" Click="OnTabOverflowClick" />
-                        <!-- 見ているファイルのパス（ワークスペースからの相対）。帯を外した代わりに、何を映しているかを
-                             ここで言う。幅が足りないときはフォルダー部分だけを省略し、ファイル名は必ず残す。
-                             見出しは「見ているタブ」そのものとして扱う：ホバーで × ／中クリックで閉じる／右クリックで閉じる操作 -->
+                        <!-- 最近使ったタブ（3 枚まで・§21.4）と、すぐ隣に「タブ一覧」「新しいタブ」。タブはクリックで切り替え／ホバーで × ／
+                             中クリックで閉じる／右クリックでタブの操作。空いている所の右クリックは、見ているタブの操作 -->
                         <Grid Background="Transparent" Tag="{Binding Tabs.ActiveEditorTab}"
                               MouseDown="OnPaneHeaderTitleMouseDown" MouseRightButtonUp="OnPaneHeaderTitleRightClick">
-                            <DockPanel HorizontalAlignment="Left" Margin="2,0,8,0">
-                                <Button Style="{StaticResource PaneHeaderTabClose}" ToolTip="このタブを閉じる（中クリックでも）"
-                                        Tag="{Binding Tabs.ActiveEditorTab}" Click="OnPaneHeaderCloseTab" />
-                                <logic:PathTrimPanel VerticalAlignment="Center"
-                                                     ToolTip="{Binding Tabs.ActiveEditorToolTip}">
-                                    <TextBlock Text="{Binding Tabs.ActiveEditorDirectory}"
-                                               FontSize="{DynamicResource Fs12}" Foreground="{DynamicResource FgDim}"
-                                               TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{Binding Tabs.ActiveEditorFileName}"
-                                               FontSize="{DynamicResource Fs12}" Foreground="{DynamicResource Fg}"
-                                               TextTrimming="CharacterEllipsis" />
-                                </logic:PathTrimPanel>
+                            <!-- 右は空けておく：タブで埋まっても、ペインを掴む場所が残る -->
+                            <DockPanel HorizontalAlignment="Left" Margin="0,0,16,0">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="Auto" MinWidth="26" Height="Auto"
+                                        Content="+" FontSize="{DynamicResource Fs15}" ToolTip="新しいタブ" AutomationProperties.Name="新しいタブ"
+                                        Click="OnEditorNewTab" />
+                                <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="Auto" MinWidth="24" Height="Auto"
+                                        ToolTip="タブ一覧" AutomationProperties.Name="タブ一覧" Tag="Editor" Click="OnTabOverflowClick">
+                                    <TextBlock Text="{Binding Tabs.EditorHeader.OverflowLabel}" Margin="6,0" FontSize="{DynamicResource Fs11}"
+                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                </Button>
+                                <ItemsControl Style="{StaticResource PaneHeaderTabStrip}" DataContext="{Binding Tabs.EditorHeader}" />
                             </DockPanel>
                         </Grid>
                     </DockPanel>
@@ -694,7 +662,8 @@
                     <DockPanel Style="{StaticResource PaneHeaderBar}" LastChildFill="True"
                                Tag="EditorSupport" Cursor="SizeAll"
                                PreviewMouseLeftButtonDown="OnPaneTitleMouseDown" PreviewMouseMove="OnPaneTitleMouseMove">
-                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="Editor Support" />
+                        <ContentControl DockPanel.Dock="Left" Style="{StaticResource PaneHeaderIcon}" Content="{StaticResource PaneIcon.EditorSupport}"
+                            ToolTip="エディタサポート" AutomationProperties.Name="エディタサポート" />
                         <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
                                 Content="—" FontSize="{DynamicResource Fs13}" ToolTip="このペインを隠す"
                                 Tag="EditorSupport" Click="OnHidePane" />
@@ -794,12 +763,12 @@
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Left" Text="🔍" VerticalAlignment="Center" Margin="2,0,6,0"
                                        Foreground="{DynamicResource FgDim}" />
-                            <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="26" Height="24"
+                            <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="Auto" MinWidth="26" Height="Auto"
                                     Content="×" ToolTip="閉じる（Esc）" Click="OnBrowserFindClose" />
-                            <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="26" Height="24"
+                            <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="Auto" MinWidth="26" Height="Auto"
                                     Content="▼" ToolTip="次へ（Enter）"
                                     Command="{Binding Browser.FindNextCommand}" />
-                            <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="26" Height="24"
+                            <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="Auto" MinWidth="26" Height="Auto"
                                     Content="▲" ToolTip="前へ（Shift+Enter）"
                                     Command="{Binding Browser.FindPreviousCommand}" />
                             <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0"
@@ -836,9 +805,9 @@
                     <DockPanel Style="{StaticResource PaneHeaderBar}" LastChildFill="False"
                                Tag="Git" Cursor="SizeAll"
                                PreviewMouseLeftButtonDown="OnPaneTitleMouseDown" PreviewMouseMove="OnPaneTitleMouseMove">
-                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="Git"
-                                   ToolTip="右クリックでGitHubのPull Request／Issue">
-                            <TextBlock.ContextMenu>
+                        <ContentControl DockPanel.Dock="Left" Style="{StaticResource PaneHeaderIcon}" Content="{StaticResource PaneIcon.Git}"
+                                        ToolTip="Git（右クリックでGitHubのPull Request／Issue）" AutomationProperties.Name="Git">
+                            <ContentControl.ContextMenu>
                                 <ContextMenu>
                                     <MenuItem Header="GitHub">
                                         <MenuItem Header="プルリクエスト（Loomo で読む・差分・レビュー）…" Click="OnGitHubPullRequestsMenu"
@@ -854,8 +823,8 @@
                                                   IsEnabled="{Binding PlacementTarget.DataContext.GitSession.IsGitHubRepository, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                                     </MenuItem>
                                 </ContextMenu>
-                            </TextBlock.ContextMenu>
-                        </TextBlock>
+                            </ContentControl.ContextMenu>
+                        </ContentControl>
                         <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
                                 Content="—" FontSize="{DynamicResource Fs13}" ToolTip="このペインを隠す"
                                 Tag="Git" Click="OnHidePane" />
@@ -908,7 +877,8 @@
                                Tag="Viewer" Cursor="SizeAll"
                                AllowDrop="True" DragOver="OnPaneHeaderTabDragOver" Drop="OnPaneHeaderTabDrop"
                                PreviewMouseLeftButtonDown="OnPaneTitleMouseDown" PreviewMouseMove="OnPaneTitleMouseMove">
-                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="Viewers" />
+                        <ContentControl DockPanel.Dock="Left" Style="{StaticResource PaneHeaderIcon}" Content="{StaticResource PaneIcon.Viewer}"
+                            ToolTip="Viewer" AutomationProperties.Name="Viewer" />
                         <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
                                 Content="—" FontSize="{DynamicResource Fs13}" ToolTip="このペインを隠す"
                                 Tag="Viewer" Click="OnHidePane" />
@@ -923,7 +893,8 @@
                     <DockPanel Style="{StaticResource PaneHeaderBar}" LastChildFill="False"
                                Tag="Grabble" Cursor="SizeAll"
                                PreviewMouseLeftButtonDown="OnPaneTitleMouseDown" PreviewMouseMove="OnPaneTitleMouseMove">
-                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="Grabble" />
+                        <ContentControl DockPanel.Dock="Left" Style="{StaticResource PaneHeaderIcon}" Content="{StaticResource PaneIcon.Grabble}"
+                            ToolTip="Grabble" AutomationProperties.Name="Grabble" />
                         <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
                                 Content="—" FontSize="{DynamicResource Fs13}" ToolTip="このペインを隠す"
                                 Tag="Grabble" Click="OnHidePane" />
@@ -946,7 +917,8 @@
                     <DockPanel Style="{StaticResource PaneHeaderBar}" LastChildFill="False"
                                Tag="Diff" Cursor="SizeAll"
                                PreviewMouseLeftButtonDown="OnPaneTitleMouseDown" PreviewMouseMove="OnPaneTitleMouseMove">
-                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="Diff" />
+                        <ContentControl DockPanel.Dock="Left" Style="{StaticResource PaneHeaderIcon}" Content="{StaticResource PaneIcon.Diff}"
+                            ToolTip="Diff" AutomationProperties.Name="Diff" />
                         <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
                                 Content="—" FontSize="{DynamicResource Fs13}" ToolTip="このペインを隠す"
                                 Tag="Diff" Click="OnHidePane" />

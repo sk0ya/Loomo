@@ -1,23 +1,21 @@
 namespace sk0ya.Loomo.App.Views;
-/// <summary>ShellWindow: ペインヘッダーの見出し（見ているタブ）から閉じる。
-/// タブ帯を外したペイン（Terminal / Editor / Browser）では見出しが「見ているタブ」そのものなので、
-/// タブ帯と同じ手癖をここで受ける：ホバーで出る ×・中クリック・右クリックの閉じる操作。
+/// <summary>ShellWindow: ペインヘッダー（Terminal / Editor / Browser）のタブの中クリックと右クリック。
+/// 切り替えと × はタブのコマンド（<see cref="PaneHeaderTabs"/>）が TABS と同じ口へ流す。
 /// 閉じ方は TABS と同じ経路（<see cref="CloseSidebarTabsAsync"/>）に流し、挙動を分けない。</summary>
 public partial class ShellWindow {
-    private async void OnPaneHeaderCloseTab(object sender, RoutedEventArgs e) {
-        if (sender is FrameworkElement { Tag: TabEntryViewModel tab })
-            await CloseSidebarTabsAsync(tab, WorkspaceTabCloseScope.Selected);
-    }
+    private static TabEntryViewModel? PaneHeaderTabAt(RoutedEventArgs e)
+        => (e.OriginalSource as FrameworkElement)?.DataContext is PaneHeaderTabViewModel item ? item.Tab : null;
 
     private async void OnPaneHeaderTitleMouseDown(object sender, MouseButtonEventArgs e) {
-        if (e.ChangedButton != MouseButton.Middle || sender is not FrameworkElement { Tag: TabEntryViewModel tab })
+        if (e.ChangedButton != MouseButton.Middle || PaneHeaderTabAt(e) is not { } tab)
             return;
         e.Handled = true;
         await CloseSidebarTabsAsync(tab, WorkspaceTabCloseScope.Selected);
     }
 
     private void OnPaneHeaderTitleRightClick(object sender, MouseButtonEventArgs e) {
-        if (sender is not FrameworkElement { Tag: TabEntryViewModel tab } target)
+        // タブの上ならそのタブ、空いている所なら見ているタブ。
+        if (sender is not FrameworkElement target || (PaneHeaderTabAt(e) ?? target.Tag as TabEntryViewModel) is not { } tab)
             return;
         e.Handled = true;
         var ids = tab.Kind switch {

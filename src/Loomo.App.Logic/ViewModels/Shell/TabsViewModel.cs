@@ -575,23 +575,17 @@ public sealed partial class TabsViewModel : ObservableObject
     public bool IsAllKindsHidden => !ShowEditorTabs && !ShowBrowserTabs && !ShowTerminalTabs && !ShowViewerTabs;
 
     // ===== ペインのヘッダーに出す「いま見ているもの」 =====
-    // ヘッダーからタブ帯を外したので、ペインを見ただけでは何を映しているかが分からなくなった。
-    // その穴を埋める1行——Editor はファイルのパス、Browser はページのタイトル、Terminal はタブの見出し。
+    // 全件のタブ帯は置かず、最近使った数枚だけを出す（PaneHeaderTabs・§21.4）。
 
     /// <summary>各ペインのアクティブなタブ（無ければ null）。</summary>
     [ObservableProperty] private TabEntryViewModel? _activeTerminalTab;
     [ObservableProperty] private TabEntryViewModel? _activeEditorTab;
     [ObservableProperty] private TabEntryViewModel? _activeBrowserTab;
 
-    /// <summary>Editor ヘッダーのパスのうちフォルダー部分（末尾の区切りまで。ワークスペースからの表示用
-    /// 相対パス）。幅が足りないときはここだけを省略し、ファイル名（<see cref="ActiveEditorFileName"/>）は残す。</summary>
-    [ObservableProperty] private string _activeEditorDirectory = "";
-
-    /// <summary>Editor ヘッダーのファイル名。実ファイルでないタブ（Untitled／仮想ドキュメント）はタブの見出し。</summary>
-    [ObservableProperty] private string _activeEditorFileName = "";
-
-    /// <summary>Editor ヘッダーのツールチップ（実ファイルなら絶対パス）。</summary>
-    [ObservableProperty] private string? _activeEditorToolTip;
+    /// <summary>各ペインのヘッダーに出す、最近使ったタブ。</summary>
+    public PaneHeaderTabs TerminalHeader { get; }
+    public PaneHeaderTabs EditorHeader { get; }
+    public PaneHeaderTabs BrowserHeader { get; }
 
     public TabsViewModel()
         : this(new TabIconService())
@@ -608,6 +602,9 @@ public sealed partial class TabsViewModel : ObservableObject
         _settings = settings;
         _settingsStore = settingsStore;
         _workspace = workspace;
+        TerminalHeader = new(ActivateTabCommand, CloseTabCommand);
+        EditorHeader = new(ActivateTabCommand, CloseTabCommand);
+        BrowserHeader = new(ActivateTabCommand, CloseTabCommand);
         _editorKind = new(TabEntryKind.Editor, "エディタ", "TabsShowEditorToggle", EditorTabs);
         _browserKind = new(TabEntryKind.Browser, "ブラウザ", "TabsShowBrowserToggle", BrowserTabs);
         _terminalKind = new(TabEntryKind.Terminal, "ターミナル", "TabsShowTerminalToggle", TerminalTabs);
@@ -639,9 +636,6 @@ public sealed partial class TabsViewModel : ObservableObject
         BrowserTabs.CollectionChanged += OnTabCollectionChanged;
         // アプリと同じ寿命なので解除は要らない（フォルダーツリーと同じ扱い）。
         FileIcons.PaletteChanged += (_, _) => RefreshIcons();
-        // フォルダーの追加・切替で相対パスの基準（と複数ルート時の前置）が変わる。
-        if (workspace is not null)
-            workspace.FoldersChanged += (_, _) => RefreshEditorHeader();
     }
 
     private void OnTabCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
@@ -664,25 +658,9 @@ public sealed partial class TabsViewModel : ObservableObject
         ActiveTerminalTab = TerminalTabs.FirstOrDefault(t => t.IsActive);
         ActiveEditorTab = EditorTabs.FirstOrDefault(t => t.IsActive);
         ActiveBrowserTab = BrowserTabs.FirstOrDefault(t => t.IsActive);
-        RefreshEditorHeader();
-    }
-
-    private void RefreshEditorHeader()
-    {
-        var tab = ActiveEditorTab;
-        if (tab?.FilePath is { Length: > 0 } path)
-        {
-            var display = _workspace?.ToDisplayPath(path) ?? path;
-            var cut = display.LastIndexOfAny(['/', '\\']) + 1;
-            ActiveEditorDirectory = display[..cut];
-            ActiveEditorFileName = tab.IsModified ? display[cut..] + " *" : display[cut..];
-            ActiveEditorToolTip = path;
-            return;
-        }
-
-        ActiveEditorDirectory = "";
-        ActiveEditorFileName = tab?.Title ?? "";
-        ActiveEditorToolTip = null;
+        TerminalHeader.Refresh(TerminalTabs);
+        EditorHeader.Refresh(EditorTabs);
+        BrowserHeader.Refresh(BrowserTabs);
     }
 
     /// <summary>種別ごとの表示Providerを更新する。ドメインProviderはBrowserにだけ作る。</summary>
@@ -764,10 +742,15 @@ public sealed partial class TabsViewModel : ObservableObject
             return;
         }
         if (e.PropertyName is nameof(TabEntryViewModel.Title) or nameof(TabEntryViewModel.FilePath)
-                or nameof(TabEntryViewModel.IsModified)
-            && ReferenceEquals(sender, ActiveEditorTab))
+                or nameof(TabEntryViewModel.BrowserDomain)
+            && sender is TabEntryViewModel changed)
         {
-            RefreshEditorHeader();
+            switch (changed.Kind)
+            {
+                case TabEntryKind.Terminal: TerminalHeader.Refresh(TerminalTabs); break;
+                case TabEntryKind.Editor: EditorHeader.Refresh(EditorTabs); break;
+                case TabEntryKind.Browser: BrowserHeader.Refresh(BrowserTabs); break;
+            }
             return;
         }
 

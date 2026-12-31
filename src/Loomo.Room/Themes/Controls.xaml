@@ -897,6 +897,38 @@
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
+    <!-- ペインの線画アイコン（16x16）。ヘッダーの左端・右のバー・ドックの帯で同じ絵を使う。
+         code-behind は PaneKind→「PaneIcon.＜種類＞」で引く。 -->
+    <StreamGeometry x:Key="PaneIcon.Terminal">M2.5,4 L7,8 L2.5,12 M9,12.5 H13.5</StreamGeometry>
+    <StreamGeometry x:Key="PaneIcon.Editor">M10.5,2.5 L13.5,5.5 L6.5,12.5 L3,13 L3.5,9.5 Z M9,4 L12,7</StreamGeometry>
+    <StreamGeometry x:Key="PaneIcon.EditorSupport">M8,4 C6.5,3 4.5,3 2.5,3.8 V11.8 C4.5,11 6.5,11 8,12 C9.5,11 11.5,11 13.5,11.8 V3.8 C11.5,3 9.5,3 8,4 M8,4 V12</StreamGeometry>
+    <StreamGeometry x:Key="PaneIcon.Browser">M8,2.5 A5.5,5.5 0 1 0 8,13.5 A5.5,5.5 0 1 0 8,2.5 M2.5,8 H13.5 M8,2.5 C5.8,5.3 5.8,10.7 8,13.5 M8,2.5 C10.2,5.3 10.2,10.7 8,13.5</StreamGeometry>
+    <StreamGeometry x:Key="PaneIcon.Git">M4.5,3.8 m-1.7,0 a1.7,1.7 0 1 0 3.4,0 a1.7,1.7 0 1 0 -3.4,0 M4.5,12.2 m-1.7,0 a1.7,1.7 0 1 0 3.4,0 a1.7,1.7 0 1 0 -3.4,0 M11.5,5.2 m-1.7,0 a1.7,1.7 0 1 0 3.4,0 a1.7,1.7 0 1 0 -3.4,0 M4.5,5.5 V10.5 M11.5,6.9 C11.5,9.2 4.5,8.3 4.5,10.5</StreamGeometry>
+    <StreamGeometry x:Key="PaneIcon.Diff">M5,2.5 V7.5 M2.5,5 H7.5 M8.5,11.5 H13.5</StreamGeometry>
+    <StreamGeometry x:Key="PaneIcon.Search">M6.8,2.5 A4.3,4.3 0 1 0 6.8,11.1 A4.3,4.3 0 1 0 6.8,2.5 M9.9,9.9 L13.5,13.5</StreamGeometry>
+    <StreamGeometry x:Key="PaneIcon.Files">M2,4 H6 L7.5,5.8 H14 V12.5 H2 Z M4.5,8.2 H11.5 M4.5,10.4 H11.5</StreamGeometry>
+    <StreamGeometry x:Key="PaneIcon.TerminalSupport">M2,3.5 H14 V13 H2 Z M9,3.5 V13 M4,6.5 L6,8.2 L4,10 M11,6.5 H12.2 M11,9.5 H12.2</StreamGeometry>
+    <StreamGeometry x:Key="PaneIcon.Grabble">M5,14 V7.5 M5,8 V3.5 C5,2.3 7,2.3 7,3.5 V7.5 M7,7 V2.5 C7,1.3 9,1.3 9,2.5 V7.5 M9,7.5 V3.5 C9,2.3 11,2.3 11,3.5 V8 M11,8 V6 C11,4.8 13,4.8 13,6 V10 C13,12.5 11.5,14 9,14 H5 C4,14 2.5,12 2.5,10.5</StreamGeometry>
+    <StreamGeometry x:Key="PaneIcon.Viewer">M2,13.5 H14 M8,13.5 V7 M8,9 C5.5,9 4,7.5 4,5 C6.5,5 8,6.5 8,9 M8,7 C8,4.5 9.5,3 12,3 C12,5.5 10.5,7 8,7</StreamGeometry>
+
+    <!-- ペインの見出しの左端に出す、ペインの印。名前は書かない（中身を見れば分かる）——ツールチップに出す。Content は PaneIcon.*。 -->
+    <Style x:Key="PaneHeaderIcon" TargetType="ContentControl">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Border Background="Transparent" Padding="10,0,8,0">
+                        <Path Width="16" Height="16" StrokeThickness="1.5" VerticalAlignment="Center"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                              Stroke="{TemplateBinding Foreground}"
+                              Data="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- ペインの見出し帯。ペイン本体（Panel）と同色だと帯が背景に溶けて、隣り合うペインの
          境目も「どこまでが1つのペインか」も読めない。PaneHeaderBg（実行時に ThemeManager が Panel を
          アクセントの色味へ寄せて作る。灰色の持ち上げだけでは見出しと分からなかった）で塗り、下辺の
@@ -940,10 +972,8 @@
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
-    <!-- ペインヘッダーの見出し（見ているタブ）の直後に付く ×。見ているタブを閉じる。
-         常設するとヘッダーのボタン列が1つ増えるだけなので、ヘッダーにマウスが乗っている間だけ出す
-         （出ていないときは幅も取らない）。置き方は「ヘッダー(DockPanel) > 見出し帯(Grid) > 見出し(DockPanel) > ×」
-         の入れ子が前提で、2段上の DockPanel＝ヘッダーのホバーを見る。 -->
+    <!-- 見出しの帯のタブに付く ×。Viewer のタブ（ViewerPaneView）と、ヘッダーの最近使ったタブ（PaneHeaderTabStrip）が使う。
+         そのままだと、2 段上の DockPanel にマウスが乗っている間だけ出る（出ていないときは幅も取らない）。 -->
     <Style x:Key="PaneHeaderTabClose" TargetType="Button">
         <Setter Property="DockPanel.Dock" Value="Right" />
         <Setter Property="Width" Value="18" />
@@ -981,6 +1011,92 @@
                 <Setter Property="Visibility" Value="Collapsed" />
             </Trigger>
         </Style.Triggers>
+    </Style>
+
+    <Style x:Key="PaneHeaderTabButton" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
+        <Setter Property="Focusable" Value="False" />
+        <!-- 帯（Cursor=SizeAll）の十字を継がない -->
+        <Setter Property="Cursor" Value="Arrow" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="Transparent" Padding="8,0">
+                        <ContentPresenter VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ペインの見出しに出す、最近使ったタブ（PaneHeaderTabs・§21.4）。見ているタブは本文の色＋アクセントの下線。
+         × は名前の右端に重ねて出す（幅を足すと、マウスを乗せるたびに隣のタブが動く）。 -->
+    <Style x:Key="PaneHeaderTabStrip" TargetType="ItemsControl">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="ItemsSource" Value="{Binding Items}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ItemsControl">
+                    <ItemsPresenter />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="ItemsPanel">
+            <Setter.Value>
+                <ItemsPanelTemplate>
+                    <views:PaneHeaderTabPanel ShownCount="{Binding ShownCount, Mode=OneWayToSource}" />
+                </ItemsPanelTemplate>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="ItemContainerStyle">
+            <Setter.Value>
+                <Style TargetType="ContentPresenter">
+                    <Setter Property="views:PaneHeaderTabPanel.Rank" Value="{Binding Rank}" />
+                </Style>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="ItemTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <Grid x:Name="Root">
+                        <Button x:Name="Tab" Style="{StaticResource PaneHeaderTabButton}" Command="{Binding ActivateCommand}"
+                                ToolTip="{Binding ToolTip}" AutomationProperties.Name="{Binding Label}">
+                            <DockPanel>
+                                <Ellipse Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center"
+                                         Fill="{Binding Tab.ColorBrush}"
+                                         Visibility="{Binding Tab.HasColor, Converter={StaticResource BoolToVis}}" />
+                                <TextBlock x:Name="Name" Text="{Binding Label}" VerticalAlignment="Center"
+                                           FontSize="{DynamicResource Fs12}" TextTrimming="CharacterEllipsis"
+                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                            </DockPanel>
+                        </Button>
+                        <Border x:Name="Underline" Height="2" VerticalAlignment="Bottom" IsHitTestVisible="False" />
+                        <Border x:Name="CloseHost" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,2,0"
+                                Background="{DynamicResource PaneHeaderBg}" Visibility="Collapsed">
+                            <Button Style="{StaticResource PaneHeaderTabClose}" Margin="0" Visibility="Visible"
+                                    Command="{Binding CloseCommand}"
+                                    ToolTip="このタブを閉じる（中クリックでも）" AutomationProperties.Name="このタブを閉じる" />
+                        </Border>
+                    </Grid>
+                    <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Tab.IsPreview}" Value="True">
+                            <Setter TargetName="Name" Property="FontStyle" Value="Italic" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Tab.IsMissing}" Value="True">
+                            <Setter TargetName="Name" Property="TextDecorations" Value="Strikethrough" />
+                        </DataTrigger>
+                        <Trigger SourceName="Root" Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Tab" Property="Foreground" Value="{DynamicResource Fg}" />
+                            <Setter TargetName="CloseHost" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <DataTrigger Binding="{Binding Tab.IsActive}" Value="True">
+                            <Setter TargetName="Tab" Property="Foreground" Value="{DynamicResource Fg}" />
+                            <Setter TargetName="Underline" Property="Background" Value="{DynamicResource Accent}" />
+                        </DataTrigger>
+                    </DataTemplate.Triggers>
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <!-- ペインのヘッダーの切り替え：入っている間はアクセント色／切れている間はグレーの線画アイコン。 -->

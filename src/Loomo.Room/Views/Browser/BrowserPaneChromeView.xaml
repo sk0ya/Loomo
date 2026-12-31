@@ -236,7 +236,8 @@
                    Tag="Browser" Cursor="SizeAll"
                    AllowDrop="True" DragOver="OnPaneHeaderTabDragOver" Drop="OnPaneHeaderTabDrop"
                    PreviewMouseLeftButtonDown="OnPaneTitleMouseDown" PreviewMouseMove="OnPaneTitleMouseMove">
-            <TextBlock DockPanel.Dock="Left" Style="{StaticResource PanelHeader}" Text="Browser" />
+            <ContentControl DockPanel.Dock="Left" Style="{StaticResource PaneHeaderIcon}" Content="{StaticResource PaneIcon.Browser}"
+                            ToolTip="ブラウザ" AutomationProperties.Name="ブラウザ" />
             <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
                     Content="—" FontSize="{DynamicResource Fs13}" ToolTip="このペインを隠す"
                     Tag="Browser" Click="OnHidePane" />
@@ -246,8 +247,6 @@
                       Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                       Data="M2,4 H8 V10 H2 Z M6,4 V2 H13 V9 H8" />
             </Button>
-            <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="30" Height="24"
-                    Content="+" FontSize="{DynamicResource Fs15}" ToolTip="新しいタブ" Click="OnBrowserNewTab" />
             <!-- ブラウザサポート（§41）を右側に出す／隠す。開閉はワークスペースごとに覚える。DataContext は ShellWindow が与える -->
             <ToggleButton x:Name="BrowserSideToggle" DockPanel.Dock="Right"
                           Style="{StaticResource PaneToggle}" Width="30" Height="24"
@@ -257,29 +256,27 @@
                 <Path Style="{StaticResource PaneToggleIcon}"
                       Data="M2,3.5 H14 V13 H2 Z M9,3.5 V13 M5.5,6.2 A2,2 0 1 0 5.5,10.2 A2,2 0 1 0 5.5,6.2 M3.5,8.2 H7.5 M11,6.5 H12.2 M11,9.5 H12.2" />
             </ToggleButton>
-            <!-- タブ一覧。ヘッダーにタブ帯は置かない（タブはサイドバーの TABS で見る）が、TABS を畳んでいる／
-                 ステージ・切り離し中でも、このペインのタブへ直接飛べる口として残す -->
-            <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="24" Height="24"
-                    Content="▾" FontSize="{DynamicResource Fs11}" ToolTip="タブ一覧"
-                    Tag="Browser" Click="OnTabOverflowClick" />
             <!-- ローカルのページ（localhost・ワークスペースのファイル）が出した例外とエラーの数。0 の間は出さない。押すと DevTools。 -->
             <Button DockPanel.Dock="Right" Style="{StaticResource PaneHeaderGhostButton}"
                     Content="{Binding Browser.PageErrorLabel}" Foreground="{DynamicResource Error}"
                     ToolTip="{Binding Browser.PageErrorToolTip}" AutomationProperties.Name="このページのエラー"
                     Visibility="{Binding Browser.HasPageErrors, Converter={StaticResource BoolToVis}}"
                     Click="OnBrowserPageErrorsClick" />
-            <!-- 見ているページのタイトル。帯を外した代わりに、何を映しているかをここで言う。
-                 見出しは「見ているタブ」そのものとして扱う：ホバーで × ／中クリックで閉じる／右クリックで閉じる操作 -->
+            <!-- 最近使ったタブ（3 枚まで・§21.4）と、すぐ隣に「タブ一覧」「新しいタブ」。タブはクリックで切り替え／ホバーで × ／
+                 中クリックで閉じる／右クリックでタブの操作。空いている所の右クリックは、見ているタブの操作 -->
             <Grid Background="Transparent" Tag="{Binding Tabs.ActiveBrowserTab}"
                   MouseDown="OnPaneHeaderTitleMouseDown" MouseRightButtonUp="OnPaneHeaderTitleRightClick">
-                <DockPanel HorizontalAlignment="Left" Margin="2,0,8,0">
-                    <Button Style="{StaticResource PaneHeaderTabClose}" ToolTip="このタブを閉じる（中クリックでも）"
-                            Tag="{Binding Tabs.ActiveBrowserTab}" Click="OnPaneHeaderCloseTab" />
-                    <TextBlock Text="{Binding Tabs.ActiveBrowserTab.Title}"
-                               ToolTip="{Binding Tabs.ActiveBrowserTab.Title}"
-                               VerticalAlignment="Center"
-                               FontSize="{DynamicResource Fs12}" Foreground="{DynamicResource Fg}"
-                               TextTrimming="CharacterEllipsis" />
+                <!-- 右は空けておく：タブで埋まっても、ペインを掴む場所が残る -->
+                <DockPanel HorizontalAlignment="Left" Margin="0,0,16,0">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="Auto" MinWidth="26" Height="Auto"
+                            Content="+" FontSize="{DynamicResource Fs15}" ToolTip="新しいタブ" AutomationProperties.Name="新しいタブ"
+                            Click="OnBrowserNewTab" />
+                    <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="Auto" MinWidth="24" Height="Auto"
+                            ToolTip="タブ一覧" AutomationProperties.Name="タブ一覧" Tag="Browser" Click="OnTabOverflowClick">
+                        <TextBlock Text="{Binding Tabs.BrowserHeader.OverflowLabel}" Margin="6,0" FontSize="{DynamicResource Fs11}"
+                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                    </Button>
+                    <ItemsControl Style="{StaticResource PaneHeaderTabStrip}" DataContext="{Binding Tabs.BrowserHeader}" />
                 </DockPanel>
             </Grid>
         </DockPanel>

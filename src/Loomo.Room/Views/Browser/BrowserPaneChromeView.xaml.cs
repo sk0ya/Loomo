@@ -69,7 +69,6 @@ public partial class BrowserPaneChromeView : UserControl, IBrowserPaneChrome
     private void OnTabOverflowClick(object sender, RoutedEventArgs e) => _host.OnTabOverflowClick(sender, e);
     private void OnPaneHeaderTitleMouseDown(object sender, MouseButtonEventArgs e) => _host.OnPaneHeaderTitleMouseDown(sender, e);
     private void OnPaneHeaderTitleRightClick(object sender, MouseButtonEventArgs e) => _host.OnPaneHeaderTitleRightClick(sender, e);
-    private void OnPaneHeaderCloseTab(object sender, RoutedEventArgs e) => _host.OnPaneHeaderCloseTab(sender, e);
     private void OnBrowserNewTab(object sender, RoutedEventArgs e) => _host.OnBrowserNewTab(sender, e);
     private void OnBrowserPageErrorsClick(object sender, RoutedEventArgs e) => _host.OnBrowserPageErrorsClick(sender, e);
     private void OnBrowserBack(object sender, RoutedEventArgs e) => _host.OnBrowserBack(sender, e);

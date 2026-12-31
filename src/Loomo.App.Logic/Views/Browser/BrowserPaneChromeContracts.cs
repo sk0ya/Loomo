@@ -35,7 +35,6 @@ internal interface IBrowserPaneChromeHost
     void OnTabOverflowClick(object sender, RoutedEventArgs e);
     void OnPaneHeaderTitleMouseDown(object sender, MouseButtonEventArgs e);
     void OnPaneHeaderTitleRightClick(object sender, MouseButtonEventArgs e);
-    void OnPaneHeaderCloseTab(object sender, RoutedEventArgs e);
     // ブラウザの操作
     void OnBrowserNewTab(object sender, RoutedEventArgs e);
     void OnBrowserPageErrorsClick(object sender, RoutedEventArgs e);
