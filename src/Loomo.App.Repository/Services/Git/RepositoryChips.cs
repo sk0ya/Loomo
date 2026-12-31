@@ -45,6 +45,9 @@ public sealed class RepositoryActions
     /// <summary>画面の切替が要る操作の頼み（ShellWindow が受ける）。UI スレッドで鳴る。</summary>
     public event EventHandler<RepositoryActionRequest>? Requested;
 
+    /// <summary><see cref="Requested"/> を受けて画面を切り替える部屋があるか（箱のファイル一覧で、開いていないワークスペースを見ている間は無い）。</summary>
+    public bool HasRoom { get; internal set; } = true;
+
     /// <summary>操作を頼む。fetch／pull はここで実行して結果を返し、それ以外は <see cref="Requested"/> へ流して null。</summary>
     public async Task<GitCommandResult?> ExecuteAsync(string repositoryRoot, RepositoryActionKind kind)
     {
@@ -164,7 +167,17 @@ public sealed partial class RepositoryChipViewModel : ObservableObject
             string.Join(Environment.NewLine, lines));
     }
 
-    [RelayCommand]
+    private bool HasRoom => _actions?.HasRoom != false;
+
+    internal void OnRoomChanged()
+    {
+        SwitchBranchCommand.NotifyCanExecuteChanged();
+        OpenChangesCommand.NotifyCanExecuteChanged();
+        OpenLogCommand.NotifyCanExecuteChanged();
+        OpenTerminalCommand.NotifyCanExecuteChanged();
+    }
+
+    [RelayCommand(CanExecute = nameof(HasRoom))]
     private Task SwitchBranch() => RunAsync(RepositoryActionKind.SwitchBranch);
 
     [RelayCommand]
@@ -176,13 +189,13 @@ public sealed partial class RepositoryChipViewModel : ObservableObject
     [RelayCommand]
     private Task Pull() => RunAsync(RepositoryActionKind.Pull);
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(HasRoom))]
     private Task OpenChanges() => RunAsync(RepositoryActionKind.OpenChanges);
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(HasRoom))]
     private Task OpenLog() => RunAsync(RepositoryActionKind.OpenLog);
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(HasRoom))]
     private Task OpenTerminal() => RunAsync(RepositoryActionKind.OpenTerminal);
 
     [RelayCommand]
@@ -236,6 +249,18 @@ public sealed class GitRepositoryChips
             lock (_chips) watched = _chips.ContainsKey(root);
             if (watched) LoadInBackground(root);
         };
+    }
+
+    /// <summary>部屋が開いた・閉じた：画面の切り替えが要る操作を選べる／選べなくする（UI スレッドで呼ぶ）。</summary>
+    internal void SetHasRoom(bool on)
+    {
+        if (_actions is null || _actions.HasRoom == on)
+            return;
+        _actions.HasRoom = on;
+        List<RepositoryChipViewModel> chips;
+        lock (_chips) chips = [.. _chips.Values];
+        foreach (var chip in chips)
+            chip.OnRoomChanged();
     }
 
     /// <summary><paramref name="repositoryRoot"/> の印（同じリポジトリには同じインスタンス）。未読込なら裏で読む。</summary>

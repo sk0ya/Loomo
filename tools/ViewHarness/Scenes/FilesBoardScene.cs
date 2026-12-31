@@ -37,15 +37,24 @@ public sealed class FilesBoardScene : IScene, IFilesRooms
         return new FilesBoardView { DataContext = _board };
     }
 
+    private static readonly string[] Unopened = ["Editor", "Terminal", "もう無いフォルダー", "とても長い名前のワークスペースでカラムの幅を使い切ってしまうもの"];
+
     private void Tabs(params string[] names)
         => _board!.SetTabs([.. names.Select((n, i) => new FilesTab(Path.Combine(_root, n), n,
-            i == 0 ? [Path.Combine(_root, n), Path.Combine(_root, "Editor")] : [Path.Combine(_root, n)], i == 0))]);
+            i == 0 ? [Path.Combine(_root, n), Path.Combine(_root, "Editor")] : [Path.Combine(_root, n)], i == 0))],
+            [.. Unopened.Except(names).Select(n => new FilesTab(Path.Combine(_root, n), n, [Path.Combine(_root, n)], IsActive: false, IsOpen: false))]);
 
     public IEnumerable<SceneStep> Steps(FrameworkElement root) =>
     [
         new SceneStep("two", () => { Tabs("Loomo", "Editor"); _board!.ColumnCount = 2; }),
         new SceneStep("three", () => { _board!.ColumnCount = 4; Tabs("Loomo", "Editor", "Terminal"); }),
         new SceneStep("four", () => Tabs("Loomo", "Editor", "Terminal", "とても長い名前のワークスペースでカラムの幅を使い切ってしまうもの")),
+        new SceneStep("unopened", () =>
+        {
+            _board!.Places.Groups.Single(g => g.Name == FilesPlaces.ClosedWorkspaces).IsExpanded = true;
+            Tabs("Loomo");
+            _board.OpenPlace(new FilesPlace("Editor", Path.Combine(_root, "Editor"), FilesPlaceKind.Workspace));
+        }),
         new SceneStep("states", () =>
         {
             _board!.Columns[0].Content.Navigate(Path.Combine(_root, "Loomo", "空のフォルダー"));
@@ -58,12 +67,13 @@ public sealed class FilesBoardScene : IScene, IFilesRooms
 
     public Task<FilesFacts?> FactsAsync(string folder) => Task.FromResult<FilesFacts?>(null);
     public Task<FilesFacts?> PinAsync(string folder, FilesPin pin) => Task.FromResult<FilesFacts?>(null);
+    public void OpenWorkspace(string folder) { }
     public void OpenFile(string folder, string path) { }
     public void Do(string folder, FilesOrder order) { }
 
     private sealed class Places : IFilePlacesProvider
     {
-        public IReadOnlyList<FilesPlace> QuickAccess() => [];
-        public IReadOnlyList<FilesPlace> Drives() => [];
+        public IReadOnlyList<FilesPlace> QuickAccess() => [new("ダウンロード", @"C:\Users\Public\Downloads", FilesPlaceKind.QuickAccess)];
+        public IReadOnlyList<FilesPlace> Drives() => [new("Windows (C:)", @"C:\", FilesPlaceKind.Drive)];
     }
 }

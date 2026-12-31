@@ -247,7 +247,7 @@ public sealed class FileThumbnailTests
         tree.LoadRoot(path);
         var column = new FilesColumnViewModel(
             workspace, FolderTreeCommandHandler.Unconfined(workspace, new FileOperationHistory()),
-            tree, new FakeFilePlacesProvider(), thumbnails: thumbnails);
+            tree, thumbnails: thumbnails);
         column.Restore(snapshot: null, fallbackFolder: path);
         return column;
     }

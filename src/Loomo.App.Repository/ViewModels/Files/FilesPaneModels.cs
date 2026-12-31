@@ -163,6 +163,8 @@ public enum FilesPlaceKind
     Repository,
     /// <summary>全リポジトリを表で見る「リポジトリ一覧」（§40.8.2）。開くと一覧の代わりに表を出す。</summary>
     RepositoryOverview,
+    /// <summary>ワークスペース（開いているもの・開いていないもの）。</summary>
+    Workspace,
 }
 
 /// <summary>「場所」ポップアップの1項目。</summary>
@@ -173,6 +175,17 @@ public sealed record FilesPlace(string Name, string FullPath, FilesPlaceKind Kin
 
     /// <summary>字下げの段（ワークスペースフォルダーの下の入れ子のリポジトリは 1）。</summary>
     public int Indent { get; init; }
+
+    /// <summary>操作しているカラムに出ているワークスペースか。</summary>
+    public bool IsCurrent { get; init; }
+
+    /// <summary>タブとして開いているか（ワークスペースだけ）。</summary>
+    public bool IsOpen { get; init; }
+
+    /// <summary>フォルダーが見つからない。</summary>
+    public bool IsMissing { get; init; }
+
+    public string ToolTip => IsMissing ? $"{FullPath}\nフォルダーが見つかりません。" : FullPath;
 
     /// <summary>字下げの余白（XAML 用）。</summary>
     public System.Windows.Thickness IndentMargin => new(Indent * 14, 0, 0, 0);
@@ -197,8 +210,8 @@ public sealed record FilesPlace(string Name, string FullPath, FilesPlaceKind Kin
 public sealed partial class FilesPlaceGroup(string name, IReadOnlyList<FilesPlace> items) : ObservableObject
 {
     public string Name { get; } = name;
-    public IReadOnlyList<FilesPlace> Items { get; } = items;
 
+    [ObservableProperty] private IReadOnlyList<FilesPlace> _items = items;
     [ObservableProperty] private bool _isExpanded = true;
 }
 

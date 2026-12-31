@@ -48,7 +48,7 @@ public sealed class FilesAddressBarTests : IDisposable
         var column = new FilesColumnViewModel(
             _workspace,
             FolderTreeCommandHandler.Unconfined(_workspace, new FileOperationHistory()),
-            tree, new FakeFilePlacesProvider());
+            tree);
         column.Restore(snapshot: null, fallbackFolder: _root);
         _created.Add(column);
         return column;

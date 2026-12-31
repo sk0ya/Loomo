@@ -31,6 +31,9 @@ public interface IFilesRooms
     /// <summary>部屋が答えなければ null。</summary>
     Task<FilesFacts?> FactsAsync(string folder);
     Task<FilesFacts?> PinAsync(string folder, FilesPin pin);
+    /// <summary>そのワークスペースのタブへ移る。開いていなければ開く。</summary>
+    void OpenWorkspace(string folder);
+    /// <summary>そのワークスペースのエディタで開く。開いていなければワークスペースごと。</summary>
     void OpenFile(string folder, string path);
     void Do(string folder, FilesOrder order);
 }

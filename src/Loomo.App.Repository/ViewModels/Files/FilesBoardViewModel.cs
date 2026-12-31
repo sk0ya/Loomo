@@ -1,13 +1,15 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using System.IO;
 using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.Core.Files;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
-/// <summary>開いているワークスペース 1 つ（箱のタブの左からの順で渡す）。</summary>
+/// <summary>ワークスペース 1 つ。開いているものは箱のタブの左から、開いていないものは最近使った順で渡す。</summary>
 /// <param name="Folder">プライマリフォルダー。部屋を指す鍵でもある。</param>
 /// <param name="IsActive">いま選んでいるタブか。</param>
-public sealed record FilesTab(string Folder, string Label, IReadOnlyList<string> Folders, bool IsActive);
+/// <param name="IsOpen">タブとして開いているか。</param>
+public sealed record FilesTab(string Folder, string Label, IReadOnlyList<string> Folders, bool IsActive, bool IsOpen = true, bool IsMissing = false);
 
 /// <summary>並んでいる 1 枚：どのワークスペースの、どの一覧か。</summary>
 public sealed partial class FilesBoardColumn(FilesTab tab, FilesColumnViewModel content) : ObservableObject
@@ -17,8 +19,8 @@ public sealed partial class FilesBoardColumn(FilesTab tab, FilesColumnViewModel 
 }
 
 /// <summary>
-/// 箱のファイル一覧（§26.10）。1／2／4 枚のカラムが、開いているワークスペースを<b>タブの左から順に</b>受け持つ。
-/// 1 枚のときだけは、いま選んでいるワークスペース。人が頭の名前から選び直した枚は、そのワークスペースに留まる。
+/// 箱のファイル一覧（§26.10）。1／2／4 枚に分け、開いているワークスペースを<b>タブの左から順に</b>受け持つ。
+/// 余った枚と、1 枚のときは、いま選んでいるワークスペース。人が選び直した枚は、そのワークスペースに留まる（開いていないものでもよい）。
 /// <para>ツリーは階層を把握する道具、こちらは集合を処理する道具：ワークスペースをまたいで並べ、見比べて移す。</para>
 /// </summary>
 public sealed partial class FilesBoardViewModel : ObservableObject, IDisposable
@@ -30,8 +32,13 @@ public sealed partial class FilesBoardViewModel : ObservableObject, IDisposable
     private readonly FilesBoardServices _services;
     private readonly FilesBoardState _state;
     private readonly Dictionary<string, FilesWorkspace> _workspaces = new(StringComparer.OrdinalIgnoreCase);
-    private readonly string?[] _chosen = new string?[MaxColumns];
-    private IReadOnlyList<FilesTab> _tabs = [];
+    /// <summary>人が選んだワークスペース。最後の 1 つは、分けていないときのぶん。</summary>
+    private readonly string?[] _chosen = new string?[MaxColumns + 1];
+    /// <summary>前回の枚ごとのワークスペースと場所。1 度並べたら捨てる。</summary>
+    private readonly FilesBoardSlot?[] _slots = new FilesBoardSlot?[MaxColumns];
+    /// <summary>開いているものと、開いていないもの。</summary>
+    private IReadOnlyList<FilesTab> _tabs = [], _closed = [];
+    private HashSet<string> _missing = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>まだこちらで覚えていないワークスペースの、部屋のペインだった頃の場所と並べ方。</summary>
     public Func<string, FilesColumnSnapshot?>? Inherited { get; init; }
@@ -50,6 +57,31 @@ public sealed partial class FilesBoardViewModel : ObservableObject, IDisposable
         (_store, _rooms, _services) = (store, rooms, services);
         _state = store.Load();
         _columnCount = _state.ColumnCount;
+        for (var i = 0; i < Math.Min(MaxColumns, _state.Slots.Count); i++)
+        {
+            _slots[i] = _state.Slots[i];
+            _chosen[i] = _slots[i] is { Chosen: true } slot ? slot.Folder : null;
+        }
+        Places = new FilesPlacesViewModel(services.Places, _state.CollapsedPlaces, collapsed =>
+        {
+            _state.CollapsedPlaces = collapsed;
+            _store.Update(s => s.CollapsedPlaces = collapsed);
+        });
+    }
+
+    /// <summary>左の「場所」。選んだものは、操作しているカラムに出る。</summary>
+    public FilesPlacesViewModel Places { get; }
+
+    public double PlacesWidth
+    {
+        get => _state.PlacesWidth;
+        set
+        {
+            _state.PlacesWidth = value;
+            _state.Clean();
+            var width = _state.PlacesWidth;
+            _store.Update(s => s.PlacesWidth = width);
+        }
     }
 
     /// <summary>並んでいるカラム（左上から）。</summary>
@@ -61,7 +93,7 @@ public sealed partial class FilesBoardViewModel : ObservableObject, IDisposable
     /// <summary>部屋で続きをする：一覧を閉じる。</summary>
     public event Action? CloseRequested;
 
-    /// <summary>並べたい枚数（1・2・4）。開いているワークスペースのほうが少なければ、その数だけ並ぶ。</summary>
+    /// <summary>並べる枚数（1・2・4）。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsOneColumn))]
     [NotifyPropertyChangedFor(nameof(IsTwoColumns))]
@@ -94,7 +126,6 @@ public sealed partial class FilesBoardViewModel : ObservableObject, IDisposable
 
     partial void OnColumnCountChanged(int value)
     {
-        Array.Clear(_chosen);
         _store.Update(s => s.ColumnCount = value);
         Arrange();
     }
@@ -106,10 +137,53 @@ public sealed partial class FilesBoardViewModel : ObservableObject, IDisposable
     {
         IsShown = true;
         Arrange();
+        ShowPlaces();
+        _ = Places.LoadOutsideAsync();
+        _ = FindMissingAsync();
         foreach (var column in Columns)
             column.Content.Resume();
         foreach (var folder in Columns.Select(c => c.Tab.Folder).Distinct(StringComparer.OrdinalIgnoreCase))
             _ = LoadFactsAsync(folder);
+    }
+
+    /// <summary>フォルダーの無くなったワークスペースを薄く出す。外れたネットワークドライブは答えが遅いので、裏で確かめる。</summary>
+    private async Task FindMissingAsync()
+    {
+        var folders = _closed.Select(t => t.Folder).ToList();
+        var missing = await Task.Run(() => folders.Where(f => !Directory.Exists(f)).ToHashSet(StringComparer.OrdinalIgnoreCase));
+        if (missing.SetEquals(_missing))
+            return;
+        _missing = missing;
+        ShowPlaces();
+    }
+
+    private void ShowPlaces()
+    {
+        if (IsShown)
+            Places.Show([.. All.Select(t => t with { IsMissing = !t.IsOpen && _missing.Contains(t.Folder) })],
+                ActiveColumn is { } active ? _workspaces.GetValueOrDefault(active.Tab.Folder)?.Places : null);
+    }
+
+    partial void OnActiveColumnChanged(FilesBoardColumn? value) => ShowPlaces();
+
+    /// <summary>「場所」の項目を、操作しているカラムに出す。</summary>
+    public void OpenPlace(FilesPlace place)
+    {
+        if (ActiveColumn is not { } column)
+            return;
+        if (place.Kind != FilesPlaceKind.Workspace)
+            column.Content.OpenPlace(place);
+        else if (SameFolder(column.Tab.Folder, place.FullPath))
+            column.Content.Navigate(place.FullPath);
+        else if (Find(place.FullPath) is { } tab)
+            Choose(column, tab);
+    }
+
+    /// <summary>ワークスペースをタブで開く（もう開いていれば、そのタブへ移る）。</summary>
+    public void OpenWorkspace(string folder)
+    {
+        CloseRequested?.Invoke();
+        _rooms.OpenWorkspace(folder);
     }
 
     /// <summary>閉じている間は何も見張らない。選択・履歴・並びは残る。</summary>
@@ -132,24 +206,35 @@ public sealed partial class FilesBoardViewModel : ObservableObject, IDisposable
             _state.Folders[folder] = snapshot;
             _store.Update(s => s.Folders[folder] = snapshot);
         }
+        if (ColumnCount == 1 || Columns.Count == 0)
+            return;
+        List<FilesBoardSlot?> slots = [.. Columns.Select((c, i) => new FilesBoardSlot(c.Tab.Folder, c.Content.CurrentFolder, _chosen[i] is not null))];
+        _store.Update(s => s.Slots = slots);
     }
 
     /// <summary>箱のタブが変わった（開いた・閉じた・並べ替えた・選んだ・フォルダーを足した）。</summary>
-    public void SetTabs(IReadOnlyList<FilesTab> tabs)
+    /// <param name="closed">開いていないワークスペース。</param>
+    public void SetTabs(IReadOnlyList<FilesTab> tabs, IReadOnlyList<FilesTab>? closed = null)
     {
         // 1 枚のときは選んでいるタブに付いて行く。
-        if (ColumnCount == 1 && !SameFolder(_tabs.FirstOrDefault(t => t.IsActive)?.Folder, tabs.FirstOrDefault(t => t.IsActive)?.Folder))
-            _chosen[0] = null;
-        _tabs = tabs;
+        if (!SameFolder(_tabs.FirstOrDefault(t => t.IsActive)?.Folder, tabs.FirstOrDefault(t => t.IsActive)?.Folder))
+            _chosen[MaxColumns] = null;
+        if (IsShown && tabs.Count == 0)
+            Save();   // 開いたまま Loomo を終えると、閉じる前にタブが無くなる
+        (_tabs, _closed) = (tabs, closed ?? []);
         Arrange();
-        foreach (var gone in _workspaces.Keys.Where(f => tabs.All(t => !SameFolder(t.Folder, f))).ToList())
+        foreach (var gone in _workspaces.Keys.Where(f => tabs.All(t => !SameFolder(t.Folder, f)) && Columns.All(c => !SameFolder(c.Tab.Folder, f) || Find(f) is null)).ToList())
         {
             _workspaces[gone].Dispose();
             _workspaces.Remove(gone);
         }
+        ShowPlaces();
     }
 
     public IReadOnlyList<FilesTab> Tabs => _tabs;
+    public IReadOnlyList<FilesTab> ClosedTabs => _closed;
+    private IEnumerable<FilesTab> All => _tabs.Concat(_closed);
+    private FilesTab? Find(string? folder) => folder is null ? null : All.FirstOrDefault(t => SameFolder(t.Folder, folder));
 
     /// <summary>そのカラムを、別のワークスペースに替える。</summary>
     public void Choose(FilesBoardColumn column, FilesTab tab)
@@ -157,16 +242,17 @@ public sealed partial class FilesBoardViewModel : ObservableObject, IDisposable
         var index = Columns.ToList().IndexOf(column);
         if (index < 0)
             return;
-        _chosen[index] = SameFolder(Default(index)?.Folder, tab.Folder) ? null : tab.Folder;
+        _chosen[ChosenAt(index)] = SameFolder(Default(index)?.Folder, tab.Folder) ? null : tab.Folder;
         Arrange();
         SetActive(Columns[index]);
+        Save();
         _ = LoadFactsAsync(tab.Folder);
     }
 
     /// <summary>そのワークスペースのカラムで、目的の場所を出す。並んでいなければ、操作しているカラムを替える。</summary>
     public void Reveal(string folder, string path)
     {
-        if (_tabs.FirstOrDefault(t => SameFolder(t.Folder, folder)) is not { } tab || Columns.Count == 0)
+        if (Find(folder) is not { } tab || Columns.Count == 0)
             return;
         if (Columns.FirstOrDefault(c => SameFolder(c.Tab.Folder, folder)) is { } shown)
             SetActive(shown);
@@ -175,36 +261,48 @@ public sealed partial class FilesBoardViewModel : ObservableObject, IDisposable
         ActiveColumn?.Content.Reveal(path);
     }
 
-    private FilesTab? Default(int index)
-        => ColumnCount == 1 ? _tabs.FirstOrDefault(t => t.IsActive) ?? _tabs.FirstOrDefault() : _tabs.ElementAtOrDefault(index);
+    private int ChosenAt(int index) => ColumnCount == 1 ? MaxColumns : index;
+
+    private FilesTab? ActiveTab => _tabs.FirstOrDefault(t => t.IsActive) ?? _tabs.FirstOrDefault();
+
+    /// <summary>人が選んでいなければそこに出す、開いているワークスペース。分けた枚のほうが多ければ、余りは null。</summary>
+    private FilesTab? Default(int index) => ColumnCount == 1 ? ActiveTab : _tabs.ElementAtOrDefault(index);
 
     private void Arrange()
     {
         for (var i = 0; i < _chosen.Length; i++)
-            if (_chosen[i] is { } folder && _tabs.All(t => !SameFolder(t.Folder, folder)))
+            if (_chosen[i] is not null && _tabs.Count > 0 && Find(_chosen[i]) is null)
                 _chosen[i] = null;
         if (!IsShown)
             return;
+        // 余った枚は、タブを移っても見ていたワークスペースのまま。
+        var tabs = Enumerable.Range(0, _tabs.Count == 0 ? 0 : ColumnCount)
+            .Select(i => Find(_chosen[ChosenAt(i)]) ?? Default(i) ?? Find(Columns.ElementAtOrDefault(i)?.Tab.Folder ?? _slots[i]?.Folder) ?? ActiveTab!)
+            .ToList();
+        var workspaces = tabs.Select(WorkspaceOf).ToList();
+        // ワークスペースの替わらない枚は中身もそのまま。先に決めないと、隣を替えたときに見ていた場所が入れ替わる。
+        var contents = tabs.Select((_, i) => Columns.ElementAtOrDefault(i)?.Content is { } same && workspaces[i].Owns(same) ? same : null).ToList();
         var next = new List<FilesBoardColumn>();
-        for (var i = 0; i < Math.Min(ColumnCount, _tabs.Count); i++)
+        for (var i = 0; i < tabs.Count; i++)
         {
-            if ((_chosen[i] is { } chosen ? _tabs.FirstOrDefault(t => SameFolder(t.Folder, chosen)) : Default(i)) is not { } tab)
-                continue;
-            var content = WorkspaceOf(tab).Column(next.Count(c => SameFolder(c.Tab.Folder, tab.Folder)));
+            var place = ColumnCount > 1 && SameFolder(_slots[i]?.Folder, tabs[i].Folder) ? _slots[i]!.Place : null;
+            var content = contents[i] ??= workspaces[i].Column(contents.Contains, place);
+            if (ColumnCount > 1)
+                _slots[i] = null;
             if (Columns.FirstOrDefault(c => c.Content == content) is { } same)
             {
-                same.Tab = tab;
+                same.Tab = tabs[i];
                 next.Add(same);
             }
             else
-                next.Add(new FilesBoardColumn(tab, content));
+                next.Add(new FilesBoardColumn(tabs[i], content));
         }
         if (next.SequenceEqual(Columns))
             return;
         var active = ActiveColumn;
         foreach (var hidden in Columns.Except(next))
         {
-            if (_tabs.Any(t => SameFolder(t.Folder, hidden.Tab.Folder)))
+            if (Find(hidden.Tab.Folder) is not null)
                 _state.Folders[hidden.Tab.Folder] = hidden.Content.Capture();
             hidden.Content.Suspend();
         }
@@ -233,8 +331,14 @@ public sealed partial class FilesBoardViewModel : ObservableObject, IDisposable
             {
                 Saved = _state.Folders.GetValueOrDefault(tab.Folder) ?? Inherit(tab.Folder),
             };
+            workspace.PlacesChanged += () =>
+            {
+                if (SameFolder(ActiveColumn?.Tab.Folder, tab.Folder))
+                    ShowPlaces();
+            };
         }
         workspace.SetFolders(tab.Folders);
+        workspace.SetHasRoom(tab.IsOpen);
         workspace.Resume();
         return workspace;
     }
@@ -262,6 +366,7 @@ public sealed partial class FilesBoardViewModel : ObservableObject, IDisposable
         column.GitHistoryRequested += (_, path) => Do(FilesOrderKind.History, path);
         column.FolderNavigated += (_, path) => Do(FilesOrderKind.Visited, path, isDirectory: true);
         column.EntryRenamed += (_, e) => Do(FilesOrderKind.Moved, e.OldPath, e.IsDirectory, e.NewPath);
+        column.QuickAccessChanged += (_, _) => _ = Places.LoadOutsideAsync(fresh: true);
         column.EntryDeleted += (_, path) => Do(FilesOrderKind.Deleted, path);
     }
 

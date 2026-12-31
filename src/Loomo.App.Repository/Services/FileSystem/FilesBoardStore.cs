@@ -12,6 +12,12 @@ public sealed class FilesBoardState
     /// <summary>大きさ（箱の、部屋を並べる区画に対する割合）。</summary>
     public double Width { get; set; } = 0.7;
     public double Height { get; set; } = 0.6;
+    /// <summary>左の「場所」の幅。</summary>
+    public double PlacesWidth { get; set; } = 220;
+    /// <summary>「場所」で畳んでいる見出し。</summary>
+    public List<string> CollapsedPlaces { get; set; } = [FilesPlaces.ClosedWorkspaces];
+    /// <summary>分けたときの、枚ごとのワークスペースと場所（左上から）。</summary>
+    public List<FilesBoardSlot?> Slots { get; set; } = [];
     /// <summary>ワークスペース（プライマリフォルダー）ごとの、見ていた場所と並べ方。</summary>
     public Dictionary<string, FilesColumnSnapshot> Folders { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -21,10 +27,18 @@ public sealed class FilesBoardState
             ColumnCount = 1;
         Width = double.IsFinite(Width) ? Math.Clamp(Width, 0.2, 1) : 0.7;
         Height = double.IsFinite(Height) ? Math.Clamp(Height, 0.2, 1) : 0.6;
+        PlacesWidth = double.IsFinite(PlacesWidth) ? Math.Clamp(PlacesWidth, 120, 420) : 220;
+        CollapsedPlaces ??= [];
+        Slots ??= [];
         Folders = new Dictionary<string, FilesColumnSnapshot>((Folders ?? []).Where(f => f.Value is not null), StringComparer.OrdinalIgnoreCase);
         return this;
     }
 }
+
+/// <param name="Folder">ワークスペース（プライマリフォルダー）。</param>
+/// <param name="Place">見ていたフォルダー。</param>
+/// <param name="Chosen">人が選んで出したか（そうでなければ、開いているワークスペースに譲る）。</param>
+public sealed record FilesBoardSlot(string Folder, string? Place, bool Chosen);
 
 /// <summary><see cref="FilesBoardState"/> の置き場（<c>%APPDATA%/Loomo/files.json</c>）。箱がいくつ動いていても、変えたところだけを足す。</summary>
 public sealed class FilesBoardStore(string path) : IDisposable

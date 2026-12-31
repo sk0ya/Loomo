@@ -28,3 +28,20 @@
 20 | 文字の欠け | FilesColumnView#BreadcrumbScroll | 枠の外にあって見えない: 「Users」
 20 | 文字の欠け | FilesColumnView#BreadcrumbScroll | 置かれた枠に左右を切られている: 「Documents」
 20 | 文字の欠け | FilesColumnView#BreadcrumbScroll | 置かれた枠に左右を切られている: 「loomo-vh-files」
+
+# わざと：左に「場所」を常に出すぶん、4 つに分けると 1 枚が狭い（撮影の幅 1100px は実際の窓より狭い）。長い名前は「…」にし、場所はツールチップに全部出す
+16 | 文字の欠け | FilesColumnView#DetailsLayout | 「…」で省略されている: 「CSPROJ ファイル」
+16 | 文字の欠け | FilesColumnView#DetailsLayout | 「…」で省略されている: 「Text ソース ファイル」
+16 | 文字の欠け | FilesColumnView#DetailsLayout | 「…」で省略されている: 「ファイル フォルダー」
+16 | 文字の欠け | FilesPlacesView#Label | 「…」で省略されている: 「とても長い名前のワークスペースでカラムの幅を使い切ってしまうもの」
+20 | 文字の欠け | FilesColumnView#DetailsLayout | 「…」で省略されている: 「AGENTS.md」
+20 | 文字の欠け | FilesColumnView#DetailsLayout | 「…」で省略されている: 「README.md」
+20 | 文字の欠け | FilesColumnView#DetailsLayout | 「…」で省略されている: 「空のフォルダー」
+20 | 文字の欠け | FilesPlacesView#Label | 「…」で省略されている: 「とても長い名前のワークスペースでカラムの幅を使い切ってしまうもの」
+
+# わざと：入りきらないパスは末尾を見せ、左は横に送る（上と同じ）
+16 | 文字の欠け | FilesColumnView#BreadcrumbScroll | 枠の外にあって見えない: 「Documents」
+16 | 文字の欠け | FilesColumnView#BreadcrumbScroll | 置かれた枠に左右を切られている: 「loomo-vh-files」
+20 | 文字の欠け | FilesColumnView#BreadcrumbScroll | 枠の外にあって見えない: 「loomo-vh-files」
+20 | 文字の欠け | FilesColumnView#BreadcrumbScroll | 置かれた枠に左右を切られている: 「Editor」
+20 | 文字の欠け | FilesColumnView#BreadcrumbScroll | 置かれた枠に左右を切られている: 「Loomo」

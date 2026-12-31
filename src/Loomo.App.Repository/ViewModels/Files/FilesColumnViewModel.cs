@@ -17,7 +17,6 @@ namespace sk0ya.Loomo.App.ViewModels;
 public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDisposable
 {
     private readonly IFolderPinStore _pins;
-    private readonly IFilePlacesProvider _places;
     private readonly IFileThumbnailService? _thumbnails;
     private readonly DebouncedFolderWatcher _watcher;
     private readonly LatestRun _thumbnailRun = new();
@@ -36,17 +35,13 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
     private readonly List<(string Folder, FilesColumnLayoutSnapshot Layout)> _folderLayouts = new();
     private const int MaxFolderLayouts = 100;
     private bool _restoringLayout;
-    /// <summary>「場所」パネルで畳んでいるグループの見出し名。</summary>
-    private readonly HashSet<string> _collapsedPlaceGroups = new(StringComparer.Ordinal);
     private readonly FilesGroupDescription _groupDescription;
 
     public FilesColumnViewModel(
         IWorkspaceService workspace,
         FolderTreeCommandHandler commands,
         IFolderPinStore pins,
-        IFilePlacesProvider places,
         IFileThumbnailService? thumbnails = null,
-        RecentItemsViewModel? recent = null,
         GitWorkspaceStatus? gitStatus = null,
         GitRepositoryChips? repositoryChips = null,
         IShellFileOperations? shellOperations = null,
@@ -65,9 +60,7 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
             };
         }
         _pins = pins;
-        _places = places;
         _thumbnails = thumbnails;
-        Recent = recent;
         _watcher = new DebouncedFolderWatcher(Refresh);
         // Git の状態は全リポジトリの共有（§40.6）から受ける。
         if (_gitStatus is not null)
@@ -79,9 +72,6 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
             setting.PropertyChanged += OnColumnSettingPropertyChanged;
             ColumnSettings.Add(setting);
         }
-        _pins.PinsChanged += OnPlacesChanged;
-        if (Recent is not null)
-            Recent.Changed += OnPlacesChanged;
         FileIcons.PaletteChanged += OnPaletteChanged;
     }
 
@@ -139,31 +129,6 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
 
     /// <summary>現在地のパンくず（住所欄）。ワークスペースの内外を問わず、常にドライブから並べる。</summary>
     public ObservableCollection<FilesBreadcrumb> Breadcrumbs { get; } = new();
-
-    /// <summary>「場所」パネルの中身（ワークスペース／ピン留め／クイックアクセス／PC）。
-    /// 開いている間だけ <see cref="LoadPlaces"/> で作り直す——シェルを毎回叩かないため。</summary>
-    public ObservableCollection<FilesPlaceGroup> Places { get; } = new();
-
-    /// <summary>場所Expanderへ最近／頻繁項目を供給する共有状態。開いている間は変化を反映する。</summary>
-    public RecentItemsViewModel? Recent { get; }
-
-    /// <summary>場所パネルが開いているか。項目を開いても畳まない常設パネルなので、
-    /// 開いている間にピン留めや最近使ったファイルが変わったら、その場で作り直す。</summary>
-    public bool IsPlacesOpen { get; private set; }
-
-    /// <summary>場所パネルの開閉をビューから伝える。開いた時点の一覧を読む。</summary>
-    public void SetPlacesOpen(bool open)
-    {
-        IsPlacesOpen = open;
-        if (open)
-            LoadPlaces();
-    }
-
-    private void OnPlacesChanged(object? sender, EventArgs e)
-    {
-        if (IsPlacesOpen)
-            LoadPlaces();
-    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanGoUp))]
@@ -501,40 +466,7 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
 
     public override IFolderPinStore Pins => _pins;
 
-    /// <summary>「場所」パネルの一覧を作り直す。ワークスペースフォルダー・ピン留め
-    /// （ツリーと共有）・Windows のクイックアクセス・ドライブを、近いものから順に並べる。
-    /// 中身が同じなら差し替えない——開いたまま作り直すので、スクロール位置を壊さない。</summary>
-    public void LoadPlaces()
-    {
-        var groups = FilesPlaces.Build(_workspace.Folders, _gitStatus?.Catalog.KnownRepositories ?? [],
-            _repositoryChips, _pins.AllPins, Recent, _places);
-        if (groups.Count == Places.Count
-            && groups.Zip(Places).All(p => p.First.Name == p.Second.Name && p.First.Items.SequenceEqual(p.Second.Items)))
-            return;
-        foreach (var group in Places)
-            group.PropertyChanged -= OnPlaceGroupPropertyChanged;
-        Places.Clear();
-        foreach (var group in groups)
-        {
-            // 畳んだかどうかは見出しの名前で覚える。作り直しても畳んだグループは畳んだまま。
-            group.IsExpanded = !_collapsedPlaceGroups.Contains(group.Name);
-            group.PropertyChanged += OnPlaceGroupPropertyChanged;
-            Places.Add(group);
-        }
-    }
-
-    private void OnPlaceGroupPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        if (sender is not FilesPlaceGroup group || e.PropertyName != nameof(FilesPlaceGroup.IsExpanded))
-            return;
-        var changed = group.IsExpanded
-            ? _collapsedPlaceGroups.Remove(group.Name)
-            : _collapsedPlaceGroups.Add(group.Name);
-        if (changed && !_restoringLayout)
-            RaiseStateChanged();
-    }
-
-    /// <summary>場所Expanderの項目を開く。最近使ったファイルだけは直接エディタへ渡す。</summary>
+    /// <summary>「場所」の項目を開く。最近使ったファイルだけは直接エディタへ渡す。</summary>
     public void OpenPlace(FilesPlace? place)
     {
         if (place is null)
@@ -563,13 +495,6 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
         foreach (var (key, layout) in snapshot?.FolderColumnSettings ?? new())
             if (!string.IsNullOrWhiteSpace(key) && layout is not null && !IsDefaultLayout(layout))
                 RememberFolderLayout(key, layout);
-
-        _collapsedPlaceGroups.Clear();
-        foreach (var name in snapshot?.CollapsedPlaceGroups ?? [])
-            if (!string.IsNullOrEmpty(name))
-                _collapsedPlaceGroups.Add(name);
-        foreach (var group in Places)
-            group.IsExpanded = !_collapsedPlaceGroups.Contains(group.Name);
 
         _back.Clear();
         _forward.Clear();
@@ -633,7 +558,6 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
             ColumnSettings = ColumnWidthsAreAuto && IsDefaultLayout(CaptureLayout(), ignoreWidth: true) ? [] : CaptureLayout().Columns,
             FolderColumnSettings = _folderLayouts.ToDictionary(
                 item => item.Folder, item => item.Layout, StringComparer.OrdinalIgnoreCase),
-            CollapsedPlaceGroups = _collapsedPlaceGroups.Order(StringComparer.Ordinal).ToList(),
         };
     }
 
@@ -1232,9 +1156,13 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
 
     public void NotifySelected(string fullPath) => _workspace.SelectedPath = fullPath;
 
-    /// <summary>捨てないと、留めたばかりのフォルダーが「場所」に 30 秒間出てこない。</summary>
-    protected override void OnQuickAccessChanged()
-        => (_places as IQuickAccessCacheInvalidator)?.InvalidateQuickAccessCache();
+    /// <summary>Windows のクイックアクセスへ留めた・外した（「場所」を読み直す）。</summary>
+    public event EventHandler? QuickAccessChanged;
+    protected override void OnQuickAccessChanged() => QuickAccessChanged?.Invoke(this, EventArgs.Empty);
+
+    private bool _hasRoom = true;
+    public override bool HasRoom => _hasRoom;
+    internal void SetHasRoom(bool on) => _hasRoom = on;
 
     public override bool CanGit(string fullPath) => RepositoryOf(fullPath) is not null;
 
@@ -1269,9 +1197,6 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
         CancelLoads();
         _watcher.Dispose();
         FileIcons.PaletteChanged -= OnPaletteChanged;
-        _pins.PinsChanged -= OnPlacesChanged;
-        if (Recent is not null)
-            Recent.Changed -= OnPlacesChanged;
         if (_gitStatus is not null)
             _gitStatus.StatusLoaded -= OnRepositoryStatusLoaded;
     }

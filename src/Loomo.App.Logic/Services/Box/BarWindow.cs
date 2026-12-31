@@ -26,7 +26,7 @@ internal sealed class BarWindow : Window
         ShowInTaskbar = false;
         ShowActivated = false;
         WindowStartupLocation = WindowStartupLocation.Manual;
-        (MinWidth, MinHeight) = (420, 260);
+        (MinWidth, MinHeight) = (560, 260);   // 左の「場所」と、左右に分けた一覧が入る幅
         SetResourceReference(BackgroundProperty, "Panel");
         WindowChrome.SetWindowChrome(this, new WindowChrome
         {

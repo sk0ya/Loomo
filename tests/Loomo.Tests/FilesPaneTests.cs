@@ -63,7 +63,7 @@ public sealed class FilesPaneTests : IDisposable
     private FilesColumnViewModel CreateColumn()
     {
         var column = new FilesColumnViewModel(
-            _workspace, FolderTreeCommandHandler.Unconfined(_workspace, new FileOperationHistory()), _tree, new FakeFilePlacesProvider());
+            _workspace, FolderTreeCommandHandler.Unconfined(_workspace, new FileOperationHistory()), _tree);
         column.Restore(snapshot: null, fallbackFolder: _root);
         _created.Add(column);
         return column;
@@ -250,73 +250,21 @@ public sealed class FilesPaneTests : IDisposable
 
     // ===== 場所（ピン留め共有・クイックアクセス） =====
 
+    private List<FilesPlaceGroup> BuildPlaces() => FilesPlaces.Build([new FilesTab(_root, "部屋", [_root], IsActive: true)],
+        new FilesPlacesSource(_root, [_root], [], null, _tree.AllPins, null),
+        new FakeFilePlacesProvider().QuickAccess(), new FakeFilePlacesProvider().Drives());
+
     [Fact]
     public void 場所にはワークスペースとピン留めとクイックアクセスとPCが並ぶ()
     {
-        var sut = CreateColumn();
         _tree.PinFolder(_sub);
 
-        sut.LoadPlaces();
+        var places = BuildPlaces();
 
-        Assert.Equal(
-            new[] { "ワークスペース", "ピン留め", "クイックアクセス", "PC" },
-            sut.Places.Select(g => g.Name));
-        Assert.Equal(_root, sut.Places[0].Items.Single().FullPath);
-        Assert.Equal(_sub, sut.Places[1].Items.Single().FullPath);
-        Assert.Equal(FilesPlaceKind.QuickAccess, sut.Places[2].Items[0].Kind);
-    }
-
-    [Fact]
-    public void 場所は開いている間ピン留めの変化をその場で反映する()
-    {
-        // 常設パネルなので、項目を開いても畳まない＝開き直しでは更新されない。
-        var sut = CreateColumn();
-        sut.SetPlacesOpen(true);
-        Assert.DoesNotContain(sut.Places, group => group.Name == "ピン留め");
-
-        _tree.PinFolder(_sub);
-
-        var pinned = Assert.Single(sut.Places, group => group.Name == "ピン留め");
-        Assert.Equal(_sub, pinned.Items.Single().FullPath);
-
-        // 中身が変わらない読み直しでは、グループの実体を作り替えない（スクロール位置を壊さないため）。
-        var before = sut.Places.ToArray();
-        sut.LoadPlaces();
-        Assert.Equal(before.Length, sut.Places.Count);
-        for (var i = 0; i < before.Length; i++)
-            Assert.Same(before[i], sut.Places[i]);
-
-        // 畳んだ後は追随しない（次に開いたときに読み直す）。
-        sut.SetPlacesOpen(false);
-        _tree.UnpinFolder(_sub);
-        Assert.Contains(sut.Places, group => group.Name == "ピン留め");
-        sut.SetPlacesOpen(true);
-        Assert.DoesNotContain(sut.Places, group => group.Name == "ピン留め");
-    }
-
-    [Fact]
-    public void 場所のグループは畳めて読み直しでも復元でも畳んだまま()
-    {
-        var sut = CreateColumn();
-        _tree.PinFolder(_sub);
-        sut.LoadPlaces();
-        Assert.All(sut.Places, group => Assert.True(group.IsExpanded));
-
-        sut.Places.Single(group => group.Name == "クイックアクセス").IsExpanded = false;
-
-        // 中身が変わってグループを作り直しても、畳んだものは畳んだまま。
-        _tree.UnpinFolder(_sub);
-        sut.LoadPlaces();
-        Assert.False(sut.Places.Single(group => group.Name == "クイックアクセス").IsExpanded);
-        Assert.True(sut.Places.Single(group => group.Name == "PC").IsExpanded);
-
-        var snapshot = sut.Capture();
-        Assert.Equal(new[] { "クイックアクセス" }, snapshot.CollapsedPlaceGroups);
-        var restored = CreateColumn();
-        restored.Restore(snapshot, _root);
-        _created.Add(restored);
-        restored.LoadPlaces();
-        Assert.False(restored.Places.Single(group => group.Name == "クイックアクセス").IsExpanded);
+        Assert.Equal(new[] { "ワークスペース", "フォルダーとリポジトリ", "ピン留め", "クイックアクセス", "PC" }, places.Select(g => g.Name));
+        Assert.Equal(_root, places[0].Items.Single().FullPath);
+        Assert.Equal(_sub, places[2].Items.Single().FullPath);
+        Assert.Equal(FilesPlaceKind.QuickAccess, places[3].Items[0].Kind);
     }
 
     [Fact]

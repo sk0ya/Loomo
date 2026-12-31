@@ -20,7 +20,10 @@ public partial class FilesBoardView : UserControl
                 _board.Arranged -= Rebuild;
             _board = DataContext as FilesBoardViewModel;
             if (_board is not null)
+            {
                 _board.Arranged += Rebuild;
+                PlacesColumn.Width = new GridLength(_board.PlacesWidth);
+            }
             Rebuild();
         };
         PreviewMouseDown += OnNavigateButton;
@@ -48,6 +51,14 @@ public partial class FilesBoardView : UserControl
             else
                 Header.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
         });
+    }
+
+    private void OnPlaceOpened(object? sender, EventArgs e) => FocusList();
+
+    private void OnPlacesResized(object sender, DragCompletedEventArgs e)
+    {
+        if (_board is not null)
+            _board.PlacesWidth = PlacesColumn.ActualWidth;
     }
 
     private bool CloseMenus()

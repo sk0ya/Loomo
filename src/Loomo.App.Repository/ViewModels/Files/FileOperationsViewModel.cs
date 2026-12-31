@@ -61,6 +61,9 @@ public abstract class FileOperationsViewModel : ObservableObject
     /// <summary>ピン留め（ツリーとファイル一覧で共有・§26.10）。</summary>
     public abstract IFolderPinStore Pins { get; }
 
+    /// <summary>ワークスペースが開いているか。開いていなければ、ターミナルや Diff のように部屋の画面が要る項目は選べない。</summary>
+    public virtual bool HasRoom => true;
+
     /// <summary>Git のメニューを出せるか（ワークスペースのリポジトリの中）。</summary>
     public abstract bool CanGit(string fullPath);
 

@@ -29,8 +29,8 @@ public interface IQuickAccessCacheInvalidator
 /// <para>クイックアクセスの実体は <c>%APPDATA%\Microsoft\Windows\Recent\AutomaticDestinations</c> の
 /// バイナリ（Jump List）で、直接読むのは現実的ではない。シェル名前空間 GUID を
 /// <c>Shell.Application</c> で開くのが唯一まともな入口なので、遅延バインド（dynamic）で呼ぶ。
-/// COM は STA が要るので UI スレッドから呼ぶ前提。ポップアップを開いた時だけ引き、
-/// 結果は短い間キャッシュする（毎回シェルを叩くと開くたびに一拍止まる）。</para></summary>
+/// COM は STA が要る。遅いとき（数秒）があるので、画面からは専用のスレッドで呼び（<see cref="FilesPlacesViewModel"/>）、
+/// 結果は短い間キャッシュする。</para></summary>
 public sealed class WindowsFilePlacesProvider : IFilePlacesProvider, IQuickAccessCacheInvalidator
 {
     // シェル名前空間の「クイックアクセス」。
@@ -126,13 +126,20 @@ public sealed class WindowsFilePlacesProvider : IFilePlacesProvider, IQuickAcces
     }
 }
 
-/// <summary>「場所」パネルの一覧の組み立て。</summary>
+/// <summary>操作しているカラムのワークスペースが持つ、「場所」に出すもの。</summary>
+/// <param name="Repositories">作り済みの一覧だけ（UI スレッドで組むため）。</param>
+public sealed record FilesPlacesSource(string Workspace, IReadOnlyList<string> Folders, IReadOnlyList<GitRepositoryInfo> Repositories,
+    GitRepositoryChips? Chips, IEnumerable<string> Pins, RecentItemsViewModel? Recent);
+
+/// <summary>「場所」の一覧の組み立て。</summary>
 public static class FilesPlaces
 {
-    /// <summary>ワークスペースフォルダー・ピン留め（ツリーと共有）・最近と頻繁・Windows のクイックアクセス・ドライブを、
-    /// 近いものから順に並べる。<paramref name="repositories"/> は作り済みの一覧だけを受ける（UI スレッドで組むため）。</summary>
-    public static List<FilesPlaceGroup> Build(IReadOnlyList<string> folders, IReadOnlyList<GitRepositoryInfo> repositories,
-        GitRepositoryChips? chips, IEnumerable<string> pins, RecentItemsViewModel? recent, IFilePlacesProvider outside)
+    public const string ClosedWorkspaces = "開いていないワークスペース";
+
+    /// <summary>ワークスペース・ピン留め（ツリーと共有）・最近と頻繁・Windows のクイックアクセス・ドライブを、
+    /// 近いものから順に並べる。操作しているカラムで変わるものはワークスペースの後ろへまとめる（間に挟むと、カラムを替えたとき押す行がずれる）。</summary>
+    public static List<FilesPlaceGroup> Build(IReadOnlyList<FilesTab> workspaces, FilesPlacesSource? current,
+        IReadOnlyList<FilesPlace> quickAccess, IReadOnlyList<FilesPlace> drives)
     {
         var groups = new List<FilesPlaceGroup>();
         void Add(string name, IEnumerable<FilesPlace> items)
@@ -141,38 +148,49 @@ public static class FilesPlaces
                 groups.Add(new FilesPlaceGroup(name, list));
         }
 
-        Add("ワークスペース", WorkspacePlaces(folders, repositories, chips));
-        Add("ピン留め", pins.Where(Directory.Exists)
-            .Select(path => new FilesPlace(LabelForPin(folders, path), path, FilesPlaceKind.Pinned)));
-        Add("最近使ったファイル", (recent?.RecentFiles ?? []).Where(item => File.Exists(item.FullPath))
+        Add("ワークスペース", workspaces.Where(w => w.IsOpen).Select(Row));
+        Add(ClosedWorkspaces, workspaces.Where(w => !w.IsOpen).Select(Row));
+        Add("フォルダーとリポジトリ", current is null ? [] : Inside(current));
+        Add("ピン留め", (current?.Pins ?? []).Where(Directory.Exists)
+            .Select(path => new FilesPlace(LabelForPin(current!.Folders, path), path, FilesPlaceKind.Pinned)));
+        Add("最近使ったファイル", (current?.Recent?.RecentFiles ?? []).Where(item => File.Exists(item.FullPath))
             .Select(item => new FilesPlace(item.Name, item.FullPath, FilesPlaceKind.RecentFile)));
-        Add("よく使うフォルダー", (recent?.FrequentFolders ?? []).Where(item => Directory.Exists(item.FullPath))
+        Add("よく使うフォルダー", (current?.Recent?.FrequentFolders ?? []).Where(item => Directory.Exists(item.FullPath))
             .Select(item => new FilesPlace(item.Name, item.FullPath, FilesPlaceKind.FrequentFolder)));
-        Add("クイックアクセス", outside.QuickAccess());
-        Add("PC", outside.Drives());
+        Add("クイックアクセス", quickAccess);
+        Add("PC", drives);
         return groups;
+
+        FilesPlace Row(FilesTab workspace) => new(workspace.Label, workspace.Folder, FilesPlaceKind.Workspace)
+        {
+            IsOpen = workspace.IsOpen,
+            IsMissing = workspace.IsMissing,
+            IsCurrent = current is not null && FilePathRelations.AreEqual(current.Workspace, workspace.Folder),
+        };
     }
 
+    private static RepositoryChipViewModel? ChipOf(FilesPlacesSource source, string folder)
+        => source.Repositories.Where(r => WorkspacePaths.IsWithin(r.Root, folder)).MaxBy(r => r.Root.Length) is { } enclosing
+            ? source.Chips?.For(enclosing.Root) : null;
+
     /// <summary>フォルダーと、その下で見つけた入れ子のリポジトリ（字下げ）。末尾に「リポジトリ一覧」（§40.8.2）。</summary>
-    private static IEnumerable<FilesPlace> WorkspacePlaces(IReadOnlyList<string> folders,
-        IReadOnlyList<GitRepositoryInfo> repositories, GitRepositoryChips? chips)
+    private static IEnumerable<FilesPlace> Inside(FilesPlacesSource source)
     {
-        foreach (var folder in folders.Where(Directory.Exists))
+        foreach (var folder in source.Folders.Where(Directory.Exists))
         {
-            var enclosing = repositories.Where(r => WorkspacePaths.IsWithin(r.Root, folder)).MaxBy(r => r.Root.Length);
             yield return new FilesPlace(FilePathRelations.FileNameOrPath(folder), folder, FilesPlaceKind.WorkspaceFolder)
             {
-                Repository = enclosing is null ? null : chips?.For(enclosing.Root),
+                Repository = ChipOf(source, folder),
             };
-            foreach (var nested in repositories.Where(r => FilePathRelations.IsAncestorOf(folder, r.Root)))
+            foreach (var nested in source.Repositories.Where(r => FilePathRelations.IsAncestorOf(folder, r.Root)))
                 yield return new FilesPlace(Path.GetRelativePath(folder, nested.Root).Replace('\\', '/'),
                     nested.Root, FilesPlaceKind.Repository)
                 {
-                    Repository = chips?.For(nested.Root),
+                    Repository = source.Chips?.For(nested.Root),
                     Indent = 1,
                 };
         }
-        if (chips is not null && repositories.Count > 0)
+        if (source.Chips is not null && source.Repositories.Count > 0)
             yield return new FilesPlace("リポジトリ一覧", "", FilesPlaceKind.RepositoryOverview);
     }
 

@@ -72,24 +72,16 @@ public sealed class ExplorerLayoutTests
     }
 
     [Fact]
-    public void 場所Expanderはファイル一覧のフォルダーアイコンで開閉する()
+    public void 場所はファイル一覧の左に1つだけ常に出す()
     {
-        var xaml = Read("src", "Loomo.Room", "Views", "Files", "FilesBoardView.xaml");
-        Assert.DoesNotContain("RecentItemsView", xaml);
-        Assert.Contains("<Grid x:Name=\"ColumnHost\" />", xaml);
-
-        var column = Read("src", "Loomo.Room", "Views", "Files", "FilesColumnView.xaml");
-        Assert.Contains("x:Name=\"PlacesButton\"", column);
-        Assert.Contains("IsChecked=\"{Binding IsExpanded, ElementName=PlacesExpander, Mode=TwoWay}\"", column);
-        Assert.Contains("<Expander x:Name=\"PlacesExpander\" Grid.Column=\"0\" ExpandDirection=\"Right\"", column);
-        Assert.Contains("Expanded=\"OnPlacesExpanded\"", column);
-        Assert.Contains("<GridSplitter x:Name=\"PlacesSplitter\" Grid.Column=\"1\"", column);
-        Assert.Contains("MaxWidth=\"420\"", column);
-        Assert.Contains("ItemsSource=\"{Binding Places}\"", column);
+        var board = Read("src", "Loomo.Room", "Views", "Files", "FilesBoardView.xaml");
+        Assert.Contains("<local:FilesPlacesView ", board);
+        Assert.DoesNotContain("Expander", board);
+        Assert.DoesNotContain("Places", Read("src", "Loomo.Room", "Views", "Files", "FilesColumnView.xaml"));
     }
 
     [Fact]
-    public void 最近項目は場所Expander内の通常グループである()
+    public void 最近項目は場所の通常グループである()
     {
         var vm = Read("src", "Loomo.App.Repository", "ViewModels", "Files", "FilesColumnViewModel.cs");
         var places = Read("src", "Loomo.App.Repository", "Services", "FileSystem", "FilePlacesProvider.cs");

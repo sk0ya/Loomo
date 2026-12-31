@@ -56,7 +56,7 @@ public sealed class FilesPaneShellTests : IDisposable
         var column = new FilesColumnViewModel(
             _workspace,
             FolderTreeCommandHandler.Unconfined(_workspace, _history),
-            _tree, new FakeFilePlacesProvider(), shellOperations: _shell, quickAccess: _quickAccess);
+            _tree, shellOperations: _shell, quickAccess: _quickAccess);
         column.Restore(snapshot: null, fallbackFolder: _root);
         _created.Add(column);
         return column;
@@ -152,6 +152,20 @@ public sealed class FilesPaneShellTests : IDisposable
         var several = Menu(column, folder, Entry("a.txt"));
         Assert.Contains("コピー", several);
         Assert.DoesNotContain(several, header => header is "開く" or "名前の変更" or "次で開く" or "ZIPに圧縮");
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public void ワークスペースを開いていない間は_部屋の画面が要る項目だけ選べない() => TestDispatcher.Run(() =>
+    {
+        var column = CreateColumn();
+        var file = Entry("a.txt");
+        MenuRow Terminal() => new FileMenu(column, null!, file, [file]).ListRows(column, file).Single(r => r?.Header == "ペインへ送る")!.Items.First(r => r?.Header == "ターミナル")!;
+        Assert.True(Terminal().Enabled);
+
+        column.SetHasRoom(false);
+        Assert.False(Terminal().Enabled);
+        Assert.True(new FileMenu(column, null!, file, [file]).ListRows(column, file).Single(r => r?.Header == "コピー")!.Enabled);
         return Task.CompletedTask;
     });
 

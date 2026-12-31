@@ -117,7 +117,7 @@ public sealed class FilesAddressDismissTests
             new FolderTreeCommandHandler(workspace, new FileOperationHistory()), new FolderTreeQuery());
         var column = new FilesColumnViewModel(
             workspace, FolderTreeCommandHandler.Unconfined(workspace, new FileOperationHistory()),
-            tree, new FakeFilePlacesProvider());
+            tree);
         column.Restore(snapshot: null, fallbackFolder: root);
 
         var view = new FilesColumnView { DataContext = column };

@@ -39,7 +39,7 @@ public sealed class FilesColumnViewLayoutTests
             var thumbnailService = new FixedThumbnailService();
             var column = new FilesColumnViewModel(
                 workspace, FolderTreeCommandHandler.Unconfined(workspace, new FileOperationHistory()),
-                tree, new FakeFilePlacesProvider(), thumbnails: thumbnailService);
+                tree, thumbnails: thumbnailService);
             column.Restore(snapshot: null, fallbackFolder: root);
 
             try
@@ -191,7 +191,7 @@ public sealed class FilesColumnViewLayoutTests
             tree.LoadRoot(root);
             var column = new FilesColumnViewModel(
                 workspace, FolderTreeCommandHandler.Unconfined(workspace, new FileOperationHistory()),
-                tree, new FakeFilePlacesProvider());
+                tree);
             column.Restore(snapshot: null, fallbackFolder: root);
 
             try
@@ -294,7 +294,7 @@ public sealed class FilesColumnViewLayoutTests
             tree.LoadRoot(root);
             var column = new FilesColumnViewModel(
                 workspace, FolderTreeCommandHandler.Unconfined(workspace, new FileOperationHistory()),
-                tree, new FakeFilePlacesProvider());
+                tree);
             column.Restore(snapshot: null, fallbackFolder: root);
 
             try
@@ -409,7 +409,7 @@ public sealed class FilesColumnViewLayoutTests
             tree.LoadRoot(root);
             var column = new FilesColumnViewModel(
                 workspace, FolderTreeCommandHandler.Unconfined(workspace, new FileOperationHistory()),
-                tree, new FakeFilePlacesProvider());
+                tree);
             column.Restore(snapshot: null, fallbackFolder: root);
 
             try

@@ -73,9 +73,9 @@ public sealed class FilesRepositoryTests : IDisposable
         var column = NewColumn();
         await column.NavigateAsync(_work);
 
-        column.LoadPlaces();
-
-        var workspace = column.Places.First(g => g.Name == "ワークスペース").Items;
+        var workspace = FilesPlaces.Build([new FilesTab(_work, "work", [_work], IsActive: true)],
+            new FilesPlacesSource(_work, [_work], _catalog.KnownRepositories!, _chips, [], null), [], [])
+            .First(g => g.Name == "フォルダーとリポジトリ").Items;
         Assert.Equal(FilesPlaceKind.WorkspaceFolder, workspace[0].Kind);
         Assert.Contains(workspace, p => p.Kind == FilesPlaceKind.Repository && p.FullPath == _api && p.Indent == 1 && p.Repository is not null);
         Assert.Contains(workspace, p => p.Kind == FilesPlaceKind.Repository && p.FullPath == _web);
@@ -133,8 +133,7 @@ public sealed class FilesRepositoryTests : IDisposable
     }
 
     private FilesColumnViewModel NewColumn()
-        => new(_workspace, FolderTreeCommandHandler.Unconfined(_workspace, new FileOperationHistory()), _tree,
-            new FakeFilePlacesProvider(), gitStatus: _status, repositoryChips: _chips);
+        => new(_workspace, FolderTreeCommandHandler.Unconfined(_workspace, new FileOperationHistory()), _tree, gitStatus: _status, repositoryChips: _chips);
 
     private static FileEntryViewModel Entry(FilesColumnViewModel column, string name)
         => column.Entries.Single(e => e.Name == name);

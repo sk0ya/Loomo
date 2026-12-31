@@ -230,7 +230,7 @@ public sealed class WindowsQuickAccessService : IQuickAccessService
     /// <summary>Shell.Application は apartment-threaded なので、スレッドプール（MTA）ではなく
     /// 使い捨ての STA スレッドで呼ぶ（MTA からだと COM が立てる別 STA へマーシャリングされ、
     /// UI スレッドから呼んだときと挙動が変わる）。</summary>
-    private static Task<T> RunOnStaAsync<T>(Func<T> work)
+    internal static Task<T> RunOnStaAsync<T>(Func<T> work)
     {
         var completion = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>

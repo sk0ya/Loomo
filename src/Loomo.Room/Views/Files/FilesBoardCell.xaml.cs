@@ -35,29 +35,36 @@ public partial class FilesBoardCell : UserControl
             OpenMenu();
     }
 
-    /// <summary>開いているワークスペース。複数のフォルダーを持つなら、いまのワークスペースのフォルダーも続けて並べる。</summary>
+    /// <summary>開いているワークスペースと、開いていないワークスペース。複数のフォルダーを持つなら、いまのワークスペースのフォルダーも続けて並べる。</summary>
     private void OpenMenu()
     {
         if (_board is not { } board)
             return;
         NameMenu.Items.Clear();
         foreach (var tab in board.Tabs)
-            Add(tab.Label, tab.Folder, tab.Folder == Column.Tab.Folder, () => board.Choose(Column, tab));
+            Add(NameMenu, tab.Label, tab.Folder, tab.Folder == Column.Tab.Folder, () => board.Choose(Column, tab));
+        if (board.ClosedTabs.Count > 0)
+        {
+            var closed = new MenuItem { Header = Services.FilesPlaces.ClosedWorkspaces };
+            foreach (var tab in board.ClosedTabs)
+                Add(closed, tab.Label, tab.Folder, tab.Folder == Column.Tab.Folder, () => board.Choose(Column, tab));
+            NameMenu.Items.Add(closed);
+        }
         if (Column.Tab.Folders.Count > 1)
         {
             NameMenu.Items.Add(new Separator());
             foreach (var folder in Column.Tab.Folders)
-                Add(Path.GetFileName(Path.TrimEndingDirectorySeparator(folder)), folder, false, () => Column.Content.Navigate(folder));
+                Add(NameMenu, Path.GetFileName(Path.TrimEndingDirectorySeparator(folder)), folder, false, () => Column.Content.Navigate(folder));
         }
         NameMenu.PlacementTarget = NameButton;
         NameMenu.Placement = PlacementMode.Bottom;
         NameMenu.IsOpen = true;
 
-        void Add(string label, string path, bool current, Action run)
+        void Add(ItemsControl menu, string label, string path, bool current, Action run)
         {
             var item = new MenuItem { Header = new TextBlock { Text = label }, ToolTip = path, IsChecked = current };   // 名前の「_」をアクセスキーにしない
             item.Click += (_, _) => run();
-            NameMenu.Items.Add(item);
+            menu.Items.Add(item);
         }
     }
 }

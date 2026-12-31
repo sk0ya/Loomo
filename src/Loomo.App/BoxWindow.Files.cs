@@ -30,7 +30,7 @@ internal sealed partial class BoxWindow
                 _files.Value.CloseRequested += _filesWindow.Dismiss;
                 _filesWindow.Content = _filesView;
             }
-            _files.Value.SetTabs(_box.FilesTabs());
+            _files.Value.SetTabs(_box.FilesTabs(), _box.ClosedFilesTabs());
             _files.Value.Open();
         };
         _filesWindow.Dismissed += pinned =>
@@ -46,7 +46,7 @@ internal sealed partial class BoxWindow
     {
         if (_filesView is null)
             return;
-        _files.Value.SetTabs(_box.FilesTabs());
+        _files.Value.SetTabs(_box.FilesTabs(), _box.ClosedFilesTabs());
         if (_box.AtStart)
             _filesWindow.Dismiss();
     }

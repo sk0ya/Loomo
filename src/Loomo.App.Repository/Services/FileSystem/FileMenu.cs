@@ -16,6 +16,9 @@ internal sealed class FileMenu(
     private readonly IFileItem? _folder = item is { IsDirectory: true } ? item : null;
     private readonly bool _any = selection.Any(entry => !entry.IsShellItem);
 
+    /// <summary>部屋の画面が要る項目。ワークスペースを開いていない間は、理由を添えて選べなくする。</summary>
+    private MenuRow InRoom(MenuRow row) => vm.HasRoom ? row : row with { Enabled = false, ToolTip = "ワークスペースを開くと使えます" };
+
     /// <summary>ツリーの項目。削除は「パスをコピー」の隣で誤って押さないよう、名前の変更と組にして区切る。</summary>
     public IEnumerable<MenuRow?> TreeRows(FolderTreeViewModel tree, FileNodeViewModel node) =>
     [
@@ -72,7 +75,7 @@ internal sealed class FileMenu(
         _folder is null ? null : new("エクスプローラー（親で選択）", () => FileExplorerLauncher.RevealInExplorer(item.FullPath))
             { ToolTip = "親フォルダーを開いてこのフォルダーを選択します" },
         Path.GetExtension(_file?.FullPath)?.ToLowerInvariant() is ".html" or ".htm"
-            ? new("ブラウザ", () => vm.RequestOpenInBrowser(item)) : null,
+            ? InRoom(new("ブラウザ", () => vm.RequestOpenInBrowser(item))) : null,
         _file is null ? null : new("既定のアプリ", () => commands.RunShell(ShellFileAction.Open, selection)),
         _file is null ? null : new("アプリを選ぶ…", () => commands.RunShell(ShellFileAction.OpenWith, selection))
             { ToolTip = "Windows の『アプリで開く』画面を表示します" });
@@ -81,16 +84,16 @@ internal sealed class FileMenu(
         : new("エクスプローラーで開く", () => FileExplorerLauncher.OpenInExplorer(folder))
             { ToolTip = "表示中のフォルダーを Explorer で開きます" };
 
-    private MenuRow? ToTerminal => item is null ? null : new("ターミナル", () => vm.RequestSetInTerminal(item))
-        { ToolTip = "フォルダーは作業場所に設定し、ファイルはパスを入力します" };
+    private MenuRow? ToTerminal => item is null ? null : InRoom(new("ターミナル", () => vm.RequestSetInTerminal(item))
+        { ToolTip = "フォルダーは作業場所に設定し、ファイルはパスを入力します" });
 
-    private MenuRow? ToViewer => item is null ? null : new("Viewer", () => vm.RequestOpenInViewer(item))
+    private MenuRow? ToViewer => item is null ? null : InRoom(new("Viewer", () => vm.RequestOpenInViewer(item))
     {
         ToolTip = "Viewer ペインで開きます（HTML は頁、PDF・画像などは EditorSupport と同じ表示、.exe は窓を重ねる、ほかは Claude Code が見せ方を作る）",
-    };
+    });
 
     private MenuRow? Search => _folder is null || !vm.CanSearchIn(_folder) ? null
-        : new("このフォルダーで検索", () => vm.RequestSearchInFolder(_folder));
+        : InRoom(new("このフォルダーで検索", () => vm.RequestSearchInFolder(_folder)));
 
     private MenuRow Diff
     {
@@ -98,19 +101,19 @@ internal sealed class FileMenu(
         {
             var files = selection.Where(entry => !entry.IsDirectory).ToList();
             return MenuRow.Group("Diffへ送る",
-                _file is null ? null : new("クリップボードと比較", () => vm.RequestCompare(_file, right: null))
-                    { ToolTip = "このファイルの内容とクリップボードの内容を Diff ペインで見比べます" },
-                files.Count != 2 ? null : new("選択した2つを比較", () => vm.RequestCompare(files[0], files[1]))
-                    { ToolTip = "先に選んだ方を左（旧）、後を右（新）として比較します" },
+                _file is null ? null : InRoom(new("クリップボードと比較", () => vm.RequestCompare(_file, right: null))
+                    { ToolTip = "このファイルの内容とクリップボードの内容を Diff ペインで見比べます" }),
+                files.Count != 2 ? null : InRoom(new("選択した2つを比較", () => vm.RequestCompare(files[0], files[1]))
+                    { ToolTip = "先に選んだ方を左（旧）、後を右（新）として比較します" }),
                 selection is [{ IsDirectory: true, IsShellItem: false } left, { IsDirectory: true, IsShellItem: false } right]
-                    ? new("選択した2つのフォルダーを比較", () => vm.RequestCompare(left, right))
-                        { ToolTip = "中身の違うファイルを Diff ペインの比較に並べます（先に選んだ方が左＝旧）" } : null);
+                    ? InRoom(new("選択した2つのフォルダーを比較", () => vm.RequestCompare(left, right))
+                        { ToolTip = "中身の違うファイルを Diff ペインの比較に並べます（先に選んだ方が左＝旧）" }) : null);
         }
     }
 
     private MenuRow? Git => item is null || item.IsShellItem || !vm.CanGit(item.FullPath) ? null : MenuRow.Group("Git",
-        new("履歴を表示", () => vm.RequestGitHistory(item)),
-        _file is null ? null : new("Git Blame", () => vm.RequestGitBlame(item)), MenuRow.Separator,
+        InRoom(new("履歴を表示", () => vm.RequestGitHistory(item))),
+        _file is null ? null : InRoom(new("Git Blame", () => vm.RequestGitBlame(item))), MenuRow.Separator,
         !vm.CanAddToGitignore(item.FullPath) ? null : new(".gitignore に追加", () => commands.AddToGitignore(item)));
 
     // ===== 作る・変える =====

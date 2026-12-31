@@ -16,7 +16,6 @@ public partial class FilesColumnView : UserControl
     private FilesColumnViewModel? _boundVm;
     private readonly FilesColumnWidthPresenter _columnWidths;
     private readonly FilesColumnBreadcrumbPickerPresenter _breadcrumbPicker;
-    private double _placesPaneWidth = 240;
     private readonly FileCommands _fileCommands;
     private readonly FilesColumnKeyboardInteractionController _keyboardInteraction;
 
@@ -131,25 +130,6 @@ public partial class FilesColumnView : UserControl
         EntryList.ScrollIntoView(target);
     }
 
-    // ===== 場所（ワークスペース・ピン留め・クイックアクセス・PC） =====
-
-    private void OnPlacesExpanded(object sender, RoutedEventArgs e)
-    {
-        if (PlacesColumn.Width.Value < 1)
-            PlacesColumn.Width = new GridLength(Math.Clamp(_placesPaneWidth, 180, 420));
-        PlacesSplitter.Visibility = Visibility.Visible;
-        Vm?.SetPlacesOpen(true);
-    }
-
-    private void OnPlacesCollapsed(object sender, RoutedEventArgs e)
-    {
-        if (PlacesColumn.ActualWidth >= 1)
-            _placesPaneWidth = Math.Clamp(PlacesColumn.ActualWidth, 180, 420);
-        PlacesSplitter.Visibility = Visibility.Collapsed;
-        PlacesColumn.Width = new GridLength(0);
-        Vm?.SetPlacesOpen(false);
-    }
-
     private void OnBreadcrumbPickerMouseDown(object sender, MouseButtonEventArgs e)
         => _breadcrumbPicker.OnPickerMouseDown();
 
@@ -167,14 +147,6 @@ public partial class FilesColumnView : UserControl
 
     private void OnBreadcrumbPickerPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         => _breadcrumbPicker.OnPreviewMouseLeftButtonDown(sender, e);
-
-    /// <summary>場所は常設の縦パネルであってポップアップではないので、項目を開いても畳まない。
-    /// 閉じるのはツールバーの「場所」ボタンを押したときだけにする（続けて別の場所へ飛べる）。</summary>
-    private void OnPlaceClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { Tag: FilesPlace place })
-            Vm?.OpenPlace(place);
-    }
 
     // ===== 選択・起動 =====
 

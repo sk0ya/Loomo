@@ -235,18 +235,8 @@
             </Style>
         </Border.Style>
         <DockPanel>
-            <!-- ツールバー：場所／戻る／進む ＋ パンくず ＋ 絞り込み -->
+            <!-- ツールバー：戻る／進む ＋ パンくず ＋ 絞り込み -->
             <DockPanel x:Name="NavRow" DockPanel.Dock="Top" Margin="4,2,4,1" LastChildFill="True">
-                <!-- Windows エクスプローラーの「場所」ボタン。押すと直下の Expander を開閉する。 -->
-                <ToggleButton x:Name="PlacesButton" DockPanel.Dock="Left" Style="{StaticResource FilesToolToggle}"
-                              ToolTip="場所（ワークスペース・ピン留め・クイックアクセス・PC）"
-                              IsChecked="{Binding IsExpanded, ElementName=PlacesExpander, Mode=TwoWay}">
-                    <Path Width="13" Height="13" Stretch="Uniform" StrokeThickness="1.4"
-                          StrokeLineJoin="Round"
-                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"
-                          Data="M1,3 L5,3 L6.5,4.5 L13,4.5 L13,11.5 L1,11.5 Z" />
-                </ToggleButton>
-
                 <Button DockPanel.Dock="Left" Style="{StaticResource FilesToolButton}"
                         Command="{Binding GoBackCommand}" ToolTip="戻る（Alt+←）">
                     <Path Width="11" Height="11" Stretch="Uniform" StrokeThickness="1.6"
@@ -497,133 +487,10 @@
                 </Grid>
             </DockPanel>
 
-            <Grid x:Name="PlacesAndFilesLayout">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition x:Name="PlacesColumn" Width="0" MinWidth="0" MaxWidth="420" />
-                    <ColumnDefinition x:Name="PlacesSplitterColumn" Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-
-                <!-- 場所一覧。フォルダーアイコンで開閉する本体。最近／頻繁もこの中の通常グループとして表示する。 -->
-                <Expander x:Name="PlacesExpander" Grid.Column="0" ExpandDirection="Right"
-                          IsExpanded="False" Expanded="OnPlacesExpanded" Collapsed="OnPlacesCollapsed"
-                          Foreground="{DynamicResource Fg}" Margin="0,0,4,0">
-                <!-- 見出しは持たせない。開閉の入口はツールバー左のフォルダーアイコンだけにし、
-                     Expander の中身だけをその直下へ配置する。 -->
-                <Expander.Template>
-                    <ControlTemplate TargetType="Expander">
-                        <ContentPresenter x:Name="ExpandSite" ContentSource="Content" />
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsExpanded" Value="False">
-                                <Setter TargetName="ExpandSite" Property="Visibility" Value="Collapsed" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Expander.Template>
-                <Border MinWidth="180" Background="{DynamicResource Panel}"
-                        BorderBrush="{DynamicResource Border}" BorderThickness="1" Padding="4">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <ItemsControl ItemsSource="{Binding Places}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate DataType="{x:Type vm:FilesPlaceGroup}">
-                                    <StackPanel>
-                                        <!-- 見出しは PopupSectionLabel（上余白16px）より詰める。ここは常設の
-                                             縦長パネルで、行ピッチ 20px に対して見出しだけ広いと隙間が目立つ。
-                                             見出し行ぜんたいが開閉ボタン（矢印はツリーと同じ ▸／▾）。 -->
-                                        <ToggleButton IsChecked="{Binding IsExpanded, Mode=TwoWay}"
-                                                      Focusable="False" Cursor="Hand" Margin="0,6,0,1"
-                                                      ToolTip="このグループを畳む／開く">
-                                            <ToggleButton.Template>
-                                                <ControlTemplate TargetType="ToggleButton">
-                                                    <Border x:Name="Bd" Background="Transparent" CornerRadius="3" Padding="0,2">
-                                                        <StackPanel Orientation="Horizontal">
-                                                            <Border Width="14" Height="12">
-                                                                <Path x:Name="Arrow" Width="6" Height="6" Stretch="Uniform"
-                                                                      HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                                      Fill="{DynamicResource FgDim}" Data="M0,0 L4,4 L0,8 Z"
-                                                                      RenderTransformOrigin="0.5,0.5" />
-                                                            </Border>
-                                                            <TextBlock x:Name="Label" Text="{Binding Name}"
-                                                                       Foreground="{DynamicResource FgDim}"
-                                                                       FontSize="{DynamicResource Fs10}" VerticalAlignment="Center" />
-                                                            <!-- 畳んでいる間も何件あるかは見える -->
-                                                            <TextBlock x:Name="Count" Text="{Binding Items.Count}"
-                                                                       Foreground="{DynamicResource FgDim}" Opacity="0.7"
-                                                                       FontSize="{DynamicResource Fs10}" VerticalAlignment="Center"
-                                                                       Margin="5,0,0,0" Visibility="Collapsed" />
-                                                        </StackPanel>
-                                                    </Border>
-                                                    <ControlTemplate.Triggers>
-                                                        <Trigger Property="IsChecked" Value="True">
-                                                            <Setter TargetName="Arrow" Property="RenderTransform">
-                                                                <Setter.Value>
-                                                                    <RotateTransform Angle="90" />
-                                                                </Setter.Value>
-                                                            </Setter>
-                                                        </Trigger>
-                                                        <Trigger Property="IsChecked" Value="False">
-                                                            <Setter TargetName="Count" Property="Visibility" Value="Visible" />
-                                                        </Trigger>
-                                                        <Trigger Property="IsMouseOver" Value="True">
-                                                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BgAlt}" />
-                                                            <Setter TargetName="Arrow" Property="Fill" Value="{DynamicResource Fg}" />
-                                                            <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource Fg}" />
-                                                        </Trigger>
-                                                    </ControlTemplate.Triggers>
-                                                </ControlTemplate>
-                                            </ToggleButton.Template>
-                                        </ToggleButton>
-                                        <ItemsControl ItemsSource="{Binding Items}"
-                                                      Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVis}}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate DataType="{x:Type vm:FilesPlace}">
-                                                    <Button Style="{StaticResource FilesCrumbButton}"
-                                                            Padding="4,1" HorizontalContentAlignment="Stretch"
-                                                            Click="OnPlaceClick" Tag="{Binding}"
-                                                            ToolTip="{Binding FullPath}">
-                                                        <DockPanel LastChildFill="True" Margin="{Binding IndentMargin}">
-                                                            <!-- リポジトリの印（§40.8.2）：ワークスペースフォルダーと入れ子のリポジトリ。 -->
-                                                            <ContentControl DockPanel.Dock="Right" Content="{Binding Repository}"
-                                                                            Focusable="False" Margin="6,0,0,0" VerticalAlignment="Center">
-                                                <ContentControl.Resources>
-                                                    <DataTemplate DataType="{x:Type svc:RepositoryChipViewModel}">
-                                                        <local:RepositoryChip />
-                                                    </DataTemplate>
-                                                </ContentControl.Resources>
-                                                            </ContentControl>
-                                                            <Image DockPanel.Dock="Left" Source="{Binding IconImage}"
-                                                                   Width="14" Height="14" Margin="0,0,5,0"
-                                                                   VerticalAlignment="Center"
-                                                                   SnapsToDevicePixels="True" />
-                                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}"
-                                                                       Foreground="{DynamicResource FgDim}"
-                                                                       FontSize="{DynamicResource Fs10}"
-                                                                       VerticalAlignment="Center" Margin="6,0,0,0"
-                                                                       TextTrimming="CharacterEllipsis" MaxWidth="90" />
-                                                            <TextBlock Text="{Binding Name}"
-                                                                       FontSize="{DynamicResource Fs12}"
-                                                                       VerticalAlignment="Center"
-                                                                       TextTrimming="CharacterEllipsis" />
-                                                        </DockPanel>
-                                                    </Button>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </ScrollViewer>
-                </Border>
-                </Expander>
-                <GridSplitter x:Name="PlacesSplitter" Grid.Column="1" Width="5"
-                              HorizontalAlignment="Center" VerticalAlignment="Stretch"
-                              ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
-                              Background="{DynamicResource Border}" Visibility="Collapsed" />
-
+            <Grid>
             <!-- パンくず項目を選んだときの VS Code 風ピッカー。兄弟フォルダーをルートにして、
                  子フォルダーは展開矢印から辿れる。 -->
-                <DockPanel Grid.Column="2">
+                <DockPanel>
             <Popup x:Name="BreadcrumbPickerPopup" Placement="Bottom" StaysOpen="False"
                    AllowsTransparency="True">
                 <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Border}"
@@ -970,7 +837,7 @@
             </Grid>
                 </DockPanel>
                 <!-- リポジトリ一覧（§40.8.2）：開いている間は一覧の代わりに全リポジトリの表を出す。 -->
-                <local:RepositoryOverviewView Grid.Column="2" DataContext="{Binding RepositoryOverview}"
+                <local:RepositoryOverviewView DataContext="{Binding RepositoryOverview}"
                                               Visibility="{Binding DataContext.IsRepositoryOverviewOpen, RelativeSource={RelativeSource AncestorType=local:FilesColumnView}, Converter={StaticResource BoolToVis}}" />
             </Grid>
         </DockPanel>
