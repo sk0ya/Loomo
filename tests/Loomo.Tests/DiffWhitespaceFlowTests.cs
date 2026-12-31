@@ -178,7 +178,7 @@ public class DiffWhitespaceFlowTests : IDisposable
         [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(condition))] string? what = null,
         [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(20);
+        var deadline = DateTime.UtcNow.AddSeconds(60);   // git を何度も起こす。ほかの全テストと重なると 20 秒では足りない
         while (!condition())
         {
             if (DateTime.UtcNow > deadline)

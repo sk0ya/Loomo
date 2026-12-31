@@ -53,7 +53,7 @@ public class DiffStagingFlowTests : IDisposable
         // 行の印と一覧の印は読み直しが届いてから揃う（リポジトリの変化の知らせは何度か来る）ので、両方揃うまで待つ。
         PumpUntil(() => stage.IsCompleted
                         && vm.SideRows.Any(r => r.RightText == "two" && r.LeftStaged && r.RightStaged)
-                        && vm.Files.Count == 1 && vm.Files[0].Stage == DiffStageState.Partial);
+                        && vm.Files.Count == 1 && vm.Files[0].Stage == DiffStageState.Partial, () => StageState(vm, stage));
 
         Assert.Equal(changedRows, vm.SideRows.Count(IsChange));   // 差分から行が消えない
         var front = vm.SideRows.Single(r => r.RightText == "two");
@@ -67,7 +67,7 @@ public class DiffStagingFlowTests : IDisposable
         // 同じ行をアンステージ
         var unstage = vm.StageLinesAsync(new HashSet<int> { 2 }, new HashSet<int> { 2 }, stage: false);
         PumpUntil(() => unstage.IsCompleted && !vm.SideRows.Any(r => r.LeftStaged || r.RightStaged)
-                        && vm.Files.Single().Stage == DiffStageState.None);
+                        && vm.Files.Single().Stage == DiffStageState.None, () => StageState(vm, unstage));
         Assert.Equal(changedRows, vm.SideRows.Count(IsChange));
     });
 
@@ -83,6 +83,11 @@ public class DiffStagingFlowTests : IDisposable
         Assert.Equal(DiffStageState.All, Assert.Single(vm.Files).Stage);
         Assert.Equal(4, vm.DiffRows.Count(r => r.Kind is "Added" or "Removed"));
     });
+
+    /// <summary>待ち切れなかったとき、git の操作・一覧の印・行の印のどこで止まったかを残す。</summary>
+    private string StageState(DiffSessionViewModel vm, Task operation)
+        => $"操作={operation.Status}・知らせ={vm.StatusMessage}・一覧の印={string.Join(",", vm.Files.Select(f => f.Stage))}"
+            + $"・行の印={vm.SideRows.Count(r => r.LeftStaged || r.RightStaged)}/{vm.SideRows.Count}・git={Git("status", "--porcelain").Trim()}";
 
     private static bool IsChange(DiffSideRowVm row) => row.LeftKind == "Removed" || row.RightKind == "Added";
 
@@ -113,7 +118,7 @@ public class DiffStagingFlowTests : IDisposable
 
     private static void PumpUntil(Func<bool> condition, Func<string>? state = null)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(20);
+        var deadline = DateTime.UtcNow.AddSeconds(60);   // git を何度も起こす。ほかの全テストと重なると 20 秒では足りない
         while (!condition())
         {
             if (DateTime.UtcNow > deadline) throw new TimeoutException("条件が満たされないまま時間切れ" + (state is null ? "" : $"（{state()}）"));

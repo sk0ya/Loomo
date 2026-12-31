@@ -135,8 +135,8 @@ public sealed class DiffViewedMarksTests : IDisposable
         File.WriteAllText(FilePath, "1\nTWO\n3\n");
         var again = vm.ShowWorkingTreeFileAsync(Entry());
         PumpUntil(() => again.IsCompleted
-            && DiffFileTreeNode.Leaves(vm.FileTree).Single().ViewedState == DiffViewedState.ChangedSinceViewed);
-        Assert.Contains("● 1", vm.FileListHeader);
+            && DiffFileTreeNode.Leaves(vm.FileTree).Single().ViewedState == DiffViewedState.ChangedSinceViewed
+            && vm.FileListHeader.Contains("● 1"));   // 見出しは行の印より後に揃う
 
         var mark = vm.MarkViewedAndNextCommand.ExecuteAsync(null);
         PumpUntil(() => mark.IsCompleted);
@@ -184,7 +184,7 @@ public sealed class DiffViewedMarksTests : IDisposable
 
     private static void PumpUntil(Func<bool> condition)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(20);
+        var deadline = DateTime.UtcNow.AddSeconds(60);   // git を何度も起こす。ほかの全テストと重なると 20 秒では足りない
         while (!condition())
         {
             if (DateTime.UtcNow > deadline) throw new TimeoutException("条件が満たされないまま時間切れ");
