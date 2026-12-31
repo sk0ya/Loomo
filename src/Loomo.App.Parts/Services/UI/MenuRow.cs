@@ -40,8 +40,22 @@ internal sealed record MenuRow(string Header, Func<Task>? Run, params MenuRow?[]
     public static ContextMenu Attach(FrameworkElement element, Func<ContextMenuEventArgs, IEnumerable<MenuRow?>> rows)
     {
         var menu = element.ContextMenu = new ContextMenu();
-        element.ContextMenuOpening += (_, e) => e.Handled |= !Fill(menu, rows(e));
+        element.ContextMenuOpening += (_, e) =>
+        {
+            if (!OpensInnerMenu(e.OriginalSource as DependencyObject, element))
+                e.Handled |= !Fill(menu, rows(e));
+        };
         return menu;
+    }
+
+    /// <summary>中の部品が自分のメニューを持つ（一覧の列の見出しなど）。こちらの並びが空でも、それを止めない。</summary>
+    private static bool OpensInnerMenu(DependencyObject? source, FrameworkElement element)
+    {
+        for (; source is not null && source != element;
+             source = source is Visual ? VisualTreeHelper.GetParent(source) : LogicalTreeHelper.GetParent(source))
+            if (source is FrameworkElement { ContextMenu: not null })
+                return true;
+        return false;
     }
 
     /// <summary>メニューの中身を並びどおりに作り直す。1 つも無ければ false。</summary>
