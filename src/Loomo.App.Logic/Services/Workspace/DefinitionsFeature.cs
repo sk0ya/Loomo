@@ -22,8 +22,8 @@ internal sealed partial class DefinitionsFeature
 
 
     /// <summary>
-    /// 定義の持ち出し（§45.9 P5）。Viewer・見どころ・言いつけの定義を人が選んだフォルダーへ書き出し、別の PC で取り込む。
-    /// 許し・録った動き・盆は持ち出さない（<see cref="LoomoDefinitions"/>）。フォルダーは人が選ぶ（標準のフォルダー選択）。
+    /// 定義の持ち出し（§45.9 P5）。Viewer の定義を人が選んだフォルダーへ書き出し、別の PC で取り込む。
+    /// 許しは持ち出さない（<see cref="LoomoDefinitions"/>）。フォルダーは人が選ぶ（標準のフォルダー選択）。
     /// </summary>
     private static string LoomoAppDataRoot()
         => LoomoDataPaths.Roaming;
@@ -36,8 +36,8 @@ internal sealed partial class DefinitionsFeature
         if (dialog.ShowDialog(window.Window) != true)
             return;
         try {
-            var counts = LoomoDefinitions.Export(LoomoAppDataRoot(), dialog.FolderName);
-            ToastService.Info($"定義を書き出しました：Viewer {counts.Viewers}・見どころ {counts.Probes}・言いつけ {counts.Orders}。許しは含めていません");
+            var count = LoomoDefinitions.Export(LoomoAppDataRoot(), dialog.FolderName);
+            ToastService.Info($"定義を書き出しました：Viewer {count} 件。許しは含めていません");
         } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
             ToastService.Error($"定義を書き出せませんでした：{ex.Message}");
         }
@@ -51,9 +51,9 @@ internal sealed partial class DefinitionsFeature
         if (dialog.ShowDialog(window.Window) != true)
             return;
         try {
-            var counts = LoomoDefinitions.Import(dialog.FolderName, LoomoAppDataRoot());
-            ToastService.Info($"定義を取り込みました：Viewer {counts.Viewers}・見どころ {counts.Probes}・言いつけ {counts.Orders}。"
-                + "Viewerと見どころは、この PC で一度許すまで走りません");
+            var count = LoomoDefinitions.Import(dialog.FolderName, LoomoAppDataRoot());
+            ToastService.Info($"定義を取り込みました：Viewer {count} 件。"
+                + "Viewer は、この PC で一度許すまで走りません");
         } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException
                                         or System.Text.Json.JsonException or InvalidOperationException) {
             // 壊れた JSON（JsonException）や version の型違い（InvalidOperationException）もここで受けて、UI スレッドの未処理例外にしない。

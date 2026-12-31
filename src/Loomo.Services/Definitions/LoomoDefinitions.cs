@@ -8,12 +8,12 @@ using System.Text.Json.Nodes;
 namespace sk0ya.Loomo.Services.Definitions;
 
 /// <summary>
-/// 定義の持ち出し・持ち込み（§45.9 P5）：Viewer・見どころ・言いつけの<b>定義</b>を、人が選んだフォルダーへ書き出し、別の PC で取り込む。
-/// <para>持ち出すのは定義だけ：Viewerの <c>viewer.json</c> と <c>index.html</c>、見どころの <c>probes.json</c>、言いつけの <c>orders.json</c>。
-/// <b>許し（承認の指紋）・録った動き・言いつけの盆・作業ツリーは持ち出さない</b>——許しを持ち込むと、別の PC で黙って回ることになるため。
+/// 定義の持ち出し・持ち込み（§45.9 P5）：Viewer の<b>定義</b>を、人が選んだフォルダーへ書き出し、別の PC で取り込む。
+/// <para>持ち出すのは定義だけ：<c>viewer.json</c> と <c>index.html</c>。
+/// <b>許し（承認の指紋）・Viewer の状態は持ち出さない</b>——許しを持ち込むと、別の PC で黙って回ることになるため。
 /// 取り込んだViewerは、その PC で人が一度許すまで走らない（許しは PC ごとの置き場にあるので、指紋が合わなければ聞き直される）。</para>
-/// <para>フォルダーの形：<c>loomo-definitions.json</c>（版・書き出した時刻・件数）と、<c>viewers/&lt;id&gt;/</c>・<c>motion/&lt;key&gt;/probes.json</c>・
-/// <c>orders/&lt;key&gt;/orders.json</c>。取り込みは同じ形を読むだけで、フォルダーの外には書かない。</para>
+/// <para>フォルダーの形：<c>loomo-definitions.json</c>（版・書き出した時刻・件数）と、<c>viewers/&lt;id&gt;/</c>。
+/// 取り込みは同じ形を読むだけで、フォルダーの外には書かない。</para>
 /// </summary>
 public static class LoomoDefinitions
 {
@@ -23,10 +23,8 @@ public static class LoomoDefinitions
     /// <summary>Viewerの中で持ち出すファイル（Viewerの状態は PC ごと・許しは別の置き場）。</summary>
     private static readonly HashSet<string> ViewerFiles = new(StringComparer.OrdinalIgnoreCase) { "viewer.json", "index.html" };
 
-    public sealed record Counts(int Viewers, int Probes, int Orders);
-
     /// <summary><paramref name="appDataRoot"/>（%APPDATA%\Loomo）から <paramref name="target"/> へ書き出す。件数を返す。</summary>
-    public static Counts Export(string appDataRoot, string target)
+    public static int Export(string appDataRoot, string target)
     {
         Directory.CreateDirectory(target);
         var viewers = 0;
@@ -44,23 +42,18 @@ public static class LoomoDefinitions
                 viewers++;
             }
         }
-        var probes = CopyEach(Path.Combine(appDataRoot, "motion"), "probes.json", Path.Combine(target, "motion"));
-        var orders = CopyEach(Path.Combine(appDataRoot, "orders"), "orders.json", Path.Combine(target, "orders"));
-        var counts = new Counts(viewers, probes, orders);
         File.WriteAllText(Path.Combine(target, ManifestFileName), new JsonObject
         {
             ["version"] = Version,
             ["exportedAt"] = DateTimeOffset.Now.ToString("o"),
-            ["viewers"] = counts.Viewers,
-            ["probes"] = counts.Probes,
-            ["orders"] = counts.Orders,
+            ["viewers"] = viewers,
         }.ToJsonString(), new UTF8Encoding(false));
-        return counts;
+        return viewers;
     }
 
     /// <summary><paramref name="source"/>（書き出したフォルダー）から <paramref name="appDataRoot"/> へ取り込む。件数を返す。
-    /// 承認・録った動き・盆には触れない。版の違う・壊れたフォルダーは例外。</summary>
-    public static Counts Import(string source, string appDataRoot)
+    /// 承認には触れない。版の違う・壊れたフォルダーは例外。</summary>
+    public static int Import(string source, string appDataRoot)
     {
         var manifestPath = Path.Combine(source, ManifestFileName);
         if (!File.Exists(manifestPath))
@@ -85,27 +78,6 @@ public static class LoomoDefinitions
                 viewers++;
             }
         }
-        var probes = CopyEach(Path.Combine(source, "motion"), "probes.json", Path.Combine(appDataRoot, "motion"));
-        var orders = CopyEach(Path.Combine(source, "orders"), "orders.json", Path.Combine(appDataRoot, "orders"));
-        return new Counts(viewers, probes, orders);
-    }
-
-    /// <summary><paramref name="fromRoot"/> の各フォルダーの <paramref name="fileName"/> を、<paramref name="toRoot"/> の同じ名前のフォルダーへ写す。件数を返す。</summary>
-    private static int CopyEach(string fromRoot, string fileName, string toRoot)
-    {
-        if (!Directory.Exists(fromRoot))
-            return 0;
-        var count = 0;
-        foreach (var dir in Directory.GetDirectories(fromRoot))
-        {
-            var file = Path.Combine(dir, fileName);
-            if (!File.Exists(file))
-                continue;
-            var dest = Path.Combine(toRoot, Path.GetFileName(dir));
-            Directory.CreateDirectory(dest);
-            File.Copy(file, Path.Combine(dest, fileName), overwrite: true);
-            count++;
-        }
-        return count;
+        return viewers;
     }
 }

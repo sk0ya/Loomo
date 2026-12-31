@@ -32,17 +32,13 @@ public static class ViewerApi
     public const string Run = "run";
     /// <summary>Viewerのページがネットワークへ出る（既定ではViewerのフォルダーの外を一切読めない）。</summary>
     public const string Net = "net";
-    /// <summary>動き（§44.3）：録ったものを読む・いま録る・頼みごとの差分を開く。</summary>
-    public const string Motion = "motion";
-    /// <summary>言いつけ（§44.4）：言いつけを置く・進める・盆から採る／捨てる。</summary>
-    public const string Orders = "orders";
     /// <summary>人間がパスを渡して開いたファイル（そのタブの 1 つだけ）を読む。ワークスペースの外でもよい——選んだのは人間。</summary>
     public const string Target = "target";
 
-    public static readonly IReadOnlyList<string> All = [Workspace, Open, FsRead, Git, Run, Net, Motion, Orders, Target];
+    public static readonly IReadOnlyList<string> All = [Workspace, Open, FsRead, Git, Run, Net, Target];
 
     /// <summary>許しを聞かずに使える口：読むか、人間の前に置くだけで、外へも出られないもの。ここに無い口（<c>run</c>＝任意の
-    /// コマンド・<c>net</c>＝読んだ中身を外へ送れる・<c>motion</c>／<c>orders</c>＝裏で回す・作業ツリーへ当てる）を 1 つでも
+    /// コマンド・<c>net</c>＝読んだ中身を外へ送れる）を 1 つでも
     /// 挙げたViewerだけ人間に聞く。新しい口は足した時点では聞く側——安全と言えるときだけここへ足す。</summary>
     public static readonly IReadOnlyList<string> WithoutApproval = [Workspace, Open, FsRead, Git, Target];
 
@@ -55,9 +51,7 @@ public static class ViewerApi
         Git => "リポジトリの一覧と状態（ブランチ・変更のあるファイル）を読む",
         Run => "下に書いてあるコマンドを裏で回す（見えるターミナルには打たない）",
         Net => "ネットワークへ出る（外のページ・スクリプトを読む、外へ送る）",
-        Motion => "録った動き（見どころの出力・テストの成否・絵）を読み、いまの作業ツリーで見どころを回して録る",
         Target => "開いたファイル（このタブに渡したパス）を読む",
-        Orders => "言いつけを置く・外す・裏のワークツリーで Claude Code に進めさせる・仕上がりを作業ツリーへ当てる（採る）",
         _ => api,
     };
 }

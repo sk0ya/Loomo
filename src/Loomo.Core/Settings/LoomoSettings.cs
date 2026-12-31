@@ -57,10 +57,6 @@ public sealed class LoomoSettings
     /// 既定は ON。切り替えは Loomo の再起動後に効く（開いているターミナルの環境変数は変えられないため）。</summary>
     public bool ClaudeCodeIdeIntegration { get; set; } = true;
 
-    /// <summary>動きが悪い方へ変わったら、Claude に直させる（§45.6 P3）。ターンの終わりに動きを録り、悪くなっていれば
-    /// Claude のターンを続けさせる（1 つの頼みごとで最大 2 回）。既定は切（止まる判断を Claude に渡すのは人間が決める）。</summary>
-    public bool ClaudeContinueOnBrokenMotion { get; set; } = false;
-
     /// <summary>人がターミナルで回したコマンドと出力を、Claude が MCP の <c>terminal_output</c> で読めるようにする（§45.5 P2）。
     /// 既定は切（出力には秘密が流れやすい。伏せはするが、読ませるかは人間が決める）。</summary>
     public bool ClaudeReadsTerminalOutput { get; set; } = false;

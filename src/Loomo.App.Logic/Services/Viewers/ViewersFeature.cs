@@ -14,12 +14,10 @@ namespace sk0ya.Loomo.App.Services;
 /// パレットの入口・「Viewer を生やす」の下書き。線引き（口は定義が挙げたものだけ・回せるのは書いてあるコマンドだけ・許すのは人間）は
 /// <see cref="ViewerRoomApi"/> と <see cref="ViewerTabHost"/> が持つ。ペインと切り離した窓への出し入れは部屋（ShellWindow）。
 /// </summary>
-/// <param name="extensions">本体の Viewer の口（動き・言いつけ：<c>loomo.motion.*</c>・<c>loomo.orders.*</c>）。</param>
 /// <param name="mcpRunning">Claude Code から Viewer を出せる状態か（MCP サーバーが動いているか）。</param>
 internal sealed class ViewersFeature(
     IWorkspaceService workspace,
     GitWorkspaceStatus? gitStatus,
-    Func<IReadOnlyList<IViewerApiExtension>> extensions,
     Func<bool> mcpRunning,
     TabsViewModel tabs,
     IRoomWindow window,
@@ -34,12 +32,11 @@ internal sealed class ViewersFeature(
     public ViewerRoomState State { get; } = new();
 
     /// <summary>Viewer のページの頼みを捌く口（初めて要るときに作る）。</summary>
-    public ViewerRoomApi Api => _api ??= new ViewerRoomApi(Store, workspace, new Bridge(this), [.. extensions()]);
+    public ViewerRoomApi Api => _api ??= new ViewerRoomApi(Store, workspace, new Bridge(this));
 
     public void Start()
     {
-        // 本体のViewer（動き・言いつけ）を置く。無いとき・版が古いときだけ（§44.3・§44.4）。
-        _ = Task.Run(() => BuiltInViewers.Install(Store));
+        Store.RemoveRetired();
         // リポジトリの状態が変わった（背景スレッドで鳴る）→ 出ているViewerへ。Viewerを一度も出していなければ何もしない。
         if (gitStatus is { } status)
             status.RepositoryChanged += (_, root) => window.Window.Dispatcher.BeginInvoke(DispatcherPriority.Background,

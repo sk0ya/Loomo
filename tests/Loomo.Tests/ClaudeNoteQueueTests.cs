@@ -7,7 +7,7 @@ namespace sk0ya.Loomo.Tests;
 /// <summary>次の頼みごとに添える知らせの待ち行列（§45.6 P3）。各知らせは 2 回まで添えられて消える（届かなかった場合の保険）・溜めすぎない・空の宛先は持たない。</summary>
 public sealed class ClaudeNoteQueueTests
 {
-    private static ClaudeNote Note(string text) => new(ClaudeNote.KindMotionWorsened, text, DateTimeOffset.UnixEpoch);
+    private static ClaudeNote Note(string text) => new(text, DateTimeOffset.UnixEpoch);
 
     [Fact]
     public void 知らせは各_2回まで添えられて_使い切ると消え_別のセッションは残る()
@@ -48,9 +48,9 @@ public sealed class ClaudeNoteQueueTests
     [Fact]
     public void 添える本文は_Loomo_からの知らせだと分かる見出しと_箇条書き()
     {
-        var text = ClaudeNoteQueue.FormatContext([Note("動きが悪くなった"), Note("指摘：この行")]);
+        var text = ClaudeNoteQueue.FormatContext([Note("テストが落ちた"), Note("指摘：この行")]);
         Assert.StartsWith("Loomo（この部屋）からの知らせです", text);
-        Assert.Contains("- 動きが悪くなった", text);
+        Assert.Contains("- テストが落ちた", text);
         Assert.Contains("- 指摘：この行", text);
     }
 
@@ -96,9 +96,9 @@ public sealed class ClaudeNoteQueueTests
     public void 場所に宛てた指摘は_ファイルごとに_大文字小文字を問わず取り出せ_取り出しても消えない()
     {
         var sut = new ClaudeNoteQueue();
-        sut.Add("s1", new ClaudeNote(ClaudeNote.KindReview, "a", DateTimeOffset.UnixEpoch, Path: @"C:\w\a.cs", Line: 3));
-        sut.Add("s2", new ClaudeNote(ClaudeNote.KindReview, "b", DateTimeOffset.UnixEpoch, Path: @"c:\W\A.cs", Line: 9));
-        sut.Add("s2", new ClaudeNote(ClaudeNote.KindReview, "c", DateTimeOffset.UnixEpoch, Path: @"C:\w\other.cs", Line: 1));
+        sut.Add("s1", new ClaudeNote("a", DateTimeOffset.UnixEpoch, Path: @"C:\w\a.cs", Line: 3));
+        sut.Add("s2", new ClaudeNote("b", DateTimeOffset.UnixEpoch, Path: @"c:\W\A.cs", Line: 9));
+        sut.Add("s2", new ClaudeNote("c", DateTimeOffset.UnixEpoch, Path: @"C:\w\other.cs", Line: 1));
         sut.Add("s1", Note("場所なし"));
 
         Assert.Equal(["a", "b"], sut.ReviewNotesFor(@"C:\w\a.cs").Select(n => n.Text));

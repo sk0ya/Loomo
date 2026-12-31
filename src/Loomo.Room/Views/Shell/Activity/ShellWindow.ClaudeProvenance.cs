@@ -18,7 +18,7 @@ public partial class ShellWindow {
     private ClaudeConversationSearchFeature ClaudeConversations => _claudeConversationSearch ??= new ClaudeConversationSearchFeature(
         _workspace, this, this, Provenance.OpenRecord, ClaudeHooks.ResumeSession, ClaudeHooks.ForkSession);
 
-    /// <summary>行を書いた頼みごとの索引（エディタの blame・動きの記録・MCP も引く）。</summary>
+    /// <summary>行を書いた頼みごとの索引（エディタの blame・MCP も引く）。</summary>
     private sk0ya.Loomo.Services.ClaudeCode.ClaudeProvenanceIndex ClaudeProvenance => Provenance.Index;
 
     private void OnTrailTimelineLoaded(object sender, RoutedEventArgs e) {

@@ -24,7 +24,7 @@ internal sealed class PaneActivityMonitor(
     public event Action? FlashRequested;
     /// <summary>Claude Code が起きた・終わった・状態が変わった（そのタブの見出しの印を付け直す・「Claude Code へ渡す」を出し入れする）。</summary>
     public event Action<Guid>? ClaudeStateChanged;
-    /// <summary>そのタブの Claude Code のターンが終わった（開いたままのタブを読み直す・動きを録る・§44.3）。</summary>
+    /// <summary>そのタブの Claude Code のターンが終わった（開いたままのタブを読み直す）。</summary>
     public event Action<Guid>? ClaudeTurnEnded;
     /// <summary>ターミナルで動いているプログラムが変わった（動いているもの・§24.54）。</summary>
     public event Action? ProgramsChanged;

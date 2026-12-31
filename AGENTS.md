@@ -100,7 +100,7 @@ from the code-behind or the composition root — an interface the view implement
 `IPalettePreview`, `ITerminalPeekView`, `IDetachedPaneWindow`), a factory (`HttpRequestViewFactory`,
 `Func<Window>` for the settings windows, `GitCredentialAsk`), or for modal confirm/input the static `Dialogs.Message` /
 `Dialogs.Prompt` (wired once in `RoomApp.OnStartup`, like `ToastService`). Views themselves may call `LoomoMessageBox` etc.
-directly. ShellWindow's partials are code-behind, but a feature living there (Claude IDE link, motion/orders, local
+directly. ShellWindow's partials are code-behind, but a feature living there (Claude IDE link, local
 history, GitHub PRs, …) belongs in Logic as its own class that touches the room only through the **room ports**
 (`Services/Room/IRoom*`: editors, terminals, panes, palette, diff, browser, viewers, window, status, EditorSupport,
 workspace), implemented only in `ShellWindow.Room.cs` by forwarding to existing members. ShellWindow keeps a lazy
@@ -148,8 +148,7 @@ path.** A syntax language registered into the editor must implement `ILineStateS
 re-tokenizes the whole file. Child-process output is read through `ChildProcessIo` (dedicated threads), never the
 thread pool.
 
-`%APPDATA%/Loomo/` holds `settings.json`, `window.json` (main window placement), `files.json` (the file list opened from the title bar, §26.10), `workspaces/`, `trail.db`, `provenance.db` (§43), `viewers/` + `viewers-state.json` (§44.2), `motion/` (§44.3), `orders/` (§44.4; worktrees under
-`%LOCALAPPDATA%/Loomo/orders/`), `themes/<app|editor|terminal|preview>/` (user color themes per area, §3), `templates/` (the user's own new-file templates, §3), `lsp-servers.json`, `formatters.json`.
+`%APPDATA%/Loomo/` holds `settings.json`, `window.json` (main window placement), `files.json` (the file list opened from the title bar, §26.10), `workspaces/`, `trail.db`, `provenance.db` (§43), `viewers/` + `viewers-state.json` (§44.2), `themes/<app|editor|terminal|preview>/` (user color themes per area, §3), `templates/` (the user's own new-file templates, §3), `lsp-servers.json`, `formatters.json`.
 
 ### sk0ya control libraries
 
@@ -185,7 +184,7 @@ so it must stay a no-op outside Loomo.
 
 `LoomoMcpServer` (§43.6 D) is a separate standard MCP server (the IDE protocol only exposes two tools to the model):
 tools that **place things in front of the human** (`show_file` / `show_url` / `show_changes` / `show_diff` / `show_viewer`) plus the
-read-only `viewer_guide` / `motion_guide` / `what_human_sees` / `browser_errors` (what the human is looking at; §45.5) / `grabble_notes` (the human's notes in the Grabble pane) / `template_guide` (the human's file templates, §3) / `terminal_output`
+read-only `viewer_guide` / `what_human_sees` / `browser_errors` (what the human is looking at; §45.5) / `grabble_notes` (the human's notes in the Grabble pane) / `template_guide` (the human's file templates, §3) / `terminal_output`
 (what the human ran in the visible terminals, the caller's own tab left out, secrets masked; listed only when the setting is on),
 plus `open_terminal` (a **new** terminal tab, not brought to the front, with at most one single-line command typed
 once its first prompt appears), and nothing else — no typing into an existing terminal tab, no closing tabs, no layout changes, no
@@ -207,7 +206,4 @@ hidden pane never finishes initialising — load when visible, don't await it fr
 The human can also hand the Viewer pane any path or URL; `ViewerTargets.Classify` alone decides how it is shown (page /
 EditorSupport / program window / browser / read-only editor / a `file-<ext>` viewer Claude made via `ViewerGenerator`, only
 on request). A program's window is overlaid on the tab, never `SetParent`/owned (cross-process input queues would hang Loomo).
-Room features that need a view are grown as built-in viewers (`BuiltInViewers`: 動き §44.3, 言いつけ §44.4) on top of
-`IViewerApiExtension` APIs (`motion`, `orders`) instead of WPF views. Standing orders run `claude -p` in a hidden worktree
-and never touch the human's working tree until 採る (`cherry-pick --no-commit`, conflict forecast first); never push.
 

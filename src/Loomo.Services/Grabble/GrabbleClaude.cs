@@ -9,7 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using sk0ya.Loomo.Core.Settings;
 using sk0ya.Loomo.Core.Processes;
-using sk0ya.Loomo.Services.Orders;
+using sk0ya.Loomo.Services.ClaudeCode;
 
 namespace sk0ya.Loomo.Services.Grabble;
 
@@ -28,7 +28,7 @@ public sealed record GrabbleClaudeResult(string? Text, string? Model, GrabbleCla
 /// <item>道具は一切持たせない（<c>--tools=</c>）。返事の文字だけが欲しい。</item>
 /// <item>空のフォルダーで動かし、<c>--setting-sources project</c> でユーザー設定（フック）も読ませない——
 ///   リポジトリの CLAUDE.md や、Loomo のフックが裏の呼び出しに反応しないように。</item>
-/// <item>Loomo の端末から継いだ印（<c>LOOMO_TERMINAL_TAB</c> など）は外す（言いつけと同じ理由）。</item>
+/// <item>Loomo の端末から継いだ印（<c>LOOMO_TERMINAL_TAB</c> など）は外す（<see cref="HeadlessClaude"/> と同じ理由）。</item>
 /// </list>
 /// </summary>
 public static class GrabbleClaude
@@ -65,7 +65,7 @@ public static class GrabbleClaude
     {
         var model = ModelFor(tier);
         var workDir = Path.Combine(LoomoDataPaths.Local, "grabble", "claude");
-        var exe = OrderService.ResolveClaude();
+        var exe = HeadlessClaude.ResolveClaude();
         // npm の claude.cmd は cmd.exe を通るので、改行入りの引数がそこで切れる。そのときは指示文を本文へ戻す
         if (!string.IsNullOrWhiteSpace(system) && exe.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase))
         {

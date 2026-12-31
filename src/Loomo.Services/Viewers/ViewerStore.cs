@@ -58,6 +58,26 @@ public sealed class ViewerStore
         }
     }
 
+    /// <summary>前の版の Loomo が自分で置いた Viewer（動き・言いつけ。2026-12-31 に撤去）を片付ける。印（<c>builtIn</c>）の無い、
+    /// 人や Claude が同じ名前で作ったものには触らない。消すのは Loomo が置いた 2 ファイルだけ。</summary>
+    public void RemoveRetired()
+    {
+        foreach (var id in new[] { "motion", "orders" })
+        {
+            try
+            {
+                var manifest = Path.Combine(FolderOf(id), ManifestFileName);
+                if (!File.Exists(manifest) || !File.ReadAllText(manifest).Contains("\"builtIn\"", StringComparison.Ordinal))
+                    continue;
+                File.Delete(Path.Combine(FolderOf(id), "index.html"));
+                File.Delete(manifest);
+                if (!Directory.EnumerateFileSystemEntries(FolderOf(id)).Any())
+                    Directory.Delete(FolderOf(id));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* 次の起動でまた試す */ }
+        }
+    }
+
     public ViewerEntry Find(string id)
     {
         if (!ViewerManifest.IsValidId(id))

@@ -261,7 +261,7 @@ public static class CommandCatalog
         new CommandDescriptor("claude.showChanges", CatClaude, "Claude の変更を Diff で見る…（この会話で触った場所を選ぶ）", null),
         new CommandDescriptor("claude.sendLocation", CatClaude, "エディタの場所を Claude Code へ渡す（@参照・送信はしない）", "Alt+K"),
         new CommandDescriptor("claude.browserScreen", CatClaude, "ブラウザの画面に印を付けて Claude Code へ渡す（@参照・送信はしない）", null),
-        new CommandDescriptor("definitions.export", "Loomo", "定義を書き出す（Viewer・見どころ・言いつけ。許しは含めない）", null),
+        new CommandDescriptor("definitions.export", "Loomo", "定義を書き出す（Viewer。許しは含めない）", null),
         new CommandDescriptor("definitions.import", "Loomo", "定義を取り込む（書き出したフォルダーから・許しは PC ごと）", null),
         new CommandDescriptor("claude.status", CatClaude, "Claude 接続の状態（フック・窓口・登録・添える知らせ）", null),
         new CommandDescriptor("claude.reviewNote", CatClaude, "Claude への指摘を書く（カーソルの行に宛てて、次の頼みごとに添える）", null),

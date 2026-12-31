@@ -98,6 +98,22 @@ public sealed class ViewerTests : IDisposable
     }
 
     [Fact]
+    public void 前の版が置いたViewerだけ片付け_同じ名前で人が作ったものは残す()
+    {
+        foreach (var (id, manifest) in new[] { ("motion", """{ "builtIn": 1, "title": "動き" }"""), ("orders", """{ "title": "自作" }""") })
+        {
+            Directory.CreateDirectory(Path.Combine(_root, id));
+            File.WriteAllText(Path.Combine(_root, id, "viewer.json"), manifest);
+            File.WriteAllText(Path.Combine(_root, id, "index.html"), "x");
+        }
+
+        _store.RemoveRetired();
+
+        Assert.False(Directory.Exists(Path.Combine(_root, "motion")));
+        Assert.Equal("自作", _store.Find("orders").Manifest!.Title);
+    }
+
+    [Fact]
     public void 指紋は口とコマンドの行で決まり_題や並び順では変わらない()
     {
         var first = ViewerManifest.Parse("a", """{ "title": "A", "api": ["run", "open"], "commands": { "x": "dir", "y": "ls" } }""", out _)!;
@@ -115,8 +131,6 @@ public sealed class ViewerTests : IDisposable
     [InlineData("""{ "api": ["workspace", "open", "fs.read", "git"] }""", false)]   // 読む・置くだけ
     [InlineData("""{ "api": ["open", "run"], "commands": { "x": "dir" } }""", true)] // 任意のコマンド
     [InlineData("""{ "api": ["fs.read", "net"] }""", true)]                         // 読んだものを外へ送れる
-    [InlineData("""{ "api": ["motion"] }""", true)]
-    [InlineData("""{ "api": ["orders"] }""", true)]
     public void 許しが要るのは_読む口と置く口の外を挙げたViewerだけ(string json, bool needs)
         => Assert.Equal(needs, ViewerManifest.Parse("a", json, out _)!.NeedsApproval);
 
@@ -374,7 +388,6 @@ public sealed class ViewerTests : IDisposable
         public Task<LoomoRoomResult> ShowUrlAsync(string url) => Task.FromResult(new LoomoRoomResult(true, ""));
         public Task<LoomoRoomResult> ShowChangesAsync() => Task.FromResult(new LoomoRoomResult(true, ""));
         public string ViewerGuide() => Guide;
-        public string MotionGuide() => "";
 
         public Task<LoomoRoomResult> ShowViewerAsync(string id)
         {

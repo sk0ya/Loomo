@@ -138,7 +138,7 @@ public static class ClaudeHookInstaller
     public const string ScriptFileName = "loomo-claude-hook.ps1";
 
     /// <summary>Loomo が聞くフック。Notification＝承認待ちの区別、SessionStart＝どのタブがどのセッションか
-    /// （再開・コンテキスト量の表示に使う）、UserPromptSubmit＝次の頼みごとに Loomo の知らせ（動きの変化・指摘）を添える（§45.6）・
+    /// （再開・コンテキスト量の表示に使う）、UserPromptSubmit＝次の頼みごとに Loomo の知らせ（指摘）を添える（§45.6）・
     /// そのターンのあいだ会話の記録を見張り始める（ファイルを書いた時点の札・§15.4。書く道具ごとのフックは足さない）。
     /// PreToolUse＝ファイルを読む・書く道具（<see cref="ClaudeUnsavedNote.Matcher"/>）の前に、人がまだ保存していないファイルなら知らせる（§45.5）。</summary>
     public static readonly string[] Events = ["Notification", "SessionStart", "UserPromptSubmit", "Stop", "PreToolUse"];
@@ -146,8 +146,7 @@ public static class ClaudeHookInstaller
     /// <summary>イベントごとの matcher（道具の名前で絞るものだけ）。</summary>
     private static string MatcherFor(string eventName) => eventName == "PreToolUse" ? ClaudeUnsavedNote.Matcher : "";
 
-    /// <summary>フックの待ち時間（秒）。Stop は動きを録り終えるまで待つので長い（§45.6）。他は短いまま。</summary>
-    public const int StopTimeoutSeconds = 100;
+    /// <summary>フックの待ち時間（秒）。</summary>
     public const int DefaultTimeoutSeconds = 10;
 
     /// <summary>フックのスクリプト本体。LOOMO_* が無ければ（Loomo の外の claude）即終了する。</summary>
@@ -221,7 +220,7 @@ public static class ClaudeHookInstaller
             {
                 ["type"] = "command",
                 ["command"] = CommandFor(scriptPath),
-                ["timeout"] = eventName == "Stop" ? StopTimeoutSeconds : DefaultTimeoutSeconds,
+                ["timeout"] = DefaultTimeoutSeconds,
             }),
         });
     }

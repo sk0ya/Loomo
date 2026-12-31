@@ -14,11 +14,10 @@ public partial class ShellWindow {
 
     private LoomoMcpFeature CreateLoomoMcp() {
         var feature = new LoomoMcpFeature(_settings, _workspace, _claudeNotes, Viewers.Store,
-            () => sk0ya.Loomo.Services.Motion.MotionGuide.Text(MotionOrders.Motion.Store, _workspace.PrimaryFolder),
             () => _paneActivity.AgentTabs()
                 .Select(agent => _paneActivity.AgentSessionOf(agent.TabId)?.SessionId)
                 .FirstOrDefault(id => id is { Length: > 0 }),
-            ClaudeHooks, ClaudeStop, ClaudeChanges, Provenance,
+            ClaudeHooks, ClaudeChanges, Provenance,
             this, this, this, this, this, this,
             () => TerminalOutputs.Active, id => TerminalStatus.Title(id),
             Grabble, () => _vm.Workspaces.ActiveWorkspace?.Id);

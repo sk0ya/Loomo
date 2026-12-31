@@ -23,16 +23,13 @@ namespace sk0ya.Loomo.App.Services;
 /// サーバーは別スレッドで動くので、ホストの答えはどれも Dispatcher を通す。
 /// </summary>
 /// <param name="noteSession">指摘の届け先：このワークスペースで動いている Claude のうち、タブのセッションが分かっているもの。</param>
-/// <param name="motionGuide">動き（§44.3）の書き方。</param>
 internal sealed class LoomoMcpFeature(
     LoomoSettings settings,
     IWorkspaceService workspace,
     ClaudeNoteQueue notes,
     ViewerStore viewerStore,
-    Func<string> motionGuide,
     Func<string?> noteSession,
     ClaudeHooksFeature hooks,
-    ClaudeStopGuard stop,
     ClaudeChangesFeature changes,
     ClaudeProvenanceFeature provenance,
     IRoomWindow window,
@@ -113,7 +110,6 @@ internal sealed class LoomoMcpFeature(
     {
         if ((string?)hookEvent["session_id"] is not { Length: > 0 } session)
             return null;
-        stop.PromptSubmitted(session);   // 新しい頼みごと：続けさせた回数を数え直す（§45.6）
         var taken = notes.Take(session);
         if (taken.Count == 0)
             return null;
@@ -190,7 +186,7 @@ internal sealed class LoomoMcpFeature(
             multiline: true);
         if (string.IsNullOrWhiteSpace(text))
             return;
-        notes.Add(session, new ClaudeNote(ClaudeNote.KindReview, $"{where} について：{text.Trim()}", DateTimeOffset.Now,
+        notes.Add(session, new ClaudeNote($"{where} について：{text.Trim()}", DateTimeOffset.Now,
             Path: path, Line: line));
         ReviewMarksChanged?.Invoke(tab.Control);
         ToastService.Info($"指摘を書きました（{where}）。Claude が次の頼みごとで読みます");
@@ -387,7 +383,7 @@ internal sealed class LoomoMcpFeature(
     /// この Loomo の客か（§45.3 P0b・P0c）。環境変数のタブがこの Loomo のものならそれ。無い・違う（常駐で繋ぎ直したタブ・
     /// 別の Loomo のタブ）なら、claude の祖先の PID の中に自分のタブのシェルを探す。シェルの表は並行に書かれる辞書なので、
     /// UI スレッドを待たない。
-    /// <para><b>タブのシェルを通らない claude は客にしない</b>——Loomo が裏で起こした claude（言いつけ＝§44.4）は祖先に Loomo が
+    /// <para><b>タブのシェルを通らない claude は客にしない</b>——Loomo が裏で起こした claude（Viewer 作りなど）は祖先に Loomo が
     /// 居るが、人間の画面に物を置かせない約束なので断る（橋は「外」と同じく道具の無い一覧を返す）。</para>
     /// </summary>
     private LoomoCaller? Identify(Guid? tab, IReadOnlyList<int> ancestors)
@@ -425,7 +421,7 @@ internal sealed class LoomoMcpFeature(
         return count;
     }
 
-    /// <summary>フック（§45.3 P0a）。承認待ち・セッションの結び付けを UI へ渡す。UserPromptSubmit は知らせを添え、Stop は続けさせるかを決める。
+    /// <summary>フック（§45.3 P0a）。承認待ち・セッションの結び付けを UI へ渡す。UserPromptSubmit は知らせを添える。
     /// claude の中から起こされた claude のフックはタブに結ばない（タブのセッションが <c>claude -p</c> のものに替わってしまう）。</summary>
     private Task<JsonObject?> HookAsync(LoomoCaller caller, JsonObject hookEvent)
     {
@@ -437,7 +433,7 @@ internal sealed class LoomoMcpFeature(
         if (name == "UserPromptSubmit")
             return Task.FromResult(NoteForPrompt(hookEvent));
         if (name == "Stop")
-            return stop.DecideAsync(caller, hookEvent);
+            return Task.FromResult<JsonObject?>(null);
         if (name == "PreToolUse")
             return UnsavedNoteAsync(hookEvent);
         if (caller.Tab is { } tab && !caller.Nested)
@@ -472,7 +468,6 @@ internal sealed class LoomoMcpFeature(
 
     private System.Windows.Threading.Dispatcher UiDispatcher => window.Window.Dispatcher;
     private string ViewerGuideText() => ViewerGuide.Text(viewerStore);
-    private string MotionGuideText() => motionGuide();
     private Task<LoomoRoomResult> ShowDiffFromClaudeAsync(LoomoCaller? caller, LoomoDiffRequest request)
         => changes.ShowDiffFromClaudeAsync(caller, request);
 
@@ -486,9 +481,6 @@ internal sealed class LoomoMcpFeature(
 
         // Viewer（§44.2）：書き方を読む・出す。ファイルを書くのは Claude Code 自身。
         public string ViewerGuide() => feature.ViewerGuideText();
-
-        // 動き（§44.3）：見どころの書き方を読む。書くのは Claude Code 自身、許すのは人間。
-        public string MotionGuide() => feature.MotionGuideText();
 
         // 自分のテンプレート（§3）：書き方と一覧を読む。使うのも作るのも Claude Code 自身の道具。
         public string TemplateGuide() => sk0ya.Loomo.App.Services.TemplateGuide.Text();

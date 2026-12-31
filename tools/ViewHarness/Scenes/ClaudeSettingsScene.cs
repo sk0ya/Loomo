@@ -35,7 +35,7 @@ public sealed class ClaudeSettingsScene : IScene
     public IEnumerable<SceneStep> Steps(FrameworkElement root)
     {
         var vm = _appearance!;
-        yield return new SceneStep("motion-on", () => vm.ClaudeContinueOnBrokenMotion = true);
+        yield return new SceneStep("terminal-on", () => vm.ClaudeReadsTerminalOutput = true);
         yield return new SceneStep("ide-off", () => vm.ClaudeCodeIdeIntegration = false);
     }
 }

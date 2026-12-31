@@ -96,7 +96,6 @@ public sealed partial class AppearanceViewModel : ObservableObject
     [ObservableProperty] private bool _persistentTerminalSessions;
     [ObservableProperty] private bool _notifyLongTerminalCommands;
     [ObservableProperty] private bool _claudeCodeIdeIntegration;
-    [ObservableProperty] private bool _claudeContinueOnBrokenMotion;
     [ObservableProperty] private bool _claudeReadsTerminalOutput;
 
     /// <summary>アクセント上書きを反映中の再入を防ぐフラグ（コンボ選択 ⇄ AccentColor の往復ループ回避）。</summary>
@@ -492,7 +491,6 @@ public sealed partial class AppearanceViewModel : ObservableObject
         _persistentTerminalSessions = _settings.PersistentTerminalSessions;
         _notifyLongTerminalCommands = _settings.NotifyLongTerminalCommands;
         _claudeCodeIdeIntegration = _settings.ClaudeCodeIdeIntegration;
-        _claudeContinueOnBrokenMotion = _settings.ClaudeContinueOnBrokenMotion;
         _claudeReadsTerminalOutput = _settings.ClaudeReadsTerminalOutput;
     }
 #pragma warning restore MVVMTK0034
@@ -657,15 +655,6 @@ public sealed partial class AppearanceViewModel : ObservableObject
         if (_settings.Appearance.TerminalLineTimeOnHover == value) return;
         _settings.Appearance.TerminalLineTimeOnHover = value;
         PersistAppearance(value ? "ターミナルの行に出た時刻を出します" : "ターミナルの行に出た時刻を出しません");
-    }
-
-    partial void OnClaudeContinueOnBrokenMotionChanged(bool value)
-    {
-        if (_settings.ClaudeContinueOnBrokenMotion == value) return;
-        _settings.ClaudeContinueOnBrokenMotion = value;
-        Persist(value
-            ? "動きが悪くなったら Claude に直させます（ターンの終わりに動きを録ります）"
-            : "動きが悪くなっても Claude を止めません");
     }
 
     partial void OnClaudeReadsTerminalOutputChanged(bool value)

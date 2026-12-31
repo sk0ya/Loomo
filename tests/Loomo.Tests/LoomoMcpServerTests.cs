@@ -41,7 +41,7 @@ public sealed class LoomoMcpServerTests : IDisposable
         Assert.Equal(HttpStatusCode.Accepted, note.StatusCode);
 
         var list = await PostAsync(client, server.Url, new { jsonrpc = "2.0", id = 2, method = "tools/list" });
-        Assert.Equal(["show_file", "show_url", "show_changes", "show_diff", "viewer_guide", "show_viewer", "browser_errors", "what_human_sees", "grabble_notes", "motion_guide", "template_guide", "open_terminal"],
+        Assert.Equal(["show_file", "show_url", "show_changes", "show_diff", "viewer_guide", "show_viewer", "browser_errors", "what_human_sees", "grabble_notes", "template_guide", "open_terminal"],
             list.GetProperty("result").GetProperty("tools").EnumerateArray().Select(tool => tool.GetProperty("name").GetString()));
 
         var call = await PostAsync(client, server.Url, new
@@ -201,7 +201,6 @@ public sealed class LoomoMcpServerTests : IDisposable
 
         public string ViewerGuide() => "guide";
 
-        public string MotionGuide() => "motion";
 
         public Task<LoomoRoomResult> ShowViewerAsync(string id)
         {

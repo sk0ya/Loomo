@@ -77,7 +77,7 @@ internal sealed class ClaudeStatusFeature(
             {
                 var captured = (Session: session, Note: note);
                 var firstLine = note.Text.Split('\n')[0];
-                items.Add(Item($"知らせ（{note.Kind}・{shortId}）",
+                items.Add(Item($"指摘（{shortId}）",
                     firstLine.Length > 70 ? firstLine[..70] + "…" : firstLine,
                     () =>
                     {

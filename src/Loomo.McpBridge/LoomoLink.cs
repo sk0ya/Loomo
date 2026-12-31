@@ -111,7 +111,7 @@ internal sealed class LoomoLink : IDisposable
     public sealed record Response(int Status, string Body);
 
     /// <summary>この客を自分のものと言った Loomo の答え。どの Loomo にも届かなければ null。届いたがどれも「私のタブではない」と
-    /// 断ったなら 421 の答え——Loomo が裏で起こした claude（言いつけ）など。橋はそれを「外」として扱う。</summary>
+    /// 断ったなら 421 の答え——Loomo が裏で起こした claude（Viewer 作りなど）。橋はそれを「外」として扱う。</summary>
     public async Task<Response?> PostAsync(string path, string body, CancellationToken cancel)
     {
         IReadOnlySet<int>? live;

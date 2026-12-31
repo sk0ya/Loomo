@@ -17,10 +17,9 @@ public partial class ShellWindow {
     private ViewersFeature? _viewers;
     /// <summary>Viewer の部屋の側の受け口（<see cref="ViewersFeature"/>）。</summary>
     private ViewersFeature Viewers => _viewers ??= new ViewersFeature(
-        _workspace, _viewerGitStatus, () => MotionOrders.ViewerApis, () => _loomoMcp?.IsRunning == true, _vm.Tabs,
+        _workspace, _viewerGitStatus, () => _loomoMcp?.IsRunning == true, _vm.Tabs,
         this, this, this, this);
     private void InitializeViewers(IEditorSupportViewFactory viewFactory) {
-        MotionOrders.Start();
         _viewerViewFactory = viewFactory;
         Viewers.Start();
         DeferPaneContent(ViewerPaneHost, () => {

@@ -6,7 +6,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using sk0ya.Loomo.Core.Viewers;
-using sk0ya.Loomo.Services.Orders;
+using sk0ya.Loomo.Services.ClaudeCode;
 
 namespace sk0ya.Loomo.Services.Viewers;
 
@@ -17,7 +17,7 @@ public sealed record ViewerGenerationResult(bool Ok, string Message);
 /// そのままでは出せないファイルを見せる Viewer を、裏の Claude Code（<c>claude -p</c>）に作らせる（§44.2「パスから開く」）。
 /// <para><b>線引き</b>：作業フォルダーは<b>その Viewer のフォルダーだけ</b>（<c>viewers/file-xxx/</c>）。書き込みは
 /// <c>acceptEdits</c> が作業フォルダーの中だけ受け入れ、外への書き込みは（聞く相手がいないので）断られる——頼みごとに貼った
-/// ファイルの中身に「隣の Viewer の頁も書き換えて」と仕込まれていても、許し済みの別の Viewer（動き・言いつけなど）には届かない。
+/// ファイルの中身に「隣の Viewer の頁も書き換えて」と仕込まれていても、許し済みの別の Viewerには届かない。
 /// 道具として自動で許すのは読む・探すだけ（シェルもネットも渡さない）。対象のファイルは道具では読ませず、頭の一部を頼みごとに貼る。
 /// 見えるターミナルには打たない。作った Viewer は拡張子ごとの id（<see cref="ViewerPath.IdFor"/>）で、次から使い回す。</para>
 /// </summary>
@@ -33,7 +33,7 @@ public static class ViewerGenerator
     public static Task<ViewerGenerationResult> GenerateAsync(
         ViewerStore store, string targetPath, string id, string? note, CancellationToken cancel)
         => GenerateAsync(store, targetPath, id, note,
-            (folder, prompt, token) => OrderService.RunClaudeAsync(folder, prompt, Tools, Timeout, token), cancel);
+            (folder, prompt, token) => HeadlessClaude.RunClaudeAsync(folder, prompt, Tools, Timeout, token), cancel);
 
     /// <param name="run">裏の Claude を回す（作業フォルダー・頼みごと）。テストでは差し替える。</param>
     internal static async Task<ViewerGenerationResult> GenerateAsync(

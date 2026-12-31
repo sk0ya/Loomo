@@ -18,16 +18,6 @@ namespace sk0ya.Loomo.Services.Viewers;
 /// <summary>Viewerの頼みを断る理由。文はそのままViewerのページ（の <c>Promise</c> の失敗）へ返る。</summary>
 public sealed class ViewerApiException(string message) : Exception(message);
 
-/// <summary>本体の機能をViewerの口として足す（§44.3 の <c>motion</c>・§44.4 の <c>orders</c>）。<c>&lt;Api&gt;.&lt;名前&gt;</c> の頼みが届き、
-/// Viewerが <see cref="Api"/> を挙げていなければ届く前に断られる。</summary>
-public interface IViewerApiExtension
-{
-    string Api { get; }
-
-    /// <param name="method">口の名前を除いた部分（<c>motion.state</c> なら <c>state</c>）。</param>
-    Task<JsonNode?> CallAsync(string method, JsonObject? args, CancellationToken cancel);
-}
-
 /// <summary>Viewerの口のうち、画面が要るもの（§44.2）。実装は App。どのスレッドから呼ばれてもよい——実装が Dispatcher を通す。</summary>
 public interface IViewerRoom
 {
@@ -52,8 +42,7 @@ public interface IViewerRoom
 /// （行は固定で、Viewerから渡る値は環境変数と変数 <c>$LoomoInput</c> にしか入らない）・見えるターミナルには打たない・書く口は無い。
 /// WPF に依らない（画面が要るものは <see cref="IViewerRoom"/>）。
 /// </summary>
-public sealed class ViewerRoomApi(ViewerStore store, IWorkspaceService workspace, IViewerRoom room,
-    IReadOnlyList<IViewerApiExtension>? extensions = null)
+public sealed class ViewerRoomApi(ViewerStore store, IWorkspaceService workspace, IViewerRoom room)
 {
     public const int MaxReadBytes = 2 * 1024 * 1024;
     public const int MaxListEntries = 2000;
@@ -170,12 +159,6 @@ public sealed class ViewerRoomApi(ViewerStore store, IWorkspaceService workspace
                 return true;
 
             default:
-                var dot = method.IndexOf('.');
-                if (dot > 0 && extensions?.FirstOrDefault(extension => extension.Api == method[..dot]) is { } owner)
-                {
-                    Require(viewer, owner.Api);
-                    return await owner.CallAsync(method[(dot + 1)..], args, cancel).ConfigureAwait(false);
-                }
                 throw new ViewerApiException($"Unknown method: {method}");
         }
     }
@@ -453,15 +436,13 @@ public static class ViewerGuide
           }
         }
         - "api": the room APIs the page uses. Declare only what you need. A viewer that declares only workspace, open, fs.read
-          and git opens at once; declaring run, net, motion or orders makes the user approve the list once before it opens.
+          and git opens at once; declaring run or net makes the user approve the list once before it opens.
             workspace  folders of the workspace, the file and line in front of the user
             open       open a workspace file in the editor / an http(s) URL in the browser pane
             fs.read    read files and list folders inside the workspace (read-only; there is no write API)
             target     read the one file (or folder) the user opened this tab for (see "Viewers for a file" below)
             git        repositories and their status
             run        run the commands declared under "commands"
-            motion     Loomo's recorded "motion" of the workspace (see the motion_guide tool); read and record
-            orders     Loomo's standing orders and their tray; usually only the built-in "orders" viewer needs this
             net        let the page reach the network (without it every request outside the viewer folder is blocked,
                        so do not link CDN scripts or fonts unless you declare this)
         - "commands": fixed PowerShell command lines, run hidden (never in the user's visible terminal). The page cannot change

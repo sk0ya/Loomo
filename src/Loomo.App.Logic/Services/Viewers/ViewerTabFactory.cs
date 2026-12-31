@@ -30,7 +30,7 @@ internal sealed class ViewerTabFactory(
             return ForUrl(url, host);
         if (ViewerPath.TryParseKey(key, out var path))
             return ForPath(path, host, fresh: false);
-        return ViewerManifest.IsValidId(key) ? ForViewer(key, host) : null;
+        return ViewerManifest.IsValidId(key) && Directory.Exists(store.FolderOf(key)) ? ForViewer(key, host) : null;
     }
 
     public ViewerWebTab ForUrl(string url, Panel host)

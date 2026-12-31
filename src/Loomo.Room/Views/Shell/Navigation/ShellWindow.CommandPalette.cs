@@ -189,7 +189,7 @@ public partial class ShellWindow {
             Sc("claude.installHooks"), "claude.installHooks"));
         list.Add(new("Claude Code", "Claude Code のフックを外す", ClaudeHooks.Uninstall, Sc("claude.uninstallHooks"), "claude.uninstallHooks"));
         list.Add(new("Claude Code", "Claude 接続の状態（フック・窓口・登録・添える知らせ）", ClaudeStatus.Open, Sc("claude.status"), "claude.status"));
-        list.Add(new("Loomo", "定義を書き出す（Viewer・見どころ・言いつけ。許しは含めない）", Definitions.ExportLoomoDefinitions, null, "definitions.export"));
+        list.Add(new("Loomo", "定義を書き出す（Viewer。許しは含めない）", Definitions.ExportLoomoDefinitions, null, "definitions.export"));
         list.Add(new("Loomo", "定義を取り込む（書き出したフォルダーから・許しは PC ごと）", Definitions.ImportLoomoDefinitions, null, "definitions.import"));
         list.Add(new("Claude Code", "Claude への指摘を書く（カーソルの行に宛てて、次の頼みごとに添える）", LoomoMcp.WriteReviewNote,
             Sc("claude.reviewNote"), "claude.reviewNote"));
@@ -213,12 +213,6 @@ public partial class ShellWindow {
         list.Add(new("Viewer", "Viewerを生やす頼みごとの下書きをコピー", Viewers.CopyGrowPrompt));
         foreach (var (title, open) in Viewers.PaletteEntries())
             list.Add(new("Viewer", title, open));
-        // 動きで読む（§44.3）・言いつけ（§44.4）。
-        list.Add(new("動き", "動きを開く（変更を、行ではなく前と後の動きで読む）", () => OpenViewer("motion")));
-        list.Add(new("動き", "動き：いま録る", MotionOrders.RecordNow));
-        list.Add(new("動き", "動き：見どころを編集", MotionOrders.EditProbes));
-        list.Add(new("動き", "動き：見どころを許す", MotionOrders.ApproveProbes));
-        list.Add(new("言いつけ", "言いつけを開く（盆から採る・捨てる）", () => OpenViewer("orders")));
         list.Add(new("軌跡", "軌跡の展開ビューを開く／閉じる", RoomTrail.ToggleTrailExpanded, Sc("trail.toggleExpanded"), "trail.toggleExpanded"));
         list.Add(new("タブ", "新しいターミナルタブ", () => OnTerminalNewTab(this, new RoutedEventArgs()), Sc("tab.newTerminal"), "tab.newTerminal"));
         list.Add(new("タブ", "新しいエディタタブ", () => OnEditorNewTab(this, new RoutedEventArgs()), Sc("tab.newEditor"), "tab.newEditor"));

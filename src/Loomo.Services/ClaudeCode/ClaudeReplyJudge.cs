@@ -6,7 +6,6 @@ using System.Threading.Tasks;
 using sk0ya.Loomo.Core.Safety;
 using sk0ya.Loomo.Core.Settings;
 using sk0ya.Loomo.Services.Grabble;
-using sk0ya.Loomo.Services.Orders;
 
 namespace sk0ya.Loomo.Services.ClaudeCode;
 
@@ -45,7 +44,7 @@ public static class ClaudeReplyJudge
     /// <summary>人が答える問い。答えが要らない・判じられなかったなら null。</summary>
     public static async Task<string?> AskAsync(string reply, CancellationToken cancel)
     {
-        var exe = OrderService.ResolveClaude();
+        var exe = HeadlessClaude.ResolveClaude();
         var (system, prompt) = (SystemPrompt, PromptFor(reply));
         // npm の claude.cmd は改行入りの引数が切れるので、指示文を本文へ回す（GrabbleClaude と同じ）。
         if (exe.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase))

@@ -18,7 +18,7 @@ public static class LoomoDataPaths
     public static string Roaming => Override.Value
         ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Loomo");
 
-    /// <summary>このデータに結び付くマシンごとの置き場（既定 <c>%LOCALAPPDATA%\Loomo</c>）。言いつけのワークツリーなど。</summary>
+    /// <summary>このデータに結び付くマシンごとの置き場（既定 <c>%LOCALAPPDATA%\Loomo</c>）。MCP の橋・常駐の端末など。</summary>
     public static string Local => Override.Value is { } dir
         ? Path.Combine(dir, "local")
         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Loomo");

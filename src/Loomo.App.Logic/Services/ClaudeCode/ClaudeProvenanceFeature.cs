@@ -26,7 +26,7 @@ internal sealed class ClaudeProvenanceFeature(
     /// <summary>読み直すまでの間。展開ビューは 1 分ごと・記録のたびに組み直すが、記録フォルダーを見に行くのはこの間隔まで。</summary>
     private static readonly TimeSpan DayTurnsMaxAge = TimeSpan.FromSeconds(20);
 
-    /// <summary>行を書いた頼みごとの索引（エディタの blame・動きの記録・MCP も引く）。</summary>
+    /// <summary>行を書いた頼みごとの索引（エディタの blame・MCP も引く）。</summary>
     public ClaudeProvenanceIndex Index => _index ??= new ClaudeProvenanceIndex(
         workspace, store: new ProvenanceStore(ProvenanceStore.DefaultPath()));
 

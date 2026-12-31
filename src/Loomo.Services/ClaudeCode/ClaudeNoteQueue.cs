@@ -11,7 +11,7 @@ namespace sk0ya.Loomo.Services.ClaudeCode;
 /// <para><b>重複を許す（届かなかった場合の保険）</b>：フックの返事が橋へ届いたかは Loomo からは確かめられない
 /// （橋が 3 秒で諦める・落ちることがある）。そこで 1 件は <see cref="MaxOffers"/> 回まで添え、そのあと消える。
 /// 1 回目が届かなくても次の頼みごとで 2 回目が届く。届いていれば 2 回目は重複になるが、Claude には害がない。</para>
-/// <para>積むのは Loomo の中の出来事（動きが悪い方へ変わった・人間が書いた指摘）。Claude の画面には何も打たない——
+/// <para>積むのは人間が書いた指摘。Claude の画面には何も打たない——
 /// フックの返事の <c>additionalContext</c> として、Claude が頼みごとを読む前に文脈へ入るだけ。</para>
 /// <para>溜まりすぎない：セッションごとに <see cref="MaxPerSession"/> 件まで、古いものから捨てる。
 /// スレッドセーフ（フックの橋と Loomo の UI が別スレッドから触る）。</para>
@@ -43,12 +43,8 @@ public sealed class ClaudeNoteQueue
             if (!_bySession.TryGetValue(sessionId, out var list))
                 _bySession[sessionId] = list = [];
             list.Add(new Entry(note));
-            // 上限を超えたら、まず「動き」の知らせから古い順に捨てる。人間が書いた「指摘」は、動きが無くなるまで残す。
-            while (list.Count > MaxPerSession)
-            {
-                var victim = list.FindIndex(e => e.Note.Kind != ClaudeNote.KindReview);
-                list.RemoveAt(victim >= 0 ? victim : 0);
-            }
+            if (list.Count > MaxPerSession)
+                list.RemoveAt(0);
         }
     }
 
@@ -79,7 +75,7 @@ public sealed class ClaudeNoteQueue
         lock (_gate)
         {
             return _bySession.Values.SelectMany(list => list).Select(e => e.Note)
-                .Where(note => note.Kind == ClaudeNote.KindReview && note.Path is { Length: > 0 }
+                .Where(note => note.Path is { Length: > 0 }
                                && string.Equals(note.Path, path, StringComparison.OrdinalIgnoreCase))
                 .ToList();
         }
@@ -134,9 +130,5 @@ public sealed class ClaudeNoteQueue
     }
 }
 
-/// <summary>1 件の知らせ。<see cref="Kind"/> は何の知らせか（読み手＝Claude が、どれを重く見るかを決める）。</summary>
-public sealed record ClaudeNote(string Kind, string Text, DateTimeOffset At, string? Path = null, int Line = 0)
-{
-    public const string KindMotionWorsened = "動き";
-    public const string KindReview = "指摘";
-}
+/// <summary>1 件の知らせ（人間が書いた指摘）。</summary>
+public sealed record ClaudeNote(string Text, DateTimeOffset At, string? Path = null, int Line = 0);

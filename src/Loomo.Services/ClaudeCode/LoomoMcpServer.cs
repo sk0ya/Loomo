@@ -43,9 +43,6 @@ public interface ILoomoRoomHost
     /// <summary>Viewerを「Viewer」ペインに出す（§44.2）。定義が読めなければ、直せる理由を返す。</summary>
     Task<LoomoRoomResult> ShowViewerAsync(string id);
 
-    /// <summary>動きの見どころの書き方と、いまの見どころ（§44.3）。読むだけ。</summary>
-    string MotionGuide();
-
     /// <summary>自分のテンプレートの置き場所・書き方・いまある一覧（§3）。読むだけ（書くのは Claude Code 自身の道具）。</summary>
     string TemplateGuide() => "Not available in this build.";
 
@@ -569,7 +566,7 @@ public sealed class LoomoMcpTools(ILoomoRoomHost host)
             new JsonObject()),
         Tool("show_viewer",
             "Show a viewer (written as described by viewer_guide) in Loomo's viewer pane. Does not take keyboard focus. "
-            + "If viewer.json cannot be read, the result says what to fix. A viewer that declares run, net, motion or orders waits for the user's one-time approval before it opens; others open at once.",
+            + "If viewer.json cannot be read, the result says what to fix. A viewer that declares run or net waits for the user's one-time approval before it opens; others open at once.",
             new JsonObject
             {
                 ["id"] = new JsonObject { ["type"] = "string", ["description"] = "The viewer id (its folder name)." },
@@ -589,10 +586,6 @@ public sealed class LoomoMcpTools(ILoomoRoomHost host)
             + "sorted by Grabble into topics (tree or flow), with what is still uncategorized, their open questions and their instructions to the organizer. "
             + "Items are the user's own words. Read-only. Call it when the user refers to their notes, ideas or Grabble "
             + "(\"turn my Grabble topics into tasks\", \"answer the open questions in my notes\").",
-            new JsonObject()),
-        Tool("motion_guide",
-            "Read how Loomo records the workspace's \"motion\" (command output, test outcomes, pictures) after each of your turns, "
-            + "where the probes file is and which probes exist. Call it when the user asks to watch a build, tests or a screen as a probe. Read-only.",
             new JsonObject()),
         Tool("template_guide",
             "Read the user's own file templates in Loomo (sets of files with fields such as a month or a name, created together): where they live, "
@@ -633,8 +626,6 @@ public sealed class LoomoMcpTools(ILoomoRoomHost host)
                     return await host.ShowChangesAsync().ConfigureAwait(false);
                 case "viewer_guide":
                     return new LoomoRoomResult(true, host.ViewerGuide());
-                case "motion_guide":
-                    return new LoomoRoomResult(true, host.MotionGuide());
                 case "template_guide":
                     return new LoomoRoomResult(true, host.TemplateGuide());
                 case "what_human_sees":
