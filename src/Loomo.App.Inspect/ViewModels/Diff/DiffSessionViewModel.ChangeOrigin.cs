@@ -37,7 +37,7 @@ public sealed partial class DiffSessionViewModel
         string? hash;
         try
         {
-            hash = await origin.Git.GetLineOriginAsync(origin.Revision, origin.Path, newLine.Value);
+            hash = await origin.Git.History.GetLineOriginAsync(origin.Revision, origin.Path, newLine.Value);
             // 作業ツリーで引いて失敗した＝git がまだ知らない（未追跡の）ファイル。行はどれもまだコミットしていない。
             if (hash is null && origin.Revision is null && origin.Git.RootPath is { } root
                 && File.Exists(Path.Combine(root, origin.Path)))

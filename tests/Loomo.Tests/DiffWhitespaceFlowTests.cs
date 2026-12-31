@@ -111,8 +111,8 @@ public class DiffWhitespaceFlowTests : IDisposable
         var git = new GitService(workspace);
         var entry = new GitChangeEntry("a.cs", null, ' ', 'M', IsUntracked: false, IsConflicted: false);
 
-        var plain = await git.GetHeadDiffTextAsync(entry, 3);
-        var ignored = await git.GetHeadDiffTextAsync(entry, 3, new DiffOptions(DiffWhitespace.IgnoreAll));
+        var plain = await git.Diffs.GetHeadDiffTextAsync(entry, 3);
+        var ignored = await git.Diffs.GetHeadDiffTextAsync(entry, 3, new DiffOptions(DiffWhitespace.IgnoreAll));
 
         Assert.Contains("+        G();", plain);
         Assert.DoesNotContain("G();", ignored.Split('\n').Where(l => l.StartsWith('+') || l.StartsWith('-')));

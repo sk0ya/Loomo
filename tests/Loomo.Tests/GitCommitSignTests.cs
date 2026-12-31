@@ -38,7 +38,7 @@ public sealed class GitCommitSignTests : IAsyncLifetime
         await File.WriteAllTextAsync(Path.Combine(_root, "unsigned.txt"), "content");
         await MustRunAsync("add", "unsigned.txt");
 
-        var result = await _git.CommitAsync("unsigned commit", amend: false, sign: false);
+        var result = await _git.Commits.CommitAsync("unsigned commit", amend: false, sign: false);
 
         Assert.True(result.Success, result.Error);
         var log = await MustRunAsync("log", "--oneline");
@@ -53,7 +53,7 @@ public sealed class GitCommitSignTests : IAsyncLifetime
         await File.WriteAllTextAsync(Path.Combine(_root, "signed.txt"), "content");
         await MustRunAsync("add", "signed.txt");
 
-        var result = await _git.CommitAsync("signed commit", amend: false, sign: true);
+        var result = await _git.Commits.CommitAsync("signed commit", amend: false, sign: true);
 
         Assert.False(result.Success);
         // 署名失敗でコミットされていない＝まだ1つも commit が無い（HEAD が存在しない）はずなので、
@@ -67,12 +67,12 @@ public sealed class GitCommitSignTests : IAsyncLifetime
     {
         await File.WriteAllTextAsync(Path.Combine(_root, "first.txt"), "first");
         await MustRunAsync("add", "first.txt");
-        var first = await _git.CommitAsync("original commit", amend: false, sign: false);
+        var first = await _git.Commits.CommitAsync("original commit", amend: false, sign: false);
         Assert.True(first.Success, first.Error);
 
         await File.WriteAllTextAsync(Path.Combine(_root, "first.txt"), "amended");
         await MustRunAsync("add", "first.txt");
-        var amended = await _git.CommitAsync("replacement must be ignored", amend: true, sign: false);
+        var amended = await _git.Commits.CommitAsync("replacement must be ignored", amend: true, sign: false);
 
         Assert.True(amended.Success, amended.Error);
         Assert.Equal("original commit", await _git.GetCommitMessageAsync("HEAD"));

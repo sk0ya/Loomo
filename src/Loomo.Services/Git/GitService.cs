@@ -15,6 +15,8 @@ namespace sk0ya.Loomo.Services;
 /// ワークスペースフォルダー、無ければプライマリ）。<b>新しいコードは対象を明示する</b>：<see cref="For(string)"/>／
 /// <see cref="ForPath"/> でリポジトリに固定した窓口を得て使う（§40.5）。<see cref="RootPath"/>／
 /// <see cref="SetActiveRoot"/> は移行が済むまでの互換の口（§40.11 P7 で消す）。
+/// 変更の操作と覚えない照会は、領域ごとのサービス（<see cref="Branches"/>・<see cref="Commits"/>・<see cref="Worktrees"/> など）を直接呼ぶ。
+/// ここに置くのは、覚えて共有する照会と、複数の領域にまたがるものだけ。
 /// 表示ターミナルには一切流さない（AI と同様、人間のターミナルを汚さない方針）。
 /// 認証プロンプト・エディタ起動で固まらないよう GIT_TERMINAL_PROMPT=0 / GIT_EDITOR=true を強制する
 /// （資格情報の問いは端末ではなく部屋の入力欄へ回す・§24.101）
@@ -25,27 +27,27 @@ public sealed class GitService
     private readonly IWorkspaceService _workspace;
     private readonly GitRootState _rootState;
     private readonly GitCommandRunner _runner;
-    private readonly GitStatusService _status;
-    private readonly GitHistoryService _history;
-    private readonly GitBranchService _branches;
+    public GitStatusService Status { get; }
+    public GitHistoryService History { get; }
+    public GitBranchService Branches { get; }
     private readonly GitMutationExecutor _mutations;
-    private readonly GitPatchService _patches;
+    public GitPatchService Patches { get; }
     private readonly GitConflictForecastService _forecasts;
     /// <summary>上流との衝突の予告（§24.64）。分岐元の予告と前回の答えを取り合わないよう別に持つ。</summary>
     private readonly GitConflictForecastService _upstreamForecasts;
     /// <summary>右クリックで選んだブランチとの衝突の予告（§24.88）。上の 2 つと前回の答えを取り合わないよう別に持つ。</summary>
     private readonly GitConflictForecastService _branchForecasts;
-    private readonly GitMergeService _merge;
-    private readonly GitSubmoduleService _submodules;
-    private readonly GitCommitService _commits;
-    private readonly GitStashService _stashes;
-    private readonly GitDiffService _diff;
+    public GitMergeService Merges { get; }
+    public GitSubmoduleService Submodules { get; }
+    public GitCommitService Commits { get; }
+    public GitStashService Stashes { get; }
+    public GitDiffService Diffs { get; }
     private readonly GitConflictSideOriginService _conflictOrigins;
-    private readonly GitRebaseService _rebase;
-    private readonly GitCompareService _compare;
-    private readonly GitWorktreeService _worktrees;
-    private readonly GitCloneService _clone;
-    private readonly GitReflogService _reflog;
+    public GitRebaseService Rebases { get; }
+    public GitCompareService Compares { get; }
+    public GitWorktreeService Worktrees { get; }
+    public GitCloneService Clones { get; }
+    public GitReflogService Reflog { get; }
     private readonly GitRepositoryMonitor _monitor;
     private readonly GitAskPassServer? _askPass;
     private readonly GitRepositoryCatalog _catalog;
@@ -108,26 +110,26 @@ public sealed class GitService
         _catalog = catalog;
         _owner = owner;
         _runner = new GitCommandRunner(_rootState, askPass);
-        _status = new GitStatusService(_runner, _rootState);
-        _history = new GitHistoryService(_runner);
+        Status = new GitStatusService(_runner, _rootState);
+        History = new GitHistoryService(_runner);
         _mutations = new GitMutationExecutor(_runner);
-        _branches = new GitBranchService(_runner, _mutations);
-        _merge = new GitMergeService(_mutations);
-        _submodules = new GitSubmoduleService(_runner, _mutations);
-        _commits = new GitCommitService(_rootState, _runner, _mutations);
-        _stashes = new GitStashService(_runner, _mutations);
-        _patches = new GitPatchService(_runner, _mutations);
+        Branches = new GitBranchService(_runner, _mutations);
+        Merges = new GitMergeService(_mutations);
+        Submodules = new GitSubmoduleService(_runner, _mutations);
+        Commits = new GitCommitService(_rootState, _runner, _mutations);
+        Stashes = new GitStashService(_runner, _mutations);
+        Patches = new GitPatchService(_runner, _mutations);
         _forecasts = new GitConflictForecastService(_runner);
         _upstreamForecasts = new GitConflictForecastService(_runner);
         _branchForecasts = new GitConflictForecastService(_runner);
-        _diff = new GitDiffService(_rootState, _runner, _mutations);
+        Diffs = new GitDiffService(_rootState, _runner, _mutations);
         _conflictOrigins = new GitConflictSideOriginService(_runner);
-        _rebase = new GitRebaseService(_runner, _mutations);
-        _worktrees = new GitWorktreeService(_rootState, _runner, _mutations);
-        _compare = new GitCompareService(_runner, _worktrees);
+        Rebases = new GitRebaseService(_runner, _mutations);
+        Worktrees = new GitWorktreeService(_rootState, _runner, _mutations);
+        Compares = new GitCompareService(_runner, Worktrees);
         _compareProgress = new CompareProgressRelay(message => CompareProgress?.Invoke(this, message));
-        _clone = new GitCloneService(_runner);
-        _reflog = new GitReflogService(_runner);
+        Clones = new GitCloneService(_runner);
+        Reflog = new GitReflogService(_runner);
         _monitor = new GitRepositoryMonitor(_rootState, _runner);
         _rootState.Changed += (_, _) => InvalidateReadCache();
         _monitor.RepositoryChanged += (_, _) =>
@@ -229,7 +231,7 @@ public sealed class GitService
         {
             if (_cachedStatus is { IsFaulted: true } or { IsCanceled: true }) _cachedStatus = null;
             if (_cachedStatus is not null) return _cachedStatus;
-            var task = _status.GetStatusAsync();
+            var task = Status.GetStatusAsync();
             _cachedStatus = task;
             ForgetTransientFailure(task, snapshot => snapshot.QueryFailed,
                 () => { if (ReferenceEquals(_cachedStatus, task)) _cachedStatus = null; });
@@ -320,58 +322,33 @@ public sealed class GitService
         return result.Success && name.Length > 0 ? name : null;
     }
 
-    /// <summary>外から来たパッチを当てる前に確かめる（§24.38.1）。</summary>
-    public Task<GitPatchPreview> PreviewPatchTextAsync(string patchText) => _patches.PreviewTextAsync(patchText);
-
-    public Task<GitPatchPreview> PreviewPatchFileAsync(string patchFile) => _patches.PreviewFileAsync(patchFile);
-
-    public Task<GitCommandResult> ApplyPatchAsync(GitPatchPreview preview) => _patches.ApplyAsync(preview);
+    public Task<GitPatchPreview> PreviewPatchFileAsync(string patchFile) => Patches.PreviewFileAsync(patchFile);
 
     /// <summary>作業ツリーの未コミットの変更（未追跡を含む）を選んだパスに絞ってパッチとして書く（§24.79）。</summary>
     public Task<GitCommandResult> WriteWorkingPatchAsync(IReadOnlyList<string> paths, string outputPath) =>
-        _patches.WriteWorkingPatchAsync(paths, outputPath);
-
-    /// <summary>未コミットの変更を別のワークツリー <paramref name="targetRoot"/> へ運ぶ用意（§24.81）。相手の作業ツリーで当たり方を確かめる。</summary>
-    public Task<GitPatchPreview> PrepareCarryAsync(IReadOnlyList<string> paths, string targetRoot) =>
-        _patches.PrepareCarryAsync(paths, targetRoot);
-
-    /// <summary><see cref="PrepareCarryAsync"/> で確かめた方式で相手へ当てる（§24.81）。</summary>
-    public Task<GitCommandResult> ApplyCarryAsync(GitPatchPreview preview, string targetRoot) =>
-        _patches.ApplyInAsync(preview, targetRoot);
-
-    /// <summary>運び終えた変更をこちらから消す（§24.81 の「移す」）。</summary>
-    public Task<GitCommandResult> RemoveCarriedAsync(GitPatchPreview preview, IReadOnlyList<string> indexedPaths) =>
-        _patches.RemoveCarriedAsync(preview, indexedPaths);
-
-    /// <summary><see cref="WriteWorkingPatchAsync"/> の本文（クリップボード用）。</summary>
-    public Task<(string? Text, GitCommandResult Result)> GetWorkingPatchTextAsync(IReadOnlyList<string> paths) =>
-        _patches.GetWorkingPatchTextAsync(paths);
-
-    /// <summary>変更一覧に添える増減の行数（キャッシュしない。<see cref="GitStatusService.GetLineStatsAsync"/>）。</summary>
-    public Task<IReadOnlyDictionary<string, GitLineStat>> GetLineStatsAsync(bool cached, string? baseRef = null)
-        => _status.GetLineStatsAsync(cached, baseRef);
+        Patches.WriteWorkingPatchAsync(paths, outputPath);
 
     public Task<IReadOnlyList<string>> GetRemotesAsync() =>
-        Cached(ref _cachedRemotes, _branches.GetRemotesAsync);
+        Cached(ref _cachedRemotes, Branches.GetRemotesAsync);
 
     public Task<IReadOnlyList<GitRemoteInfo>> GetRemoteUrlsAsync() =>
-        Cached(ref _cachedRemoteUrls, _branches.GetRemoteUrlsAsync);
+        Cached(ref _cachedRemoteUrls, Branches.GetRemoteUrlsAsync);
 
     public Task<IReadOnlyList<GitBranchInfo>> GetBranchesAsync() =>
-        Cached(ref _cachedBranches, _branches.GetBranchesAsync);
+        Cached(ref _cachedBranches, Branches.GetBranchesAsync);
 
     internal static (int Ahead, int Behind, bool Gone) ParseTrack(string track)
         => GitBranchService.ParseTrack(track);
 
     public Task<IReadOnlyList<GitTagInfo>> GetTagsAsync() =>
-        Cached(ref _cachedTags, _branches.GetTagsAsync);
+        Cached(ref _cachedTags, Branches.GetTagsAsync);
 
     public Task<IReadOnlyList<GitSubmoduleInfo>> GetSubmodulesAsync() =>
-        Cached(ref _cachedSubmodules, _submodules.GetSubmodulesAsync);
+        Cached(ref _cachedSubmodules, Submodules.GetSubmodulesAsync);
 
     public async Task<IReadOnlyList<GitLogRow>> GetLogAsync(
         string? branchRef = null, int limit = 300, int skip = 0, string? pathFilter = null)
-        => await _history.GetLogAsync(branchRef, limit, skip, pathFilter).ConfigureAwait(false);
+        => await History.GetLogAsync(branchRef, limit, skip, pathFilter).ConfigureAwait(false);
 
     /// <summary>絞り込み条件付きでコミットログを引く（作者・本文・日付は git 側で篩われる）。
     /// git が失敗して返った空一覧は覚えない——「0 件」と取り違えると、一度の失敗で履歴が
@@ -380,7 +357,7 @@ public sealed class GitService
     {
         var key = string.Join('\0', query.ToArguments());
         return CachedByKey(_cachedLogs, key,
-            () => _history.GetLogResultAsync(query),
+            () => History.GetLogResultAsync(query),
             result => result.Failed,
             result => result.Rows);
     }
@@ -390,37 +367,7 @@ public sealed class GitService
     // 覚えない（キャッシュしない）。操作ログは「いまやった操作」が先頭に来るのを見に行く面なので、
     // 古い答えを返すと、やったばかりの操作が載っていない＝取り戻したいものが見つからない。
 
-    /// <summary>ref の reflog を新しい順に1ページ（失敗は理由付き）。</summary>
-    public Task<GitReflogPage> GetReflogAsync(string refName, int skip, int take) =>
-        _reflog.GetPageAsync(refName, skip, take);
-
-    /// <summary>渡したコミットのうち、どの ref からも辿れない（＝放っておくと消える）もの。</summary>
-    public Task<IReadOnlySet<string>> GetUnreachableCommitsAsync(IEnumerable<string> hashes) =>
-        _reflog.GetUnreachableAsync(hashes);
-
     // ===== 特定リビジョンのファイル =====
-
-    /// <summary>そのコミット時点のファイル内容（失敗は理由付き）。</summary>
-    public Task<GitCommandResult> GetFileAtRevisionAsync(string revision, string relativePath) =>
-        _diff.GetFileAtRevisionAsync(revision, relativePath);
-
-    /// <summary>作業ツリーのファイルをそのコミット時点の内容へ戻す（履歴は書き換えない）。</summary>
-    public Task<GitCommandResult> RestoreFileAtRevisionAsync(
-        string revision, string relativePath, string? renamedTo = null) =>
-        _diff.RestoreFileAtRevisionAsync(revision, relativePath, renamedTo);
-
-    /// <summary>リポジトリをクローンする（ワークスペースの現在の対象には触らない）。</summary>
-    public Task<GitCloneResult> CloneAsync(
-        string url, string parentDirectory, string? folderName = null,
-        System.Threading.CancellationToken cancellationToken = default) =>
-        _clone.CloneAsync(url, parentDirectory, folderName, cancellationToken);
-
-    public Task<string> GetDiffTextAsync(GitChangeEntry entry, bool staged, int contextLines = 3) =>
-        _diff.GetDiffTextAsync(entry, staged, contextLines);
-
-    public Task<string> GetHeadDiffTextAsync(
-        GitChangeEntry entry, int contextLines = 3, DiffOptions? options = null) =>
-        _diff.GetHeadDiffTextAsync(entry, contextLines, options);
 
     /// <summary>ある版（<paramref name="revision"/>）のファイル（リポジトリの根からの <paramref name="repositoryPath"/>）を、
     /// バイトのまま <paramref name="outputPath"/> へ書く。画像・PDF の差分を並べるため（§24.116）。
@@ -435,13 +382,13 @@ public sealed class GitService
 
     /// <summary>比較基準として選べる ref（ローカル＋リモート追跡ブランチ）。</summary>
     public Task<IReadOnlyList<string>> GetComparableRefsAsync() =>
-        Cached(ref _cachedComparableRefs, _compare.GetComparableRefsAsync);
+        Cached(ref _cachedComparableRefs, Compares.GetComparableRefsAsync);
 
     /// <summary>既定ブランチの推定（origin/HEAD → main → master …）。無ければ null。</summary>
     public Task<string?> GetDefaultBranchAsync(IReadOnlyList<string>? availableRefs = null)
     {
         var key = availableRefs is null ? "" : string.Join('\0', availableRefs);
-        return CachedByKey(_cachedDefaultBranches, key, () => _compare.GetDefaultBranchAsync(availableRefs));
+        return CachedByKey(_cachedDefaultBranches, key, () => Compares.GetDefaultBranchAsync(availableRefs));
     }
 
     /// <summary>比較基準を実際の ref へ解決する（失敗は理由付きで返る）。作業ツリー比較は覚えない——
@@ -451,17 +398,17 @@ public sealed class GitService
     {
         var token = CompareToken;
         if (selection.IsVolatile)
-            return _compare.ResolveAsync(selection, _compareProgress, token);
+            return Compares.ResolveAsync(selection, _compareProgress, token);
         // 中止は答えではない——覚えると、次に同じ基準を選んでも git を起動しないまま「中止しました」が返り続ける。
         return CachedByKey(_cachedCompareResolutions, selection,
-            () => _compare.ResolveAsync(selection, _compareProgress, token),
+            () => Compares.ResolveAsync(selection, _compareProgress, token),
             resolution => resolution.IsCanceled, resolution => resolution);
     }
 
     /// <summary>2点比較を <c>git diff</c> に渡せる2つのハッシュへ解決する（失敗は理由付き）。</summary>
     public Task<GitCompareRange> ResolveCompareRangeAsync(
         GitCompareEndpoint from, GitCompareEndpoint to, bool fromMergeBase) =>
-        _compare.ResolveRangeAsync(from, to, fromMergeBase, _compareProgress, CompareToken);
+        Compares.ResolveRangeAsync(from, to, fromMergeBase, _compareProgress, CompareToken);
 
     /// <summary>エディタのガター用：ディスク上のファイル1つを <paramref name="baseRef"/> と比べた unified diff
     /// （二点記法＝未コミットの編集も含む。§24.11 と同じ）。<paramref name="repositoryFolder"/> で git を動かす——
@@ -478,10 +425,6 @@ public sealed class GitService
 
     /// <summary>エディタからのコミット・ステージ・push/pull の後に、Git パネル等へ変わったことを知らせる。</summary>
     internal void NotifyRepositoryChanged() => _mutations.NotifyRepositoryChanged();
-
-    /// <summary>ワークツリーの「ブランチ元」（覚えていたもの → reflog → 既定ブランチ）。</summary>
-    public Task<GitBranchOrigin?> ResolveBranchOriginAsync(GitWorktreeInfo worktree) =>
-        _compare.ResolveBranchOriginAsync(worktree);
 
     // ===== 比較の進捗と中止 =====
     //
@@ -532,27 +475,8 @@ public sealed class GitService
     /// リポジトリの変更通知でまとめて破棄する。</summary>
     public Task<IReadOnlyList<GitWorktreeInfo>> GetWorktreesAsync(bool includeChangeCounts = false) =>
         includeChangeCounts
-            ? Cached(ref _cachedWorktreesWithCounts, () => _worktrees.ListAsync(includeChangeCounts: true))
-            : Cached(ref _cachedWorktrees, () => _worktrees.ListAsync(includeChangeCounts: false));
-
-    public Task<GitCommandResult> AddWorktreeAsync(GitWorktreeAddRequest request) => _worktrees.AddAsync(request);
-
-    public Task<GitCommandResult> RemoveWorktreeAsync(string path, bool force) => _worktrees.RemoveAsync(path, force);
-
-    /// <summary>そのフォルダーの中に置かれた別のワークツリー（§24.134）。消す直前の確認なので控えは使わない。</summary>
-    public Task<IReadOnlyList<GitWorktreeInfo>> FindNestedWorktreesAsync(string path) => _worktrees.FindNestedAsync(path);
-
-    /// <summary>消す前に退避したワークツリー。新しい順（§24.134）。</summary>
-    public Task<IReadOnlyList<GitWorktreeBackup>> GetWorktreeBackupsAsync() => _worktrees.ListBackupsAsync();
-
-    public Task<GitCommandResult> RestoreWorktreeAsync(GitWorktreeBackup backup) => _worktrees.RestoreBackupAsync(backup);
-
-    public Task<IReadOnlyList<string>> GetWorktreeCarryEntriesAsync() => _worktrees.GetCarryEntriesAsync();
-
-    public Task<GitWorktreeCarryResult> CarryOverToWorktreeAsync(string path, IReadOnlyList<string> entries)
-        => _worktrees.CarryOverAsync(path, entries);
-
-    public Task<GitCommandResult> PruneWorktreesAsync() => _worktrees.PruneAsync();
+            ? Cached(ref _cachedWorktreesWithCounts, () => Worktrees.ListAsync(includeChangeCounts: true))
+            : Cached(ref _cachedWorktrees, () => Worktrees.ListAsync(includeChangeCounts: false));
 
     /// <summary>ワークツリーの片付けの材料（大きさ・最後のコミット・既定ブランチへ取り込み済みか・§24.55）。</summary>
     public async Task<IReadOnlyList<GitWorktreeUsage>> InspectWorktreesAsync(
@@ -560,7 +484,7 @@ public sealed class GitService
         System.Threading.CancellationToken cancellationToken)
     {
         var defaultBranch = await GetDefaultBranchAsync().ConfigureAwait(false);
-        return await _worktrees.InspectAsync(worktrees, defaultBranch, progress, cancellationToken).ConfigureAwait(false);
+        return await Worktrees.InspectAsync(worktrees, defaultBranch, progress, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>ブランチの片付けの材料（§24.69）：既定ブランチと、そこへ取り込み済みのローカルブランチ。既定ブランチが決まらなければ空。</summary>
@@ -570,16 +494,8 @@ public sealed class GitService
         var defaultBranch = await GetDefaultBranchAsync().ConfigureAwait(false);
         if (defaultBranch is not { Length: > 0 })
             return (null, new HashSet<string>(StringComparer.Ordinal));
-        return (defaultBranch, await _worktrees.GetMergedBranchesAsync(branches, defaultBranch, cancellationToken).ConfigureAwait(false));
+        return (defaultBranch, await Worktrees.GetMergedBranchesAsync(branches, defaultBranch, cancellationToken).ConfigureAwait(false));
     }
-
-    /// <summary>
-    /// 変更の中身が既定ブランチに入っているローカルブランチ（スカッシュマージ・§24.136）。1 本ずつ比べるので、
-    /// <see cref="InspectBranchMergesAsync"/> で取り込み済みと分かったものは渡さない。
-    /// </summary>
-    public Task<IReadOnlySet<string>> InspectContentMergesAsync(
-        IEnumerable<string> branches, string defaultBranch, System.Threading.CancellationToken cancellationToken)
-        => _worktrees.GetContentMergedBranchesAsync(branches, defaultBranch, cancellationToken);
 
     /// <summary>
     /// 未コミットの変更（<paramref name="paths"/>。ステージ済みも作業ツリーも）が直している HEAD の行を、どのコミットが書いたか（§24.123）。
@@ -630,15 +546,8 @@ public sealed class GitService
         return tips;
     }
 
-    public Task<GitCommandResult> LockWorktreeAsync(string path, string? reason) => _worktrees.LockAsync(path, reason);
-
-    public Task<GitCommandResult> UnlockWorktreeAsync(string path) => _worktrees.UnlockAsync(path);
-
-    /// <summary>動かしたワークツリーを動かした先で繋ぎ直す（§24.75）。</summary>
-    public Task<GitCommandResult> RepairWorktreeAsync(string movedPath) => _worktrees.RepairAsync(movedPath);
-
     /// <summary>作業ツリーのいまの状態（未コミット・未追跡込み）を tree に固める。</summary>
-    public Task<GitWorktreeSnapshot> SnapshotWorktreeAsync(string path) => _worktrees.SnapshotAsync(path);
+    public Task<GitWorktreeSnapshot> SnapshotWorktreeAsync(string path) => Worktrees.SnapshotAsync(path);
 
     /// <summary>基準に対する変更ファイル一覧（未追跡は含まない・リネームは1件）。失敗は理由付きで返る。</summary>
     public Task<GitCompareChanges> GetCompareChangesAsync(string baseRef)
@@ -648,17 +557,10 @@ public sealed class GitService
             () =>
             {
                 _compareProgress.Report("変更ファイルを列挙しています…");
-                return _compare.GetChangesAsync(baseRef, token);
+                return Compares.GetChangesAsync(baseRef, token);
             },
             changes => changes.IsCanceled, changes => changes);
     }
-
-    /// <summary>基準に対する1ファイルの差分テキスト。</summary>
-    public Task<string> GetCompareFileDiffAsync(
-        string baseRef, GitCommitFileChange file, int contextLines = 3, DiffOptions? options = null) =>
-        _compare.GetFileDiffAsync(baseRef, file, contextLines, options);
-
-    public Task<string> GetCommitSummaryAsync(string hash) => _history.GetCommitSummaryAsync(hash);
 
     /// <summary>
     /// これからコミットする変更の差分（§24.95・コミットメッセージの補完の材料）。ステージ済みの全部（<c>diff --cached</c>）と、
@@ -681,30 +583,6 @@ public sealed class GitService
         return text;
     }
 
-    /// <summary>消したファイル（新しい順・パスごとにいちばん新しい削除・§24.94）。</summary>
-    public Task<IReadOnlyList<GitDeletedFile>> GetDeletedFilesAsync(int maxCommits = 300) => _history.GetDeletedFilesAsync(maxCommits);
-
-    /// <summary>コミット範囲（起点は含まない）の <c>--numstat</c>。</summary>
-    public Task<string> GetRangeNumstatAsync(string fromHash, string toHash) =>
-        _history.GetRangeNumstatAsync(fromHash, toHash);
-
-    /// <summary>コミット範囲（起点は含まない・起点が null なら 1 コミット）のファイルごとの増減の行数（Diff の一覧に添える）。</summary>
-    public Task<IReadOnlyDictionary<string, GitLineStat>> GetRangeLineStatsAsync(string? fromHash, string toHash) =>
-        _history.GetRangeLineStatsAsync(fromHash, toHash);
-
-    /// <summary>ある版のファイルの 1 行を入れたコミット（Diff のコミット帯で、いまの変更を入れた点を示す）。</summary>
-    public Task<string?> GetLineOriginAsync(string? revision, string relativePath, int line) =>
-        _history.GetLineOriginAsync(revision, relativePath, line);
-
-    public Task<GitLineOrigin?> GetLineOriginDetailAsync(string revision, string relativePath, int line) =>
-        _history.GetLineOriginDetailAsync(revision, relativePath, line);
-
-    /// <summary>コミット範囲に入るコミット数（数えられなければ null）。</summary>
-    public Task<int?> CountRangeCommitsAsync(string fromHash, string toHash) =>
-        _history.CountRangeCommitsAsync(fromHash, toHash);
-
-    public Task<string> GetCommitPatchAsync(string hash) => _history.GetCommitPatchAsync(hash);
-
     /// <summary>いまのブランチが既定ブランチから分かれて入れたコミット（§24.76）。既定ブランチが決まらない・
     /// いまのブランチが既定ブランチそのものなら空。<see cref="GetOwnCommitsAsync"/> の基準も返す。</summary>
     public async Task<(string? BaseRef, IReadOnlyList<string> Hashes)> GetBranchOwnCommitsAsync(int limit = 500)
@@ -712,43 +590,31 @@ public sealed class GitService
         var baseRef = await GetDefaultBranchAsync().ConfigureAwait(false);
         if (baseRef is not { Length: > 0 })
             return (null, Array.Empty<string>());
-        return (baseRef, await _history.GetOwnCommitsAsync(baseRef, limit).ConfigureAwait(false));
+        return (baseRef, await History.GetOwnCommitsAsync(baseRef, limit).ConfigureAwait(false));
     }
-
-    /// <summary>リネームを追った履歴の「コミットごとのパス」表。</summary>
-    public Task<IReadOnlyDictionary<string, string>> GetRenameTrailAsync(string relativePath) =>
-        _history.GetRenameTrailAsync(relativePath);
 
     /// <summary>1 コミットが触ったファイル（最初の親との差）。比較の進み具合・中止の札は使わない（コミット帯のホバーで引くので、
     /// 表示中の比較を止めたり帯の文言を書き換えたりしない、§15.4）。</summary>
-    public Task<GitCompareChanges> GetCommitFilesAsync(string hash) => _history.GetRangeChangesAsync(null, hash);
+    public Task<GitCompareChanges> GetCommitFilesAsync(string hash) => History.GetRangeChangesAsync(null, hash);
 
     /// <summary>コミット範囲の変更ファイル一覧（失敗・中止は理由付き）。</summary>
     public Task<GitCompareChanges> GetRangeChangesAsync(string? fromHash, string toHash)
     {
         _compareProgress.Report("変更ファイルを列挙しています…");
-        return _history.GetRangeChangesAsync(fromHash, toHash, CompareToken);
+        return History.GetRangeChangesAsync(fromHash, toHash, CompareToken);
     }
 
     public async Task<string> GetRangeFileDiffAsync(
         string? fromHash, string toHash, GitCommitFileChange file, int contextLines = 3,
         DiffOptions? options = null)
-        => await _history.GetRangeFileDiffAsync(fromHash, toHash, file, contextLines, options)
+        => await History.GetRangeFileDiffAsync(fromHash, toHash, file, contextLines, options)
             .ConfigureAwait(false);
-
-    public Task<string?> GetConflictStageContentAsync(string path, int stage) =>
-        _diff.GetConflictStageContentAsync(path, stage);
-
-    public Task<(string? Base, string? Ours, string? Theirs)> GetConflictSidesAsync(string path) =>
-        _diff.GetConflictSidesAsync(path);
 
     /// <summary>競合の片側（Ours／Theirs）の行を書いたコミット（§24.125）。<paramref name="nearLine"/> は同じ行が何か所にもあるときの目安（作業ツリーでの行）。
     /// 引けなければ理由を返す。</summary>
     public Task<(GitConflictSideOrigin? Origin, string? Error)> GetConflictSideOriginAsync(
         string relativePath, GitConflictSide side, IReadOnlyList<string> sideLines, int nearLine) =>
         _conflictOrigins.GetAsync(relativePath, side, sideLines, nearLine);
-
-    public Task<GitCommandResult> InitAsync() => _commits.InitializeAsync();
 
     /// <summary>
     /// 所有者が違うために git が拒否したリポジトリを信頼する（<c>git config --global --add safe.directory</c>・§24.91）。
@@ -763,34 +629,6 @@ public sealed class GitService
         InvalidateReadCache();
         return result;
     }
-
-    public Task<GitCommandResult> StageAsync(string path) => _commits.StageAsync(path);
-    public Task<GitCommandResult> StageAllAsync() => _commits.StageAllAsync();
-    public Task<GitCommandResult> UnstageAsync(string path) => _commits.UnstageAsync(path);
-    public Task<GitCommandResult> UnstageAllAsync() => _commits.UnstageAllAsync();
-
-    public Task<GitCommandResult> StageAsync(IReadOnlyCollection<string> paths) => _commits.StageAsync(paths);
-
-    public Task<GitCommandResult> UnstageAsync(IReadOnlyCollection<string> paths) => _commits.UnstageAsync(paths);
-
-    public Task<GitCommandResult> DiscardAsync(GitChangeEntry entry) => _commits.DiscardAsync(entry);
-
-    public Task<GitCommandResult> DiscardAsync(IReadOnlyCollection<GitChangeEntry> entries) =>
-        _commits.DiscardAsync(entries);
-
-    public Task<GitCommandResult> ApplyReverseDiscardPatchAsync(string patch) =>
-        _commits.ApplyReverseDiscardPatchAsync(patch);
-
-    public Task<GitCommandResult> CommitAsync(string message, bool amend = false, bool sign = false) =>
-        _commits.CommitAsync(message, amend, sign);
-
-    public Task<GitCommandResult> AmendCommitAsync(string targetHash, bool sign = false) =>
-        _rebase.AmendCommitAsync(targetHash, sign);
-
-    public Task<GitCommandResult> FetchAsync() => _branches.FetchAsync();
-
-    /// <summary>裏での取得（§24.92）。資格情報の窓を出さず、遠隔の参照が変わったときだけ変更を知らせる。</summary>
-    public Task<GitCommandResult> FetchInBackgroundAsync() => _branches.FetchInBackgroundAsync();
 
     /// <summary>
     /// <c>FETCH_HEAD</c> の場所（§24.92）。更新時刻が「最後に取得した時刻」——Loomo の外（ターミナル）で fetch した分も入る。
@@ -808,54 +646,8 @@ public sealed class GitService
             return null;
         return System.IO.Path.IsPathRooted(path) ? path : System.IO.Path.GetFullPath(System.IO.Path.Combine(root, path));
     }
-    public Task<GitCommandResult> PullAsync() => _branches.PullAsync();
-
-    /// <summary>取り込み方（マージ／リベース／早送りのみ）を指定してプルする。</summary>
-    public Task<GitCommandResult> PullAsync(GitPullMode mode) => _branches.PullAsync(mode);
-    public Task<GitCommandResult> PullBranchAsync(GitBranchInfo branch) => _branches.PullBranchAsync(branch);
-
-    public Task<GitCommandResult> PushAsync() => _branches.PushAsync();
-
-    /// <summary>強制プッシュ（<c>--force-with-lease</c>）。リベースや amend の後の押し直し用。</summary>
-    public Task<GitCommandResult> PushAsync(bool force) => _branches.PushAsync(force);
-    public Task<GitCommandResult> PushBranchAsync(GitBranchInfo branch, string? defaultRemote) =>
-        _branches.PushBranchAsync(branch, defaultRemote);
-    public Task<GitCommandResult> PushBranchAsync(
-        GitBranchInfo branch, string? defaultRemote, bool force) =>
-        _branches.PushBranchAsync(branch, defaultRemote, force);
-
-    /// <summary>リモート上のブランチを削除する（<c>origin/foo</c> 形式で渡す）。</summary>
-    public Task<GitCommandResult> DeleteRemoteBranchAsync(string remoteBranch) =>
-        _branches.DeleteRemoteBranchAsync(remoteBranch);
 
     // ===== 上流・リモートの管理 =====
-
-    public Task<GitCommandResult> SetUpstreamAsync(string branch, string upstream) =>
-        _branches.SetUpstreamAsync(branch, upstream);
-
-    public Task<GitCommandResult> UnsetUpstreamAsync(string branch) =>
-        _branches.UnsetUpstreamAsync(branch);
-
-    public Task<GitCommandResult> AddRemoteAsync(string name, string url) =>
-        _branches.AddRemoteAsync(name, url);
-
-    public Task<GitCommandResult> SetRemoteUrlAsync(string name, string url) =>
-        _branches.SetRemoteUrlAsync(name, url);
-
-    public Task<GitCommandResult> RemoveRemoteAsync(string name) => _branches.RemoveRemoteAsync(name);
-
-    public Task<GitCommandResult> CheckoutAsync(string branch) => _branches.CheckoutAsync(branch);
-
-    public Task<GitCommandResult> CheckoutTrackAsync(string remoteBranch) =>
-        _branches.CheckoutTrackAsync(remoteBranch);
-
-    /// <inheritdoc cref="GitBranchService.CheckoutStashingAsync"/>
-    public Task<GitCommandResult> CheckoutStashingAsync(string branch, bool track) =>
-        _branches.CheckoutStashingAsync(branch, track);
-
-    /// <inheritdoc cref="GitBranchService.CheckoutCarryingAsync"/>
-    public Task<GitCommandResult> CheckoutCarryingAsync(string branch, bool track) =>
-        _branches.CheckoutCarryingAsync(branch, track);
 
     // ── bisect（§24.100） ──────────────────────────────────────────────────
 
@@ -890,88 +682,21 @@ public sealed class GitService
         return gitDir is not null && System.IO.File.Exists(System.IO.Path.Combine(gitDir, "BISECT_START"));
     }
 
-    public Task<GitCommandResult> CreateBranchAsync(string name, string? startPoint = null) =>
-        _branches.CreateBranchAsync(name, startPoint);
-
-    public Task<GitCommandResult> DeleteBranchAsync(string name, bool force = false) =>
-        _branches.DeleteBranchAsync(name, force);
-
-    public Task<GitCommandResult> CreateTagAsync(string name, string? target = null, string? message = null)
-        => _branches.CreateTagAsync(name, target, message);
-
-    public Task<GitCommandResult> DeleteTagAsync(string name) => _branches.DeleteTagAsync(name);
-
     public Task<GitCommandResult> SubmoduleInitAsync(string? path = null) => string.IsNullOrEmpty(path)
-        ? _submodules.InitializeAsync()
-        : _submodules.InitializeAsync(path);
-
-    public Task<GitCommandResult> SubmoduleUpdateAsync(string? path = null, bool init = true, bool recursive = true)
-        => _submodules.UpdateAsync(path, init, recursive);
-
-    public Task<GitCommandResult> MergeAsync(string branch, GitMergeStrategy strategy = GitMergeStrategy.Default) =>
-        _merge.MergeAsync(branch, strategy);
-
-    public Task<GitCommandResult> MergeContinueAsync() => _merge.ContinueMergeAsync();
-    public Task<GitCommandResult> MergeAbortAsync() => _merge.AbortMergeAsync();
-
-    public Task<GitCommandResult> RebaseAsync(string onto) => _rebase.RebaseAsync(onto);
-    public Task<GitCommandResult> RebaseContinueAsync() => _rebase.ContinueAsync();
-    public Task<GitCommandResult> RebaseSkipAsync() => _rebase.SkipAsync();
-    public Task<GitCommandResult> RebaseAbortAsync() => _rebase.AbortAsync();
-
-    public Task<GitCommandResult> CherryPickContinueAsync() => _merge.ContinueCherryPickAsync();
-    public Task<GitCommandResult> CherryPickSkipAsync() => _merge.SkipCherryPickAsync();
-    public Task<GitCommandResult> CherryPickAbortAsync() => _merge.AbortCherryPickAsync();
-
-    public Task<GitCommandResult> RevertContinueAsync() => _merge.ContinueRevertAsync();
-    public Task<GitCommandResult> RevertSkipAsync() => _merge.SkipRevertAsync();
-    public Task<GitCommandResult> RevertAbortAsync() => _merge.AbortRevertAsync();
-    public Task<GitCommandResult> SquashMergeCommitAsync() => _merge.CommitSquashMergeAsync();
-    public Task<GitCommandResult> SquashMergeAbortAsync() => _merge.AbortSquashMergeAsync();
-    public Task<GitCommandResult> ApplyMailboxContinueAsync() => _merge.ContinueApplyMailboxAsync();
-    public Task<GitCommandResult> ApplyMailboxSkipAsync() => _merge.SkipApplyMailboxAsync();
-    public Task<GitCommandResult> ApplyMailboxAbortAsync() => _merge.AbortApplyMailboxAsync();
-
-    public Task<GitCommandResult> RevertAsync(string hash) => _merge.RevertAsync(hash);
-
-    public Task<GitCommandResult> StashPushAsync(string? message, bool includeUntracked) =>
-        _stashes.PushAsync(message, includeUntracked);
+        ? Submodules.InitializeAsync()
+        : Submodules.InitializeAsync(path);
 
     public Task<IReadOnlyList<GitStashEntry>> GetStashesAsync() =>
-        Cached(ref _cachedStashes, _stashes.GetStashesAsync);
-
-    public Task<GitCommandResult> StashApplyAsync(string stashRef) => _stashes.ApplyAsync(stashRef);
-    public Task<GitCommandResult> StashPopAsync(string stashRef) => _stashes.PopAsync(stashRef);
-    public Task<GitCommandResult> StashDropAsync(string stashRef) => _stashes.DropAsync(stashRef);
-    public Task<GitStashSnapshot?> ResolveStashAsync(string stashRef) => _stashes.ResolveAsync(stashRef);
-    public Task<GitCommandResult> SaveStashPatchAsync(string stashRef, string path) =>
-        _stashes.SavePatchAsync(stashRef, path);
-
-    public Task<GitCommandResult> ApplyCachedPatchAsync(string patch, bool reverse) =>
-        _diff.ApplyCachedPatchAsync(patch, reverse);
+        Cached(ref _cachedStashes, Stashes.GetStashesAsync);
 
     public Task<string> GetCommitMessageAsync(
         string hash, System.Threading.CancellationToken cancellationToken = default) =>
         cancellationToken.CanBeCanceled
-            ? _rebase.GetCommitMessageAsync(hash, cancellationToken)
+            ? Rebases.GetCommitMessageAsync(hash, cancellationToken)
             : CachedCommitMessage(hash);
 
-    public Task<GitCommandResult> RewriteCommitMessageAsync(string hash, string message) =>
-        _rebase.RewriteCommitMessageAsync(hash, message);
-
-    /// <summary>コミットから選んだファイルの変更を外して作業ツリーへ戻す（§24.62）。</summary>
-    public Task<GitCommandResult> UncommitPathsAsync(string hash, IReadOnlyList<string> paths) =>
-        _rebase.UncommitPathsAsync(hash, paths);
-
-    public Task<GitCommandResult> SquashAsync(IReadOnlyList<string> hashes, string? commitMessage = null) =>
-        _rebase.SquashAsync(hashes, commitMessage);
-
     public async Task<(IReadOnlyList<RebasePlanEntry> Entries, string? Error)> GetRebaseCandidatesAsync(string fromHash)
-        => await _rebase.GetCandidatesAsync(fromHash).ConfigureAwait(false);
-
-    public Task<GitCommandResult> InteractiveRebaseAsync(
-        string fromHash, IReadOnlyList<RebasePlanEntry> plan, IReadOnlyDictionary<string, string> newMessages)
-        => _rebase.InteractiveRebaseAsync(fromHash, plan, newMessages);
+        => await Rebases.GetCandidatesAsync(fromHash).ConfigureAwait(false);
 
     public Task<GitCommandResult> RunAsync(params string[] args) => _runner.RunAsync(args);
 
@@ -1014,7 +739,7 @@ public sealed class GitService
     }
 
     private Task<string> CachedCommitMessage(string hash)
-        => CachedByKey(_cachedCommitMessages, hash, () => _rebase.GetCommitMessageAsync(hash));
+        => CachedByKey(_cachedCommitMessages, hash, () => Rebases.GetCommitMessageAsync(hash));
 
     /// <summary>キー付きの読み取りキャッシュ。<see cref="Cached{T}"/> と同じく<b>失敗した Task を
     /// 握り込まない</b>——握ると、git が1回起動に失敗しただけで同じ問い合わせが永久に同じ例外を

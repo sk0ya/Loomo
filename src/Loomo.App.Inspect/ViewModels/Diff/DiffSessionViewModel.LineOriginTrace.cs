@@ -68,7 +68,7 @@ public sealed partial class DiffSessionViewModel
         GitLineOrigin? origin;
         try
         {
-            origin = await trace.Git.GetLineOriginDetailAsync(trace.Revision, trace.Path, trace.Line);
+            origin = await trace.Git.History.GetLineOriginDetailAsync(trace.Revision, trace.Path, trace.Line);
         }
         catch (Exception)
         {

@@ -154,7 +154,7 @@ public sealed partial class GitSessionViewModel
 
     /// <summary>ワークツリーを作る。成功したら <paramref name="openAfter"/> の開き方で開く。</summary>
     /// <summary>作成ダイアログの「引き継ぐもの」の初期値（リポジトリに覚えたもの・§24.48）。</summary>
-    public Task<IReadOnlyList<string>> LoadWorktreeCarryEntriesAsync() => _git.GetWorktreeCarryEntriesAsync();
+    public Task<IReadOnlyList<string>> LoadWorktreeCarryEntriesAsync() => _git.Worktrees.GetCarryEntriesAsync();
 
     public async Task<bool> CreateWorktreeAsync(
         GitWorktreeAddRequest request, GitWorktreeOpenMode? openAfter, IReadOnlyList<string>? carryOver = null)
@@ -164,7 +164,7 @@ public sealed partial class GitSessionViewModel
         // 開く前に引き継ぐ——部屋を開いた直後からビルドも実行も動くように（§24.48）。
         if (carryOver is not null)
         {
-            var carried = await _git.CarryOverToWorktreeAsync(request.Path, carryOver);
+            var carried = await _git.Worktrees.CarryOverAsync(request.Path, carryOver);
             if (GitWorktreeCarryPresentation.Summary(carried) is { } summary)
                 SetStatus(summary, isError: carried.Failed.Count > 0);
         }
@@ -199,7 +199,7 @@ public sealed partial class GitSessionViewModel
 
     /// <summary>中に別のワークツリーがあるので消せない、という説明（§24.134）。無ければ null。</summary>
     public async Task<string?> NestedWorktreeProblemAsync(GitWorktreeInfo worktree)
-        => GitWorktreeArgs.NestedProblem(await _git.FindNestedWorktreesAsync(worktree.Path));
+        => GitWorktreeArgs.NestedProblem(await _git.Worktrees.FindNestedAsync(worktree.Path));
 
     /// <summary>「消したワークツリーを戻す…」が選ばれた（§24.134）。一覧はパレットに出すので ShellWindow が受ける。</summary>
     public event EventHandler? WorktreeRestoreRequested;
@@ -292,7 +292,7 @@ public sealed partial class GitSessionViewModel
     public async Task CompareWorktreeFromOriginAsync(GitWorktreeInfo worktree)
     {
         if (!worktree.Exists || worktree.IsBare) return;
-        var origin = await _git.ResolveBranchOriginAsync(worktree);
+        var origin = await _git.Compares.ResolveBranchOriginAsync(worktree);
         if (origin is null)
         {
             SetStatus($"{worktree.DisplayName} のブランチ元が分かりません（既定ブランチも見つかりません）。"

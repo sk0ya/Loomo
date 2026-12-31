@@ -16,13 +16,13 @@ public sealed class GitSessionQuery
 
     public GitSessionQuery(GitService git) => _git = git;
 
-    public Task<string> GetCommitSummaryAsync(string hash) => _git.GetCommitSummaryAsync(hash);
+    public Task<string> GetCommitSummaryAsync(string hash) => _git.History.GetCommitSummaryAsync(hash);
 
     public Task<string> GetRangeNumstatAsync(string fromHash, string toHash) =>
-        _git.GetRangeNumstatAsync(fromHash, toHash);
+        _git.History.GetRangeNumstatAsync(fromHash, toHash);
 
     public Task<int?> CountRangeCommitsAsync(string fromHash, string toHash) =>
-        _git.CountRangeCommitsAsync(fromHash, toHash);
+        _git.History.CountRangeCommitsAsync(fromHash, toHash);
 
     public async Task<GitSessionOverview> LoadOverviewAsync()
     {
@@ -34,7 +34,7 @@ public sealed class GitSessionQuery
             await _git.GetTagsAsync(), await _git.GetSubmodulesAsync());
     }
 
-    public Task<string> GetCommitPatchAsync(string hash) => _git.GetCommitPatchAsync(hash);
+    public Task<string> GetCommitPatchAsync(string hash) => _git.History.GetCommitPatchAsync(hash);
 
     public Task<(string? BaseRef, IReadOnlyList<string> Hashes)> GetBranchOwnCommitsAsync() => _git.GetBranchOwnCommitsAsync();
 
@@ -46,11 +46,11 @@ public sealed class GitSessionQuery
 
     /// <summary>リネームを追った履歴の「コミットごとのパス」表。</summary>
     public Task<IReadOnlyDictionary<string, string>> GetRenameTrailAsync(string relativePath) =>
-        _git.GetRenameTrailAsync(relativePath);
+        _git.History.GetRenameTrailAsync(relativePath);
 
     /// <summary>そのコミット時点のファイル内容（失敗は理由付き）。</summary>
     public Task<GitCommandResult> GetFileAtRevisionAsync(string hash, string relativePath) =>
-        _git.GetFileAtRevisionAsync(hash, relativePath);
+        _git.Diffs.GetFileAtRevisionAsync(hash, relativePath);
 
     /// <summary>リポジトリルート基準の相対パス（存在しないファイルでも解決する）。</summary>
     public string? ToFullPath(string relativePath)

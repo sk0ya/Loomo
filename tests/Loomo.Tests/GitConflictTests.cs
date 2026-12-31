@@ -32,13 +32,13 @@ public sealed class GitConflictTests : IAsyncLifetime
     {
         await CreateConflictingBranchesAsync();
 
-        var mergeResult = await _git.MergeAsync("feature");
+        var mergeResult = await _git.Merges.MergeAsync("feature");
         Assert.False(mergeResult.Success);
 
         var status = await _git.GetStatusAsync();
         Assert.Contains(status.Unstaged, e => e.Path == "file.txt" && e.IsConflicted);
 
-        var (baseContent, ours, theirs) = await _git.GetConflictSidesAsync("file.txt");
+        var (baseContent, ours, theirs) = await _git.Diffs.GetConflictSidesAsync("file.txt");
         Assert.Equal("line1\nline2\nline3\n", baseContent);
         Assert.Equal("line1\nours-change\nline3\n", ours);
         Assert.Equal("line1\ntheirs-change\nline3\n", theirs);
@@ -60,10 +60,10 @@ public sealed class GitConflictTests : IAsyncLifetime
         await MustRunAsync("add", "file.txt");
         await MustRunAsync("commit", "-m", "modify-on-main");
 
-        var mergeResult = await _git.MergeAsync("feature");
+        var mergeResult = await _git.Merges.MergeAsync("feature");
         Assert.False(mergeResult.Success);
 
-        var (baseContent, ours, theirs) = await _git.GetConflictSidesAsync("file.txt");
+        var (baseContent, ours, theirs) = await _git.Diffs.GetConflictSidesAsync("file.txt");
         Assert.Equal("line1\nline2\n", baseContent);
         Assert.Equal("line1\nline2-modified\n", ours);
         Assert.Null(theirs);
@@ -73,7 +73,7 @@ public sealed class GitConflictTests : IAsyncLifetime
     public async Task マーカー解決から解決済みまでのエンドツーエンド()
     {
         await CreateConflictingBranchesAsync();
-        await _git.MergeAsync("feature");
+        await _git.Merges.MergeAsync("feature");
         Assert.True((await _git.GetStatusAsync()).Unstaged.Single(e => e.Path == "file.txt").IsConflicted);
 
         var filePath = Path.Combine(_root, "file.txt");
@@ -86,7 +86,7 @@ public sealed class GitConflictTests : IAsyncLifetime
         Assert.False(ConflictMarkerParser.Parse(resolved).HasConflicts);
         await File.WriteAllTextAsync(filePath, resolved);
 
-        var stageResult = await _git.StageAsync("file.txt");
+        var stageResult = await _git.Commits.StageAsync("file.txt");
         Assert.True(stageResult.Success, stageResult.Error);
 
         var status = await _git.GetStatusAsync();
@@ -99,7 +99,7 @@ public sealed class GitConflictTests : IAsyncLifetime
     public async Task マージの衝突でoursとtheirsの行を書いたコミットを引ける()
     {
         await CreateConflictingBranchesAsync();
-        await _git.MergeAsync("feature");
+        await _git.Merges.MergeAsync("feature");
         var oursHash = (await MustRunAsync("rev-parse", "HEAD")).Output.Trim();
         var theirsHash = (await MustRunAsync("rev-parse", "feature")).Output.Trim();
 

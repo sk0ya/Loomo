@@ -62,7 +62,7 @@ public sealed class GitStoppedOperationTests : IAsyncLifetime
         var middle = await CommitAsync("x.txt", "middle\n", "middle");
         await CommitAsync("x.txt", "last\n", "last");
 
-        Assert.False((await _git.RevertAsync(middle)).Success);
+        Assert.False((await _git.MutateAsync("revert", "--no-edit", middle)).Success);
 
         var status = await _git.GetStatusAsync();
         Assert.Equal(GitStoppedOperation.Revert, status.Operation);
@@ -82,7 +82,7 @@ public sealed class GitStoppedOperationTests : IAsyncLifetime
         await MustRunAsync("switch", "main");
         await CommitAsync("x.txt", "main\n", "main");
 
-        Assert.False((await _git.MergeAsync("topic", GitMergeStrategy.Squash)).Success);
+        Assert.False((await _git.Merges.MergeAsync("topic", GitMergeStrategy.Squash)).Success);
 
         var status = await _git.GetStatusAsync();
         Assert.Equal(GitStoppedOperation.SquashMerge, status.Operation);
@@ -102,7 +102,7 @@ public sealed class GitStoppedOperationTests : IAsyncLifetime
         await CommitAsync("z.txt", "z\n", "add z");
         await MustRunAsync("switch", "main");
 
-        Assert.True((await _git.MergeAsync("topic", GitMergeStrategy.Squash)).Success);
+        Assert.True((await _git.Merges.MergeAsync("topic", GitMergeStrategy.Squash)).Success);
         var status = await _git.GetStatusAsync();
         Assert.Equal(GitStoppedOperation.SquashMerge, status.Operation);
 

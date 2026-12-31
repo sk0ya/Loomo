@@ -260,7 +260,7 @@ public sealed partial class DiffConflictViewModel : ObservableObject
         IsWholeFileConflict = true;
         CanMarkResolved = false;
         WholeFilePreview = WholeFileConflictPreview.Empty;
-        var (@base, ours, theirs) = await _git.ForItem(item).GetConflictSidesAsync(item.Entry!.Path);
+        var (@base, ours, theirs) = await _git.ForItem(item).Diffs.GetConflictSidesAsync(item.Entry!.Path);
         WholeFileOurs = ours;
         WholeFileTheirs = theirs;
         // 差分の組み立ては行数に比例して重いので UI スレッドから外す。待つ間に別のファイルへ移っていたら捨てる。
@@ -395,7 +395,7 @@ public sealed partial class DiffConflictViewModel : ObservableObject
     private async Task MarkResolvedAsync()
     {
         if (!CanMarkResolved || _selectedFile is not { Entry: not null } item) return;
-        var result = await _git.ForItem(item).StageAsync(item.Entry.Path);
+        var result = await _git.ForItem(item).Commits.StageAsync(item.Entry.Path);
         SetStatus(result.Success
             ? $"{item.DisplayPath} を解決済みにしました。"
             : $"解決済みにできませんでした: {Truncate(result.Message)}", isError: !result.Success);
@@ -419,7 +419,7 @@ public sealed partial class DiffConflictViewModel : ObservableObject
             SetStatus($"書き込みに失敗しました: {ex.Message}", isError: true);
             return;
         }
-        var result = await _git.ForItem(item).StageAsync(item.Entry.Path);
+        var result = await _git.ForItem(item).Commits.StageAsync(item.Entry.Path);
         SetStatus(result.Success
             ? $"{item.DisplayPath} を解決済みにしました。"
             : $"解決済みにできませんでした: {Truncate(result.Message)}", isError: !result.Success);
@@ -438,7 +438,7 @@ public sealed partial class DiffConflictViewModel : ObservableObject
             SetStatus($"削除に失敗しました: {ex.Message}", isError: true);
             return;
         }
-        var result = await _git.ForItem(item).StageAsync(item.Entry.Path);
+        var result = await _git.ForItem(item).Commits.StageAsync(item.Entry.Path);
         SetStatus(result.Success
             ? $"{item.DisplayPath} を削除して解決済みにしました。"
             : $"解決済みにできませんでした: {Truncate(result.Message)}", isError: !result.Success);

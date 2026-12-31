@@ -176,7 +176,7 @@ internal sealed class AwaySummaryFeature(
             var files = new List<AwayFileChange>();
             foreach (var repository in await RepositoryWindowsAsync())
             {
-                var page = await repository.GetReflogAsync("HEAD", 0, AwayReflogTake);
+                var page = await repository.Reflog.GetPageAsync("HEAD", 0, AwayReflogTake);
                 if (page.Error is null)
                     reflog.AddRange(page.Entries);
                 var status = await repository.GetStatusAsync();
@@ -215,7 +215,7 @@ internal sealed class AwaySummaryFeature(
                 var dayStart = new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Local));
                 for (int skip = 0; skip < DaySummaryReflogMax; skip += DaySummaryReflogPage)
                 {
-                    var page = await repository.GetReflogAsync("HEAD", skip, DaySummaryReflogPage);
+                    var page = await repository.Reflog.GetPageAsync("HEAD", skip, DaySummaryReflogPage);
                     if (page.Error is not null)
                         break;
                     reflog.AddRange(page.Entries);

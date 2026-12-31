@@ -661,7 +661,7 @@ internal sealed partial class BrowserSupportFeature
         }
         var main = (await git.GetWorktreesAsync()).FirstOrDefault(w => w.IsMain)?.Path ?? root;
         var path = GitWorktreeArgs.SuggestPath(main, $"pr-{id}");
-        var added = await git.AddWorktreeAsync(new GitWorktreeAddRequest(
+        var added = await git.Worktrees.AddAsync(new GitWorktreeAddRequest(
             exists ? GitWorktreeAddMode.ExistingBranch : GitWorktreeAddMode.NewBranch, path, branch, exists ? null : head.Output.Trim()));
         if (!added.Success) {
             ReportNotice($"ワークツリーを作れませんでした: {added.Message}");

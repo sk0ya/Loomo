@@ -45,13 +45,13 @@ public sealed class DiffAcrossRepositoriesTests : IDisposable
         var apiGit = git.ForItem(apiItem);
         Assert.Equal(api, apiGit.RootPath);
 
-        var diff = await apiGit.GetHeadDiffTextAsync(apiItem.Entry!, 3);
+        var diff = await apiGit.Diffs.GetHeadDiffTextAsync(apiItem.Entry!, 3);
         Assert.Contains("+changed", diff);
 
         // 固定の窓口で起きた変更もワークスペースの窓口の購読者へ届く（差分ペインが読み直せるように）。
         var notified = 0;
         git.RepositoryChanged += (_, _) => notified++;
-        Assert.True((await apiGit.StageAsync(apiItem.Entry!.Path)).Success);
+        Assert.True((await apiGit.Commits.StageAsync(apiItem.Entry!.Path)).Success);
         Assert.True(notified > 0);
     }
 

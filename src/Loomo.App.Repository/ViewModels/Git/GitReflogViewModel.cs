@@ -273,8 +273,8 @@ public sealed partial class GitReflogViewModel : ObservableObject
         IsLoading = true;
         try
         {
-            var page = await _git.GetReflogAsync(refName, 0, take);
-            var lost = await _git.GetUnreachableCommitsAsync(page.Entries.Select(e => e.Hash));
+            var page = await _git.Reflog.GetPageAsync(refName, 0, take);
+            var lost = await _git.Reflog.GetUnreachableAsync(page.Entries.Select(e => e.Hash));
             if (generation != _loadGeneration) return;
 
             var now = _clock();
@@ -309,8 +309,8 @@ public sealed partial class GitReflogViewModel : ObservableObject
         IsLoading = true;
         try
         {
-            var page = await _git.GetReflogAsync(refName, skip, PageSize);
-            var lost = await _git.GetUnreachableCommitsAsync(page.Entries.Select(e => e.Hash));
+            var page = await _git.Reflog.GetPageAsync(refName, skip, PageSize);
+            var lost = await _git.Reflog.GetUnreachableAsync(page.Entries.Select(e => e.Hash));
             if (generation != _loadGeneration) return;
 
             // 読み込んでいた最後の行は、ここで初めて「操作の前」が分かる（次の記録＝今回の先頭）。
@@ -355,7 +355,7 @@ public sealed partial class GitReflogViewModel : ObservableObject
             return;
         }
 
-        var text = await _git.GetCommitSummaryAsync(row.Entry.Hash);
+        var text = await _git.History.GetCommitSummaryAsync(row.Entry.Hash);
         if (generation != _detailGeneration) return;
         var summary = CommitSummary.Parse(text);
         DetailMessage = summary.Header;

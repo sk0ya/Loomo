@@ -147,7 +147,7 @@ public sealed class GitAutoFetchTests : IAsyncLifetime
         var changed = 0;
         _git.RepositoryChanged += (_, _) => Interlocked.Increment(ref changed);
 
-        var nothing = await _git.FetchInBackgroundAsync();
+        var nothing = await _git.Branches.FetchInBackgroundAsync();
         Assert.True(nothing.Success, nothing.Message);
         Assert.Equal(0, changed);
 
@@ -155,7 +155,7 @@ public sealed class GitAutoFetchTests : IAsyncLifetime
         await RunAsync(Other, "commit", "-am", "second");
         await RunAsync(Other, "push", "origin", "main");
 
-        var fetched = await _git.FetchInBackgroundAsync();
+        var fetched = await _git.Branches.FetchInBackgroundAsync();
         Assert.True(fetched.Success, fetched.Message);
         Assert.Equal(1, changed);
         var behind = await _git.RunAsync("rev-list", "--count", "HEAD..origin/main");
@@ -171,7 +171,7 @@ public sealed class GitAutoFetchTests : IAsyncLifetime
         Assert.NotNull(path);
         var before = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue;
         await Task.Delay(50);
-        await _git.FetchInBackgroundAsync();
+        await _git.Branches.FetchInBackgroundAsync();
         Assert.True(File.Exists(path));
         Assert.True(File.GetLastWriteTimeUtc(path) >= before);
     }

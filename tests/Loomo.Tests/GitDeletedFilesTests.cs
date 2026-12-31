@@ -44,7 +44,7 @@ public sealed class GitDeletedFilesTests : IAsyncLifetime
         await MustRunAsync("rm", "-q", "keep.txt");
         await MustRunAsync("commit", "-m", "remove keep");
 
-        var deleted = await _git.GetDeletedFilesAsync();
+        var deleted = await _git.History.GetDeletedFilesAsync();
 
         Assert.Equal(new[] { "keep.txt", "src/old.cs" }, deleted.Select(d => d.Path));
         Assert.Equal("remove keep", deleted[0].Subject);
@@ -58,13 +58,13 @@ public sealed class GitDeletedFilesTests : IAsyncLifetime
     {
         await MustRunAsync("rm", "-q", "src/old.cs");
         await MustRunAsync("commit", "-m", "remove old");
-        var file = Assert.Single(await _git.GetDeletedFilesAsync());
+        var file = Assert.Single(await _git.History.GetDeletedFilesAsync());
 
-        var before = await _git.GetFileAtRevisionAsync(file.RevisionBefore, file.Path);
+        var before = await _git.Diffs.GetFileAtRevisionAsync(file.RevisionBefore, file.Path);
         Assert.True(before.Success, before.Message);
         Assert.Equal("class Old {}\n", before.Output);
 
-        var restored = await _git.RestoreFileAtRevisionAsync(file.RevisionBefore, file.Path);
+        var restored = await _git.Diffs.RestoreFileAtRevisionAsync(file.RevisionBefore, file.Path);
         Assert.True(restored.Success, restored.Message);
         Assert.Equal("class Old {}\n", await File.ReadAllTextAsync(Path.Combine(_root, "src", "old.cs")));
     }
@@ -80,10 +80,10 @@ public sealed class GitDeletedFilesTests : IAsyncLifetime
         await MustRunAsync("rm", "-q", "keep.txt");
         await MustRunAsync("commit", "-m", "second remove");
 
-        var file = Assert.Single(await _git.GetDeletedFilesAsync());
+        var file = Assert.Single(await _git.History.GetDeletedFilesAsync());
 
         Assert.Equal("second remove", file.Subject);
-        Assert.Equal("again\n", (await _git.GetFileAtRevisionAsync(file.RevisionBefore, file.Path)).Output);
+        Assert.Equal("again\n", (await _git.Diffs.GetFileAtRevisionAsync(file.RevisionBefore, file.Path)).Output);
     }
 
     [Fact]

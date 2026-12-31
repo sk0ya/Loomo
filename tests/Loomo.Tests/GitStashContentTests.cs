@@ -44,7 +44,7 @@ public sealed class GitStashContentTests : IAsyncLifetime
         await File.AppendAllTextAsync(Path.Combine(_root, "a.txt"), "two\n");
         await MustRunAsync("stash", "push", "-m", "途中");
 
-        var snapshot = await _git.ResolveStashAsync("stash@{0}");
+        var snapshot = await _git.Stashes.ResolveAsync("stash@{0}");
 
         Assert.NotNull(snapshot);
         Assert.Equal(head, snapshot!.BaseHash);
@@ -62,7 +62,7 @@ public sealed class GitStashContentTests : IAsyncLifetime
         await File.WriteAllTextAsync(Path.Combine(_root, "sub", "new2.txt"), "n2\n");
         await MustRunAsync("stash", "push", "-u");
 
-        var snapshot = await _git.ResolveStashAsync("stash@{0}");
+        var snapshot = await _git.Stashes.ResolveAsync("stash@{0}");
 
         Assert.Equal(2, snapshot!.UntrackedCount);
     }
@@ -70,7 +70,7 @@ public sealed class GitStashContentTests : IAsyncLifetime
     [Fact]
     public async Task 無いスタッシュはnull()
     {
-        Assert.Null(await _git.ResolveStashAsync("stash@{3}"));
+        Assert.Null(await _git.Stashes.ResolveAsync("stash@{3}"));
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public sealed class GitStashContentTests : IAsyncLifetime
         var patch = Path.Combine(Path.GetTempPath(), $"loomo-stash-{Guid.NewGuid():N}.patch");
         try
         {
-            var result = await _git.SaveStashPatchAsync("stash@{0}", patch);
+            var result = await _git.Stashes.SavePatchAsync("stash@{0}", patch);
             Assert.True(result.Success, result.Message);
 
             // 退避したので作業ツリーは元のまま。パッチを当てると退避した状態に戻る。

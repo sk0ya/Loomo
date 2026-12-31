@@ -24,7 +24,7 @@ internal sealed class DeletedFilesFeature(
         IReadOnlyList<GitDeletedFile> deleted;
         try
         {
-            deleted = await git.GetDeletedFilesAsync();
+            deleted = await git.History.GetDeletedFilesAsync();
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or IOException)
         {
@@ -64,7 +64,7 @@ internal sealed class DeletedFilesFeature(
 
     private async Task OpenRevisionAsync(GitDeletedFile file)
     {
-        var result = await git.GetFileAtRevisionAsync(file.RevisionBefore, file.Path);
+        var result = await git.Diffs.GetFileAtRevisionAsync(file.RevisionBefore, file.Path);
         if (!result.Success)
         {
             ToastService.Error($"消す直前の版を読めませんでした: {result.Message}");
@@ -83,7 +83,7 @@ internal sealed class DeletedFilesFeature(
             ToastService.Warning($"{file.Path} は今あるので戻しません（上書きしない）。");
             return;
         }
-        var result = await git.RestoreFileAtRevisionAsync(file.RevisionBefore, file.Path);
+        var result = await git.Diffs.RestoreFileAtRevisionAsync(file.RevisionBefore, file.Path);
         if (!result.Success)
         {
             ToastService.Error($"戻せませんでした: {result.Message}");

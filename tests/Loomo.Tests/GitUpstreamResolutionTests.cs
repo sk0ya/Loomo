@@ -45,7 +45,7 @@ public sealed class GitUpstreamResolutionTests : IAsyncLifetime
         var feature = Single(await _git.GetBranchesAsync(), "feature");
         Assert.Equal("topic/base", feature.Upstream);
 
-        var result = await _git.PullBranchAsync(feature);
+        var result = await _git.Branches.PullBranchAsync(feature);
 
         Assert.True(result.Success, result.Error);
         var updated = (await MustRunAsync("rev-parse", "refs/heads/feature")).Output.Trim();
@@ -61,7 +61,7 @@ public sealed class GitUpstreamResolutionTests : IAsyncLifetime
         await MustRunAsync("branch", "solo");
         var solo = new GitBranchInfo("solo", IsCurrent: false, IsRemote: false, Upstream: "origin/main");
 
-        var result = await _git.PushBranchAsync(solo, defaultRemote: null);
+        var result = await _git.Branches.PushBranchAsync(solo, defaultRemote: null);
 
         Assert.False(result.Success);
         Assert.Contains("プッシュ先リモートがありません", result.Message);

@@ -50,11 +50,11 @@ public sealed class GitPatchApplyTests : IAsyncLifetime
     {
         var patch = await MakePatchAsync();
 
-        var preview = await _git.PreviewPatchTextAsync(patch);
+        var preview = await _git.Patches.PreviewTextAsync(patch);
         Assert.Equal(GitPatchApplyMode.Direct, preview.Mode);
         Assert.Equal(new GitLineStat(1, 1, false), preview.Files["a.txt"]);
 
-        var result = await _git.ApplyPatchAsync(preview);
+        var result = await _git.Patches.ApplyAsync(preview);
 
         Assert.True(result.Success, result.Message);
         Assert.Equal(Lines("three"), await File.ReadAllTextAsync(Path.Combine(_root, "a.txt")));
@@ -67,10 +67,10 @@ public sealed class GitPatchApplyTests : IAsyncLifetime
     {
         var patch = (await MakePatchAsync()).Replace("\n", "\r\n");
 
-        var preview = await _git.PreviewPatchTextAsync(patch);
+        var preview = await _git.Patches.PreviewTextAsync(patch);
 
         Assert.Equal(GitPatchApplyMode.Direct, preview.Mode);
-        Assert.True((await _git.ApplyPatchAsync(preview)).Success);
+        Assert.True((await _git.Patches.ApplyAsync(preview)).Success);
         Assert.Equal(Lines("three"), await File.ReadAllTextAsync(Path.Combine(_root, "a.txt")));
     }
 
@@ -83,10 +83,10 @@ public sealed class GitPatchApplyTests : IAsyncLifetime
         await File.WriteAllTextAsync(Path.Combine(_root, "a.txt"), Lines("3", sixth: "SIX"));
         await MustRunAsync("commit", "-am", "文脈を変える");
 
-        var preview = await _git.PreviewPatchTextAsync(patch);
+        var preview = await _git.Patches.PreviewTextAsync(patch);
         Assert.Equal(GitPatchApplyMode.ThreeWay, preview.Mode);
 
-        var result = await _git.ApplyPatchAsync(preview);
+        var result = await _git.Patches.ApplyAsync(preview);
 
         Assert.True(result.Success, result.Message);
         Assert.Equal(Lines("three", sixth: "SIX"), await File.ReadAllTextAsync(Path.Combine(_root, "a.txt")));
@@ -113,11 +113,11 @@ public sealed class GitPatchApplyTests : IAsyncLifetime
     [Fact]
     public async Task パッチでない文字は当てない()
     {
-        var preview = await _git.PreviewPatchTextAsync("これはただの文章です。");
+        var preview = await _git.Patches.PreviewTextAsync("これはただの文章です。");
 
         Assert.Equal(GitPatchApplyMode.None, preview.Mode);
         Assert.NotNull(preview.Error);
-        Assert.False((await _git.ApplyPatchAsync(preview)).Success);
+        Assert.False((await _git.Patches.ApplyAsync(preview)).Success);
     }
 
     [Fact]

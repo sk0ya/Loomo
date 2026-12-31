@@ -73,12 +73,12 @@ internal sealed class GitBranchMenu(
         [
             new("現在のブランチをこのブランチへリベース", () => RebaseAsync(branch)) { Enabled = !branch.IsCurrent },
             MenuRow.Separator,
-            new("プル", () => RunAsync($"{branch.Name} をプル", git => git.PullBranchAsync(branch))) { Enabled = tracked && Vm.HasRemote },
+            new("プル", () => RunAsync($"{branch.Name} をプル", git => git.Branches.PullBranchAsync(branch))) { Enabled = tracked && Vm.HasRemote },
             new("プッシュ", () => PushAsync(branch, force: false)) { Enabled = canPush },
             new("強制プッシュ（--force-with-lease）…", () => PushAsync(branch, force: true)) { Enabled = canPush },
             MenuRow.Separator,
             new("上流を設定…", () => SetUpstreamAsync(branch)) { Enabled = canPush },
-            new("上流を解除", () => RunAsync($"{branch.Name} の上流を解除", git => git.UnsetUpstreamAsync(branch.Name))) { Enabled = tracked },
+            new("上流を解除", () => RunAsync($"{branch.Name} の上流を解除", git => git.Branches.UnsetUpstreamAsync(branch.Name))) { Enabled = tracked },
             MenuRow.Separator,
         ];
     }
@@ -98,13 +98,13 @@ internal sealed class GitBranchMenu(
         new("タグ名をコピー", () => ClipboardText.Set(tag.Name)),
         MenuRow.Separator,
         new("削除", () => dialogs.Confirm("タグ削除", $"タグ {tag.Name} を削除しますか？")
-            ? RunAsync($"タグ削除 {tag.Name}", git => git.DeleteTagAsync(tag.Name)) : Task.CompletedTask),
+            ? RunAsync($"タグ削除 {tag.Name}", git => git.Branches.DeleteTagAsync(tag.Name)) : Task.CompletedTask),
     ];
 
     private MenuRow[] SubmoduleRows(GitSubmoduleInfo submodule) =>
     [
         new("初期化", () => RunAsync($"サブモジュール初期化 {submodule.Path}", git => git.SubmoduleInitAsync(submodule.Path))),
-        new("更新", () => RunAsync($"サブモジュール更新 {submodule.Path}", git => git.SubmoduleUpdateAsync(submodule.Path))),
+        new("更新", () => RunAsync($"サブモジュール更新 {submodule.Path}", git => git.Submodules.UpdateAsync(submodule.Path))),
         MenuRow.Separator,
         new("パスをコピー", () => ClipboardText.Set(submodule.Path)),
     ];
@@ -134,7 +134,7 @@ internal sealed class GitBranchMenu(
             MenuRow.Separator,
             !worktree.IsLocked && !worktree.IsMain ? new("ロック…（掃除・削除から守る）", () => LockAsync(worktree)) : null,
             worktree.IsLocked ? new("ロック解除", () => RunAsync(
-                $"ワークツリーのロック解除 {worktree.DisplayName}", git => git.UnlockWorktreeAsync(worktree.Path))) : null,
+                $"ワークツリーのロック解除 {worktree.DisplayName}", git => git.Worktrees.UnlockAsync(worktree.Path))) : null,
             // フォルダーを動かして見失ったものを、動かした先で繋ぎ直す（§24.75）。
             worktree.IsPrunable ? new("動かした先を選んで繋ぎ直す…", () => RepairAsync(worktree)) : null,
             new("ワークツリーを削除…（ブランチは残る）", () => RemoveWorktreeAsync(worktree))
@@ -162,7 +162,7 @@ internal sealed class GitBranchMenu(
         {
             closing?.Invoke();
             return GitBranchDialogs.ConfirmForcePush(dialogs.Owner(), Vm.UpstreamLabel.Length > 0 ? Vm.UpstreamLabel : "現在のブランチ")
-                ? RunAsync("強制プッシュ", git => git.PushAsync(force: true)) : Task.CompletedTask;
+                ? RunAsync("強制プッシュ", git => git.Branches.PushAsync(force: true)) : Task.CompletedTask;
         }),
     ];
 
@@ -200,7 +200,7 @@ internal sealed class GitBranchMenu(
         var message = $"現在のブランチを {branch.Name} の上へリベースします。コミットは作り直されます（履歴が書き換わります）。"
             + (conflicts is null ? "" : "\n\n" + conflicts) + "\n実行しますか？";
         if (dialogs.Confirm("リベース", GitPublishedHistory.Prefix(published, message), published is not null || conflicts is not null))
-            await RunAsync($"{branch.Name} へリベース", git => git.RebaseAsync(branch.Name));
+            await RunAsync($"{branch.Name} へリベース", git => git.Rebases.RebaseAsync(branch.Name));
     }
 
     private async Task PushAsync(GitBranchInfo branch, bool force)
@@ -208,14 +208,14 @@ internal sealed class GitBranchMenu(
         closing?.Invoke();
         if (!force || GitBranchDialogs.ConfirmForcePush(dialogs.Owner(), branch.Name))
             await RunAsync(force ? $"{branch.Name} を強制プッシュ" : $"{branch.Name} をプッシュ",
-                git => git.PushBranchAsync(branch, Vm.RemoteLabel, force));
+                git => git.Branches.PushBranchAsync(branch, Vm.RemoteLabel, force));
     }
 
     private async Task SetUpstreamAsync(GitBranchInfo branch)
     {
         closing?.Invoke();
         if (GitBranchDialogs.PromptUpstream(dialogs.Owner(), Vm, branch) is { } upstream && !string.IsNullOrWhiteSpace(upstream))
-            await RunAsync($"{branch.Name} の上流を {upstream} に設定", git => git.SetUpstreamAsync(branch.Name, upstream));
+            await RunAsync($"{branch.Name} の上流を {upstream} に設定", git => git.Branches.SetUpstreamAsync(branch.Name, upstream));
     }
 
     /// <summary>ブランチを作って切り替える。<paramref name="start"/> が無ければ現在のブランチから。</summary>
@@ -243,7 +243,7 @@ internal sealed class GitBranchMenu(
         closing?.Invoke();
         if (dialogs.Confirm("リモートブランチの削除", $"リモート上のブランチ {branch.Name} を削除します。\n"
                 + "リモートから消えるため、他の人の作業にも影響します。\n\n実行しますか？"))
-            await RunAsync($"リモートから削除 {branch.Name}", git => git.DeleteRemoteBranchAsync(branch.Name));
+            await RunAsync($"リモートから削除 {branch.Name}", git => git.Branches.DeleteRemoteBranchAsync(branch.Name));
     }
 
     public GitCompareEndpoint? CurrentWorktree()
@@ -254,7 +254,7 @@ internal sealed class GitBranchMenu(
         if (dialogs.Prompt("ワークツリーのロック", $"{worktree.DisplayName} をロックします。理由（任意）：\n"
                 + "ロック中は「掃除」で消されず、うっかり削除もできなくなります（外付けドライブ等に置いたとき向け）。",
                 allowEmpty: true) is { } reason)
-            await RunAsync($"ワークツリーのロック {worktree.DisplayName}", git => git.LockWorktreeAsync(worktree.Path, reason));
+            await RunAsync($"ワークツリーのロック {worktree.DisplayName}", git => git.Worktrees.LockAsync(worktree.Path, reason));
     }
 
     private async Task RepairAsync(GitWorktreeInfo worktree)

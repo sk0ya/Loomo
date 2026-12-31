@@ -168,7 +168,7 @@ public sealed class GitAutoFetchScheduler : IDisposable
                     continue;
 
                 state.LastAttemptUtc = now;
-                var result = await git.FetchInBackgroundAsync();
+                var result = await git.Branches.FetchInBackgroundAsync();
                 // 取得している間に一覧から外れた（部屋を切り替えた）なら、結果は数えない。
                 if (!_states.TryGetValue(repository.Root, out var still) || !ReferenceEquals(still, state))
                     return;

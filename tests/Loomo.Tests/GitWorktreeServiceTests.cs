@@ -42,7 +42,7 @@ public sealed class GitWorktreeServiceTests : IAsyncLifetime
     private async Task<string> AddFeatureWorktreeAsync(string branch = "feature")
     {
         var path = Suggest(branch);
-        var result = await _git.AddWorktreeAsync(
+        var result = await _git.Worktrees.AddAsync(
             new GitWorktreeAddRequest(GitWorktreeAddMode.NewBranch, path, branch, "main"));
         Assert.True(result.Success, result.Message);
         return path;
@@ -113,7 +113,7 @@ public sealed class GitWorktreeServiceTests : IAsyncLifetime
         // 左＝向こう、右＝こちらの作業ツリー：向こうにしか無いファイルはこちらから見て「削除」。
         Assert.Contains(changes.Files, f => f.Path == "a.txt" && f.Status == 'M');
         Assert.Contains(changes.Files, f => f.Path == "only-there.txt" && f.Status == 'D');
-        var diff = await _git.GetCompareFileDiffAsync(resolution.BaseRef!, changes.Files.First(f => f.Path == "a.txt"));
+        var diff = await _git.Compares.GetFileDiffAsync(resolution.BaseRef!, changes.Files.First(f => f.Path == "a.txt"));
         Assert.Contains("-theirs", diff);
         Assert.Contains("+a", diff);
     }
@@ -237,12 +237,12 @@ public sealed class GitWorktreeServiceTests : IAsyncLifetime
     {
         await MustRunAsync("branch", "release");
         var path = Suggest("feature");
-        var added = await _git.AddWorktreeAsync(
+        var added = await _git.Worktrees.AddAsync(
             new GitWorktreeAddRequest(GitWorktreeAddMode.NewBranch, path, "feature", "release"));
         Assert.True(added.Success, added.Message);
         var feature = Assert.Single(await _git.GetWorktreesAsync(), w => w.Branch == "feature");
 
-        var origin = await _git.ResolveBranchOriginAsync(feature);
+        var origin = await _git.Compares.ResolveBranchOriginAsync(feature);
 
         Assert.Equal(new GitBranchOrigin("release", GitBranchOriginSource.Recorded), origin);
     }
@@ -251,12 +251,12 @@ public sealed class GitWorktreeServiceTests : IAsyncLifetime
     public async Task 起点を省いて作ったブランチはそのときの枝を元として覚える()
     {
         var path = Suggest("topic");
-        var added = await _git.AddWorktreeAsync(
+        var added = await _git.Worktrees.AddAsync(
             new GitWorktreeAddRequest(GitWorktreeAddMode.NewBranch, path, "topic", null));
         Assert.True(added.Success, added.Message);
         var topic = Assert.Single(await _git.GetWorktreesAsync(), w => w.Branch == "topic");
 
-        var origin = await _git.ResolveBranchOriginAsync(topic);
+        var origin = await _git.Compares.ResolveBranchOriginAsync(topic);
 
         Assert.Equal(new GitBranchOrigin("main", GitBranchOriginSource.Recorded), origin);
     }
@@ -266,19 +266,19 @@ public sealed class GitWorktreeServiceTests : IAsyncLifetime
     {
         await MustRunAsync("branch", "release");
         await MustRunAsync("branch", "topic", "release");   // CLI で作った＝Loomo は何も覚えていない
-        var added = await _git.AddWorktreeAsync(
+        var added = await _git.Worktrees.AddAsync(
             new GitWorktreeAddRequest(GitWorktreeAddMode.ExistingBranch, Suggest("topic"), "topic", null));
         Assert.True(added.Success, added.Message);
         var topic = Assert.Single(await _git.GetWorktreesAsync(), w => w.Branch == "topic");
 
         Assert.Equal(new GitBranchOrigin("release", GitBranchOriginSource.Reflog),
-            await _git.ResolveBranchOriginAsync(topic));
+            await _git.Compares.ResolveBranchOriginAsync(topic));
 
         // 元の枝が消されたら既定ブランチへ落ちる（実在しない元で分岐点を求めて失敗させない）。
         await MustRunAsync("branch", "-D", "release");
         _git.InvalidateReadCache();
         Assert.Equal(new GitBranchOrigin("main", GitBranchOriginSource.DefaultBranch),
-            await _git.ResolveBranchOriginAsync(topic));
+            await _git.Compares.ResolveBranchOriginAsync(topic));
     }
 
     [Fact]
@@ -288,7 +288,7 @@ public sealed class GitWorktreeServiceTests : IAsyncLifetime
         await File.WriteAllTextAsync(Path.Combine(featurePath, "wip.txt"), "wip\n");   // 未コミット・未追跡
         await CommitAsync("main-only.txt", "m\n", "main moves on");
         var feature = Assert.Single(await _git.GetWorktreesAsync(), w => w.Branch == "feature");
-        var origin = await _git.ResolveBranchOriginAsync(feature);
+        var origin = await _git.Compares.ResolveBranchOriginAsync(feature);
 
         var range = await _git.ResolveCompareRangeAsync(
             GitCompareEndpoint.Ref(origin!.Reference), GitCompareEndpoint.Worktree(feature), fromMergeBase: true);
@@ -304,11 +304,11 @@ public sealed class GitWorktreeServiceTests : IAsyncLifetime
         var path = await AddFeatureWorktreeAsync();
         await File.WriteAllTextAsync(Path.Combine(path, "dirty.txt"), "x\n");
 
-        var refused = await _git.RemoveWorktreeAsync(path, force: false);
+        var refused = await _git.Worktrees.RemoveAsync(path, force: false);
         Assert.False(refused.Success);
         Assert.True(GitWorktreeArgs.RemoveNeedsForce(refused.Message), refused.Message);
 
-        var removed = await _git.RemoveWorktreeAsync(path, force: true);
+        var removed = await _git.Worktrees.RemoveAsync(path, force: true);
         Assert.True(removed.Success, removed.Message);
         Assert.False(Directory.Exists(path));
         Assert.Single(await _git.GetWorktreesAsync());
@@ -324,14 +324,14 @@ public sealed class GitWorktreeServiceTests : IAsyncLifetime
         await MustRunAsync("worktree", "add", "-b", "inner", inner, "main");
         await File.WriteAllTextAsync(Path.Combine(inner, "wip.txt"), "wip\n");
 
-        var refused = await _git.RemoveWorktreeAsync(outer, force: false);
+        var refused = await _git.Worktrees.RemoveAsync(outer, force: false);
         Assert.False(refused.Success);
         Assert.Contains("inner", refused.Message);
-        Assert.False((await _git.RemoveWorktreeAsync(outer, force: true)).Success);
+        Assert.False((await _git.Worktrees.RemoveAsync(outer, force: true)).Success);
         Assert.True(File.Exists(Path.Combine(inner, "wip.txt")));
 
-        Assert.True((await _git.RemoveWorktreeAsync(inner, force: true)).Success);
-        var removed = await _git.RemoveWorktreeAsync(outer, force: false);
+        Assert.True((await _git.Worktrees.RemoveAsync(inner, force: true)).Success);
+        var removed = await _git.Worktrees.RemoveAsync(outer, force: false);
         Assert.True(removed.Success, removed.Message);
     }
 
@@ -341,21 +341,21 @@ public sealed class GitWorktreeServiceTests : IAsyncLifetime
         var path = await AddFeatureWorktreeAsync();
         await File.WriteAllTextAsync(Path.Combine(path, "a.txt"), "直した\n");
         await File.WriteAllTextAsync(Path.Combine(path, "新しい.txt"), "未追跡\n");
-        Assert.True((await _git.RemoveWorktreeAsync(path, force: true)).Success);
+        Assert.True((await _git.Worktrees.RemoveAsync(path, force: true)).Success);
 
-        var backup = Assert.Single(await _git.GetWorktreeBackupsAsync());
+        var backup = Assert.Single(await _git.Worktrees.ListBackupsAsync());
         Assert.Equal("feature", backup.Branch);
         Assert.Equal(Path.GetFullPath(path), backup.Path);
         // 退避のコミットは、コミット一覧に出さない。
         Assert.DoesNotContain(await _git.GetLogAsync(new GitLogQuery { Limit = 50 }), r => r.Subject.Contains("feature "));
 
-        var restored = await _git.RestoreWorktreeAsync(backup);
+        var restored = await _git.Worktrees.RestoreBackupAsync(backup);
         Assert.True(restored.Success, restored.Message);
         Assert.Equal("直した\n", await File.ReadAllTextAsync(Path.Combine(path, "a.txt")));
         Assert.Equal("未追跡\n", await File.ReadAllTextAsync(Path.Combine(path, "新しい.txt")));
         var worktree = Assert.Single(await _git.GetWorktreesAsync(includeChangeCounts: true), w => w.Branch == "feature");
         Assert.Equal(2, worktree.ChangeCount);
-        Assert.Empty(await _git.GetWorktreeBackupsAsync());
+        Assert.Empty(await _git.Worktrees.ListBackupsAsync());
     }
 
     [Fact]
@@ -363,11 +363,11 @@ public sealed class GitWorktreeServiceTests : IAsyncLifetime
     {
         var path = await AddFeatureWorktreeAsync();
         await File.WriteAllTextAsync(Path.Combine(path, "a.txt"), "直した\n");
-        Assert.True((await _git.RemoveWorktreeAsync(path, force: true)).Success);
+        Assert.True((await _git.Worktrees.RemoveAsync(path, force: true)).Success);
         await CommitAsync("b.txt", "b\n", "second");
         await MustRunAsync("branch", "-f", "feature", "main");
 
-        var restored = await _git.RestoreWorktreeAsync(Assert.Single(await _git.GetWorktreeBackupsAsync()));
+        var restored = await _git.Worktrees.RestoreBackupAsync(Assert.Single(await _git.Worktrees.ListBackupsAsync()));
         Assert.True(restored.Success, restored.Message);
         var worktree = Assert.Single(await _git.GetWorktreesAsync(includeChangeCounts: true), w => w.IsSamePath(path));
         Assert.Null(worktree.Branch);
@@ -389,7 +389,7 @@ public sealed class GitWorktreeServiceTests : IAsyncLifetime
         await MustRunAsync("merge", "--squash", "squashed");
         await MustRunAsync("commit", "-m", "squashed (#1)");
 
-        var merged = await _git.InspectContentMergesAsync(["squashed", "open", "same", "main"], "main", default);
+        var merged = await _git.Worktrees.GetContentMergedBranchesAsync(["squashed", "open", "same", "main"], "main", default);
 
         Assert.Equal(["squashed"], merged);
     }
@@ -403,7 +403,7 @@ public sealed class GitWorktreeServiceTests : IAsyncLifetime
         var stale = Assert.Single(await _git.GetWorktreesAsync(), w => w.Branch == "feature");
         Assert.False(stale.Exists);
 
-        var prune = await _git.PruneWorktreesAsync();
+        var prune = await _git.Worktrees.PruneAsync();
         Assert.True(prune.Success, prune.Message);
         Assert.Single(await _git.GetWorktreesAsync());
     }
@@ -469,7 +469,7 @@ public sealed class GitWorktreeServiceTests : IAsyncLifetime
         Assert.True(lost.IsPrunable);                                   // git からは消えたように見える
 
         Assert.Null(GitWorktreeArgs.RepairTargetProblem(moved));
-        var result = await _git.RepairWorktreeAsync(moved);
+        var result = await _git.Worktrees.RepairAsync(moved);
 
         Assert.True(result.Success, result.Message);
         var back = Assert.Single(await _git.GetWorktreesAsync(), w => w.Branch == "moving");
@@ -515,12 +515,12 @@ public sealed class GitWorktreeServiceTests : IAsyncLifetime
     {
         var path = await AddFeatureWorktreeAsync();
 
-        Assert.True((await _git.LockWorktreeAsync(path, "USB")).Success);
+        Assert.True((await _git.Worktrees.LockAsync(path, "USB")).Success);
         var locked = Assert.Single(await _git.GetWorktreesAsync(), w => w.Branch == "feature");
         Assert.True(locked.IsLocked);
         Assert.Equal("USB", locked.LockReason);
 
-        Assert.True((await _git.UnlockWorktreeAsync(path)).Success);
+        Assert.True((await _git.Worktrees.UnlockAsync(path)).Success);
         Assert.False(Assert.Single(await _git.GetWorktreesAsync(), w => w.Branch == "feature").IsLocked);
     }
 

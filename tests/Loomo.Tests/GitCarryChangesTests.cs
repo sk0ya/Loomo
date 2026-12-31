@@ -31,7 +31,7 @@ public sealed class GitCarryChangesTests : IAsyncLifetime
         await MustRunAsync("add", "-A");
         await MustRunAsync("commit", "-m", "first");
         _feature = GitWorktreeArgs.SuggestPath(_root, "feature");
-        var added = await _git.AddWorktreeAsync(
+        var added = await _git.Worktrees.AddAsync(
             new GitWorktreeAddRequest(GitWorktreeAddMode.NewBranch, _feature, "feature", "main"));
         Assert.True(added.Success, added.Message);
     }

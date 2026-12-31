@@ -14,7 +14,7 @@ internal sealed class RemovedWorktreesFeature(GitService git, GitSessionViewMode
             return;
         }
         var now = DateTimeOffset.Now;
-        var items = (await git.GetWorktreeBackupsAsync())
+        var items = (await git.Worktrees.ListBackupsAsync())
             .Select(backup => new PaletteCommand(Category, backup.Branch ?? System.IO.Path.GetFileName(backup.Path),
                 () => _ = RestoreAsync(backup))
             {
@@ -28,7 +28,7 @@ internal sealed class RemovedWorktreesFeature(GitService git, GitSessionViewMode
 
     private async Task RestoreAsync(GitWorktreeBackup backup)
     {
-        var result = await git.RestoreWorktreeAsync(backup);
+        var result = await git.Worktrees.RestoreBackupAsync(backup);
         if (result.Success)
             ToastService.Success($"ワークツリーを戻しました: {backup.Path}");
         else

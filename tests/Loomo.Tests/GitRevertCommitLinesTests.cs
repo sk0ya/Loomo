@@ -38,7 +38,7 @@ public sealed class GitRevertCommitLinesTests : IAsyncLifetime
 
         // 2 行目の書き換え（旧 2 行目の削除・新 2 行目の追加）だけを選ぶ。
         var reduced = UnifiedPatchEditor.BuildReverseDiscardPatchForLines(patch, new HashSet<int> { 2 }, new HashSet<int> { 2 });
-        var result = await _git.ApplyReverseDiscardPatchAsync(reduced.Patch);
+        var result = await _git.Commits.ApplyReverseDiscardPatchAsync(reduced.Patch);
 
         Assert.True(result.Success, result.Message);
         Assert.Equal("1\n2\n3\n4\n5\n6\n7\n8\nNINE\n10\n", await File.ReadAllTextAsync(Path.Combine(_root, "a.txt")));
@@ -54,7 +54,7 @@ public sealed class GitRevertCommitLinesTests : IAsyncLifetime
         var patch = await _git.GetRangeFileDiffAsync(null, hash, new GitCommitFileChange('M', "a.txt", null));
 
         var reduced = UnifiedPatchEditor.BuildReverseDiscardPatchForLines(patch, new HashSet<int> { 2 }, new HashSet<int> { 2 });
-        var result = await _git.ApplyReverseDiscardPatchAsync(reduced.Patch);
+        var result = await _git.Commits.ApplyReverseDiscardPatchAsync(reduced.Patch);
 
         Assert.False(result.Success);
         Assert.Equal("1\nTWO-again\n3\n4\n5\n6\n7\n8\n9\n10\n", await File.ReadAllTextAsync(Path.Combine(_root, "a.txt")));

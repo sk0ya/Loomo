@@ -163,7 +163,7 @@ public sealed class GitReflogServiceTests : IAsyncLifetime
     [Fact]
     public async Task コミットがまだ無いリポジトリは失敗ではなく空()
     {
-        var page = await _git.GetReflogAsync("HEAD", 0, 10);
+        var page = await _git.Reflog.GetPageAsync("HEAD", 0, 10);
         Assert.Empty(page.Entries);
         Assert.Null(page.Error);
     }
@@ -175,7 +175,7 @@ public sealed class GitReflogServiceTests : IAsyncLifetime
         var second = await CommitAsync("a.txt", "2\n", "second");
         await MustRunAsync("reset", "--hard", first);
 
-        var page = await _git.GetReflogAsync("HEAD", 0, 10);
+        var page = await _git.Reflog.GetPageAsync("HEAD", 0, 10);
 
         Assert.Equal(3, page.Entries.Count);
         Assert.False(page.HasMore);
@@ -188,7 +188,7 @@ public sealed class GitReflogServiceTests : IAsyncLifetime
         Assert.Equal("second", page.Entries[1].Description);
         Assert.Equal("最初のコミット: first", page.Entries[2].Description);
 
-        var lost = await _git.GetUnreachableCommitsAsync(page.Entries.Select(e => e.Hash));
+        var lost = await _git.Reflog.GetUnreachableAsync(page.Entries.Select(e => e.Hash));
         Assert.Equal(new[] { second }, lost.ToArray());
     }
 
@@ -198,8 +198,8 @@ public sealed class GitReflogServiceTests : IAsyncLifetime
         for (var i = 0; i < 5; i++)
             await CommitAsync("a.txt", $"{i}\n", $"c{i}");
 
-        var head = await _git.GetReflogAsync("HEAD", 0, 2);
-        var next = await _git.GetReflogAsync("HEAD", 2, 2);
+        var head = await _git.Reflog.GetPageAsync("HEAD", 0, 2);
+        var next = await _git.Reflog.GetPageAsync("HEAD", 2, 2);
 
         Assert.True(head.HasMore);
         Assert.Equal(next.Entries[0].Hash, head.Entries[1].PreviousHash);
@@ -213,7 +213,7 @@ public sealed class GitReflogServiceTests : IAsyncLifetime
         await CommitAsync("a.txt", "1\n", "first");
         await MustRunAsync("branch", "feature");
 
-        var page = await _git.GetReflogAsync("feature", 0, 10);
+        var page = await _git.Reflog.GetPageAsync("feature", 0, 10);
 
         var created = Assert.Single(page.Entries);
         Assert.Equal(GitReflogKind.Branch, created.Kind);

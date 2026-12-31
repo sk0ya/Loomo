@@ -52,9 +52,9 @@ public sealed class RepositoryActions
         switch (kind)
         {
             case RepositoryActionKind.Fetch:
-                return await GitFor(root).FetchAsync();
+                return await GitFor(root).Branches.FetchAsync();
             case RepositoryActionKind.Pull:
-                return await GitFor(root).PullAsync();
+                return await GitFor(root).Branches.PullAsync();
             default:
                 Requested?.Invoke(this, new RepositoryActionRequest(root, kind));
                 return null;

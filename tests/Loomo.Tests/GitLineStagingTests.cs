@@ -107,15 +107,15 @@ public sealed class GitLineStagingTests : IAsyncLifetime
     private async Task StageAsync(int[] head, int[] worktree, bool stage)
     {
         var entry = await EntryAsync();
-        var stagedPatch = await _git.GetDiffTextAsync(entry, staged: true, 3);
-        var unstagedPatch = await _git.GetDiffTextAsync(entry, staged: false, 3);
+        var stagedPatch = await _git.Diffs.GetDiffTextAsync(entry, staged: true, 3);
+        var unstagedPatch = await _git.Diffs.GetDiffTextAsync(entry, staged: false, 3);
         var split = StagedChangeMap.Build(stagedPatch, unstagedPatch).Split(head, worktree);
         var reduced = stage
             ? UnifiedPatchEditor.BuildStagePatchForLines(unstagedPatch, split.Unstaged.OldLines, split.Unstaged.NewLines)
             : UnifiedPatchEditor.BuildReverseDiscardPatchForLines(stagedPatch, split.Staged.OldLines, split.Staged.NewLines);
         Assert.False(reduced.IsEmpty);
 
-        var apply = await _git.ApplyCachedPatchAsync(reduced.Patch, reverse: !stage);
+        var apply = await _git.Diffs.ApplyCachedPatchAsync(reduced.Patch, reverse: !stage);
         Assert.True(apply.Success, apply.Message);
     }
 
@@ -123,11 +123,11 @@ public sealed class GitLineStagingTests : IAsyncLifetime
     {
         var entry = await EntryAsync();
         return StagedChangeMap.Build(
-            await _git.GetDiffTextAsync(entry, staged: true, 3),
-            await _git.GetDiffTextAsync(entry, staged: false, 3));
+            await _git.Diffs.GetDiffTextAsync(entry, staged: true, 3),
+            await _git.Diffs.GetDiffTextAsync(entry, staged: false, 3));
     }
 
-    private async Task<string> HeadDiffAsync() => await _git.GetHeadDiffTextAsync(await EntryAsync(), 3);
+    private async Task<string> HeadDiffAsync() => await _git.Diffs.GetHeadDiffTextAsync(await EntryAsync(), 3);
 
     private async Task<GitChangeEntry> EntryAsync()
     {

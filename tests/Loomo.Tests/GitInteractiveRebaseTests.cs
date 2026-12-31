@@ -38,7 +38,7 @@ public sealed class GitInteractiveRebaseTests : IAsyncLifetime
 
         // a, b, c → b, a, c に並び替え
         var reordered = new[] { entries[1], entries[0], entries[2] };
-        var result = await _git.InteractiveRebaseAsync(a, reordered, new Dictionary<string, string>());
+        var result = await _git.Rebases.InteractiveRebaseAsync(a, reordered, new Dictionary<string, string>());
 
         Assert.True(result.Success, result.Error);
         var subjects = await GetSubjectsAsync();
@@ -57,7 +57,7 @@ public sealed class GitInteractiveRebaseTests : IAsyncLifetime
         Assert.Null(error);
         var plan = new[] { entries[0], entries[1] with { Action = RebaseAction.Drop }, entries[2] };
 
-        var result = await _git.InteractiveRebaseAsync(a, plan, new Dictionary<string, string>());
+        var result = await _git.Rebases.InteractiveRebaseAsync(a, plan, new Dictionary<string, string>());
 
         Assert.True(result.Success, result.Error);
         var subjects = await GetSubjectsAsync();
@@ -86,7 +86,7 @@ public sealed class GitInteractiveRebaseTests : IAsyncLifetime
             [entries[2].Hash] = "REWORDED-C",
         };
 
-        var result = await _git.InteractiveRebaseAsync(a, plan, messages);
+        var result = await _git.Rebases.InteractiveRebaseAsync(a, plan, messages);
 
         Assert.True(result.Success, result.Error);
         var subjects = await GetSubjectsAsync();
@@ -131,7 +131,7 @@ public sealed class GitInteractiveRebaseTests : IAsyncLifetime
         };
         var messages = new Dictionary<string, string> { [entries[0].Hash] = "REWORDED-first" };
 
-        var result = await _git.InteractiveRebaseAsync(first, plan, messages);
+        var result = await _git.Rebases.InteractiveRebaseAsync(first, plan, messages);
         Assert.False(result.Success);
 
         var status = await _git.GetStatusAsync();
@@ -144,7 +144,7 @@ public sealed class GitInteractiveRebaseTests : IAsyncLifetime
         // コンフリクトを解決して続行
         await File.WriteAllTextAsync(Path.Combine(_root, "file.txt"), "line1\nline2-mod-again\nline3\n");
         await MustRunAsync("add", "file.txt");
-        var continueResult = await _git.RebaseContinueAsync();
+        var continueResult = await _git.Rebases.ContinueAsync();
 
         Assert.True(continueResult.Success, continueResult.Error);
         var subjects = await GetSubjectsAsync();

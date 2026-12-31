@@ -401,9 +401,6 @@ public sealed class GitRebaseService
         return result;
     }
 
-    public Task<GitCommandResult> SkipAsync() =>
-        _mutations.ExecuteAsync("rebase", "--skip");
-
     public async Task<GitCommandResult> AbortAsync()
     {
         var result = await _mutations.ExecuteAsync("rebase", "--abort").ConfigureAwait(false);

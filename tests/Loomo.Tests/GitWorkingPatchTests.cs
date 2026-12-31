@@ -43,7 +43,7 @@ public sealed class GitWorkingPatchTests : IAsyncLifetime
         File.Delete(Path.Combine(_root, "gone.txt"));
         await File.WriteAllTextAsync(Path.Combine(_root, "keep.txt"), "changed but not picked\n");
 
-        var (text, result) = await _git.GetWorkingPatchTextAsync(["a.txt", "new.txt", "gone.txt"]);
+        var (text, result) = await _git.Patches.GetWorkingPatchTextAsync(["a.txt", "new.txt", "gone.txt"]);
 
         Assert.True(result.Success, result.Message);
         Assert.Contains("+a2", text);
@@ -59,7 +59,7 @@ public sealed class GitWorkingPatchTests : IAsyncLifetime
         await File.WriteAllTextAsync(Path.Combine(_root, "new.txt"), "new\n");
         await File.WriteAllTextAsync(Path.Combine(_root, "a.txt"), "a2\n");
 
-        var (text, _) = await _git.GetWorkingPatchTextAsync(["a.txt", "new.txt"]);
+        var (text, _) = await _git.Patches.GetWorkingPatchTextAsync(["a.txt", "new.txt"]);
 
         Assert.Contains("new.txt", text);
         var status = await MustRunAsync("status", "--porcelain");
@@ -82,7 +82,7 @@ public sealed class GitWorkingPatchTests : IAsyncLifetime
 
             var preview = await _git.PreviewPatchFileAsync(patch);
             Assert.Equal(GitPatchApplyMode.Direct, preview.Mode);
-            var applied = await _git.ApplyPatchAsync(preview);
+            var applied = await _git.Patches.ApplyAsync(preview);
 
             Assert.True(applied.Success, applied.Message);
             Assert.Equal("a2\n", await File.ReadAllTextAsync(Path.Combine(_root, "a.txt")));
@@ -97,7 +97,7 @@ public sealed class GitWorkingPatchTests : IAsyncLifetime
     [Fact]
     public async Task 差が無ければ空()
     {
-        var (text, result) = await _git.GetWorkingPatchTextAsync(["a.txt"]);
+        var (text, result) = await _git.Patches.GetWorkingPatchTextAsync(["a.txt"]);
 
         Assert.True(result.Success, result.Message);
         Assert.Equal("", text);

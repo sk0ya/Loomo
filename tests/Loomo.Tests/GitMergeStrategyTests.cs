@@ -42,7 +42,7 @@ public sealed class GitMergeStrategyTests : IAsyncLifetime
         await MustRunAsync("commit", "-m", "feature");
         await MustRunAsync("switch", "-");
 
-        var result = await _git.MergeAsync("feature");
+        var result = await _git.Merges.MergeAsync("feature");
         Assert.True(result.Success, result.Error);
 
         var parents = await MustRunAsync("rev-list", "--parents", "-n", "1", "HEAD");
@@ -65,7 +65,7 @@ public sealed class GitMergeStrategyTests : IAsyncLifetime
         await MustRunAsync("commit", "-m", "main-only");
 
         var beforeHead = (await MustRunAsync("rev-parse", "HEAD")).Output.Trim();
-        var result = await _git.MergeAsync("feature", GitMergeStrategy.FastForwardOnly);
+        var result = await _git.Merges.MergeAsync("feature", GitMergeStrategy.FastForwardOnly);
         Assert.False(result.Success);
 
         var afterHead = (await MustRunAsync("rev-parse", "HEAD")).Output.Trim();
@@ -81,7 +81,7 @@ public sealed class GitMergeStrategyTests : IAsyncLifetime
         await MustRunAsync("commit", "-m", "feature");
         await MustRunAsync("switch", "-");
 
-        var result = await _git.MergeAsync("feature", GitMergeStrategy.NoFastForward);
+        var result = await _git.Merges.MergeAsync("feature", GitMergeStrategy.NoFastForward);
         Assert.True(result.Success, result.Error);
 
         var parents = await MustRunAsync("rev-list", "--parents", "-n", "1", "HEAD");
@@ -99,7 +99,7 @@ public sealed class GitMergeStrategyTests : IAsyncLifetime
         await MustRunAsync("switch", "-");
 
         var beforeHead = (await MustRunAsync("rev-parse", "HEAD")).Output.Trim();
-        var result = await _git.MergeAsync("feature", GitMergeStrategy.Squash);
+        var result = await _git.Merges.MergeAsync("feature", GitMergeStrategy.Squash);
         Assert.True(result.Success, result.Error);
 
         var afterHead = (await MustRunAsync("rev-parse", "HEAD")).Output.Trim();

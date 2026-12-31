@@ -242,8 +242,8 @@ public sealed partial class DiffSessionViewModel
         var text = await (item.CommitFile is { } commitFile && _commitRange is { } range
             ? _git.ForItem(item).GetRangeFileDiffAsync(range.From, range.To, commitFile, contextLines, options)
             : item.CompareBaseFile is { } compareFile
-                ? _git.GetCompareFileDiffAsync(compareFile.BaseRef, compareFile.Change, contextLines, options)
-                : _git.ForItem(item).GetHeadDiffTextAsync(item.Entry!, contextLines, options));
+                ? _git.Compares.GetFileDiffAsync(compareFile.BaseRef, compareFile.Change, contextLines, options)
+                : _git.ForItem(item).Diffs.GetHeadDiffTextAsync(item.Entry!, contextLines, options));
         _patchCache[key] = text;
         return text;
     }
@@ -412,8 +412,8 @@ public sealed partial class DiffSessionViewModel
     /// 操作のたびに取り直す（キャッシュすると、別の場所でステージした後に古い行番号でパッチを作る）。</summary>
     private async Task<(string Staged, string Unstaged)> GetStagePatchesAsync(DiffFileItem item)
     {
-        var staged = await _git.ForItem(item).GetDiffTextAsync(item.Entry!, staged: true, 3);
-        var unstaged = await _git.ForItem(item).GetDiffTextAsync(item.Entry!, staged: false, 3);
+        var staged = await _git.ForItem(item).Diffs.GetDiffTextAsync(item.Entry!, staged: true, 3);
+        var unstaged = await _git.ForItem(item).Diffs.GetDiffTextAsync(item.Entry!, staged: false, 3);
         return (staged, unstaged);
     }
 
@@ -493,7 +493,7 @@ public sealed partial class DiffSessionViewModel
         }
 
         // 成功すると RepositoryChanged が RefreshAsync を呼び、行の印・一覧の印が付け直される（行は消えない）。
-        var result = await _git.ForItem(item).ApplyCachedPatchAsync(reduced.Patch, reverse: !stage);
+        var result = await _git.ForItem(item).Diffs.ApplyCachedPatchAsync(reduced.Patch, reverse: !stage);
         if (result.Success)
             SetStatus($"{item.DisplayPath} の {reduced.LineCount} 行を{verb}しました。", isError: false);
         else
@@ -562,7 +562,7 @@ public sealed partial class DiffSessionViewModel
             "コミットの変更を打ち消す", MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (answer != MessageBoxResult.Yes) return;
 
-        var result = await _git.ForItem(item).ApplyReverseDiscardPatchAsync(reduced.Patch);
+        var result = await _git.ForItem(item).Commits.ApplyReverseDiscardPatchAsync(reduced.Patch);
         SetStatus(result.Success
                 ? $"{item.DisplayPath} の {reduced.LineCount} 行ぶんを作業ツリーで打ち消しました（作業ツリーの変更として残っています）。"
                 : $"打ち消せませんでした（その後の編集で周りが変わっているかもしれません）: {result.Message.Trim()}",

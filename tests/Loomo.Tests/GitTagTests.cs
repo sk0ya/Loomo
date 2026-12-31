@@ -31,9 +31,9 @@ public sealed class GitTagTests : IAsyncLifetime
         var first = await CommitAsync("one.txt", "one", "first");
         await CommitAsync("two.txt", "two", "second");
 
-        var lightweightResult = await _git.CreateTagAsync("v1-light", first);
+        var lightweightResult = await _git.Branches.CreateTagAsync("v1-light", first);
         Assert.True(lightweightResult.Success, lightweightResult.Error);
-        var annotatedResult = await _git.CreateTagAsync("v2-annotated", message: "リリースメモ");
+        var annotatedResult = await _git.Branches.CreateTagAsync("v2-annotated", message: "リリースメモ");
         Assert.True(annotatedResult.Success, annotatedResult.Error);
 
         var tags = await _git.GetTagsAsync();
@@ -54,7 +54,7 @@ public sealed class GitTagTests : IAsyncLifetime
         await CommitAsync("one.txt", "one", "first");
         await MustRunAsync("tag", "to-delete");
 
-        var result = await _git.DeleteTagAsync("to-delete");
+        var result = await _git.Branches.DeleteTagAsync("to-delete");
 
         Assert.True(result.Success, result.Error);
         var tags = await _git.GetTagsAsync();
@@ -67,7 +67,7 @@ public sealed class GitTagTests : IAsyncLifetime
         var first = await CommitAsync("one.txt", "one", "first");
         var second = await CommitAsync("two.txt", "two", "second");
 
-        var result = await _git.CreateTagAsync("on-first", first);
+        var result = await _git.Branches.CreateTagAsync("on-first", first);
 
         Assert.True(result.Success, result.Error);
         var tags = await _git.GetTagsAsync();

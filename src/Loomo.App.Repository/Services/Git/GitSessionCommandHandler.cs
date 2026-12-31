@@ -25,20 +25,20 @@ public sealed class GitSessionCommandHandler
 
     public event EventHandler<GitOperationStatus>? StatusChanged;
 
-    public Task<GitCommandResult?> FetchAsync() => RunAsync("フェッチ", _git.FetchAsync);
-    public Task<GitCommandResult?> PullAsync() => RunAsync("プル", _git.PullAsync);
+    public Task<GitCommandResult?> FetchAsync() => RunAsync("フェッチ", _git.Branches.FetchAsync);
+    public Task<GitCommandResult?> PullAsync() => RunAsync("プル", _git.Branches.PullAsync);
 
     /// <summary>取り込み方を指定してプルする（マージ／リベース／早送りのみ）。</summary>
     public Task<GitCommandResult?> PullAsync(GitPullMode mode) =>
-        RunAsync(PullLabel(mode), () => _git.PullAsync(mode));
+        RunAsync(PullLabel(mode), () => _git.Branches.PullAsync(mode));
 
-    public Task<GitCommandResult?> PushAsync() => RunAsync("プッシュ", _git.PushAsync);
+    public Task<GitCommandResult?> PushAsync() => RunAsync("プッシュ", _git.Branches.PushAsync);
 
     /// <summary>作業ツリーのファイルをそのコミット時点の内容へ戻す。</summary>
     public Task<GitCommandResult?> RestoreFileAtRevisionAsync(
         string hash, string shortHash, string relativePath, string? renamedTo = null) =>
         RunAsync($"{renamedTo ?? relativePath} を {shortHash} の内容へ戻す",
-            () => _git.RestoreFileAtRevisionAsync(hash, relativePath, renamedTo));
+            () => _git.Diffs.RestoreFileAtRevisionAsync(hash, relativePath, renamedTo));
 
     private static string PullLabel(GitPullMode mode) => mode switch
     {
@@ -56,16 +56,16 @@ public sealed class GitSessionCommandHandler
         var label = $"チェックアウト {branch.Name}";
         var track = branch.IsRemote;
         var result = await RunAsync(label,
-            () => track ? _git.CheckoutTrackAsync(branch.Name) : _git.CheckoutAsync(branch.Name));
+            () => track ? _git.Branches.CheckoutTrackAsync(branch.Name) : _git.Branches.CheckoutAsync(branch.Name));
         if (result is not { Success: false } || LocalChangesBlockCheckout is not { } ask
             || GitRefusal.CheckoutBlockingFiles(result.Error, out var untracked) is not { } files)
             return result;
         return ask(branch.Name, files, untracked) switch
         {
             CheckoutRefusalChoice.Stash => await RunAsync($"{label}（変更を退避）",
-                () => _git.CheckoutStashingAsync(branch.Name, track)),
+                () => _git.Branches.CheckoutStashingAsync(branch.Name, track)),
             CheckoutRefusalChoice.Carry => await RunAsync($"{label}（変更を持っていく）",
-                () => _git.CheckoutCarryingAsync(branch.Name, track)),
+                () => _git.Branches.CheckoutCarryingAsync(branch.Name, track)),
             _ => result,
         };
     }
@@ -74,9 +74,9 @@ public sealed class GitSessionCommandHandler
     /// ダイアログは App の責務なので外から渡す。null なら聞かずに git の文面のまま返す。</summary>
     public Func<string, IReadOnlyList<string>, bool, CheckoutRefusalChoice>? LocalChangesBlockCheckout { get; set; }
     public Task<GitCommandResult?> CreateBranchAsync(string name, string? startPoint = null) =>
-        RunAsync($"ブランチ作成 {name}", () => _git.CreateBranchAsync(name, startPoint));
+        RunAsync($"ブランチ作成 {name}", () => _git.Branches.CreateBranchAsync(name, startPoint));
     public Task<GitCommandResult?> DeleteBranchAsync(GitBranchInfo branch, bool force) =>
-        RunAsync($"ブランチ削除 {branch.Name}", () => _git.DeleteBranchAsync(branch.Name, force));
+        RunAsync($"ブランチ削除 {branch.Name}", () => _git.Branches.DeleteBranchAsync(branch.Name, force));
 
     public async Task<GitCommandResult?> MergeAsync(
         GitBranchInfo branch, GitMergeStrategy strategy = GitMergeStrategy.Default)
@@ -88,7 +88,7 @@ public sealed class GitSessionCommandHandler
             GitMergeStrategy.Squash => $"{branch.Name} をスカッシュマージ",
             _ => $"{branch.Name} をマージ",
         };
-        var result = await RunAsync(label, () => _git.MergeAsync(branch.Name, strategy));
+        var result = await RunAsync(label, () => _git.Merges.MergeAsync(branch.Name, strategy));
         if (result is { Success: true } && strategy == GitMergeStrategy.Squash)
             StatusChanged?.Invoke(this, new(false, false,
                 $"{label}してステージしました。内容を確認してコミットしてください。"));
@@ -101,30 +101,30 @@ public sealed class GitSessionCommandHandler
             : _git.GetRebaseCandidatesAsync(row.Hash);
     public Task<GitCommandResult?> InteractiveRebaseAsync(string fromHash, IReadOnlyList<RebasePlanEntry> plan,
         IReadOnlyDictionary<string, string> messages) =>
-        RunAsync("インタラクティブリベース", () => _git.InteractiveRebaseAsync(fromHash, plan, messages));
+        RunAsync("インタラクティブリベース", () => _git.Rebases.InteractiveRebaseAsync(fromHash, plan, messages));
 
     public Task<GitCommandResult?> CreateTagAsync(string name, string? target, string? message) =>
-        RunAsync($"タグ作成 {name}", () => _git.CreateTagAsync(name, target,
+        RunAsync($"タグ作成 {name}", () => _git.Branches.CreateTagAsync(name, target,
             string.IsNullOrWhiteSpace(message) ? null : message));
 
     public Task<GitCommandResult?> AddWorktreeAsync(GitWorktreeAddRequest request) =>
-        RunAsync($"ワークツリー作成 {Path.GetFileName(request.Path)}", () => _git.AddWorktreeAsync(request));
+        RunAsync($"ワークツリー作成 {Path.GetFileName(request.Path)}", () => _git.Worktrees.AddAsync(request));
     public Task<GitCommandResult?> RemoveWorktreeAsync(GitWorktreeInfo worktree, bool force) =>
-        RunAsync($"ワークツリー削除 {worktree.DisplayName}", () => _git.RemoveWorktreeAsync(worktree.Path, force));
-    public Task<GitCommandResult?> PruneWorktreesAsync() => RunAsync("ワークツリーの掃除", _git.PruneWorktreesAsync);
+        RunAsync($"ワークツリー削除 {worktree.DisplayName}", () => _git.Worktrees.RemoveAsync(worktree.Path, force));
+    public Task<GitCommandResult?> PruneWorktreesAsync() => RunAsync("ワークツリーの掃除", _git.Worktrees.PruneAsync);
     public Task<GitCommandResult?> RepairWorktreeAsync(GitWorktreeInfo worktree, string movedPath) =>
-        RunAsync($"ワークツリーを繋ぎ直す {worktree.DisplayName}", () => _git.RepairWorktreeAsync(movedPath));
+        RunAsync($"ワークツリーを繋ぎ直す {worktree.DisplayName}", () => _git.Worktrees.RepairAsync(movedPath));
     public Task<string> GetCommitMessageAsync(GitLogRow row) => row.Hash is null
         ? Task.FromResult("") : _git.GetCommitMessageAsync(row.Hash);
     public Task<GitCommandResult?> RewriteCommitMessageAsync(GitLogRow row, string message) => row.Hash is null
         ? Task.FromResult<GitCommandResult?>(null)
         : RunAsync($"コミットメッセージ修正 {row.ShortHash}",
-            () => _git.RewriteCommitMessageAsync(row.Hash, message));
+            () => _git.Rebases.RewriteCommitMessageAsync(row.Hash, message));
     /// <summary>コミットから選んだファイルの変更を外し、作業ツリーへ戻す（§24.62）。</summary>
     public Task<GitCommandResult?> UncommitPathsAsync(GitLogRow row, IReadOnlyList<string> paths) => row.Hash is null
         ? Task.FromResult<GitCommandResult?>(null)
         : RunAsync($"コミットから外す {row.ShortHash}（{paths.Count} ファイル）",
-            () => _git.UncommitPathsAsync(row.Hash, paths));
+            () => _git.Rebases.UncommitPathsAsync(row.Hash, paths));
     /// <summary>書き換えるコミットがプッシュ済みなら、確認文の先頭に置く一文（§24.78）。どれもプッシュされていなければ null。
     /// 子孫がリモートにあれば祖先も必ずあるので、範囲のうち古いものほど引っかかる——渡された全部を見て和を取る。</summary>
     public async Task<string?> PublishedWarningAsync(IEnumerable<string?> hashes)
@@ -159,37 +159,43 @@ public sealed class GitSessionCommandHandler
     {
         var hashes = rows.Where(row => row.Hash is not null).Select(row => row.Hash!).ToList();
         return hashes.Count < 2 ? Task.FromResult<GitCommandResult?>(null)
-            : RunAsync($"スカッシュ（{hashes.Count} 件）", () => _git.SquashAsync(hashes, message));
+            : RunAsync($"スカッシュ（{hashes.Count} 件）", () => _git.Rebases.SquashAsync(hashes, message));
     }
+
+    /// <summary>途中で止まっている操作の名前と git のコマンド。続行・スキップ・中止はそれに --continue／--skip／--abort を付けるだけ。</summary>
+    private static (string Label, string Command)? Stopped(GitStatusSnapshot status) => status.Operation switch
+    {
+        GitStoppedOperation.Rebase => ("リベース", "rebase"),
+        GitStoppedOperation.ApplyMailbox => ("パッチの適用（git am）", "am"),
+        GitStoppedOperation.CherryPick => ("チェリーピック", "cherry-pick"),
+        GitStoppedOperation.Revert => ("リバート", "revert"),
+        GitStoppedOperation.Merge => ("マージ", "merge"),
+        _ => null,
+    };
 
     public Task<GitCommandResult?> ContinueAsync(GitStatusSnapshot status) => status.Operation switch
     {
-        GitStoppedOperation.Rebase => RunAsync("リベース続行", _git.RebaseContinueAsync),
-        GitStoppedOperation.ApplyMailbox => RunAsync("パッチの適用（git am）続行", _git.ApplyMailboxContinueAsync),
-        GitStoppedOperation.CherryPick => RunAsync("チェリーピック続行", _git.CherryPickContinueAsync),
-        GitStoppedOperation.Revert => RunAsync("リバート続行", _git.RevertContinueAsync),
-        GitStoppedOperation.Merge => RunAsync("マージ続行", _git.MergeContinueAsync),
-        GitStoppedOperation.SquashMerge => RunAsync("スカッシュマージをコミット", _git.SquashMergeCommitAsync),
-        _ => Task.FromResult<GitCommandResult?>(null),
+        GitStoppedOperation.Rebase => RunAsync("リベース続行", _git.Rebases.ContinueAsync),
+        // MERGE_HEAD が無いので merge --continue は使えない。git が用意した SQUASH_MSG でコミットする（エディタは開かない）。
+        GitStoppedOperation.SquashMerge => RunAsync("スカッシュマージをコミット", "commit", "--no-edit"),
+        _ => StepAsync(status, "続行", "--continue"),
     };
-    public Task<GitCommandResult?> SkipAsync(GitStatusSnapshot status) => status.Operation switch
-    {
-        GitStoppedOperation.Rebase => RunAsync("リベーススキップ", _git.RebaseSkipAsync),
-        GitStoppedOperation.ApplyMailbox => RunAsync("パッチの適用（git am）スキップ", _git.ApplyMailboxSkipAsync),
-        GitStoppedOperation.CherryPick => RunAsync("チェリーピックスキップ", _git.CherryPickSkipAsync),
-        GitStoppedOperation.Revert => RunAsync("リバートスキップ", _git.RevertSkipAsync),
-        _ => Task.FromResult<GitCommandResult?>(null),
-    };
+
+    /// <summary>マージに「この 1 件を飛ばす」は無い。</summary>
+    public Task<GitCommandResult?> SkipAsync(GitStatusSnapshot status) => status.Operation == GitStoppedOperation.Merge
+        ? Task.FromResult<GitCommandResult?>(null) : StepAsync(status, "スキップ", "--skip");
+
     public Task<GitCommandResult?> AbortAsync(GitStatusSnapshot status) => status.Operation switch
     {
-        GitStoppedOperation.Rebase => RunAsync("リベース中止", _git.RebaseAbortAsync),
-        GitStoppedOperation.ApplyMailbox => RunAsync("パッチの適用（git am）中止", _git.ApplyMailboxAbortAsync),
-        GitStoppedOperation.CherryPick => RunAsync("チェリーピック中止", _git.CherryPickAbortAsync),
-        GitStoppedOperation.Revert => RunAsync("リバート中止", _git.RevertAbortAsync),
-        GitStoppedOperation.Merge => RunAsync("マージ中止", _git.MergeAbortAsync),
-        GitStoppedOperation.SquashMerge => RunAsync("スカッシュマージ中止", _git.SquashMergeAbortAsync),
-        _ => Task.FromResult<GitCommandResult?>(null),
+        GitStoppedOperation.Rebase => RunAsync("リベース中止", _git.Rebases.AbortAsync),
+        // 取り込んだ変更（インデックス）だけを戻し、マージと関わりのない作業ツリーの変更は残す。
+        GitStoppedOperation.SquashMerge => RunAsync("スカッシュマージ中止", "reset", "--merge"),
+        _ => StepAsync(status, "中止", "--abort"),
     };
+
+    private Task<GitCommandResult?> StepAsync(GitStatusSnapshot status, string step, string option)
+        => Stopped(status) is var (label, command)
+            ? RunAsync(label + step, command, option) : Task.FromResult<GitCommandResult?>(null);
 
     /// <summary>git の 1 コマンドを、多重実行の抑止と実行中・結果の表示つきで走らせる。</summary>
     public Task<GitCommandResult?> RunAsync(string label, params string[] arguments)

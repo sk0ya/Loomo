@@ -32,7 +32,7 @@ public sealed class GitServiceHistoryTests : IAsyncLifetime
         var first = await CommitAsync("one.txt", "one", "first");
         await CommitAsync("two.txt", "two", "second");
 
-        var result = await _git.RewriteCommitMessageAsync(first, "修正後の件名\n\n修正後の本文");
+        var result = await _git.Rebases.RewriteCommitMessageAsync(first, "修正後の件名\n\n修正後の本文");
 
         Assert.True(result.Success, result.Error);
         var messages = await MustRunAsync("log", "--format=%B%x1e");
@@ -47,7 +47,7 @@ public sealed class GitServiceHistoryTests : IAsyncLifetime
         var first = await CommitAsync("one.txt", "one", "first");
         var second = await CommitAsync("two.txt", "two", "second");
 
-        var result = await _git.SquashAsync(new[] { second, first }, "まとめた件名\n\nまとめた本文");
+        var result = await _git.Rebases.SquashAsync(new[] { second, first }, "まとめた件名\n\nまとめた本文");
 
         Assert.True(result.Success, result.Error);
         var count = await MustRunAsync("rev-list", "--count", "HEAD");
@@ -61,7 +61,7 @@ public sealed class GitServiceHistoryTests : IAsyncLifetime
         var first = await CommitWithDateAsync("one.txt", "one", "first", "2030-01-01T00:00:00+00:00");
         var second = await CommitWithDateAsync("two.txt", "two", "second", "2020-01-01T00:00:00+00:00");
 
-        var result = await _git.SquashAsync(new[] { first, second }, "まとめたコミット");
+        var result = await _git.Rebases.SquashAsync(new[] { first, second }, "まとめたコミット");
 
         Assert.True(result.Success, result.Error);
         Assert.Equal("1", (await MustRunAsync("rev-list", "--count", "HEAD")).Output.Trim());
@@ -83,7 +83,7 @@ public sealed class GitServiceHistoryTests : IAsyncLifetime
         await MustRunAsync("merge", "--no-ff", "-m", "merge", "side");
         var headBefore = (await MustRunAsync("rev-parse", "HEAD")).Output.Trim();
 
-        var result = await _git.SquashAsync(new[] { first, second }, "まとめたコミット");
+        var result = await _git.Rebases.SquashAsync(new[] { first, second }, "まとめたコミット");
 
         Assert.False(result.Success);
         Assert.Contains("マージコミット", result.Error);
@@ -100,7 +100,7 @@ public sealed class GitServiceHistoryTests : IAsyncLifetime
         var first = (await MustRunAsync("rev-parse", "HEAD")).Output.Trim();
         await CommitAsync("c.txt", "c", "second");
 
-        var result = await _git.UncommitPathsAsync(first, ["b.txt"]);
+        var result = await _git.Rebases.UncommitPathsAsync(first, ["b.txt"]);
 
         Assert.True(result.Success, result.Error);
         Assert.Equal("2", (await MustRunAsync("rev-list", "--count", "HEAD")).Output.Trim());
@@ -123,7 +123,7 @@ public sealed class GitServiceHistoryTests : IAsyncLifetime
         await File.WriteAllTextAsync(Path.Combine(_root, "b.txt"), "b2");
         await MustRunAsync("add", "b.txt");
 
-        var result = await _git.UncommitPathsAsync(head, ["a.txt"]);
+        var result = await _git.Rebases.UncommitPathsAsync(head, ["a.txt"]);
 
         Assert.True(result.Success, result.Error);
         Assert.Equal("1", (await MustRunAsync("show", "HEAD:a.txt")).Output);
@@ -142,12 +142,12 @@ public sealed class GitServiceHistoryTests : IAsyncLifetime
         await MustRunAsync("commit", "-m", "second");
         var head = (await MustRunAsync("rev-parse", "HEAD")).Output.Trim();
 
-        var all = await _git.UncommitPathsAsync(head, ["b.txt", "c.txt"]);
+        var all = await _git.Rebases.UncommitPathsAsync(head, ["b.txt", "c.txt"]);
         Assert.False(all.Success);
         Assert.Contains("すべて", all.Error);
 
         await File.WriteAllTextAsync(Path.Combine(_root, "b.txt"), "dirty");
-        var dirty = await _git.UncommitPathsAsync(head, ["b.txt"]);
+        var dirty = await _git.Rebases.UncommitPathsAsync(head, ["b.txt"]);
         Assert.False(dirty.Success);
         Assert.Contains("未コミット", dirty.Error);
         Assert.Equal(head, (await MustRunAsync("rev-parse", "HEAD")).Output.Trim());

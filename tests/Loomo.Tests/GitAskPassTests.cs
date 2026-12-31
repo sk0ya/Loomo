@@ -203,7 +203,7 @@ public sealed class GitAskPassGitTests : IAsyncLifetime
     [Fact]
     public async Task 人の取得はユーザー名とパスワードを部屋で聞いて遠隔へ送る()
     {
-        var result = await _git.FetchAsync();
+        var result = await _git.Branches.FetchAsync();
 
         Assert.False(result.Success);
         Assert.Contains(_prompter.Requests, r => r.Request.Prompt.StartsWith("Username for", StringComparison.Ordinal)
@@ -242,7 +242,7 @@ public sealed class GitAskPassGitTests : IAsyncLifetime
     [Fact]
     public async Task 裏の取得は部屋に聞かずに失敗する()
     {
-        var result = await _git.FetchInBackgroundAsync();
+        var result = await _git.Branches.FetchInBackgroundAsync();
 
         Assert.False(result.Success);
         Assert.Empty(_prompter.Requests);

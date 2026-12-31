@@ -32,7 +32,7 @@ public sealed partial class GitSessionViewModel
     /// <summary>変更の中身が既定ブランチに入っているローカルブランチ（スカッシュマージ・§24.136）。</summary>
     public Task<IReadOnlySet<string>> InspectContentMergesAsync(
         IEnumerable<string> branches, string defaultBranch, CancellationToken cancellationToken)
-        => _git.InspectContentMergesAsync(branches, defaultBranch, cancellationToken);
+        => _git.Worktrees.GetContentMergedBranchesAsync(branches, defaultBranch, cancellationToken);
 
     /// <summary>マージ済みの PR（ブランチの片付けで「PR がマージ済み」を見分ける）。GitHub のリポジトリでなければ・gh が無ければ空。
     /// 合成ルート（GitHub の連携）が渡す。</summary>

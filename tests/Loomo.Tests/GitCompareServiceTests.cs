@@ -162,7 +162,7 @@ public sealed class GitCompareServiceTests : IAsyncLifetime
 
         var change = Assert.Single(changes.Files);
         Assert.Equal("shared.txt", change.Path);
-        var diff = await _git.GetCompareFileDiffAsync(resolution.BaseRef!, change);
+        var diff = await _git.Compares.GetFileDiffAsync(resolution.BaseRef!, change);
         Assert.Contains("+edited", diff);
     }
 
@@ -199,7 +199,7 @@ public sealed class GitCompareServiceTests : IAsyncLifetime
         Assert.Equal("docs/新しい 名前.md", change.Path);
         Assert.Equal("docs/古い 名前.md", change.OrigPath);
 
-        var diff = await _git.GetCompareFileDiffAsync(resolution.BaseRef!, change);
+        var diff = await _git.Compares.GetFileDiffAsync(resolution.BaseRef!, change);
         Assert.Contains("古い 名前.md", diff);
         Assert.Contains("新しい 名前.md", diff);
     }
@@ -221,7 +221,7 @@ public sealed class GitCompareServiceTests : IAsyncLifetime
         Assert.Null(changes.Error);
         var change = Assert.Single(changes.Files);
         Assert.Equal("docs/a.md", change.Path);
-        Assert.Contains("+edited", await _git.GetCompareFileDiffAsync(resolution.BaseRef!, change));
+        Assert.Contains("+edited", await _git.Compares.GetFileDiffAsync(resolution.BaseRef!, change));
     }
 
     [Fact]

@@ -145,7 +145,7 @@ public sealed class DiffSessionQuery
     /// 取れなければ空——行数は添え物なので、失敗で一覧を止めない。
     /// </summary>
     private static Task<IReadOnlyDictionary<string, GitLineStat>> WorkingTreeLineStatsAsync(GitService git)
-        => git.GetLineStatsAsync(cached: false, baseRef: "HEAD");
+        => git.Status.GetLineStatsAsync(cached: false, baseRef: "HEAD");
 
     private static string StatsText(IReadOnlyDictionary<string, GitLineStat> stats, string path)
         => stats.TryGetValue(path, out var stat) ? stat.DisplayText : "";
@@ -197,7 +197,7 @@ public sealed class DiffSessionQuery
         var root = _git.RootPath ?? "";
         var baseRef = resolution.BaseRef!;
         var changesTask = _git.GetCompareChangesAsync(baseRef);
-        var statsTask = _git.GetLineStatsAsync(cached: false, baseRef: baseRef);
+        var statsTask = _git.Status.GetLineStatsAsync(cached: false, baseRef: baseRef);
         var changes = await changesTask;
         // 取得そのものが失敗したら、空一覧を「変更なし」と名乗らせない（差分があるのに無いと嘘をつく）。
         if (changes.IsCanceled)
@@ -219,7 +219,7 @@ public sealed class DiffSessionQuery
         var root = repository ?? _git.RootPath ?? "";
         var git = _git.ForRepository(repository);
         var changesTask = git.GetRangeChangesAsync(range.From, range.To);
-        var statsTask = git.GetRangeLineStatsAsync(range.From, range.To);
+        var statsTask = git.History.GetRangeLineStatsAsync(range.From, range.To);
         var changes = await changesTask;
         // 失敗（時間切れ・壊れた ref）を「この範囲に変更ファイルはありません」と名乗らせない。
         if (changes.IsCanceled)

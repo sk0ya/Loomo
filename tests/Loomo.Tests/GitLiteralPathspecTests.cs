@@ -43,7 +43,7 @@ public sealed class GitLiteralPathspecTests : IAsyncLifetime
         Write("a[1].txt", "changed\n");
         Write("a1.txt", "changed\n");
 
-        var result = await _git.DiscardAsync(Tracked("a[1].txt"));
+        var result = await _git.Commits.DiscardAsync(Tracked("a[1].txt"));
 
         Assert.True(result.Success, result.Error);
         Assert.Equal("base\n", Read("a[1].txt"));
@@ -56,7 +56,7 @@ public sealed class GitLiteralPathspecTests : IAsyncLifetime
         Write("u[1].txt", "new\n");
         Write("u1.txt", "new\n");
 
-        var result = await _git.DiscardAsync(new[] { Untracked("u[1].txt") });
+        var result = await _git.Commits.DiscardAsync(new[] { Untracked("u[1].txt") });
 
         Assert.True(result.Success, result.Error);
         Assert.False(File.Exists(Full("u[1].txt")));
@@ -69,11 +69,11 @@ public sealed class GitLiteralPathspecTests : IAsyncLifetime
         Write("a[1].txt", "changed\n");
         Write("a1.txt", "changed\n");
 
-        Assert.True((await _git.StageAsync("a[1].txt")).Success);
+        Assert.True((await _git.Commits.StageAsync("a[1].txt")).Success);
         Assert.Equal(["a[1].txt"], await StagedAsync());
 
-        Assert.True((await _git.StageAsync(new[] { "a1.txt" })).Success);
-        Assert.True((await _git.UnstageAsync("a[1].txt")).Success);
+        Assert.True((await _git.Commits.StageAsync(new[] { "a1.txt" })).Success);
+        Assert.True((await _git.Commits.UnstageAsync("a[1].txt")).Success);
         Assert.Equal(["a1.txt"], await StagedAsync());
     }
 
@@ -85,7 +85,7 @@ public sealed class GitLiteralPathspecTests : IAsyncLifetime
         Write("ba.txt", "new\n");
         Write("bb.txt", "new\n");
 
-        Assert.True((await _git.StageAsync(new[] { "b[ab].txt" })).Success);
+        Assert.True((await _git.Commits.StageAsync(new[] { "b[ab].txt" })).Success);
 
         Assert.Equal(["b[ab].txt"], await StagedAsync());
     }
@@ -99,7 +99,7 @@ public sealed class GitLiteralPathspecTests : IAsyncLifetime
         await MustRunAsync("add", "-A");
         await MustRunAsync("commit", "-m", "second");
 
-        var result = await _git.UncommitPathsAsync("HEAD", new[] { "a[1].txt" });
+        var result = await _git.Rebases.UncommitPathsAsync("HEAD", new[] { "a[1].txt" });
 
         Assert.True(result.Success, result.Error);
         var stillCommitted = (await MustRunAsync("show", "--name-only", "--format=", "HEAD")).Output

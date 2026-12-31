@@ -78,11 +78,11 @@ public sealed class GitCheckoutRefusalServiceTests : IAsyncLifetime
     [Fact]
     public async Task 止まった切替を退避してやり直すと変更はスタッシュに残る()
     {
-        var refused = await _git.CheckoutAsync("main");
+        var refused = await _git.Branches.CheckoutAsync("main");
         Assert.False(refused.Success);
         Assert.Equal(["a.txt"], GitRefusal.CheckoutBlockingFiles(refused.Error, out _));
 
-        var result = await _git.CheckoutStashingAsync("main", track: false);
+        var result = await _git.Branches.CheckoutStashingAsync("main", track: false);
 
         Assert.True(result.Success, result.Message);
         Assert.Equal("main", (await MustRunAsync("branch", "--show-current")).Output.Trim());
@@ -93,7 +93,7 @@ public sealed class GitCheckoutRefusalServiceTests : IAsyncLifetime
     [Fact]
     public async Task 切替先が無ければ退避を戻して変更を置き去りにしない()
     {
-        var result = await _git.CheckoutStashingAsync("no-such-branch", track: false);
+        var result = await _git.Branches.CheckoutStashingAsync("no-such-branch", track: false);
 
         Assert.False(result.Success);
         Assert.Equal("local edit\n", await File.ReadAllTextAsync(Path.Combine(_root, "a.txt")));

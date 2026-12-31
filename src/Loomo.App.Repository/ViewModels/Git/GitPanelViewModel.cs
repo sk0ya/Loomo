@@ -869,17 +869,17 @@ public sealed partial class GitPanelViewModel : ObservableObject
     {
         if (baseRef is not null)
         {
-            var against = await _git.GetLineStatsAsync(cached: false, baseRef);
+            var against = await _git.Status.GetLineStatsAsync(cached: false, baseRef);
             foreach (var node in WorkingTreeSections)
                 foreach (var item in Leaves(node))
                     item.LineStat = against.GetValueOrDefault(item.Entry.Path);
             return;
         }
         var staged = Staged.Count > 0
-            ? await _git.GetLineStatsAsync(cached: true)
+            ? await _git.Status.GetLineStatsAsync(cached: true)
             : new Dictionary<string, GitLineStat>();
         var unstaged = Changes.Count > 0
-            ? await _git.GetLineStatsAsync(cached: false)
+            ? await _git.Status.GetLineStatsAsync(cached: false)
             : new Dictionary<string, GitLineStat>();
         foreach (var item in Staged)
             item.LineStat = staged.GetValueOrDefault(item.Entry.Path);
@@ -952,20 +952,20 @@ public sealed partial class GitPanelViewModel : ObservableObject
         var message = Dialogs.Prompt(
             Application.Current?.MainWindow, "スタッシュ", "メッセージ（任意）:", allowEmpty: true);
         if (message is null) return; // キャンセル
-        await RunOpAsync("スタッシュ", () => _git.StashPushAsync(message, includeUntracked: true));
+        await RunOpAsync("スタッシュ", () => _git.Stashes.PushAsync(message, includeUntracked: true));
     }
 
     /// <summary>スタッシュを作業ツリーへ復元する（退避は残す）。</summary>
     [RelayCommand]
     private Task StashApplyAsync(GitStashEntry? stash) => stash is null
         ? Task.CompletedTask
-        : RunOpAsync("スタッシュ適用", () => _git.StashApplyAsync(stash.Ref));
+        : RunOpAsync("スタッシュ適用", () => _git.Stashes.ApplyAsync(stash.Ref));
 
     /// <summary>スタッシュを作業ツリーへ復元し、その退避を削除する。</summary>
     [RelayCommand]
     private Task StashPopAsync(GitStashEntry? stash) => stash is null
         ? Task.CompletedTask
-        : RunOpAsync("スタッシュ取り出し", () => _git.StashPopAsync(stash.Ref));
+        : RunOpAsync("スタッシュ取り出し", () => _git.Stashes.PopAsync(stash.Ref));
 
     /// <summary>スタッシュを破棄する（復元しない・確認つき）。</summary>
     [RelayCommand]
@@ -977,7 +977,7 @@ public sealed partial class GitPanelViewModel : ObservableObject
             $"{stash.Ref} を破棄しますか？\n{stash.Description}\n復元できません。",
             "スタッシュの破棄", MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes) return;
-        await RunOpAsync("スタッシュ破棄", () => _git.StashDropAsync(stash.Ref));
+        await RunOpAsync("スタッシュ破棄", () => _git.Stashes.DropAsync(stash.Ref));
     }
 
     /// <summary>スタッシュの中身を差分で見る（適用しない）。退避したときの HEAD → スタッシュの範囲として
@@ -986,7 +986,7 @@ public sealed partial class GitPanelViewModel : ObservableObject
     private async Task OpenStashDiffAsync(GitStashEntry? stash)
     {
         if (stash is null) return;
-        var snapshot = await _git.ResolveStashAsync(stash.Ref);
+        var snapshot = await _git.Stashes.ResolveAsync(stash.Ref);
         if (snapshot is null)
         {
             StatusMessage = $"{stash.Ref} が見つかりません。一覧を更新してください。";
@@ -1017,7 +1017,7 @@ public sealed partial class GitPanelViewModel : ObservableObject
         if ((owner is null ? dialog.ShowDialog() : dialog.ShowDialog(owner)) != true) return;
 
         var path = dialog.FileName;
-        var result = await _git.SaveStashPatchAsync(stash.Ref, path);
+        var result = await _git.Stashes.SavePatchAsync(stash.Ref, path);
         if (!result.Success)
         {
             StatusMessage = $"パッチの保存に失敗しました: {Truncate(result.Message)}";
@@ -1078,7 +1078,7 @@ public sealed partial class GitPanelViewModel : ObservableObject
     {
         var paths = PathsForChangesAction(item);
         if (paths.Count == 0) return;
-        var (text, result) = await _git.GetWorkingPatchTextAsync(paths);
+        var (text, result) = await _git.Patches.GetWorkingPatchTextAsync(paths);
         if (text is null)
         {
             StatusMessage = $"パッチを作れませんでした: {Truncate(result.Message)}";
@@ -1124,7 +1124,7 @@ public sealed partial class GitPanelViewModel : ObservableObject
         if (paths.Count == 0) return;
         var verb = move ? "移す" : "写す";
         var where = target.Branch is { Length: > 0 } branch ? $"{branch}（{Path.GetFileName(target.Path.TrimEnd('\\', '/'))}）" : target.Path;
-        var preview = await _git.PrepareCarryAsync(paths, target.Path);
+        var preview = await _git.Patches.PrepareCarryAsync(paths, target.Path);
         try
         {
             if (preview.Mode == GitPatchApplyMode.None)
@@ -1142,7 +1142,7 @@ public sealed partial class GitPanelViewModel : ObservableObject
                 return;
 
             GitCommandResult? applied = null;
-            await RunOpAsync($"変更を{verb}", async () => applied = await _git.ApplyCarryAsync(preview, target.Path));
+            await RunOpAsync($"変更を{verb}", async () => applied = await _git.Patches.ApplyInAsync(preview, target.Path));
             if (applied is null) return;
             var conflicted = !applied.Success && preview.Mode == GitPatchApplyMode.ThreeWay && IsConflictReport(applied.Message);
             if (!applied.Success && !conflicted) return;   // RunOpAsync が理由を出している
@@ -1161,7 +1161,7 @@ public sealed partial class GitPanelViewModel : ObservableObject
             }
             var indexed = items.Where(i => !i.Entry.IsUntracked).SelectMany(i => PathsOf(i.Entry)).Distinct(StringComparer.Ordinal).ToList();
             GitCommandResult? removed = null;
-            await RunOpAsync("運んだ変更を消す", async () => removed = await _git.RemoveCarriedAsync(preview, indexed));
+            await RunOpAsync("運んだ変更を消す", async () => removed = await _git.Patches.RemoveCarriedAsync(preview, indexed));
             if (removed is { Success: true })
             {
                 StatusMessage = $"{FilesLabel(paths)} の変更を {where} へ移しました。";
@@ -1222,7 +1222,7 @@ public sealed partial class GitPanelViewModel : ObservableObject
             StatusIsError = true;
             return;
         }
-        await ApplyPatchAsync("クリップボードのパッチ", () => _git.PreviewPatchTextAsync(text));
+        await ApplyPatchAsync("クリップボードのパッチ", () => _git.Patches.PreviewTextAsync(text));
     }
 
     /// <summary>ファイルを選んでパッチを当てる。</summary>
@@ -1272,7 +1272,7 @@ public sealed partial class GitPanelViewModel : ObservableObject
         if (ConfirmPatch is { } confirm && !confirm("パッチを当てる", DescribePatch(source, checkedPatch)))
             return;
         GitCommandResult? applied = null;
-        await RunOpAsync("パッチを当てる", async () => applied = await _git.ApplyPatchAsync(checkedPatch));
+        await RunOpAsync("パッチを当てる", async () => applied = await _git.Patches.ApplyAsync(checkedPatch));
         if (applied is null) return;
         if (applied.Success)
             StatusMessage = checkedPatch.Mode == GitPatchApplyMode.ThreeWay
@@ -1311,7 +1311,7 @@ public sealed partial class GitPanelViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private Task InitRepositoryAsync() => RunOpAsync("git init", () => _git.InitAsync());
+    private Task InitRepositoryAsync() => RunOpAsync("git init", () => _git.Commits.InitializeAsync());
 
     /// <summary>
     /// 所有者が違うために git が拒否したリポジトリを信頼する（§24.91）。ユーザー全体の git 設定（<c>~/.gitconfig</c>）へ
@@ -1358,7 +1358,7 @@ public sealed partial class GitPanelViewModel : ObservableObject
         GitCloneResult? outcome = null;
         await RunOpAsync($"{folderName} のクローン", async () =>
         {
-            outcome = await _git.CloneAsync(url, picker.FolderName, folderName);
+            outcome = await _git.Clones.CloneAsync(url, picker.FolderName, folderName);
             return new GitCommandResult(outcome.Success ? 0 : -1, "", outcome.Message);
         });
 
@@ -1400,7 +1400,7 @@ public sealed partial class GitPanelViewModel : ObservableObject
     }
 
     [RelayCommand(CanExecute = nameof(CanFetch))]
-    private Task FetchAsync() => RunOpAsync("フェッチ", () => _git.FetchAsync());
+    private Task FetchAsync() => RunOpAsync("フェッチ", () => _git.Branches.FetchAsync());
 
     /// <summary>いまのブランチの上流（<c>origin/main</c> 等）。プルの前の確認で使う。</summary>
     private string? _upstream;
@@ -1440,7 +1440,7 @@ public sealed partial class GitPanelViewModel : ObservableObject
     private Task PullMergeAsync()
     {
         PullPreview = null;
-        return RunOpAsync("プル", () => _git.PullAsync());
+        return RunOpAsync("プル", () => _git.Branches.PullAsync());
     }
 
     [RelayCommand]
@@ -1451,14 +1451,14 @@ public sealed partial class GitPanelViewModel : ObservableObject
     private Task PullRebaseAsync()
     {
         PullPreview = null;
-        return RunOpAsync("プル（リベース）", () => _git.PullAsync(GitPullMode.Rebase));
+        return RunOpAsync("プル（リベース）", () => _git.Branches.PullAsync(GitPullMode.Rebase));
     }
 
     [RelayCommand(CanExecute = nameof(CanPull))]
     private Task PullFastForwardAsync()
     {
         PullPreview = null;
-        return RunOpAsync("プル（早送りのみ）", () => _git.PullAsync(GitPullMode.FastForwardOnly));
+        return RunOpAsync("プル（早送りのみ）", () => _git.Branches.PullAsync(GitPullMode.FastForwardOnly));
     }
 
     /// <summary>プッシュ。リモートに手元に無いコミットがあって拒まれたら（§24.99）、GitService が取得して ↓ を今に合わせ、
@@ -1468,7 +1468,7 @@ public sealed partial class GitPanelViewModel : ObservableObject
     private async Task PushAsync()
     {
         GitCommandResult? result = null;
-        await RunOpAsync("プッシュ", async () => result = await _git.PushAsync());
+        await RunOpAsync("プッシュ", async () => result = await _git.Branches.PushAsync());
         if (result is { Success: false } && result.Error.StartsWith(GitRefusal.PushBehindMessage, StringComparison.Ordinal))
             NotificationService.Post(GitRefusal.PushBehindMessage, NotificationKind.Warning, "Git",
                 new NotificationAction("取り込む（予告を見る）", () => PullCommand.Execute(null)));
@@ -1481,23 +1481,23 @@ public sealed partial class GitPanelViewModel : ObservableObject
         if (!GitBranchDialogs.ConfirmForcePush(
             Application.Current?.MainWindow, BranchLabel))
             return;
-        await RunOpAsync("強制プッシュ", () => _git.PushAsync(force: true));
+        await RunOpAsync("強制プッシュ", () => _git.Branches.PushAsync(force: true));
     }
 
     [RelayCommand]
     private Task UnstageAllAsync() => Capabilities.CanUnstage
-        ? RunOpAsync("全アンステージ", () => _git.UnstageAllAsync())
+        ? RunOpAsync("全アンステージ", () => _git.Commits.UnstageAllAsync())
         : Task.CompletedTask;
 
     [RelayCommand]
     private Task StageAsync(GitChangeItem? item) => item is null || !Capabilities.CanStage
         ? Task.CompletedTask
-        : RunOpAsync("ステージ", () => _git.StageAsync(item.Entry.Path));
+        : RunOpAsync("ステージ", () => _git.Commits.StageAsync(item.Entry.Path));
 
     [RelayCommand]
     private Task UnstageAsync(GitChangeItem? item) => item is null || !Capabilities.CanUnstage
         ? Task.CompletedTask
-        : RunOpAsync("アンステージ", () => _git.UnstageAsync(item.Entry.Path));
+        : RunOpAsync("アンステージ", () => _git.Commits.UnstageAsync(item.Entry.Path));
 
     [RelayCommand]
     private async Task DiscardAsync(GitChangeItem? item)
@@ -1510,7 +1510,7 @@ public sealed partial class GitPanelViewModel : ObservableObject
             $"{item.Entry.Path} の変更を破棄しますか？\n{detail}",
             "変更の破棄", MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes) return;
-        await RunOpAsync("破棄", () => _git.DiscardAsync(item.Entry));
+        await RunOpAsync("破棄", () => _git.Commits.DiscardAsync(item.Entry));
     }
 
     /// <summary>ステージ済みリストで選択中のファイルをまとめてアンステージする。</summary>
@@ -1519,7 +1519,7 @@ public sealed partial class GitPanelViewModel : ObservableObject
     {
         if (!Capabilities.CanUnstage) return Task.CompletedTask;
         var paths = _stagedSelection.Select(i => i.Entry.Path).ToArray();
-        return paths.Length == 0 ? Task.CompletedTask : RunOpAsync("アンステージ", () => _git.UnstageAsync(paths));
+        return paths.Length == 0 ? Task.CompletedTask : RunOpAsync("アンステージ", () => _git.Commits.UnstageAsync(paths));
     }
 
     /// <summary>
@@ -1572,13 +1572,13 @@ public sealed partial class GitPanelViewModel : ObservableObject
         {
             if (pathsToStage.Length > 0)
             {
-                var stage = await _git.StageAsync(pathsToStage);
+                var stage = await _git.Commits.StageAsync(pathsToStage);
                 if (!stage.Success) return stage;
             }
-            if (!amend) return await _git.CommitAsync(message, sign: sign);
+            if (!amend) return await _git.Commits.CommitAsync(message, sign: sign);
 
             // HEAD は通常の --amend、過去のコミットは fixup + rebase で対象へ統合する。
-            return await _git.AmendCommitAsync(amendTarget!.Hash, sign);
+            return await _git.Rebases.AmendCommitAsync(amendTarget!.Hash, sign);
         });
         if (!StatusIsError)
         {

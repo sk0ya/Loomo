@@ -50,16 +50,16 @@ public sealed class GitRemoteAndRevisionTests : IAsyncLifetime
     [Fact]
     public async Task リモートは追加とURL変更と削除ができる()
     {
-        Assert.True((await _git.AddRemoteAsync("origin", _remote)).Success);
+        Assert.True((await _git.Branches.AddRemoteAsync("origin", _remote)).Success);
         Assert.Equal(new[] { "origin" }, (await _git.GetRemoteUrlsAsync()).Select(r => r.Name));
 
         var other = Path.Combine(_base, "other.git");
         Directory.CreateDirectory(other);
         await RunAsync(other, "init", "--bare");
-        Assert.True((await _git.SetRemoteUrlAsync("origin", other)).Success);
+        Assert.True((await _git.Branches.SetRemoteUrlAsync("origin", other)).Success);
         Assert.Equal(other, (await _git.GetRemoteUrlsAsync()).Single().Url);
 
-        Assert.True((await _git.RemoveRemoteAsync("origin")).Success);
+        Assert.True((await _git.Branches.RemoveRemoteAsync("origin")).Success);
         Assert.Empty(await _git.GetRemoteUrlsAsync());
     }
 
@@ -67,13 +67,13 @@ public sealed class GitRemoteAndRevisionTests : IAsyncLifetime
     public async Task 上流は設定と解除ができる()
     {
         await CommitAsync("a.txt", "a", "first");
-        await _git.AddRemoteAsync("origin", _remote);
+        await _git.Branches.AddRemoteAsync("origin", _remote);
         await MustRunAsync("push", "origin", "main");
 
-        Assert.True((await _git.SetUpstreamAsync("main", "origin/main")).Success);
+        Assert.True((await _git.Branches.SetUpstreamAsync("main", "origin/main")).Success);
         Assert.Equal("origin/main", await CurrentUpstreamAsync());
 
-        Assert.True((await _git.UnsetUpstreamAsync("main")).Success);
+        Assert.True((await _git.Branches.UnsetUpstreamAsync("main")).Success);
         Assert.Null(await CurrentUpstreamAsync());
     }
 
@@ -81,12 +81,12 @@ public sealed class GitRemoteAndRevisionTests : IAsyncLifetime
     public async Task リモートブランチの削除はリモート側から消す()
     {
         await CommitAsync("a.txt", "a", "first");
-        await _git.AddRemoteAsync("origin", _remote);
+        await _git.Branches.AddRemoteAsync("origin", _remote);
         await MustRunAsync("push", "origin", "main");
         await MustRunAsync("push", "origin", "main:refs/heads/feature");
         await MustRunAsync("fetch", "origin");
 
-        var result = await _git.DeleteRemoteBranchAsync("origin/feature");
+        var result = await _git.Branches.DeleteRemoteBranchAsync("origin/feature");
 
         Assert.True(result.Success, result.Message);
         var refs = (await MustRunAsync("ls-remote", "--heads", "origin")).Output;
@@ -99,7 +99,7 @@ public sealed class GitRemoteAndRevisionTests : IAsyncLifetime
     {
         await CommitAsync("a.txt", "a", "first");
 
-        var result = await _git.DeleteRemoteBranchAsync("origin/feature");
+        var result = await _git.Branches.DeleteRemoteBranchAsync("origin/feature");
 
         Assert.False(result.Success);
         Assert.Contains("リモートを特定できません", result.Message);
@@ -111,7 +111,7 @@ public sealed class GitRemoteAndRevisionTests : IAsyncLifetime
     public async Task 履歴を書き換えた後は通常のプッシュが拒否され強制プッシュが通る()
     {
         await CommitAsync("a.txt", "a", "first");
-        await _git.AddRemoteAsync("origin", _remote);
+        await _git.Branches.AddRemoteAsync("origin", _remote);
         await MustRunAsync("push", "-u", "origin", "main");
 
         // amend＝リモートにあるコミットの置き換え。素の push は non-fast-forward で拒否される
@@ -119,10 +119,10 @@ public sealed class GitRemoteAndRevisionTests : IAsyncLifetime
         await MustRunAsync("add", "-A");
         await MustRunAsync("commit", "--amend", "-m", "first (amended)");
 
-        var normal = await _git.PushAsync();
+        var normal = await _git.Branches.PushAsync();
         Assert.False(normal.Success);
 
-        var forced = await _git.PushAsync(force: true);
+        var forced = await _git.Branches.PushAsync(force: true);
         Assert.True(forced.Success, forced.Message);
 
         var remoteSubject = (await RunAsync(_remote, "log", "-1", "--format=%s", "main")).Output.Trim();
@@ -133,7 +133,7 @@ public sealed class GitRemoteAndRevisionTests : IAsyncLifetime
     public async Task 強制プッシュはリモートが先に進んでいたら中止する()
     {
         await CommitAsync("a.txt", "a", "first");
-        await _git.AddRemoteAsync("origin", _remote);
+        await _git.Branches.AddRemoteAsync("origin", _remote);
         await MustRunAsync("push", "-u", "origin", "main");
 
         // 他人が積んだコミットを模す（こちらは fetch していない＝lease の想定位置は古いまま）
@@ -144,7 +144,7 @@ public sealed class GitRemoteAndRevisionTests : IAsyncLifetime
         await MustRunInAsync(other, "push", "origin", "main");
 
         await MustRunAsync("commit", "--amend", "-m", "first (amended)");
-        var forced = await _git.PushAsync(force: true);
+        var forced = await _git.Branches.PushAsync(force: true);
 
         Assert.False(forced.Success);
         var remoteSubject = (await RunAsync(_remote, "log", "-1", "--format=%s", "main")).Output.Trim();
@@ -157,7 +157,7 @@ public sealed class GitRemoteAndRevisionTests : IAsyncLifetime
     public async Task 早送りのみのプルは分岐していると失敗する()
     {
         await CommitAsync("a.txt", "a", "first");
-        await _git.AddRemoteAsync("origin", _remote);
+        await _git.Branches.AddRemoteAsync("origin", _remote);
         await MustRunAsync("push", "-u", "origin", "main");
 
         var other = await CloneForOtherPersonAsync();
@@ -168,10 +168,10 @@ public sealed class GitRemoteAndRevisionTests : IAsyncLifetime
 
         await CommitAsync("c.txt", "c", "ローカル側");   // 分岐させる
 
-        var ffOnly = await _git.PullAsync(GitPullMode.FastForwardOnly);
+        var ffOnly = await _git.Branches.PullAsync(GitPullMode.FastForwardOnly);
         Assert.False(ffOnly.Success);
 
-        var rebase = await _git.PullAsync(GitPullMode.Rebase);
+        var rebase = await _git.Branches.PullAsync(GitPullMode.Rebase);
         Assert.True(rebase.Success, rebase.Message);
         // リベースなのでマージコミットは作られない（親が1つだけ）
         var parents = (await MustRunAsync("log", "-1", "--format=%P")).Output.Trim();
@@ -186,11 +186,11 @@ public sealed class GitRemoteAndRevisionTests : IAsyncLifetime
         var first = await CommitAsync("a.txt", "むかしの内容", "first");
         await CommitAsync("a.txt", "いまの内容", "second");
 
-        var old = await _git.GetFileAtRevisionAsync(first, "a.txt");
+        var old = await _git.Diffs.GetFileAtRevisionAsync(first, "a.txt");
         Assert.True(old.Success, old.Message);
         Assert.Equal("むかしの内容", old.Output.TrimEnd('\n', '\r'));
 
-        var restored = await _git.RestoreFileAtRevisionAsync(first, "a.txt");
+        var restored = await _git.Diffs.RestoreFileAtRevisionAsync(first, "a.txt");
         Assert.True(restored.Success, restored.Message);
         Assert.Equal("むかしの内容",
             (await File.ReadAllTextAsync(Path.Combine(_root, "a.txt"))).TrimEnd('\n', '\r'));
@@ -202,7 +202,7 @@ public sealed class GitRemoteAndRevisionTests : IAsyncLifetime
         var first = await CommitAsync("a.txt", "a", "first");
         await CommitAsync("b.txt", "b", "second");
 
-        var missing = await _git.GetFileAtRevisionAsync(first, "b.txt");
+        var missing = await _git.Diffs.GetFileAtRevisionAsync(first, "b.txt");
 
         // 「空ファイル」と偽らず、無かったことを伝える
         Assert.False(missing.Success);
@@ -267,15 +267,15 @@ public sealed class GitRemoteAndRevisionTests : IAsyncLifetime
         await MustRunAsync("commit", "-m", "改名");
         await CommitAsync("new.txt", "いまの内容", "更新");
 
-        var trail = await _git.GetRenameTrailAsync("new.txt");
+        var trail = await _git.History.GetRenameTrailAsync("new.txt");
         Assert.Equal("old.txt", trail[before]);
 
-        var old = await _git.GetFileAtRevisionAsync(before, trail[before]);
+        var old = await _git.Diffs.GetFileAtRevisionAsync(before, trail[before]);
         Assert.True(old.Success, old.Message);
         Assert.Equal("むかしの内容", old.Output.Trim());
 
         // 戻し先はいまの名前。昔の名前のファイルが生えてくるのは「戻した」ではない。
-        var restored = await _git.RestoreFileAtRevisionAsync(before, trail[before], renamedTo: "new.txt");
+        var restored = await _git.Diffs.RestoreFileAtRevisionAsync(before, trail[before], renamedTo: "new.txt");
         Assert.True(restored.Success, restored.Message);
         Assert.Equal("むかしの内容",
             (await File.ReadAllTextAsync(Path.Combine(_root, "new.txt"))).Trim());
@@ -293,13 +293,13 @@ public sealed class GitRemoteAndRevisionTests : IAsyncLifetime
     public async Task クローンはワークスペースの対象を変えずに取得する()
     {
         await CommitAsync("a.txt", "a", "first");
-        await _git.AddRemoteAsync("origin", _remote);
+        await _git.Branches.AddRemoteAsync("origin", _remote);
         await MustRunAsync("push", "origin", "main");
 
         var destination = Path.Combine(_base, "clones");
         Directory.CreateDirectory(destination);
 
-        var result = await _git.CloneAsync(_remote, destination);
+        var result = await _git.Clones.CloneAsync(_remote, destination);
 
         Assert.True(result.Success, result.Message);
         Assert.Equal(Path.Combine(destination, "remote"), result.TargetPath);
@@ -314,7 +314,7 @@ public sealed class GitRemoteAndRevisionTests : IAsyncLifetime
         var destination = Path.Combine(_base, "clones2");
         Directory.CreateDirectory(Path.Combine(destination, "taken"));
 
-        var result = await _git.CloneAsync(_remote, destination, "taken");
+        var result = await _git.Clones.CloneAsync(_remote, destination, "taken");
 
         Assert.False(result.Success);
         Assert.Contains("既に存在します", result.Message);
