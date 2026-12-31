@@ -92,10 +92,11 @@ public sealed class ExplorerLayoutTests
     public void 最近項目は場所Expander内の通常グループである()
     {
         var vm = Read("src", "Loomo.App.Repository", "ViewModels", "Files", "FilesColumnViewModel.cs");
-        Assert.Contains("FilesPlaceGroup(\"最近使ったファイル\"", vm);
-        Assert.Contains("FilesPlaceGroup(\"よく使うフォルダー\"", vm);
-        Assert.Contains("FilesPlaceKind.RecentFile", vm);
-        Assert.Contains("FilesPlaceKind.FrequentFolder", vm);
+        var places = Read("src", "Loomo.App.Repository", "Services", "FileSystem", "FilePlacesProvider.cs");
+        Assert.Contains("Add(\"最近使ったファイル\"", places);
+        Assert.Contains("Add(\"よく使うフォルダー\"", places);
+        Assert.Contains("FilesPlaceKind.RecentFile", places);
+        Assert.Contains("FilesPlaceKind.FrequentFolder", places);
         Assert.DoesNotContain("RecentSection", vm);
     }
 

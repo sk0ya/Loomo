@@ -80,6 +80,9 @@ public sealed class GitRepositoryMonitor
     /// <summary>比べる元の状態を取り終えたか（テスト用）。</summary>
     internal bool HasBaseline => Volatile.Read(ref _lastSignature) is not null;
 
+    /// <summary>見比べている最中か（テスト用）。</summary>
+    internal bool IsChecking => _pollGate.CurrentCount == 0;
+
     private IDisposable Track(bool live)
     {
         lock (_scheduleGate)

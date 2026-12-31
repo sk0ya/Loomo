@@ -29,10 +29,6 @@ public sealed class TabsViewModelTests
         Assert.True(sut.ShowEditorTabs);
         Assert.True(sut.ShowBrowserTabs);
         Assert.True(sut.ShowTerminalTabs);
-        Assert.True(sut.IsEditorSectionVisible);
-        Assert.True(sut.IsBrowserSectionVisible);
-        Assert.True(sut.IsTerminalSectionVisible);
-        Assert.False(sut.IsAllKindsHidden);
         Assert.Equal(3, sut.TotalCount);
     }
 
@@ -58,7 +54,6 @@ public sealed class TabsViewModelTests
 
         sut.ShowTerminalTabs = false;
 
-        Assert.False(sut.IsTerminalSectionVisible);
         // 一覧に出さないだけ——ペインのタブ列は動かさないので、持っている行はそのまま。
         Assert.Single(sut.TerminalTabs);
         Assert.Equal(2, sut.TotalCount);
@@ -70,7 +65,6 @@ public sealed class TabsViewModelTests
         var sut = Sut();
 
         Assert.True(sut.ShowBrowserTabs);
-        Assert.False(sut.IsBrowserSectionVisible);
         Assert.Equal(0, sut.TotalCount);
     }
 
@@ -90,21 +84,6 @@ public sealed class TabsViewModelTests
         sut.ShowEditorTabs = false;
         Assert.Equal(0, sut.TotalCount);
         Assert.Contains(nameof(TabsViewModel.TotalCount), changed);
-        Assert.Contains(nameof(TabsViewModel.IsEditorSectionVisible), changed);
-    }
-
-    [Fact]
-    public void 種別を全部隠したときだけ案内を出す()
-    {
-        var sut = WithOneOfEach();
-
-        sut.ShowEditorTabs = false;
-        sut.ShowBrowserTabs = false;
-        sut.ShowTerminalTabs = false;
-        Assert.False(sut.IsAllKindsHidden);
-
-        sut.ShowViewerTabs = false;
-        Assert.True(sut.IsAllKindsHidden);
     }
 
     [Fact]
@@ -129,9 +108,6 @@ public sealed class TabsViewModelTests
 
         var sut = WithOneOfEach(settings);
 
-        Assert.False(sut.IsEditorSectionVisible);
-        Assert.True(sut.IsBrowserSectionVisible);
-        Assert.False(sut.IsTerminalSectionVisible);
         Assert.Equal(1, sut.TotalCount);
         // 起動しただけでは書き戻さない（復元した値をそのまま保つ）。
         Assert.False(settings.TabsPanel.ShowEditor);
@@ -173,7 +149,6 @@ public sealed class TabsViewModelTests
 
         // 行が正本で、ShowEditorTabs はその窓口（二重の真実を作らない）。
         Assert.False(sut.ShowEditorTabs);
-        Assert.False(sut.IsEditorSectionVisible);
         Assert.False(settings.TabsPanel.ShowEditor);
         Assert.Equal(2, sut.TotalCount);
     }
@@ -261,8 +236,8 @@ public sealed class TabsViewModelTests
         var shell = Guid.NewGuid();
         sut.AddBrowserTab(page, "Bing", isActive: false);
         sut.AddTerminalTab(shell, "pwsh", isActive: false);
-        sut.ActivateBrowserTab(page);
-        sut.ActivateTerminalTab(shell);
+        sut.SetActive(TabEntryKind.Browser, page);
+        sut.SetActive(TabEntryKind.Terminal, shell);
 
         sut.UpdateBrowserTab(page, "Example Domain");
         sut.UpdateTerminalTab(shell, @"C:\work");

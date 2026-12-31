@@ -27,7 +27,7 @@ public sealed class PaneHeaderTabsTests
         var (tabs, ids) = Editors(@"C:\w\a.cs", @"C:\w\b.cs", @"C:\w\c.cs", @"C:\w\d.cs", @"C:\w\e.cs");
         var before = tabs.EditorHeader.Items.ToArray();
 
-        tabs.ActivateEditorTab(ids[3]);
+        tabs.SetActive(TabEntryKind.Editor, ids[3]);
 
         Assert.Equal(["a.cs", "b.cs", "c.cs", "d.cs", "e.cs"], Labels(tabs));
         Assert.Equal(before, tabs.EditorHeader.Items);
@@ -52,7 +52,7 @@ public sealed class PaneHeaderTabsTests
         tabs.UpdateEditorTab(ids[1], @"C:\w\y\index.ts", isModified: true);
         Assert.Equal(["x/index.ts", "y/index.ts *", "main.ts"], Labels(tabs));
 
-        tabs.RemoveEditorTab(ids[1]);
+        tabs.Remove(TabEntryKind.Editor, ids[1]);
         Assert.Equal(["index.ts", "main.ts"], Labels(tabs));
         Assert.Equal(@"C:\w\x\index.ts", tabs.EditorHeader.Items[0].ToolTip);
     }

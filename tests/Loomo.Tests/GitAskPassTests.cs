@@ -296,7 +296,8 @@ public sealed class GitAskPassSshTests : IDisposable
         using var server = new GitAskPassServer(prompter, Path.Combine(AppContext.BaseDirectory, GitAskPass.ExecutableName));
         var (exit, output) = await RunAsync(sshKeygen, server.EnvironmentFor("git push"), "-y", "-f", key);
 
-        Assert.Equal(0, exit);
+        // 時々 255 で落ちる（2026-12-30・31）。問いが届く前か後かを次に見分けられるよう、出力も出す。
+        Assert.True(exit == 0, $"終了コード {exit}・問い {prompter.Requests.Count} 件・出力: {output}");
         Assert.StartsWith("ssh-ed25519 ", output);
         var asked = Assert.Single(prompter.Requests);
         Assert.Contains("passphrase", asked.Request.Prompt, StringComparison.OrdinalIgnoreCase);

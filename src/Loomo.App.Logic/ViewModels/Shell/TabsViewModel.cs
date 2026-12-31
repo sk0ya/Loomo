@@ -1,19 +1,9 @@
-﻿using sk0ya.Loomo.Services.Terminal;
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Collections.Specialized;
-using System.ComponentModel;
-using System.Diagnostics;
-using System.IO;
+using System.Windows.Data;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using System.Windows;
-using System.Windows.Data;
-using System.Windows.Media;
-using sk0ya.Loomo.App.Layout;
-using sk0ya.Loomo.App.Services;
-using sk0ya.Loomo.Core.Abstractions;
-using sk0ya.Loomo.Core.Settings;
-using sk0ya.Loomo.Services.Settings;
+using sk0ya.Loomo.Services.Terminal;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
@@ -92,8 +82,7 @@ public sealed partial class TabEntryViewModel : ObservableObject
     /// <summary>実ファイルの絶対パス（Editor タブのみ。Untitled／仮想ドキュメントは null）。
     /// 「パスをコピー」「エクスプローラーで表示」の表示可否・対象に使う。</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanOpenInOtherRoom))]
-    [NotifyPropertyChangedFor(nameof(HasRealFile))]
+    [NotifyPropertyChangedFor(nameof(CanOpenInOtherRoom), nameof(HasRealFile))]
     private string? _filePath;
 
     /// <summary>実ファイルを開いているエディタタブか（右クリック「ほかのワークツリーで」の表示可否・§24.80）。</summary>
@@ -108,8 +97,7 @@ public sealed partial class TabEntryViewModel : ObservableObject
 
     /// <summary>人が付けた色の鍵（Terminal タブのみ・§24.63）。色そのものは <see cref="TerminalTabColors"/> が持つ。</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ColorBrush))]
-    [NotifyPropertyChangedFor(nameof(HasColor))]
+    [NotifyPropertyChangedFor(nameof(ColorBrush), nameof(HasColor))]
     private string? _colorKey;
 
     public Brush? ColorBrush => TerminalTabColors.BrushFor(ColorKey);
@@ -117,8 +105,7 @@ public sealed partial class TabEntryViewModel : ObservableObject
 
     /// <summary>人が付けたメモ（Terminal タブのみ・§24.73）。「このタブは本番の DB にトンネルを張っている」のような、名前には長すぎる覚え書き。</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasNote))]
-    [NotifyPropertyChangedFor(nameof(NoteFirstLine))]
+    [NotifyPropertyChangedFor(nameof(HasNote), nameof(NoteFirstLine))]
     private string? _note;
 
     public bool HasNote => !string.IsNullOrEmpty(Note);
@@ -129,8 +116,7 @@ public sealed partial class TabEntryViewModel : ObservableObject
     /// <summary>ターミナルの行の 2 行目（§24.53）：「場所 (ブランチ) · 最後のコマンド ✓ · 3分前」／走っている間は
     /// 「▶ コマンド · 経過」。ターミナル以外と、まだ何も分かっていないタブは null（1 行の行のまま）。</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasTerminalSummary))]
-    [NotifyPropertyChangedFor(nameof(RowSummary))]
+    [NotifyPropertyChangedFor(nameof(HasTerminalSummary), nameof(RowSummary))]
     private string? _terminalSummary;
 
     /// <summary>場所 (ブランチ) だけ（Claude Code が居る行の 2 行目に使う・§38.10）。</summary>
@@ -139,25 +125,10 @@ public sealed partial class TabEntryViewModel : ObservableObject
     private string? _terminalPlace;
 
     /// <summary>そのタブで動いている Claude Code の状態（居なければ null・§38.10）。</summary>
-    internal ClaudeAgentState? AgentState
-    {
-        get => _agentState;
-        set
-        {
-            if (_agentState == value)
-                return;
-            _agentState = value;
-            OnPropertyChanged(nameof(AgentLabel));
-            OnPropertyChanged(nameof(HasAgent));
-            OnPropertyChanged(nameof(IsAgentBlocked));
-            OnPropertyChanged(nameof(IsAgentMaybeReply));
-            OnPropertyChanged(nameof(IsAgentTurnEnded));
-            OnPropertyChanged(nameof(RowSummary));
-            OnPropertyChanged(nameof(RowTitle));
-            OnPropertyChanged(nameof(HasTerminalSummary));
-        }
-    }
-    private ClaudeAgentState? _agentState;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AgentLabel), nameof(HasAgent), nameof(IsAgentBlocked), nameof(IsAgentMaybeReply),
+        nameof(IsAgentTurnEnded), nameof(RowSummary), nameof(RowTitle), nameof(HasTerminalSummary))]
+    internal partial ClaudeAgentState? AgentState { get; set; }
 
     /// <summary>2 行目の先頭に出す Claude の状態（「● 承認待ち」など。一覧・動いているものと同じ語）。</summary>
     public string? AgentLabel => AgentState is { } state ? ClaudeAgentTab.Label(state) : null;
@@ -272,12 +243,8 @@ public sealed partial class TabEntryViewModel : ObservableObject
 
     private static string? TryGetBrowserDomain(string? url)
     {
-        if (string.IsNullOrWhiteSpace(url)
-            || !Uri.TryCreate(url, UriKind.Absolute, out var uri)
-            || string.IsNullOrWhiteSpace(uri.Host))
-            return null;
-
-        return uri.Host.TrimEnd('.').ToLowerInvariant();
+        return Uri.TryCreate(url, UriKind.Absolute, out var uri) && !string.IsNullOrWhiteSpace(uri.Host)
+            ? uri.Host.TrimEnd('.').ToLowerInvariant() : null;
     }
 }
 
@@ -338,14 +305,16 @@ public sealed partial class TabKindRowViewModel : ObservableObject
     [ObservableProperty] private ImageSource? _icon;
 
     /// <summary>その種別がいま持っているタブ数。隠していても数は出す（「無くなった」に見せない）。</summary>
-    [ObservableProperty] private int _count;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTabs), nameof(HasContent))]
+    private int _count;
 
     /// <summary>一覧でこの種別のグループが持つタブ。設定が OFF のときもグループ見出しは残し、
     /// このコレクションの中身だけを折りたたむ。</summary>
     public ObservableCollection<TabEntryViewModel> Tabs { get; }
 
     /// <summary>この種別のうち、サブグループ見出しを付けず直接表示するタブ。</summary>
-    public ObservableCollection<TabEntryViewModel> DirectTabs { get; } = new();
+    public RowCollection<TabEntryViewModel> DirectTabs { get; } = new();
 
     /// <summary>Browserだけが持つドメインサブグループ。Editor／Terminalは常に空。</summary>
     public ObservableCollection<TabDomainGroupViewModel> DomainGroups { get; } = new();
@@ -358,12 +327,6 @@ public sealed partial class TabKindRowViewModel : ObservableObject
 
     /// <summary>この種別を一覧に並べるか。</summary>
     [ObservableProperty] private bool _isShown = true;
-
-    partial void OnCountChanged(int value)
-    {
-        OnPropertyChanged(nameof(HasTabs));
-        OnPropertyChanged(nameof(HasContent));
-    }
 
     /// <summary>この種別の棚（§24.29）。グループの末尾に畳んで出す。ターミナルは棚を持たない（null）。</summary>
     public ObservableCollection<ShelvedTabEntryViewModel>? ShelfItems { get; private set; }
@@ -446,10 +409,7 @@ public sealed partial class TabsViewModel : ObservableObject
 
     /// <summary>行の右クリック「切り替えずに覗く」（Terminal のみ）。窓を出す位置はビューが覚えておく。</summary>
     public void RequestTerminalPeek(TabEntryViewModel? tab)
-    {
-        if (tab is { CanRename: true })
-            TerminalPeekRequested?.Invoke(this, tab);
-    }
+        => Ask(TerminalPeekRequested, tab, tab?.CanRename == true);
 
     public void ClosePeek() => Peek = null;
 
@@ -466,10 +426,7 @@ public sealed partial class TabsViewModel : ObservableObject
     /// <summary>見出しの件数表示。<b>いま一覧に出ている</b>タブだけを数える——種別を隠しているのに
     /// 隠した分まで数えると、並んでいる行数と食い違って見出しが嘘をつく。</summary>
     public int TotalCount
-        => (ShowEditorTabs ? EditorTabs.Count : 0)
-         + (ShowBrowserTabs ? BrowserTabs.Count : 0)
-         + (ShowTerminalTabs ? TerminalTabs.Count : 0)
-         + (ShowViewerTabs ? ViewerTabs.Count : 0);
+        => Kinds.Where(kind => kind.IsShown).Sum(kind => kind.Tabs.Count);
 
     /// <summary>見出しクリックで開く設定ビュー（表示する種別を選ぶ）が開いているか。
     /// 面そのものの出し入れは ActivityBar が担うので、見出しクリックはこちらに使える。</summary>
@@ -489,9 +446,8 @@ public sealed partial class TabsViewModel : ObservableObject
         {
             if (_settings is null || _settings.TabsPanel.AutoShelve == value)
                 return;
-            _settings.TabsPanel.AutoShelve = value;
+            SettingsStore.Change(_settingsStore, _settings, s => s.TabsPanel.AutoShelve = value);
             OnPropertyChanged();
-            Persist();
         }
     }
 
@@ -506,11 +462,10 @@ public sealed partial class TabsViewModel : ObservableObject
     {
         if (option is null || _settings is null)
             return;
-        _settings.TabsPanel.AutoShelveLimit = option.Count;
+        SettingsStore.Change(_settingsStore, _settings, s => s.TabsPanel.AutoShelveLimit = option.Count);
         foreach (var o in ShelveLimitOptions)
             o.IsSelected = ReferenceEquals(o, option);
         OnPropertyChanged(nameof(AutoShelveLimit));
-        Persist();
         ShelveLimitChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -518,18 +473,10 @@ public sealed partial class TabsViewModel : ObservableObject
     public event EventHandler? ShelveLimitChanged;
 
     /// <summary>エディタのタブを一覧に出すか。隠しても閉じるわけではなく、この一覧に出さないだけ。</summary>
-    public bool ShowEditorTabs
-    {
-        get => _editorKind.IsShown;
-        set => _editorKind.IsShown = value;
-    }
+    public bool ShowEditorTabs { get => _editorKind.IsShown; set => _editorKind.IsShown = value; }
 
     /// <summary>ブラウザのタブを一覧に出すか。</summary>
-    public bool ShowBrowserTabs
-    {
-        get => _browserKind.IsShown;
-        set => _browserKind.IsShown = value;
-    }
+    public bool ShowBrowserTabs { get => _browserKind.IsShown; set => _browserKind.IsShown = value; }
 
     /// <summary>TABS内のブラウザタブをURLのホスト名ごとにまとめるか。</summary>
     public bool GroupBrowserTabsByDomain
@@ -548,31 +495,14 @@ public sealed partial class TabsViewModel : ObservableObject
     }
 
     /// <summary>ターミナルのタブを一覧に出すか。</summary>
-    public bool ShowTerminalTabs
-    {
-        get => _terminalKind.IsShown;
-        set => _terminalKind.IsShown = value;
-    }
+    public bool ShowTerminalTabs { get => _terminalKind.IsShown; set => _terminalKind.IsShown = value; }
 
     /// <summary>Viewer のタブを一覧に出すか。</summary>
-    public bool ShowViewerTabs
-    {
-        get => _viewerKind.IsShown;
-        set => _viewerKind.IsShown = value;
-    }
+    public bool ShowViewerTabs { get => _viewerKind.IsShown; set => _viewerKind.IsShown = value; }
 
     /// <summary>いずれかの種別を隠している＝一覧に絞りが効いている。見出しの ⚙ に印を残すのに使う
     /// ——開かなくても「全部は出ていない」と分かる必要がある。</summary>
-    public bool IsFiltered => !(ShowEditorTabs && ShowBrowserTabs && ShowTerminalTabs && ShowViewerTabs);
-
-    /// <summary>その種別の行をいま並べるか（出す設定＋実際に1つ以上ある）。</summary>
-    public bool IsEditorSectionVisible => ShowEditorTabs && EditorTabs.Count > 0;
-    public bool IsBrowserSectionVisible => ShowBrowserTabs && BrowserTabs.Count > 0;
-    public bool IsTerminalSectionVisible => ShowTerminalTabs && TerminalTabs.Count > 0;
-
-    /// <summary>3種とも隠していて、一覧が空になっている。タブが無いのか自分で隠したのかを
-    /// 見分けられないと「壊れた」に見えるので、そのときだけ案内を出す。</summary>
-    public bool IsAllKindsHidden => !ShowEditorTabs && !ShowBrowserTabs && !ShowTerminalTabs && !ShowViewerTabs;
+    public bool IsFiltered => Kinds.Any(kind => !kind.IsShown);
 
     // ===== ペインのヘッダーに出す「いま見ているもの」 =====
     // 帯には、空いている幅に収まるだけのタブを出す（PaneHeaderTabs・§21.4）。
@@ -628,12 +558,11 @@ public sealed partial class TabsViewModel : ObservableObject
         _terminalKind.IsShown = settings?.TabsPanel.ShowTerminal ?? true;
         _viewerKind.IsShown = settings?.TabsPanel.ShowViewer ?? true;
         foreach (var kind in Kinds)
+        {
             kind.PropertyChanged += OnKindRowChanged;
+            kind.Tabs.CollectionChanged += OnTabCollectionChanged;
+        }
         RefreshKindIcons();
-        TerminalTabs.CollectionChanged += OnTabCollectionChanged;
-        ViewerTabs.CollectionChanged += OnTabCollectionChanged;
-        EditorTabs.CollectionChanged += OnTabCollectionChanged;
-        BrowserTabs.CollectionChanged += OnTabCollectionChanged;
         // アプリと同じ寿命なので解除は要らない（フォルダーツリーと同じ扱い）。
         FileIcons.PaletteChanged += (_, _) => RefreshIcons();
     }
@@ -642,10 +571,7 @@ public sealed partial class TabsViewModel : ObservableObject
     {
         AllTabs.Clear();
         NotifySelection();   // 選んでいたタブが閉じられたとき
-        foreach (var tab in EditorTabs) AllTabs.Add(tab);
-        foreach (var tab in BrowserTabs) AllTabs.Add(tab);
-        foreach (var tab in TerminalTabs) AllTabs.Add(tab);
-        foreach (var tab in ViewerTabs) AllTabs.Add(tab);
+        foreach (var tab in Kinds.SelectMany(kind => kind.Tabs)) AllTabs.Add(tab);
         ApplyTileMarks();
         RefreshTabGroupProviders();
         TabsView.Refresh();
@@ -666,47 +592,22 @@ public sealed partial class TabsViewModel : ObservableObject
     /// <summary>種別ごとの表示Providerを更新する。ドメインProviderはBrowserにだけ作る。</summary>
     private void RefreshTabGroupProviders()
     {
-        RefreshTabGroupProvider(_editorKind);
-        RefreshTabGroupProvider(_browserKind);
-        RefreshTabGroupProvider(_terminalKind);
-        RefreshTabGroupProvider(_viewerKind);
+        foreach (var kind in Kinds)
+            RefreshTabGroupProvider(kind);
     }
 
     private void RefreshTabGroupProvider(TabKindRowViewModel provider)
     {
-        var expandedByDomain = provider.DomainGroups
-            .ToDictionary(group => group.Domain, group => group.IsExpanded, StringComparer.OrdinalIgnoreCase);
-
-        provider.DirectTabs.Clear();
+        var collapsed = provider.DomainGroups.Where(group => !group.IsExpanded).Select(group => group.Domain).ToHashSet();
         provider.DomainGroups.Clear();
-
-        if (provider.Kind != TabEntryKind.Browser || !GroupBrowserTabsByDomain)
-        {
-            foreach (var tab in provider.Tabs)
-                provider.DirectTabs.Add(tab);
-            return;
-        }
-
-        foreach (var domainGroup in provider.Tabs
-                     .GroupBy(tab => tab.BrowserDomain ?? string.Empty, StringComparer.Ordinal)
-                     .Where(group => group.Count() > 1))
-        {
-            var domain = string.IsNullOrEmpty(domainGroup.Key) ? "その他" : domainGroup.Key;
-            provider.DomainGroups.Add(new TabDomainGroupViewModel(
-                domain,
-                domainGroup,
-                expandedByDomain.TryGetValue(domain, out var isExpanded) && isExpanded
-                    || !expandedByDomain.ContainsKey(domain)));
-        }
-
-        var groupedTabs = provider.DomainGroups
-            .SelectMany(group => group.Tabs)
-            .ToHashSet();
-        foreach (var tab in provider.Tabs)
-        {
-            if (!groupedTabs.Contains(tab))
-                provider.DirectTabs.Add(tab);
-        }
+        if (provider.Kind == TabEntryKind.Browser && GroupBrowserTabsByDomain)
+            foreach (var domain in provider.Tabs.GroupBy(tab => tab.BrowserDomain ?? "").Where(group => group.Count() > 1))
+            {
+                var group = new TabDomainGroupViewModel(domain.Key, domain);
+                group.IsExpanded = !collapsed.Contains(group.Domain);
+                provider.DomainGroups.Add(group);
+            }
+        provider.DirectTabs.ReplaceAll(provider.Tabs.Except(provider.DomainGroups.SelectMany(group => group.Tabs)));
     }
 
     private void OnKindRowChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -717,22 +618,44 @@ public sealed partial class TabsViewModel : ObservableObject
         foreach (var tab in row.Tabs)
             tab.IsGroupShown = row.IsShown;
 
-        OnPropertyChanged(row.Kind switch
-        {
-            TabEntryKind.Editor => nameof(ShowEditorTabs),
-            TabEntryKind.Browser => nameof(ShowBrowserTabs),
-            TabEntryKind.Viewer => nameof(ShowViewerTabs),
-            _ => nameof(ShowTerminalTabs),
-        });
+        OnPropertyChanged($"Show{row.Kind}Tabs");
         NotifyCounts();
         Persist();
     }
 
-    private void WatchGroupState(TabEntryViewModel tab)
-        => tab.PropertyChanged += OnTabPropertyChanged;
+    private TabKindRowViewModel KindOf(TabEntryKind kind) => Kinds.First(row => row.Kind == kind);
 
-    private void UnwatchGroupState(TabEntryViewModel tab)
-        => tab.PropertyChanged -= OnTabPropertyChanged;
+    private TabEntryViewModel? Find(TabEntryKind kind, Guid id) => KindOf(kind).Tabs.FirstOrDefault(tab => tab.Id == id);
+
+    /// <summary>行を一覧に加える（既定は末尾）。</summary>
+    private void Add(TabEntryViewModel tab, int index = -1)
+    {
+        var kind = KindOf(tab.Kind);
+        tab.IsGroupShown = kind.IsShown;
+        tab.PropertyChanged += OnTabPropertyChanged;
+        kind.Tabs.Insert(index < 0 ? kind.Tabs.Count : index, tab);
+    }
+
+    /// <summary>その種別で前に出ているタブを <paramref name="id"/> にする。</summary>
+    public void SetActive(TabEntryKind kind, Guid id)
+    {
+        foreach (var tab in KindOf(kind).Tabs)
+            tab.IsActive = tab.Id == id;
+    }
+
+    public void Remove(TabEntryKind kind, Guid id)
+    {
+        if (Find(kind, id) is not { } tab)
+            return;
+        tab.PropertyChanged -= OnTabPropertyChanged;
+        KindOf(kind).Tabs.Remove(tab);
+    }
+
+    private void Ask(EventHandler<TabEntryViewModel>? request, TabEntryViewModel? tab, bool allowed = true)
+    {
+        if (tab is not null && allowed)
+            request?.Invoke(this, tab);
+    }
 
     private void OnTabPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -758,51 +681,35 @@ public sealed partial class TabsViewModel : ObservableObject
             || sender is not TabEntryViewModel tab)
             return;
 
-        var row = tab.Kind switch
-        {
-            TabEntryKind.Editor => _editorKind,
-            TabEntryKind.Browser => _browserKind,
-            TabEntryKind.Viewer => _viewerKind,
-            _ => _terminalKind,
-        };
-        if (row.IsShown != tab.IsGroupShown)
-            row.IsShown = tab.IsGroupShown;
+        KindOf(tab.Kind).IsShown = tab.IsGroupShown;
     }
 
     private void NotifyCounts()
     {
-        _editorKind.Count = EditorTabs.Count;
-        _browserKind.Count = BrowserTabs.Count;
-        _terminalKind.Count = TerminalTabs.Count;
-        _viewerKind.Count = ViewerTabs.Count;
+        foreach (var kind in Kinds)
+            kind.Count = kind.Tabs.Count;
         OnPropertyChanged(nameof(TotalCount));
-        OnPropertyChanged(nameof(IsEditorSectionVisible));
-        OnPropertyChanged(nameof(IsBrowserSectionVisible));
-        OnPropertyChanged(nameof(IsTerminalSectionVisible));
-        OnPropertyChanged(nameof(IsAllKindsHidden));
         OnPropertyChanged(nameof(IsFiltered));
     }
 
     private void Persist()
     {
-        if (_settings is null) return;
-        _settings.TabsPanel.ShowEditor = ShowEditorTabs;
-        _settings.TabsPanel.ShowBrowser = ShowBrowserTabs;
-        _settings.TabsPanel.GroupBrowserByDomain = GroupBrowserTabsByDomain;
-        _settings.TabsPanel.ShowTerminal = ShowTerminalTabs;
-        _settings.TabsPanel.ShowViewer = ShowViewerTabs;
-        try { _settingsStore?.Save(_settings); }
-        catch { /* 永続化に失敗しても選択自体は効かせる */ }
+        if (_settings is not null)
+            SettingsStore.Change(_settingsStore, _settings, s =>
+            {
+                s.TabsPanel.ShowEditor = ShowEditorTabs;
+                s.TabsPanel.ShowBrowser = ShowBrowserTabs;
+                s.TabsPanel.GroupBrowserByDomain = GroupBrowserTabsByDomain;
+                s.TabsPanel.ShowTerminal = ShowTerminalTabs;
+                s.TabsPanel.ShowViewer = ShowViewerTabs;
+            });
     }
 
     /// <summary>テーマの明暗が入れ替わったので、種別アイコンを新しい配色で引き直す
     /// （favicon を出しているブラウザタブは対象外）。</summary>
     private void RefreshIcons()
     {
-        foreach (var tab in EditorTabs) tab.RefreshIcon();
-        foreach (var tab in BrowserTabs) tab.RefreshIcon();
-        foreach (var tab in TerminalTabs) tab.RefreshIcon();
-        foreach (var tab in ViewerTabs) tab.RefreshIcon();
+        foreach (var tab in AllTabs) tab.RefreshIcon();
         Shelf.RefreshIcons();
         RefreshKindIcons();
     }
@@ -828,17 +735,14 @@ public sealed partial class TabsViewModel : ObservableObject
             Note = NormalizeNote(note),
             AgentState = AgentStateOf(id),
         };
-        tab.IsGroupShown = ShowTerminalTabs;
-        WatchGroupState(tab);
         tab.SetFileIcon(TerminalIconIndex);
-        TerminalTabs.Add(tab);
+        Add(tab);
         TerminalTraceLog.Current?.Tab(id, "tab-add", name, tab.Title);
     }
 
     public void UpdateTerminalTab(Guid id, string? title)
     {
-        var tab = TerminalTabs.FirstOrDefault(t => t.Id == id);
-        if (tab is null) return;
+        if (Find(TabEntryKind.Terminal, id) is not { } tab) return;
 
         var before = tab.Title.Length;
         tab.Title = TerminalTitle(tab.CustomName, title);
@@ -854,8 +758,7 @@ public sealed partial class TabsViewModel : ObservableObject
     public string? RenameTerminalTab(Guid id, string? customName, string? shellTitle)
     {
         var name = NormalizeCustomName(customName);
-        var tab = TerminalTabs.FirstOrDefault(t => t.Id == id);
-        if (tab is null) return name;
+        if (Find(TabEntryKind.Terminal, id) is not { } tab) return name;
 
         tab.CustomName = name;
         tab.Title = TerminalTitle(name, shellTitle);
@@ -880,7 +783,7 @@ public sealed partial class TabsViewModel : ObservableObject
     public string? SetTerminalTabNote(Guid id, string? note)
     {
         var normalized = NormalizeNote(note);
-        if (TerminalTabs.FirstOrDefault(t => t.Id == id) is { } tab)
+        if (Find(TabEntryKind.Terminal, id) is { } tab)
             tab.Note = normalized;
         return normalized;
     }
@@ -900,8 +803,7 @@ public sealed partial class TabsViewModel : ObservableObject
     /// <summary>ターミナルの行の 2 行目を差し替える（§24.53）。文言は <see cref="TerminalTabSummary"/> が組む。</summary>
     public void SetTerminalStatus(Guid id, TerminalTabStatus status, IReadOnlyList<string>? folders, DateTime nowUtc)
     {
-        var tab = TerminalTabs.FirstOrDefault(t => t.Id == id);
-        if (tab is null) return;
+        if (Find(TabEntryKind.Terminal, id) is not { } tab) return;
 
         var line = TerminalTabSummary.Line(status, folders, nowUtc);
         tab.TerminalSummary = line.Length == 0 ? null : line;
@@ -924,61 +826,25 @@ public sealed partial class TabsViewModel : ObservableObject
 
     private ClaudeAgentState? AgentStateOf(Guid id) => _agentStates.TryGetValue(id, out var state) ? state : null;
 
-    public void ActivateTerminalTab(Guid id)
-    {
-        foreach (var tab in TerminalTabs)
-            tab.IsActive = tab.Id == id;
-    }
-
-    public void RemoveTerminalTab(Guid id)
-    {
-        var tab = TerminalTabs.FirstOrDefault(t => t.Id == id);
-        if (tab is not null)
-        {
-            UnwatchGroupState(tab);
-            TerminalTabs.Remove(tab);
-        }
-    }
-
     public void AddEditorTab(Guid id, string? path, bool isModified, bool isActive)
     {
-        var title = string.IsNullOrWhiteSpace(path)
-            ? "Untitled"
-            : Path.GetFileName(path);
-        if (isModified)
-            title += " *";
-
-        var tab = new TabEntryViewModel(id, TabEntryKind.Editor, title, isActive)
-        {
-            FilePath = RealFilePath(path),
-            IsModified = isModified,
-            IsGroupShown = ShowEditorTabs,
-        };
-        tab.ProblemMark = _problemCounts.For(tab.FilePath);
-        WatchGroupState(tab);
-        tab.SetFileIcon(FileIconIndexFor(path));
-
-        var previewIndex = IndexOfPreviewEditorTab();
-        if (previewIndex >= 0)
-            EditorTabs.Insert(previewIndex, tab);
-        else
-            EditorTabs.Add(tab);
+        var tab = new TabEntryViewModel(id, TabEntryKind.Editor, "", isActive);
+        SetEditorFile(tab, path, isModified);
+        // プレビューのタブは末尾に置いたままにする。
+        Add(tab, EditorTabs.FirstOrDefault(t => t.IsPreview) is { } preview ? EditorTabs.IndexOf(preview) : -1);
     }
 
     public void UpdateEditorTab(Guid id, string? path, bool isModified, bool isMissing = false)
     {
-        var tab = EditorTabs.FirstOrDefault(t => t.Id == id);
-        if (tab is null) return;
-
-        var title = string.IsNullOrWhiteSpace(path)
-            ? "Untitled"
-            : Path.GetFileName(path);
-        if (isModified)
-            title += " *";
-
-        tab.IsModified = isModified;
+        if (Find(TabEntryKind.Editor, id) is not { } tab) return;
         tab.IsMissing = isMissing;
-        tab.Title = title;
+        SetEditorFile(tab, path, isModified);
+    }
+
+    private void SetEditorFile(TabEntryViewModel tab, string? path, bool isModified)
+    {
+        tab.IsModified = isModified;
+        tab.Title = (string.IsNullOrWhiteSpace(path) ? "Untitled" : Path.GetFileName(path)) + (isModified ? " *" : "");
         tab.SetFileIcon(FileIconIndexFor(path));
         tab.FilePath = RealFilePath(path);
         tab.ProblemMark = _problemCounts.For(tab.FilePath);
@@ -1010,77 +876,25 @@ public sealed partial class TabsViewModel : ObservableObject
     /// <summary>エディタタブのプレビュー表示（斜体）を切り替える。</summary>
     public void SetEditorTabPreview(Guid id, bool isPreview)
     {
-        var tab = EditorTabs.FirstOrDefault(t => t.Id == id);
-        if (tab is not null)
-        {
-            tab.IsPreview = isPreview;
-            if (isPreview)
-                MoveEditorTabToEnd(tab);
-        }
-    }
-
-    private void MoveEditorTabToEnd(TabEntryViewModel tab)
-    {
-        var index = EditorTabs.IndexOf(tab);
-        var last = EditorTabs.Count - 1;
-        if (index >= 0 && index < last)
-            EditorTabs.Move(index, last);
-    }
-
-    private int IndexOfPreviewEditorTab()
-    {
-        for (var i = 0; i < EditorTabs.Count; i++)
-        {
-            if (EditorTabs[i].IsPreview)
-                return i;
-        }
-
-        return -1;
-    }
-
-    public void ActivateEditorTab(Guid id)
-    {
-        foreach (var tab in EditorTabs)
-            tab.IsActive = tab.Id == id;
-    }
-
-    public void RemoveEditorTab(Guid id)
-    {
-        var tab = EditorTabs.FirstOrDefault(t => t.Id == id);
-        if (tab is not null)
-        {
-            UnwatchGroupState(tab);
-            EditorTabs.Remove(tab);
-        }
+        if (Find(TabEntryKind.Editor, id) is not { } tab)
+            return;
+        tab.IsPreview = isPreview;
+        if (isPreview && EditorTabs[^1] != tab)
+            EditorTabs.Move(EditorTabs.IndexOf(tab), EditorTabs.Count - 1);
     }
 
     /// <summary>Viewer ペインのタブの並びを写す（行は作り直さず、題・状態・並びだけ合わせる）。</summary>
     public void SetViewerTabs(IReadOnlyList<ViewerTabRow> rows)
     {
-        for (var i = ViewerTabs.Count - 1; i >= 0; i--)
-        {
-            if (rows.All(row => row.Id != ViewerTabs[i].Id))
-            {
-                UnwatchGroupState(ViewerTabs[i]);
-                ViewerTabs.RemoveAt(i);
-            }
-        }
+        foreach (var gone in ViewerTabs.ExceptBy(rows.Select(row => row.Id), tab => tab.Id).ToList())
+            Remove(TabEntryKind.Viewer, gone.Id);
         for (var i = 0; i < rows.Count; i++)
         {
             var row = rows[i];
-            var tab = ViewerTabs.FirstOrDefault(t => t.Id == row.Id);
-            if (tab is null)
-            {
-                tab = new TabEntryViewModel(row.Id, TabEntryKind.Viewer, row.Title, row.IsActive) { IsGroupShown = ShowViewerTabs };
-                WatchGroupState(tab);
-                ViewerTabs.Insert(Math.Min(i, ViewerTabs.Count), tab);
-            }
-            else
-            {
-                var at = ViewerTabs.IndexOf(tab);
-                if (at != i && i < ViewerTabs.Count)
-                    ViewerTabs.Move(at, i);
-            }
+            if (Find(TabEntryKind.Viewer, row.Id) is not { } tab)
+                Add(tab = new TabEntryViewModel(row.Id, TabEntryKind.Viewer, row.Title, row.IsActive), i);
+            else if (ViewerTabs[i] != tab)
+                ViewerTabs.Move(ViewerTabs.IndexOf(tab), i);
             tab.Title = row.Title;
             tab.IsActive = row.IsActive;
             tab.FilePath = row.FilePath;
@@ -1100,13 +914,9 @@ public sealed partial class TabsViewModel : ObservableObject
             TabEntryKind.Browser,
             BrowserTitle(title),
             isActive,
-            _icons.GetBrowserDefaultIcon())
-        {
-            IsGroupShown = ShowBrowserTabs,
-        };
+            _icons.GetBrowserDefaultIcon());
         tab.SetBrowserUrl(url);
-        WatchGroupState(tab);
-        BrowserTabs.Add(tab);
+        Add(tab);
     }
 
     public void UpdateBrowserTab(
@@ -1115,8 +925,7 @@ public sealed partial class TabsViewModel : ObservableObject
         string? url = null,
         bool commitNavigationUrl = false)
     {
-        var tab = BrowserTabs.FirstOrDefault(t => t.Id == id);
-        if (tab is null) return;
+        if (Find(TabEntryKind.Browser, id) is not { } tab) return;
 
         tab.Title = BrowserTitle(title);
         if (commitNavigationUrl)
@@ -1129,8 +938,7 @@ public sealed partial class TabsViewModel : ObservableObject
     /// ナビゲーション中はこの値を再計算せず、完了時に正式なURLで更新する。</summary>
     public void PrepareBrowserNavigation(Guid id, string? url)
     {
-        var tab = BrowserTabs.FirstOrDefault(t => t.Id == id);
-        if (tab is null)
+        if (Find(TabEntryKind.Browser, id) is not { } tab)
             return;
 
         tab.SetBrowserUrl(url);
@@ -1138,37 +946,8 @@ public sealed partial class TabsViewModel : ObservableObject
         TabsView.Refresh();
     }
 
-    public void ActivateBrowserTab(Guid id)
-    {
-        foreach (var tab in BrowserTabs)
-            tab.IsActive = tab.Id == id;
-    }
-
-    public void RemoveBrowserTab(Guid id)
-    {
-        var tab = BrowserTabs.FirstOrDefault(t => t.Id == id);
-        if (tab is not null)
-        {
-            UnwatchGroupState(tab);
-            BrowserTabs.Remove(tab);
-        }
-    }
-
-    public void ActivateViewerTab(Guid id)
-    {
-        foreach (var tab in ViewerTabs)
-            tab.IsActive = tab.Id == id;
-    }
-
     public void UpdateTabIcon(Guid id, ImageSource? icon)
-    {
-        var tab = TerminalTabs.FirstOrDefault(t => t.Id == id)
-               ?? EditorTabs.FirstOrDefault(t => t.Id == id)
-               ?? BrowserTabs.FirstOrDefault(t => t.Id == id);
-
-        if (tab is not null)
-            tab.SetCustomIcon(icon);
-    }
+        => AllTabs.FirstOrDefault(tab => tab.Id == id)?.SetCustomIcon(icon);
 
     private static string BrowserTitle(string? title)
         => title?.Trim() ?? string.Empty;
@@ -1198,10 +977,7 @@ public sealed partial class TabsViewModel : ObservableObject
 
     [RelayCommand]
     private void CloseTab(TabEntryViewModel? tab)
-    {
-        if (tab is not null)
-            TabCloseRequested?.Invoke(this, tab);
-    }
+        => Ask(TabCloseRequested, tab);
 
     // ===== 複数選択（§24.130） =====
 
@@ -1334,10 +1110,7 @@ public sealed partial class TabsViewModel : ObservableObject
 
     [RelayCommand]
     private void UntileTab(TabEntryViewModel? tab)
-    {
-        if (tab is not null)
-            TabUntileRequested?.Invoke(this, tab);
-    }
+        => Ask(TabUntileRequested, tab);
 
     [RelayCommand]
     private void CloseSelectedTabs()
@@ -1350,69 +1123,42 @@ public sealed partial class TabsViewModel : ObservableObject
 
     [RelayCommand]
     private void CloseOtherTabs(TabEntryViewModel? tab)
-    {
-        if (tab is not null)
-            TabCloseOthersRequested?.Invoke(this, tab);
-    }
+        => Ask(TabCloseOthersRequested, tab);
 
     [RelayCommand]
     private void CloseAllTabs(TabEntryViewModel? tab)
-    {
-        if (tab is not null)
-            TabCloseAllRequested?.Invoke(this, tab);
-    }
+        => Ask(TabCloseAllRequested, tab);
 
     [RelayCommand]
     private void CloseTabsAfter(TabEntryViewModel? tab)
-    {
-        if (tab is not null)
-            TabCloseAfterRequested?.Invoke(this, tab);
-    }
+        => Ask(TabCloseAfterRequested, tab);
 
     [RelayCommand]
     private void CloseTabsBefore(TabEntryViewModel? tab)
-    {
-        if (tab is not null)
-            TabCloseBeforeRequested?.Invoke(this, tab);
-    }
+        => Ask(TabCloseBeforeRequested, tab);
 
     [RelayCommand]
     private void DetachTab(TabEntryViewModel? tab)
-    {
-        if (tab is not null)
-            TabDetachRequested?.Invoke(this, tab);
-    }
+        => Ask(TabDetachRequested, tab);
 
     [RelayCommand]
     private void RenameTab(TabEntryViewModel? tab)
-    {
-        if (tab is { CanRename: true })
-            TabRenameRequested?.Invoke(this, tab);
-    }
+        => Ask(TabRenameRequested, tab, tab?.CanRename == true);
 
     [RelayCommand]
     private void EditTabNote(TabEntryViewModel? tab)
-    {
-        if (tab is { CanRename: true })
-            TabNoteRequested?.Invoke(this, tab);
-    }
+        => Ask(TabNoteRequested, tab, tab?.CanRename == true);
 
     [RelayCommand]
     private void StartClaudeInNewTab(TabEntryViewModel? tab)
-    {
-        if (tab is { CanRename: true })
-            ClaudeInNewTabRequested?.Invoke(this, tab);
-    }
+        => Ask(ClaudeInNewTabRequested, tab, tab?.CanRename == true);
 
     /// <summary>行の右クリック「ピン留め／ピン留めを外す」（§24.29）。</summary>
     public event EventHandler<TabEntryViewModel>? TabPinToggled;
 
     [RelayCommand]
     private void TogglePinTab(TabEntryViewModel? tab)
-    {
-        if (tab is { CanShelve: true })
-            TabPinToggled?.Invoke(this, tab);
-    }
+        => Ask(TabPinToggled, tab, tab?.CanShelve == true);
 
     /// <summary>ファイルの、ほかのワークツリーでの同じ相対パス（§24.80）。ShellWindow が Git ペインのワークツリー一覧をつなぐ。</summary>
     public Func<string, Task<IReadOnlyList<WorktreeCounterpart>>>? WorktreeCounterpartsFor { get; set; }
@@ -1432,34 +1178,22 @@ public sealed partial class TabsViewModel : ObservableObject
     /// 一覧はコレクションの変更で組み直されるので、ここでは並びを変えるだけ。</summary>
     public void MoveTab(Guid id, Guid targetId)
     {
-        foreach (var tabs in new[] { EditorTabs, BrowserTabs, TerminalTabs })
-        {
-            var from = IndexOf(tabs, id);
-            var to = IndexOf(tabs, targetId);
-            if (from >= 0 && to >= 0)
+        foreach (var kind in Kinds)
+            if (Find(kind.Kind, id) is { } tab && Find(kind.Kind, targetId) is { } target)
             {
-                tabs.Move(from, to);
+                kind.Tabs.Move(kind.Tabs.IndexOf(tab), kind.Tabs.IndexOf(target));
                 return;
             }
-        }
-
-        static int IndexOf(ObservableCollection<TabEntryViewModel> tabs, Guid id)
-        {
-            for (var i = 0; i < tabs.Count; i++)
-                if (tabs[i].Id == id)
-                    return i;
-            return -1;
-        }
     }
 
-    /// <summary>行のピン留め表示を合わせる（復元・切替で行を作り直したとき）。</summary>
     /// <summary>ブラウザのタブを休ませた／起こした（<see cref="BrowserTabSleepPolicy"/>）。</summary>
     public void SetBrowserTabSleeping(Guid id, bool sleeping)
     {
-        if (BrowserTabs.FirstOrDefault(t => t.Id == id) is { } tab)
+        if (Find(TabEntryKind.Browser, id) is { } tab)
             tab.IsSleeping = sleeping;
     }
 
+    /// <summary>行のピン留め表示を合わせる（復元・切替で行を作り直したとき）。</summary>
     public void SetTabPinned(Guid id, bool pinned)
     {
         if (EditorTabs.Concat(BrowserTabs).FirstOrDefault(t => t.Id == id) is { } tab)
@@ -1468,10 +1202,7 @@ public sealed partial class TabsViewModel : ObservableObject
 
     [RelayCommand]
     private void ShelveTab(TabEntryViewModel? tab)
-    {
-        if (tab is { CanShelve: true })
-            TabShelveRequested?.Invoke(this, tab);
-    }
+        => Ask(TabShelveRequested, tab, tab?.CanShelve == true);
 
     [RelayCommand]
     private void NewTab(TabEntryKind kind)
@@ -1483,10 +1214,7 @@ public sealed partial class TabsViewModel : ObservableObject
 
     [RelayCommand]
     private void CopyPath(TabEntryViewModel? tab)
-    {
-        if (tab?.FilePath is { Length: > 0 } path)
-            ClipboardText.Set(path);
-    }
+        => ClipboardText.Set(tab?.FilePath);
 
     /// <summary>所属するワークスペースフォルダーからの相対パスを写す。マルチルートでは所属フォルダーが基準、どこにも属さなければフルパスのまま（ツリーの「相対パス」と同じ）。</summary>
     [RelayCommand]
@@ -1500,31 +1228,19 @@ public sealed partial class TabsViewModel : ObservableObject
 
     [RelayCommand]
     private void CopyFileName(TabEntryViewModel? tab)
-    {
-        if (tab?.FilePath is { Length: > 0 } path)
-            ClipboardText.Set(Path.GetFileName(path));
-    }
+        => ClipboardText.Set(Path.GetFileName(tab?.FilePath));
 
     [RelayCommand]
     private void CopyFolderPath(TabEntryViewModel? tab)
-    {
-        if (tab?.FilePath is { Length: > 0 } path && Path.GetDirectoryName(path) is { Length: > 0 } folder)
-            ClipboardText.Set(folder);
-    }
+        => ClipboardText.Set(tab?.FilePath is { Length: > 0 } path ? Path.GetDirectoryName(path) : null);
 
     [RelayCommand]
     private void CopyBrowserTitle(TabEntryViewModel? tab)
-    {
-        if (!string.IsNullOrWhiteSpace(tab?.Title))
-            ClipboardText.Set(tab.Title.Trim());
-    }
+        => ClipboardText.Set(tab?.Title.Trim());
 
     [RelayCommand]
     private void CopyBrowserDomain(TabEntryViewModel? tab)
-    {
-        if (tab?.BrowserDomain is { Length: > 0 } domain)
-            ClipboardText.Set(domain);
-    }
+        => ClipboardText.Set(tab?.BrowserDomain);
 
     /// <summary>ブラウザのタブの URL を写す（§24.46）。タブを前に出さずに済む。</summary>
     [RelayCommand]

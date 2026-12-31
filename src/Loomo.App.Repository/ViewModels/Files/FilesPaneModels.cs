@@ -206,6 +206,53 @@ public sealed partial class FilesPlaceGroup(string name, IReadOnlyList<FilesPlac
 /// WPF 無しでそのまま検証できる。</summary>
 public static class FilesListing
 {
+    /// <summary>読んだ一覧。<paramref name="Missing"/> はフォルダーそのものが無いとき。</summary>
+    public readonly record struct ReadResult(List<FileEntryViewModel> Items, bool ReadFailed = false, bool Missing = false);
+
+    /// <summary>フォルダーの直下を読む。Git の状態は一覧を集めたあとで一括で照会する（<see cref="ReadGitMarks"/>）——
+    /// 項目ごとに check-ignore を起動すると、件数ぶん同期プロセスを起動して UI を固める。</summary>
+    public static ReadResult Read(string folder, CancellationToken ct)
+    {
+        if (folder.Length == 0 || !Directory.Exists(folder))
+            return new ReadResult([], Missing: folder.Length > 0);
+
+        var items = new List<FileEntryViewModel>();
+        try
+        {
+            foreach (var path in Directory.EnumerateFileSystemEntries(folder))
+            {
+                ct.ThrowIfCancellationRequested();
+                try
+                {
+                    FileSystemInfo info = Directory.Exists(path) ? new DirectoryInfo(path) : new FileInfo(path);
+                    items.Add(new FileEntryViewModel(path, info is DirectoryInfo, (info as FileInfo)?.Length ?? 0,
+                        info.LastWriteTime, (info.Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0));
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // 読めない項目（別プロセスが消した直後など）はその1件だけ落とす。
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new ReadResult([], ReadFailed: true);
+        }
+        return new ReadResult(items);
+    }
+
+    /// <summary>行に付ける Git の状態と、リポジトリの根のフォルダー行の印（§40.8.2）。git を起動するので背景で呼ぶ。</summary>
+    public static List<(FileEntryViewModel Entry, GitChangeKind Status, RepositoryChipViewModel? Chip)> ReadGitMarks(
+        GitWorkspaceStatus git, GitRepositoryChips? chips, IReadOnlyList<FileEntryViewModel> entries,
+        string folder, bool fresh, CancellationToken ct)
+    {
+        if (fresh && git.Catalog.RepositoryFor(folder) is { } here)
+            git.Load(here.Root, fresh: true, ct);
+        var statuses = git.StatusesForPaths(entries.Select(entry => (entry.FullPath, entry.IsDirectory)).ToList(), ct);
+        return entries.Select(entry => (entry, statuses.GetValueOrDefault(entry.FullPath, GitChangeKind.None),
+            entry.IsDirectory ? chips?.ForRootPath(entry.FullPath) : null)).ToList();
+    }
+
     /// <summary>絞り込み → 並べ替えを適用した表示順を返す。フォルダーは常に先（ファイル管理の作法で、
     /// 並べ替え列を変えても入れ替わらない）。</summary>
     public static List<FileEntryViewModel> Arrange(

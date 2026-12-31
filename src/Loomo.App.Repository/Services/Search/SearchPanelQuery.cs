@@ -170,23 +170,39 @@ public static class WorkspaceFolderSuggestions
             return SuggestSubfolders(folders[0], dirPart, prefix);
 
         if (string.IsNullOrEmpty(dirPart))
-            return folders.Select(LabelFor)
+            return folders.Select(WorkspacePaths.FolderName)
                 .Where(name => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                 .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
                 .Take(MaxResults)
                 .ToList();
 
-        var nameSep = dirPart.IndexOf('/');
-        var rootName = nameSep >= 0 ? dirPart[..nameSep] : dirPart;
-        var restDir = nameSep >= 0 ? dirPart[(nameSep + 1)..] : "";
-        var folder = folders.FirstOrDefault(path =>
-            string.Equals(LabelFor(path), rootName, StringComparison.OrdinalIgnoreCase));
-        if (folder is null)
-            return empty;
+        var (folder, rootName, restDir) = SplitRoot(folders, dirPart);
+        return folder is null
+            ? empty
+            : SuggestSubfolders(folder, restDir, prefix).Select(path => rootName + "/" + path).ToList();
+    }
 
-        return SuggestSubfolders(folder, restDir, prefix)
-            .Select(path => rootName + "/" + path)
-            .ToList();
+    private static (string? Folder, string RootName, string SubPath) SplitRoot(IReadOnlyList<string> folders, string path)
+    {
+        var parts = path.Split('/', 2);
+        return (folders.FirstOrDefault(folder =>
+            string.Equals(WorkspacePaths.FolderName(folder), parts[0], StringComparison.OrdinalIgnoreCase)),
+            parts[0], parts.ElementAtOrDefault(1) ?? "");
+    }
+
+    /// <summary>検索フォルダー欄の入力を、サービスへ渡す検索開始フォルダーにする。空＝全ルート（null）。単一ルートは
+    /// そのまま渡す（サービス側でワークスペースルート相対として解決）。マルチルートは先頭の区切りをワークスペース
+    /// フォルダーの名前として解決し、絶対パスにする（同名サブフォルダーの取り違えを防ぐ）。名前解決できなければそのまま渡す
+    /// （サービス側の「各フォルダーへ順に試す」に任せる）。</summary>
+    public static string? Resolve(IReadOnlyList<string> folders, string? input)
+    {
+        if (string.IsNullOrWhiteSpace(input))
+            return null;
+        var raw = input.Trim();
+        if (folders.Count <= 1 || SplitRoot(folders, raw.Replace('\\', '/')) is not ({ } folder, _, var rest))
+            return raw;
+        try { return rest.Length == 0 ? folder : Path.GetFullPath(rest, folder); }
+        catch { return folder; }
     }
 
     private static List<string> SuggestSubfolders(string root, string dirPart, string prefix)
@@ -211,12 +227,6 @@ public static class WorkspaceFolderSuggestions
                 .ToList();
         }
         catch { return empty; }
-    }
-
-    private static string LabelFor(string fullPath)
-    {
-        var name = Path.GetFileName(fullPath.TrimEnd('\\', '/'));
-        return string.IsNullOrEmpty(name) ? fullPath : name;
     }
 }
 
@@ -334,9 +344,12 @@ public sealed class SearchPanelQuery
         return new SearchPanelResult(roots, status);
     }
 
-    public async Task<SearchPanelResult> AdvancedAsync(AdvancedSearchOptions options, string? searchRoot,
-        CancellationToken cancellationToken)
+    public async Task<SearchPanelResult> AdvancedAsync(AdvancedSearchCriteria criteria, bool caseSensitive, bool useRegex,
+        string? searchRoot, CancellationToken cancellationToken)
     {
+        var (options, error) = criteria.ToOptions(caseSensitive, useRegex);
+        if (options is null)
+            return new SearchPanelResult([], error);
         var hits = await _search.SearchFilesAsync(options, cancellationToken, searchRoot);
         var groups = await Task.Run(() => hits.Select(hit => new SearchFileGroup(hit)).ToList(), cancellationToken);
         var roots = await Task.Run(() => _mapper.Map(groups), cancellationToken);
@@ -347,6 +360,70 @@ public sealed class SearchPanelQuery
                 ? $"{groups.Count} ファイル / {matchCount} 件"
                 : $"{groups.Count} ファイル";
         return new SearchPanelResult(roots, status);
+    }
+
+    private const string NoLanguageServer = "言語サーバーが未接続です（対象コードのファイルを開いてください）";
+
+    /// <summary>この部屋のターミナルのタブ全部のテキストを検索し、タブごとのグループに一致を並べる（§24.67）。
+    /// まだ表示していないタブは <paramref name="host"/>（常駐ホスト）の画面を探してもらい、表示済みのタブの後ろに並べる。</summary>
+    public async Task<SearchPanelResult> TerminalAsync(string query,
+        Func<string, bool, IReadOnlyList<TerminalSearchHit>>? shown, Func<string, Task<IReadOnlyList<TerminalSearchHit>>>? host)
+    {
+        if (shown is null)
+            return new SearchPanelResult([], "ターミナルがありません");
+        // 大小区別はターミナル検索では区別しない（コマンドパレットの $ 検索と揃える）。
+        var hits = shown(query, false).ToList();
+        if (host is not null)
+            hits.AddRange(await host(query));
+        if (hits.Count == 0)
+            return new SearchPanelResult([], "一致なし");
+
+        const int max = 1000;
+        // ターミナルはフォルダー階層を持たないので、タブごとのグループをルート直下に並べる。
+        var groups = TerminalGroups(hits.Take(max));
+        var tabs = groups.Count > 1 ? $"（{groups.Count} タブ）" : "";
+        return new SearchPanelResult(_mapper.Map(groups), (hits.Count > max ? $"{max}+ 件" : $"{hits.Count} 件") + tabs);
+    }
+
+    /// <summary>ターミナル検索の一致をタブごとのグループにする。並びは供給口が返した順（前面のタブが先）を保つ——
+    /// 木の組み立ては名前で並べ替えるので、見出しの頭に順番を振って押さえる。見出しの「/」はフォルダーの区切りに
+    /// 読まれるので全角にする。</summary>
+    internal static IReadOnlyList<SearchFileGroup> TerminalGroups(IEnumerable<TerminalSearchHit> hits)
+    {
+        var byTab = hits.GroupBy(h => h.TabId).ToList();
+        return byTab.Select((g, i) =>
+        {
+            var title = (g.First().TabTitle is { Length: > 0 } t ? $"ターミナル「{t}」" : "ターミナル").Replace('/', '／');
+            var label = byTab.Count > 1 ? $"{i + 1}. {title}" : title;
+            return new SearchFileGroup("", label, g.Select(SearchMatchItem.ForTerminal));
+        }).ToList();
+    }
+
+    /// <summary>接続中の言語サーバーへワークスペースシンボル検索を投げ、ファイル別にまとめる。ローカルパスへ
+    /// 解決できないシンボルは除く。</summary>
+    public async Task<SearchPanelResult> SymbolsAsync(string query, bool isClass,
+        Func<string, bool, CancellationToken, Task<SymbolSearchResult>>? provider, IWorkspaceService workspace,
+        CancellationToken cancellationToken)
+    {
+        if (provider is null || await provider(query, isClass, cancellationToken) is not { HasConnection: true, Symbols: var symbols })
+            return new SearchPanelResult([], NoLanguageServer);
+        if (symbols.Count == 0)
+            return new SearchPanelResult([], $"一致なし（{(isClass ? "クラス" : "シンボル")}）");
+
+        const int max = 500;
+        var groups = symbols.Take(max)
+            .Select(symbol => (Symbol: symbol, Path: LspLocalPath.TryFromUri(symbol.Location?.Uri)))
+            .Where(hit => hit.Path is not null)
+            .GroupBy(hit => hit.Path!, hit => hit.Symbol, StringComparer.OrdinalIgnoreCase)
+            .Select(group =>
+            {
+                var relative = workspace.ToDisplayPath(group.Key);
+                return new SearchFileGroup(group.Key, relative, group.Select(symbol => SearchMatchItem.ForSymbol(
+                    group.Key, relative,
+                    (symbol.Location?.Range?.Start?.Line ?? 0) + 1, (symbol.Location?.Range?.Start?.Character ?? 0) + 1,
+                    string.IsNullOrEmpty(symbol.ContainerName) ? symbol.Name : $"{symbol.Name}  ·  {symbol.ContainerName}")));
+            }).ToList();
+        return new SearchPanelResult(_mapper.Map(groups), symbols.Count > max ? $"{max}+ 件" : $"{symbols.Count} 件");
     }
 
     /// <summary>1ファイル内の <paramref name="query"/> の全一致を <paramref name="replacement"/> へ置換して

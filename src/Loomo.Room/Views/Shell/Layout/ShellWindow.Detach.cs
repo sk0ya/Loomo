@@ -161,7 +161,7 @@ public partial class ShellWindow {
         ViewportTree.Detach(tab.View);
         _terminalTabs.RemoveAt(index);
         CurrentTerminalWorkspace.Detached.Add(tab);
-        _vm.Tabs.RemoveTerminalTab(id);
+        _vm.Tabs.Remove(TabEntryKind.Terminal, id);
         _terminalViews?.RemoveTab(id);
         CompleteTerminalRemoval(index, wasActive, focus: false);
         Detached.Detach(CreateTerminalItem(tab));

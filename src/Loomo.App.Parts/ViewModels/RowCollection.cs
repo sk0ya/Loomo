@@ -1,12 +1,10 @@
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
-using System.ComponentModel;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
 /// <summary>
-/// 差分の行のコレクション。中身を丸ごと差し替えるときに、変更の知らせを 1 回（Reset）だけ出す。
+/// 中身を丸ごと差し替えるときに、変更の知らせを 1 回（Reset）だけ出す。
 /// 1 行ずつ Add すると数千行のファイルで知らせが数千回飛び、そのたびに UI スレッドで受け手が走る。
 /// </summary>
 public sealed class RowCollection<T> : ObservableCollection<T>

@@ -49,7 +49,7 @@ public sealed class PaneHeaderTabsScene : IScene
 
     public IEnumerable<SceneStep> Steps(FrameworkElement root) =>
     [
-        new("switch", () => _all.ForEach(t => t.ActivateEditorTab(_editors[0]))),
+        new("switch", () => _all.ForEach(t => t.SetActive(TabEntryKind.Editor, _editors[0]))),
         new("preview-missing", () => _all.ForEach(t =>
         {
             t.SetEditorTabPreview(_editors[0], true);
@@ -59,8 +59,8 @@ public sealed class PaneHeaderTabsScene : IScene
         new("dragged", () => _all[1].EditorHeader.Items[2].IsDragged = true),
         new("few", () => _all.ForEach(t =>
         {
-            foreach (var id in _editors.Skip(1)) t.RemoveEditorTab(id);
-            foreach (var id in _terminals) t.RemoveTerminalTab(id);
+            foreach (var id in _editors.Skip(1)) t.Remove(TabEntryKind.Editor, id);
+            foreach (var id in _terminals) t.Remove(TabEntryKind.Terminal, id);
         })),
     ];
 

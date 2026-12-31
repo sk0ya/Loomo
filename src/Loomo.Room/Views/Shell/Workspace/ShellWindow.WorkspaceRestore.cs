@@ -75,7 +75,7 @@ public partial class ShellWindow {
             return;
         _deferredEditorActivation = (activeId, viewLayout);
         _activeEditorTab = tab;
-        _vm.Tabs.ActivateEditorTab(activeId);
+        _vm.Tabs.SetActive(TabEntryKind.Editor, activeId);
     }
     /// <summary>作らずに置いたエディタを、ペインが出たら作る。ペインを組み直した直後（配置の組み立ての最後）に呼ばれる。
     /// その場で作る——後へ回すと、キーでエディタへ移った直後のフォーカスが空のペインへ落ちる。</summary>

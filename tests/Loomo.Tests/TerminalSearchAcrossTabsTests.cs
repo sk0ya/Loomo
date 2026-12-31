@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.App.ViewModels;
 using Xunit;
 
@@ -17,7 +18,7 @@ public sealed class TerminalSearchAcrossTabsTests
     [Fact]
     public void Groups_hits_by_tab_keeping_the_provider_order()
     {
-        var groups = SearchPanelViewModel.TerminalSearchGroups(
+        var groups = SearchPanelQuery.TerminalGroups(
             [Hit(TabB, "build", 3), Hit(TabB, "build", 9), Hit(TabA, "pwsh", 1)]);
 
         Assert.Equal(new[] { "1. ターミナル「build」", "2. ターミナル「pwsh」" }, groups.Select(g => g.RelativePath));
@@ -28,14 +29,14 @@ public sealed class TerminalSearchAcrossTabsTests
     [Fact]
     public void A_single_tab_needs_no_number()
     {
-        var groups = SearchPanelViewModel.TerminalSearchGroups([Hit(TabA, "pwsh", 1)]);
+        var groups = SearchPanelQuery.TerminalGroups([Hit(TabA, "pwsh", 1)]);
         Assert.Equal("ターミナル「pwsh」", Assert.Single(groups).RelativePath);
     }
 
     [Fact]
     public void A_slash_in_the_tab_title_does_not_become_a_folder()
     {
-        var groups = SearchPanelViewModel.TerminalSearchGroups([Hit(TabA, "api/server", 1)]);
+        var groups = SearchPanelQuery.TerminalGroups([Hit(TabA, "api/server", 1)]);
         var group = Assert.Single(groups);
         Assert.Equal("", group.FolderPath);
         Assert.Equal("ターミナル「api／server」", group.FileName);
@@ -44,7 +45,7 @@ public sealed class TerminalSearchAcrossTabsTests
     [Fact]
     public void Hits_without_a_tab_fall_back_to_the_plain_heading()
     {
-        var groups = SearchPanelViewModel.TerminalSearchGroups([new TerminalSearchHit(0, 0, 3, "foo")]);
+        var groups = SearchPanelQuery.TerminalGroups([new TerminalSearchHit(0, 0, 3, "foo")]);
         Assert.Equal("ターミナル", Assert.Single(groups).RelativePath);
     }
 }

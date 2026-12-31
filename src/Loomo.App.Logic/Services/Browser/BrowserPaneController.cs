@@ -412,7 +412,7 @@ internal sealed partial class BrowserPaneController
         tab.View.NavigationCompleted -= OnBrowserNavigationCompleted;
         tab.View.Dispose();
         _browserTabs.RemoveAt(index);
-        _vm.Tabs.RemoveBrowserTab(id);
+        _vm.Tabs.Remove(TabEntryKind.Browser, id);
         Views.RemoveTab(id);
         if (!wasActive) {
             if (wasShown)
@@ -444,7 +444,7 @@ internal sealed partial class BrowserPaneController
         _tabs.MarkActive(tab);   // 見た時刻・選んでいるタブ・Ctrl+Tab の並び・棚（§24.29・§24.65）
         MarkBrowserTabShown(tab);
         _browser.SetActiveView(tab.View);
-        _vm.Tabs.ActivateBrowserTab(id);
+        _vm.Tabs.SetActive(TabEntryKind.Browser, id);
         var url = BrowserDisplayMapper.CurrentUrl(tab.View.TryUrl(), tab.PendingUrl);
         BrowserAddressSuggestions.SetText(url ?? string.Empty);
         // 題は CurrentTitle から読む——まだ実体化していない復元タブの DocumentTitle は空で、

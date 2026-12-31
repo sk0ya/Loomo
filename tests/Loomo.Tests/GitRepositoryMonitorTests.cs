@@ -62,6 +62,7 @@ public sealed class GitRepositoryMonitorTests : IDisposable
         live.Dispose();
         live.Dispose();   // 二度閉じても数を崩さない
         await Task.Delay(500);   // 走りかけの確認が終わるまで
+        await UntilAsync(() => !_monitor.IsChecking, "走りかけの確認が終わる");   // 混んでいると git が 0.5 秒で返らない
         File.WriteAllText(FilePath, "1\n2\n3\n4\n");
         await Task.Delay(500);
         Assert.Equal(2, _changes);

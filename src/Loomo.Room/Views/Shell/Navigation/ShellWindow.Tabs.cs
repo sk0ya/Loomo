@@ -81,7 +81,7 @@ public partial class ShellWindow {
         if (Directory.Exists(tab.View.WorkingDirectory))
             _terminal.SetWorkingDirectory(tab.View.WorkingDirectory);
         profile?.Lap("terminal.cwd");
-        _vm.Tabs.ActivateTerminalTab(id);
+        _vm.Tabs.SetActive(TabEntryKind.Terminal, id);
         profile?.Lap("terminal.tabVm");
         SaveActiveWorkspaceSnapshot();
         profile?.Lap("terminal.bookkeeping");
@@ -91,7 +91,7 @@ public partial class ShellWindow {
         _terminal.Attach(tab.View);
         if (Directory.Exists(tab.View.WorkingDirectory))
             _terminal.SetWorkingDirectory(tab.View.WorkingDirectory);
-        _vm.Tabs.ActivateTerminalTab(tab.Id);
+        _vm.Tabs.SetActive(TabEntryKind.Terminal, tab.Id);
     }
     private async Task CloseTerminalTabAsync(Guid id) {
         if (DetachedTerminalItem(id) is { } detached) {
@@ -107,7 +107,7 @@ public partial class ShellWindow {
         // ワークスペースが切り替わったりして index が別のタブ（か範囲の外）を指し、預けたシェルまで殺す。
         ViewportTree.Detach(tab.View);
         _terminalTabs.RemoveAt(index);
-        _vm.Tabs.RemoveTerminalTab(id);
+        _vm.Tabs.Remove(TabEntryKind.Terminal, id);
         _terminalViews?.RemoveTab(id);
         ForgetTerminal(id);
         var ending = EndTerminalAsync(tab);   // 預け先のワークスペースは、ここで（次のタブを前に出す前に）決まる
@@ -159,7 +159,7 @@ public partial class ShellWindow {
         _tabs.MarkActive(tab);   // 見た時刻・選んでいるタブ・Ctrl+Tab の並び・棚（§24.29・§24.65）
         _editor.Attach(tab.Control);
         profile?.Lap("editor.serviceAttach");
-        _vm.Tabs.ActivateEditorTab(id);
+        _vm.Tabs.SetActive(TabEntryKind.Editor, id);
         profile?.Lap("editor.tabVm");
         SyncSharedStatusBar(tab);
         SupportPane.SwitchEditorSupportSource(tab);
@@ -174,7 +174,7 @@ public partial class ShellWindow {
         _tabs.MarkActive(tab);
         _editorViews?.MarkFocused(tab.Id);   // 並べて映しているなら、その区画を選ぶ（§24.131）
         _editor.Attach(tab.Control);
-        _vm.Tabs.ActivateEditorTab(tab.Id);
+        _vm.Tabs.SetActive(TabEntryKind.Editor, tab.Id);
         SyncSharedStatusBar(tab);
         SupportPane.SwitchEditorSupportSource(tab);
         RoomTrail.RecordTrailEditorTab(tab);
@@ -230,7 +230,7 @@ public partial class ShellWindow {
             EditWait.TabClosed(closedPath);   // EDITOR として開いたファイルなら呼び出し元へ返す（§38.5）
         }
         _editorTabs.RemoveAt(index);
-        _vm.Tabs.RemoveEditorTab(id);
+        _vm.Tabs.Remove(TabEntryKind.Editor, id);
         _editorViews?.RemoveTab(id);
         if (tab.IsRealized)
             _editorDocumentEvents.RaiseClosed(tab.Control);

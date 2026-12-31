@@ -1,15 +1,30 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using sk0ya.Loomo.App.Services;
 
 namespace sk0ya.Loomo.App.ViewModels;
+
+/// <summary>サイトのアイコン（favicon）を出す行。絵は最初に描かれるときに頼み、届いたら知らせる。</summary>
+public abstract class BrowserIconItem : ObservableObject
+{
+    private FaviconSlot? _iconSlot;
+
+    private protected abstract FaviconSlot CreateIconSlot(Action changed);
+
+    public ImageSource? Icon => (_iconSlot ??= CreateIconSlot(() =>
+    {
+        OnPropertyChanged(nameof(Icon));
+        OnPropertyChanged(nameof(HasIcon));
+    })).Get();
+
+    public bool HasIcon => Icon is not null;
+}
 
 /// <summary>ブックマーク一覧の1行に共通するもの（＝段の深さ）。フォルダーの行とブックマークの行を
 /// <b>1つの ItemsControl に均して流す</b>ための土台。入れ子の ItemsControl にしないのは、行の中から
 /// コマンド（開く・消す・畳む）へ辿る道を「一覧の DataContext」一段に保つため——入れ子にすると
 /// <c>AncestorType=ItemsControl</c> が内側の一覧に当たって、行のボタンが黙って効かなくなる。</summary>
-public abstract partial class BrowserRowViewModel : ObservableObject
+public abstract class BrowserRowViewModel : BrowserIconItem
 {
     /// <summary>根から数えた段（0 が一番上）。</summary>
     public int Depth { get; init; }
@@ -34,6 +49,8 @@ public sealed partial class BrowserBookmarkFolderViewModel : BrowserRowViewModel
     public string Glyph => IsExpanded ? "▾" : "▸";
     public string FolderGlyph => IsExpanded ? "📂" : "📁";
     public string CountText => Count.ToString();
+
+    private protected override FaviconSlot CreateIconSlot(Action changed) => new(null, null, allowNetwork: false, changed);
 }
 
 /// <summary>ブックマーク／履歴／候補の1行（一覧・ドロップダウンの表示単位）。</summary>
@@ -70,16 +87,7 @@ public sealed partial class BrowserLinkViewModel : BrowserRowViewModel
     public string Glyph => IsBookmark ? "★" : "🕘";
 
     /// <summary>サイトのアイコン。取りに行って良いかは <see cref="AllowIconFetch"/> 側の判断。</summary>
-    private FaviconSlot? _iconSlot;
-    private FaviconSlot IconSlot => _iconSlot ??= new FaviconSlot(
-        Icons, Url, allowNetwork: AllowIconFetch, () =>
-        {
-            OnPropertyChanged(nameof(Icon));
-            OnPropertyChanged(nameof(HasIcon));
-        });
-
-    public ImageSource? Icon => IconSlot.Get();
-    public bool HasIcon => IconSlot.Get() is not null;
+    private protected override FaviconSlot CreateIconSlot(Action changed) => new(Icons, Url, AllowIconFetch, changed);
 
     /// <summary>見出しが URL と同じ行は下段を出さない（高密度・予約幅なしの流儀）。</summary>
     public string SubText => DisplayTitle == Url ? "" : Url;
@@ -90,7 +98,7 @@ public sealed partial class BrowserLinkViewModel : BrowserRowViewModel
 ///
 /// <para>バーに出すのは<b>根の直下だけ</b>で、その先は落ちた一枚の中を
 /// <see cref="BrowserBookmarkMenuItemViewModel"/> が<b>階層のまま</b>受け持つ。</para></summary>
-public sealed partial class BrowserBookmarkBarItemViewModel : ObservableObject
+public sealed partial class BrowserBookmarkBarItemViewModel : BrowserIconItem
 {
     public required BrowserViewModel Owner { get; init; }
     public required string Title { get; init; }
@@ -131,16 +139,7 @@ public sealed partial class BrowserBookmarkBarItemViewModel : ObservableObject
     /// <summary>帯の項目のアイコン。行と同じ仕掛け（<see cref="FaviconSlot"/>）。
     /// 帯に並ぶのは根の直下だけ＝多くて十数件なので取りに行かせる
     /// （フォルダーの項目は行き先が無いので、そもそも引くものが無い）。</summary>
-    private FaviconSlot? _iconSlot;
-    private FaviconSlot IconSlot => _iconSlot ??= new FaviconSlot(
-        Owner.Icons, Url, allowNetwork: !IsFolder, () =>
-        {
-            OnPropertyChanged(nameof(Icon));
-            OnPropertyChanged(nameof(HasIcon));
-        });
-
-    public ImageSource? Icon => IconSlot.Get();
-    public bool HasIcon => IconSlot.Get() is not null;
+    private protected override FaviconSlot CreateIconSlot(Action changed) => new(Owner.Icons, Url, allowNetwork: !IsFolder, changed);
 }
 
 /// <summary>ブックマークバーから落ちる一枚の中の1項目（フォルダーかリンク）。
@@ -155,7 +154,7 @@ public sealed partial class BrowserBookmarkBarItemViewModel : ObservableObject
 /// 開いている一枚を畳み</b>、その項目がフォルダーなら自分の一枚を開く。畳むのは
 /// 「隣が開いたとき」「親が閉じたとき」「リンクを押したとき」だけ——カーソルが外れた瞬間に
 /// 畳むと、斜めに動かして子の一枚へ入る途中で消えてしまう。</para></summary>
-public sealed partial class BrowserBookmarkMenuItemViewModel : ObservableObject
+public sealed partial class BrowserBookmarkMenuItemViewModel : BrowserIconItem
 {
     public required BrowserViewModel Owner { get; init; }
     public required string Title { get; init; }
@@ -184,16 +183,7 @@ public sealed partial class BrowserBookmarkMenuItemViewModel : ObservableObject
     /// <summary>サイトのアイコンが取れないときの絵。</summary>
     public string Glyph => IsFolder ? "📁" : "★";
 
-    private FaviconSlot? _iconSlot;
-    private FaviconSlot IconSlot => _iconSlot ??= new FaviconSlot(
-        Owner.Icons, Url, allowNetwork: !IsFolder, () =>
-        {
-            OnPropertyChanged(nameof(Icon));
-            OnPropertyChanged(nameof(HasIcon));
-        });
-
-    public ImageSource? Icon => IconSlot.Get();
-    public bool HasIcon => IconSlot.Get() is not null;
+    private protected override FaviconSlot CreateIconSlot(Action changed) => new(Owner.Icons, Url, allowNetwork: !IsFolder, changed);
 
     /// <summary>この項目にカーソルが来た（＝押した）。同じ段の開いている一枚を畳んでから、
     /// 自分がフォルダーなら横へ開く。</summary>
@@ -226,14 +216,15 @@ public sealed partial class BrowserDownloadViewModel : ObservableObject
     [ObservableProperty] private double _progress;          // 0..100
     [ObservableProperty] private bool _isIndeterminate;     // 総バイト数が不明なとき
     [ObservableProperty] private bool _isActive = true;
-    [ObservableProperty] private bool _isCompleted;
-    [ObservableProperty] private string? _filePath;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanOpenFile))]
+    private bool _isCompleted;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanOpenFile))]
+    private string? _filePath;
 
     /// <summary>完了後の「開く」等が使えるか（実体が残っている完了ぶんだけ）。</summary>
     public bool CanOpenFile => IsCompleted && !string.IsNullOrEmpty(FilePath);
-
-    partial void OnIsCompletedChanged(bool value) => OnPropertyChanged(nameof(CanOpenFile));
-    partial void OnFilePathChanged(string? value) => OnPropertyChanged(nameof(CanOpenFile));
 
     internal CoreWebView2DownloadOperation? Operation { get; set; }
 }
@@ -293,12 +284,9 @@ public sealed partial class SavedPasswordViewModel : ObservableObject
     public required string Username { get; init; }
     public required string Password { get; init; }
 
-    [ObservableProperty] private bool _isRevealed;
-    partial void OnIsRevealedChanged(bool value)
-    {
-        OnPropertyChanged(nameof(DisplayPassword));
-        OnPropertyChanged(nameof(RevealGlyph));
-    }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DisplayPassword), nameof(RevealGlyph))]
+    private bool _isRevealed;
 
     /// <summary>伏せ字の長さは実際の桁数を晒さない（一覧を覗かれても手掛かりにならないように）。</summary>
     public string DisplayPassword => IsRevealed ? Password : "••••••••";
@@ -350,48 +338,45 @@ public sealed partial class BrowserViewModel : ObservableObject
     [ObservableProperty] private bool _canGoBack;
     [ObservableProperty] private bool _canGoForward;
     [ObservableProperty] private bool _isLoading;
-    [ObservableProperty] private bool _isBookmarked;
-    [ObservableProperty] private int _zoomPercent = 100;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BookmarkGlyph), nameof(BookmarkTip))]
+    private bool _isBookmarked;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowZoom))]
+    private int _zoomPercent = 100;
 
     /// <summary>いま見ているローカルのページ（localhost・ワークスペースのファイル）が出した例外とエラーの数。
     /// ほかのサイトでは数えない（0）。0 の間は見出しの印を出さない。</summary>
-    [ObservableProperty] private int _pageErrorCount;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPageErrors), nameof(PageErrorLabel))]
+    private int _pageErrorCount;
     /// <summary>印に乗せたときの直近のエラー（3 件まで）。</summary>
     [ObservableProperty] private string _pageErrorToolTip = "";
     public bool HasPageErrors => PageErrorCount > 0;
     public string PageErrorLabel => $"⚠ エラー {PageErrorCount}";
-    partial void OnPageErrorCountChanged(int value)
-    {
-        OnPropertyChanged(nameof(HasPageErrors));
-        OnPropertyChanged(nameof(PageErrorLabel));
-    }
 
     /// <summary>等倍のときはズーム表示を出さない（予約幅を作らない）。</summary>
     public bool ShowZoom => ZoomPercent != 100;
-    partial void OnZoomPercentChanged(int value) => OnPropertyChanged(nameof(ShowZoom));
 
     public string BookmarkGlyph => IsBookmarked ? "★" : "☆";
     public bool IsBookmarkable => BrowserLibrary.IsRecordable(CurrentUrl);
     public string BookmarkTip => !IsBookmarkable
         ? "このページはブックマークに追加できません"
         : IsBookmarked ? "ブックマークを外す（Ctrl+D）" : "ブックマークに追加（Ctrl+D）";
-    partial void OnIsBookmarkedChanged(bool value)
-    {
-        OnPropertyChanged(nameof(BookmarkGlyph));
-        OnPropertyChanged(nameof(BookmarkTip));
-    }
 
     // ── ブックマーク・履歴 ─────────────────────────────────────────────
     /// <summary>ブックマーク一覧の行（フォルダーの行とブックマークの行が深さ順に並んだもの）。
     /// 木そのものではなく<b>均した行の列</b>を持つ——理由は <see cref="BrowserRowViewModel"/>。</summary>
-    public ObservableCollection<BrowserRowViewModel> Bookmarks { get; } = new();
-    public ObservableCollection<BrowserLinkViewModel> History { get; } = new();
-    public ObservableCollection<BrowserLinkViewModel> Suggestions { get; } = new();
+    public RowCollection<BrowserRowViewModel> Bookmarks { get; } = new();
+    public RowCollection<BrowserLinkViewModel> History { get; } = new();
+    public RowCollection<BrowserLinkViewModel> Suggestions { get; } = new();
 
     [ObservableProperty] private bool _isLibraryOpen;
     [ObservableProperty] private bool _isHistoryOpen;
     [ObservableProperty] private bool _isSuggestionsOpen;
-    [ObservableProperty] private bool _isBookmarkSelectionMode;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectionModeButtonText))]
+    private bool _isBookmarkSelectionMode;
 
     public string SelectionModeButtonText => IsBookmarkSelectionMode ? "選択を終了" : "選択";
     public string SelectedBookmarkCountText => $"選択中 {SelectedBookmarkCount} 件";
@@ -401,10 +386,6 @@ public sealed partial class BrowserViewModel : ObservableObject
     {
         if (!value)
             ClearBookmarkSelection();
-        OnPropertyChanged(nameof(SelectionModeButtonText));
-        OnPropertyChanged(nameof(HasSelectedBookmarks));
-        OnPropertyChanged(nameof(SelectedBookmarkCountText));
-        OnPropertyChanged(nameof(DeleteSelectedBookmarksText));
     }
 
     /// <summary>いま開いているフォルダー（<see cref="BrowserBookmarkTree.Key"/> の鍵）。
@@ -419,7 +400,7 @@ public sealed partial class BrowserViewModel : ObservableObject
 
     // ── ブックマークバー（アドレス欄の下の帯・§21.5.1） ─────────────────
     /// <summary>バーに並ぶ項目（根の直下のフォルダー→ブックマークの順）。</summary>
-    public ObservableCollection<BrowserBookmarkBarItemViewModel> BookmarkBarItems { get; } = new();
+    public RowCollection<BrowserBookmarkBarItemViewModel> BookmarkBarItems { get; } = new();
 
     public bool HasBookmarkBarItems => BookmarkBarItems.Count > 0;
 
@@ -427,20 +408,17 @@ public sealed partial class BrowserViewModel : ObservableObject
     /// 帯は資産の量に関係なく1行ぶんの高さを取るので、要らない人が畳めることまで含めて機能になる
     /// ——切り替えの入口はバーの右クリック・ブックマーク一覧の「バーを表示／隠す」・Ctrl+Shift+B・
     /// ページの右クリックメニュー（Loomo）。</summary>
-    [ObservableProperty] private bool _isBookmarkBarVisible = true;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BookmarkBarToggleText), nameof(BookmarkBarMenuText))]
+    private bool _isBookmarkBarVisible = true;
 
     partial void OnIsBookmarkBarVisibleChanged(bool value)
     {
         if (value)
             _ = Library;      // 出すと決めた時点で読む（起動時には読まない流儀のまま）
         RefreshBookmarkBar();
-        OnPropertyChanged(nameof(BookmarkBarToggleText));
-        OnPropertyChanged(nameof(BookmarkBarMenuText));
-        if (_settings is null)
-            return;
-        _settings.BrowserBookmarkBarVisible = value;
-        try { _settingsStore?.Save(_settings); }
-        catch { /* 永続化に失敗しても表示切替自体は効かせる */ }
+        if (_settings is not null)
+            SettingsStore.Change(_settingsStore, _settings, s => s.BrowserBookmarkBarVisible = value);
     }
 
     /// <summary>ブックマーク一覧の中に置く短い方の見出し（周りが「選択」「畳む」等と並ぶ場所）。</summary>
@@ -466,26 +444,25 @@ public sealed partial class BrowserViewModel : ObservableObject
 
     /// <summary>バーのブックマークを開く（フォルダーの項目は帯から落ちる一枚を開くだけで、ここへは来ない）。</summary>
     [RelayCommand]
-    private void OpenBookmarkBarItem(BrowserBookmarkBarItemViewModel? item)
+    private void OpenBookmarkBarItem(BrowserBookmarkBarItemViewModel? item) => Open(item?.Url);
+
+    /// <summary>行き先を開く。開いている一覧とバーの枚は、道ごと畳む。</summary>
+    private void Open(string? url, bool newTab = false)
     {
-        if (item?.Url is not { Length: > 0 } url)
+        if (url is not { Length: > 0 })
             return;
-        CloseBookmarkBarPopups();
-        OpenUrlRequested?.Invoke(this, (url, false));
+        IsLibraryOpen = false;
+        IsHistoryOpen = false;
+        CloseOtherBookmarkBarPopups(null);
+        OpenUrlRequested?.Invoke(this, (url, newTab));
     }
 
     /// <summary>帯から落ちた一枚（何段目でも）のリンクを開く。開いたら道ごと畳む。</summary>
     [RelayCommand]
-    private void OpenBookmarkMenuItem(BrowserBookmarkMenuItemViewModel? item)
-    {
-        if (item?.Url is not { Length: > 0 } url)
-            return;
-        CloseBookmarkBarPopups();
-        OpenUrlRequested?.Invoke(this, (url, false));
-    }
+    private void OpenBookmarkMenuItem(BrowserBookmarkMenuItemViewModel? item) => Open(item?.Url);
 
     /// <summary>帯から落ちる一枚は同時に1つだけにする（隣を開いたら前のは畳む）。</summary>
-    internal void CloseOtherBookmarkBarPopups(BrowserBookmarkBarItemViewModel opened)
+    internal void CloseOtherBookmarkBarPopups(BrowserBookmarkBarItemViewModel? opened)
     {
         foreach (var item in BookmarkBarItems)
         {
@@ -497,46 +474,18 @@ public sealed partial class BrowserViewModel : ObservableObject
         }
     }
 
-    private void CloseBookmarkBarPopups()
-    {
-        foreach (var item in BookmarkBarItems)
-        {
-            item.IsOpen = false;
-            foreach (var child in item.Children)
-                child.CloseSubmenus();
-        }
-    }
-
     /// <summary>バーの項目を組み直す。<b>根の直下だけ</b>を並べ、フォルダーは中身（入れ子ぶん含む）を
     /// 平らに持たせる。読み込み前（<c>_library</c> が null）は空のまま——読んだ時点で
     /// <see cref="RefreshLists"/> からここへ戻ってくる。</summary>
     private void RefreshBookmarkBar()
     {
-        BookmarkBarItems.Clear();
-        if (IsBookmarkBarVisible && _library is not null)
+        // 中身は<b>階層のまま</b>持つ（フォルダーは横へもう一枚開く）。
+        var items = IsBookmarkBarVisible && _library is not null
+            ? BuildBookmarkMenu(BrowserBookmarkTree.Build(_library.Bookmarks)) : [];
+        BookmarkBarItems.ReplaceAll(items.Select(item => new BrowserBookmarkBarItemViewModel
         {
-            var root = BrowserBookmarkTree.Build(_library.Bookmarks);
-            foreach (var folder in root.Folders)
-            {
-                BookmarkBarItems.Add(new BrowserBookmarkBarItemViewModel
-                {
-                    Owner = this,
-                    Title = folder.Name,
-                    Count = folder.TotalCount,
-                    // 中身は<b>階層のまま</b>持つ（フォルダーは横へもう一枚開く）。
-                    Children = BuildBookmarkMenu(folder),
-                });
-            }
-            foreach (var bookmark in root.Bookmarks)
-            {
-                BookmarkBarItems.Add(new BrowserBookmarkBarItemViewModel
-                {
-                    Owner = this,
-                    Title = string.IsNullOrWhiteSpace(bookmark.Title) ? bookmark.Url : bookmark.Title!,
-                    Url = bookmark.Url,
-                });
-            }
-        }
+            Owner = this, Title = item.Title, Url = item.Url, Count = item.Count, Children = item.Items,
+        }));
         OnPropertyChanged(nameof(HasBookmarkBarItems));
     }
 
@@ -547,22 +496,13 @@ public sealed partial class BrowserViewModel : ObservableObject
     /// 開いていない段の取得は走らない（<see cref="FaviconSlot"/>）。</para></summary>
     private List<BrowserBookmarkMenuItemViewModel> BuildBookmarkMenu(BookmarkFolder folder)
     {
-        var items = new List<BrowserBookmarkMenuItemViewModel>();
-        foreach (var child in folder.Folders)
-            items.Add(new BrowserBookmarkMenuItemViewModel
-            {
-                Owner = this,
-                Title = child.Name,
-                Count = child.TotalCount,
-                Items = BuildBookmarkMenu(child),
-            });
-        foreach (var bookmark in folder.Bookmarks)
-            items.Add(new BrowserBookmarkMenuItemViewModel
-            {
-                Owner = this,
-                Title = string.IsNullOrWhiteSpace(bookmark.Title) ? bookmark.Url : bookmark.Title!,
-                Url = bookmark.Url,
-            });
+        var items = folder.Folders.Select(child => new BrowserBookmarkMenuItemViewModel
+        {
+            Owner = this, Title = child.Name, Count = child.TotalCount, Items = BuildBookmarkMenu(child),
+        }).Concat(folder.Bookmarks.Select(bookmark => new BrowserBookmarkMenuItemViewModel
+        {
+            Owner = this, Title = string.IsNullOrWhiteSpace(bookmark.Title) ? bookmark.Url : bookmark.Title, Url = bookmark.Url,
+        })).ToList();
         // 同じ段の顔ぶれを互いに知らせる（隣を開いたら畳むため）。
         foreach (var item in items)
             item.Siblings = items;
@@ -584,9 +524,8 @@ public sealed partial class BrowserViewModel : ObservableObject
     [RelayCommand]
     private void ExpandAllBookmarkFolders()
     {
-        _ = Library;
-        foreach (var folder in BrowserBookmarkTree.Folders(BrowserBookmarkTree.Build(Library.Bookmarks)))
-            _expandedFolders.Add(BrowserBookmarkTree.Key(folder.Path));
+        _expandedFolders.UnionWith(BrowserBookmarkTree.Folders(BrowserBookmarkTree.Build(Library.Bookmarks))
+            .Select(folder => BrowserBookmarkTree.Key(folder.Path)));
         RefreshLists();
     }
 
@@ -606,12 +545,9 @@ public sealed partial class BrowserViewModel : ObservableObject
     [RelayCommand]
     private void SelectAllBookmarks()
     {
-        _ = Library;
         IsBookmarkSelectionMode = true;
         // 折りたたまれたフォルダーの中も「全選択」に含める。
-        foreach (var folder in BrowserBookmarkTree.Folders(BrowserBookmarkTree.Build(Library.Bookmarks)))
-            _expandedFolders.Add(BrowserBookmarkTree.Key(folder.Path));
-        RefreshLists();
+        ExpandAllBookmarkFolders();
         foreach (var item in Bookmarks.OfType<BrowserLinkViewModel>())
             item.IsSelected = true;
         NotifyBookmarkSelectionChanged();
@@ -678,12 +614,14 @@ public sealed partial class BrowserViewModel : ObservableObject
                 _library = _store.Load();
                 RefreshLists();
                 // 読む前に表示していたページの★は分からないままだったので、ここで揃える。
-                IsBookmarked = CurrentUrl is not null
-                    && _library.Bookmarks.Any(b => BrowserLibrary.SameUrl(b.Url, CurrentUrl));
+                RefreshBookmarked();
             }
             return _library;
         }
     }
+
+    private void RefreshBookmarked()
+        => IsBookmarked = CurrentUrl is not null && _library?.Bookmarks.Any(b => BrowserLibrary.SameUrl(b.Url, CurrentUrl)) == true;
 
     /// <summary>いま見ているページを差し替える（★の状態もここで揃う）。履歴には触らない——
     /// タブを切り替えただけ・タイトルが後から確定しただけで訪問回数が増えてはいけない。
@@ -694,8 +632,7 @@ public sealed partial class BrowserViewModel : ObservableObject
         var changed = !string.Equals(CurrentUrl, url, StringComparison.Ordinal);
         CurrentUrl = url;
         CurrentTitle = title;
-        IsBookmarked = _library is not null && url is not null
-            && _library.Bookmarks.Any(b => BrowserLibrary.SameUrl(b.Url, url));
+        RefreshBookmarked();
         OnPropertyChanged(nameof(IsBookmarkable));
         OnPropertyChanged(nameof(BookmarkTip));
         if (changed)
@@ -774,23 +711,12 @@ public sealed partial class BrowserViewModel : ObservableObject
     {
         if (item is null)
             return;
-        IsLibraryOpen = false;
-        IsHistoryOpen = false;
         IsSuggestionsOpen = false;
-        CloseBookmarkBarPopups();
-        OpenUrlRequested?.Invoke(this, (item.Url, false));
+        Open(item.Url);
     }
 
     [RelayCommand]
-    private void OpenLinkInNewTab(BrowserLinkViewModel? item)
-    {
-        if (item is null)
-            return;
-        IsLibraryOpen = false;
-        IsHistoryOpen = false;
-        CloseBookmarkBarPopups();
-        OpenUrlRequested?.Invoke(this, (item.Url, true));
-    }
+    private void OpenLinkInNewTab(BrowserLinkViewModel? item) => Open(item?.Url, newTab: true);
 
     [RelayCommand]
     private void RemoveLink(BrowserLinkViewModel? item)
@@ -801,20 +727,14 @@ public sealed partial class BrowserViewModel : ObservableObject
             Library.Bookmarks.RemoveAll(b => BrowserLibrary.SameUrl(b.Url, item.Url));
         else
             Library.History.RemoveAll(h => BrowserLibrary.SameUrl(h.Url, item.Url));
-        if (BrowserLibrary.SameUrl(item.Url, CurrentUrl) && item.IsBookmark)
-            IsBookmarked = false;
+        RefreshBookmarked();
         RefreshLists();
         Persist();
         ToastService.Info($"{(item.IsBookmark ? "ブックマーク" : "履歴")}を削除しました。");
     }
 
     [RelayCommand]
-    private void CopyLink(BrowserLinkViewModel? item)
-    {
-        if (item is null)
-            return;
-        try { Clipboard.SetText(item.Url); } catch { /* クリップボード占有中などは無視 */ }
-    }
+    private void CopyLink(BrowserLinkViewModel? item) => ClipboardText.Set(item?.Url);
 
     [RelayCommand]
     private void ClearHistory()
@@ -827,64 +747,42 @@ public sealed partial class BrowserViewModel : ObservableObject
     /// <summary>アドレス欄に打った文字から候補を組み直す。</summary>
     public void UpdateSuggestions(string? query)
     {
-        var suggestions = BrowserLibrary.Suggest(Library.Bookmarks, Library.History, query);
-        Suggestions.Clear();
-        foreach (var s in suggestions)
-            Suggestions.Add(new BrowserLinkViewModel
-            {
-                Icons = Icons, Url = s.Url, Title = s.Title, IsBookmark = s.IsBookmark,
-            });
+        Suggestions.ReplaceAll(BrowserLibrary.Suggest(Library.Bookmarks, Library.History, query)
+            .Select(s => new BrowserLinkViewModel { Icons = Icons, Url = s.Url, Title = s.Title, IsBookmark = s.IsBookmark }));
         IsSuggestionsOpen = Suggestions.Count > 0;
     }
 
     private void RefreshLists()
     {
         var library = _library ?? new BrowserLibrarySnapshot();
-        Bookmarks.Clear();
-        foreach (var row in BrowserBookmarkTree.Flatten(
-                     BrowserBookmarkTree.Build(library.Bookmarks), _expandedFolders))
-        {
-            if (row.Folder is { } folder)
-            {
-                Bookmarks.Add(new BrowserBookmarkFolderViewModel
-                {
-                    Depth = row.Depth,
-                    Name = folder.Name,
-                    Key = BrowserBookmarkTree.Key(folder.Path),
-                    Count = folder.TotalCount,
-                    IsExpanded = _expandedFolders.Contains(BrowserBookmarkTree.Key(folder.Path)),
-                });
-            }
-            else
-            {
-                var bookmark = new BrowserLinkViewModel
-                {
-                    Icons = Icons,
-                    AllowIconFetch = true,
-                    Depth = row.Depth,
-                    Url = row.Bookmark!.Url,
-                    Title = row.Bookmark.Title,
-                    IsBookmark = true,
-                    IsBookmarkRow = true,
-                };
-                bookmark.SelectionChanged += OnBookmarkSelectionChanged;
-                Bookmarks.Add(bookmark);
-            }
-        }
-        History.Clear();
-        foreach (var h in library.History.Take(MaxHistoryShown))
-            History.Add(new BrowserLinkViewModel
-            {
-                Icons = Icons, Url = h.Url, Title = h.Title, IsBookmark = false,
-            });
+        Bookmarks.ReplaceAll(BrowserBookmarkTree.Flatten(BrowserBookmarkTree.Build(library.Bookmarks), _expandedFolders)
+            .Select(row => row.Folder is { } folder ? FolderRow(folder, row.Depth) : (BrowserRowViewModel)BookmarkRow(row.Bookmark!, row.Depth)));
+        History.ReplaceAll(library.History.Take(MaxHistoryShown)
+            .Select(h => new BrowserLinkViewModel { Icons = Icons, Url = h.Url, Title = h.Title }));
         RefreshBookmarkBar();
-        OnPropertyChanged(nameof(HasBookmarks));
-        OnPropertyChanged(nameof(HasHistory));
-        OnPropertyChanged(nameof(HasBookmarkFolders));
-        OnPropertyChanged(nameof(BookmarkCount));
-        OnPropertyChanged(nameof(HistoryCount));
-        OnPropertyChanged(nameof(BookmarkCountText));
-        OnPropertyChanged(nameof(HistoryCountText));
+        foreach (var name in new[] { nameof(HasBookmarks), nameof(HasHistory), nameof(HasBookmarkFolders),
+                     nameof(BookmarkCount), nameof(HistoryCount), nameof(BookmarkCountText), nameof(HistoryCountText) })
+            OnPropertyChanged(name);
+    }
+
+    private BrowserBookmarkFolderViewModel FolderRow(BookmarkFolder folder, int depth) => new()
+    {
+        Depth = depth,
+        Name = folder.Name,
+        Key = BrowserBookmarkTree.Key(folder.Path),
+        Count = folder.TotalCount,
+        IsExpanded = _expandedFolders.Contains(BrowserBookmarkTree.Key(folder.Path)),
+    };
+
+    private BrowserLinkViewModel BookmarkRow(BrowserBookmark bookmark, int depth)
+    {
+        var row = new BrowserLinkViewModel
+        {
+            Icons = Icons, AllowIconFetch = true, Depth = depth,
+            Url = bookmark.Url, Title = bookmark.Title, IsBookmark = true, IsBookmarkRow = true,
+        };
+        row.SelectionChanged += (_, _) => NotifyBookmarkSelectionChanged();
+        return row;
     }
 
     public bool HasBookmarks => Bookmarks.Count > 0;
@@ -907,9 +805,6 @@ public sealed partial class BrowserViewModel : ObservableObject
         OnPropertyChanged(nameof(DeleteSelectedBookmarksText));
     }
 
-    private void OnBookmarkSelectionChanged(object? sender, EventArgs e)
-        => NotifyBookmarkSelectionChanged();
-
     private void Persist()
     {
         if (_library is not null)
@@ -930,8 +825,7 @@ public sealed partial class BrowserViewModel : ObservableObject
         Persist();
         RefreshLists();
         // 取り込んだブックマークにいま見ているページが含まれていたら、★も点く。
-        IsBookmarked = CurrentUrl is not null
-            && library.Bookmarks.Any(b => BrowserLibrary.SameUrl(b.Url, CurrentUrl));
+        RefreshBookmarked();
         return (addedBookmarks, addedHistory);
     }
 
@@ -1146,7 +1040,7 @@ public sealed partial class BrowserViewModel : ObservableObject
     // ── 保存済みログイン情報（§21.5.2） ───────────────────────────────
     private IReadOnlyList<SavedPasswordViewModel> _allPasswords = Array.Empty<SavedPasswordViewModel>();
 
-    public ObservableCollection<SavedPasswordViewModel> Passwords { get; } = new();
+    public RowCollection<SavedPasswordViewModel> Passwords { get; } = new();
 
     [ObservableProperty] private bool _isPasswordsOpen;
     [ObservableProperty] private string _passwordStatus = "";
@@ -1185,12 +1079,8 @@ public sealed partial class BrowserViewModel : ObservableObject
     private void ApplyPasswordFilter()
     {
         var query = PasswordFilter.Trim();
-        Passwords.Clear();
-        foreach (var item in _allPasswords)
-            if (query.Length == 0
-                || item.Host.Contains(query, StringComparison.OrdinalIgnoreCase)
-                || item.Username.Contains(query, StringComparison.OrdinalIgnoreCase))
-                Passwords.Add(item);
+        Passwords.ReplaceAll(_allPasswords.Where(item => item.Host.Contains(query, StringComparison.OrdinalIgnoreCase)
+            || item.Username.Contains(query, StringComparison.OrdinalIgnoreCase)));
         OnPropertyChanged(nameof(HasPasswords));
     }
 

@@ -1,16 +1,7 @@
-using System;
-using System.Collections.Generic;
-using System.Globalization;
 using System.Collections.ObjectModel;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Editor.Core.Lsp;
-using sk0ya.Loomo.Core.Abstractions;
 using sk0ya.Loomo.Core.Files;
-using sk0ya.Loomo.App.Services;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
@@ -30,7 +21,8 @@ public sealed partial class SearchPanelViewModel : ObservableObject
     private readonly SearchResultTreeMapper _treeMapper;
     // ピン留めフォルダーの持ち主（FolderTree）。検索フォルダー欄の ▾ 候補に並べるためだけに読む。
     private readonly IFolderPinStore? _pins;
-    private CancellationTokenSource? _cts;
+    private readonly LatestRun _searchRun = new();
+    private readonly LatestRun _suggestRun = new();
 
     /// <summary>1ヒットを「エディタでプレビュー」したい（単クリック・キーボード選択）。</summary>
     public event EventHandler<SearchHit>? PreviewRequested;
@@ -60,16 +52,30 @@ public sealed partial class SearchPanelViewModel : ObservableObject
     /// 未設定のときは「言語サーバーが未接続」として扱う。</summary>
     public Func<string, bool, CancellationToken, Task<SymbolSearchResult>>? SymbolSearchProvider { get; set; }
 
-    [ObservableProperty] private string _query = "";
-    [ObservableProperty] private bool _caseSensitive;
-    [ObservableProperty] private bool _useRegex;
-    [ObservableProperty] private string _includeGlob = "";
-    [ObservableProperty] private string _excludeGlob = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HighlightQuery))]
+    private string _query = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HighlightCaseSensitive))]
+    private bool _caseSensitive;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HighlightUseRegex))]
+    private bool _useRegex;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasIncludeExclude), nameof(ShowGlobRow))]
+    private string _includeGlob = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasIncludeExclude), nameof(ShowGlobRow))]
+    private string _excludeGlob = "";
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private string _statusMessage = "";
 
     /// <summary>検索範囲（テキスト grep / ファイル名 / ターミナル）。</summary>
-    [ObservableProperty] private SearchScope _scope = SearchScope.Text;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanPinResults), nameof(CanEditLines), nameof(CanReplace), nameof(QueryPlaceholder))]
+    [NotifyPropertyChangedFor(nameof(ShowSearchRoot), nameof(ShowRootRow), nameof(ShowGlobRow), nameof(ShowAdvancedCriteria))]
+    [NotifyPropertyChangedFor(nameof(HighlightQuery), nameof(FileNameHighlightQuery), nameof(HighlightUseRegex), nameof(HighlightCaseSensitive))]
+    private SearchScope _scope = SearchScope.Text;
 
     /// <summary>ショートカットで巡回する検索対象の順序。UI 上のボタンの並びとも揃える。</summary>
     private static readonly SearchScope[] ScopeCycle =
@@ -82,8 +88,12 @@ public sealed partial class SearchPanelViewModel : ObservableObject
     };
 
     // 詳細検索（ファイル名・内容・属性を AND で組み合わせる）の条件。
-    [ObservableProperty] private string _advancedFileName = "";
-    [ObservableProperty] private string _advancedContent = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FileNameHighlightQuery))]
+    private string _advancedFileName = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HighlightQuery), nameof(HighlightUseRegex), nameof(HighlightCaseSensitive))]
+    private string _advancedContent = "";
     [ObservableProperty] private string _advancedExtension = "";
     [ObservableProperty] private SearchFileKind _advancedKind = SearchFileKind.Any;
     [ObservableProperty] private string _advancedMinimumSize = "";
@@ -117,7 +127,9 @@ public sealed partial class SearchPanelViewModel : ObservableObject
 
     /// <summary>いまのワークスペースの外も探しているときの、探す場所（箱の帯の検索欄で選ぶ）。null ならこのワークスペース。
     /// テキスト検索だけ。結果は見て開くだけで、置換・書き換え・「タブに残す」はしない（この部屋のファイルではないため）。</summary>
-    [ObservableProperty] private SearchPlace? _place;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPlace), nameof(CanReplace), nameof(CanEditLines), nameof(CanPinResults), nameof(ShowSearchRoot), nameof(ShowRootRow))]
+    private SearchPlace? _place;
 
     public bool HasPlace => Place is not null;
 
@@ -126,12 +138,6 @@ public sealed partial class SearchPanelViewModel : ObservableObject
         if (value is not null)
             IsReplaceVisible = false;
         if (IsEditingLines) CancelEditLines();
-        OnPropertyChanged(nameof(HasPlace));
-        OnPropertyChanged(nameof(CanReplace));
-        OnPropertyChanged(nameof(CanEditLines));
-        OnPropertyChanged(nameof(CanPinResults));
-        OnPropertyChanged(nameof(ShowSearchRoot));
-        OnPropertyChanged(nameof(ShowRootRow));
     }
 
     /// <summary>このワークスペースだけを探すほうへ戻す（語はそのまま）。</summary>
@@ -172,14 +178,16 @@ public sealed partial class SearchPanelViewModel : ObservableObject
 
     /// <summary>検索の開始フォルダー。単一ルートはワークスペースルートからの相対パス（'/' 区切り）。
     /// マルチルートは先頭にワークスペースフォルダーの表示名を付けた「フォルダー名/相対パス」
-    /// （結果ツリーのフォルダー見出しと同じ表記・<see cref="EffectiveSearchRoot"/> で解決する）。
+    /// （結果ツリーのフォルダー見出しと同じ表記・<see cref="CurrentSearchRootPath"/> で解決する）。
     /// 空＝ワークスペース全体。既定は FolderTree の表示ルート（<see cref="SetDefaultRoot"/>）。
     /// テキスト／ファイル名検索でのみ使う（ターミナル検索は対象外）。</summary>
-    [ObservableProperty] private string _searchRoot = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanResetSearchRoot), nameof(CurrentSearchRootPath), nameof(ShowRootRow))]
+    private string _searchRoot = "";
 
     /// <summary>現在の検索開始フォルダーを実パスで返す。履歴収集など、検索実行そのものとは
     /// 別のUI連携が必要な場合に使う。空はワークスペース全体を表す。</summary>
-    public string? CurrentSearchRootPath => EffectiveSearchRoot();
+    public string? CurrentSearchRootPath => WorkspaceFolderSuggestions.Resolve(_workspace.Folders, SearchRoot);
 
     // 既定の開始フォルダー（FolderTree の表示ルート・SearchRoot と同じ表記）。リセットの戻り先・追従の基準。
     private string _defaultRoot = "";
@@ -196,7 +204,9 @@ public sealed partial class SearchPanelViewModel : ObservableObject
     /// クエリ欄と結果の間を詰める（設定行がかなりの縦幅を取っていたため）。既に何か絞り込んでいる
     /// （<see cref="CanResetSearchRoot"/> または include/exclude が入力済み）ときは、トグルの状態に関わらず
     /// 該当行を出す——絞り込み中であることを黙って隠さないため。</summary>
-    [ObservableProperty] private bool _isAdvancedVisible;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowRootRow), nameof(ShowGlobRow))]
+    private bool _isAdvancedVisible;
 
     /// <summary>include/exclude glob のどちらかに入力があるか（詳細欄の自動表示判定に使う）。</summary>
     public bool HasIncludeExclude => !string.IsNullOrEmpty(IncludeGlob) || !string.IsNullOrEmpty(ExcludeGlob);
@@ -237,7 +247,7 @@ public sealed partial class SearchPanelViewModel : ObservableObject
 
     /// <summary>結果ツリー。トップレベルは <see cref="SearchFolderNode"/>（フォルダー）か、
     /// ルート直下のファイル（<see cref="SearchFileGroup"/>）。</summary>
-    public ObservableCollection<object> Results { get; } = new();
+    public RowCollection<object> Results { get; } = new();
 
     // ===== タブに残した検索結果（VS Code の Search Editor 相当・設計書 §23.3.1） =====
 
@@ -253,7 +263,10 @@ public sealed partial class SearchPanelViewModel : ObservableObject
     public bool HasTabStrip => PinnedTabs.Count > 0;
 
     /// <summary>いま見ているタブ。null なら現在の検索（入力欄に打った検索）の結果を見ている。</summary>
-    [ObservableProperty] private SearchResultTab? _activeTab;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsViewingTab), nameof(DisplayedResults), nameof(CanPinResults), nameof(CanEditLines), nameof(CanReplace))]
+    [NotifyPropertyChangedFor(nameof(HighlightQuery), nameof(FileNameHighlightQuery), nameof(HighlightUseRegex), nameof(HighlightCaseSensitive), nameof(HighlightTerm))]
+    private SearchResultTab? _activeTab;
 
     /// <summary>タブを見ているか（入力欄の代わりにタブの帯を出す）。</summary>
     public bool IsViewingTab => ActiveTab is not null;
@@ -308,88 +321,32 @@ public sealed partial class SearchPanelViewModel : ObservableObject
             SetDefaultRoot(null);
     }
 
-    private static string LabelFor(string fullPath)
-    {
-        var name = System.IO.Path.GetFileName(fullPath.TrimEnd('\\', '/'));
-        return string.IsNullOrEmpty(name) ? fullPath : name;
-    }
-
-    /// <summary>そのパスを担当するワークスペースフォルダー。どれにも属さなければプライマリへ倒す
-    /// （検索結果の表示基準が無くなるより、プライマリ基準で出す方が読める）。</summary>
-    private string? FindOwningFolder(string fullPath)
-        => _workspace.FolderForOrPrimary(fullPath);
-
     partial void OnQueryChanged(string value)
     {
         // 書き換えている途中で検索し直したら、並べていた行はもう今の結果ではない（§24.86）。
         if (IsEditingLines) CancelEditLines();
-        OnPropertyChanged(nameof(HighlightQuery));
+        SearchAndHighlight();
+    }
+
+    private void SearchAndHighlight()
+    {
         RaiseSupportHighlightChanged();
         ScheduleSearch();
     }
 
-    partial void OnCaseSensitiveChanged(bool value)
-    {
-        OnPropertyChanged(nameof(HighlightCaseSensitive));
-        RaiseSupportHighlightChanged();
-        ScheduleSearch();
-    }
-
-    partial void OnUseRegexChanged(bool value)
-    {
-        OnPropertyChanged(nameof(HighlightUseRegex));
-        RaiseSupportHighlightChanged();
-        ScheduleSearch();
-    }
-
-    partial void OnIncludeGlobChanged(string value)
-    {
-        OnPropertyChanged(nameof(HasIncludeExclude));
-        OnPropertyChanged(nameof(ShowGlobRow));
-        ScheduleSearch();
-    }
-
-    partial void OnExcludeGlobChanged(string value)
-    {
-        OnPropertyChanged(nameof(HasIncludeExclude));
-        OnPropertyChanged(nameof(ShowGlobRow));
-        ScheduleSearch();
-    }
-
-    partial void OnAdvancedFileNameChanged(string value)
-    {
-        OnPropertyChanged(nameof(FileNameHighlightQuery));
-        ScheduleSearch();
-    }
-    partial void OnAdvancedContentChanged(string value)
-    {
-        OnPropertyChanged(nameof(HighlightQuery));
-        OnPropertyChanged(nameof(HighlightUseRegex));
-        OnPropertyChanged(nameof(HighlightCaseSensitive));
-        RaiseSupportHighlightChanged();
-        ScheduleSearch();
-    }
+    partial void OnCaseSensitiveChanged(bool value) => SearchAndHighlight();
+    partial void OnUseRegexChanged(bool value) => SearchAndHighlight();
+    partial void OnAdvancedContentChanged(string value) => SearchAndHighlight();
+    partial void OnIncludeGlobChanged(string value) => ScheduleSearch();
+    partial void OnExcludeGlobChanged(string value) => ScheduleSearch();
+    partial void OnSearchRootChanged(string value) => ScheduleSearch();
+    partial void OnAdvancedFileNameChanged(string value) => ScheduleSearch();
     partial void OnAdvancedExtensionChanged(string value) => ScheduleSearch();
     partial void OnAdvancedKindChanged(SearchFileKind value) => ScheduleSearch();
     partial void OnAdvancedMinimumSizeChanged(string value) => ScheduleSearch();
     partial void OnAdvancedMaximumSizeChanged(string value) => ScheduleSearch();
     partial void OnAdvancedModifiedFromChanged(string value) => ScheduleSearch();
     partial void OnAdvancedModifiedToChanged(string value) => ScheduleSearch();
-
-    partial void OnSearchRootChanged(string value)
-    {
-        OnPropertyChanged(nameof(CanResetSearchRoot));
-        OnPropertyChanged(nameof(CurrentSearchRootPath));
-        OnPropertyChanged(nameof(ShowRootRow));
-        ScheduleSearch();
-    }
-
-    partial void OnIsAdvancedVisibleChanged(bool value)
-    {
-        OnPropertyChanged(nameof(ShowRootRow));
-        OnPropertyChanged(nameof(ShowGlobRow));
-        OnPropertyChanged(nameof(ShowAdvancedCriteria));
-    }
 
     partial void OnScopeChanged(SearchScope value)
     {
@@ -398,19 +355,6 @@ public sealed partial class SearchPanelViewModel : ObservableObject
         if (value != SearchScope.Text)
             Place = null;   // ほかのワークスペースを探せるのはテキスト検索だけ
         if (IsEditingLines) CancelEditLines();
-        OnPropertyChanged(nameof(CanPinResults));
-        OnPropertyChanged(nameof(CanEditLines));
-        OnPropertyChanged(nameof(QueryPlaceholder));
-        OnPropertyChanged(nameof(ShowSearchRoot));
-        OnPropertyChanged(nameof(ShowRootRow));
-        OnPropertyChanged(nameof(ShowGlobRow));
-        OnPropertyChanged(nameof(ShowAdvancedCriteria));
-        OnPropertyChanged(nameof(HighlightUseRegex));
-        OnPropertyChanged(nameof(HighlightCaseSensitive));
-        OnPropertyChanged(nameof(HighlightQuery));
-        OnPropertyChanged(nameof(FileNameHighlightQuery));
-        OnPropertyChanged(nameof(CanReplace));
-        OnPropertyChanged(nameof(CanEditLines));
         RaiseSupportHighlightChanged();
         // grep 以外（ファイル名・ターミナル）はエディタのハイライト対象がないので、切替時に残りを消す。
         if (value != SearchScope.Text)
@@ -428,14 +372,8 @@ public sealed partial class SearchPanelViewModel : ObservableObject
         if (direction == 0)
             return;
 
-        var current = Array.IndexOf(ScopeCycle, Scope);
-        if (current < 0)
-            current = 0;
-
-        var next = (current + Math.Sign(direction)) % ScopeCycle.Length;
-        if (next < 0)
-            next += ScopeCycle.Length;
-        Scope = ScopeCycle[next];
+        var current = Math.Max(0, Array.IndexOf(ScopeCycle, Scope));
+        Scope = ScopeCycle[(current + Math.Sign(direction) + ScopeCycle.Length) % ScopeCycle.Length];
     }
 
     [RelayCommand]
@@ -444,7 +382,7 @@ public sealed partial class SearchPanelViewModel : ObservableObject
     [RelayCommand]
     private void CancelSearch()
     {
-        _cts?.Cancel();
+        _searchRun.Cancel();
         IsBusy = false;
         StatusMessage = "検索を停止しました";
     }
@@ -453,17 +391,9 @@ public sealed partial class SearchPanelViewModel : ObservableObject
     /// 全置換の対象集合・確認ダイアログの件数計算に使う（表示専用の <see cref="Results"/> と違い平坦なリスト）。</summary>
     public IReadOnlyList<SearchFileGroup> AllFileGroups()
     {
-        var list = new List<SearchFileGroup>();
-        void Walk(IEnumerable<object> nodes)
-        {
-            foreach (var node in nodes)
-            {
-                if (node is SearchFileGroup g) list.Add(g);
-                else if (node is SearchFolderNode f) Walk(f.Children);
-            }
-        }
-        Walk(Results);
-        return list;
+        static IEnumerable<SearchFileGroup> Files(IEnumerable<object> nodes)
+            => nodes.SelectMany(node => node is SearchFolderNode folder ? Files(folder.Children) : [(SearchFileGroup)node]);
+        return Files(Results).ToList();
     }
 
     /// <summary>置換の対象になるファイルグループ（PDF は除く——中身はバイナリで、書き換えると壊れる）。</summary>
@@ -479,14 +409,21 @@ public sealed partial class SearchPanelViewModel : ObservableObject
     /// 実際に置換できた件数を返す（クエリが空なら何もせず0）。</summary>
     public int ReplaceInFile(SearchFileGroup group)
     {
-        if (string.IsNullOrEmpty(Query) || !CanReplace || SearchPdf.IsPdf(group.FullPath)) return 0;
-        var count = _searchQuery.ReplaceInFile(group.FullPath, Query, ReplaceText, CaseSensitive, UseRegex);
-        if (count > 0)
+        return SearchPdf.IsPdf(group.FullPath) ? 0 : ReplaceIn([group]).Matches;
+    }
+
+    private (int Files, int Matches) ReplaceIn(IReadOnlyList<SearchFileGroup> groups)
+    {
+        if (string.IsNullOrEmpty(Query) || !CanReplace) return (0, 0);
+        var replaced = groups
+            .Select(g => (g.FullPath, Count: _searchQuery.ReplaceInFile(g.FullPath, Query, ReplaceText, CaseSensitive, UseRegex)))
+            .Where(file => file.Count > 0).ToList();
+        if (replaced.Count > 0)
         {
             ScheduleSearch();
-            FilesReplacedOnDisk?.Invoke(this, new[] { group.FullPath });
+            FilesReplacedOnDisk?.Invoke(this, replaced.Select(file => file.FullPath).ToList());
         }
-        return count;
+        return (replaced.Count, replaced.Sum(file => file.Count));
     }
 
     /// <summary>1件（右クリックメニュー・「置換」ボタン）だけを置換する。一覧からは消さず、その項目を
@@ -513,7 +450,7 @@ public sealed partial class SearchPanelViewModel : ObservableObject
     public const int MaxEditableLines = 2000;
 
     /// <summary>書き換えるモードの行（ファイル順・行順）。</summary>
-    public ObservableCollection<SearchLineEditItem> LineEdits { get; } = new();
+    public RowCollection<SearchLineEditItem> LineEdits { get; } = new();
 
     /// <summary>書き換えるモードか。結果ツリーの代わりに、一致した行を書ける欄の一覧を出す。</summary>
     [ObservableProperty] private bool _isEditingLines;
@@ -532,34 +469,24 @@ public sealed partial class SearchPanelViewModel : ObservableObject
     private void BeginEditLines()
     {
         if (!CanEditLines) return;
-        foreach (var item in LineEdits) item.PropertyChanged -= OnLineEditChanged;
-        LineEdits.Clear();
-        var count = 0;
-        foreach (var group in ReplaceableFileGroups())
+        var edits = ReplaceableFileGroups().SelectMany(group => group.Matches
+            .Where(m => !m.IsTerminal && !m.IsPdfHit && !m.IsReplaced)
+            .DistinctBy(m => m.Line).OrderBy(m => m.Line)
+            .Select((m, i) => new SearchLineEditItem(group.FullPath, group.RelativePath, m.Line, m.LineText, isFirstOfFile: i == 0)))
+            .Take(MaxEditableLines + 1).ToList();
+        if (edits.Count > MaxEditableLines)
         {
-            var first = true;
-            foreach (var match in group.Matches
-                         .Where(m => !m.IsTerminal && !m.IsPdfHit && !m.IsReplaced)
-                         .GroupBy(m => m.Line).Select(g => g.First()).OrderBy(m => m.Line))
-            {
-                if (++count > MaxEditableLines)
-                {
-                    StatusMessage = $"一致した行が {MaxEditableLines} 行を超えるので、書き換えには並べません。絞り込んでから試してください。";
-                    foreach (var item in LineEdits) item.PropertyChanged -= OnLineEditChanged;
-                    LineEdits.Clear();
-                    return;
-                }
-                var edit = new SearchLineEditItem(group.FullPath, group.RelativePath, match.Line, match.LineText, first);
-                edit.PropertyChanged += OnLineEditChanged;
-                LineEdits.Add(edit);
-                first = false;
-            }
+            StatusMessage = $"一致した行が {MaxEditableLines} 行を超えるので、書き換えには並べません。絞り込んでから試してください。";
+            edits.Clear();
         }
+        foreach (var edit in edits)
+            edit.PropertyChanged += OnLineEditChanged;
+        LineEdits.ReplaceAll(edits);
         IsEditingLines = LineEdits.Count > 0;
         OnPropertyChanged(nameof(ChangedLineCount));
     }
 
-    private void OnLineEditChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    private void OnLineEditChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(SearchLineEditItem.IsChanged))
             OnPropertyChanged(nameof(ChangedLineCount));
@@ -569,7 +496,6 @@ public sealed partial class SearchPanelViewModel : ObservableObject
     private void CancelEditLines()
     {
         IsEditingLines = false;
-        foreach (var item in LineEdits) item.PropertyChanged -= OnLineEditChanged;
         LineEdits.Clear();
     }
 
@@ -582,11 +508,9 @@ public sealed partial class SearchPanelViewModel : ObservableObject
     public (int Lines, int Files, int Skipped) ApplyLineEdits()
     {
         var changed = LineEdits.Where(e => e.IsChanged).ToList();
+        CancelEditLines();
         if (changed.Count == 0)
-        {
-            CancelEditLines();
             return (0, 0, 0);
-        }
         var lines = 0;
         var skipped = 0;
         var unsaved = 0;
@@ -607,7 +531,6 @@ public sealed partial class SearchPanelViewModel : ObservableObject
                 written.Add(file.Key);
             }
         }
-        CancelEditLines();
         var parts = new List<string> { $"{lines} 行を書き戻しました（{written.Count} ファイル）" };
         if (skipped > 0) parts.Add($"検索した後に変わっていた {skipped} 行は飛ばしました");
         if (unsaved > 0) parts.Add($"未保存の編集があるタブのファイルの {unsaved} 行は書いていません（保存してから）");
@@ -620,24 +543,7 @@ public sealed partial class SearchPanelViewModel : ObservableObject
 
     /// <summary>現在の結果に含まれる全ファイルへ置換を適用する。
     /// (置換したファイル数, 置換した件数の合計) を返す（クエリが空なら (0, 0)）。</summary>
-    public (int Files, int Matches) ReplaceAll()
-    {
-        if (string.IsNullOrEmpty(Query) || !CanReplace) return (0, 0);
-        var files = 0;
-        var matches = 0;
-        var changedPaths = new List<string>();
-        foreach (var g in ReplaceableFileGroups())
-        {
-            var n = _searchQuery.ReplaceInFile(g.FullPath, Query, ReplaceText, CaseSensitive, UseRegex);
-            if (n > 0) { files++; matches += n; changedPaths.Add(g.FullPath); }
-        }
-        if (matches > 0)
-        {
-            ScheduleSearch();
-            FilesReplacedOnDisk?.Invoke(this, changedPaths);
-        }
-        return (files, matches);
-    }
+    public (int Files, int Matches) ReplaceAll() => ReplaceIn(ReplaceableFileGroups());
 
     /// <summary>検索ワードをクリアする（結果もエディタのハイライトも消える）。Esc・ワークスペース切替時に使う。</summary>
     public void ClearQuery()
@@ -653,14 +559,14 @@ public sealed partial class SearchPanelViewModel : ObservableObject
     {
         ActiveTab = null;
         Place = null;
-        SearchRoot = ToRelative(fullPath);
+        SearchRoot = _workspace.ToDisplayPath(fullPath);
     }
 
     /// <summary>検索の既定の開始フォルダー（FolderTree の表示ルート）を設定する。
     /// ルートが変わったら検索フォルダーもそこへ合わせる（明示的なルート変更なので追従させる）。</summary>
     public void SetDefaultRoot(string? fullPath)
     {
-        _defaultRoot = ToRelative(fullPath);
+        _defaultRoot = _workspace.ToDisplayPath(fullPath ?? "");
         SearchRoot = _defaultRoot;             // OnSearchRootChanged 経由で再検索＆ボタン更新
         OnPropertyChanged(nameof(CanResetSearchRoot)); // 値が同じでも基準が変わったので通知する
     }
@@ -681,7 +587,7 @@ public sealed partial class SearchPanelViewModel : ObservableObject
 
         void Add(string label, string? fullPath, bool isPin)
         {
-            var value = ToRelative(fullPath);
+            var value = _workspace.ToDisplayPath(fullPath ?? "");
             if (!seen.Add(Normalize(value)))
                 return;
             var detail = fullPath is null ? "" : value;
@@ -692,9 +598,9 @@ public sealed partial class SearchPanelViewModel : ObservableObject
         Add("ワークスペース全体", null, isPin: false);
         if (_workspace.Folders.Count > 1)
             foreach (var folder in _workspace.Folders)
-                Add(LabelFor(folder), folder, isPin: false);
+                Add(WorkspacePaths.FolderName(folder), folder, isPin: false);
         foreach (var pin in _pins?.AllPins ?? Array.Empty<string>())
-            Add(LabelFor(pin), pin, isPin: true);
+            Add(WorkspacePaths.FolderName(pin), pin, isPin: true);
         return choices;
     }
 
@@ -703,65 +609,6 @@ public sealed partial class SearchPanelViewModel : ObservableObject
     {
         ActiveTab = null;
         SearchRoot = choice.Value;
-    }
-
-    /// <summary>フルパスを検索フォルダー欄用の表記へ変換する。単一ルートはワークスペースルートからの
-    /// 相対パス（'/' 区切り）。マルチルートは先頭にそのフォルダーの表示名を付けた「フォルダー名/相対パス」
-    /// （<see cref="EffectiveSearchRoot"/> が同じ表記を解決する）。基準そのもの＝空、
-    /// ルート外・変換不可はフルパスのまま（サービス側でルート外は無視される）。</summary>
-    private string ToRelative(string? fullPath)
-    {
-        if (string.IsNullOrEmpty(fullPath))
-            return "";
-
-        var owner = FindOwningFolder(fullPath);
-        if (string.IsNullOrEmpty(owner))
-            return fullPath;
-
-        string rel;
-        try
-        {
-            rel = System.IO.Path.GetRelativePath(owner, fullPath);
-            if (rel.StartsWith("..", StringComparison.Ordinal) || System.IO.Path.IsPathRooted(rel))
-                return fullPath;
-            rel = rel == "." ? "" : rel.Replace('\\', '/');
-        }
-        catch
-        {
-            return fullPath;
-        }
-
-        if (_workspace.Folders.Count <= 1)
-            return rel;
-
-        var name = LabelFor(owner);
-        return string.IsNullOrEmpty(rel) ? name : name + "/" + rel;
-    }
-
-    /// <summary>サービスへ渡す実際の検索開始フォルダー。空＝全ルート。単一ルートは <see cref="SearchRoot"/> を
-    /// そのまま渡す（従来通りサービス側でワークスペースルート相対として解決）。マルチルートは先頭セグメントを
-    /// ワークスペースフォルダーの表示名として解決し、絶対パスに組み立てて渡す（同名フォルダー・同名
-    /// サブフォルダーの取り違えを防ぐ）。名前解決できなければそのまま渡す（サービス側の「各フォルダーへ
-    /// 順に試す」フォールバックに任せる）。</summary>
-    private string? EffectiveSearchRoot()
-    {
-        var raw = NullIfBlank(SearchRoot);
-        if (raw is null || _workspace.Folders.Count <= 1)
-            return raw;
-
-        var normalized = raw.Replace('\\', '/');
-        var slash = normalized.IndexOf('/');
-        var rootName = slash >= 0 ? normalized[..slash] : normalized;
-        var sub = slash >= 0 ? normalized[(slash + 1)..] : "";
-
-        var folder = _workspace.Folders.FirstOrDefault(f =>
-            string.Equals(LabelFor(f), rootName, StringComparison.OrdinalIgnoreCase));
-        if (folder is null)
-            return raw;
-        if (string.IsNullOrEmpty(sub))
-            return folder;
-        try { return System.IO.Path.GetFullPath(sub, folder); }
-        catch { return folder; }
     }
 
     private static string Normalize(string? path)
@@ -780,38 +627,31 @@ public sealed partial class SearchPanelViewModel : ObservableObject
             Query = text;
     }
 
-    private CancellationTokenSource? _suggesting;
-
     /// <summary>箱の検索欄の候補。前の問い合わせはやめる。空の語ならやめるだけ。画面の語や結果には触らない。</summary>
     public async Task<IReadOnlyList<SearchSuggestion>> SuggestAsync(string text, SearchPlace? place)
     {
-        _suggesting?.Cancel();
-        var cts = _suggesting = new CancellationTokenSource();
+        var run = _suggestRun.Next();
         if (string.IsNullOrWhiteSpace(text))
             return [];
-        try { return await _searchQuery.SuggestAsync(text, place, cts.Token); }
+        try { return await _searchQuery.SuggestAsync(text, place, run); }
         catch (OperationCanceledException) { return []; }
     }
 
     /// <summary>入力が変わるたびに直前の検索をキャンセルし、少し待ってから再検索する。</summary>
     private void ScheduleSearch()
     {
-        _cts?.Cancel();
-
-        if (!HasSearchInput())
+        var run = _searchRun.Next();
+        if (Scope == SearchScope.Advanced ? !Criteria.HasAny : string.IsNullOrWhiteSpace(Query))
         {
             Results.Clear();
-            StatusMessage = Scope == SearchScope.Advanced && !HasAdvancedCriteria()
-                ? "条件を入力してください" : "";
+            StatusMessage = Scope == SearchScope.Advanced ? "条件を入力してください" : "";
             IsBusy = false;
             // クエリが空になったらエディタのハイライトも消す。
             ClearHighlightRequested?.Invoke(this, EventArgs.Empty);
             return;
         }
 
-        var cts = new CancellationTokenSource();
-        _cts = cts;
-        _ = RunSearchAsync(cts.Token);
+        _ = RunSearchAsync(run);
     }
 
     private async Task RunSearchAsync(CancellationToken ct)
@@ -821,27 +661,11 @@ public sealed partial class SearchPanelViewModel : ObservableObject
             await Task.Delay(160, ct); // 連続入力をまとめる
             IsBusy = true;
 
-            switch (Scope)
-            {
-                case SearchScope.FileName:
-                    await RunFindFilesAsync(ct);
-                    break;
-                case SearchScope.Advanced:
-                    await RunAdvancedAsync(ct);
-                    break;
-                case SearchScope.Terminal:
-                    await RunTerminalSearchAsync(ct);
-                    break;
-                case SearchScope.Class:
-                    await RunSymbolSearchAsync(isClass: true, ct);
-                    break;
-                case SearchScope.Symbol:
-                    await RunSymbolSearchAsync(isClass: false, ct);
-                    break;
-                default:
-                    await RunGrepAsync(ct);
-                    break;
-            }
+            var result = await FindAsync(ct);
+            if (ct.IsCancellationRequested) return;
+            // 重いツリー構築は SearchPanelQuery（背景）で済んでいる。描画コストは View 側の UI 仮想化が抑える。
+            Results.ReplaceAll(result.Roots);
+            StatusMessage = result.StatusMessage;
         }
         catch (OperationCanceledException) { /* 新しい入力に置き換わった */ }
         finally
@@ -851,238 +675,25 @@ public sealed partial class SearchPanelViewModel : ObservableObject
         }
     }
 
-    /// <summary>ファイル内容を grep し、ファイル別にグルーピングして結果へ反映する。</summary>
-    private async Task RunGrepAsync(CancellationToken ct)
+    private Task<SearchPanelResult> FindAsync(CancellationToken ct)
     {
-        var (include, exclude, root) = (NullIfBlank(IncludeGlob), NullIfBlank(ExcludeGlob), EffectiveSearchRoot());
-        var result = Place is { } place
-            ? await _searchQuery.GrepPlaceAsync(Query, CaseSensitive, UseRegex, include, exclude, place, ct)
-            : await _searchQuery.GrepAsync(Query, CaseSensitive, UseRegex, include, exclude, root, ct);
-        if (ct.IsCancellationRequested) return;
-        ReplaceResults(result.Roots);
-        StatusMessage = result.StatusMessage;
+        var root = CurrentSearchRootPath;
+        var (include, exclude) = (NullIfBlank(IncludeGlob), NullIfBlank(ExcludeGlob));
+        return Scope switch
+        {
+            SearchScope.FileName => _searchQuery.FindFilesAsync(Query, root, ct),
+            SearchScope.Advanced => _searchQuery.AdvancedAsync(Criteria, CaseSensitive, UseRegex, root, ct),
+            SearchScope.Terminal => _searchQuery.TerminalAsync(Query, TerminalSearchProvider, TerminalHostSearchProvider),
+            SearchScope.Class or SearchScope.Symbol
+                => _searchQuery.SymbolsAsync(Query, Scope == SearchScope.Class, SymbolSearchProvider, _workspace, ct),
+            _ when Place is { } place
+                => _searchQuery.GrepPlaceAsync(Query, CaseSensitive, UseRegex, include, exclude, place, ct),
+            _ => _searchQuery.GrepAsync(Query, CaseSensitive, UseRegex, include, exclude, root, ct),
+        };
     }
 
-    /// <summary>ファイル名を曖昧検索し、1ファイル1行（一致行なし）の結果として反映する。</summary>
-    private async Task RunFindFilesAsync(CancellationToken ct)
-    {
-        var result = await _searchQuery.FindFilesAsync(Query, EffectiveSearchRoot(), ct);
-        if (ct.IsCancellationRequested) return;
-        ReplaceResults(result.Roots);
-        StatusMessage = result.StatusMessage;
-    }
-
-    private async Task RunAdvancedAsync(CancellationToken ct)
-    {
-        if (!TryBuildAdvancedOptions(out var options, out var error))
-        {
-            ReplaceResults(Array.Empty<object>());
-            StatusMessage = error;
-            return;
-        }
-        var result = await _searchQuery.AdvancedAsync(options!, EffectiveSearchRoot(), ct);
-        if (ct.IsCancellationRequested) return;
-        ReplaceResults(result.Roots);
-        StatusMessage = result.StatusMessage;
-    }
-
-    private bool HasSearchInput()
-        => Scope == SearchScope.Advanced ? HasAdvancedCriteria() : !string.IsNullOrWhiteSpace(Query);
-
-    private bool HasAdvancedCriteria()
-        => !string.IsNullOrWhiteSpace(AdvancedFileName)
-            || !string.IsNullOrWhiteSpace(AdvancedContent)
-            || !string.IsNullOrWhiteSpace(AdvancedExtension)
-            || AdvancedKind != SearchFileKind.Any
-            || !string.IsNullOrWhiteSpace(AdvancedMinimumSize)
-            || !string.IsNullOrWhiteSpace(AdvancedMaximumSize)
-            || !string.IsNullOrWhiteSpace(AdvancedModifiedFrom)
-            || !string.IsNullOrWhiteSpace(AdvancedModifiedTo);
-
-    private bool TryBuildAdvancedOptions(out AdvancedSearchOptions? options, out string error)
-    {
-        options = null;
-        error = "";
-        if (!TryParseSize(AdvancedMinimumSize, out var minimum) || minimum < 0)
-        {
-            error = "最小サイズは 0 以上のバイト数（例: 10MB）で指定してください";
-            return false;
-        }
-        if (!TryParseSize(AdvancedMaximumSize, out var maximum) || maximum < 0)
-        {
-            error = "最大サイズは 0 以上のバイト数（例: 10MB）で指定してください";
-            return false;
-        }
-        if (minimum is { } min && maximum is { } max && min > max)
-        {
-            error = "サイズ範囲の最小値が最大値を超えています";
-            return false;
-        }
-        if (!TryParseDate(AdvancedModifiedFrom, endOfDay: false, out var from)
-            || !TryParseDate(AdvancedModifiedTo, endOfDay: true, out var to))
-        {
-            error = "更新日は yyyy-MM-dd などの形式で指定してください";
-            return false;
-        }
-        if (from is { } start && to is { } end && start > end)
-        {
-            error = "更新日の開始が終了より後になっています";
-            return false;
-        }
-
-        options = new AdvancedSearchOptions(
-            NullIfBlank(AdvancedFileName), NullIfBlank(AdvancedContent), CaseSensitive, UseRegex,
-            NullIfBlank(AdvancedExtension), AdvancedKind, minimum, maximum, from, to, 500);
-        return true;
-    }
-
-    private static bool TryParseSize(string value, out long? size)
-    {
-        size = null;
-        if (string.IsNullOrWhiteSpace(value)) return true;
-        var text = value.Trim();
-        var unit = "B";
-        var number = text;
-        foreach (var suffix in new[] { "KB", "MB", "GB", "B" })
-        {
-            if (!text.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) continue;
-            unit = suffix;
-            number = text[..^suffix.Length].Trim();
-            break;
-        }
-        if (!double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out var amount)
-            || double.IsNaN(amount) || double.IsInfinity(amount)) return false;
-        var multiplier = unit.ToUpperInvariant() switch { "KB" => 1024d, "MB" => 1024d * 1024, "GB" => 1024d * 1024 * 1024, _ => 1d };
-        var result = amount * multiplier;
-        if (result > long.MaxValue) return false;
-        size = (long)Math.Ceiling(result);
-        return true;
-    }
-
-    private static bool TryParseDate(string value, bool endOfDay, out DateTime? date)
-    {
-        date = null;
-        if (string.IsNullOrWhiteSpace(value)) return true;
-        if (!DateTime.TryParse(value.Trim(), CultureInfo.CurrentCulture,
-                DateTimeStyles.AllowWhiteSpaces, out var parsed)) return false;
-        if (endOfDay && parsed.TimeOfDay == TimeSpan.Zero)
-            parsed = parsed.Date.AddDays(1).AddTicks(-1);
-        date = parsed;
-        return true;
-    }
-
-    /// <summary>この部屋のターミナルのタブ全部のテキストを検索し、タブごとのグループに一致を並べる（§24.67）。
-    /// 供給口（<see cref="TerminalSearchProvider"/>）は ShellWindow が実ターミナルへ橋渡しする。</summary>
-    private async Task RunTerminalSearchAsync(CancellationToken ct)
-    {
-        if (TerminalSearchProvider is not { } provider)
-        {
-            ReplaceResults(Array.Empty<object>());
-            StatusMessage = "ターミナルがありません";
-            return;
-        }
-
-        // 大小区別はターミナル検索では区別しない（コマンドパレットの $ 検索と揃える）。
-        var hits = provider(Query, false).ToList();
-        // まだ表示していないタブは常駐ホストの画面を探してもらう（表示済みのタブの後ろに並ぶ）。
-        if (TerminalHostSearchProvider is { } host)
-        {
-            var more = await host(Query);
-            if (ct.IsCancellationRequested) return;
-            hits.AddRange(more);
-        }
-        if (hits.Count == 0)
-        {
-            ReplaceResults(Array.Empty<object>());
-            StatusMessage = "一致なし";
-            return;
-        }
-
-        const int max = 1000;
-        var groups = TerminalSearchGroups(hits.Take(max));
-        // ターミナルはフォルダー階層を持たないので、タブごとのグループをルート直下に並べる。
-        ReplaceResults(_treeMapper.Map(groups));
-        var tabs = groups.Count > 1 ? $"（{groups.Count} タブ）" : "";
-        StatusMessage = (hits.Count > max ? $"{max}+ 件" : $"{hits.Count} 件") + tabs;
-    }
-
-    /// <summary>ターミナル検索の一致をタブごとのグループにする。並びは供給口が返した順（前面のタブが先）を保つ——
-    /// 木の組み立ては名前で並べ替えるので、見出しの頭に順番を振って押さえる。見出しの「/」はフォルダーの区切りに
-    /// 読まれるので全角にする。</summary>
-    internal static IReadOnlyList<SearchFileGroup> TerminalSearchGroups(IEnumerable<TerminalSearchHit> hits)
-    {
-        var byTab = hits.GroupBy(h => h.TabId).ToList();
-        return byTab.Select((g, i) =>
-        {
-            var title = (g.First().TabTitle is { Length: > 0 } t ? $"ターミナル「{t}」" : "ターミナル").Replace('/', '／');
-            var label = byTab.Count > 1 ? $"{i + 1}. {title}" : title;
-            return new SearchFileGroup("", label, g.Select(SearchMatchItem.ForTerminal));
-        }).ToList();
-    }
-
-    /// <summary>接続中の言語サーバーへワークスペースシンボル検索を投げ、ファイル別にグルーピングして
-    /// 結果へ反映する。供給口（<see cref="SymbolSearchProvider"/>）は ShellWindow が接続中のLSPマネージャーへ
-    /// 橋渡しする（コード編集タブが1つも開いていない／未接続なら「言語サーバーが未接続」と表示する）。</summary>
-    private async Task RunSymbolSearchAsync(bool isClass, CancellationToken ct)
-    {
-        var label = isClass ? "クラス" : "シンボル";
-        if (SymbolSearchProvider is not { } provider)
-        {
-            ReplaceResults(Array.Empty<object>());
-            StatusMessage = "言語サーバーが未接続です（対象コードのファイルを開いてください）";
-            return;
-        }
-
-        var result = await provider(Query, isClass, ct);
-        if (ct.IsCancellationRequested) return;
-
-        if (!result.HasConnection)
-        {
-            ReplaceResults(Array.Empty<object>());
-            StatusMessage = "言語サーバーが未接続です（対象コードのファイルを開いてください）";
-            return;
-        }
-        if (result.Symbols.Count == 0)
-        {
-            ReplaceResults(Array.Empty<object>());
-            StatusMessage = $"一致なし（{label}）";
-            return;
-        }
-
-        const int max = 500;
-        var groups = result.Symbols.Take(max)
-            .Select(ToSymbolMatch)
-            .Where(m => m is not null)
-            .GroupBy(m => m!.Value.FullPath, StringComparer.OrdinalIgnoreCase)
-            .Select(g => new SearchFileGroup(g.Key, ToRelative(g.Key),
-                g.Select(m => SearchMatchItem.ForSymbol(m!.Value.FullPath, ToRelative(m!.Value.FullPath), m!.Value.Line, m!.Value.Column, m!.Value.Preview))))
-            .ToList();
-        ReplaceResults(_treeMapper.Map(groups));
-        StatusMessage = result.Symbols.Count > max ? $"{max}+ 件" : $"{result.Symbols.Count} 件";
-    }
-
-    /// <summary>1シンボルをファイルパス・ジャンプ位置・表示テキストへ変換する。ローカルパスへ解決できない
-    /// （<see cref="LspLocalPath.TryFromUri"/> が null を返す）シンボルは除外する。</summary>
-    private static (string FullPath, int Line, int Column, string Preview)? ToSymbolMatch(LspSymbolInformation symbol)
-    {
-        var path = LspLocalPath.TryFromUri(symbol.Location?.Uri);
-        if (path is null) return null;
-        var line = (symbol.Location?.Range?.Start?.Line ?? 0) + 1;
-        var column = (symbol.Location?.Range?.Start?.Character ?? 0) + 1;
-        var preview = string.IsNullOrEmpty(symbol.ContainerName) ? symbol.Name : $"{symbol.Name}  ·  {symbol.ContainerName}";
-        return (path, line, column, preview);
-    }
-
-    /// <summary>組み上がった結果ツリーを UI の <see cref="Results"/> へ一括反映する（UI スレッド）。
-    /// 重いツリー構築は <see cref="SearchPanelQuery"/>（バックグラウンドの <see cref="SearchResultTreeMapper.Map"/>）で
-    /// 済ませてあるので、ここはトップレベル節点を並べ替え済みで足すだけ。配下の描画コストは
-    /// View 側（SearchPanelView の結果ツリー）の UI 仮想化が抑える。</summary>
-    private void ReplaceResults(IReadOnlyList<object> roots)
-    {
-        Results.Clear();
-        foreach (var child in roots)
-            Results.Add(child);
-    }
+    private AdvancedSearchCriteria Criteria => new(AdvancedFileName, AdvancedContent, AdvancedExtension, AdvancedKind,
+        AdvancedMinimumSize, AdvancedMaximumSize, AdvancedModifiedFrom, AdvancedModifiedTo);
 
     /// <summary>
     /// エディタで全マッチをハイライトする検索ワード。Editor の <c>HighlightSearch</c> は
@@ -1160,16 +771,6 @@ public sealed partial class SearchPanelViewModel : ObservableObject
         // 残した結果は写しなので置換はさせない（置換欄も畳む）。
         if (value is not null)
             IsReplaceVisible = false;
-        OnPropertyChanged(nameof(IsViewingTab));
-        OnPropertyChanged(nameof(DisplayedResults));
-        OnPropertyChanged(nameof(CanPinResults));
-        OnPropertyChanged(nameof(CanEditLines));
-        OnPropertyChanged(nameof(CanReplace));
-        OnPropertyChanged(nameof(HighlightQuery));
-        OnPropertyChanged(nameof(FileNameHighlightQuery));
-        OnPropertyChanged(nameof(HighlightUseRegex));
-        OnPropertyChanged(nameof(HighlightCaseSensitive));
-        OnPropertyChanged(nameof(HighlightTerm));
         RaiseSupportHighlightChanged();
         foreach (var entry in TabStrip)
             entry.IsActive = entry.TabId == value?.Id;

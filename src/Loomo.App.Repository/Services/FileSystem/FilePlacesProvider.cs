@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using sk0ya.Loomo.App.ViewModels;
+using sk0ya.Loomo.Core.Files;
 
 namespace sk0ya.Loomo.App.Services;
 
@@ -122,5 +123,65 @@ public sealed class WindowsFilePlacesProvider : IFilePlacesProvider, IQuickAcces
             // ドライブ一覧の取得に失敗しても他の候補は出す。
         }
         return places;
+    }
+}
+
+/// <summary>「場所」パネルの一覧の組み立て。</summary>
+public static class FilesPlaces
+{
+    /// <summary>ワークスペースフォルダー・ピン留め（ツリーと共有）・最近と頻繁・Windows のクイックアクセス・ドライブを、
+    /// 近いものから順に並べる。<paramref name="repositories"/> は作り済みの一覧だけを受ける（UI スレッドで組むため）。</summary>
+    public static List<FilesPlaceGroup> Build(IReadOnlyList<string> folders, IReadOnlyList<GitRepositoryInfo> repositories,
+        GitRepositoryChips? chips, IEnumerable<string> pins, RecentItemsViewModel? recent, IFilePlacesProvider outside)
+    {
+        var groups = new List<FilesPlaceGroup>();
+        void Add(string name, IEnumerable<FilesPlace> items)
+        {
+            if (items.ToList() is { Count: > 0 } list)
+                groups.Add(new FilesPlaceGroup(name, list));
+        }
+
+        Add("ワークスペース", WorkspacePlaces(folders, repositories, chips));
+        Add("ピン留め", pins.Where(Directory.Exists)
+            .Select(path => new FilesPlace(LabelForPin(folders, path), path, FilesPlaceKind.Pinned)));
+        Add("最近使ったファイル", (recent?.RecentFiles ?? []).Where(item => File.Exists(item.FullPath))
+            .Select(item => new FilesPlace(item.Name, item.FullPath, FilesPlaceKind.RecentFile)));
+        Add("よく使うフォルダー", (recent?.FrequentFolders ?? []).Where(item => Directory.Exists(item.FullPath))
+            .Select(item => new FilesPlace(item.Name, item.FullPath, FilesPlaceKind.FrequentFolder)));
+        Add("クイックアクセス", outside.QuickAccess());
+        Add("PC", outside.Drives());
+        return groups;
+    }
+
+    /// <summary>フォルダーと、その下で見つけた入れ子のリポジトリ（字下げ）。末尾に「リポジトリ一覧」（§40.8.2）。</summary>
+    private static IEnumerable<FilesPlace> WorkspacePlaces(IReadOnlyList<string> folders,
+        IReadOnlyList<GitRepositoryInfo> repositories, GitRepositoryChips? chips)
+    {
+        foreach (var folder in folders.Where(Directory.Exists))
+        {
+            var enclosing = repositories.Where(r => WorkspacePaths.IsWithin(r.Root, folder)).MaxBy(r => r.Root.Length);
+            yield return new FilesPlace(FilePathRelations.FileNameOrPath(folder), folder, FilesPlaceKind.WorkspaceFolder)
+            {
+                Repository = enclosing is null ? null : chips?.For(enclosing.Root),
+            };
+            foreach (var nested in repositories.Where(r => FilePathRelations.IsAncestorOf(folder, r.Root)))
+                yield return new FilesPlace(Path.GetRelativePath(folder, nested.Root).Replace('\\', '/'),
+                    nested.Root, FilesPlaceKind.Repository)
+                {
+                    Repository = chips?.For(nested.Root),
+                    Indent = 1,
+                };
+        }
+        if (chips is not null && repositories.Count > 0)
+            yield return new FilesPlace("リポジトリ一覧", "", FilesPlaceKind.RepositoryOverview);
+    }
+
+    /// <summary>ピンの表示名。所属ワークスペースフォルダーからの相対パスで、同名フォルダーを区別する。</summary>
+    private static string LabelForPin(IReadOnlyList<string> folders, string path)
+    {
+        if (WorkspacePaths.FolderFor(folders, path) is not { } owner)
+            return path;
+        var relative = Path.GetRelativePath(owner, path).Replace('\\', '/');
+        return folders.Count > 1 ? $"{FilePathRelations.FileNameOrPath(owner)}/{relative}" : relative;
     }
 }

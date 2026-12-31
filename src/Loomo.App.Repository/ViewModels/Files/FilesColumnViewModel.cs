@@ -1,11 +1,8 @@
 ﻿using System.Collections.ObjectModel;
-using CommunityToolkit.Mvvm.ComponentModel;
 using System.Windows.Data;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using sk0ya.Loomo.App.Services;
-using sk0ya.Loomo.Core.Abstractions;
 using sk0ya.Loomo.Core.Files;
-using sk0ya.Loomo.Services;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
@@ -23,10 +20,9 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
     private readonly IFilePlacesProvider _places;
     private readonly IFileThumbnailService? _thumbnails;
     private readonly DebouncedFolderWatcher _watcher;
-    private CancellationTokenSource? _thumbnailCts;
-    private int _thumbnailGeneration;
-    private CancellationTokenSource? _gitStatusCts;
-    private CancellationTokenSource? _entriesCts;
+    private readonly LatestRun _thumbnailRun = new();
+    private readonly LatestRun _gitStatusRun = new();
+    private readonly LatestRun _entriesRun = new();
 
     // 「戻る／進む」の履歴（フルパス）。ブラウザと同じ規則で、新しい移動は進む側を捨てる。
     private readonly List<string> _back = new();
@@ -36,12 +32,9 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
     private List<FileEntryViewModel> _all = new();
     // 訪れたフォルダーごとの列レイアウト。ワークスペースに保存されるので、
     // 「既定のままのフォルダーは覚えない」＋「古い順に上限で捨てる」で必ず頭打ちにする
-    // （_folderLayoutOrder は古い順。末尾が直近）。
-    private readonly Dictionary<string, FilesColumnLayoutSnapshot> _folderLayouts =
-        new(StringComparer.OrdinalIgnoreCase);
-    private readonly List<string> _folderLayoutOrder = new();
+    // （古い順。末尾が直近）。
+    private readonly List<(string Folder, FilesColumnLayoutSnapshot Layout)> _folderLayouts = new();
     private const int MaxFolderLayouts = 100;
-    private List<FilesColumnSettingSnapshot> _legacyLayout = new();
     private bool _restoringLayout;
     /// <summary>「場所」パネルで畳んでいるグループの見出し名。</summary>
     private readonly HashSet<string> _collapsedPlaceGroups = new(StringComparer.Ordinal);
@@ -86,9 +79,9 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
             setting.PropertyChanged += OnColumnSettingPropertyChanged;
             ColumnSettings.Add(setting);
         }
-        _pins.PinsChanged += OnPinsChanged;
+        _pins.PinsChanged += OnPlacesChanged;
         if (Recent is not null)
-            Recent.Changed += OnRecentChanged;
+            Recent.Changed += OnPlacesChanged;
         FileIcons.PaletteChanged += OnPaletteChanged;
     }
 
@@ -129,8 +122,7 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
     {
         var folder = CurrentFolder;
         if (folder.Length == 0 || _suspended
-            || !(sk0ya.Loomo.Core.Files.WorkspacePaths.IsWithin(repositoryRoot, folder)
-                 || sk0ya.Loomo.Core.Files.WorkspacePaths.IsWithin(folder, repositoryRoot)))
+            || !(WorkspacePaths.IsWithin(repositoryRoot, folder) || WorkspacePaths.IsWithin(folder, repositoryRoot)))
             return;
         if (Interlocked.Exchange(ref _statusRefreshQueued, 1) == 1) return;
         UiDispatch.Post(_owner, () =>
@@ -167,13 +159,7 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
             LoadPlaces();
     }
 
-    private void OnPinsChanged(object? sender, EventArgs e)
-    {
-        if (IsPlacesOpen)
-            LoadPlaces();
-    }
-
-    private void OnRecentChanged(object? sender, EventArgs e)
+    private void OnPlacesChanged(object? sender, EventArgs e)
     {
         if (IsPlacesOpen)
             LoadPlaces();
@@ -183,9 +169,13 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
     [NotifyPropertyChangedFor(nameof(CanGoUp))]
     private string _currentFolder = "";
 
-    [ObservableProperty] private FilesSortColumn _sortColumn = FilesSortColumn.Name;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NameSortMark), nameof(SizeSortMark), nameof(ModifiedSortMark), nameof(TypeSortMark))]
+    private FilesSortColumn _sortColumn = FilesSortColumn.Name;
 
-    [ObservableProperty] private bool _sortDescending;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NameSortMark), nameof(SizeSortMark), nameof(ModifiedSortMark), nameof(TypeSortMark))]
+    private bool _sortDescending;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(GroupByLabel))]
@@ -236,6 +226,15 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
     public ObservableCollection<FilesColumnSetting> ColumnSettings { get; } = new();
 
     [ObservableProperty] private bool _isColumnSettingsOpen;
+
+    /// <summary>列の並び・表示・幅から決まるもの。変わったら <see cref="NotifyColumnLayoutChanged"/> が全部知らせる。</summary>
+    private static readonly string[] ColumnLayoutProperties =
+    [
+        nameof(VisibleColumnSettings),
+        nameof(NameColumnIndex), nameof(SizeColumnIndex), nameof(ModifiedColumnIndex), nameof(TypeColumnIndex),
+        nameof(IsNameColumnVisible), nameof(IsSizeColumnVisible), nameof(IsModifiedColumnVisible), nameof(IsTypeColumnVisible),
+        nameof(Slot0Width), nameof(Slot1Width), nameof(Slot2Width), nameof(Slot3Width),
+    ];
 
     public IReadOnlyList<FilesColumnSetting> VisibleColumnSettings
         => ColumnSettings.Where(setting => setting.IsVisible).ToList();
@@ -320,26 +319,26 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
     /// <summary>フォルダーを開く（履歴に積む）。ワークスペースの内外を問わず、実在すれば開ける。</summary>
     public void Navigate(string? path)
     {
-        if (!TryNormalizeFolder(path, out var target) || PathsEqual(target, CurrentFolder))
-            return;
+        if (PushHistory(path) is { } target)
+            SetFolder(target);
+    }
+
+    /// <summary>移る先の実パス。いまの場所を「戻る」に積む。移らないとき（実在しない・同じ場所）は null。</summary>
+    private string? PushHistory(string? path)
+    {
+        if (!TryNormalizeFolder(path, out var target) || FilePathRelations.AreEqual(target, CurrentFolder))
+            return null;
         if (CurrentFolder.Length > 0)
             _back.Add(CurrentFolder);
         _forward.Clear();
-        SetFolder(target);
+        return target;
     }
 
     /// <summary>フォルダーを切り替え、一覧の列挙はバックグラウンドで行う。
     /// 現在地・パンくず・履歴は先に切り替え、一覧ができた時点で同じフォルダーを表示中なら反映する。
     /// </summary>
     public Task NavigateAsync(string? path)
-    {
-        if (!TryNormalizeFolder(path, out var target) || PathsEqual(target, CurrentFolder))
-            return Task.CompletedTask;
-        if (CurrentFolder.Length > 0)
-            _back.Add(CurrentFolder);
-        _forward.Clear();
-        return SetFolderAsync(target);
-    }
+        => PushHistory(path) is { } target ? SetFolderAsync(target) : Task.CompletedTask;
 
     [RelayCommand]
     private void OpenFolder(string? path) => _ = NavigateAsync(path);
@@ -362,7 +361,7 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
     public bool HasAddressError => AddressError.Length > 0;
 
     /// <summary>入力履歴と、区切り文字まで打ったときの直下フォルダー。</summary>
-    public ObservableCollection<string> AddressSuggestions { get; } = new();
+    public RowCollection<string> AddressSuggestions { get; } = new();
 
     partial void OnAddressTextChanged(string value)
     {
@@ -400,27 +399,18 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
         }
 
         // ファイルを指されたら、その親を開いてファイルを選ぶ（打ち間違いではなく近道なので）。
-        if (File.Exists(fullPath))
-        {
-            var parent = Path.GetDirectoryName(fullPath);
-            if (parent is { Length: > 0 })
-            {
-                _addressHistory.Add(parent);
-                _ = NavigateAsync(parent);
-                PendingSelection = fullPath;
-                CancelAddressEdit();
-                return true;
-            }
-        }
-
-        if (!Directory.Exists(fullPath))
+        var isFile = File.Exists(fullPath);
+        var folder = isFile ? Path.GetDirectoryName(fullPath)! : fullPath;
+        if (!Directory.Exists(folder))
         {
             AddressError = $"フォルダーが存在しません: {fullPath}";
             return false;
         }
 
-        _addressHistory.Add(fullPath);
-        _ = NavigateAsync(fullPath);
+        _addressHistory.Add(folder);
+        _ = NavigateAsync(folder);
+        if (isFile)
+            PendingSelection = fullPath;
         CancelAddressEdit();
         return true;
     }
@@ -428,31 +418,22 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
     private void RefreshAddressSuggestions(string? input)
     {
         var basePath = CurrentFolder.Length > 0 ? CurrentFolder : null;
-        var suggestions = _addressHistory.Suggest(input, basePath);
-        AddressSuggestions.Clear();
-        foreach (var suggestion in suggestions)
-            AddressSuggestions.Add(suggestion);
+        AddressSuggestions.ReplaceAll(_addressHistory.Suggest(input, basePath));
     }
 
     [RelayCommand(CanExecute = nameof(CanGoBack))]
-    private void GoBack()
-    {
-        if (_back.Count == 0)
-            return;
-        var target = _back[^1];
-        _back.RemoveAt(_back.Count - 1);
-        _forward.Add(CurrentFolder);
-        _ = SetFolderAsync(target);
-    }
+    private void GoBack() => MoveInHistory(_back, _forward);
 
     [RelayCommand(CanExecute = nameof(CanGoForward))]
-    private void GoForward()
+    private void GoForward() => MoveInHistory(_forward, _back);
+
+    private void MoveInHistory(List<string> from, List<string> to)
     {
-        if (_forward.Count == 0)
+        if (from.Count == 0)
             return;
-        var target = _forward[^1];
-        _forward.RemoveAt(_forward.Count - 1);
-        _back.Add(CurrentFolder);
+        var target = from[^1];
+        from.RemoveAt(from.Count - 1);
+        to.Add(CurrentFolder);
         _ = SetFolderAsync(target);
     }
 
@@ -498,8 +479,8 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
             return;
         _suspended = true;
         _watcher.Watch("");
-        CancelThumbnailLoads();
-        CancelGitStatusLoad();
+        _thumbnailRun.Cancel();
+        _gitStatusRun.Cancel();
     }
 
     /// <summary>また出す。閉じている間の変化を取り込む（選択と並びは保つ）。</summary>
@@ -525,78 +506,10 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
     /// 中身が同じなら差し替えない——開いたまま作り直すので、スクロール位置を壊さない。</summary>
     public void LoadPlaces()
     {
-        var groups = new List<FilesPlaceGroup>();
-
-        // ワークスペース：フォルダーと、その下で見つけた入れ子のリポジトリ（字下げ）。末尾に「リポジトリ一覧」（§40.8.2）。
-        // 一覧は作り済みのものだけを見る（場所パネルは UI スレッドで組む）。
-        var known = _gitStatus?.Catalog.KnownRepositories ?? Array.Empty<GitRepositoryInfo>();
-        var workspaceFolders = new List<FilesPlace>();
-        foreach (var folder in _workspace.Folders.Where(Directory.Exists))
-        {
-            var enclosing = known
-                .Where(r => sk0ya.Loomo.Core.Files.WorkspacePaths.IsWithin(r.Root, folder))
-                .OrderByDescending(r => r.Root.Length)
-                .FirstOrDefault();
-            workspaceFolders.Add(new FilesPlace(NameOf(folder), folder, FilesPlaceKind.WorkspaceFolder)
-            {
-                Repository = enclosing is null ? null : _repositoryChips?.For(enclosing.Root),
-            });
-            foreach (var nested in known.Where(r => !PathsEqual(r.Root, folder)
-                         && sk0ya.Loomo.Core.Files.WorkspacePaths.IsWithin(folder, r.Root)))
-            {
-                workspaceFolders.Add(new FilesPlace(
-                    Path.GetRelativePath(folder, nested.Root).Replace(Path.DirectorySeparatorChar, '/'),
-                    nested.Root, FilesPlaceKind.Repository)
-                {
-                    Repository = _repositoryChips?.For(nested.Root),
-                    Indent = 1,
-                });
-            }
-        }
-        if (RepositoryOverview is not null && known.Count > 0)
-            workspaceFolders.Add(new FilesPlace("リポジトリ一覧", "", FilesPlaceKind.RepositoryOverview));
-        if (workspaceFolders.Count > 0)
-            groups.Add(new FilesPlaceGroup("ワークスペース", workspaceFolders));
-
-        var pinned = _pins.AllPins
-            .Where(Directory.Exists)
-            .Select(path => new FilesPlace(LabelForPin(path), path, FilesPlaceKind.Pinned))
-            .ToList();
-        if (pinned.Count > 0)
-            groups.Add(new FilesPlaceGroup("ピン留め", pinned));
-
-        var recentFiles = Recent?.RecentFiles
-            .Where(item => File.Exists(item.FullPath))
-            .Select(item => new FilesPlace(item.Name, item.FullPath, FilesPlaceKind.RecentFile))
-            .ToList() ?? [];
-        if (recentFiles.Count > 0)
-            groups.Add(new FilesPlaceGroup("最近使ったファイル", recentFiles));
-
-        var frequentFolders = Recent?.FrequentFolders
-            .Where(item => Directory.Exists(item.FullPath))
-            .Select(item => new FilesPlace(item.Name, item.FullPath, FilesPlaceKind.FrequentFolder))
-            .ToList() ?? [];
-        if (frequentFolders.Count > 0)
-            groups.Add(new FilesPlaceGroup("よく使うフォルダー", frequentFolders));
-
-        var quickAccess = _places.QuickAccess();
-        if (quickAccess.Count > 0)
-            groups.Add(new FilesPlaceGroup("クイックアクセス", quickAccess));
-
-        var drives = _places.Drives();
-        if (drives.Count > 0)
-            groups.Add(new FilesPlaceGroup("PC", drives));
-
-        ApplyPlaces(groups);
-    }
-
-    /// <summary>同じ中身なら <see cref="Places"/> をそのままにする。ItemsControl を丸ごと
-    /// 作り直すと、開きっぱなしのパネルではスクロール位置とホバーが毎回飛ぶ。</summary>
-    private void ApplyPlaces(List<FilesPlaceGroup> groups)
-    {
+        var groups = FilesPlaces.Build(_workspace.Folders, _gitStatus?.Catalog.KnownRepositories ?? [],
+            _repositoryChips, _pins.AllPins, Recent, _places);
         if (groups.Count == Places.Count
-            && groups.Zip(Places, (next, current) => next.Name == current.Name
-                && next.Items.SequenceEqual(current.Items)).All(same => same))
+            && groups.Zip(Places).All(p => p.First.Name == p.Second.Name && p.First.Items.SequenceEqual(p.Second.Items)))
             return;
         foreach (var group in Places)
             group.PropertyChanged -= OnPlaceGroupPropertyChanged;
@@ -618,7 +531,7 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
             ? _collapsedPlaceGroups.Remove(group.Name)
             : _collapsedPlaceGroups.Add(group.Name);
         if (changed && !_restoringLayout)
-            StateChanged?.Invoke(this, EventArgs.Empty);
+            RaiseStateChanged();
     }
 
     /// <summary>場所Expanderの項目を開く。最近使ったファイルだけは直接エディタへ渡す。</summary>
@@ -640,33 +553,16 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
         _ = NavigateAsync(place.FullPath);
     }
 
-    /// <summary>ピンの表示名。所属ワークスペースフォルダーからの相対パスで、同名フォルダーを区別する。</summary>
-    private string LabelForPin(string path)
-    {
-        var owner = _workspace.FolderFor(path);
-        if (owner is null)
-            return path;
-        var relative = Path.GetRelativePath(owner, path);
-        return _workspace.Folders.Count > 1 ? $"{NameOf(owner)}/{relative.Replace('\\', '/')}" : relative.Replace('\\', '/');
-    }
-
     /// <summary>ワークスペース切替・復元時の入り口。保存してあった現在地へ戻し、無ければ
     /// フォールバック（プライマリフォルダー）を開く。</summary>
     public void Restore(FilesColumnSnapshot? snapshot, string? fallbackFolder)
     {
         _restoringLayout = true;
         _folderLayouts.Clear();
-        _folderLayoutOrder.Clear();
-        if (snapshot?.FolderColumnSettings is not null)
-            foreach (var pair in snapshot.FolderColumnSettings)
-            {
-                // 既定と同じぶんはここで落とす（上限が入る前に保存された太った状態も、開いた時点で痩せる）。
-                if (string.IsNullOrWhiteSpace(pair.Key) || pair.Value is null || IsDefaultLayout(pair.Value))
-                    continue;
-                _folderLayouts[pair.Key] = pair.Value;
-                TouchFolderLayout(pair.Key);
-            }
-        _legacyLayout = snapshot?.ColumnSettings?.ToList() ?? new();
+        // 既定と同じぶんはここで落とす（上限が入る前に保存された太った状態も、開いた時点で痩せる）。
+        foreach (var (key, layout) in snapshot?.FolderColumnSettings ?? new())
+            if (!string.IsNullOrWhiteSpace(key) && layout is not null && !IsDefaultLayout(layout))
+                RememberFolderLayout(key, layout);
 
         _collapsedPlaceGroups.Clear();
         foreach (var name in snapshot?.CollapsedPlaceGroups ?? [])
@@ -703,7 +599,7 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
         {
             IsFolderMissing = false;
             CurrentFolder = "";
-            _all = new List<FileEntryViewModel>();
+            _all = [];
             Entries.Clear();
             _watcher.Watch("");
             UpdateBreadcrumbs();
@@ -714,12 +610,10 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
             return;
         }
         SetFolder(folder, raiseStateChanged: false);
-        if (_folderLayouts.ContainsKey(folder))
-            ApplyFolderLayout(folder);
-        else if (_legacyLayout.Count > 0)
-            ApplyLayout(_legacyLayout);
+        if (FolderLayoutIndex(folder) < 0 && snapshot?.ColumnSettings is { Count: > 0 } current)
+            ApplyLayout(current);
         else
-            ResetLayout();
+            ApplyFolderLayout(folder);
         _restoringLayout = false;
         RequestAutoColumnWidths();
     }
@@ -736,25 +630,19 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
             ShowHidden = ShowHiddenFiles,
             DisplayMode = DisplayMode,
             // 中身に合わせただけの幅は書かない：書くと、次は人が決めた幅として戻り、大きさを変えても付いてこない。
-            ColumnSettings = ColumnWidthsAreAuto && IsDefaultOrderAndVisibility(CaptureLayout()) ? [] : CaptureLayout().Columns,
+            ColumnSettings = ColumnWidthsAreAuto && IsDefaultLayout(CaptureLayout(), ignoreWidth: true) ? [] : CaptureLayout().Columns,
             FolderColumnSettings = _folderLayouts.ToDictionary(
-                pair => pair.Key,
-                pair => new FilesColumnLayoutSnapshot
-                {
-                    Columns = pair.Value.Columns.Select(CloneSetting).ToList(),
-                }, StringComparer.OrdinalIgnoreCase),
+                item => item.Folder, item => item.Layout, StringComparer.OrdinalIgnoreCase),
             CollapsedPlaceGroups = _collapsedPlaceGroups.Order(StringComparer.Ordinal).ToList(),
         };
     }
 
     private void PrepareFolder(string folder, bool preserveWidthsDuringLoad = false, bool clearEntries = false)
     {
-        CancelThumbnailLoads();
-        CancelGitStatusLoad();
-        CancelEntriesLoad();
+        CancelLoads();
         if (!_restoringLayout)
             SaveFolderLayout(CurrentFolder);
-        if (!PathsEqual(folder, CurrentFolder))
+        if (!FilePathRelations.AreEqual(folder, CurrentFolder))
             IsRepositoryOverviewOpen = false; // どこかへ移ったらリポジトリ一覧は閉じる（§40.8.2）
         CurrentFolder = folder;
         if (!_restoringLayout)
@@ -764,7 +652,7 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
         UpdateBreadcrumbs();
         if (clearEntries)
         {
-            _all = new List<FileEntryViewModel>();
+            _all = [];
             Entries.Clear();
             EntriesView.Refresh();
             StatusText = "読み込み中…";
@@ -780,23 +668,24 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
         // 幅を測れるのは中身が入ってから（レイアウトの適用は LoadEntries より前に走る）。
         RequestAutoColumnWidths();
         if (raiseStateChanged)
-        {
-            FolderNavigated?.Invoke(this, folder);
-            StateChanged?.Invoke(this, EventArgs.Empty);
-        }
+            RaiseNavigated(folder);
     }
 
-    private async Task SetFolderAsync(string folder, bool raiseStateChanged = true)
+    private void RaiseNavigated(string folder)
+    {
+        FolderNavigated?.Invoke(this, folder);
+        RaiseStateChanged();
+    }
+
+    private void RaiseStateChanged() => StateChanged?.Invoke(this, EventArgs.Empty);
+
+    private async Task SetFolderAsync(string folder)
     {
         // 新しい内容が届くまで、既定幅へ戻さず現在の幅を保持する。
         PrepareFolder(folder, preserveWidthsDuringLoad: true, clearEntries: true);
         NotifyHistoryChanged();
         // 現在地と履歴は先に反映する。ファイル列挙の完了を待たずにパンくずを更新できる。
-        if (raiseStateChanged)
-        {
-            FolderNavigated?.Invoke(this, folder);
-            StateChanged?.Invoke(this, EventArgs.Empty);
-        }
+        RaiseNavigated(folder);
 
         if (await LoadEntriesAsync(folder).ConfigureAwait(true))
             RequestAutoColumnWidths();
@@ -822,10 +711,13 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
 
         NotifyColumnLayoutChanged();
         if (!_restoringLayout && !_draggingColumnWidth)
-        {
-            SaveFolderLayout(CurrentFolder);
-            StateChanged?.Invoke(this, EventArgs.Empty);
-        }
+            SaveCurrentLayout();
+    }
+
+    private void SaveCurrentLayout()
+    {
+        SaveFolderLayout(CurrentFolder);
+        RaiseStateChanged();
     }
 
     /// <summary>いまの列幅は「中身に合わせた自動値」か。ユーザーが決めた幅ではないので、
@@ -871,25 +763,13 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
     public void EndColumnWidthDrag()
     {
         _draggingColumnWidth = false;
-        SaveFolderLayout(CurrentFolder);
-        StateChanged?.Invoke(this, EventArgs.Empty);
+        SaveCurrentLayout();
     }
 
     private void NotifyColumnLayoutChanged()
     {
-        OnPropertyChanged(nameof(VisibleColumnSettings));
-        OnPropertyChanged(nameof(NameColumnIndex));
-        OnPropertyChanged(nameof(SizeColumnIndex));
-        OnPropertyChanged(nameof(ModifiedColumnIndex));
-        OnPropertyChanged(nameof(TypeColumnIndex));
-        OnPropertyChanged(nameof(IsNameColumnVisible));
-        OnPropertyChanged(nameof(IsSizeColumnVisible));
-        OnPropertyChanged(nameof(IsModifiedColumnVisible));
-        OnPropertyChanged(nameof(IsTypeColumnVisible));
-        OnPropertyChanged(nameof(Slot0Width));
-        OnPropertyChanged(nameof(Slot1Width));
-        OnPropertyChanged(nameof(Slot2Width));
-        OnPropertyChanged(nameof(Slot3Width));
+        foreach (var name in ColumnLayoutProperties)
+            OnPropertyChanged(name);
     }
 
     private int VisibleColumnIndex(FilesColumnKey key)
@@ -917,31 +797,19 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
         => ColumnSettings.FirstOrDefault(candidate => candidate.Key == key)?.Width ?? 0;
 
     [RelayCommand]
-    private void MoveColumnUp(FilesColumnSetting? setting)
-    {
-        if (setting is null)
-            return;
-        var index = ColumnSettings.IndexOf(setting);
-        if (index <= 0)
-            return;
-        ColumnSettings.Move(index, index - 1);
-        NotifyColumnLayoutChanged();
-        SaveFolderLayout(CurrentFolder);
-        StateChanged?.Invoke(this, EventArgs.Empty);
-    }
+    private void MoveColumnUp(FilesColumnSetting? setting) => MoveColumn(setting, -1);
 
     [RelayCommand]
-    private void MoveColumnDown(FilesColumnSetting? setting)
+    private void MoveColumnDown(FilesColumnSetting? setting) => MoveColumn(setting, 1);
+
+    private void MoveColumn(FilesColumnSetting? setting, int step)
     {
-        if (setting is null)
+        var index = setting is null ? -1 : ColumnSettings.IndexOf(setting);
+        if (index < 0 || index + step < 0 || index + step >= ColumnSettings.Count)
             return;
-        var index = ColumnSettings.IndexOf(setting);
-        if (index < 0 || index >= ColumnSettings.Count - 1)
-            return;
-        ColumnSettings.Move(index, index + 1);
+        ColumnSettings.Move(index, index + step);
         NotifyColumnLayoutChanged();
-        SaveFolderLayout(CurrentFolder);
-        StateChanged?.Invoke(this, EventArgs.Empty);
+        SaveCurrentLayout();
     }
 
     /// <summary>いまのフォルダーの列（幅・並び・表示）を作りたてに戻す。</summary>
@@ -950,8 +818,7 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
     {
         ResetLayout();
         RequestAutoColumnWidths();
-        SaveFolderLayout(CurrentFolder);
-        StateChanged?.Invoke(this, EventArgs.Empty);
+        SaveCurrentLayout();
     }
 
     private void SaveFolderLayout(string folder)
@@ -963,22 +830,35 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
         // 既定のままのフォルダーは覚えない——復元しても ResetLayout と同じ結果なのに、
         // 訪れたフォルダーの数だけ workspaces.json が太り続ける。自動で合わせただけの幅も
         // 「既定のまま」に数える（開き直せば同じ幅が出る＝覚える意味がない）。
-        if (IsDefaultLayout(layout) || (ColumnWidthsAreAuto && IsDefaultOrderAndVisibility(layout)))
+        if (IsDefaultLayout(layout, ignoreWidth: ColumnWidthsAreAuto))
         {
-            ForgetFolderLayout(folder);
-            return;
+            if (FolderLayoutIndex(folder) is >= 0 and var index)
+                _folderLayouts.RemoveAt(index);
         }
+        else
+            RememberFolderLayout(folder, layout);
+    }
 
-        _folderLayouts[folder] = layout;
-        TouchFolderLayout(folder);
+    private int FolderLayoutIndex(string folder)
+        => _folderLayouts.FindIndex(item => string.Equals(item.Folder, folder, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>直近に使ったフォルダーとして末尾に置き、上限を超えたぶんを古い順に捨てる。</summary>
+    private void RememberFolderLayout(string folder, FilesColumnLayoutSnapshot layout)
+    {
+        if (FolderLayoutIndex(folder) is >= 0 and var index)
+            _folderLayouts.RemoveAt(index);
+        _folderLayouts.Add((folder, layout));
+        if (_folderLayouts.Count > MaxFolderLayouts)
+            _folderLayouts.RemoveAt(0);
     }
 
     private void ApplyFolderLayout(string folder, bool resetIfMissing = true)
     {
-        if (_folderLayouts.TryGetValue(folder, out var saved))
+        if (FolderLayoutIndex(folder) is >= 0 and var index)
         {
-            TouchFolderLayout(folder);
-            ApplyLayout(saved.Columns);
+            var layout = _folderLayouts[index].Layout;
+            RememberFolderLayout(folder, layout);
+            ApplyLayout(layout.Columns);
         }
         else if (resetIfMissing)
             ResetLayout();
@@ -988,52 +868,11 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
             ColumnWidthsAreAuto = true;
     }
 
-    /// <summary>直近に使ったフォルダーとして並べ直し、上限を超えたぶんを古い順に捨てる。</summary>
-    private void TouchFolderLayout(string folder)
-    {
-        _folderLayoutOrder.RemoveAll(f => string.Equals(f, folder, StringComparison.OrdinalIgnoreCase));
-        _folderLayoutOrder.Add(folder);
-        while (_folderLayoutOrder.Count > MaxFolderLayouts)
-        {
-            _folderLayouts.Remove(_folderLayoutOrder[0]);
-            _folderLayoutOrder.RemoveAt(0);
-        }
-    }
-
-    private void ForgetFolderLayout(string folder)
-    {
-        _folderLayouts.Remove(folder);
-        _folderLayoutOrder.RemoveAll(f => string.Equals(f, folder, StringComparison.OrdinalIgnoreCase));
-    }
-
-    /// <summary>列の並び・表示・幅がすべて既定どおりか。</summary>
-    private static bool IsDefaultLayout(FilesColumnLayoutSnapshot layout)
-    {
-        var defaults = DefaultLayout;
-        if (layout.Columns.Count != defaults.Count)
-            return false;
-        for (var i = 0; i < defaults.Count; i++)
-        {
-            var column = layout.Columns[i];
-            if (column.Key != defaults[i].Key
-                || !column.IsVisible
-                || Math.Abs(column.Width - defaults[i].Width) > 0.5)
-                return false;
-        }
-        return true;
-    }
-
-    /// <summary>並びと表示・非表示だけが既定どおりか（幅は見ない）。</summary>
-    private static bool IsDefaultOrderAndVisibility(FilesColumnLayoutSnapshot layout)
-    {
-        var defaults = DefaultLayout;
-        if (layout.Columns.Count != defaults.Count)
-            return false;
-        for (var i = 0; i < defaults.Count; i++)
-            if (layout.Columns[i].Key != defaults[i].Key || !layout.Columns[i].IsVisible)
-                return false;
-        return true;
-    }
+    /// <summary>列の並び・表示・幅がすべて既定どおりか（<paramref name="ignoreWidth"/> なら幅は見ない）。</summary>
+    private static bool IsDefaultLayout(FilesColumnLayoutSnapshot layout, bool ignoreWidth = false)
+        => layout.Columns.Count == DefaultLayout.Count
+            && layout.Columns.Zip(DefaultLayout).All(p => p.First.Key == p.Second.Key && p.First.IsVisible
+                && (ignoreWidth || Math.Abs(p.First.Width - p.Second.Width) <= 0.5));
 
     private static readonly IReadOnlyList<FilesColumnSettingSnapshot> DefaultLayout =
         CreateColumnSettings()
@@ -1055,25 +894,13 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
         }).ToList(),
     };
 
-    private static FilesColumnSettingSnapshot CloneSetting(FilesColumnSettingSnapshot setting)
-        => new() { Key = setting.Key, IsVisible = setting.IsVisible, Width = setting.Width };
-
-    private void ApplyLayout(IEnumerable<FilesColumnSettingSnapshot> saved)
+    private void ApplyLayout(IReadOnlyList<FilesColumnSettingSnapshot> saved)
     {
-        var savedList = saved.ToList();
-        var byKey = savedList
-            .GroupBy(item => item.Key)
-            .ToDictionary(group => group.Key, group => group.First());
-        var orderedKeys = savedList
-            .Select(item => item.Key)
-            .Where(key => ColumnSettings.Any(setting => setting.Key == key))
-            .Distinct()
-            .ToList();
-        orderedKeys.AddRange(ColumnSettings.Select(setting => setting.Key)
-            .Where(key => !orderedKeys.Contains(key)));
-        var ordered = orderedKeys
-            .Select(key => ColumnSettings.Single(setting => setting.Key == key))
-            .ToList();
+        // 保存にある列をその順に、保存に無い列はいまの順のまま後ろに置く。
+        var byKey = saved.DistinctBy(item => item.Key).ToDictionary(item => item.Key);
+        var ordered = byKey.Keys
+            .Select(key => ColumnSettings.FirstOrDefault(setting => setting.Key == key))
+            .OfType<FilesColumnSetting>().Union(ColumnSettings).ToList();
 
         _restoringLayout = true;
         try
@@ -1113,7 +940,7 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
     /// このあと View が中身に合わせて配り直す（<see cref="AutoColumnWidthsRequested"/>）。</summary>
     private void ResetLayout()
     {
-        ApplyLayout(DefaultLayout.Select(CloneSetting));
+        ApplyLayout(DefaultLayout);
         ColumnWidthsAreAuto = true;
     }
 
@@ -1136,7 +963,7 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
         if (string.IsNullOrEmpty(folder))
             return null;
         var parent = Path.GetDirectoryName(folder);
-        return string.IsNullOrEmpty(parent) || PathsEqual(parent, folder) ? null : parent;
+        return string.IsNullOrEmpty(parent) || FilePathRelations.AreEqual(parent, folder) ? null : parent;
     }
 
     private void UpdateBreadcrumbs()
@@ -1150,119 +977,38 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
         // D:\work\Loomo なのか分からないただの名前になる（同名のフォルダーはどこにでもある）。
         // 狭くて入りきらないぶんは View 側が右端（現在地）へ寄せて見せる。
         var segments = new List<string>();
-        var current = CurrentFolder;
-        while (true)
-        {
-            segments.Add(current);
-            var parent = Path.GetDirectoryName(current);
-            if (string.IsNullOrEmpty(parent) || PathsEqual(parent, current))
-                break;
-            current = parent;
-        }
-        segments.Reverse();
-
-        for (var i = 0; i < segments.Count; i++)
-        {
-            var path = segments[i];
-            Breadcrumbs.Add(new FilesBreadcrumb(NameOf(path), path, i == segments.Count - 1,
+        for (var current = CurrentFolder; current is not null; current = ParentOf(current))
+            segments.Insert(0, current);
+        foreach (var path in segments)
+            Breadcrumbs.Add(new FilesBreadcrumb(FilePathRelations.FileNameOrPath(path), path, path == CurrentFolder,
                 _repositoryChips?.ForKnownRootPath(path)));
-        }
-    }
-
-    private static string NameOf(string path)
-    {
-        var name = Path.GetFileName(path.TrimEnd('\\', '/'));
-        return string.IsNullOrEmpty(name) ? path : name;
     }
 
     // ===== 一覧の読み込み・並べ替え・絞り込み =====
 
-    private readonly record struct EntryLoadResult(
-        List<FileEntryViewModel> Items, bool ReadFailed, bool Missing = false);
-
     private void LoadEntries(bool preserveSelection)
-    {
-        var result = EnumerateEntries(CurrentFolder, CancellationToken.None);
-        ApplyLoadedEntries(result, preserveSelection, CurrentFolder);
-    }
+        => ApplyLoadedEntries(FilesListing.Read(CurrentFolder, CancellationToken.None), preserveSelection, CurrentFolder);
 
     private async Task<bool> LoadEntriesAsync(string folder)
     {
-        var cts = new CancellationTokenSource();
-        _entriesCts = cts;
+        var run = _entriesRun.Next();
         try
         {
-            var result = await Task.Run(
-                () => EnumerateEntries(folder, cts.Token), cts.Token);
-            cts.Token.ThrowIfCancellationRequested();
-            if (!ReferenceEquals(_entriesCts, cts) || !PathsEqual(CurrentFolder, folder))
+            var result = await Task.Run(() => FilesListing.Read(folder, run), run);
+            if (run.IsCancellationRequested)
                 return false;
-
             ApplyLoadedEntries(result, preserveSelection: false, folder);
             return true;
         }
-        catch (OperationCanceledException) when (cts.Token.IsCancellationRequested)
+        catch (OperationCanceledException)
         {
             return false;
         }
-        finally
-        {
-            if (ReferenceEquals(_entriesCts, cts))
-                _entriesCts = null;
-            cts.Dispose();
-        }
     }
 
-    private static EntryLoadResult EnumerateEntries(string folder, CancellationToken cancellationToken)
-    {
-        if (folder.Length == 0 || !Directory.Exists(folder))
-            return new EntryLoadResult(new List<FileEntryViewModel>(), ReadFailed: false, Missing: folder.Length > 0);
-
-        var items = new List<FileEntryViewModel>();
-        try
-        {
-            foreach (var path in Directory.EnumerateFileSystemEntries(folder))
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                try
-                {
-                    var info = Directory.Exists(path) ? new DirectoryInfo(path) : (FileSystemInfo)new FileInfo(path);
-                    var isDirectory = info is DirectoryInfo;
-                    var hidden = (info.Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0;
-                    var size = info is FileInfo file ? file.Length : 0L;
-                    // Git 状態は一覧を集めた後に一括で照会する。ここで項目ごとに
-                    // check-ignore を起動すると、件数ぶん同期プロセスを起動して UI を固めたうえ、
-                    // 下の一括照会と同じ結果を二重に取得してしまう。
-                    var entry = new FileEntryViewModel(path, isDirectory, size, info.LastWriteTime, hidden);
-                    items.Add(entry);
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    // 読めない項目（別プロセスが消した直後など）はその1件だけ落とす。
-                }
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return new EntryLoadResult(new List<FileEntryViewModel>(), ReadFailed: true);
-        }
-
-        return new EntryLoadResult(items, ReadFailed: false);
-    }
-
-    private void ApplyLoadedEntries(
-        EntryLoadResult result, bool preserveSelection, string folder)
+    private void ApplyLoadedEntries(FilesListing.ReadResult result, bool preserveSelection, string folder)
     {
         IsFolderMissing = result.Missing;
-        if (result.ReadFailed)
-        {
-            _all = new List<FileEntryViewModel>();
-            ApplyView(preserveSelection);
-            EmptyMessage = "このフォルダーは読み取れません。";
-            IsEmpty = true;
-            return;
-        }
-
         // 変更状態は既に読み込まれているキャッシュだけをここで使う。ignore 判定を含む
         // git プロセスの起動は StartGitStatusLoad でバックグラウンドに分離する。
         foreach (var entry in result.Items)
@@ -1271,80 +1017,47 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
 
         _all = result.Items;
         ApplyView(preserveSelection);
-        StartGitStatusLoad(result.Items, folder, fresh: true);
+        if (result.ReadFailed)
+            EmptyMessage = "このフォルダーは読み取れません。";
+        else
+            StartGitStatusLoad(result.Items, folder, fresh: true);
     }
 
     /// <param name="fresh">見ているフォルダーのリポジトリは git から読み直す（ファイルの中身だけの変更は、.git の見張りに掛からない）。</param>
     private void StartGitStatusLoad(IReadOnlyList<FileEntryViewModel> entries, string folder, bool fresh = false)
     {
-        if (_gitStatus is null || entries.Count == 0)
-            return;
-
-        CancelGitStatusLoad();
-        var cts = new CancellationTokenSource();
-        _gitStatusCts = cts;
-        _ = LoadGitStatusesAsync(_gitStatus, entries, folder, fresh, cts);
+        if (_gitStatus is not null && entries.Count > 0)
+            _ = LoadGitStatusesAsync(_gitStatus, entries, folder, fresh);
     }
 
     private async Task LoadGitStatusesAsync(
-        GitWorkspaceStatus git, IReadOnlyList<FileEntryViewModel> entries, string folder, bool fresh, CancellationTokenSource cts)
+        GitWorkspaceStatus git, IReadOnlyList<FileEntryViewModel> entries, string folder, bool fresh)
     {
+        var run = _gitStatusRun.Next();
         try
         {
-            var (statuses, chips) = await Task.Run(() =>
-            {
-                var pairs = entries.Select(entry => (entry.FullPath, entry.IsDirectory)).ToList();
-                if (fresh && git.Catalog.RepositoryFor(folder) is { } here)
-                    git.Load(here.Root, fresh: true, cts.Token);
-                var found = git.StatusesForPaths(pairs, cts.Token);
-                // リポジトリの根のフォルダー行に印（§40.8.2）。一覧はここ（背景）で作ってよい。
-                var repoChips = new Dictionary<string, RepositoryChipViewModel>(StringComparer.OrdinalIgnoreCase);
-                if (_repositoryChips is not null)
-                {
-                    foreach (var entry in entries.Where(e => e.IsDirectory))
-                    {
-                        if (_repositoryChips.ForRootPath(entry.FullPath) is { } chip)
-                            repoChips[entry.FullPath] = chip;
-                    }
-                }
-                return (found, repoChips);
-            }, cts.Token);
-            cts.Token.ThrowIfCancellationRequested();
-            if (!ReferenceEquals(_gitStatusCts, cts) || !PathsEqual(CurrentFolder, folder))
+            var marks = await Task.Run(
+                () => FilesListing.ReadGitMarks(git, _repositoryChips, entries, folder, fresh, run), run);
+            if (run.IsCancellationRequested)
                 return;
-
-            foreach (var entry in entries)
+            foreach (var (entry, status, chip) in marks)
             {
-                entry.GitStatus = statuses.TryGetValue(entry.FullPath, out var status)
-                    ? status : GitChangeKind.None;
-                entry.Repository = chips.TryGetValue(entry.FullPath, out var chip) ? chip : null;
+                entry.GitStatus = status;
+                entry.Repository = chip;
             }
             // 起こした直後は、パンくずを組んだ時点でリポジトリの一覧がまだ無い。
             if (Breadcrumbs.Any(b => b.Repository != _repositoryChips?.ForKnownRootPath(b.FullPath)))
                 UpdateBreadcrumbs();
             ApplyView(preserveSelection: true);
         }
-        catch (OperationCanceledException) { }
-        catch { /* Git 不可用・権限エラー時はキャッシュ状態を表示したままにする。 */ }
-        finally
-        {
-            if (ReferenceEquals(_gitStatusCts, cts))
-                _gitStatusCts = null;
-            cts.Dispose();
-        }
+        catch { /* 取り消し・Git 不可用・権限エラー時はキャッシュ状態を表示したままにする。 */ }
     }
 
-    private void CancelGitStatusLoad()
+    private void CancelLoads()
     {
-        _gitStatusCts?.Cancel();
-        _gitStatusCts = null;
-    }
-
-    private void CancelEntriesLoad()
-    {
-        _entriesCts?.Cancel();
-        _entriesCts?.Dispose();
-        _entriesCts = null;
+        _thumbnailRun.Cancel();
+        _gitStatusRun.Cancel();
+        _entriesRun.Cancel();
     }
 
     private void ApplyView(bool preserveSelection)
@@ -1429,14 +1142,13 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
         if (_restoringLayout)
             return;
         ApplyView(preserveSelection: true);
-        EntriesView.Refresh();
-        StateChanged?.Invoke(this, EventArgs.Empty);
+        RaiseStateChanged();
     }
 
     partial void OnShowHiddenFilesChanged(bool value)
     {
         ApplyView(preserveSelection: true);
-        StateChanged?.Invoke(this, EventArgs.Empty);
+        RaiseStateChanged();
     }
 
     partial void OnDisplayModeChanged(FilesDisplayMode value)
@@ -1449,58 +1161,37 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
             return;
         }
         UpdateThumbnails();
-        StateChanged?.Invoke(this, EventArgs.Empty);
+        RaiseStateChanged();
     }
 
     /// <summary>現在の表示世代だけにサムネイルを適用する。フォルダー移動や表示形式変更で
-    /// 前の一覧の遅い Shell 応答が新しい一覧へ紛れ込まないよう、世代とキャンセルを二重に見る。</summary>
+    /// 前の一覧の遅い Shell 応答が新しい一覧へ紛れ込まないよう、前の回を捨てる。</summary>
     private void UpdateThumbnails()
     {
-        CancelThumbnailLoads();
+        var run = _thumbnailRun.Next();
         var edge = ThumbnailSupport.EdgeFor(DisplayMode);
-        if (_thumbnails is null || edge == 0)
-        {
-            foreach (var entry in Entries)
-                entry.ThumbnailImage = null;
-            return;
-        }
-
-        var cts = new CancellationTokenSource();
-        _thumbnailCts = cts;
-        var generation = _thumbnailGeneration;
         foreach (var entry in Entries)
         {
-            if (!ThumbnailSupport.IsSupported(entry.FullPath))
-            {
+            if (_thumbnails is not null && edge > 0 && ThumbnailSupport.IsSupported(entry.FullPath))
+                _ = LoadThumbnailAsync(_thumbnails, entry, edge, run);
+            else
                 entry.ThumbnailImage = null;
-                continue;
-            }
-
-            _ = LoadThumbnailAsync(entry, edge, generation, cts.Token);
         }
     }
 
-    private async Task LoadThumbnailAsync(FileEntryViewModel entry, int edge, int generation, CancellationToken cancellationToken)
+    private static async Task LoadThumbnailAsync(
+        IFileThumbnailService thumbnails, FileEntryViewModel entry, int edge, CancellationToken run)
     {
         try
         {
-            var image = await _thumbnails!.GetThumbnailAsync(entry.FullPath, edge, cancellationToken);
-            if (!cancellationToken.IsCancellationRequested && generation == _thumbnailGeneration
-                && Entries.Contains(entry))
+            var image = await thumbnails.GetThumbnailAsync(entry.FullPath, edge, run);
+            if (!run.IsCancellationRequested)
                 entry.ThumbnailImage = image;
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (run.IsCancellationRequested)
         {
             // フォルダー移動・表示モード切替では通常の制御フロー。
         }
-    }
-
-    private void CancelThumbnailLoads()
-    {
-        _thumbnailGeneration++;
-        _thumbnailCts?.Cancel();
-        _thumbnailCts?.Dispose();
-        _thumbnailCts = null;
     }
 
     /// <summary>列見出しのクリック。同じ列なら向きを反転、別の列なら昇順から。</summary>
@@ -1517,12 +1208,8 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
             // 日時・サイズは「大きい／新しい方を見たい」ことが多いので、選んだ直後は降順から。
             SortDescending = target is FilesSortColumn.Modified or FilesSortColumn.Size;
         }
-        OnPropertyChanged(nameof(NameSortMark));
-        OnPropertyChanged(nameof(SizeSortMark));
-        OnPropertyChanged(nameof(ModifiedSortMark));
-        OnPropertyChanged(nameof(TypeSortMark));
         ApplyView(preserveSelection: true);
-        StateChanged?.Invoke(this, EventArgs.Empty);
+        RaiseStateChanged();
     }
 
     // ===== ファイル操作のうち、一覧だけの部分（共通は FileOperationsViewModel） =====
@@ -1539,7 +1226,7 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
     protected override void Reload(string? created = null)
     {
         Refresh();
-        if (created is not null && PathsEqual(Path.GetDirectoryName(created) ?? "", CurrentFolder))
+        if (created is not null && FilePathRelations.AreEqual(Path.GetDirectoryName(created) ?? "", CurrentFolder))
             PendingSelection = created;
     }
 
@@ -1577,20 +1264,14 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
         return true;
     }
 
-    private static bool PathsEqual(string a, string b)
-        => string.Equals(
-            a.TrimEnd('\\', '/'), b.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
-
     public void Dispose()
     {
-        CancelThumbnailLoads();
-        CancelGitStatusLoad();
-        CancelEntriesLoad();
+        CancelLoads();
         _watcher.Dispose();
         FileIcons.PaletteChanged -= OnPaletteChanged;
-        _pins.PinsChanged -= OnPinsChanged;
+        _pins.PinsChanged -= OnPlacesChanged;
         if (Recent is not null)
-            Recent.Changed -= OnRecentChanged;
+            Recent.Changed -= OnPlacesChanged;
         if (_gitStatus is not null)
             _gitStatus.StatusLoaded -= OnRepositoryStatusLoaded;
     }
