@@ -229,13 +229,10 @@ public sealed class GitService
     {
         lock (_readCacheGate)
         {
-            if (_cachedStatus is { IsFaulted: true } or { IsCanceled: true }) _cachedStatus = null;
-            if (_cachedStatus is not null) return _cachedStatus;
-            var task = Status.GetStatusAsync();
-            _cachedStatus = task;
-            ForgetTransientFailure(task, snapshot => snapshot.QueryFailed,
-                () => { if (ReferenceEquals(_cachedStatus, task)) _cachedStatus = null; });
-            return task;
+            // 引くときに見る。完了のあとで外すと、答えを受け取ってすぐ引き直した人がまだ残っている失敗を掴む。
+            if (_cachedStatus is { IsFaulted: true } or { IsCanceled: true } or { IsCompletedSuccessfully: true, Result.QueryFailed: true })
+                _cachedStatus = null;
+            return _cachedStatus ??= Status.GetStatusAsync();
         }
     }
 
@@ -750,7 +747,7 @@ public sealed class GitService
 
     /// <summary>キー付きの読み取りキャッシュ（<paramref name="loader"/> が成否も返す版）。
     /// 「git が失敗したので空」を成功した答えとして覚えないための入口——キャッシュに載せるのは
-    /// <paramref name="select"/> が取り出した値だけで、失敗と判定された答えは完了後に捨てる。</summary>
+    /// <paramref name="select"/> が取り出した値だけで、失敗と判定された答えは覚えない。</summary>
     private Task<T> CachedByKey<TKey, TResult, T>(
         Dictionary<TKey, Task<T>> cache, TKey key, Func<Task<TResult>> loader,
         Func<TResult, bool> failed, Func<TResult, T> select) where TKey : notnull
@@ -763,34 +760,28 @@ public sealed class GitService
                     return cached;
                 cache.Remove(key);
             }
-            var transient = false;   // 完了は Task の完了で見えるので単純な捕捉変数で足りる
-            var task = Load();
-            cache[key] = task;
-            ForgetTransientFailure(task, _ => transient, () =>
-            {
-                if (cache.TryGetValue(key, out var current) && ReferenceEquals(current, task))
-                    cache.Remove(key);
-            });
+            var transient = false;
+            Task<T>? task = null;
+            task = Load();
+            if (!transient)
+                cache[key] = task;
             return task;
 
             async Task<T> Load()
             {
                 var result = await loader().ConfigureAwait(false);
-                transient = failed(result);
+                // 答えを返す前に外す。返したあとだと、すぐ引き直した人がまだ残っている失敗を掴む。
+                if (failed(result))
+                    lock (_readCacheGate)
+                    {
+                        transient = true;
+                        if (cache.TryGetValue(key, out var current) && ReferenceEquals(current, task))
+                            cache.Remove(key);
+                    }
                 return select(result);
             }
         }
     }
-
-    /// <summary>完了した答えが一時的な失敗だったらキャッシュから外す（次の問い合わせを git まで通す）。
-    /// 既に新しい Task へ差し替わっていれば <paramref name="evict"/> 側の同一性チェックで何もしない。</summary>
-    private void ForgetTransientFailure<T>(Task<T> task, Func<T, bool> transientFailure, Action evict)
-        => task.ContinueWith(completed =>
-        {
-            if (completed.Status == TaskStatus.RanToCompletion && !transientFailure(completed.Result))
-                return;
-            lock (_readCacheGate) evict();
-        }, TaskScheduler.Default);
 
     private Task<T> Cached<T>(ref Task<T>? cache, Func<Task<T>> loader)
     {
