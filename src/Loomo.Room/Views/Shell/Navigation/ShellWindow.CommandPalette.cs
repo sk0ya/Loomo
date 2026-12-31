@@ -87,7 +87,7 @@ public partial class ShellWindow {
             list.Add(new("移動", $"{PaneLabel(target)} へ", () => {
                 if (!_dockActive)
                     SetPaneVisible(target, true);
-                FocusPane(target);   // ドックは FocusPane が畳んである面をその領域へ出す
+                FocusShownPane(target);   // ドックは FocusPane が畳んである面をその領域へ出す
             }));
         }
         foreach (var kind in PaneOrderForMode()) {

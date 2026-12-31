@@ -16,6 +16,15 @@ public class SidebarSectionLimitTests
     public void Never_goes_below_the_secondary_minimum()
         => Assert.Equal(26, SidebarSectionLimit.Max(90, 80, 5, 26));
 
+    /// <summary>上段には、状態の行の下にファイルが数行見える高さを残す。低いサイドバーでは半分まで。</summary>
+    [Theory]
+    [InlineData(607, 16, 160)]
+    [InlineData(607, 20, 200)]
+    [InlineData(200, 16, 100)]
+    [InlineData(0, 16, 160)]
+    public void Primary_minimum_keeps_a_few_files_visible(double available, double font, double expected)
+        => Assert.Equal(expected, SidebarSectionLimit.PrimaryMinimum(available, font));
+
     /// <summary>まだ測っていない（起動直後の 0）うちは抑えない——覚えた高さが一瞬で潰れないように。</summary>
     [Fact]
     public void Unmeasured_sidebar_imposes_no_limit()

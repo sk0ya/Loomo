@@ -19,11 +19,15 @@ internal sealed class GrabblePaneView : UserControl
     private Guid? _workspace;
     private bool _started;
     private string? _loadedUri;
+    /// <summary>ページを読み終えていて、打てる。</summary>
+    private bool _ready;
 
     public GrabblePaneView(GrabbleFeature feature)
     {
         _feature = feature;
-        Focusable = false;
+        Focusable = true;    // UserControl は既定で焦点を受けない。FocusPage で読み込みを待つ間に使う
+        IsTabStop = false;
+        FocusVisualStyle = null;
         SetResourceReference(BackgroundProperty, "Panel");
         AutomationProperties.SetAutomationId(this, "GrabblePane");
         _card.SetResourceReference(Border.BackgroundProperty, "Panel");
@@ -53,13 +57,27 @@ internal sealed class GrabblePaneView : UserControl
         _ = StartOrRefreshAsync();
     }
 
-    /// <summary>キーボードの焦点をページへ（ページは入力欄に焦点を置いて開く）。カードが出ていればカードへ。</summary>
+    /// <summary>キーボードの焦点をページの入力欄へ。カードが出ていればカードへ。読み込みの途中は自分で持っておき（前のペインに
+    /// 残すと、開いてすぐ打った字がエディタに入る）、読み終えたときまだ持っていれば渡す——その間に他へ移った人からは奪わない。</summary>
     public void FocusPage()
+    {
+        if (IsVisible)
+            MoveFocusIn();
+        else   // ペインを出した直後は、まだ画面に載っていないので焦点を受けられない
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, MoveFocusIn);
+    }
+
+    private void MoveFocusIn()
     {
         if (_card.Visibility == Visibility.Visible)
             PaneFocusElementResolver.FocusFirstFocusable(_card);
-        else
+        else if (_ready)
+        {
             _web.Focus();
+            _ = _web.TryCore()?.ExecuteScriptAsync("document.querySelector('input:not([type]), input[type=text]')?.focus()");
+        }
+        else
+            Focus();
     }
 
     /// <summary>WebView2 を木へ載せる。描画（Render）より後に回る Background で載せ、載せ終えたら読み込みへ進む。</summary>
@@ -122,6 +140,7 @@ internal sealed class GrabblePaneView : UserControl
         if (uri == _loadedUri)
             return;
         _loadedUri = uri;
+        _ready = false;
         // 置き場所（GitHub Pages）は「10 分はキャッシュを使ってよい」と返すので、ただの Navigate では公開し直した直後に
         // 再読み込みしても Loomo を開き直しても前の版が出る。入口の HTML だけ必ず取りに行く（部品は名前に版が入っている）
         core.NavigateWithWebResourceRequest(
@@ -132,7 +151,11 @@ internal sealed class GrabblePaneView : UserControl
     {
         if (e.IsSuccess && e.HttpStatusCode is 0 or < 400)
         {
+            var focused = IsKeyboardFocusWithin;
             _card.Visibility = Visibility.Collapsed;
+            _ready = true;
+            if (focused)
+                FocusPage();
             return;
         }
         _loadedUri = null;   // 再読み込みで読み直せるように
@@ -162,6 +185,8 @@ internal sealed class GrabblePaneView : UserControl
 
     private void ShowCard(string title, string detail, bool reload = true)
     {
+        var focused = IsKeyboardFocusWithin;
+        _ready = false;
         var panel = ViewerCards.Panel();
         panel.Children.Add(ViewerCards.Line(title, "Fs14", "Fg", bold: true, top: 0));
         panel.Children.Add(ViewerCards.Line(detail, "Fs12", "FgDim", top: 6));
@@ -169,5 +194,7 @@ internal sealed class GrabblePaneView : UserControl
             panel.Children.Add(ViewerCards.Buttons(ViewerCards.Button("再読み込み", "SecondaryButton", Reload, "GrabbleReloadButton")));
         _card.Child = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         _card.Visibility = Visibility.Visible;   // WebView2 は隠さずに上から覆う（隠すと初期化が終わらないことがある）
+        if (focused)
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, FocusPage);
     }
 }

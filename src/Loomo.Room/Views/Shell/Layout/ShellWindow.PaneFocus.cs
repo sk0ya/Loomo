@@ -222,6 +222,17 @@ public partial class ShellWindow {
         FocusPane(PaneKind.Terminal);
         _activeTerminalTab?.View.EnterHintMode();
     }
+    /// <summary>いま出したばかりのペインへ焦点を移す。並べ直しの途中では、画面に載っていないペインは焦点を受けられず、
+    /// 元のペインへ戻されることもある。落ち着いてからもう一度見て、入っていなければ移し直す
+    /// （そのままだと、出した道具へ打ったつもりの字がエディタに入る）。</summary>
+    private void FocusShownPane(PaneKind kind) {
+        FocusPane(kind);
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () => {
+            if (_paneElements.TryGetValue(kind, out var pane) && !pane.IsKeyboardFocusWithin)
+                FocusPane(kind);
+        });
+    }
+
     private void FocusPane(PaneKind kind) {
         // ドックに置かない面（Diff 等）は出せないので、現在地も動かさない。動かすと軌跡の点や
         // パレットを閉じた後の「元へ戻す」が、画面に居ない面へフォーカスを当てて何も起きない。

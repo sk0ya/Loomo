@@ -25,7 +25,7 @@ public partial class ShellWindow {
     /// <summary>人間が Grabble を開く（パレット・キー）。ペインを出して前へ。</summary>
     private void OpenGrabble() {
         EnsurePaneVisibleOrSwapTopLeft(PaneKind.Grabble);
-        FocusPane(PaneKind.Grabble);
+        FocusShownPane(PaneKind.Grabble);
     }
 
     private void OnReloadGrabble(object sender, RoutedEventArgs e) => PaneContent<GrabblePaneView>(GrabblePaneHost).Reload();

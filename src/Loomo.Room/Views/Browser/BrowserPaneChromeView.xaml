@@ -284,13 +284,14 @@
             </Grid>
         </DockPanel>
         <Border Style="{StaticResource PaneHeaderRule}" />
-        <Grid DockPanel.Dock="Top" Margin="8,0,8,4">
+        <Grid DockPanel.Dock="Top" Margin="8,0,8,4" SizeChanged="OnToolbarSizeChanged">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
@@ -332,7 +333,7 @@
                           Data="M1,1 L11,11 M11,1 L1,11" />
                 </Grid>
             </Button>
-            <Button Grid.Column="3" Style="{StaticResource CaptionButton}" Width="28" Height="28"
+            <Button x:Name="BrowserHomeButton" Grid.Column="3" Style="{StaticResource CaptionButton}" Width="28" Height="28"
                     Content="⌂" FontSize="{DynamicResource Fs15}" ToolTip="ホーム" Click="OnBrowserHome" />
 
             <!-- アドレス欄。打つと履歴・ブックマークから候補が降りる（↑↓で選び Enter で確定）。 -->
@@ -410,7 +411,7 @@
                           IsChecked="{Binding Browser.IsLibraryOpen, Mode=TwoWay}">
                 <TextBlock Text="🔖" FontSize="{DynamicResource Fs12}" VerticalAlignment="Center" />
             </ToggleButton>
-            <ToggleButton Grid.Column="9" Style="{StaticResource ToolbarToggleButton}" Height="28"
+            <ToggleButton x:Name="BrowserHistoryButton" Grid.Column="9" Style="{StaticResource ToolbarToggleButton}" Height="28"
                           Padding="6,0" ToolTip="履歴"
                           PreviewMouseLeftButtonUp="OnBrowserHistoryToggle"
                           IsChecked="{Binding Browser.IsHistoryOpen, Mode=TwoWay}">
@@ -432,6 +433,20 @@
                           Padding="6,0" Content="🔑" ToolTip="保存済みのログイン情報"
                           PreviewMouseLeftButtonUp="OnBrowserPasswordsToggle"
                           IsChecked="{Binding Browser.IsPasswordsOpen, Mode=TwoWay}" />
+            <!-- 幅が足りないときだけ、上の 4 つとホームをここへまとめる（アドレス欄を読める幅に保つ・OnToolbarSizeChanged）。 -->
+            <Button x:Name="BrowserMoreButton" Grid.Column="12" Style="{StaticResource CaptionButton}" Width="28" Height="28"
+                    Content="⋯" FontSize="{DynamicResource Fs15}" ToolTip="その他" Visibility="Collapsed"
+                    AutomationProperties.Name="その他" Click="OnMoreClick">
+                <Button.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="ホーム" Click="OnBrowserHome" />
+                        <MenuItem Header="ブックマーク一覧" Click="OnMoreBookmarks" />
+                        <MenuItem Header="履歴" Click="OnMoreHistory" />
+                        <MenuItem Header="拡張機能" Click="OnMoreExtensions" />
+                        <MenuItem Header="保存済みのログイン情報" Click="OnMorePasswords" />
+                    </ContextMenu>
+                </Button.ContextMenu>
+            </Button>
 
             <Popup x:Name="BrowserDownloadsPopup"
                    PlacementTarget="{Binding ElementName=BrowserAddressBox}" Placement="Bottom"
@@ -920,7 +935,7 @@
                         Content="»" Padding="6,1" ToolTip="すべてのブックマーク"
                         Foreground="{DynamicResource FgDim}" FontSize="{DynamicResource Fs11}"
                         Click="OnBrowserBookmarkBarOverflow" />
-                <TextBlock DockPanel.Dock="Left" Margin="4,2" VerticalAlignment="Center"
+                <TextBlock TextTrimming="CharacterEllipsis" DockPanel.Dock="Left" Margin="4,2" VerticalAlignment="Center"
                            Text="ブックマークはまだありません（☆ か Ctrl+D で追加）"
                            Foreground="{DynamicResource FgDim}" FontSize="{DynamicResource Fs11}"
                            Visibility="{Binding HasBookmarkBarItems, Converter={StaticResource InverseBoolToVis}}" />

@@ -160,7 +160,7 @@ public sealed class LspManagementService
             var name = info?.DisplayName ?? def.Executable;
             return new LspPromptInfo(
                 ext, LspPromptKind.NotInstalled,
-                $"「{ext}」の言語サーバー {name} が見つかりません。インストールしますか？",
+                $"言語サーバー {name} がありません",
                 info?.InstallCommand, name, info?.DocsUrl);
         }
 
@@ -169,7 +169,7 @@ public sealed class LspManagementService
         if (candidate is not null)
             return new LspPromptInfo(
                 ext, LspPromptKind.NotInstalled,
-                $"「{ext}」の言語サーバー {candidate.DisplayName} が未設定です。インストールしますか？",
+                $"言語サーバー {candidate.DisplayName} が未設定です",
                 candidate.InstallCommand, candidate.DisplayName, candidate.DocsUrl);
 
         // 画像・書庫・バイナリ等、言語サーバーが存在しえない拡張子では何も出さない。
@@ -178,7 +178,7 @@ public sealed class LspManagementService
 
         return new LspPromptInfo(
             ext, LspPromptKind.NotConfigured,
-            $"「{ext}」に対応する言語サーバーが設定されていません。設定で追加できます。",
+            $"「{ext}」の言語サーバーが未設定です",
             null, null, null);
     }
 

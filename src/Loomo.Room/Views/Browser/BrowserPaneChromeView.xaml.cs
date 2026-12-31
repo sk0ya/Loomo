@@ -27,6 +27,39 @@ public partial class BrowserPaneChromeView : UserControl, IBrowserPaneChrome
     Popup IBrowserPaneChrome.ExtensionPopup => BrowserExtensionPopup;
     Border IBrowserPaneChrome.ExtensionPopupHost => BrowserExtensionPopupHost;
 
+    /// <summary>幅が足りないときは、ホームと右の 4 つを「⋯」へまとめ、アドレス欄を読める幅に保つ。</summary>
+    private void OnToolbarSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var narrow = e.NewSize.Width < (double)FindResource("Fs13") * 30;
+        if (narrow == (BrowserMoreButton.Visibility == Visibility.Visible))
+            return;
+        UIElement[] folded = [BrowserHomeButton, BrowserBookmarksButton, BrowserHistoryButton, BrowserExtensionsButton, BrowserPasswordsButton];
+        foreach (var button in folded)
+            button.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+        BrowserMoreButton.Visibility = narrow ? Visibility.Visible : Visibility.Collapsed;
+        // 隠れたボタンの下には出せないので、出す場所も「⋯」へ移す。
+        BrowserExtensionsPopup.PlacementTarget = narrow ? BrowserMoreButton : BrowserExtensionsButton;
+        BrowserExtensionPopup.PlacementTarget = narrow ? BrowserMoreButton : BrowserExtensionsButton;
+        BrowserPasswordsPopup.PlacementTarget = narrow ? BrowserMoreButton : BrowserPasswordsButton;
+    }
+
+    private void OnMoreClick(object sender, RoutedEventArgs e)
+    {
+        var menu = BrowserMoreButton.ContextMenu!;
+        menu.PlacementTarget = BrowserMoreButton;
+        menu.Placement = PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
+
+    private void OnMoreBookmarks(object sender, RoutedEventArgs e) => OpenAfterMenu(BrowserBookmarksButton);
+    private void OnMoreHistory(object sender, RoutedEventArgs e) => OpenAfterMenu(BrowserHistoryButton);
+    private void OnMoreExtensions(object sender, RoutedEventArgs e) => OpenAfterMenu(BrowserExtensionsButton);
+    private void OnMorePasswords(object sender, RoutedEventArgs e) => OpenAfterMenu(BrowserPasswordsButton);
+
+    /// <summary>メニューが閉じてから開く（閉じる途中で開くと、マウスの取り合いですぐ閉じる）。</summary>
+    private void OpenAfterMenu(ToggleButton button)
+        => Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () => button.IsChecked = true);
+
     private void OnPaneHeaderTabDragOver(object sender, DragEventArgs e) => _host.OnPaneHeaderTabDragOver(sender, e);
     private void OnPaneHeaderTabDrop(object sender, DragEventArgs e) => _host.OnPaneHeaderTabDrop(sender, e);
     private void OnPaneTitleMouseDown(object sender, MouseButtonEventArgs e) => _host.OnPaneTitleMouseDown(sender, e);

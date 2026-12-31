@@ -12,6 +12,7 @@ internal static class PaneLayoutSizeCapture
         if (split.Host is { } grid)
         {
             var columns = split.Orientation == SplitKind.Columns;
+            double before = 0, after = 0;
             foreach (var child in split.Children)
             {
                 var index = child.TrackIndex;
@@ -35,12 +36,18 @@ internal static class PaneLayoutSizeCapture
                         ? definition.ActualHeight
                         : PositiveGridLengthValue(definition.Height, child.Weight);
                 }
+                before += oldWeight > 0 ? oldWeight : 1;
+                after += child.Weight;
                 if (PaneLayoutDebugLog.Enabled && Math.Abs(oldWeight - child.Weight) > 0.5)
                 {
                     var label = child is PaneLeaf leaf ? leaf.Kind.ToString() : "split";
                     PaneLayoutDebugLog.Log($"    CaptureNode: {label}[{index}] weight {oldWeight:0.#} -> {child.Weight:0.#}");
                 }
             }
+            // しまってある子にも同じ倍率を掛ける。掛けないと、隣が広がった分だけ比率が落ち、出し直すたびに細くなる。
+            if (before > 0 && after > 0)
+                foreach (var hidden in split.Children.Where(child => child.TrackIndex < 0))
+                    hidden.Weight = (hidden.Weight > 0 ? hidden.Weight : 1) * after / before;
         }
         foreach (var child in split.Children)
             CaptureNode(child);

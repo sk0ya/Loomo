@@ -7,6 +7,12 @@ namespace sk0ya.Loomo.App.Layout;
 /// 残した分で頭打ちにする——覚えている高さそのものは変えないので、窓を広げれば元の高さに戻る。</para></summary>
 public static class SidebarSectionLimit
 {
+    /// <summary>上段に残す最小の高さ。見出し・フォルダーの選択・状態の行の下に、ファイルが数行は見える高さ
+    /// （<paramref name="bodyFontSize"/> の 10 倍。80px 固定だと状態の行で切れ、ツリーが 1 行も見えなかった）。
+    /// 低いサイドバーでは半分までにして、中段を潰さない。</summary>
+    public static double PrimaryMinimum(double available, double bodyFontSize)
+        => available <= 0 ? bodyFontSize * 10 : Math.Min(bodyFontSize * 10, available / 2);
+
     /// <param name="available">サイドバー（上段・境目・中段の器）のいまの高さ。まだ測っていない（0 以下）なら上限なし。</param>
     /// <param name="primaryMinimum">上段に残す最小の高さ。</param>
     /// <param name="splitter">境目の高さ。</param>

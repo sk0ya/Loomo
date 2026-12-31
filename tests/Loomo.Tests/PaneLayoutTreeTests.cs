@@ -307,6 +307,21 @@ public class PaneLayoutTreeTests
         Assert.Same(git, PaneLayoutTree.AddLeafAtBottom(null, git));
     }
 
+    [Fact]
+    public void AddLeafAtBottom_実寸の入った行の下でも_見えている行の平均の高さになる()
+    {
+        var rows = Split(SplitKind.Rows, Leaf(PaneKind.Editor), Leaf(PaneKind.Diff), Leaf(PaneKind.Terminal));
+        rows.Children[0].Weight = 400;
+        rows.Children[1].Weight = 1;                       // しまってある行は数えない
+        ((PaneLeaf)rows.Children[1]).Hidden = true;
+        rows.Children[2].Weight = 200;
+        var added = Leaf(PaneKind.Grabble);
+
+        PaneLayoutTree.AddLeafAtBottom(rows, added);
+
+        Assert.Equal(300, added.Weight);
+    }
+
     // ===== MainAndSub（サブ＝メインの右／下 判定の土台） =====
 
     [Fact]

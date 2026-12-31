@@ -88,7 +88,6 @@ public partial class ShellWindow {
 
         PrimarySidebarHost.Visibility = primaryShown ? Visibility.Visible : Visibility.Collapsed;
         SecondarySidebarHost.Visibility = secondaryShown ? Visibility.Visible : Visibility.Collapsed;
-        PrimarySidebarRow.MinHeight = primaryShown ? 80 : 0;
         PrimarySidebarRow.Height = primaryShown ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
         SecondarySidebarRow.MinHeight = secondaryShown ? 26 : 0;
         SecondarySidebarRow.Height = secondaryShown
@@ -114,6 +113,11 @@ public partial class ShellWindow {
     /// <para>器の高さはメイン領域の行（窓から決まる）で測る。サイドバー自身の <c>ActualHeight</c> は、中身が
     /// 収まらないと要求した高さのまま配置されて切り取られるので、はみ出している間は窓より大きい値を返す。</para></summary>
     private void LimitSecondarySectionToSidebar() {
+        var primaryMinimum = PrimarySidebarHost.Visibility == Visibility.Visible
+            ? SidebarSectionLimit.PrimaryMinimum(ShellLayout.RowDefinitions[0].ActualHeight, (double)FindResource("Fs13"))
+            : 0;
+        if (PrimarySidebarRow.MinHeight != primaryMinimum)
+            PrimarySidebarRow.MinHeight = primaryMinimum;
         var max = _sidebarSectionsBothShown
             ? SidebarSectionLimit.Max(ShellLayout.RowDefinitions[0].ActualHeight, PrimarySidebarRow.MinHeight,
                 SidebarSectionSplitter.Height, SecondarySidebarRow.MinHeight)

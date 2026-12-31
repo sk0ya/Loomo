@@ -297,13 +297,17 @@ public static class PaneLayoutTree
     }
 
     /// <summary>指定ツリーの最下段の新しい行としてリーフを追加し、新しいルートを返す。
-    /// 既存ノードを行スプリットで包む場合は外側の重み（親スプリット内の比率）を引き継ぐ。</summary>
+    /// 既存ノードを行スプリットで包む場合は外側の重み（親スプリット内の比率）を引き継ぐ。
+    /// 高さは見えている行の平均にする——重みには画面の実寸（px）が入っているので、1 のまま足すと細い帯になる。</summary>
     public static PaneNode AddLeafAtBottom(PaneNode? root, PaneLeaf leaf)
     {
         if (root is null)
             return leaf;
         if (root is PaneSplit { Orientation: SplitKind.Rows } rows)
         {
+            var shown = rows.Children.Where(child => AllLeaves(child).Any(l => !l.Hidden)).ToList();
+            if (shown.Count > 0)
+                leaf.Weight = shown.Average(child => child.Weight > 0 ? child.Weight : 1);
             rows.Children.Add(leaf);
             return rows;
         }
