@@ -49,7 +49,6 @@ public sealed class TrailRowRef
     public static TrailRowRef Resolved(long id) => new(id);
 
     public long Id => Volatile.Read(ref _id);
-    public bool IsPersisted => Id >= 0;
     internal void Resolve(long id) => Volatile.Write(ref _id, id);
 }
 

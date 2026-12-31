@@ -22,15 +22,6 @@ public static class LocalHistoryPresentation
     public static string VersionTitle(LocalHistoryEntry entry)
         => $"{entry.KindLabel} {entry.TimestampUtc.ToLocalTime().ToString("M/d HH:mm:ss", CultureInfo.InvariantCulture)}";
 
-    /// <summary>行数の増減（「+3 −1 行」）。中身を比べた結果で、差分の厳密な行数ではない。</summary>
-    public static string LineDelta(string version, string current)
-    {
-        var before = CountLines(version);
-        var after = CountLines(current);
-        var delta = after - before;
-        return delta == 0 ? $"{before} 行" : $"{before} 行（今は {(delta > 0 ? "+" : "−")}{Math.Abs(delta)}）";
-    }
-
     /// <summary>文書全体を置き換える 1 つの編集の範囲（0 始まり・終わりは最終行の末尾）。</summary>
     public static LspRange WholeDocumentRange(string text)
     {
@@ -38,7 +29,4 @@ public static class LocalHistoryPresentation
         var lines = normalized.Split('\n');
         return new LspRange(new LspPosition(0, 0), new LspPosition(lines.Length - 1, lines[^1].Length));
     }
-
-    private static int CountLines(string text)
-        => text.Length == 0 ? 0 : text.Count(ch => ch == '\n') + (text.EndsWith('\n') ? 0 : 1);
 }

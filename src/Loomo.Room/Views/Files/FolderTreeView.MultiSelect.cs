@@ -26,8 +26,6 @@ public partial class FolderTreeView
 
     private void AddToMultiSelection(FileNodeViewModel node) => _multiSelection.Add(node);
 
-    private void ToggleMultiSelection(FileNodeViewModel node) => _multiSelection.Toggle(node);
-
     /// <summary>操作対象の集合。複数選択中ならその集合、そうでなければ <paramref name="fallback"/>
     /// （省略時はネイティブの現在選択）の1件（どちらも無ければ空）。Delete・コピー/切り取りが使う。</summary>
     private IReadOnlyList<FileNodeViewModel> CurrentSelection(FileNodeViewModel? fallback = null)

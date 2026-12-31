@@ -194,7 +194,7 @@ public sealed class ActivityBarTests
     {
         var sut = Split();
         sut.Move(sut.ItemFor(SidebarPanel.Git)!, ActivityBarSlot.Secondary, 0);
-        sut.SetAvailable(SidebarPanel.Git, false);
+        sut.ItemFor(SidebarPanel.Git)!.IsAvailable = false;
 
         Assert.False(sut.Holds(ActivityBarSlot.Secondary, SidebarPanel.Git));
         Assert.Equal(SidebarPanel.Tabs, sut.FirstAvailablePanel(ActivityBarSlot.Secondary));

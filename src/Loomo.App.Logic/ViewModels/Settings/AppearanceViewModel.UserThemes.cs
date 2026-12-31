@@ -14,8 +14,6 @@ public sealed partial class AppearanceViewModel
     /// <summary>読めなかったテーマファイルと理由（無ければ空）。</summary>
     [ObservableProperty] private string _userThemeErrors = "";
 
-    public string UserThemesFolder => UserThemes.Folder;
-
     /// <summary>テーマの色見本（背景・アクセント相当・文字）。自分のテーマには ★ を付ける。</summary>
     internal static PresetSwatch Chip(CustomTheme t) => new(t.Key, t.BuiltIn ? t.Name : $"★ {t.Name}",
         t.Hex("background"), CustomThemeFormat.Hex(SwatchAccent(t)), t.Hex("foreground"));

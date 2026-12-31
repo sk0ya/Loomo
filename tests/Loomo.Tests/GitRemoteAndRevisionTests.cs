@@ -48,19 +48,10 @@ public sealed class GitRemoteAndRevisionTests : IAsyncLifetime
     // ===== リモートの管理 =====
 
     [Fact]
-    public async Task リモートは追加とURL変更と削除ができる()
+    public async Task リモートを追加すると一覧に出る()
     {
         Assert.True((await _git.Branches.AddRemoteAsync("origin", _remote)).Success);
         Assert.Equal(new[] { "origin" }, (await _git.GetRemoteUrlsAsync()).Select(r => r.Name));
-
-        var other = Path.Combine(_base, "other.git");
-        Directory.CreateDirectory(other);
-        await RunAsync(other, "init", "--bare");
-        Assert.True((await _git.Branches.SetRemoteUrlAsync("origin", other)).Success);
-        Assert.Equal(other, (await _git.GetRemoteUrlsAsync()).Single().Url);
-
-        Assert.True((await _git.Branches.RemoveRemoteAsync("origin")).Success);
-        Assert.Empty(await _git.GetRemoteUrlsAsync());
     }
 
     [Fact]

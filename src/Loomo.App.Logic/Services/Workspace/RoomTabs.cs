@@ -92,9 +92,7 @@ internal sealed class RoomTabs
     public Guid OwnerOfTerminal(Guid tabId)
         => TerminalWorkspaces.FirstOrDefault(pair => pair.Value.AllTabs.Any(t => t.Id == tabId)).Key;
 
-    public TerminalTab? FindTerminal(Guid id) => Terminals.FirstOrDefault(t => t.Id == id);
     public EditorTab? FindEditor(Guid id) => Editors.FirstOrDefault(t => t.Id == id);
-    public BrowserTab? FindBrowser(Guid id) => Browsers.FirstOrDefault(t => t.Id == id);
 
     /// <summary><paramref name="path"/> を開いているエディタのタブ（実体化はしない）。</summary>
     public EditorTab? FindEditorByPath(string path)

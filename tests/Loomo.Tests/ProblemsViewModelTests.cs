@@ -4,11 +4,11 @@ using Xunit;
 
 namespace sk0ya.Loomo.Tests;
 
-/// <summary>問題の集計（タスクと LSP の診断）のテスト。</summary>
+/// <summary>問題の集計（LSP の診断）のテスト。</summary>
 public class ProblemsViewModelTests
 {
     [Fact]
-    public void TaskProblems_groups_by_file_errors_first()
+    public void Diagnostics_are_grouped_by_file_errors_first()
     {
         var vm = new ProblemsViewModel();
         vm.SeedBuildOutput(string.Join("\n",
@@ -21,13 +21,12 @@ public class ProblemsViewModelTests
         Assert.Equal(2, vm.Groups[0].Items.Count);
         Assert.Equal(2, vm.Groups[0].Items[0].Line1);           // 配下は行順
 
-        // きれいなビルド出力で空に戻る。
-        vm.SeedBuildOutput("    0 個の警告\n    0 エラー");
+        vm.ClearLspDiagnostics();
         Assert.Empty(vm.Groups);
     }
 
     [Fact]
-    public void Lsp_diagnostics_are_merged_cleared_and_identify_their_source()
+    public void Lsp_diagnostics_are_merged_and_cleared_per_file()
     {
         var vm = new ProblemsViewModel();
         vm.SeedBuildOutput(@"C:\src\A.cs(2,3): warning CS0168: unused [C:\src\P.csproj]");
@@ -43,8 +42,6 @@ public class ProblemsViewModelTests
             .Single(item => item.Severity == ProblemSeverity.Error);
         Assert.Equal(5, lsp.Line1);
         Assert.Equal(7, lsp.Column1);
-        Assert.Equal(ProblemSource.Lsp, lsp.Source);
-        Assert.Equal("LSP", lsp.SourceLabel);
 
         vm.SetLspDiagnostics(uri, []);
         Assert.DoesNotContain(vm.Groups, g => g.FileName == "B.cs");
@@ -66,36 +63,6 @@ public class ProblemsViewModelTests
         var group = Assert.Single(vm.Groups);
         Assert.Equal("App.ts", group.FileName);
         Assert.Equal(@"c:\src\App.ts", Assert.Single(group.Items).FilePath, ignoreCase: true);
-    }
-
-    [Fact]
-    public void Build_and_lsp_diagnostics_dedupe_even_when_severity_differs()
-    {
-        var vm = new ProblemsViewModel();
-        vm.SeedBuildOutput(@"C:\src\A.cs(1,1): warning SA1600: same message [C:\src\P.csproj]");
-        vm.SetLspDiagnostics(new Uri(@"C:\src\A.cs").AbsoluteUri,
-        [
-            new(new(new(0, 0), new(0, 1)), "same message", DiagnosticSeverity.Error, "StyleCop", "SA1600"),
-        ]);
-
-        var item = Assert.Single(vm.Groups.SelectMany(g => g.Items));
-        Assert.Equal(ProblemSource.Task, item.Source);
-        Assert.Equal(ProblemSeverity.Warning, item.Severity);
-    }
-
-    [Fact]
-    public void Build_and_lsp_diagnostics_dedupe_when_localized_messages_differ()
-    {
-        var vm = new ProblemsViewModel();
-        vm.SeedBuildOutput(@"C:\src\A.cs(1,1): warning SA1600: Build message [C:\src\P.csproj]");
-        vm.SetLspDiagnostics(new Uri(@"C:\src\A.cs").AbsoluteUri,
-        [
-            new(new(new(0, 0), new(0, 1)), "LSP message", DiagnosticSeverity.Warning, "StyleCop", "SA1600"),
-        ]);
-
-        var item = Assert.Single(vm.Groups.SelectMany(g => g.Items));
-        Assert.Equal(ProblemSource.Task, item.Source);
-        Assert.Equal("Build message", item.Message);
     }
 
     [Fact]
@@ -136,7 +103,7 @@ public class ProblemsViewModelTests
         Assert.Contains(items, i => i.Message == "この式は常に true です");
     }
 
-    /// <summary>コードを持つ診断は従来どおり、同じ ID・同じ位置なら発生源をまたいで 1 件に畳む。</summary>
+    /// <summary>コードを持つ診断は従来どおり、同じ ID・同じ位置なら 1 件に畳む。</summary>
     [Fact]
     public void Same_code_at_the_same_position_is_still_deduplicated()
     {

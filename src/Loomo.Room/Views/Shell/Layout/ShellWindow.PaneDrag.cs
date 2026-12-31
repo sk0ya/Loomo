@@ -50,9 +50,6 @@ public partial class ShellWindow {
             BeginPaneDrag(kind);
         }
     }
-    private void OnPaneTitleMouseUp(object sender, MouseButtonEventArgs e) {
-        DisarmTitleDrag();
-    }
     private void DisarmTitleDrag() {
         _paneDragArmed = false;
         if (_dragHandle is not null) {

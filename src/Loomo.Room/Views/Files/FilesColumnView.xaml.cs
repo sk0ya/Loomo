@@ -150,9 +150,6 @@ public partial class FilesColumnView : UserControl
     private void OnBreadcrumbPickerClick(object sender, RoutedEventArgs e)
         => _breadcrumbPicker.OnPickerClick(sender, e);
 
-    private void OnBreadcrumbPickerItemExpanded(object sender, RoutedEventArgs e)
-        => _breadcrumbPicker.OnItemExpanded(sender, e);
-
     private void OnBreadcrumbPickerPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         => _breadcrumbPicker.OnPreviewMouseLeftButtonDown(sender, e);
 

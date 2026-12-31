@@ -29,23 +29,6 @@ public sealed record LoginWriteResult(int Added, int Skipped, string? Error)
 [SupportedOSPlatform("windows")]
 public static class LoginDataWriter
 {
-    /// <summary>WebView2 が動いていると書けない。書く前に確かめて、無駄に例外を出さないため。</summary>
-    public static bool IsWritable(string userDataFolder)
-    {
-        var path = LoginDataPath(userDataFolder);
-        if (!File.Exists(path))
-            return false;
-        try
-        {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-            return true;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
-    }
-
     private static string LoginDataPath(string userDataFolder)
         => Path.Combine(userDataFolder, "EBWebView", "Default", "Login Data");
 

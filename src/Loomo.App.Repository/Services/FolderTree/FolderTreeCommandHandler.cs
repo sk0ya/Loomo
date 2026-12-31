@@ -158,11 +158,6 @@ public sealed class FolderTreeCommandHandler
         _history.Record(FileOperation.Deleted(path, isDirectory));
     }
 
-    /// <summary>選択項目を同じ親フォルダーの ZIP に圧縮する。生成物は履歴へ記録し、
-    /// Redo では元の選択項目からアーカイブを再生成する。</summary>
-    public string CompressToZip(IEnumerable<string> sourcePaths)
-        => CompressToZipAsync(sourcePaths).GetAwaiter().GetResult();
-
     /// <summary>選択項目をバックグラウンドから呼び出せる形で ZIP に圧縮する。
     /// 最終パスへ直接書かず、同じ親の隠し一時ファイルを完成後に移動するので、失敗／キャンセルで
     /// 壊れた ZIP が残らない。</summary>

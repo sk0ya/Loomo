@@ -37,7 +37,4 @@ public enum RebaseAction
 }
 
 /// <summary>インタラクティブリベース計画の1コミット。</summary>
-public sealed record RebasePlanEntry(string Hash, string ShortHash, string Subject, RebaseAction Action)
-{
-    public RebasePlanEntry WithAction(RebaseAction action) => this with { Action = action };
-}
+public sealed record RebasePlanEntry(string Hash, string ShortHash, string Subject, RebaseAction Action);

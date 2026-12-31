@@ -7,9 +7,8 @@ namespace sk0ya.Loomo.Tests;
 /// <summary>問題の数をファイルツリーとタブに出す（§24.33）。</summary>
 public sealed class ProblemFileCountsTests
 {
-    private static ProblemItemViewModel P(string path, int line, ProblemSeverity severity, string code = "CS0001",
-        ProblemSource source = ProblemSource.Lsp)
-        => new(path, line, 1, severity, code, "msg", source);
+    private static ProblemItemViewModel P(string path, int line, ProblemSeverity severity, string code = "CS0001")
+        => new(path, line, 1, severity, code, "msg");
 
     [Fact]
     public void ファイルごとに数え_フォルダーには配下の合計が付く()

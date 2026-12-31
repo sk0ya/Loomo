@@ -97,8 +97,8 @@ setting) is split into its own file and moved down, not referenced upward.
 
 When Logic needs a view, don't move the code back: put the contract in Logic and let the view implement it, handed in
 from the code-behind or the composition root — an interface the view implements (`ICodeOutlineView`,
-`IPalettePreview`, `ITerminalPeekView`, `IDetachedPaneWindow`), a factory (`HttpRequestViewFactory`,
-`Func<Window>` for the settings windows, `GitCredentialAsk`), or for modal confirm/input the static `Dialogs.Message` /
+`IPalettePreview`, `ITerminalPeekView`, `IDetachedPaneWindow`), a factory (`Func<Window>` for the settings
+windows, `GitCredentialAsk`), or for modal confirm/input the static `Dialogs.Message` /
 `Dialogs.Prompt` (wired once in `RoomApp.OnStartup`, like `ToastService`). Views themselves may call `LoomoMessageBox` etc.
 directly. ShellWindow's partials are code-behind, but a feature living there (Claude IDE link, local
 history, GitHub PRs, …) belongs in Logic as its own class that touches the room only through the **room ports**

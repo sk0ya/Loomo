@@ -297,7 +297,6 @@ public partial class ShellWindow : Window {
         TabShelf.Start();
         HookTabActivation();
         InitializeWindowTitle();
-        HttpRequests.Start();
         var startDir = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         if (vm.Workspaces.ActiveWorkspace is null) {
             var termTab = CreateTerminalTab(startDir);

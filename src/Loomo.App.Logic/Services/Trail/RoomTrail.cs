@@ -340,7 +340,6 @@ internal sealed partial class RoomTrail
     }
     public void OnTrailWheel(object sender, MouseWheelEventArgs e) => _trailBar.OnWheel(e);
     private void ScrollTrailToCurrent() => _trailBar.ScrollToCurrent();
-    private void UpdateTrailTrailingMargin() => _trailBar.UpdateTrailingMargin();
     public void OnTrailBackToLatest(object sender, RoutedEventArgs e) => _trailBar.BackToLatest();
     public void OnTrailBackToLatestFromPopup(object sender, RoutedEventArgs e) => _trailBar.BackToLatestFromPopup();
     public void OnTrailDaySummaryFromPopup(object sender, RoutedEventArgs e) {

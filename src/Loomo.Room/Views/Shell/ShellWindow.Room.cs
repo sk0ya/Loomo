@@ -61,7 +61,6 @@ public partial class ShellWindow : IRoomEditorViews, IRoomDiff, IRoomViewers, IR
     void IRoomWindow.FlashUntilForeground() => FlashTaskbarUntilForeground();
 
     void IRoomPalette.ShowList(IReadOnlyList<PaletteCommand> items) => OpenCommandPalette(PaletteMode.Command, items);
-    void IRoomPalette.ShowChoice(IReadOnlyList<PaletteCommand> items, Action onDismissed) => Palette.ShowChoice(items, onDismissed);
     bool IRoomPalette.IsShowing(IReadOnlyList<PaletteCommand> items) => Palette.IsShowing(items);
 
     void IRoomStatus.Show(string message) => ShowRefactorStatus(message);

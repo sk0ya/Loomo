@@ -103,13 +103,6 @@ public sealed partial class ActivityBarViewModel : ObservableObject
     public bool Holds(ActivityBarSlot slot, SidebarPanel panel)
         => ItemsIn(slot).Any(i => i.Panel == panel && i.IsAvailable);
 
-    /// <summary>出せる面かどうかを切り替える（出せない面はアイコンごと消える）。</summary>
-    public void SetAvailable(SidebarPanel panel, bool available)
-    {
-        if (ItemFor(panel) is { } item)
-            item.IsAvailable = available;
-    }
-
     /// <summary>項目を段の指定位置へ移す（同じ段なら並べ替え）。実際に動いたら true。
     /// <paramref name="index"/> は「何番目の前に入れるか」＝0〜件数の挿入位置で、件数ちょうどが末尾。
     /// 同じ段の並べ替えでは上限を件数-1に丸めてはいけない——末尾へ落としたつもりが

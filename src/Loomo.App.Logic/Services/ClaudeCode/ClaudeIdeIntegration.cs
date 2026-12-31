@@ -228,7 +228,7 @@ internal sealed class ClaudeIdeIntegration : IDisposable
                 ProblemSeverity.Warning => ClaudeIdeSeverity.Warning,
                 ProblemSeverity.Information => ClaudeIdeSeverity.Info,
                 _ => ClaudeIdeSeverity.Hint,
-            }, startLine, startColumn, endLine, endColumn, item.SourceLabel, item.HasCode ? item.Code : null);
+            }, startLine, startColumn, endLine, endColumn, "LSP", item.HasCode ? item.Code : null);
         }
 
         public Task OpenFileAsync(string filePath, string? startText, string? endText) => OnUi(async () =>

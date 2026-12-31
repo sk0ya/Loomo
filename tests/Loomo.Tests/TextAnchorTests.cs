@@ -71,18 +71,6 @@ public sealed class TextAnchorTests
         Assert.True(other.IsInvalidated);
     }
 
-    [Fact]
-    public void 重なる変更と接する変更だけを抜粋への変更とみなす()
-    {
-        var range = new AnchoredRange(new TextPoint(2, 0), new TextPoint(4, 1));
-
-        Assert.True(range.Touches(Edit(3, 0, 3, 0, "x")));
-        Assert.True(range.Touches(Edit(4, 1, 4, 1, "x")));
-        Assert.True(range.Touches(Edit(1, 0, 2, 0, "")));
-        Assert.False(range.Touches(Edit(0, 0, 1, 3, "x")));
-        Assert.False(range.Touches(Edit(5, 0, 5, 0, "x")));
-    }
-
     /// <summary>実際のバッファへランダムに編集を入れ、追従させた範囲の中身が「印を付けた文字列」のまま
     /// 残ることを確かめる（範囲の外だけを編集した場合）。</summary>
     [Fact]

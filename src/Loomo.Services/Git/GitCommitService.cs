@@ -31,8 +31,6 @@ public sealed class GitCommitService
     public Task<GitCommandResult> StageAsync(string path) =>
         _mutations.ExecuteAsync(Literal, "add", "-A", "--", path);
 
-    public Task<GitCommandResult> StageAllAsync() => _mutations.ExecuteAsync("add", "-A");
-
     public Task<GitCommandResult> UnstageAsync(string path) =>
         _mutations.ExecuteAsync(Literal, "restore", "--staged", "--", path);
 

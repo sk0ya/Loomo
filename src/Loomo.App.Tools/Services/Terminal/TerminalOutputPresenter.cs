@@ -12,9 +12,6 @@ internal enum TerminalOutputShape { Plain, GitGraph, Tests, Problems, Json, Tabl
 /// <summary>見せ直した出力。<see cref="Body"/> はページの本文（body の中身の HTML）、<see cref="Label"/> は頭に出す一言。</summary>
 internal sealed record TerminalOutputPresentation(TerminalOutputShape Shape, string Label, string Body);
 
-/// <summary>出力の診断を読む文脈：相対パスの基準と、その回が tasks.json のタスクならそのタスクの problem matcher（§31.17）。</summary>
-internal sealed record TerminalOutputMatching(ProblemMatchContext Context, IReadOnlyList<ProblemMatcher>? TaskMatchers = null);
-
 /// <summary>
 /// 実行し終えたコマンドの出力を、<b>形に合わせて見せ直す</b>（§39.5.1）。Claude の会話を読み物にしたのと同じ原理を、
 /// ほかの出力へ広げたもの——情報を足すのではなく、ターミナルでは1本の文字列だった同じ中身を、
@@ -37,17 +34,11 @@ internal static class TerminalOutputPresenter
     internal const int MaxTableRows = 2000;
 
     public static TerminalOutputPresentation Present(TerminalCommandOutput output, ProblemMatchContext context)
-        => Present(output, new TerminalOutputMatching(context));
-
-    /// <summary>tasks.json のタスクから走らせた回は、組み込みの前にそのタスクの matcher を当てる（タスクが宣言した読み方が正）。</summary>
-    public static TerminalOutputPresentation Present(TerminalCommandOutput output, TerminalOutputMatching matching)
     {
-        var context = matching.Context;
-        var matchers = matching.TaskMatchers is { Count: > 0 } own ? own.Concat(Matchers).Distinct().ToList() : Matchers;
         var text = output.Text.Replace("\r\n", "\n");
         if (IsGitGraph(output.Command) && GitGraph(text) is { } graph)
             return graph;
-        var problems = text.Length == 0 ? [] : ProblemMatcherEngine.Match(text, matchers, context);
+        var problems = text.Length == 0 ? [] : ProblemMatcherEngine.Match(text, Matchers, context);
         if (Tests(text, problems, context.TaskCwd) is { } tests)
             return tests;
         if (problems.Count > 0)
@@ -59,7 +50,7 @@ internal static class TerminalOutputPresenter
         return Plain(text, output.HeadOmitted, output.Styled);
     }
 
-    /// <summary>当てる problem matcher（tasks.json を持たない普通のコマンドなので組み込みを全部）。</summary>
+    /// <summary>当てる problem matcher（組み込みを全部）。</summary>
     private static readonly IReadOnlyList<ProblemMatcher> Matchers =
     [
         BuiltInProblemMatchers.MsCompile, BuiltInProblemMatchers.Tsc, BuiltInProblemMatchers.Gcc,

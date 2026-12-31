@@ -99,10 +99,6 @@ internal sealed class GitTreeState
     public bool IsFor(string rootPath)
         => _rootPath.Length > 0 && string.Equals(_rootPath, WorkspacePaths.Normalize(rootPath), StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>指定ファイルの変更種別（変更なしは None）。</summary>
-    public GitChangeKind GetFileStatus(string fullPath)
-        => FileStatuses.TryGetValue(WorkspacePaths.Normalize(fullPath), out var kind) ? kind : GitChangeKind.None;
-
     /// <summary>与えたパスのうち無視対象のもの。所属リポジトリごとに <c>check-ignore</c> を1回ずつ起こす（同期）。</summary>
     public HashSet<string> GetIgnoredPaths(IEnumerable<string> fullPaths)
     {

@@ -82,7 +82,7 @@ public sealed class ZipFileOperationTests : IDisposable
     }
 
     [Fact]
-    public void 複数選択のZIPは一つの履歴としてUndoRedoできる()
+    public async Task 複数選択のZIPは一つの履歴としてUndoRedoできる()
     {
         var workspace = new WorkspaceService();
         workspace.OpenFolder(_root);
@@ -95,7 +95,7 @@ public sealed class ZipFileOperationTests : IDisposable
         File.WriteAllText(first, "one");
         File.WriteAllText(nested, "two");
 
-        var zipPath = commands.CompressToZip([first, folder]);
+        var zipPath = await commands.CompressToZipAsync([first, folder]);
 
         Assert.True(File.Exists(zipPath));
         // 作成中の一時ファイルに付けた Hidden が Move で引き継がれたままだと、できあがった

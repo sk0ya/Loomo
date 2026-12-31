@@ -325,24 +325,6 @@ public sealed class TerminalOutputPresenterTests
         Assert.EndsWith("2", kept.Styled[^1][0].Text);
     }
 
-    // ===== tasks.json の matcher =====
-
-    [Fact]
-    public void TaskMatchers_AreAppliedToThatTasksOutput()
-    {
-        // 組み込みには無い書式（自前のリンタ）を、タスクが宣言した matcher で読む。
-        var lint = new ProblemMatcher("mylint",
-        [
-            new ProblemPattern(new System.Text.RegularExpressions.Regex(@"^LINT (\S+) line (\d+): (.*)$"))
-            { File = 1, Line = 2, Message = 3 },
-        ]);
-        var output = new TerminalCommandOutput("mylint .", "LINT src/a.cs line 7: 名前が長すぎます", 1, DateTime.UtcNow, false);
-        Assert.Equal(TerminalOutputShape.Plain, TerminalOutputPresenter.Present(output, Context).Shape);
-        var withTask = TerminalOutputPresenter.Present(output, new TerminalOutputMatching(Context, [lint]));
-        Assert.Equal(TerminalOutputShape.Problems, withTask.Shape);
-        Assert.Contains("名前が長すぎます", withTask.Body);
-    }
-
     // ===== 選んだ回への追従 =====
 
     private static TerminalSupportSubject Shell(Guid tabId) => new(tabId, "pwsh", @"C:\ws", null, null, null);

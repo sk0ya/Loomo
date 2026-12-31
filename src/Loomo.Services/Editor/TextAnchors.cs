@@ -81,11 +81,6 @@ public sealed class AnchoredRange(TextPoint start, TextPoint end, AnchorBias end
     /// 持ち主がシンボルなどから引き直す。</summary>
     public bool IsInvalidated { get; private set; }
 
-    /// <summary>この範囲と重なる（または境界で接する）変更か。抜粋の表示を作り直すかの判定に使う。</summary>
-    public bool Touches(TextBufferChange change)
-        => !(new TextPoint(change.EndLine, change.EndColumn) < Start)
-           && !(new TextPoint(change.StartLine, change.StartColumn) > End);
-
     public void Apply(TextBufferChange change)
     {
         if (IsInvalidated) return;

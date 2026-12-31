@@ -130,15 +130,6 @@ public sealed class GitRepositoryCatalog
     /// （入れ子・サブモジュールでは中の方）。どれにも属さなければ null。</summary>
     public GitRepositoryInfo? RepositoryFor(string? path) => RepositoryFor(Repositories, path);
 
-    /// <summary><paramref name="folder"/>（ワークスペースフォルダー）で見つけたリポジトリ。</summary>
-    public IReadOnlyList<GitRepositoryInfo> RepositoriesIn(string folder)
-    {
-        var normalized = WorkspacePaths.Normalize(folder);
-        return Repositories
-            .Where(r => string.Equals(r.WorkspaceFolder, normalized, StringComparison.OrdinalIgnoreCase))
-            .ToArray();
-    }
-
     internal static GitRepositoryInfo? RepositoryFor(IReadOnlyList<GitRepositoryInfo> repositories, string? path)
     {
         if (string.IsNullOrWhiteSpace(path)) return null;

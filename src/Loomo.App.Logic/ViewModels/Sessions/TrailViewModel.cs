@@ -238,11 +238,6 @@ public sealed partial class TrailViewModel : ObservableObject
         => Record(TrailEntryKind.Preview, path, Path.GetFileName(path),
             displayMode: displayMode, stagePane: stagePane, paneLayout: paneLayout);
 
-    public void RecordSession(string id, string title,
-        DisplayMode displayMode = DisplayMode.Layout, PaneKind? stagePane = null, string? paneLayout = null)
-        => Record(TrailEntryKind.Session, id, string.IsNullOrWhiteSpace(title) ? "セッション" : title,
-            displayMode: displayMode, stagePane: stagePane, paneLayout: paneLayout);
-
     public void RecordLayout(string layoutKey, string label,
         DisplayMode displayMode, PaneKind? stagePane, string? paneLayout)
         => Record(TrailEntryKind.Layout, layoutKey, label,

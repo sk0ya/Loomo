@@ -109,13 +109,6 @@ public sealed class RecentUsageService
         catch { return fullPath; }
     }
 
-    public static string RelativeLabel(WorkspaceSnapshot workspace, RecentPathSnapshot item)
-    {
-        var root = RootAt(workspace, item.RootIndex);
-        if (root is null) return item.RelativePath;
-        return item.RelativePath.Length == 0 ? DisplayName(root, isDirectory: true) : item.RelativePath;
-    }
-
     /// <summary>一覧の2行目に表示する場所。項目自身の相対パスではなく、親の場所だけを返す。
     /// これにより「main.cs / src/main.cs」のような名前の重複を避け、ルート直下も意味のある日本語で示す。</summary>
     public static string LocationLabel(WorkspaceSnapshot workspace, RecentPathSnapshot item, bool isDirectory)

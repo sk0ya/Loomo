@@ -311,13 +311,6 @@ public sealed class GitBranchService
     public Task<GitCommandResult> AddRemoteAsync(string name, string url) =>
         _mutations.ExecuteAsync("remote", "add", name, url);
 
-    public Task<GitCommandResult> SetRemoteUrlAsync(string name, string url) =>
-        _mutations.ExecuteAsync("remote", "set-url", name, url);
-
-    /// <summary>リモートを削除する（追跡ブランチと <c>branch.*.remote</c> の設定も git が消す）。</summary>
-    public Task<GitCommandResult> RemoveRemoteAsync(string name) =>
-        _mutations.ExecuteAsync("remote", "remove", name);
-
     /// <summary>
     /// 上流の追跡先（リモートとブランチ名）を求める。<b>正本は <c>branch.&lt;name&gt;.remote</c> ／
     /// <c>branch.&lt;name&gt;.merge</c></b>で、git 自身が持っている分解済みの値をそのまま使う。

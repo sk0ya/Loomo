@@ -13,7 +13,7 @@ internal static class Dialogs
 
     /// <summary>1 行入力の見た目（InputDialog.Prompt）。取り消しは null。</summary>
     public delegate string? PromptView(Window? owner, string title, string prompt, string initial,
-        bool selectNameOnly, bool allowEmpty, bool multiline, bool password);
+        bool selectNameOnly, bool allowEmpty, bool multiline);
 
     private static MessageView? _message;
     private static PromptView? _prompt;
@@ -49,6 +49,6 @@ internal static class Dialogs
 
     /// <summary>1 行（または複数行）を入力してもらう。取り消しは null。</summary>
     public static string? Prompt(Window? owner, string title, string prompt, string initial = "",
-        bool selectNameOnly = false, bool allowEmpty = false, bool multiline = false, bool password = false)
-        => PromptImpl(owner, title, prompt, initial, selectNameOnly, allowEmpty, multiline, password);
+        bool selectNameOnly = false, bool allowEmpty = false, bool multiline = false)
+        => PromptImpl(owner, title, prompt, initial, selectNameOnly, allowEmpty, multiline);
 }

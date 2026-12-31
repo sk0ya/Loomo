@@ -3,15 +3,15 @@ using System.Text.RegularExpressions;
 namespace sk0ya.Loomo.Core.Tasks;
 
 /// <summary>matcher を当てるときの文脈。相対パスの基準になる2つのフォルダーと、自動判定用の実在確認。</summary>
-/// <param name="WorkspaceFolder">タスクを定義したワークスペースフォルダー（<c>${workspaceFolder}</c>）。</param>
-/// <param name="TaskCwd">タスクを実行した作業フォルダー（<c>${cwd}</c>）。</param>
+/// <param name="WorkspaceFolder">コマンドを実行した場所を持つワークスペースフォルダー（<c>${workspaceFolder}</c>）。</param>
+/// <param name="TaskCwd">コマンドを実行した場所（<c>${cwd}</c>）。</param>
 /// <param name="FileExists">autoDetect の実在確認（テストで差し替える）。null なら <see cref="File.Exists"/>。</param>
 public sealed record ProblemMatchContext(string WorkspaceFolder, string TaskCwd, Func<string, bool>? FileExists = null);
 
 /// <summary>
-/// タスクの出力全文へ problem matcher を当て、<see cref="TaskProblem"/> の一覧にする純粋関数（設計書 §31.17）。
+/// コマンドの出力全文へ problem matcher を当て、<see cref="TaskProblem"/> の一覧にする純粋関数（設計書 §31.17）。
 ///
-/// <para><b>可視ターミナルの折り返し。</b>タスクは人間の可視ターミナルで走らせ、その出力を OSC 133 の区切りで
+/// <para><b>可視ターミナルの折り返し。</b>出力は人間の可視ターミナルから OSC 133 の区切りで
 /// 受け取る。ところがターミナルが返す本文は<b>画面の1行ごと</b>で、画面幅で折り返された1行は2行に割れて届く
 /// （Terminal の <c>ShellCommandOutputEventArgs.Output</c> の仕様）。MSBuild の診断は絶対パス＋末尾の
 /// プロジェクトパスで画面幅を超えるのがふつうなので、割れたままだとメッセージが途中で切れる。
@@ -24,12 +24,11 @@ public static class ProblemMatcherEngine
     internal const int MinWrapWidth = 60;
 
     public static IReadOnlyList<TaskProblem> Match(
-        string output, IReadOnlyList<ProblemMatcher> matchers, ProblemMatchContext context, bool rejoinSoftWraps = true)
+        string output, IReadOnlyList<ProblemMatcher> matchers, ProblemMatchContext context)
     {
         if (matchers.Count == 0 || string.IsNullOrEmpty(output)) return [];
         var lines = output.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
-        if (rejoinSoftWraps)
-            lines = RejoinSoftWraps(lines, line => matchers.Any(m => m.Patterns.Any(p => p.Regex.IsMatch(line))));
+        lines = RejoinSoftWraps(lines, line => matchers.Any(m => m.Patterns.Any(p => p.Regex.IsMatch(line))));
 
         var problems = new List<TaskProblem>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -207,12 +206,12 @@ public static class ProblemMatcherEngine
         if (path is null) return null;
         data.TryGetValue("code", out var code);
         return new TaskProblem(path, line, column, endLine, endColumn,
-            severity ?? matcher.DefaultSeverity ?? TaskProblemSeverity.Error,
+            severity ?? TaskProblemSeverity.Error,
             string.IsNullOrWhiteSpace(code) ? null : code.Trim(), message.Trim(), matcher.Owner);
     }
 
-    /// <summary>重要度の語を読む。読めない語は null（matcher の既定へ倒す）。</summary>
-    internal static TaskProblemSeverity? ParseSeverity(string text)
+    /// <summary>重要度の語を読む。読めない語は null（エラーとして扱う）。</summary>
+    private static TaskProblemSeverity? ParseSeverity(string text)
     {
         var word = text.Trim().ToLowerInvariant();
         if (word.StartsWith("fatal", StringComparison.Ordinal)) return TaskProblemSeverity.Error;
@@ -228,7 +227,7 @@ public static class ProblemMatcherEngine
 
     /// <summary>
     /// matcher が拾ったパスを絶対パスにする。基準は matcher の <c>fileLocation</c> に従う
-    /// （<c>${workspaceFolder}</c>＝タスクを定義したフォルダー、<c>${cwd}</c>＝タスクの作業フォルダー）。
+    /// （<c>${workspaceFolder}</c>＝ワークスペースフォルダー、<c>${cwd}</c>＝コマンドを実行した場所）。
     /// <b>どのモードでも、出力が既に絶対パスならそのまま使う</b>——relative 指定の matcher に MSBuild の
     /// 絶対パスが混ざっても、つなげて壊れたパスにしない。
     /// </summary>

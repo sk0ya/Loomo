@@ -156,9 +156,6 @@ internal static class LoomoServiceCollectionExtensions
         services.AddScoped<IEditorSupportProvider, FontEditorSupport>();
         services.AddScoped<IEditorSupportProvider, LogEditorSupport>();
         services.AddScoped<IEditorSupportProvider, PatchEditorSupport>();
-        // .http は送受信と応答を工場が持つ（§24.30）。具象でも引けるよう同じ実体を2つの名前で登録する。
-        services.AddScoped(_ => new HttpEditorSupport(vm => new HttpRequestView { DataContext = vm }));
-        services.AddScoped<IEditorSupportProvider>(sp => sp.GetRequiredService<HttpEditorSupport>());
         services.AddScoped<EditorSupportRegistry>();
         services.AddScoped<EditorSupportResolver>();
         services.AddScoped<IEditorSupportViewFactory, EditorSupportViewFactory>();

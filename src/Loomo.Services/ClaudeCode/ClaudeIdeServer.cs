@@ -101,18 +101,6 @@ public sealed class ClaudeIdeServer : IDisposable
         Broadcast("selection_changed", ClaudeIdeTools.SelectionParams(selection));
     }
 
-    /// <summary>人間が「この場所を見て」と明示的に渡した（Claude のプロンプトに @参照 が入る）。行は 0 始まり。</summary>
-    public bool PublishAtMention(string filePath, int? lineStart, int? lineEnd)
-    {
-        var parameters = new JsonObject { ["filePath"] = filePath };
-        if (lineStart is { } start)
-        {
-            parameters["lineStart"] = start;
-            parameters["lineEnd"] = lineEnd ?? start;
-        }
-        return Broadcast("at_mentioned", parameters) > 0;
-    }
-
     private int Broadcast(string method, JsonObject parameters)
     {
         var message = new JsonObject { ["jsonrpc"] = "2.0", ["method"] = method, ["params"] = parameters }.ToJsonString(ClaudeIdeTools.JsonOptions);

@@ -420,11 +420,6 @@ public sealed class AzureDevOpsWorkItemClient
         return value.ToString();
     }
 
-    private static string TryGetString(JsonElement element, string propertyName)
-        => element.TryGetProperty(propertyName, out var value) && value.ValueKind == JsonValueKind.String
-            ? value.GetString() ?? ""
-            : "";
-
     private static HttpRequestMessage CreateRequest(HttpMethod method, string url, string? body, AuthenticationHeaderValue auth)
     {
         var request = new HttpRequestMessage(method, url);

@@ -95,8 +95,7 @@
 実装（主にLoomo、Code Actionの文書操作はEditor APIを再利用）：
 
 - Error/Warning、Build/LSP、現在ファイル／ワークスペース全体のフィルターと件数を追加する。
-  発生源は Build・Compiler・LSP・StyleCop に、tasks.json のタスク出力を problem matcher で変換した
-  **Task**（§31.17）を加えた。
+  発生源は 2026-12-31 から LSP だけ（タスクの出力を流す Task は撤去、§31.17）。
 - URI＋range＋source＋message＋codeを安定キーにし、Build/LSPの同一内容を必要に応じて重複排除する。
 - `F8`/`Shift+F8`相当の次／前の問題コマンドを追加し、ファイルを開いて該当rangeを選択・中央表示する。
 - 行の主操作をジャンプ、副操作をCode Action（Quick Fix）にする。複数候補、適用失敗、文書版不一致を表示する。
@@ -621,137 +620,25 @@ UI スレッドは読み終えたものを載せるところだけを払う。
   （git 経路が生きている証拠）。
 - Loomo: 3496 件成功。
 
-## §31.17 汎用タスクランナー——tasks.json と problem matcher（2026-10-10）
+## §31.17 汎用タスクランナー（2026-10-10）→ **撤去（2026-12-31）。problem matcher は残す**
 
-TS IDE ペインの npm スクリプト一覧（§29）はドメイン特化の主導線で、「任意のコマンドを定義し、その出力を
-問題へ変換する」仕組みではなかった。これを Problems（§31.5）の**第3の発生源 `Task`** として足した。
+`.vscode/tasks.json` を読み、選んだタスクを可視ターミナルで走らせて、出力を Problems の発生源 `Task` へ流す機能だった
+（watch の追跡・`${input:…}` の問い合わせも含む）。`tasks.json` を持つリポジトリが手元に無く使われなかったので外した。
+ビルドはターミナルで直に打つか Claude Code に頼む。
 
-### §31.17.1 定義は `.vscode/tasks.json` をそのまま読む
+- Problems の発生源は LSP だけになった。`ProblemsViewModel` は LSP の診断だけを束ねる。
+- 可視ターミナルへ打ち込んで結果を待つ口（`ITerminalService.RunCommandInVisibleTerminalAsync`・
+  `StartWatchedInVisibleTerminal`）と、入力ダイアログの伏せ字も、使い手が居なくなったので外した。
 
-Loomo 独自の書式は**作らない**。既存のリポジトリにはすでに tasks.json があり、二つ目の書式を作れば
-「どちらに書くか」「両方あるときどちらが勝つか」を利用者に背負わせるだけで、得るものが無い（書式の
-表現力で困った場面がまだ無い）。必要になったら tasks.json の部分集合を広げる方が先。
+### 残したもの——組み込みの problem matcher
 
-- 読むのはワークスペースの**全フォルダー**の `.vscode/tasks.json`（マルチルート。各タスクは定義元フォルダーを
-  `${workspaceFolder}` として持ち、`dependsOn` は同じフォルダーのタスクを優先して探す）。
-- JSONC（コメント・末尾カンマ）を許す。部分集合：`label`・`type`（shell / process / npm）・`command`・`args`・
-  `options.cwd`（最上位も）・`windows` 上書き・`group`（文字列 / `{kind,isDefault}`）・`isBackground`・
-  `dependsOn`・`detail`・`problemMatcher`（組み込み名 / インライン `pattern` / `base` 付き上書き / 配列。
-  `fileLocation`・`severity`・`owner`・複数行パターンと `loop`）・最上位の `inputs`（promptString / pickString、§31.17.6）。
-- 組み込み matcher：`$msCompile`・`$tsc`（`$tsc-watch`）・`$eslint-stylish`・`$eslint-compact`・`$gcc`。
-  VS Code の定義を下敷きに、行頭の空白（.NET の Terminal Logger の字下げ）を許し、MSBuild の末尾
-  `[proj.csproj]` をメッセージから落とした（Build ソースの既存パーサーと同じ扱い＝重複排除が効く）。
-- 読めない項目・未対応の指定（`options.env`、未知の type / matcher、壊れた正規表現、重複ラベル）は捨てて
-  **警告に理由を積む**。1項目の誤りで全部消えると直す場所が見えない。警告はパレットの末尾に出る。
-- `${command:…}` / `${config:…}` は実行を断る。空に展開すると別のコマンドが走るため。`${input:…}` は実行前に訊く（§31.17.6）。
-  `${file}` 系はエディタで開いているファイルから展開し、無ければ断る。
-- `options.env` は未対応：可視ターミナルのシェルへ `$env:` を残してしまう（後の人間のコマンドに効く）。
+ターミナルサポート（§39.5.1）が、人が打ったコマンドの出力からビルドの診断を読むのに使う（`Loomo.Core/Tasks/ProblemMatcher.cs`・
+`ProblemMatcherEngine.cs`）。
 
-### §31.17.2 走らせる場所は人間の可視ターミナル
-
-`ITerminalService.RunCommandInVisibleTerminalAsync`——可視ターミナルの PTY へ打ち込み、OSC 133 の C〜D で
-区切られた出力と終了コードを受け取る（TS IDE の型チェックと同じ経路）。裏のプロセス（`ChildProcessIo`）で
-走らせて結果だけ Problems に出す案も比べたが、それでは部屋の中で何が起きたかが人間に見えず、Ctrl+C で
-止めることも出力を遡ることもできない。ビルドの出力は人間が読むものでもあるので、見える場所で走らせ、
-同じ出力を機械も読む。
-
-- 作業フォルダーは `Set-Location -LiteralPath '…'; <コマンド>` で移す。`Push-Location; try{}finally{Pop-Location}`
-  で戻すと、プロンプトが見る `$?` が Pop-Location の成功で上書きされ、OSC 133 の終了コードが常に 0 になる
-  （失敗が成功に見える）。人間が `cd` したのと同じ結果を受け入れる——どこにいるかは画面に出ている。
-- `dependsOn` は依存を先に1つずつ順に流し、失敗したら後続を止める。`dependsOrder: "parallel"` も順に流す
-  （可視ターミナルは1本で、同時に打ち込むと前のタスクの標準入力に入る）。同じ理由で同時実行は1つだけ。
-- `isBackground`（watch）は終わりを待たず、出力を行ごとに追って1回のコンパイルごとに問題を差し替える（§31.17.5）。
-  依存に使うと後続が打ち込めないので、実行前に断る。
-
-**可視ターミナルの折り返し（既知の制約と緩和）。** ターミナルが返す本文は画面の1行ごとで、画面幅で
-折り返された1行は2行に割れて届く（Terminal の `ShellCommandOutputEventArgs.Output` の仕様。画面幅も公開
-されていない）。MSBuild の診断は絶対パス＋プロジェクトパスでほぼ必ず画面幅を超える。そこで
-`ProblemMatcherEngine.RejoinSoftWraps` が、出力の**最長行の長さを画面幅とみなし**（折り返しが起きていれば
-前半はちょうど画面幅まで埋まる）、その長さの行を次の行と継ぎ直す。次の行が空白で始まる・それ自体が
-matcher に当たる場合は継がない。行末がちょうど空白で割れた行（末尾が削られて幅に届かない）は継げず、
-メッセージが途中で切れる——位置は前半の行から取れるのでジャンプは壊れない。根本解決は Terminal 側で
-折り返し行を連結した本文を出すこと（パッケージ側の宿題）。スクロールバック上限で頭が落ちた出力
-（`HeadLost`）の前半も拾えない。
-
-### §31.17.3 Problems の第3の発生源
-
-`ProblemSource.Task`（フィルター「Task」）。鍵はタスク（フォルダー＋ラベル）で、**同じタスクを走らせ直すと
-そのタスクの分だけ丸ごと差し替え**、別のタスクの結果は残す（lint を走らせただけで直前のビルドの問題が
-消えない）。0件なら消す＝きれいになった。matcher を持たないタスクは問題に触れない（「0件」と取り違えて
-前回の結果を消さない）。ワークスペース切替で全部捨てる。走っている間に切り替えたら、結果は流し込まない。
-同じ診断が Build と重なれば Build が正本（優先度 Build→Task→LSP→Compiler）。パスは matcher の
-`fileLocation` に従い、基準は `${workspaceFolder}`＝定義元フォルダー・`${cwd}`＝タスクの作業フォルダー。
-出力がすでに絶対パスならどのモードでもそのまま使う。`autoDetect` は基準で見つからなければもう一方の
-基準も試す。
-
-### §31.17.4 入口と置き場所
-
-- コマンドパレット「タスクを実行…」（既定のビルドタスク→build→test→その他の順。開いているファイルの持ち主
-  フォルダーを先に）と「既定のビルドタスクを実行」（`isDefault` の build、無ければ build がちょうど1つのとき
-  それ、決められなければ一覧を開く）。既定キーは無し——VS Code の Ctrl+Shift+B は「型定義へ移動」と
-  ブラウザのブックマークバーが使っている。tasks.json は実行のたびに読み直す（編集してすぐ試せる方が大事）。
-- 純粋部品は `Loomo.Core/Tasks/`：`TasksJsonParser`・`BuiltInProblemMatchers`・`ProblemMatcherEngine`・
-  `TaskCommandBuilder`・`TaskPlanner`・`WorkspaceTaskCatalog`・`WorkspaceTaskRunner`。入口と Problems への
-  流し込みは `ShellWindow.Tasks.cs`。結果はエディタのステータスバーに1行（成否・エラー/警告件数）。
-- 検証：`TaskRunnerTests` 38 件（JSONC・各組み込み matcher のフィクスチャ出力・折り返しの継ぎ直し・パス解決・
-  引用・変数・dependsOn・実行の直列化・Problems の差し替え・三点同期）。実機は未確認。
-
-### §31.17.5 watch タスクの問題——出力を行ごとに追い、コンパイル1回ごとに差し替える（2026-10-11）
-
-`isBackground` のタスク（`tsc --watch`・`vite`・`dotnet watch`）は終わらないので、OSC 133 の C〜D で全文を受け取る
-従来の経路では問題にできなかった（打ち込むだけだった）。VS Code の背景 matcher と同じく、**begins〜ends の1サイクル
-ごとに、そのタスクの問題を丸ごと差し替える**——watch の価値は「直したら次のコンパイルで消える」ことなので、行ごとに
-足していくと直した問題がいつまでも残る。
-
-- **出力の受け取り（Terminal 1.0.42 `TerminalTabView.SubscribeOutputLines`）。** 確定した行（カーソルが通り過ぎた行）を
-  1行ずつ受け取り、購読後に始まったコマンドの D（終了コード）を1度だけ受け取る。`RunCommandAsync` で送ると終わるまで
-  （既定 10 分）直列化の列を握り、型チェックやテストの実行がその後ろに並ぶので、watch は `SendTerminalInput` で
-  打ち込んで購読だけする（`ITerminalService.StartWatchedInVisibleTerminal`）。行は**論理行**（画面幅の折り返しを
-  Terminal 側で継いだもの）なので、§31.17.2 の「最長行＝画面幅」の推定は使わない。行は Terminal の行の印で追うので、
-  watch がスクロールバックの上限を超えて出力し続けても途切れない。D は ConPTY が本文より先に流すので、出力が落ち着く
-  （200ms）のを待ってから残りの行と一緒に渡る。
-- **区切り（`problemMatcher.background`）。** `beginsPattern` で集め直しを始め、`endsPattern` で出そろった分を当てて
-  差し替える（0件なら空＝きれい）。`activeOnStart` も読む。組み込み `$tsc-watch` は「Starting compilation in watch mode…
-  ／File change detected…」〜「Found N errors. Watching for file changes.」で区切る（行頭の時刻は地域で書式が変わるので
-  見ない）。実物の `tsc --watch --pretty`（5.6）の出力をそのままテストの入力にした。区切りの無い matcher を watch に
-  付けた場合は、止めたときに1回だけ当てる。止めた時点で**閉じていないサイクルは捨てる**——途中までの出力で問題を
-  減らすと、直っていないものまで消えて見えるため（前のサイクルの結果を残す）。
-- **端末の占有。** watch が可視ターミナルを握っている間は、次のタスクを打ち込まない（watch の標準入力に入ってしまう。
-  以前はそのまま打ち込んでいた）。終わり（Ctrl+C・タブを閉じた）を受け取ったら解放する。シェル統合が無く終わりを
-  検知できない端末のために、パレットに「watch タスク「…」の追跡をやめる」を出す（コマンドは止めない）。
-  ワークスペースを切り替えたら追跡をやめる（出力は前のワークスペースのもの）。
-- 部品：`BackgroundProblemCollector`（Core、純粋）・`ProblemMatcherBackground`・`WorkspaceTaskRunner.ActiveWatch` /
-  `StopWatching`。検証：`TaskRunnerTests` に 6 件（実物の tsc 出力で 2→1→0 件の差し替え・途中で止めたサイクルを捨てる・
-  区切り無し matcher・インライン background の読み取りと壊れた正規表現・端末の占有と解放・追跡の解除）、Terminal 側に
-  `TerminalOutputLineTapTests` 8 件と実 pwsh を ConPTY 越しに流す `TerminalOutputLineTapRealPwshTests`（折り返された
-  150 桁の行が1行で届く・終了コード 4 が D から渡る）。Loomo の画面からの実機確認は未実施。
-
-### §31.17.6 `${input:…}`——実行の直前に人間に訊く（2026-10-11）
-
-「デプロイ先」「テスト名」「マイグレーション名」のように実行のたびに変わる値は、VS Code では tasks.json の最上位
-`inputs` に定義して `${input:id}` で参照する。これまでは「空に展開すると別のコマンドが走る」ので実行を断っていた
-（§31.17.1）が、そのせいで inputs を使うリポジトリの tasks.json は一部が動かなかった。
-
-- **読む部分集合**：`promptString`（`description`・`default`・`password`）と `pickString`（`options` は文字列か
-  `{label, value}`・`default`）。`command` 型は拡張機能のコマンドの戻り値なので読んでおいて、参照したタスクを
-  実行するときに理由付きで断る。id の無い項目・未知の type・選択肢の無い pickString は捨てて警告に積む。
-  定義は tasks.json ごと——タスクは自分の定義元ファイルの inputs だけを引く（マルチルートで別フォルダーの同名 id を拾わない）。
-- **訊くのは1つも打ち込む前。** dependsOn を含めた実行順を決めたら、参照される入力を最初に現れた順に重複なく洗い出し
-  （`TaskInputs.Required`）、未定義の id はそこで断る。そのうえで全部訊いてから打ち込む——ビルドが走った後で
-  デプロイ側の問いを取り消されると半端に終わるため。取り消したら何も打ち込まない。
-- **同じ入力は1回の実行で1回だけ。** build と deploy の両方が `${input:env}` を使っていても1回訊く（VS Code と同じ）。
-  別々に訊くと、ビルドとデプロイで違う環境名を答える余地が生まれる。
-- **答えの展開。** command・args・`options.cwd` の中で展開する。args の中の答えは他の引数と同じく必要なら引用される
-  （`hello world` → `'hello world'`）。shell タスクの command に入った答えは書かれたとおり打ち込まれる（VS Code と同じ）。
-- **訊き方。** pickString は**パレット**——タスクを選んだのと同じ場所で、同じキー操作のまま続けて選べる。`default` の
-  項目を先頭に置いて「既定」と添える（Enter 1回で既定）。パレットを項目を選ばずに閉じた（Escape・外側クリック・
-  一覧の差し替え）ことを知るため、パレットに `_paletteDismissed` を足した。promptString は `InputDialog`
-  （空も許す。`password` なら `PasswordBox` で伏せる——値は可視ターミナルに打ち込まれるので、画面からは隠れない）。
-- 部品：`TaskInput` / `TaskInputValues` / `TaskInputs`（Core、純粋）・`TaskCommandBuilder.Build(…, inputs)`・
-  `WorkspaceTaskRunner.RunAsync(…, askInput)`・`ShellWindow.AskTaskInputAsync`。検証：`TaskRunnerTests` に 6 件
-  （inputs の読み取りと警告・既定を先頭へ・依存をまたいだ重複排除と command 型の拒否・command/args/cwd への展開と引用・
-  打ち込む前に全部訊く・取り消したら何も打ち込まず次を走らせられる）。全体 4,255 件合格、ビルド警告 0。
-  Loomo の画面からの実機確認は未実施。
+- 組み込み：msCompile・tsc・eslint（stylish / compact）・gcc。VS Code の定義を下敷きに、行頭の空白（.NET の Terminal Logger の
+  字下げ）を許し、MSBuild の末尾 `[proj.csproj]` をメッセージから落とした。
+- ターミナルが返す本文は画面の1行ごとで、画面幅で折り返された診断は2行に割れて届く。最長行の長さを画面幅とみなし、
+  そこまで埋まった行を次の行と継ぎ直してから当てる（`RejoinSoftWraps`）。
 
 ## §31.18 場所のナビゲーション——戻る／進む・最後の編集箇所・最近のファイル／場所・ファイル構造（2026-10-10）
 

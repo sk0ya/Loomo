@@ -158,8 +158,8 @@ public sealed partial class TerminalSupportViewModel : ObservableObject
     private TerminalCommandOutput? _presentedOutput;
     private bool _followNewestRun = true;
     private readonly LatestRun _outputBuild = new();
-    private Func<TerminalCommandOutput, TerminalOutputMatching> _matching =
-        output => new TerminalOutputMatching(new ProblemMatchContext(output.WorkingDirectory ?? "", output.WorkingDirectory ?? ""));
+    private Func<TerminalCommandOutput, ProblemMatchContext> _matching =
+        output => new ProblemMatchContext(output.WorkingDirectory ?? "", output.WorkingDirectory ?? "");
 
     /// <summary>ファイルをエディタで開いてほしい。</summary>
     public event EventHandler<string>? FileOpenRequested;
@@ -184,15 +184,8 @@ public sealed partial class TerminalSupportViewModel : ObservableObject
     /// <summary>ページに画像を出すための置き場（§39.10）。無ければ画像は出さない。</summary>
     internal void SetImageStore(TerminalSupportImageStore store) => _imageStore = store;
 
-    /// <summary>出力の診断の読み方（相対パスの基準・tasks.json のタスクならその matcher）。</summary>
-    internal void SetOutputMatching(Func<TerminalCommandOutput, TerminalOutputMatching> matching) => _matching = matching;
-
-    /// <summary>見せている回を読み直す（読み方が後から分かった——タスクの終わりは出力の切り出しより遅れて届く）。</summary>
-    internal void RepresentOutput()
-    {
-        if (SelectedRun?.Output is { } output)
-            _ = PresentOutputAsync(output);
-    }
+    /// <summary>出力の診断の読み方（相対パスの基準）。</summary>
+    internal void SetOutputMatching(Func<TerminalCommandOutput, ProblemMatchContext> matching) => _matching = matching;
 
     /// <summary>追従するタブの様子を受け取る。<paramref name="runs"/> は覚えているコマンドの出力（全タブぶん、新しい順）。
     /// <paramref name="comparable"/> は前回の出力も持っているか。</summary>

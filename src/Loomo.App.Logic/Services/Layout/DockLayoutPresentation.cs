@@ -30,9 +30,6 @@ internal static class DockLayoutPresentation
     public static DockRegion? ParseRegion(string? value)
         => Enum.TryParse<DockRegion>(value, out var region) ? region : null;
 
-    public static PaneKind? ParsePaneKind(string? value)
-        => Enum.TryParse<PaneKind>(value, out var kind) ? kind : null;
-
     public static bool CanDrop(
         DockLayoutCoordinator dock,
         PaneKind? kind,

@@ -60,21 +60,6 @@ public sealed class TerminalService : ITerminalService
                 () => view.RunCommandAsync($"cd \"{path}\"", CancellationToken.None));
     }
 
-    public IDisposable? StartWatchedInVisibleTerminal(string command, Action<string> lineReceived,
-        Action<int?> commandFinished)
-    {
-        if (_view is not { } view || IsBusy(view)) return null;
-        return view.Dispatcher.Invoke(() =>
-        {
-            // 購読してから打ち込む（打ち込んだ直後の出力を取りこぼさない）。RunCommandAsync で送ると、終わるまで
-            // （既定 10 分）その列を握り、型チェックやテストの実行がその後ろに並んでしまう。
-            var subscription = view.SubscribeOutputLines(lineReceived, code => commandFinished(code));
-            if (view.SendTerminalInput(command + "\r")) return subscription;
-            subscription.Dispose();
-            return null;
-        });
-    }
-
     /// <summary>可視ターミナルへコマンドを送って人間と同じ経路で実行する（インストール等、出力を見せたい操作用）。
     /// 端末が未接続なら false。<see cref="RunCommandAsync"/>（裏の非対話プロセス）とは別経路。</summary>
     public bool TryRunInVisibleTerminal(string command)
@@ -99,57 +84,6 @@ public sealed class TerminalService : ITerminalService
             IsExecuting = false;
         }
     }
-
-    /// <summary>可視ターミナルの PTY で実行する。TerminalControl が ANSI を解釈して描画するため、
-    /// npm/vitest 等の色・カーソル制御を文字列として表示しない。AI ツールはこの経路を使わず、
-    /// <see cref="RunCommandAsync"/> の非表示プロセス経路を使う。</summary>
-    public async Task<CommandResult> RunCommandInVisibleTerminalAsync(string command, CancellationToken ct)
-    {
-        // 未接続、または前面で何か動いている（打ち込めない）なら、非表示プロセスで実行する。
-        if (_view is not { } view || IsBusy(view))
-            return await RunCommandAsync(command, ct);
-
-        IsExecuting = true;
-        try
-        {
-            var started = Stopwatch.GetTimestamp();
-            var result = await view.RunCommandAsync(command, ct);
-            // 打ち込めずに即座に戻った（ターミナルペインをまだ一度も開いておらず、シェルのセッションが無い）。
-            // そのまま返すと、ビルドが出力も無く「失敗 (-1)」になる。忙しいときと同じく非表示プロセスで実行する。
-            if (NeverReachedShell(result, Stopwatch.GetElapsedTime(started), ct))
-            {
-                IsExecuting = false;
-                return await RunCommandAsync(command, ct);
-            }
-            TrackChdir(command);
-            var mapped = new CommandResult(command, result.Output, result.ExitCode, _cwd,
-                result.Completed && result.ExitCode == 0);
-            CommandExecuted?.Invoke(this, mapped);
-            return mapped;
-        }
-        catch (OperationCanceledException)
-        {
-            return new CommandResult(command, "", -1, _cwd, false);
-        }
-        catch (Exception ex)
-        {
-            return new CommandResult(command, $"可視ターミナルでの実行に失敗しました: {ex.Message}", -1, _cwd, false);
-        }
-        finally
-        {
-            IsExecuting = false;
-        }
-    }
-
-    /// <summary>可視ターミナルへ打ち込めなかった結果か。未完了・出力なしで、すぐ戻ったものだけ
-    /// （タイムアウトや人の中断は出力を伴うか、時間がかかってから戻る——それを実行し直してはいけない）。</summary>
-    internal static bool NeverReachedShell(TerminalCommandResult result, TimeSpan elapsed, CancellationToken ct)
-        => !result.Completed
-           && string.IsNullOrEmpty(result.Output)
-           && !ct.IsCancellationRequested
-           && elapsed < NoSessionReturnWithin;
-
-    private static readonly TimeSpan NoSessionReturnWithin = TimeSpan.FromSeconds(2);
 
     /// <summary>独立した PowerShell プロセスで**非対話**実行し、stdout/stderr/exit を取得する。
     /// 端末ペインには表示されない（AI の実行は人間のターミナルに流さない）。cwd は現在値を引き継ぎ、

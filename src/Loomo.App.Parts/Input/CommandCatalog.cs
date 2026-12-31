@@ -61,7 +61,6 @@ public static class CommandCatalog
     private const string CatHistory = "ローカル履歴";
     private const string CatTerminal = "ターミナル";
     private const string CatClaude = "Claude Code";
-    private const string CatTask = "タスク";
     private const string CatTrail = "軌跡";
     private const string CatHosting = "PR・Issue（GitHub／Azure DevOps）";
     private const string CatBrowser = "ブラウザ";
@@ -77,7 +76,7 @@ public static class CommandCatalog
             CatEdit, CatNavigate, CatCodeNavigate, CatProblems,
             CatFormat, CatRefactor, CatEditorView, CatHistory,
         }),
-        new("ターミナル", "🖥", new[] { CatTerminal, CatClaude, CatTask }),
+        new("ターミナル", "🖥", new[] { CatTerminal, CatClaude }),
         new("ブラウザ", "🌐", new[] { CatBrowser }),
         new("Git", "⑂", new[] { CatHosting }),
         new("軌跡", "🧭", new[] { CatTrail }),
@@ -214,11 +213,6 @@ public static class CommandCatalog
         new CommandDescriptor("trail.reshowAway", CatTrail, "留守中のまとめをもう一度表示", null),
         new CommandDescriptor("trail.toggleExpanded", CatTrail, "軌跡の展開ビューを開く／閉じる", null),
 
-        // ===== タスク（tasks.json・§31.17） =====
-        // 既定キーは与えない。VS Code の Ctrl+Shift+B は「型定義へ移動」とブラウザのブックマークバーが使っている。
-        new CommandDescriptor("tasks.run", CatTask, "タスクを実行…", null),
-        new CommandDescriptor("tasks.runDefaultBuild", CatTask, "既定のビルドタスクを実行", null),
-
         // ===== 問題 =====
         new CommandDescriptor("problems.next", CatProblems, "次の問題へ移動", "F8"),
         new CommandDescriptor("problems.previous", CatProblems, "前の問題へ移動", "Shift+F8"),
@@ -279,11 +273,6 @@ public static class CommandCatalog
         new CommandDescriptor("editor.save", CatEdit, "現在のファイルを保存", "Ctrl+S"),
         new CommandDescriptor("editor.selection.expand", CatEdit, "選択を意味的に広げる", "Shift+Alt+Right"),
         new CommandDescriptor("editor.selection.shrink", CatEdit, "選択を1段戻す", "Shift+Alt+Left"),
-        // ガターの ▶ はマウス専用なので、キーボードからの実行経路をコマンドとして持たせる（§28.10）。
-        // 既定キーは与えない——テストを書く人だけが使う操作で、既定の1打鍵を占有する理由が無い。
-        // .http（§24.30）。REST Client の Ctrl+Alt+R は既定に取らない——.http を書く人だけの操作で、
-        // 既定の1打鍵を全員から占有する理由が無い（テストの実行と同じ扱い。割り当てはキーボード設定で）。
-        new CommandDescriptor("http.sendAtCaret", CatEdit, "HTTP: カーソル位置のリクエストを送る", null),
         // Emmet（§36.7）。既定キーは VS Code に無いので与えない（Tab は snippet・Vim と取り合う）。
         new CommandDescriptor("editor.emmet.expand", CatEdit, "Emmet: 略記を展開", null),
         new CommandDescriptor("editor.emmet.wrap", CatEdit, "Emmet: 選択を略記で囲む…", null),

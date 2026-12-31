@@ -153,7 +153,6 @@ public sealed class GitRepositoryCatalogTests : IDisposable
 
         Assert.Equal(1, changed);
         Assert.Equal(new[] { a, b }, catalog.Repositories.Select(r => r.Root));
-        Assert.Equal(new[] { b }, catalog.RepositoriesIn(b).Select(r => r.Root));
     }
 
     // ===== リポジトリに固定した窓口 =====

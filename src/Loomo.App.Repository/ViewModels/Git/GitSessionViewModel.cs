@@ -559,7 +559,6 @@ public sealed partial class GitSessionViewModel : OperationViewModel
         PaneFilteredBranchTree = BranchTreeBuilder.BuildFiltered(_allBranches, term);
     }
 
-    public Task LoadMoreLogAsync() => History.LoadMoreAsync();
     public Task ShowBranchLogAsync(GitBranchInfo branch) => History.ShowBranchAsync(branch);
     public Task ShowAllBranchesLogAsync() => History.ShowAllBranchesAsync();
 

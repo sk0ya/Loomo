@@ -28,7 +28,6 @@ public sealed record PatCandidate(string Pat, string Source, AuthenticationHeade
 public sealed class AzureDevOpsPatStore
 {
     public const string EnvironmentVariable = "ADO_PAT";
-    public const string CredentialTarget = "ADO_PAT";
 
     /// <summary>PAT。どこにも無ければ null。</summary>
     public string? Get() => FindCandidates().FirstOrDefault()?.Pat;

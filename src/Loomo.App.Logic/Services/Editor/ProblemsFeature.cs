@@ -4,7 +4,7 @@ using sk0ya.Loomo.App.ViewModels;
 namespace sk0ya.Loomo.App.Services;
 
 /// <summary>
-/// 「問題」（§30・§31.17）。LSP の診断とタスクの結果を問題の集計へ流し、エディタの印とそろえる。
+/// 「問題」（§30）。LSP の診断を問題の集計へ流し、エディタの印とそろえる。
 /// </summary>
 internal sealed partial class ProblemsFeature
 {
@@ -16,11 +16,8 @@ internal sealed partial class ProblemsFeature
     private readonly IRoomStatus status;
     private readonly IRoomWindow window;
 
-    private readonly WorkspaceTasksFeature tasks;
-
-    public ProblemsFeature(WorkspaceTasksFeature tasks, RoomTabs tabs, ShellViewModel vm, IWorkspaceService workspace, sk0ya.Loomo.Services.Lsp.LspWorkspaceService lspworkspace, IRoomEditors editors, IRoomStatus status, IRoomWindow window)
+    public ProblemsFeature(RoomTabs tabs, ShellViewModel vm, IWorkspaceService workspace, sk0ya.Loomo.Services.Lsp.LspWorkspaceService lspworkspace, IRoomEditors editors, IRoomStatus status, IRoomWindow window)
     {
-        this.tasks = tasks;
         _tabs = tabs;
         _vm = vm;
         _workspace = workspace;
@@ -81,12 +78,7 @@ internal sealed partial class ProblemsFeature
     }
 
     public void OnProblemWorkspaceFoldersChanged(object? sender, EventArgs e)
-        => Dispatcher.BeginInvoke(new Action(() => {
-            _vm.Problems.ClearLspDiagnostics();
-            // タスクの結果（§31.17）は前のワークスペースのファイルを指しているので捨てる。走り続けている watch の
-            // 出力も前のワークスペースのものなので、追うのをやめる（コマンドそのものは人間の端末に残す）。
-            tasks.ForgetWorkspace();
-        }));
+        => Dispatcher.BeginInvoke(new Action(_vm.Problems.ClearLspDiagnostics));
 
     private async void OnProblemOpenRequested(ProblemItemViewModel item)
     {

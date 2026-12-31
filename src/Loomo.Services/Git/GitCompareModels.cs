@@ -44,9 +44,6 @@ public sealed record GitCompareBaseSelection(GitCompareBaseKind Kind, string? Ta
     /// <summary>ブランチ名を要する種別か（ブランチ選択 UI を出すかの判定）。</summary>
     public bool NeedsBranch => Kind is GitCompareBaseKind.Branch or GitCompareBaseKind.MergeBase;
 
-    /// <summary>対象（ブランチ・作業ツリー・リビジョン）を要する種別か。</summary>
-    public bool NeedsTarget => Kind != GitCompareBaseKind.WorkingTree;
-
     /// <summary>結果が時間とともに変わり得るか（キャッシュしてはいけないか）。作業ツリー比較の相手は
     /// <b>こちらのリポジトリ監視に現れない場所</b>で編集されるので、解決は毎回やり直す。</summary>
     public bool IsVolatile => Kind == GitCompareBaseKind.Worktree;

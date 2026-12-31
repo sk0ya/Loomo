@@ -165,7 +165,6 @@ public partial class ShellWindow {
             Sc("terminal.openOutput"), "terminal.openOutput"));
         list.Add(new("ターミナル", "閉じたターミナルの画面を読む", TerminalArchiveView.Open,
             Sc("terminal.openArchive"), "terminal.openArchive"));
-        list.Add(new("タスク", "タスクを実行…", Tasks.Open, Sc("tasks.run"), "tasks.run"));
         // ローカル履歴と NuGet（§36）。
         list.Add(new("ローカル履歴", "ローカル履歴を表示（版 ↔ いまの差分）", LocalHistory.ShowHistory, Sc("localHistory.show"), "localHistory.show"));
         list.Add(new("ローカル履歴", "ローカル履歴から戻す…", LocalHistory.RestoreFromHistory, Sc("localHistory.restore"), "localHistory.restore"));
@@ -199,10 +198,6 @@ public partial class ShellWindow {
             Sc("pane.focus.previous"), "pane.focus.previous"));
         list.Add(new("文字コード", "文字コードを調べる（BOM・改行・見えない文字・文字化け）", EncodingInspection.InspectActiveFileEncoding,
             Sc("editor.inspectEncoding"), "editor.inspectEncoding"));
-        list.Add(new("タスク", "既定のビルドタスクを実行", Tasks.RunDefaultBuild,
-            Sc("tasks.runDefaultBuild"), "tasks.runDefaultBuild"));
-        if (_tasks?.ActiveWatch is { } watch)
-            list.Add(new("タスク", $"watch タスク「{watch.Label}」の追跡をやめる", Tasks.StopWatching));
         list.Add(new("軌跡", "いまの地点にしおりを付ける", () => RoomTrail.BookmarkTrailEntry(_vm.Trail.CurrentEntry),
             Sc("trail.bookmark"), "trail.bookmark"));
         list.Add(new("軌跡", "しおり一覧", RoomTrail.OpenTrailBookmarks, Sc("trail.bookmarks"), "trail.bookmarks"));
@@ -248,9 +243,6 @@ public partial class ShellWindow {
                 list.Add(new("エディタ", descriptor.Title, () => ExecuteLspEditorCommand(id), Sc(id), id));
             }
         }
-        if (HttpRequests.CanSendFromActiveTab)
-            list.Add(new("エディタ", "HTTP: カーソル位置のリクエストを送る",
-                HttpRequests.SendAtCaret, Sc("http.sendAtCaret"), "http.sendAtCaret"));
         // 固まったときの逃げ道。ヘッダーの ↻ と同じ実装（ペインが舞台に無い・袖にいても引ける口として）。
         if (_editorSupport.Source is not null)
             list.Add(new("プレビュー", "EditorSupport の表示を作り直す（固まった・描かれないとき）", SupportPane.RebuildEditorSupport));

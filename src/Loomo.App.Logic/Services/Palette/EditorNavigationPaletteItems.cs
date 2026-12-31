@@ -12,9 +12,6 @@ namespace sk0ya.Loomo.App.Services;
 /// </summary>
 public static class EditorNavigationPaletteItems
 {
-    public const string RecentFilesCategory = "最近のファイル";
-    public const string RecentLocationsCategory = "最近の場所";
-
     /// <summary>最近のファイル（新しい順）。いま開いているファイルは除く——1行目が「直前のファイル」になり、
     /// 開いて Enter だけで行き来できる（Rider の Recent Files と同じ）。</summary>
     public static IReadOnlyList<PaletteCommand> ForRecentFiles(

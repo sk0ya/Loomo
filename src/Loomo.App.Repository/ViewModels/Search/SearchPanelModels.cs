@@ -34,7 +34,6 @@ public static class TerminalSearchHits
 /// 「言語サーバーが未接続」（開いているコードタブが無い／未接続）として扱う。</summary>
 public readonly record struct SymbolSearchResult(bool HasConnection, IReadOnlyList<LspSymbolInformation> Symbols)
 {
-    public static readonly SymbolSearchResult NoConnection = new(false, Array.Empty<LspSymbolInformation>());
 }
 
 public sealed partial class SearchMatchItem : ObservableObject

@@ -45,9 +45,6 @@ public sealed record HarnessDefinition(
 
     /// <summary>設定ファイルに書かれた強制（hooks・permissions.deny／ask、§37.12）。</summary>
     public IReadOnlyList<HarnessEnforcement> Enforcements { get; init; } = [];
-
-    /// <summary><c>.harness/</c> がどこかのフォルダーにあるか。</summary>
-    public bool HasHarnessFolder => HarnessFolders.Count > 0;
 }
 
 /// <summary>トークン使用量。値は記録に書かれた数（推定ではない）。</summary>

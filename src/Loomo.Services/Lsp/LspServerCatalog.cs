@@ -136,13 +136,6 @@ public static class LspServerCatalog
         return name.ToLowerInvariant();
     }
 
-    /// <summary>旧C#サーバー設定の判定は CSharpLanguageServerCatalog へ委譲する。</summary>
-    internal static bool IsSupersededCSharpServer(string extension, LspServerDef server)
-        => CSharpLanguageServerCatalog.IsSuperseded(extension, server);
-
     internal static bool IsRoslynCSharp(string extension, LspServerDef server) =>
         CSharpLanguageServerCatalog.IsRoslyn(extension, server);
-
-    internal static LspServerDef RoslynCSharpDefinition() =>
-        new(CSharpLanguageServerCatalog.RoslynExecutable, CSharpLanguageServerCatalog.RoslynArgs, "csharp");
 }

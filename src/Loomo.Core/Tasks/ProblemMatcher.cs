@@ -2,7 +2,22 @@ using System.Text.RegularExpressions;
 
 namespace sk0ya.Loomo.Core.Tasks;
 
-/// <summary>matcher が拾った相対パスの解決方法（tasks.json の <c>fileLocation</c>）。</summary>
+public enum TaskProblemSeverity { Error, Warning, Information, Hint }
+
+/// <summary>problem matcher がタスク出力から拾った1件。位置は<b>1始まり</b>、パスは絶対化済み。
+/// <paramref name="Code"/> は取れなければ null（表示側で発生源名を代用する）。</summary>
+public sealed record TaskProblem(
+    string FilePath,
+    int Line,
+    int Column,
+    int EndLine,
+    int EndColumn,
+    TaskProblemSeverity Severity,
+    string? Code,
+    string Message,
+    string Owner);
+
+/// <summary>matcher が拾った相対パスの解決方法。</summary>
 public enum ProblemFileLocation
 {
     /// <summary>出力のパスは絶対パス。</summary>
@@ -34,15 +49,6 @@ public sealed record ProblemPattern(Regex Regex)
 }
 
 /// <summary>
-/// 終わらないタスク（watch）の1サイクルの区切り（tasks.json の <c>problemMatcher.background</c>）。
-/// <see cref="BeginsPattern"/> に当たる行で新しいサイクルが始まり、<see cref="EndsPattern"/> に当たる行で
-/// そのサイクルの問題が出そろう（設計書 §31.17.5）。
-/// </summary>
-/// <param name="ActiveOnStart">起動直後が既にサイクルの途中か（begins を待たずに集め始める）。VS Code の既定は false
-/// だが、tsc の「Starting compilation」のように最初のサイクルも begins で始まるものが大半なので、どちらでも動く。</param>
-public sealed record ProblemMatcherBackground(Regex? BeginsPattern, Regex? EndsPattern, bool ActiveOnStart = false);
-
-/// <summary>
 /// problem matcher 1つ（設計書 §31.17）。<see cref="Patterns"/> が2つ以上なら複数行パターンで、
 /// 連続する行に順に当たったときだけ1件になる（最後の行が <see cref="ProblemPattern.Loop"/> なら繰り返す）。
 /// </summary>
@@ -50,16 +56,12 @@ public sealed record ProblemMatcher(string Owner, IReadOnlyList<ProblemPattern> 
 {
     /// <summary>既定は VS Code と同じく「ワークスペースフォルダー相対」。</summary>
     public ProblemFileLocation FileLocation { get; init; } = ProblemFileLocation.Relative;
-    /// <summary>相対パスの基準（未展開。<c>${workspaceFolder}</c> / <c>${cwd}</c>＝タスクの作業フォルダー）。</summary>
+    /// <summary>相対パスの基準（未展開。<c>${workspaceFolder}</c> / <c>${cwd}</c>＝コマンドを実行した場所）。</summary>
     public string FileLocationBase { get; init; } = "${workspaceFolder}";
-    /// <summary>重要度を取れない（グループ無し・読めない語）ときの既定。</summary>
-    public TaskProblemSeverity? DefaultSeverity { get; init; }
-    /// <summary>watch のサイクルの区切り。null なら区切りの無い matcher（watch に付けた場合はタスク終了時に1回だけ当てる）。</summary>
-    public ProblemMatcherBackground? Background { get; init; }
 }
 
 /// <summary>
-/// 名前で参照できる組み込み matcher（tasks.json の <c>"$msCompile"</c> 等）。正規表現は VS Code の定義を
+/// 組み込みの matcher。正規表現は VS Code の定義を
 /// 下敷きにしたうえで、Loomo の可視ターミナルから取れる出力に合わせて2点だけ緩めてある：
 /// 行頭の空白を許す（.NET の Terminal Logger は診断を字下げして出す）、MSBuild の末尾
 /// <c>[proj.csproj]</c> はメッセージから落とす（同じ診断の重複排除が効かなくなるのと、読みにくいため）。
@@ -80,7 +82,7 @@ public static class BuiltInProblemMatchers
     { FileLocation = ProblemFileLocation.Absolute };
 
     /// <summary>TypeScript（<c>--pretty false</c>）：<c>src/a.ts(7,5): error TS2322: msg</c> と
-    /// <c>src/a.ts:7:5 - error TS2322: msg</c>。パスはタスクの作業フォルダー相対。</summary>
+    /// <c>src/a.ts:7:5 - error TS2322: msg</c>。パスは実行した場所からの相対。</summary>
     public static ProblemMatcher Tsc { get; } = new("typescript",
     [
         new ProblemPattern(new Regex(
@@ -121,31 +123,4 @@ public static class BuiltInProblemMatchers
         { File = 1, Line = 2, Column = 3, Severity = 4, Message = 5 },
     ])
     { FileLocation = ProblemFileLocation.AutoDetect };
-
-    /// <summary>tsc の watch（<c>tsc --watch</c>）。行の書式は <see cref="Tsc"/> と同じで、1回のコンパイルを
-    /// 「Starting compilation…／File change detected…」から「Found N errors. Watching for file changes.」までで区切る。
-    /// 行頭の時刻（<c>[10:21:03 AM]</c> や <c>10:21:03 - </c>）は書式が地域で変わるので見ない。</summary>
-    public static ProblemMatcher TscWatch { get; } = Tsc with
-    {
-        Background = new ProblemMatcherBackground(
-            new Regex(@"(?:Starting compilation in watch mode|File change detected\. Starting incremental compilation)\.\.\.", Options),
-            new Regex(@"(?:Compilation complete\.|Found \d+ errors?\b.*?) Watching for file changes\.", Options)),
-    };
-
-    private static readonly Dictionary<string, ProblemMatcher> ByName = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["$msCompile"] = MsCompile,
-        ["$tsc"] = Tsc,
-        // watch 版は終わらないタスク用。行の書式は同じで、コンパイル1回ごとの区切りを持つ。
-        ["$tsc-watch"] = TscWatch,
-        ["$eslint-stylish"] = EslintStylish,
-        ["$eslint-compact"] = EslintCompact,
-        ["$gcc"] = Gcc,
-    };
-
-    /// <summary>組み込み名の一覧（未知の名前の警告に添える）。</summary>
-    public static IReadOnlyCollection<string> Names => ByName.Keys;
-
-    public static ProblemMatcher? Find(string name)
-        => ByName.TryGetValue(name.Trim(), out var matcher) ? matcher : null;
 }
