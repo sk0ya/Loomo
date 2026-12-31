@@ -13,13 +13,13 @@ namespace sk0ya.Loomo.App.Views;
 /// 箱の帯の「＋」で開くワークスペース一覧の中身。以前は ComboBox 1つで「切り替える」しかできず、
 /// 名前・パス・最後に使った時期が読めない／同名フォルダを見分けられない／整理もできない、という状態だった。
 /// 作りは <see cref="BranchSwitcherView"/>（ブランチ切替）に合わせてある——
-/// 上から「絞り込み＋一覧の表示切替」「一覧」「フッター（ここに無いものを足す）」。
+/// 上から「絞り込み＋フォルダーを開く（一覧に無いものを足す）」「一覧」。
 ///
 /// ただしブランチ側の<em>同期帯</em>（フェッチ／プル／プッシュ）にあたるものは置かない。あれは
 /// 「リポジトリ全体に効く、一覧で選んだ行とは無関係な操作」だから固定帯に値するのであって、
 /// パスのコピー・エクスプローラ・名前の変更は<em>1件に効く軽い操作</em>——同じ格で並べると重みが嘘になる。
 /// 1件ぶんの操作は現在のワークスペースぶんも含めて全部行の右クリックへ集約し（現在のワークスペースの行も
-/// 一覧に居るので特別扱いが要らない）、上には一覧の見せ方を変えるものだけを置く。
+/// 一覧に居るので特別扱いが要らない）、上には一覧全体に関わるものだけを置く。
 ///
 /// DataContext は <see cref="WorkspaceListViewModel"/>。永続化を伴う変更（切替・ピン留め・名前・削除）は
 /// VM に委ね、フォルダ選択・名前入力・削除確認のような UI はここ／ShellWindow が持つ。
@@ -267,7 +267,7 @@ public partial class WorkspaceSwitcherView : UserControl
         RemoveRequested?.Invoke(this, entry);
     }
 
-    // ===== 一覧の表示切替とフッター =====
+    // ===== フォルダーの表示と、フォルダーを開く =====
 
     /// <summary>1行ぶんのフォルダー表示切替（行のホバーで現れる「🗂」）。</summary>
     private void OnRowFoldersClick(object sender, RoutedEventArgs e)
@@ -275,10 +275,6 @@ public partial class WorkspaceSwitcherView : UserControl
         if (sender is Button { DataContext: WorkspaceEntryViewModel entry })
             Vm?.ToggleRowFoldersCommand.Execute(entry);
     }
-
-    /// <summary>フォルダー（パス）の一括表示切替。ポップアップは開いたまま（一覧を見比べるための操作）。</summary>
-    private void OnToggleAllFoldersClick(object sender, RoutedEventArgs e)
-        => Vm?.ToggleFoldersCommand.Execute(null);
 
     private void OnOpenFolderClick(object sender, RoutedEventArgs e)
     {

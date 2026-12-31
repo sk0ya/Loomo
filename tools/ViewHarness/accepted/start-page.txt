@@ -3,7 +3,3 @@
 16 | 文字の欠け | WorkspaceSwitcherView#Bd | 「…」で省略されている: 「とても長い名前のワークスペースで一覧の名前の列を使い切ってしまうものがここにある」
 20 | 文字の欠け | WorkspaceSwitcherView#Bd | 「…」で省略されている: 「C:\Users\koya\AppData\Local\Temp\loomo-v…」
 20 | 文字の欠け | WorkspaceSwitcherView#Bd | 「…」で省略されている: 「とても長い名前のワークスペースで一覧の名前の列を使い切ってしまうものがここにある」
-
-# 見間違い：ピンの絵文字の行送りがボタンの枠より大きいだけで、絵は欠けていない
-16 | 文字の欠け | WorkspaceSwitcherView#Bd | 置かれた枠に左右を切られている: 「📌」
-20 | 文字の欠け | WorkspaceSwitcherView#Bd | 置かれた枠に左右を切られている: 「📌」

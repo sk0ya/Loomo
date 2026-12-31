@@ -78,8 +78,7 @@ public sealed partial class WorkspaceEntryViewModel : ObservableObject
     /// <summary>このワークスペースのフォルダー（プライマリ＋マルチルートの追加ぶん）。</summary>
     public ObservableCollection<WorkspaceFolderEntryViewModel> Folders { get; } = new();
 
-    /// <summary>この行のフォルダーを出しているか。行のホバーで現れる「🗂」と、一覧全体の
-    /// 「🗂 パス」の両方が触る。**その場かぎりの表示状態で、保存はしない**（開きっぱなしを
+    /// <summary>この行のフォルダーを出しているか（行のホバーで現れる「🗂」）。**その場かぎりの表示状態で、保存はしない**（開きっぱなしを
     /// 復元したいものではないし、索引に持たせるほどの情報でもない）。</summary>
     [ObservableProperty] private bool _isExpanded;
 
@@ -107,7 +106,7 @@ public sealed partial class WorkspaceEntryViewModel : ObservableObject
                 lines.Add($"フォルダ名: {Name}");
             lines.Add($"最終利用: {LastUsedUtc.ToLocalTime():yyyy/M/d HH:mm}（{LastUsedLabel}）");
             if (IsMultiRoot)
-                lines.Add($"フォルダー {Folders.Count}（🗂 パスで表示）");
+                lines.Add($"フォルダー {Folders.Count}");
             if (IsMissing)
                 lines.Add("⚠ このフォルダは見つかりません");
             return string.Join("\n", lines);
@@ -257,19 +256,6 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
 
     [RelayCommand]
     private void ClearFilter() => Filter = "";
-
-    /// <summary>一覧をパス一覧として読むモード（絞り込み欄の隣のボタンの状態）。切り替えると
-    /// 全行のフォルダー表示をまとめて合わせる。行ごとの「🗂」で個別に開き直せる。</summary>
-    [ObservableProperty] private bool _showFolders;
-
-    /// <summary>フォルダー表示の一括切替（絞り込み欄の隣のボタン）。</summary>
-    [RelayCommand]
-    private void ToggleFolders()
-    {
-        ShowFolders = !ShowFolders;
-        foreach (var entry in Workspaces)
-            entry.IsExpanded = ShowFolders;
-    }
 
     /// <summary>1行ぶんのフォルダー表示切替（行のホバーで現れる「🗂」）。保存しない一時的な状態。</summary>
     [RelayCommand]

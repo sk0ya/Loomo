@@ -4,11 +4,6 @@
     xmlns:svc="urn:sk0ya-loomo-app:Services">
 
     <UserControl.Resources>
-        <!-- 絞り込み欄の隣に置く表示切替ボタン（BranchSwitcherView の帯のボタンと同じ手触り）。 -->
-        <Style x:Key="WorkspaceOpButton" TargetType="Button" BasedOn="{StaticResource PopupOpButton}">
-            <Setter Property="FontSize" Value="{DynamicResource Fs12}" />
-        </Style>
-
         <!-- 行の中に置くピン留めトグル。押しても行の切替は起こさない（OnListClick が Button 上を無視する）。
              留めていない行では消しておく——常に薄く出していると、留めた行との差が読めない。
              行にマウスが載ったときだけ薄く現れ、留めた行では常時はっきり出す。 -->
@@ -16,8 +11,8 @@
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Width" Value="20" />
-            <Setter Property="Height" Value="20" />
+            <Setter Property="MinWidth" Value="20" />
+            <Setter Property="MinHeight" Value="20" />
             <Setter Property="Opacity" Value="0" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -105,8 +100,8 @@
                 <Setter Property="BorderThickness" Value="1" />
                 <Setter Property="CornerRadius" Value="4" />
                 <Setter Property="Padding" Value="4" />
-                <Setter Property="MinWidth" Value="400" />
-                <Setter Property="MaxWidth" Value="640" />
+                <!-- 幅は決めておく（中身に合わせると、絞り込むたびに窓の幅が変わる）。 -->
+                <Setter Property="Width" Value="600" />
                 <Setter Property="Margin" Value="0,2,8,8" />
                 <Setter Property="Effect">
                     <Setter.Value>
@@ -118,7 +113,7 @@
                     <DataTrigger Binding="{Binding IsPage, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
                         <Setter Property="Background" Value="Transparent" />
                         <Setter Property="BorderThickness" Value="0" />
-                        <Setter Property="MinWidth" Value="0" />
+                        <Setter Property="Width" Value="Auto" />
                         <Setter Property="MaxWidth" Value="900" />
                         <Setter Property="Margin" Value="24,40,24,24" />
                         <Setter Property="Effect" Value="{x:Null}" />
@@ -135,39 +130,33 @@
         </Border.Style>
 
         <DockPanel>
-            <!-- ===== フッター：一覧に無いものを足す＋この場発の操作が失敗した理由 =====
-                 ブランチ切替の「＋ 新しいブランチ」と同じ位置づけ。ここはワークスペースの一覧なので
-                 足せるのはワークスペースだけ——いま開いているワークスペースへのフォルダー追加は
-                 一覧に対する操作ではないので置かない（エクスプローラ側の「フォルダーをワークスペースに
-                 追加」ボタンが持ち場）。 -->
-            <StackPanel DockPanel.Dock="Bottom">
-                <StackPanel>
-                    <StackPanel.Style>
-                        <Style TargetType="StackPanel">
-                            <Setter Property="Visibility" Value="Visible" />
+            <!-- この場発の操作が失敗した理由。 -->
+            <TextBlock x:Name="StatusText" DockPanel.Dock="Bottom" Margin="10,2,10,4" FontSize="{DynamicResource Fs11}"
+                       Foreground="{DynamicResource Error}" TextWrapping="Wrap"
+                       MaxHeight="80" Visibility="Collapsed" />
+
+            <!-- ===== 絞り込み（名前・パス。空白区切りは AND）＋一覧に無いフォルダーを開く =====
+                 パスのコピー・エクスプローラ・名前の変更は<em>1件に効く操作</em>なので、ここには置かず
+                 行の右クリックに集約する（現在のワークスペースの行も一覧に居るので特別扱いは要らない）。
+                 いま開いているワークスペースへのフォルダー追加も、一覧に対する操作ではないので置かない。 -->
+            <DockPanel DockPanel.Dock="Top" Margin="2,0,2,4" KeyboardNavigation.TabNavigation="Local">
+                <!-- 場所と文言は開始画面と同じ。開始画面では主の操作なので塗り、ポップアップでは行を選ぶのが主なので枠だけ。 -->
+                <Button DockPanel.Dock="Right" Margin="6,0,0,0" TabIndex="1" Content="フォルダーを開く…" Click="OnOpenFolderClick">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
                             <Style.Triggers>
+                                <!-- 既定の点線は黒で、暗い配色では見えない。 -->
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter Property="BorderBrush" Value="{DynamicResource Fg}" />
+                                </Trigger>
                                 <DataTrigger Binding="{Binding IsPage, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
                                     <Setter Property="Visibility" Value="Collapsed" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
-                    </StackPanel.Style>
-                    <Border Height="1" Background="{DynamicResource Border}" Margin="2,4" />
-                    <Button Style="{StaticResource BranchMenuItem}" FontSize="{DynamicResource Fs12}"
-                            Content="＋ フォルダーを開いてワークスペースにする" Click="OnOpenFolderClick" />
-                </StackPanel>
-                <TextBlock x:Name="StatusText" Margin="10,2,10,4" FontSize="{DynamicResource Fs11}"
-                           Foreground="{DynamicResource Error}" TextWrapping="Wrap"
-                           MaxHeight="80" Visibility="Collapsed" />
-            </StackPanel>
-
-            <!-- ===== 絞り込み（名前・パス。空白区切りは AND）＋一覧の表示切替 =====
-                 パスのコピー・エクスプローラ・名前の変更は<em>1件に効く操作</em>なので、ここには置かず
-                 行の右クリックに集約する（現在のワークスペースの行も一覧に居るので特別扱いは要らない）。
-                 ブランチ切替の同期帯にあたる「リポジトリ全体に効く重い操作」はワークスペースには無い。 -->
-            <DockPanel DockPanel.Dock="Top" Margin="2,0,2,4">
-                <!-- 開始画面の主の操作（ポップアップではフッターが受け持つ）。 -->
-                <Button DockPanel.Dock="Right" Margin="8,0,0,0" Content="フォルダーを開く…" Click="OnOpenFolderClick">
+                    </Button.Style>
+                </Button>
+                <Button DockPanel.Dock="Right" Margin="8,0,0,0" TabIndex="1" Content="フォルダーを開く…" Click="OnOpenFolderClick">
                     <Button.Style>
                         <Style TargetType="Button" BasedOn="{StaticResource FlatButton}">
                             <Setter Property="Visibility" Value="Collapsed" />
@@ -179,39 +168,8 @@
                         </Style>
                     </Button.Style>
                 </Button>
-                <!-- 一覧の表示切替：各ワークスペースのフォルダー（ルート＋マルチルートの追加ぶん）を
-                     行の下にまとめて出す＝パス一覧として読むモード。1件だけ見たいときは行のホバーで
-                     現れる「🗂」を使う（どちらも保存しない一時的な表示状態）。 -->
-                <Button DockPanel.Dock="Right" Margin="4,0,0,0" MinHeight="24"
-                        ToolTip="すべてのワークスペースのフォルダー（ルート＋追加ぶん）をまとめて表示／非表示"
-                        Click="OnToggleAllFoldersClick">
-                    <Button.Style>
-                        <Style TargetType="Button" BasedOn="{StaticResource WorkspaceOpButton}">
-                            <Setter Property="Visibility" Value="Visible" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsPage, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Button.Style>
-                    <!-- 点灯（表示中＝アクセント色）は中の TextBlock に直接掛ける。ボタンの Foreground を
-                         変えても、既定の TextBlock スタイルが Fg を明示指定しているので content には効かない。 -->
-                    <TextBlock Text="🗂 パス" FontSize="{DynamicResource Fs12}">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding ShowFolders}" Value="True">
-                                        <Setter Property="Foreground" Value="{DynamicResource Accent}" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                </Button>
                 <Grid>
-                    <TextBox x:Name="FilterBox" MinHeight="24" Padding="6,3"
+                    <TextBox x:Name="FilterBox" TabIndex="0" MinHeight="24" Padding="6,3"
                              VerticalContentAlignment="Center"
                              Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged, Delay=120}"
                              PreviewKeyDown="OnFilterKeyDown" />
@@ -286,7 +244,7 @@
                             <Border.Style>
                                 <Style TargetType="Border">
                                     <Setter Property="Background" Value="Transparent" />
-                                    <Setter Property="Padding" Value="4,2" />
+                                    <Setter Property="Padding" Value="4,4" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsPage, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
                                             <Setter Property="Padding" Value="4,5" />
@@ -307,16 +265,10 @@
                                 </Style>
                             </Border.Style>
                         <DockPanel ToolTip="{Binding ToolTip}" Background="Transparent">
-                            <!-- ピン留めトグル（留めている行は常時、それ以外はホバーで浮く） -->
-                            <Button DockPanel.Dock="Left" Style="{StaticResource RowPinButton}"
-                                    Content="📌" FontSize="{DynamicResource Fs10}"
-                                    ToolTip="ピン留め（一覧の上部に固定）"
-                                    Click="OnRowPinClick" />
-
                             <!-- 現在開いている印。文字の ● はフォント次第で潰れるので図形で描く。
                                  Hidden で幅を残す（有無で名前の左端がずれると一覧として読めない） -->
-                            <Ellipse DockPanel.Dock="Left" Width="6" Height="6" Margin="4,0,6,0"
-                                     Fill="{DynamicResource Accent}" VerticalAlignment="Center">
+                            <Ellipse DockPanel.Dock="Left" Width="6" Height="6" Margin="2,0,8,0"
+                                     Fill="{DynamicResource Fg}" VerticalAlignment="Center">
                                 <Ellipse.Style>
                                     <Style TargetType="Ellipse">
                                         <Setter Property="Visibility" Value="Hidden" />
@@ -334,10 +286,15 @@
                                        ToolTip="git ワークツリーの部屋"
                                        Visibility="{Binding IsWorktreeRoom, Converter={StaticResource BoolToVis}}" />
 
-                            <!-- 右側：最終利用と、ホバーで現れるフォルダー表示トグル -->
+                            <!-- 右端から：ピン留め（留めている行は常時、それ以外はホバーで浮く）・最終利用・ホバーで現れる
+                                 フォルダー表示。左に置くと、ほとんどの行で空のまま名前の前が空く。 -->
+                            <Button DockPanel.Dock="Right" Style="{StaticResource RowPinButton}"
+                                    Content="📌" FontSize="{DynamicResource Fs10}"
+                                    ToolTip="ピン留め（一覧の上部に固定）"
+                                    Click="OnRowPinClick" />
                             <TextBlock DockPanel.Dock="Right" Text="{Binding LastUsedLabel}"
-                                       FontSize="{DynamicResource Fs10}" Foreground="{DynamicResource FgDim}"
-                                       VerticalAlignment="Center" Margin="8,0,2,0" />
+                                       FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource FgDim}"
+                                       VerticalAlignment="Center" Margin="12,0,4,0" MinWidth="76" TextAlignment="Right" />
                             <Button DockPanel.Dock="Right" Style="{StaticResource RowFolderToggle}"
                                     Content="🗂" FontSize="{DynamicResource Fs10}"
                                     Foreground="{DynamicResource FgDim}"
@@ -348,61 +305,27 @@
                                        VerticalAlignment="Center" Margin="8,0,0,0"
                                        ToolTip="ルートフォルダが存在しません（切り替えても内容は復元できません）"
                                        Visibility="{Binding IsMissing, Converter={StaticResource BoolToVis}}" />
-                            <!-- 左：名前。ポップアップではパスは行に出さず ToolTip へ（1行1件の密度を優先。同名フォルダの
-                                 見分けは ToolTip とフィルタでできる）。広い開始画面では、名前の幅を揃えて隣にパスを出す。 -->
+                            <!-- 名前の幅を揃えて、隣にパスを出す（同名フォルダーの見分けと、どこにあるかが行だけで分かる）。 -->
                             <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition>
-                                    <ColumnDefinition.Style>
-                                        <Style TargetType="ColumnDefinition">
-                                            <Setter Property="Width" Value="*" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsPage, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
-                                                    <Setter Property="Width" Value="Auto" />
-                                                    <Setter Property="SharedSizeGroup" Value="WorkspaceName" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </ColumnDefinition.Style>
-                                </ColumnDefinition>
-                                <ColumnDefinition>
-                                    <ColumnDefinition.Style>
-                                        <Style TargetType="ColumnDefinition">
-                                            <Setter Property="Width" Value="Auto" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsPage, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
-                                                    <Setter Property="Width" Value="*" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </ColumnDefinition.Style>
-                                </ColumnDefinition>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="WorkspaceName" />
+                                <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="1" Text="{Binding RootPath}" FontSize="{DynamicResource Fs11}" Margin="20,0,0,0"
-                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsPage, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
-                                                <Setter Property="Visibility" Value="Visible" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                            <TextBlock Text="{Binding Label}" FontSize="{DynamicResource Fs12}"
+                                       Foreground="{DynamicResource FgDim}"
+                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding Label}" FontSize="{DynamicResource Fs13}"
                                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
                                         <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+                                        <Setter Property="MaxWidth" Value="200" />
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsPage, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
                                                 <Setter Property="MaxWidth" Value="320" />
                                             </DataTrigger>
+                                            <!-- アクセント色は人が選べるので、選択の塗りの上で読めるとは限らない。太さと ● で示す。 -->
                                             <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                                <Setter Property="Foreground" Value="{DynamicResource Accent}" />
                                                 <Setter Property="FontWeight" Value="SemiBold" />
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding IsMissing}" Value="True">
@@ -419,7 +342,7 @@
                         <!-- 開いたときのフォルダー行（プライマリ以外）。切替の対象ではないので
                              ListBox の項目にはせず、見出し行の下にぶら下げる。右クリックでこの
                              フォルダー1つに効く操作（パスのコピー・エクスプローラ・取り除く）。 -->
-                        <ItemsControl ItemsSource="{Binding Folders}" Margin="38,1,0,3"
+                        <ItemsControl ItemsSource="{Binding Folders}" Margin="20,1,0,3"
                                       Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVis}}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>

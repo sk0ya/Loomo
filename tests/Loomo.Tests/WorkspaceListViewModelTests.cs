@@ -253,7 +253,7 @@ public class WorkspaceListViewModelTests
         Assert.Equal("lib", entry.Folders[1].Name);
     }
 
-    /// <summary>絞り込み欄の隣の「🗂 パス」は一覧全体の表示切替（行ごとの開閉は持たない）。</summary>
+    /// <summary>行の「🗂」は、その行のフォルダーだけを出し入れする。</summary>
     [Fact]
     public void Toggling_folders_shows_every_workspaces_folders_at_once()
     {
@@ -271,13 +271,10 @@ public class WorkspaceListViewModelTests
         var sut = new WorkspaceStores(storePath).List();
         var multiEntry = sut.Workspaces.Single(w => w.RootPath == @"C:\multi");
         var plainEntry = sut.Workspaces.Single(w => w.RootPath == @"C:\plain");
-        Assert.False(sut.ShowFolders);
-
-        // 表示はワークスペースを問わず一括。ルートだけのワークスペースもパスが読める
-        sut.ToggleFoldersCommand.Execute(null);
-        Assert.True(sut.ShowFolders);
+        Assert.False(multiEntry.IsExpanded);
+        sut.ToggleRowFoldersCommand.Execute(multiEntry);
         Assert.True(multiEntry.IsExpanded);
-        Assert.True(plainEntry.IsExpanded);
+        Assert.False(plainEntry.IsExpanded);
         Assert.Equal([@"C:\multi", @"C:\shared\lib"], multiEntry.Folders.Select(f => f.Path));
         Assert.Equal([@"C:\plain"], plainEntry.Folders.Select(f => f.Path));
 
@@ -285,15 +282,8 @@ public class WorkspaceListViewModelTests
         Assert.True(multiEntry.Folders[0].ShowPrimaryTag);
         Assert.False(plainEntry.Folders[0].ShowPrimaryTag);
 
-        sut.ToggleFoldersCommand.Execute(null);
-        Assert.False(sut.ShowFolders);
-        Assert.False(multiEntry.IsExpanded);
-
-        // 行ごとの「🗂」は1行だけ開く（一括の状態は動かさない）
         sut.ToggleRowFoldersCommand.Execute(multiEntry);
-        Assert.True(multiEntry.IsExpanded);
-        Assert.False(plainEntry.IsExpanded);
-        Assert.False(sut.ShowFolders);
+        Assert.False(multiEntry.IsExpanded);
     }
 
     /// <summary>非アクティブなワークスペースのフォルダー削除はスナップショットを直接直す

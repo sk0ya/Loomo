@@ -46,6 +46,7 @@ public sealed class StartPageScene : IScene
         new SceneStep("folders", () => _list.ToggleRowFoldersCommand.Execute(_list.Workspaces.First(w => w.Label == "Pochi"))),
         new SceneStep("filter", () => _list.Filter = "o"),
         new SceneStep("popup", () => (_list.Filter, _view.IsPage) = ("", false)),
+        new SceneStep("popup-active", () => { _list.ActivateFolder(Path.Combine(_root, "projects", "Editor")); _view.PrepareForOpen(); }),
         new SceneStep("first", () => (_view.DataContext, _view.IsPage) = (NewList("empty"), true)),
     ];
 }
