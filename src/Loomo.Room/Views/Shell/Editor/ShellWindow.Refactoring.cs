@@ -27,13 +27,6 @@ public partial class ShellWindow
         => _refactoringMenuPresenter ??= new RefactoringMenuPresenter(
             _lspManagement, () => _lspWorkspace.ServerStatuses, GestureFor,
             control => control.ExecuteCommand("Rename"), ApplyRefactoringAsync);
-    private LspApplyEditPresenter? _lspApplyEditPresenter;
-    private LspApplyEditPresenter LspApplyEdit
-        => _lspApplyEditPresenter ??= new LspApplyEditPresenter(
-            Dispatcher,
-            edit => ApplyLspWorkspaceEdit(
-                edit.Changes, edit.DocumentVersions, edit.FileOperations, expectedTexts: edit.ExpectedTexts),
-            ShowRefactorStatus);
 
     private LspFileMoveParticipant? _fileMoves;
 
@@ -79,8 +72,15 @@ public partial class ShellWindow
     /// <summary>サーバー起点の <c>workspace/applyEdit</c>。<b>LSP の読み取りスレッドで発火し、
     /// ここが戻るまでサーバーは応答を待って止まっている</b>ので、UI スレッドへは同期的に入る
     /// （呼び出し元の UI は LSP 呼び出しを await 中＝ブロックしていないので、これで詰まらない）。</summary>
-    private void OnLspServerApplyEditRequested(object? sender, LspApplyEditEventArgs e)
-        => LspApplyEdit.Handle(sender, e);
+    private void OnLspServerApplyEditRequested(object? sender, LspApplyEditEventArgs e) {
+        var edit = e.Edit;
+        var error = Dispatcher.Invoke(() => ApplyLspWorkspaceEdit(
+            edit.Changes, edit.DocumentVersions, edit.FileOperations, expectedTexts: edit.ExpectedTexts)).Error;
+        e.Applied = error is null;
+        e.FailureReason = error;
+        if (error is not null)
+            Dispatcher.BeginInvoke(new Action(() => ShowRefactorStatus($"編集を適用できませんでした: {error}")));
+    }
 
     private void ShowRefactorStatus(string message)
         => EditorSharedStatusBar?.UpdateStatus(message);

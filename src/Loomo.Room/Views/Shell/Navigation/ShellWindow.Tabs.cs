@@ -3,9 +3,17 @@
 namespace sk0ya.Loomo.App.Views;
 /// <summary>ShellWindow: ターミナル／エディタのタブ管理（作成・選択・クローズ・プレビュータブ）</summary>
 public partial class ShellWindow {
-    private EditorTabActivationPresenter? _editorTabActivationPresenter;
-    private EditorTabActivationPresenter EditorTabActivationUi
-        => _editorTabActivationPresenter ??= new(Dispatcher, () => _activeEditorTab);
+    /// <summary>共有のステータスバーは全エディタが書き込める。タブ切替後、裏タブの再ペアレントやレイアウトが古い内容で
+    /// 上書きするので、Background 優先度でもう一度揃える。</summary>
+    private void SyncSharedStatusBar(EditorTab tab) {
+        if (!tab.IsRealized)
+            return;
+        tab.Control.SyncStatusBar();
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => {
+            if (ReferenceEquals(_activeEditorTab, tab) && tab.IsRealized)
+                tab.Control.SyncStatusBar();
+        }));
+    }
 
     private void OnTerminalNewTab(object sender, RoutedEventArgs e) {
         var startDir = WorkspaceSessionCoordinator.ResolveWorkingDirectory(
@@ -153,7 +161,7 @@ public partial class ShellWindow {
         profile?.Lap("editor.serviceAttach");
         _vm.Tabs.ActivateEditorTab(id);
         profile?.Lap("editor.tabVm");
-        EditorTabActivationUi.OnActivated(tab);
+        SyncSharedStatusBar(tab);
         SupportPane.SwitchEditorSupportSource(tab);
         profile?.Lap("editor.support");
         RoomTrail.RecordTrailEditorTab(tab);
@@ -167,7 +175,7 @@ public partial class ShellWindow {
         _editorViews?.MarkFocused(tab.Id);   // 並べて映しているなら、その区画を選ぶ（§24.131）
         _editor.Attach(tab.Control);
         _vm.Tabs.ActivateEditorTab(tab.Id);
-        EditorTabActivationUi.OnActivated(tab);
+        SyncSharedStatusBar(tab);
         SupportPane.SwitchEditorSupportSource(tab);
         RoomTrail.RecordTrailEditorTab(tab);
         OnActiveEditorFileChanged(tab);

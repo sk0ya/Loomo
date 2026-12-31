@@ -189,7 +189,14 @@ public partial class WorkspaceSwitcherView : UserControl
     /// （<c>FolderTreeView.ContextNode</c> と同じ作法）。子メニュー項目の <c>Parent</c> は
     /// 親 MenuItem なので ContextMenu まで遡る。</summary>
     private static object? MenuContext(object sender)
-        => WpfContextMenuDataContext.Resolve(sender, () => (sender as FrameworkElement)?.DataContext);
+    {
+        var current = sender as DependencyObject;
+        while (current is MenuItem item)
+            current = item.Parent;
+        return current is ContextMenu menu
+            ? (menu.PlacementTarget as FrameworkElement)?.DataContext
+            : (sender as FrameworkElement)?.DataContext;
+    }
 
     // ===== 追加フォルダー行の右クリックメニュー =====
 

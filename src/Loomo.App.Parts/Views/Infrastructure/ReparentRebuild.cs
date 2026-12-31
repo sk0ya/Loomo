@@ -24,11 +24,13 @@ internal static class ReparentRebuild
     /// そのまま使えるので、作り直すと表示が無駄に1往復する。</summary>
     public static void Watch(FrameworkElement host, Action rebuild)
     {
-        var policy = new ReparentRebuildPolicy();
-        host.Unloaded += (_, _) => policy.OnUnloaded();
+        var moved = false;
+        host.Unloaded += (_, _) => moved = true;
         host.Loaded += (_, _) =>
         {
-            if (policy.ConsumeLoaded()) rebuild();
+            if (!moved) return;
+            moved = false;
+            rebuild();
         };
     }
 }

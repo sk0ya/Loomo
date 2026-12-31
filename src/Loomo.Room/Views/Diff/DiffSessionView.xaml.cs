@@ -748,13 +748,12 @@ public partial class DiffSessionView : UserControl, IDisposable
 
     private static void CompareWithClipboard(DiffSessionViewModel vm, string selected)
     {
-        var result = DiffSelectionComparisonMapper.FromClipboard(selected, ClipboardText.TryGet());
-        if (result.ErrorMessage is { } error)
-        {
-            vm.SetStatusMessage(error, isError: true);
-            return;
-        }
-        vm.ShowComparison(result.Comparison!);
+        if (selected.Length == 0)
+            vm.SetStatusMessage("差分本体でテキストを選択してから実行してください。", isError: true);
+        else if (ClipboardText.TryGet() is not { } clipboard)
+            vm.SetStatusMessage("クリップボードにテキストがありません。", isError: true);
+        else   // 選択範囲はファイル先頭を表すものではないため、行番号用の元ファイル情報を持たせない。
+            vm.ShowComparison(new DiffComparison("差分の選択範囲", selected, "クリップボード", clipboard));
     }
 
     private void OnSwapComparison(object sender, RoutedEventArgs e) => Vm?.SwapComparisonCommand.Execute(null);

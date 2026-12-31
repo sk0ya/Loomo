@@ -1,5 +1,5 @@
 using System.Text.Json;
-using sk0ya.Loomo.App.Views;
+using sk0ya.Loomo.App.Services;
 using Xunit;
 
 namespace sk0ya.Loomo.Tests;
@@ -19,7 +19,7 @@ public class ExtensionPageBridgeTests
     {
         var options = "chrome-extension://cjpalhdlnbpafiamejdnhcphjbkeiagm/dashboard.html";
 
-        Assert.True(ExtensionPageBridge.TryReadOpenRequest(Message(options), PopupPage, out var url));
+        Assert.True(ExtensionPageBridgeService.TryReadOpenRequest(Message(options), PopupPage, out var url));
         Assert.Equal(options, url);
     }
 
@@ -29,14 +29,14 @@ public class ExtensionPageBridgeTests
     {
         var inner = Message("https://example.com/help");
 
-        Assert.True(ExtensionPageBridge.TryReadOpenRequest(JsonSerializer.Serialize(inner), PopupPage, out var url));
+        Assert.True(ExtensionPageBridgeService.TryReadOpenRequest(JsonSerializer.Serialize(inner), PopupPage, out var url));
         Assert.Equal("https://example.com/help", url);
     }
 
     /// <summary>普通のページから拡張機能のページを開かせる口にしない。</summary>
     [Fact]
     public void 拡張機能以外のページからは受けない()
-        => Assert.False(ExtensionPageBridge.TryReadOpenRequest(
+        => Assert.False(ExtensionPageBridgeService.TryReadOpenRequest(
             Message("chrome-extension://cjpalhdlnbpafiamejdnhcphjbkeiagm/dashboard.html"),
             "https://example.com/", out _));
 
@@ -45,7 +45,7 @@ public class ExtensionPageBridgeTests
     [InlineData("javascript:alert(1)")]
     [InlineData("ページですらない")]
     public void 開いてよいスキーム以外は弾く(string target)
-        => Assert.False(ExtensionPageBridge.TryReadOpenRequest(Message(target), PopupPage, out _));
+        => Assert.False(ExtensionPageBridgeService.TryReadOpenRequest(Message(target), PopupPage, out _));
 
     /// <summary>ページが送る他の web message（型違い・別の用件）は素通しする。</summary>
     [Theory]
@@ -55,5 +55,5 @@ public class ExtensionPageBridgeTests
     [InlineData("{\"loomo\":\"openExtensionPage\",\"url\":42}")]
     [InlineData("こわれたJSON")]
     public void 他のメッセージは素通しする(string json)
-        => Assert.False(ExtensionPageBridge.TryReadOpenRequest(json, PopupPage, out _));
+        => Assert.False(ExtensionPageBridgeService.TryReadOpenRequest(json, PopupPage, out _));
 }

@@ -61,7 +61,7 @@ public partial class MarkdownTableGridWindow : Window
     /// </summary>
     public static IReadOnlyList<IReadOnlyList<string>>? Insert(Window owner, bool light)
     {
-        var region = MarkdownTableGridResultMapper.CreateEmptyRegion();
+        var region = new MarkdownTableRegion(0, 0, [[string.Empty]], []);
         var window = new MarkdownTableGridWindow(region, light)
         {
             Owner = owner,
@@ -76,7 +76,7 @@ public partial class MarkdownTableGridWindow : Window
 
     /// <summary>グリッドの現在値を行列として取り出す（末尾の空行・空列は <see cref="MarkdownTableSync"/> 側で整形）。</summary>
     private IReadOnlyList<IReadOnlyList<string>> ResultRows =>
-        MarkdownTableGridResultMapper.ToRows(_document);
+        _document.Rows.Select(row => (IReadOnlyList<string>)row.Cells.Select(cell => cell.Value ?? string.Empty).ToArray()).ToArray();
 
     /// <summary>VGrid.Editor のテーマ辞書をグリッド自身の Resources へマージする（<see cref="VGridEditorSupport"/> と同じ流儀）。</summary>
     private static void ApplyTheme(TsvEditorControl grid, bool light)

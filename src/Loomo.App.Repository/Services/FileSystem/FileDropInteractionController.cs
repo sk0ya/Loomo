@@ -166,13 +166,11 @@ internal sealed class FileDropInteractionController
 
     private DragDropEffects DropEffectFor(object sender, IReadOnlyList<string> paths)
     {
-        var surface = ReferenceEquals(sender, _editorPane) ? FileDropSurface.Editor
-            : ReferenceEquals(sender, _diffPane) ? FileDropSurface.Diff
-            : ReferenceEquals(sender, _searchPane) ? FileDropSurface.Search
-            : ReferenceEquals(sender, _gitPane) ? FileDropSurface.Git
-            : ReferenceEquals(sender, _terminalPane) ? FileDropSurface.Terminal
-            : FileDropSurface.Unsupported;
-        return FileDropPolicy.CanAccept(surface, paths) ? DragDropEffects.Copy : DragDropEffects.None;
+        var accepts = paths.Count > 0 && (
+            ReferenceEquals(sender, _editorPane) ? paths.Any(File.Exists)
+            : ReferenceEquals(sender, _diffPane) ? paths.Count <= 2 && paths.All(File.Exists)
+            : ReferenceEquals(sender, _searchPane) || ReferenceEquals(sender, _gitPane) || ReferenceEquals(sender, _terminalPane));
+        return accepts ? DragDropEffects.Copy : DragDropEffects.None;
     }
 
     private CancellationTokenSource BeginOperation()

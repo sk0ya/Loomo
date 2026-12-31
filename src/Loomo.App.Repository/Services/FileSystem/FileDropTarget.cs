@@ -3,7 +3,7 @@ using sk0ya.Loomo.App.ViewModels;
 namespace sk0ya.Loomo.App.Services;
 
 /// <summary>エクスプローラーとファイル一覧の、ファイルを落とせる側。中どうしは移動、外（Windows のエクスプローラーなど）からはコピー。
-/// Ctrl でコピー、Shift で移動に変えられる（<see cref="FileColumnDropEffectPolicy"/>）。</summary>
+/// Ctrl でコピー、Shift で移動に変えられる。</summary>
 internal static class FileDropTarget
 {
     public static void Attach(ItemsControl list, FileCommands commands)
@@ -30,14 +30,13 @@ internal static class FileDropTarget
                 ItemsFileDragSource.RowOf(e.OriginalSource as DependencyObject)?.DataContext as IFileItem)) is null)
             return DragDropEffects.None;
         sources = FileDragDrop.TryGetPaths(e.Data);
-        return FileColumnDropEffectPolicy.Resolve(sources, directory, ItemsFileDragSource.IsMoving,
-            controlPressed: (e.KeyStates & DragDropKeyStates.ControlKey) != 0,
-            shiftPressed: (e.KeyStates & DragDropKeyStates.ShiftKey) != 0,
-            isDirectory: Directory.Exists) switch
-        {
-            FileColumnDropEffect.Copy => DragDropEffects.Copy,
-            FileColumnDropEffect.Move => DragDropEffects.Move,
-            _ => DragDropEffects.None,
-        };
+        var target = directory;
+        var inside = ItemsFileDragSource.IsMoving;
+        var copy = (e.KeyStates & DragDropKeyStates.ControlKey) != 0;
+        // フォルダーを自身／配下へは不可（無限再帰）。同じフォルダーへの移動は何も起きないので受けない。
+        if (sources.Any(source => Directory.Exists(source) && FilePathRelations.IsSameOrAncestorOf(source, target)
+                || inside && !copy && FilePathRelations.AreEqual(Path.GetDirectoryName(source), target)))
+            return DragDropEffects.None;
+        return !copy && (inside || (e.KeyStates & DragDropKeyStates.ShiftKey) != 0) ? DragDropEffects.Move : DragDropEffects.Copy;
     }
 }

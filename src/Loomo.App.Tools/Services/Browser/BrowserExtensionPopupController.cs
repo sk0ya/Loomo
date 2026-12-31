@@ -107,10 +107,10 @@ internal sealed class BrowserExtensionPopupController
         try
         {
             var json = await core.ExecuteScriptAsync(BrowserExtensionScripts.PopupMeasure);
-            if (!BrowserExtensionPopupLayout.TryParseSize(json, out var size))
+            if (System.Text.Json.JsonSerializer.Deserialize<double[]>(json) is not { Length: 2 } size)
                 return;
-            _host.Width = size.Width;
-            _host.Height = size.Height;
+            _host.Width = Math.Clamp(size[0], 240, 800);
+            _host.Height = Math.Clamp(size[1], 120, 640);
             ResizeWindow();
         }
         catch

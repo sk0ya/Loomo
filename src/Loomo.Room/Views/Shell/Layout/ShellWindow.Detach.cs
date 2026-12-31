@@ -353,7 +353,7 @@ public partial class ShellWindow {
         => e.Data.GetDataPresent(DetachedPaneWindow.DetachDragFormat)
            && sender is FrameworkElement { Tag: string tag }
            && Detached.DraggingReturn is { } ret
-           && PaneTabDragPolicy.CanReturnToPane(tag, ret.Kind);
+           && tag == ret.Kind.ToString();
     /// <summary>切り離しウィンドウから戻ってきたエディタタブを帯へ迎える。<b>実体はそのまま</b>——
     /// 切り離したときの同じ <see cref="EditorTab"/> なので、
     /// タブ ID・コントロールに張った配線・未保存の本文・カーソル位置が切り離す前のまま続く。</summary>

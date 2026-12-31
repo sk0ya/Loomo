@@ -1,4 +1,4 @@
-using sk0ya.Loomo.App.Views;
+using sk0ya.Loomo.App.Services;
 
 namespace sk0ya.Loomo.Tests;
 
@@ -10,7 +10,7 @@ namespace sk0ya.Loomo.Tests;
 public class ChunkedDocumentBuildTests
 {
     /// <summary>組まれた行を出現順に記録する（実際の追記のかわり）。</summary>
-    private static ChunkedDocumentBuild Recording(int rowCount, List<int> built)
+    private static ChunkedAppendState Recording(int rowCount, List<int> built)
         => new(rowCount, (start, end) =>
         {
             for (var i = start; i < end; i++) built.Add(i);

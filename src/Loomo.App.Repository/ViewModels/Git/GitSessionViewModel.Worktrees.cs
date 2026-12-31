@@ -165,12 +165,23 @@ public sealed partial class GitSessionViewModel
         if (carryOver is not null)
         {
             var carried = await _git.Worktrees.CarryOverAsync(request.Path, carryOver);
-            if (GitWorktreeCarryPresentation.Summary(carried) is { } summary)
+            if (CarrySummary(carried) is { } summary)
                 SetStatus(summary, isError: carried.Failed.Count > 0);
         }
         if (openAfter is { } mode)
             WorktreeOpenRequested?.Invoke(this, new GitWorktreeOpenRequest(request.Path, mode));
         return true;
+    }
+
+    private static string? CarrySummary(GitWorktreeCarryResult result)
+    {
+        if (result.IsEmpty) return null;
+        var parts = new[] { ("リンク", result.Linked), ("コピー", result.Copied), ("失敗", result.Failed) }
+            .Where(part => part.Item2.Count > 0)
+            .Select(part => $"{part.Item1} {string.Join(", ", part.Item2)}").ToArray();
+        return parts.Length == 0
+            ? "引き継ぐものはありませんでした（元に無いか、新しいワークツリーに既にあります）。"
+            : "ワークツリーへ引き継ぎました: " + string.Join(" / ", parts);
     }
 
     /// <summary>

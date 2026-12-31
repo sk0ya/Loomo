@@ -94,8 +94,11 @@ internal sealed partial class QuickFixFeature
             return;
         }
 
-        if (QuickFixActionSnapshotResolver.Resolve(control, actionText) is not { } snapshot)
+        // 適用には、候補を返した言語サーバー文書の版が要る。
+        if (control.LspDocument is not { IsReady: true, IsConnected: true } document
+            || !string.Equals(document.Text, actionText, StringComparison.Ordinal))
             return;
+        var version = document.Version;
 
         foreach (var action in actions)
         {
@@ -110,7 +113,7 @@ internal sealed partial class QuickFixFeature
             System.Windows.Automation.AutomationProperties.SetName(item, action.Title);
             var captured = action;
             item.Click += (_, _) => _ = ApplyQuickFixAsync(
-                control, captured, filePath ?? "", actionText, snapshot.LanguageServerVersion);
+                control, captured, filePath ?? "", actionText, version);
             root.Items.Add(item);
         }
     }
@@ -122,7 +125,9 @@ internal sealed partial class QuickFixFeature
 
     /// <summary>候補 0 件の理由を、分かる範囲で言い分ける（言語サーバーの準備中か、本当に無いか）。</summary>
     private string DescribeNoQuickFixes(string? filePath)
-        => QuickFixEmptyStatePresenter.Describe(filePath, _lspManagement, _lspWorkspace.ServerStatuses);
+        => RefactoringRequestController.IsLanguageServerReadyFor(filePath, _lspManagement, _lspWorkspace.ServerStatuses) is false
+            ? "言語サーバーの準備中です（プロジェクトの読み込みが終わると使えます）"
+            : "この位置に適用できる修正はありません";
 
     /// <summary>選ばれた修正を適用する。未解決なら <c>codeAction/resolve</c>、command 型なら
     /// <c>workspace/executeCommand</c>——どちらも編集は <see cref="ApplyLspWorkspaceEdit"/> へ落ちる。</summary>

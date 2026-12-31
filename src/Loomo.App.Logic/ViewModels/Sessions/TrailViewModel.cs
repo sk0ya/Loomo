@@ -14,7 +14,6 @@ public sealed partial class TrailViewModel : ObservableObject
     private readonly LoomoSettings? _settings;
     private readonly SettingsStore? _settingsStore;
     private readonly TrailRecordHandler _recorder;
-    private readonly TrailHistoryQuery _history;
     private readonly TrailStore _store;
     private bool _loaded;
     private int _workspaceLoadVersion;
@@ -37,7 +36,6 @@ public sealed partial class TrailViewModel : ObservableObject
         _now = clock ?? (() => DateTime.Now);
         _store = store;
         _recorder = new TrailRecordHandler(store, _now);
-        _history = new TrailHistoryQuery(store);
         _displayDate = Today;
         // 設定に保存された表示状態を初期反映する（field 直接代入なので OnVisibleChanged＝永続化は走らない）。
         _visible = settings?.TrailVisible ?? true;
@@ -169,8 +167,8 @@ public sealed partial class TrailViewModel : ObservableObject
             var result = await Task.Run(() =>
             {
                 ct.ThrowIfCancellationRequested();
-                var records = _history.LoadDay(workspaceKey, day);
-                var hasAny = records.Count > 0 || _history.HasAny(workspaceKey);
+                var records = LoadDay(workspaceKey, day);
+                var hasAny = records.Count > 0 || _store.HasAny(workspaceKey);
                 return (Records: records, HasAny: hasAny);
             }, ct).ConfigureAwait(true);
 
@@ -199,7 +197,7 @@ public sealed partial class TrailViewModel : ObservableObject
         {
             LoadInto(Today);
             _recorder.SetLatest(Today, Entries.Count > 0 ? Entries[^1] : null);
-            HasEntries = Entries.Count > 0 || _history.HasAny(_workspaceKey);
+            HasEntries = Entries.Count > 0 || _store.HasAny(_workspaceKey);
         }
         catch
         {
@@ -439,7 +437,7 @@ public sealed partial class TrailViewModel : ObservableObject
 
     private void LoadInto(DateOnly day)
     {
-        var records = _history.LoadDay(_workspaceKey, day);
+        var records = LoadDay(_workspaceKey, day);
         ApplyRecords(day, records);
         // 今日に戻ったら、以後の記録が表示へも反映されるようデデュープ対象を差し替える。
         if (_followingToday)
@@ -519,7 +517,7 @@ public sealed partial class TrailViewModel : ObservableObject
     /// <summary>このワークスペースのしおり（新しい順・日をまたぐ）。読めなければ空。</summary>
     public IReadOnlyList<TrailNoteRecord> ListBookmarks()
     {
-        try { return _history.ListNotes(_workspaceKey); }
+        try { return _store.ListNotes(_workspaceKey); }
         catch { return Array.Empty<TrailNoteRecord>(); }
     }
 
@@ -557,4 +555,14 @@ public sealed partial class TrailViewModel : ObservableObject
         SetCurrent(Entries.IndexOf(entry));
         JumpRequested?.Invoke(this, entry);
     }
+
+    private List<TrailEntryViewModel> LoadDay(string workspaceKey, DateOnly day) =>
+        _store.LoadDay(workspaceKey, day).Select(record => new TrailEntryViewModel(
+            record.Id, (TrailEntryKind)record.Kind, record.Target, record.Label, record.Timestamp,
+            record.DisplayMode, record.StagePane, record.PaneLayout)
+        {
+            Line = record.Line,
+            Column = record.Column,
+            Note = record.Note,
+        }).ToList();
 }

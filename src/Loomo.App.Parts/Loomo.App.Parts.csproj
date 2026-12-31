@@ -8,7 +8,7 @@
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.9" />
     <!-- Microsoft.Data.Sqlite の推移参照に含まれる脆弱な 2.1.11 を、修正済み SQLite を使う 3.x へ昇格する。 -->
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.4" />
-    <!-- Markdown の表を VGrid の表として出す（Services/Markdown/MarkdownTableGridResultMapper.cs）。下の注記は Loomo.App.Tools。 -->
+    <!-- Markdown の表を VGrid の表として出す。下の注記は Loomo.App.Tools。 -->
     <PackageReference Include="VGrid.Editor" Version="1.0.3" />
   </ItemGroup>
 

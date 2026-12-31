@@ -50,7 +50,7 @@ public class EditorSupportRenderFlowTests
     {
         var host = new FakeHost();
         var (flow, state) = Flow(host);
-        AdvanceReadyAttempts(state, EditorSupportRenderFlow.ConnectingNoticeGraceTicks);
+        AdvanceReadyAttempts(state, EditorSupportRenderEngine.ConnectingNoticeGraceTicks);
 
         var frames = await Render(flow, Request(lsp: null));
 
@@ -456,7 +456,7 @@ public class EditorSupportRenderFlowTests
 
     // ── 足場 ────────────────────────────────────────────────────────
 
-    private static (EditorSupportRenderFlow Flow, EditorSupportController State) Flow(
+    private static (EditorSupportRenderEngine Flow, EditorSupportController State) Flow(
         FakeHost host, FakeLspWorkspace? lspWorkspace = null)
     {
         var state = new EditorSupportController();
@@ -465,7 +465,7 @@ public class EditorSupportRenderFlowTests
         var resolver = new EditorSupportResolver(
             new EditorSupportRegistry([new MarkdownEditorSupport(new LoomoSettings(), workspace)]),
             new CodeEditorSupport(), new HexEditorSupport());
-        return (new EditorSupportRenderFlow(
+        return (new EditorSupportRenderEngine(
             resolver, state, workspace, lspWorkspace ?? new FakeLspWorkspace(),
             new CodeEditorSupport(), host), state);
     }
@@ -482,7 +482,7 @@ public class EditorSupportRenderFlowTests
             caretLine, 0, lsp, "dark");
 
     private static async Task<List<EditorSupportFrame>> Render(
-        EditorSupportRenderFlow flow,
+        EditorSupportRenderEngine flow,
         EditorSupportRenderRequest request,
         EditorSupportUpdateReason reason = EditorSupportUpdateReason.Content,
         TimeSpan? timeoutSafety = null)

@@ -42,16 +42,16 @@ public partial class InteractiveRebaseDialog : Window
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e) =>
         EditMessageButton.IsEnabled = SelectedRow is { Action: RebaseAction.Reword };
 
-    private void OnMoveUp(object sender, RoutedEventArgs e)
-    {
-        if (OrderedItemMovePolicy.Move(_rows, RowsList.SelectedIndex, -1) is { } target)
-            RowsList.SelectedIndex = target;
-    }
+    private void OnMoveUp(object sender, RoutedEventArgs e) => MoveSelected(-1);
 
-    private void OnMoveDown(object sender, RoutedEventArgs e)
+    private void OnMoveDown(object sender, RoutedEventArgs e) => MoveSelected(+1);
+
+    private void MoveSelected(int offset)
     {
-        if (OrderedItemMovePolicy.Move(_rows, RowsList.SelectedIndex, +1) is { } target)
-            RowsList.SelectedIndex = target;
+        var (from, to) = (RowsList.SelectedIndex, RowsList.SelectedIndex + offset);
+        if (from < 0 || to < 0 || to >= _rows.Count) return;
+        _rows.Move(from, to);
+        RowsList.SelectedIndex = to;
     }
 
     private void OnEditMessage(object sender, RoutedEventArgs e)

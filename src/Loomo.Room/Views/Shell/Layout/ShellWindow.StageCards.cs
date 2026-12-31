@@ -11,8 +11,7 @@ public partial class ShellWindow {
     /// 「袖そのものを出すか」はこちらで判断する——選択中のタブが空でも、ほかのタブにカードが
     /// あるなら袖ごと畳んではいけない（畳むとタブに戻れなくなる）。</summary>
     private IReadOnlyList<PaneKind> WingCandidates()
-        => StageCardPolicy.WingCandidates(
-            StageModeCoordinator.StageOrder, IsSessionEnabled, IsShownInMain);
+        => StageModeCoordinator.StageOrder.Where(kind => IsSessionEnabled(kind) && !IsShownInMain(kind)).ToList();
     /// <summary>いま袖に並べるペイン（＝候補のうち選択中のタブぶん）。</summary>
     private IReadOnlyList<PaneKind> WingKinds()
         => WingCandidates().Where(InActiveWingTab).ToList();

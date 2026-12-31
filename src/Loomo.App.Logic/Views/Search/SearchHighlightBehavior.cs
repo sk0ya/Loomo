@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using sk0ya.Loomo.App.Services;
 
 namespace sk0ya.Loomo.App.Views;
@@ -48,8 +49,29 @@ public static class SearchHighlightBehavior
         if (d is not TextBlock textBlock)
             return;
 
-        SearchHighlightRenderer.Render(
-            textBlock, GetText(textBlock), GetQuery(textBlock),
-            GetUseRegex(textBlock), GetCaseSensitive(textBlock));
+        var text = GetText(textBlock) ?? string.Empty;
+        var query = GetQuery(textBlock) ?? string.Empty;
+        textBlock.Inlines.Clear();
+        if (string.IsNullOrEmpty(query) || string.IsNullOrEmpty(text))
+        {
+            textBlock.Inlines.Add(new Run(text));
+            return;
+        }
+
+        var index = 0;
+        foreach (var match in SearchTextMatcher.FindMatches(text, query, GetUseRegex(textBlock), GetCaseSensitive(textBlock)))
+        {
+            if (match.Start < index || match.Length <= 0)
+                continue;
+            if (match.Start > index)
+                textBlock.Inlines.Add(new Run(text[index..match.Start]));
+            var highlight = new Run(text.Substring(match.Start, match.Length)) { FontWeight = FontWeights.Bold };
+            highlight.SetResourceReference(TextElement.BackgroundProperty, "SearchHighlight");
+            textBlock.Inlines.Add(highlight);
+            index = match.Start + match.Length;
+        }
+
+        if (index < text.Length)
+            textBlock.Inlines.Add(new Run(text[index..]));
     }
 }

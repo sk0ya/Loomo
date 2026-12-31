@@ -8,15 +8,6 @@ namespace sk0ya.Loomo.App.Services;
 /// </summary>
 internal sealed partial class HoverInfoFeature
 {
-    private readonly IRoomStatus status;
-
-    public HoverInfoFeature(IRoomStatus status)
-    {
-        this.status = status;
-    }
-
-    private void ShowRefactorStatus(string message) => status.Show(message);
-
     /// <summary>エディタ右クリックの「この位置の説明を表示」（hover）。
     ///
     /// <para>ライブラリのネイティブ項目と置き換わる項目（<c>ShellWindow.EditorNativeMenu</c>）。
@@ -30,7 +21,8 @@ internal sealed partial class HoverInfoFeature
     /// <summary>キャレット行と重ならないよう、右クリック位置から少し下へずらす量。</summary>
     private const double HoverPopupCaretGap = 18;
 
-    private readonly EditorHoverRequestController _hoverRequestController = new();
+    /// <summary>最後に頼んだ番号。古い応答が後から来ても、新しい説明を上書きさせない。</summary>
+    private int _hoverRequest;
     private Popup? _hoverPopup;
     private TextBox? _hoverPopupText;
 
@@ -50,37 +42,24 @@ internal sealed partial class HoverInfoFeature
 
     private async Task ShowHoverInfoAsync(VimEditorControl control, Point anchor)
     {
-        var requestId = _hoverRequestController.BeginRequest();
+        var requestId = ++_hoverRequest;
 
         // 右クリックでキャレットはその位置へ移っている（選択の内側なら選択の位置のまま）。
         var caret = control.Caret;
         var text = await RequestHoverTextAsync(control, caret.Line, caret.Column);
-        if (!_hoverRequestController.IsCurrent(requestId)) return;
+        if (requestId != _hoverRequest) return;
 
         // 「説明が無い」ことも同じ場所に出す。ここを黙って終わらせると、
         // 押しても何も起きない項目に戻ってしまう。
         ShowHoverPopup(control, anchor, HoverDisplayText.Plain(text) ?? "この位置に説明はありません。");
     }
 
-    private async Task<string?> RequestHoverTextAsync(VimEditorControl control, int line, int character)
+    private static async Task<string?> RequestHoverTextAsync(VimEditorControl control, int line, int character)
     {
-        try
-        {
-            Func<Task<string?>>? requestLsp = control.LspDocument is { IsConnected: true } document
-                ? async () => (await document.RequestHoverAsync(line, character))?.Value
-                : null;
-            return await _hoverRequestController.RequestTextAsync(requestLsp);
-        }
-        catch (OperationCanceledException) { return null; }
-        catch (Exception ex)
-        {
-            ShowRefactorStatus($"説明を取得できませんでした: {ex.Message}");
-            return null;
-        }
+        if (control.LspDocument is not { IsConnected: true } document) return null;
+        try { return (await document.RequestHoverAsync(line, character))?.Value; }
+        catch { return null; }   // LSP が応えないときは「説明が無い」として扱う。
     }
-
-    /// <summary>LSP が hover を返さないときの C# フォールバック。
-    /// <c>BuildEditorControl</c> の <c>HostHoverProvider</c> もここを通る（同じ答えにする）。</summary>
 
     private void ShowHoverPopup(VimEditorControl control, Point anchor, string text)
     {

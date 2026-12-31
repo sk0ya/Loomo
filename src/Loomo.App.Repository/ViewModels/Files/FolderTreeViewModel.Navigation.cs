@@ -29,9 +29,18 @@ public sealed partial class FolderTreeViewModel
         foreach (var child in node.Children) CollapseRecursive(child);
     }
 
+    // リンク／ジャンクションの循環で無限に潜らないための保険。実在のソースツリーはこの深さに達しない。
+    private const int MaxExpandDepth = 64;
+
+    private static bool IsReparsePoint(string directory)
+    {
+        try { return (new DirectoryInfo(directory).Attributes & FileAttributes.ReparsePoint) != 0; }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException) { return false; }
+    }
+
     private static void ExpandRecursive(FileNodeViewModel node, int depth)
     {
-        if (!node.IsDirectory || depth > FolderTreeFilter.MaxDepth || FolderTreeFilter.IsReparsePoint(node.FullPath))
+        if (!node.IsDirectory || depth > MaxExpandDepth || IsReparsePoint(node.FullPath))
             return;
         node.IsExpanded = true;
         foreach (var child in node.Children) ExpandRecursive(child, depth + 1);

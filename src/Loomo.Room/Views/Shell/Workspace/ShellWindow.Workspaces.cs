@@ -239,9 +239,17 @@ public partial class ShellWindow : IWorkspaceRoomView {
         if (_activeWorkspace is null)
             return;
         RoomTrail.RecordTrailLayoutIfChanged();
-        _pendingWorkspaceSnapshotSave = WorkspaceSnapshotSaveScheduler.Schedule(
-            Dispatcher, _pendingWorkspaceSnapshotSave, immediate,
-            SaveActiveWorkspaceSnapshotNow, () => _pendingWorkspaceSnapshotSave = null);
+        if (immediate) {
+            _pendingWorkspaceSnapshotSave?.Abort();
+            _pendingWorkspaceSnapshotSave = null;
+            SaveActiveWorkspaceSnapshotNow(true);
+        }
+        else if (_pendingWorkspaceSnapshotSave is not { Status: DispatcherOperationStatus.Pending }) {
+            _pendingWorkspaceSnapshotSave = Dispatcher.BeginInvoke(new Action(() => {
+                _pendingWorkspaceSnapshotSave = null;
+                SaveActiveWorkspaceSnapshotNow(false);
+            }), DispatcherPriority.ApplicationIdle);
+        }
     }
     /// <summary>いまの状態を書き出す。<paramref name="immediate"/> が false（打鍵・タブ切替ごとの定期保存）なら、
     /// UI スレッドでやるのは状態の組み立てまでで、ディスクへの書き出しは書き出し専用スレッドが引き取る

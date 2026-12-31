@@ -1,4 +1,4 @@
-using sk0ya.Loomo.App.Views;
+using sk0ya.Loomo.App.Services;
 
 namespace sk0ya.Loomo.Tests;
 
@@ -9,13 +9,13 @@ namespace sk0ya.Loomo.Tests;
 /// </summary>
 public class EditorSupportPageStateTests
 {
-    private static EditorSupportPageId Page(string key) => new(null, key);
-    private static EditorSupportPageId Uri(string uri) => new(uri, null);
+    private static EditorSupportPageLoadId Page(string key) => new(null, key, true);
+    private static EditorSupportPageLoadId Uri(string uri) => new(uri, null, true);
 
     [Fact]
     public void 読み込み中は本文差し替えを許さない()
     {
-        var state = new EditorSupportPageState();
+        var state = new EditorSupportPageStateMachine();
         state.BeginLoad(Page("a"));
 
         // ナビゲートを投げただけの段階で setBody を送っても、ページがまだ無いので何も起きない
@@ -27,7 +27,7 @@ public class EditorSupportPageStateTests
     [Fact]
     public void 読み込み完了後は同じ鍵のときだけ本文差し替えできる()
     {
-        var state = new EditorSupportPageState();
+        var state = new EditorSupportPageStateMachine();
         state.BeginLoad(Page("a"));
         state.Completed(success: true);
 
@@ -40,13 +40,13 @@ public class EditorSupportPageStateTests
     [Fact]
     public void 失敗したページは同一性を捨てるので次は必ず作り直しになる()
     {
-        var state = new EditorSupportPageState();
+        var state = new EditorSupportPageStateMachine();
         state.BeginLoad(Page("a"));
         state.Completed(success: true);
         state.BeginLoad(Page("a"));
         state.Completed(success: false);
 
-        Assert.Equal(EditorSupportPageStatus.Failed, state.Status);
+        Assert.Equal(EditorSupportPageLoadStatus.Failed, state.Status);
         Assert.Null(state.ReadyPageKey);
         Assert.False(state.CanPatchBody("a"));
     }
@@ -55,26 +55,26 @@ public class EditorSupportPageStateTests
     public void 初回だけは成功しても組み直しを頼む()
     {
         // WebView2 は最初のページを載せても描画が出てこないことがある（＝真っ白なまま固まる）。
-        var state = new EditorSupportPageState();
+        var state = new EditorSupportPageStateMachine();
 
         state.BeginLoad(Page("a"));
-        Assert.Equal(EditorSupportPageAction.ReloadCurrentPage, state.Completed(success: true));
+        Assert.Equal(EditorSupportPageLoadAction.ReloadCurrentPage, state.Completed(success: true));
 
         Assert.True(state.BeginCurrentPageReload());
         Assert.Null(state.ReadyPageKey); // 再読込中は本文差し替えを許さない
 
         state.BeginLoad(Page("b"));
-        Assert.Equal(EditorSupportPageAction.None, state.Completed(success: true));
+        Assert.Equal(EditorSupportPageLoadAction.None, state.Completed(success: true));
     }
 
     [Fact]
     public void インメモリページはReloadではなくフル再構築する()
     {
-        var state = new EditorSupportPageState();
+        var state = new EditorSupportPageStateMachine();
 
-        state.BeginLoad(new EditorSupportPageId(null, "a", CanReload: false));
+        state.BeginLoad(new EditorSupportPageLoadId(null, "a", CanReload: false));
 
-        Assert.Equal(EditorSupportPageAction.RequestReload, state.Completed(success: true));
+        Assert.Equal(EditorSupportPageLoadAction.RequestReload, state.Completed(success: true));
     }
 
     [Fact]
@@ -83,11 +83,11 @@ public class EditorSupportPageStateTests
         var state = FirstRenderHealed();
 
         state.BeginLoad(Uri("file:///broken.pdf"));
-        Assert.Equal(EditorSupportPageAction.RequestReload, state.Completed(success: false));
+        Assert.Equal(EditorSupportPageLoadAction.RequestReload, state.Completed(success: false));
 
         state.BeginLoad(Uri("file:///broken.pdf"));
         // 失敗 → 組み直し → また失敗、を延々と繰り返さない（回り続けるのも固まって見える）。
-        Assert.Equal(EditorSupportPageAction.None, state.Completed(success: false));
+        Assert.Equal(EditorSupportPageLoadAction.None, state.Completed(success: false));
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public class EditorSupportPageStateTests
 
         state.BeginLoad(Uri("file:///other.pdf"));
 
-        Assert.Equal(EditorSupportPageAction.RequestReload, state.Completed(success: false));
+        Assert.Equal(EditorSupportPageLoadAction.RequestReload, state.Completed(success: false));
     }
 
     [Fact]
@@ -110,8 +110,8 @@ public class EditorSupportPageStateTests
         var state = FirstRenderHealed();
         state.BeginLoad(Page("a"));
 
-        Assert.Equal(EditorSupportPageAction.RequestReload, state.WatchdogFired());
-        Assert.Equal(EditorSupportPageStatus.Failed, state.Status);
+        Assert.Equal(EditorSupportPageLoadAction.RequestReload, state.WatchdogFired());
+        Assert.Equal(EditorSupportPageLoadStatus.Failed, state.Status);
         Assert.Null(state.ReadyPageKey);
     }
 
@@ -123,14 +123,14 @@ public class EditorSupportPageStateTests
         state.Completed(success: true);
 
         // 完了後に鳴った古いタイマー（止め損ね）で、成立している表示を壊さない。
-        Assert.Equal(EditorSupportPageAction.None, state.WatchdogFired());
+        Assert.Equal(EditorSupportPageLoadAction.None, state.WatchdogFired());
         Assert.Equal("a", state.ReadyPageKey);
     }
 
     [Fact]
     public void 読み終えた同じURIだけ再ナビゲートを省く()
     {
-        var state = new EditorSupportPageState();
+        var state = new EditorSupportPageStateMachine();
         state.BeginLoad(Uri("file:///doc.pdf"));
 
         Assert.False(state.IsShowing("file:///doc.pdf"));   // まだ読み込み中：省かない
@@ -153,15 +153,15 @@ public class EditorSupportPageStateTests
 
         state.Reset();
 
-        Assert.Equal(EditorSupportPageStatus.Idle, state.Status);
+        Assert.Equal(EditorSupportPageLoadStatus.Idle, state.Status);
         Assert.Null(state.ReadyPageKey);
         Assert.False(state.CanPatchBody("a"));
     }
 
     /// <summary>初回描画の取りこぼし対策（1回だけの組み直し）を消化した状態。</summary>
-    private static EditorSupportPageState FirstRenderHealed()
+    private static EditorSupportPageStateMachine FirstRenderHealed()
     {
-        var state = new EditorSupportPageState();
+        var state = new EditorSupportPageStateMachine();
         state.BeginLoad(Page("warmup"));
         state.Completed(success: true);
         return state;

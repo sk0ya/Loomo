@@ -146,23 +146,29 @@ internal sealed partial class BrowserPaneController
             return;
         var url = BrowserDisplayMapper.CurrentUrl(tab.View.TryUrl(), tab.PendingUrl);
         var title = view.TryCore()?.DocumentTitle;
-        BrowserNavigationCompletionController.Apply(
-            tab,
-            ReferenceEquals(_activeBrowserTab, tab),
-            BrowserAddressSuggestions.IsEditing,
-            e.IsSuccess,
-            url,
-            title,
-            _vm.Browser,
-            completedTab => UpdateBrowserTab(completedTab, commitNavigationUrl: true),
-            UpdateBrowserToolbar,
-            completedTab => _ = RefreshBrowserTabIconAsync(completedTab),
-            BrowserAddressSuggestions.SetText,
-            (url, title, from) => RecordTrailBrowser(url, title, from),
-            EvaluateBrowserExtensionPrompt,
-            DateTime.UtcNow);
-        if (ReferenceEquals(_activeBrowserTab, tab))
-            WatchActiveLocalPage();
+        tab.IsLoading = false;
+        // 中継ページからの遷移かどうかは、この遷移の間だけの話。
+        var redirectFrom = tab.RedirectFromUrl;
+        tab.RedirectFromUrl = null;
+        if (e.IsSuccess) {
+            tab.LastCompletedUtc = DateTime.UtcNow;
+            tab.LastCompletedUrl = url;
+        }
+        var isActive = ReferenceEquals(_activeBrowserTab, tab);
+        UpdateBrowserTab(tab, commitNavigationUrl: true);
+        UpdateBrowserToolbar(tab);
+        _ = RefreshBrowserTabIconAsync(tab);
+        if (!isActive)
+            return;
+        if (!BrowserAddressSuggestions.IsEditing)
+            BrowserAddressSuggestions.SetText(url ?? string.Empty);
+        if (e.IsSuccess) {
+            tab.RendererReloads = 0;
+            RecordTrailBrowser(url, title, redirectFrom);
+            _vm.Browser.RecordVisit(url, title);
+        }
+        EvaluateBrowserExtensionPrompt(tab);
+        WatchActiveLocalPage();
     }
     private LocalPageWatcher? _localPageWatcher;
     /// <summary>いま見ているタブがローカルのページなら、そのページが読んだファイルを見張る（§24.45）。
@@ -819,10 +825,20 @@ internal sealed partial class BrowserPaneController
             vm.ExtensionStatus = "ブラウザタブを開くと一覧を取得します。";
             return;
         }
-        var result = await BrowserExtensionListService.LoadAsync(profile, _extensionStore, vm.IsExtensionsBusy);
-        if (result.Items is { } items)
-            vm.SetExtensions(items);
-        vm.ExtensionStatus = result.StatusText;
+        try {
+            var installed = await profile.GetBrowserExtensionsAsync();
+            // 登録の途中は展開中フォルダーを孤児と誤認するので、その間は掃除しない。
+            if (!vm.IsExtensionsBusy)
+                _extensionStore.CleanOrphanFolders();
+            var records = _extensionStore.LoadRecords();
+            vm.SetExtensions(installed.Select(extension => BrowserExtensionDisplayMapper.Map(extension, records)).ToArray());
+            vm.ExtensionStatus = installed.Count == 0
+                ? "拡張機能はまだありません。ストアの URL か ID、または展開済みフォルダーから追加できます。"
+                : "";
+        }
+        catch (Exception ex) {
+            vm.ExtensionStatus = $"一覧を取得できませんでした: {ex.Message}";
+        }
     }
 
     // ── ストアから追加する（本線） ─────────────────────────────────────
@@ -832,9 +848,7 @@ internal sealed partial class BrowserPaneController
         if (!ReferenceEquals(_activeBrowserTab, tab))
             return;
         var vm = _vm.Browser;
-        var decision = BrowserExtensionPromptPolicy.Evaluate(
-            _extensionPromptState, BrowserUrlOf(tab));
-        if (!decision.IsStorePage) {
+        if (!BrowserExtensionStore.TryParseStoreDetail(BrowserUrlOf(tab), out var storeId, out _)) {
             vm.CloseExtensionPrompt();
             return;
         }
@@ -843,17 +857,18 @@ internal sealed partial class BrowserPaneController
         if (tab.View.TryCore() is { } core)
             _ = core.ExecuteScriptAsync(BrowserExtensionScripts.StoreInstallHook);
         // 別の拡張機能のページへ移ったら、前のページで閉じたことは忘れる。
-        if (!decision.ShouldPrompt)
+        if (!_extensionPromptState.ShouldShow(storeId))
             return;
-        var installed = BrowserExtensionPromptPolicy.IsInstalled(
-            decision.StoreId!, _extensionStore.LoadRecords());
+        var installed = _extensionStore.LoadRecords().Any(record =>
+            string.Equals(record.StoreId, storeId, StringComparison.OrdinalIgnoreCase));
         vm.ShowExtensionPrompt(
             BrowserExtensionDisplayMapper.StoreName(tab.View.TryCore()?.DocumentTitle), installed);
     }
 
     /// <summary>× で閉じられたら、そのページにいる間は出し直さない。</summary>
     private void OnBrowserExtensionPromptDismissed() {
-        BrowserExtensionPromptPolicy.Dismiss(_extensionPromptState, BrowserUrlOf(_activeBrowserTab));
+        _extensionPromptState.Dismiss(
+            BrowserExtensionStore.TryParseStoreDetail(BrowserUrlOf(_activeBrowserTab), out var storeId, out _) ? storeId : null);
     }
 
     private BrowserExtensionPopupController ExtensionPopupController => _extensionPopupController ??=
@@ -985,7 +1000,9 @@ internal sealed partial class BrowserPaneController
         // 読んでいる間に閉じられていたら、平文を VM へ載せない。
         if (!vm.IsPasswordsOpen)
             return;
-        vm.SetPasswords(SavedPasswordDisplayMapper.Map(result.Items), result.Error);
+        vm.SetPasswords(result.Items.Select(item => new SavedPasswordViewModel {
+            Origin = item.Origin, Host = item.Host, Username = item.Username, Password = item.Password,
+        }).ToArray(), result.Error);
     }
 
     /// <summary>保存済みのログイン情報を全部消す。<b>消すのはブラウザ自身にやらせる</b>——

@@ -1,5 +1,5 @@
 using System.IO;
-using sk0ya.Loomo.App.Views;
+using sk0ya.Loomo.App.Services;
 
 namespace sk0ya.Loomo.Tests;
 
@@ -11,7 +11,7 @@ public sealed class NavigationLocationFormatterTests
         var root = Path.Combine(Path.GetTempPath(), "LoomoNavigation", Guid.NewGuid().ToString("N"));
         var file = Path.Combine(root, "src", "Feature.cs");
 
-        var result = NavigationLocationFormatter.Resolve(file, [root]);
+        var result = NavigationLocationResolver.Resolve(file, [root]);
 
         Assert.Equal("src/Feature.cs", result.DisplayPath);
         Assert.Equal("ワークスペース", result.Scope);
@@ -25,7 +25,7 @@ public sealed class NavigationLocationFormatterTests
         var root = Path.Combine(Path.GetTempPath(), "LoomoNavigation", Guid.NewGuid().ToString("N"));
         var external = Path.Combine(Path.GetTempPath(), "LoomoExternal", "Generated.cs");
 
-        var result = NavigationLocationFormatter.Resolve(external, [root]);
+        var result = NavigationLocationResolver.Resolve(external, [root]);
 
         Assert.Equal(Path.GetFullPath(external), result.DisplayPath);
         Assert.Equal("外部ソース", result.Scope);
@@ -36,7 +36,7 @@ public sealed class NavigationLocationFormatterTests
     [Fact]
     public void Preserves_non_file_definition_uri_as_external_source()
     {
-        var result = NavigationLocationFormatter.Resolve(
+        var result = NavigationLocationResolver.Resolve(
             "https://source.example/Library.cs", []);
 
         Assert.Equal("https://source.example/Library.cs", result.DisplayPath);

@@ -5,12 +5,6 @@ internal readonly record struct PaneStagePosition(PaneKind Kind, double X, doubl
 /// <summary>袖候補、矩形位置からの左上ペイン選択、WPFツリー走査エラーの識別。</summary>
 internal static class StageCardPolicy
 {
-    public static IReadOnlyList<PaneKind> WingCandidates(
-        IReadOnlyList<PaneKind> order,
-        Func<PaneKind, bool> sessionEnabled,
-        Func<PaneKind, bool> shownInMain)
-        => order.Where(kind => sessionEnabled(kind) && !shownInMain(kind)).ToList();
-
     public static PaneKind? TopLeftPane(
         IEnumerable<PaneStagePosition> positionedVisiblePanes,
         PaneKind? structuralFallback)
