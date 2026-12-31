@@ -60,6 +60,8 @@ public static class Program
               ?? throw new ArgumentException($"シーン '{opt.Scene}' がない。--list で一覧。");
 
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        // 撮る手順はディスパッチャの外で動く。これが無いと await の続きが背景スレッドで画面を書き換え、時々落ちる。
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
         app.Resources.MergedDictionaries.Add(new AppPalette { Theme = AppTheme.Dark });
         foreach (var part in new[] { "Themes/Typography.xaml", "Themes/Controls.xaml" })
             app.Resources.MergedDictionaries.Add(Pack(part));

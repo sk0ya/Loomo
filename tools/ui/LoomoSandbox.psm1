@@ -193,7 +193,13 @@ function Invoke-LoomoSandbox {
         if (-not (Get-SandboxProcess)) { throw 'サンドボックスが途中で閉じた。' }
         Start-Sleep -Milliseconds 100
     }
-    $answer = Get-Content $result -Raw | ConvertFrom-Json
+    # 中からの書き込みは共有フォルダー越しに届くので、名前が見えた直後はまだ掴まれていて読めないことがある。
+    $answer = $null
+    foreach ($try in 1..50) {
+        try { $answer = [System.IO.File]::ReadAllText($result) | ConvertFrom-Json; if ($answer) { break } }
+        catch { if ($try -eq 50) { throw } }
+        Start-Sleep -Milliseconds 100
+    }
     Remove-Item $result
     if ($answer.output) { $answer.output }
     if ($answer.error) { throw "サンドボックスの中で失敗した: $($answer.error)" }
