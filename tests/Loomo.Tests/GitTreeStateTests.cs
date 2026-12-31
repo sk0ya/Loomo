@@ -234,20 +234,20 @@ public sealed class GitTreeStateTests
     }
 
     /// <summary>一覧を組み立てる経路（FilesColumnViewModel.LoadEntries）が使う
-    /// <c>GitStatusForPath</c> は、読み込み済みのキャッシュだけを見ること。
+    /// <c>StatusForPath</c> は、読み込み済みのキャッシュだけを見ること。
     ///
     /// <para>ここで <c>GetIgnoredPaths</c>（＝<c>git check-ignore</c> の同期起動）を呼ぶと、
     /// フォルダーを開くたびに<b>項目数ぶんの git プロセス</b>を UI スレッドで順番に立てることに
     /// なる。500 個のファイルがあるフォルダーでは 500 回で、画面が描かれる前に固まる。
-    /// 無視状態は GitStatusesForPaths がバックグラウンドで一括照会して後から反映する。</para></summary>
+    /// 無視状態は StatusesForPaths がバックグラウンドで一括照会して後から反映する。</para></summary>
     [Fact]
     public void 一覧の1件ずつの状態取得はcheck_ignoreを起動しない()
     {
-        var source = ReadSource("src", "Loomo.App.Repository", "ViewModels", "Files", "FolderTreeViewModel.cs");
-        var start = source.IndexOf("internal GitChangeKind GitStatusForPath(", StringComparison.Ordinal);
-        Assert.True(start >= 0, "GitStatusForPath が見つからない");
-        var batch = source.IndexOf("GitStatusesForPaths(", start, StringComparison.Ordinal);
-        Assert.True(batch > start, "GitStatusesForPaths が見つからない");
+        var source = ReadSource("src", "Loomo.App.Repository", "Services", "Git", "GitWorkspaceStatus.cs");
+        var start = source.IndexOf("public GitChangeKind StatusForPath(", StringComparison.Ordinal);
+        Assert.True(start >= 0, "StatusForPath が見つからない");
+        var batch = source.IndexOf(" StatusesForPaths(", start, StringComparison.Ordinal);
+        Assert.True(batch > start, "StatusesForPaths が見つからない");
         var body = source[start..batch];
 
         Assert.DoesNotContain("GetIgnoredPaths", body);

@@ -34,7 +34,7 @@ public sealed partial class WorkItemsViewModel
     private (string OrganizationUrl, AuthenticationHeaderValue Auth)? _reading;
     /// <summary>読めた中身。一覧を取り直すまで使い回す（行を行き来するたびに取りに行かない）。</summary>
     private readonly Dictionary<string, AzureDevOpsItemDetail> _details = new(StringComparer.Ordinal);
-    private CancellationTokenSource? _detailLoading;
+    private readonly LatestRun _detailLoading = new();
 
     /// <summary>中身を出している行。</summary>
     [ObservableProperty] private WorkItemListRowViewModel? _selected;
@@ -71,7 +71,7 @@ public sealed partial class WorkItemsViewModel
 
     internal async Task LoadDetailAsync(WorkItemListRowViewModel? row)
     {
-        _detailLoading?.Cancel();
+        _detailLoading.Cancel();
         if (row is null || _reading is not { } reading)
         {
             Detail = null;
@@ -85,11 +85,11 @@ public sealed partial class WorkItemsViewModel
             detail.Show(known);
             return;
         }
-        var cancel = _detailLoading = new CancellationTokenSource();
+        var cancel = _detailLoading.Next();
         try
         {
-            var auth = _signIn.IsSignedIn ? await _signIn.TryGetHeaderSilentAsync(reading.OrganizationUrl, cancel.Token) ?? reading.Auth : reading.Auth;
-            var read = await ReadDetailAsync(row, reading.OrganizationUrl, auth, cancel.Token);
+            var auth = _signIn.IsSignedIn ? await _signIn.TryGetHeaderSilentAsync(reading.OrganizationUrl, cancel) ?? reading.Auth : reading.Auth;
+            var read = await ReadDetailAsync(row, reading.OrganizationUrl, auth, cancel);
             if (cancel.IsCancellationRequested)
                 return;
             _details[row.Key] = read;

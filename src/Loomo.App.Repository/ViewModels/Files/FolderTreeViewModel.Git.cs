@@ -1,53 +1,36 @@
-using System.Threading;
 using sk0ya.Loomo.Core.Processes;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
 public sealed partial class FolderTreeViewModel
 {
-    private void RefreshGitStateAsync()
+    /// <summary>フォルダー1件を読み直す：git の状態と開いている一覧を裏で読み、済んだらツリーへ差分で反映する。
+    /// ある1フォルダーの監視・再読込が、他のフォルダーのツリー・展開状態・フォーカスへ波及しない。</summary>
+    private void RefreshRoot(FolderTreeRootState state)
     {
-        if (_multiRootStates.Count > 0)
+        foreach (var option in state.RootOptions)
+            option.IsMissing = !_query.DirectoryExists(option.FullPath);
+        if (FolderTreeShellNamespaces.IsShellPath(state.DisplayedPath))
         {
-            FilterStatus = _multiRootStates.Count == 1 ? "" : $"{_multiRootStates.Count} フォルダー";
-            foreach (var state in _multiRootStates.Values)
-                RefreshRootState(state);
+            // 仮想名前空間には FileSystemWatcher / Git の対応するルートがない。
+            // シェル列挙を明示的な更新として扱い、通常パス側の監視を残さない。
+            state.Dispose();
+            state.GitState = GitTreeState.Empty;
+            ReflectChildren(state);
             return;
         }
-
-        var previous = _gitLoadCts;
-        _gitState = GitTreeState.Empty;
-        GitStatusChanged?.Invoke(this, EventArgs.Empty);
-        if (_currentRoot is null)
-        {
-            _gitLoadCts = null;
-            FilterStatus = "";
-            ReloadNodes();
-            GitStatusChanged?.Invoke(this, EventArgs.Empty);
-            _gitLoadTask = Task.CompletedTask;
-            CancelLoad(previous);
-            return;
-        }
-
-        var cts = new CancellationTokenSource();
-        _gitLoadCts = cts;
-        _gitLoadTask = LoadGitStateAndReloadAsync(_currentRoot, cts);
-        CancelLoad(previous);
+        state.Watcher ??= new DebouncedFolderWatcher(() => RefreshRoot(state));
+        state.Watcher.Watch(ExistingWatchPath(state.DisplayedPath, state.FolderPath));
+        // 同じ場所の読み直しなら、済むまで前の状態を持ち続ける（空にすると、監視が鳴るたびに印と色が一瞬消える）。
+        if (!state.GitState.IsFor(state.DisplayedPath))
+            state.GitState = GitTreeState.Empty;
+        state.Load.Start(token => state.LoadTask = LoadAndReflectAsync(state, token));
     }
 
-    /// <summary>前の読み込みを取り消す。<b>新しい読み込みを置いた後に</b>呼ぶ——取り消しは git のプロセスを木ごと止めるので
-    /// 時間がかかり、先に取り消すと、待っている側が「次の読み込みは無い」と見て抜ける。置いた後なので、前の読み込みが
-    /// 自分で終わって片付いていることもある。</summary>
-    private static void CancelLoad(CancellationTokenSource? previous)
+    private async Task LoadAndReflectAsync(FolderTreeRootState state, CancellationToken token)
     {
-        try { previous?.Cancel(); }
-        catch (ObjectDisposedException) { /* 取り消す前に終わっていた */ }
-    }
-
-    private async Task LoadGitStateAndReloadAsync(string root, CancellationTokenSource cts)
-    {
-        var token = cts.Token;
-        var expanded = ExpandedFolders(root, Nodes);
+        var root = state.DisplayedPath;
+        var expanded = ExpandedFolders(root, IsMultiRootWorkspace ? state.HeaderNode?.Children ?? [] : Nodes);
         var withIgnored = !ShowChangedOnly;
         try
         {
@@ -61,104 +44,50 @@ public sealed partial class FolderTreeViewModel
             var snapshot = await ChildProcessIo.RunOffPoolAsync(
                 "gitツリー読込", () => _query.LoadSnapshot(root, expanded, withIgnored, token));
             token.ThrowIfCancellationRequested();
-            if (!ReferenceEquals(_gitLoadCts, cts) || _currentRoot is null || !PathsEqual(_currentRoot, root))
-                return;
-            _gitState = snapshot.State;
-            RootRepository = RepositoryChipFor(root, "", isHeader: true);
-            ApplyFilterStatus(snapshot.State);
-            Reflect(snapshot, ReloadNodes);
-            GitStatusChanged?.Invoke(this, EventArgs.Empty);
-        }
-        catch (OperationCanceledException) { }
-        catch
-        {
-            if (ReferenceEquals(_gitLoadCts, cts))
-            {
-                _gitState = GitTreeState.Empty;
-                ReloadNodes();
-                GitStatusChanged?.Invoke(this, EventArgs.Empty);
-            }
-        }
-        finally
-        {
-            if (ReferenceEquals(_gitLoadCts, cts)) _gitLoadCts = null;
-            cts.Dispose();
-        }
-    }
-
-    // ===== マルチルート：フォルダーごとの Git 状態読込 =====
-    // 単一フォルダー時の _gitLoadCts/_gitLoadTask/LoadGitStateAndReloadAsync と同じ形を、
-    // フォルダー1件ぶんの状態（FolderTreeRootState）単位で独立に行う。ある1フォルダーの監視・
-    // 再読込が他のフォルダーのツリー・展開状態・フォーカスへ波及しない。
-
-    private void RefreshRootState(FolderTreeRootState state)
-    {
-        RefreshRootOptionAvailability(state.RootOptions);
-        state.Watcher?.Watch(ExistingWatchPath(state.DisplayedPath, state.FolderPath));
-        var previous = state.GitLoadCts;
-        // 同じ場所の読み直しなら、済むまで前の状態を持ち続ける（空にすると、監視が鳴るたびに印と色が一瞬消える）。
-        if (!state.GitState.IsFor(state.DisplayedPath))
-            state.GitState = GitTreeState.Empty;
-        var cts = new CancellationTokenSource();
-        state.GitLoadCts = cts;
-        state.GitLoadTask = LoadRootStateAndReconcileAsync(state, cts);
-        CancelLoad(previous);
-    }
-
-    private async Task LoadRootStateAndReconcileAsync(FolderTreeRootState state, CancellationTokenSource cts)
-    {
-        var token = cts.Token;
-        var expanded = ExpandedFolders(state.DisplayedPath, state.HeaderNode?.Children ?? []);
-        var withIgnored = !ShowChangedOnly;
-        try
-        {
-            await Task.Yield(); // 同期的に反映しない（上の LoadGitStateAndReloadAsync と同じ理由）
-            var snapshot = await ChildProcessIo.RunOffPoolAsync(
-                "gitツリー読込", () => _query.LoadSnapshot(state.DisplayedPath, expanded, withIgnored, token));
-            token.ThrowIfCancellationRequested();
-            if (!ReferenceEquals(state.GitLoadCts, cts))
-                return;
             state.GitState = snapshot.State;
-            RootRepository = null; // 複数フォルダーでは見出し行ごとに出す
+            // 複数フォルダーでは見出し行ごとに出す。
+            RootRepository = IsMultiRootWorkspace ? null : RepositoryChipFor(root, state.FolderPath, isHeader: true);
             state.HeaderNode?.RefreshGitStatus();
-            Reflect(snapshot, () => ReconcileRootStateChildren(state));
-            GitStatusChanged?.Invoke(this, EventArgs.Empty);
+            _reflecting = snapshot;
+            try { ReflectChildren(state); }
+            finally { _reflecting = null; }
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) { return; }
         catch
         {
-            if (ReferenceEquals(state.GitLoadCts, cts))
-            {
-                state.GitState = GitTreeState.Empty;
-                ReconcileRootStateChildren(state);
-                GitStatusChanged?.Invoke(this, EventArgs.Empty);
-            }
+            if (token.IsCancellationRequested) return;
+            state.GitState = GitTreeState.Empty;
+            ReflectChildren(state);
         }
-        finally
-        {
-            if (ReferenceEquals(state.GitLoadCts, cts)) state.GitLoadCts = null;
-            cts.Dispose();
-        }
+        GitStatusChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    // 見出しノードの Children を最新の Git 状態で反映する。初回（未展開）は IsExpanded を立てて
-    // 既存の遅延読込経路（FileNodeViewModel.OnIsExpandedChanged）に乗せ、2回目以降（既に展開済み）
-    // は ReconcileChildren で差分反映する（展開・フォーカス状態を保つ）。
-    private void ReconcileRootStateChildren(FolderTreeRootState state)
+    /// <summary>読み終えた中身をツリーへ反映する。フォルダーが1つなら最上段へ、複数なら見出しの下へ。</summary>
+    private void ReflectChildren(FolderTreeRootState state)
     {
+        FilterStatus = DescribeFilter(state.GitState);
+        if (!IsMultiRootWorkspace)
+        {
+            ReconcileChildren(Nodes, state.DisplayedPath, state.FolderPath);
+            // 表示ルート（ワークスペース外のピンもあり得る）とワークスペースルートの配下を消費する。
+            // 追加フォルダーぶんの保留は、複数フォルダー化したあとの見出し投入で使うので残す
+            // （Shell 名前空間表示ではパスで切り分けられないので全部消費する）。
+            ApplyPendingViewState(Nodes, FolderTreeShellNamespaces.IsShellPath(state.DisplayedPath)
+                ? [] : [state.DisplayedPath, state.FolderPath]);
+            ShowEmptyMessage(EmptyMessageFor(state));
+            return;
+        }
+
         if (state.HeaderNode is not { } header)
             return;
 
         // 「変更のみ」では、変更の無いフォルダー（リポジトリ）の見出しを畳む（§40.8.1）——リポジトリが多い部屋で、
         // 汚れているものだけが目に入るように。開けば中身は今どおり（変更のみの絞り込みで空）。
         if (ShowChangedOnly && state.GitState.ChangedFiles.Count == 0)
-        {
             header.IsExpanded = false;
-            return;
-        }
-
-        if (!header.IsExpanded)
+        else if (!header.IsExpanded)
         {
+            // 初回（未展開）は既存の遅延読込経路（FileNodeViewModel.OnIsExpandedChanged）に乗せる。
             header.IsExpanded = true;
             ApplyPendingViewState(header.Children, state.FolderPath, state.DisplayedPath);
         }
@@ -166,12 +95,28 @@ public sealed partial class FolderTreeViewModel
             ReconcileChildren(header.Children, state.DisplayedPath, state.FolderPath);
     }
 
-    private void ApplyFilterStatus(GitTreeState state)
+    private void ShowEmptyMessage(string message)
     {
+        HasVisibleNodes = Nodes.Count > 0;
+        NeedsFolder = false;
+        EmptyMessage = message;
+    }
+
+    private string DescribeFilter(GitTreeState state)
+    {
+        if (IsMultiRootWorkspace)
+            return $"{_roots.Count} フォルダー";
         var filters = new List<string>();
         if (HideIgnoredFiles) filters.Add("ignore 非表示");
         if (ShowChangedOnly) filters.Add("変更のみ");
         var gitStatus = state.IsGitRepository ? $"{state.ChangedFiles.Count} 件変更" : "Git 未検出";
-        FilterStatus = filters.Count == 0 ? gitStatus : $"{string.Join(" / ", filters)} - {gitStatus}";
+        return filters.Count == 0 ? gitStatus : $"{string.Join(" / ", filters)} - {gitStatus}";
     }
+
+    private string EmptyMessageFor(FolderTreeRootState state)
+        => !_query.DirectoryExists(state.DisplayedPath)
+            ? FolderTreeShellNamespaces.IsShellPath(state.DisplayedPath)
+                ? "Windows Shell 名前空間を利用できません" : "フォルダーが存在しません"
+            : !ShowChangedOnly ? "表示する項目はありません"
+            : state.GitState.IsGitRepository ? "変更されたファイルはありません" : "Git リポジトリではありません";
 }

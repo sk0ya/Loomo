@@ -1,20 +1,7 @@
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Diagnostics;
-using System.IO;
-using System.Linq;
-using System.Text;
-using System.Threading;
-using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Media;
-using Microsoft.VisualBasic.FileIO;
-using sk0ya.Loomo.App.Services;
-using sk0ya.Loomo.Core.Abstractions;
-using sk0ya.Loomo.Core.Files;
-using sk0ya.Loomo.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using sk0ya.Loomo.Core.Files;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
@@ -25,28 +12,13 @@ public sealed partial class FolderTreeViewModel : FileOperationsViewModel
     private readonly GitRepositoryChips? _repositoryChips;
     private readonly GitService? _gitService;
     private IDisposable? _gitTracker;
-    private GitTreeState _gitState = GitTreeState.Empty;
+    // ワークスペースフォルダーごとの表示状態（1つだけのときも1件持つ）。鍵は FolderTreeRootState.FolderPath。
+    private Dictionary<string, FolderTreeRootState> _roots = new(StringComparer.OrdinalIgnoreCase);
     // ワークスペースの真のルート（ツール・ターミナルの基準。OpenFolder で確定し、表示切替では変えない）。
     private string? _workspaceRoot;
-    // ツリーに表示中のルート。ピン留めフォルダへの切替で _workspaceRoot 配下のフォルダになり得る。
-    private string? _currentRoot;
-    // ピン留めフォルダ（正規化済みフルパス）。変更時はインスタンスごと差し替える
-    // （enumeration 中の変更による例外を避ける）。
-    private HashSet<string> _pinnedPaths = new(StringComparer.OrdinalIgnoreCase);
-    // LoadRoot / ピン解除での選択肢再構築中に、ComboBox からの選択変更（SelectedRootOption）で
-    // 表示切替・保存イベントが多重発火しないよう抑止するフラグ。
-    private bool _suppressRootSelection;
-    // ファイル監視（デバウンス・UIスレッドへのディスパッチ込み）。実体は DebouncedFolderWatcher。
-    private DebouncedFolderWatcher? _watcher;
-    // 進行中の git 状態読込（バックグラウンドの git プロセス起動）を、後続のルート切替・更新で
-    // 打ち切るためのトークン。ワークスペース切替が git の同期起動で固まらないようにする。
-    private CancellationTokenSource? _gitLoadCts;
-    // 直近の git 状態読込タスク（読込→ツリー反映まで）。テストが反映完了を待つための継ぎ目。
-    private Task _gitLoadTask = Task.CompletedTask;
 
-    // マルチルート（複数ワークスペースフォルダー）時のフォルダーごとの表示状態。空＝単一フォルダー
-    // （既存の _workspaceRoot/_currentRoot/_pinnedPaths/RootOptions/_gitState/_watcher 経路をそのまま使う）。
-    private Dictionary<string, FolderTreeRootState> _multiRootStates = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>プライマリフォルダーの状態。まだ何も開いていなければ null。</summary>
+    private FolderTreeRootState? Primary => _workspaceRoot is not null ? _roots.GetValueOrDefault(_workspaceRoot) : null;
 
     // LoadRoot 内の _workspace.OpenFolder 呼び出しで発火する FoldersChanged を、LoadRoot 自身の
     // 初期化ロジックと二重処理しないよう抑止するフラグ（OpenFolder は LoadRoot からしか呼ばれない）。
@@ -65,17 +37,15 @@ public sealed partial class FolderTreeViewModel : FileOperationsViewModel
         }
         while (!waited.SequenceEqual(CurrentLoads()));
 
-        Task[] CurrentLoads() => _multiRootStates.Count > 0
-            ? _multiRootStates.Values.Select(s => s.GitLoadTask).ToArray()
-            : [_gitLoadTask];
+        Task[] CurrentLoads() => _roots.Values.Select(s => s.LoadTask).ToArray();
     }
 
     /// <summary>テスト用：フォルダーの監視が鳴ったときと同じ読み直しを始める。</summary>
-    internal void RefreshFolderForTest(string folder) => RefreshRootState(_multiRootStates[folder]);
+    internal void RefreshFolderForTest(string folder) => RefreshRoot(_roots[folder]);
 
     /// <summary>複数フォルダーワークスペースか（true のとき <see cref="Nodes"/> はフォルダーごとの
     /// 見出しノードの並びになり、ルート切替 ComboBox は隠れる——ピン切替は見出しの右クリックに移る）。</summary>
-    public bool IsMultiRootWorkspace => _multiRootStates.Count > 0;
+    public bool IsMultiRootWorkspace => _roots.Count > 1;
 
     [ObservableProperty]
     private string _rootLabel = "(フォルダ未選択)";
@@ -112,7 +82,7 @@ public sealed partial class FolderTreeViewModel : FileOperationsViewModel
     /// <summary>部屋が一つも無い（＝本当にフォルダーが無い）ことを空の表示に出す。フォルダーを読み込めば消える。</summary>
     public void ShowNoFolder()
     {
-        if (_currentRoot is not null || _multiRootStates.Count > 0)
+        if (_roots.Count > 0)
             return;
         HasVisibleNodes = false;
         NeedsFolder = true;
@@ -121,11 +91,22 @@ public sealed partial class FolderTreeViewModel : FileOperationsViewModel
 
     public ObservableCollection<FileNodeViewModel> Nodes { get; } = new();
 
-    // ルート切替 ComboBox の候補。先頭がワークスペースルート、以降がピン留めフォルダ。
-    public ObservableCollection<FolderRootOption> RootOptions { get; } = new();
+    /// <summary>ルート切替 ComboBox の候補。先頭がワークスペースルート、以降がピン留めフォルダ。</summary>
+    public ObservableCollection<FolderRootOption>? RootOptions => Primary?.RootOptions;
 
-    [ObservableProperty]
-    private FolderRootOption? _selectedRootOption;
+    /// <summary>ComboBox の選択（フォルダーが1つのときだけ使う）。候補の作り直しで一時的に null が来たときは何もしない。</summary>
+    public FolderRootOption? SelectedRootOption
+    {
+        get => Primary?.SelectedRootOption;
+        set
+        {
+            if (value is null || IsMultiRootWorkspace || Primary is not { } primary
+                || ReferenceEquals(value, primary.SelectedRootOption))
+                return;
+            Show(primary, value);
+            RootStateChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
 
     // ピン留めの追加/解除・表示ルートの切替があったとき。ShellWindow が購読して
     // ワークスペーススナップショットへ保存する。
@@ -148,7 +129,7 @@ public sealed partial class FolderTreeViewModel : FileOperationsViewModel
     public event EventHandler? GitStatusChanged;
 
     /// <summary>ツリーに現在表示している（ピン留めで切替わり得る）ルート。検索の既定フォルダーに使う。</summary>
-    public string? CurrentRoot => _currentRoot;
+    public string? CurrentRoot => Primary?.DisplayedPath;
 
     // FolderTree の「現在のファイルを選択」ボタン／ショートカット。ShellWindow が購読し、
     // エディタでアクティブなファイルをツリーで展開・選択する（同期）。
@@ -217,27 +198,28 @@ public sealed partial class FolderTreeViewModel : FileOperationsViewModel
         _workspaceRoot = Path.GetFullPath(path);
         EnsureGitBackgroundTracking();
 
-        foreach (var state in _multiRootStates.Values)
-            state.Watcher?.Dispose();
-        _multiRootStates.Clear();
+        foreach (var state in _roots.Values)
+            state.Dispose();
+        var root = new FolderTreeRootState(_workspaceRoot, pinnedFolders);
+        SetRoots(new(StringComparer.OrdinalIgnoreCase) { [_workspaceRoot] = root });
 
-        BuildRootOptions(pinnedFolders ?? Array.Empty<string>());
-
-        var initial = treeRootPath is null ? null : FindRootOption(treeRootPath);
-        if (initial is not null)
-            SelectRootOption(initial);
-        else if (treeRootPath is { } savedShell
-                 && FolderTreeShellNamespaces.IsShellPath(savedShell)
-                 && _query.DirectoryExists(savedShell))
+        FolderRootOption? option = root.SelectedRootOption;
+        // 保存データの不正パス・もう無い候補は無視してルートへ戻す。
+        if (treeRootPath is not null && FolderTreeShellNamespaces.TryNormalize(treeRootPath, _workspaceRoot, out var saved))
         {
-            // 既知の入口ではないライブラリ内の仮想子項目も TreeRootPath として復元する。
-            _suppressRootSelection = true;
-            try { SelectedRootOption = null; }
-            finally { _suppressRootSelection = false; }
-            SetDisplayRoot(savedShell);
+            option = root.FindOption(saved) ?? option;
+            // 既知の入口ではないライブラリ内の仮想子項目も TreeRootPath として復元する（候補には無い）。
+            if (FolderTreeShellNamespaces.IsShellPath(saved) && _query.DirectoryExists(saved))
+                (option, root.DisplayedPath) = (null, saved);
         }
-        else
-            SelectRootOption(RootOptions[0]);
+        Show(root, option);
+    }
+
+    private void SetRoots(Dictionary<string, FolderTreeRootState> roots)
+    {
+        _roots = roots;
+        foreach (var name in new[] { nameof(IsMultiRootWorkspace), nameof(RootOptions), nameof(SelectedRootOption) })
+            OnPropertyChanged(name);
     }
 
     /// <summary>ツリー自身はフォルダーと .git の監視で追いつくので、頼むのは長い間隔の安全網だけ。
@@ -251,42 +233,15 @@ public sealed partial class FolderTreeViewModel : FileOperationsViewModel
     private void OnGitRepositoryChanged(object? sender, EventArgs e)
         => UiDispatch.Post(_owner, RefreshWorkspace);
 
-    /// <summary>保存・復元でプライマリフォルダーの正本になる状態。複数フォルダー時はフォルダーごとの
-    /// 状態（<see cref="_multiRootStates"/>）が正本で、単一フォルダー時のフィールド
-    /// （<see cref="RootOptions"/>/<see cref="_currentRoot"/>）は LoadRoot 当時のまま止まっている
-    /// ——そちらを保存すると、複数フォルダー化した後のピン留め・ルート切替が保存されない。</summary>
-    private FolderTreeRootState? PrimaryRootState
-        => _multiRootStates.Count > 0 && _workspaceRoot is not null
-           && _multiRootStates.TryGetValue(_workspaceRoot, out var state)
-            ? state
-            : null;
-
     /// <summary>スナップショット保存用のピン一覧（フルパス）。プライマリフォルダーぶん
     /// （プライマリ以外は <see cref="CaptureAdditionalFolders"/> 側）。</summary>
-    public IReadOnlyList<string> PinnedFolders
-        => (PrimaryRootState is { } primary ? primary.RootOptions : (IEnumerable<FolderRootOption>)RootOptions)
-            .Where(o => o.IsPinned).Select(o => o.FullPath).ToList();
+    public IReadOnlyList<string> PinnedFolders => Primary?.Pins.ToList() ?? [];
 
     /// <summary>表示中ルートがワークスペースルートと異なるときだけそのパス（保存用）。</summary>
-    public string? TreeRootOverride
-    {
-        get
-        {
-            if (PrimaryRootState is { } primary)
-                return PathsEqual(primary.DisplayedPath, primary.FolderPath) ? null : primary.DisplayedPath;
-
-            return _workspaceRoot is null || _currentRoot is null || PathsEqual(_currentRoot, _workspaceRoot)
-                ? null
-                : _currentRoot;
-        }
-    }
+    public string? TreeRootOverride => Primary?.DisplayOverride;
 
     [RelayCommand]
-    private void Refresh()
-    {
-        if (_currentRoot is null) return;
-        RefreshWorkspace();
-    }
+    private void Refresh() => RefreshWorkspace();
 
     [RelayCommand]
     private void RevealCurrentFile() => RevealCurrentFileRequested?.Invoke(this, EventArgs.Empty);
@@ -297,58 +252,8 @@ public sealed partial class FolderTreeViewModel : FileOperationsViewModel
 
     private void RefreshWorkspace()
     {
-        if (_multiRootStates.Count == 0 && _currentRoot is null) return;
-        if (_multiRootStates.Count == 0 && _currentRoot is not null
-            && FolderTreeShellNamespaces.IsShellPath(_currentRoot))
-        {
-            // 仮想名前空間には FileSystemWatcher / Git の対応するルートがない。
-            // シェル列挙を明示的な更新として扱い、通常パス側の監視を残さない。
-            ReloadNodes();
-            return;
-        }
-        if (_multiRootStates.Count == 0)
-        {
-            RefreshRootOptionAvailability(RootOptions);
-            if (_currentRoot is not null)
-                StartWatching(_currentRoot);
-        }
-        else
-            foreach (var state in _multiRootStates.Values)
-                RefreshRootOptionAvailability(state.RootOptions);
-        // git 状態はバックグラウンドで読み、完了後に ReloadNodes でツリーへ反映する
-        // （RefreshGitStateAsync の継続が ReloadNodes を呼ぶ）。
-        RefreshGitStateAsync();
-    }
-
-    private void ReloadNodes()
-    {
-        // マルチルート時は各フォルダーの見出しの Children を Git.cs 側（状態ごとの読込完了）で
-        // 個別に反映するため、ここでは何もしない（Nodes 自体の増減は RebuildMultiRootNodes の担当）。
-        if (_multiRootStates.Count > 0)
-            return;
-
-        if (_currentRoot is null)
-        {
-            Nodes.Clear();
-            HasVisibleNodes = false;
-            NeedsFolder = true;
-            EmptyMessage = NoFolderMessage;
-            return;
-        }
-
-        // トップレベルのみ（遅延読込）なので同期で十分軽い。
-        ReconcileChildren(Nodes, _currentRoot, _currentRoot);
-        // 表示ルート（ワークスペース外のピンもあり得る）とワークスペースルートの配下を消費する。
-        // 追加フォルダーぶんの保留は、複数フォルダー化したあとの見出し投入で使うので残す
-        // （Shell 名前空間表示ではパスで切り分けられないので全部消費する）。
-        if (FolderTreeShellNamespaces.IsShellPath(_currentRoot))
-            ApplyPendingViewState(Nodes);
-        else
-            ApplyPendingViewState(Nodes, _currentRoot, _workspaceRoot);
-
-        HasVisibleNodes = Nodes.Count > 0;
-        NeedsFolder = false;
-        EmptyMessage = CreateEmptyMessage();
+        foreach (var state in _roots.Values)
+            RefreshRoot(state);
     }
 
     // ファイル監視からの再描画で Nodes を丸ごと作り直すと、既存の TreeViewItem コンテナが
@@ -422,13 +327,6 @@ public sealed partial class FolderTreeViewModel : FileOperationsViewModel
     // 読み直しの反映のあいだだけ置く、裏で読み終えた中身（UI スレッドだけが触る）。
     private FolderTreeSnapshot? _reflecting;
 
-    private void Reflect(FolderTreeSnapshot snapshot, Action reflect)
-    {
-        _reflecting = snapshot;
-        try { reflect(); }
-        finally { _reflecting = null; }
-    }
-
     /// <summary>表示ルートと、その下で開いているフォルダー（反映で一覧を読み直すもの）。</summary>
     private static List<string> ExpandedFolders(string root, IEnumerable<FileNodeViewModel> nodes)
     {
@@ -447,7 +345,7 @@ public sealed partial class FolderTreeViewModel : FileOperationsViewModel
 
     private IEnumerable<FileNodeViewModel> EnumerateChildren(string path, string rootKey)
     {
-        var state = ResolveGitState(rootKey);
+        var state = GitStateFor(rootKey);
         // 読み直しの反映中は、裏で読んでおいた一覧と無視対象を使う（その後に開かれたフォルダーだけ、ここで読む）。
         var prepared = _reflecting;
         FolderTreeEntries? listed = null;
@@ -542,15 +440,9 @@ public sealed partial class FolderTreeViewModel : FileOperationsViewModel
             : state.ChangedFiles.Contains(fullPath);
     }
 
-    /// <summary>rootKey に対応する Git 状態を返す。単一フォルダー時は常に <see cref="_gitState"/>
-    /// （rootKey は無視——一意なのでキー引きの必要がない）。複数フォルダー時はそのフォルダーの状態、
-    /// 未読込／該当なしは空状態。</summary>
-    private GitTreeState ResolveGitState(string rootKey)
-    {
-        if (_multiRootStates.Count == 0)
-            return _gitState;
-        return _multiRootStates.TryGetValue(rootKey, out var state) ? state.GitState : GitTreeState.Empty;
-    }
+    /// <summary>rootKey に対応する Git 状態を返す（未読込・該当なしは空状態）。</summary>
+    private GitTreeState GitStateFor(string rootKey)
+        => _roots.TryGetValue(rootKey, out var state) ? state.GitState : GitTreeState.Empty;
 
     /// <summary>ツリーの行に出す問題の数の索引（§24.33）。新しく作るノードもこれを引く。</summary>
     internal ProblemFileCounts ProblemCounts { get; private set; } = ProblemFileCounts.Empty;
@@ -561,101 +453,16 @@ public sealed partial class FolderTreeViewModel : FileOperationsViewModel
     {
         if (counts.SameAs(ProblemCounts)) return;
         ProblemCounts = counts;
-        var stack = new Stack<FileNodeViewModel>(Nodes);
-        while (stack.Count > 0)
-        {
-            var node = stack.Pop();
-            if (node.FullPath.Length == 0) continue;   // 遅延読込のダミー
-            node.ProblemMark = node.IsShellItem ? null : counts.For(node.FullPath);
-            foreach (var child in node.Children)
-                stack.Push(child);
-        }
+        foreach (var node in Walk(Nodes))
+            if (node.FullPath.Length > 0)   // 遅延読込のダミーは飛ばす
+                node.ProblemMark = node.IsShellItem ? null : counts.For(node.FullPath);
     }
 
     // ツリー上のノードに付ける差分マークの種別。フォルダは配下に変更を含むなら DirectoryChanged。
     internal GitChangeKind GitStatusFor(string fullPath, bool isDirectory, string rootKey)
-    {
-        if (FolderTreeShellNamespaces.IsShellPath(fullPath))
-            return GitChangeKind.None;
-        var state = ResolveGitState(rootKey);
-        return state.GetStatus(fullPath, isDirectory);
-    }
-
-    /// <summary>FilesPaneから使うパス起点のGit状態。ワークスペース外はリポジトリ外として
-    /// Noneを返し、複数ルートでは最も深い所属ルートの状態を使う。</summary>
-    internal GitChangeKind GitStatusForPath(string fullPath, bool isDirectory)
-    {
-        if (FolderTreeShellNamespaces.IsShellPath(fullPath))
-            return GitChangeKind.None;
-
-        string normalized;
-        try { normalized = Path.GetFullPath(fullPath); }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
-        { return GitChangeKind.None; }
-
-        // 全リポジトリの状態の共有（§40.6）があればそこから引く——ファイル一覧が見ている場所を、ツリーが
-        // どの表示ルートで出しているか（ピン留めの切替等）に左右されない。
-        if (_query.GitStatus is { } shared)
-            return shared.StatusForPath(normalized, isDirectory);
-
-        var state = ResolveGitStateForPath(normalized);
-        if (state is null)
-            return GitChangeKind.None;
-        // ここでは<b>読み込み済みのキャッシュだけ</b>を見る。1件ずつ check-ignore を起動すると、
-        // 呼び出し元（一覧の組み立て）が項目数ぶんの git プロセスを UI スレッドで順番に立てることに
-        // なり、フォルダーを開くたびに画面が止まる。無視状態は GitStatusesForPaths が
-        // バックグラウンドで一括照会して後から反映する。
-        return state.GetStatus(normalized, isDirectory);
-    }
-
-    /// <summary>FilesPaneの現在地を1回のcheck-ignoreでまとめて判定する。ツリーがその枝を
-    /// まだ展開していなくても、ignoredバッジを正しく出せるようにする。</summary>
-    internal IReadOnlyDictionary<string, GitChangeKind> GitStatusesForPaths(
-        IEnumerable<(string FullPath, bool IsDirectory)> entries)
-    {
-        if (_query.GitStatus is { } shared)
-            return shared.StatusesForPaths(entries);
-
-        var result = new Dictionary<string, GitChangeKind>(StringComparer.OrdinalIgnoreCase);
-        var grouped = new Dictionary<GitTreeState, List<(string FullPath, bool IsDirectory)>>();
-        foreach (var entry in entries)
-        {
-            string full;
-            try { full = Path.GetFullPath(entry.FullPath); }
-            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
-            { continue; }
-
-            var state = ResolveGitStateForPath(full);
-            if (state is null)
-                continue;
-            if (!grouped.TryGetValue(state, out var list))
-                grouped[state] = list = new();
-            list.Add((full, entry.IsDirectory));
-        }
-
-        foreach (var pair in grouped)
-        {
-            var state = pair.Key;
-            var paths = pair.Value.Select(entry => entry.FullPath).ToArray();
-            state.GetIgnoredPaths(paths);
-            foreach (var entry in pair.Value)
-                result[entry.FullPath] = state.GetStatus(entry.FullPath, entry.IsDirectory);
-        }
-        return result;
-    }
-
-    private GitTreeState? ResolveGitStateForPath(string normalized)
-    {
-        if (_multiRootStates.Count > 0)
-            return _multiRootStates.Values
-                .Where(candidate => IsPathWithin(normalized, candidate.FolderPath))
-                .OrderByDescending(candidate => candidate.FolderPath.Length)
-                .Select(candidate => candidate.GitState)
-                .FirstOrDefault();
-
-        var root = _workspace.PrimaryFolder;
-        return root is not null && IsPathWithin(normalized, root) ? _gitState : null;
-    }
+        => FolderTreeShellNamespaces.IsShellPath(fullPath)
+            ? GitChangeKind.None
+            : GitStateFor(rootKey).GetStatus(fullPath, isDirectory);
 
     /// <summary>
     /// 行に添えるリポジトリの印（§40.8.1）。<paramref name="fullPath"/> がその表示ルートにかかるリポジトリの根なら
@@ -668,13 +475,10 @@ public sealed partial class FolderTreeViewModel : FileOperationsViewModel
         if (_repositoryChips is null || FolderTreeShellNamespaces.IsShellPath(fullPath))
             return null;
         var normalized = WorkspacePaths.Normalize(fullPath);
-        foreach (var repository in ResolveGitState(rootKey).Repositories) // 深い順
-        {
-            if (string.Equals(repository.Root, normalized, StringComparison.OrdinalIgnoreCase)
-                || (isHeader && WorkspacePaths.IsWithin(repository.Root, normalized)))
-                return _repositoryChips.For(repository.Root);
-        }
-        return null;
+        return GitStateFor(rootKey).Repositories // 深い順
+            .FirstOrDefault(r => string.Equals(r.Root, normalized, StringComparison.OrdinalIgnoreCase)
+                || (isHeader && WorkspacePaths.IsWithin(r.Root, normalized))) is { } repository
+            ? _repositoryChips.For(repository.Root) : null;
     }
 
     /// <summary>単一フォルダー時、表示ルートを含むリポジトリの印（ツリーの上の行に出す・§40.8.1）。</summary>
@@ -683,134 +487,31 @@ public sealed partial class FolderTreeViewModel : FileOperationsViewModel
 
     /// <summary>ワークスペースのどこかが Git リポジトリ配下か。ノードに紐付かない汎用のゲート
     /// （エディタの右クリックメニューの Git 系項目出し分け等）に使う。</summary>
-    internal bool IsGitRepository => _multiRootStates.Count == 0
-        ? _gitState.IsGitRepository
-        : _multiRootStates.Values.Any(s => s.GitState.IsGitRepository);
+    internal bool IsGitRepository => _roots.Values.Any(s => s.GitState.IsGitRepository);
 
-    private string CreateEmptyMessage()
-    {
-        if (_currentRoot is null)
-            return NoFolderMessage;
+    // ===== ワークスペースフォルダーの増減 =====
 
-        if (FolderTreeShellNamespaces.IsShellPath(_currentRoot)
-            && !_query.DirectoryExists(_currentRoot))
-            return "Windows Shell 名前空間を利用できません";
-
-        if (!_query.DirectoryExists(_currentRoot))
-            return "フォルダーが存在しません";
-
-        if (ShowChangedOnly && !_gitState.IsGitRepository)
-            return "Git リポジトリではありません";
-
-        if (ShowChangedOnly)
-            return "変更されたファイルはありません";
-
-        return "表示する項目はありません";
-    }
-
-    private void StartWatching(string path)
-    {
-        if (FolderTreeShellNamespaces.IsShellPath(path))
-            return;
-        _watcher ??= new DebouncedFolderWatcher(RefreshWorkspace);
-        _watcher.Watch(ExistingWatchPath(path, _workspaceRoot));
-    }
-
-    // ===== マルチルート（複数ワークスペースフォルダー） =====
-
-    /// <summary>workspace.Folders の変化（追加・削除）に、既存フォルダーの状態（Git・監視・ピン）を
-    /// 極力保ったまま追従する。Folders.Count が 1 以下へ戻ったときは単一フォルダー経路へ復帰する。
-    /// 単一⇔複数の切替をまたいでプライマリフォルダーのピン留め・表示中サブフォルダーを引き継ぐ
-    /// （さもないとフォルダーを追加/削除するたびにピン留め切替候補が失われ、ルートの入れ替えが
-    /// できなくなる）。</summary>
+    /// <summary>workspace.Folders の変化（追加・削除）に、既存フォルダーの状態（Git・監視・ピン・表示中の
+    /// サブフォルダー）を保ったまま追従する。</summary>
     private void ReconcileRootStates()
     {
-        var folders = _workspace.Folders;
+        if (_workspace.Folders.Count == 0)
+            return;
+        var next = _workspace.Folders.ToDictionary(folder => folder,
+            folder => _roots.GetValueOrDefault(folder) ?? new FolderTreeRootState(folder), StringComparer.OrdinalIgnoreCase);
+        foreach (var gone in _roots.Values.Except(next.Values))
+            gone.Dispose();
+        _workspaceRoot = _workspace.Folders[0];
+        SetRoots(next);
 
-        if (folders.Count <= 1)
+        if (!IsMultiRootWorkspace)
         {
-            // 複数フォルダー時にプライマリへ溜まっていたピン留め・表示中サブフォルダーを、
-            // 単一フォルダー経路（RootOptions/ComboBox）へ引き継ぐ。
-            IReadOnlyList<string> pinnedForRestore = Array.Empty<string>();
-            string? displayedForRestore = null;
-            if (folders.Count == 1 && _multiRootStates.TryGetValue(folders[0], out var primaryState))
-            {
-                pinnedForRestore = primaryState.RootOptions.Where(o => o.IsPinned).Select(o => o.FullPath).ToList();
-                displayedForRestore = primaryState.DisplayedPath;
-            }
-
-            foreach (var state in _multiRootStates.Values)
-                state.Watcher?.Dispose();
-            _multiRootStates.Clear();
-            OnPropertyChanged(nameof(IsMultiRootWorkspace));
-
-            if (folders.Count == 1)
-                _workspaceRoot = folders[0];
-            // _currentRoot を明示的に null化し、SelectRootOption に必ず SetDisplayRoot
-            // （watcher・git・Nodes の再構築）を実行させる（単一フォルダー化直後は両方とも
-            // 古いマルチルート表示のままなので、素通りされると復旧できない）。
-            _currentRoot = null;
-            BuildRootOptions(pinnedForRestore);
-
-            var toSelect = displayedForRestore is null ? null : FindRootOption(displayedForRestore);
-            SelectRootOption(toSelect ?? RootOptions[0]);
+            Primary!.HeaderNode = null;
+            ShowSingle(Primary);
             return;
         }
-
-        // 単一フォルダー時に使っていたピン留め・表示中サブフォルダー（RootOptions/_currentRoot）は、
-        // このタイミング（初めて複数化する瞬間）でしか引き継げない——次にここへ来たときは
-        // 既にプライマリの FolderTreeRootState が存在するので、この分岐は通らない。
-        var wasSingleRoot = _multiRootStates.Count == 0;
-
-        var next = new Dictionary<string, FolderTreeRootState>(StringComparer.OrdinalIgnoreCase);
-        foreach (var folder in folders)
-        {
-            if (_multiRootStates.TryGetValue(folder, out var existing))
-            {
-                next[folder] = existing;
-                continue;
-            }
-
-            var state = new FolderTreeRootState(folder);
-            var rootOption = new FolderRootOption(folder, LabelForWithin(folder, folder), isPinned: false);
-            state.RootOptions.Add(rootOption);
-            state.SelectedRootOption = rootOption;
-
-            if (wasSingleRoot && _workspaceRoot is not null && PathsEqual(folder, _workspaceRoot))
-            {
-                foreach (var pinned in RootOptions.Where(o => o.IsPinned))
-                    state.RootOptions.Add(new FolderRootOption(
-                        pinned.FullPath, LabelForWithin(folder, pinned.FullPath), isPinned: true));
-                RebuildPinnedSet(state);
-
-                if (_currentRoot is { Length: > 0 } current)
-                {
-                    var displayedOption = state.RootOptions.FirstOrDefault(o => PathsEqual(o.FullPath, current));
-                    if (displayedOption is not null)
-                    {
-                        state.SelectedRootOption = displayedOption;
-                        state.DisplayedPath = Path.GetFullPath(current);
-                    }
-                }
-            }
-
-            next[folder] = state;
-        }
-
-        foreach (var kvp in _multiRootStates)
-            if (!next.ContainsKey(kvp.Key))
-                kvp.Value.Watcher?.Dispose();
-
-        // 単一フォルダー時に使っていた監視・進行中読込は、複数化と同時に片付ける
-        // （_currentRoot/_pinnedPaths/RootOptions 等は folders.Count<=1 へ戻ったときに作り直すので、
-        // ここでは触れない）。
-        _watcher?.Dispose();
-        _watcher = null;
-        _gitLoadCts?.Cancel();
-        _gitLoadCts = null;
-
-        _multiRootStates = next;
-        OnPropertyChanged(nameof(IsMultiRootWorkspace));
+        foreach (var state in next.Values.Where(s => s.SelectedRootOption is null)) // 見出しは仮想フォルダーを映せない
+            (state.SelectedRootOption, state.DisplayedPath) = (state.RootOptions[0], state.FolderPath);
         RebuildMultiRootNodes();
     }
 
@@ -818,36 +519,20 @@ public sealed partial class FolderTreeViewModel : FileOperationsViewModel
     /// の展開・フォーカス状態は保たれる）。その後、フォルダーごとに Git 状態の読込・監視を開始する。</summary>
     private void RebuildMultiRootNodes()
     {
-        var desired = new List<FileNodeViewModel>();
-        foreach (var folder in _workspace.Folders)
-        {
-            var state = _multiRootStates[folder];
-            desired.Add(new FileNodeViewModel(state.DisplayedPath, true, this, state.FolderPath,
+        ReconcileChildrenCore(Nodes, _workspace.Folders.Select(folder => _roots[folder])
+            .Select(state => new FileNodeViewModel(state.DisplayedPath, true, this, state.FolderPath,
                 isWorkspaceFolderRoot: true,
                 rootSwitchOptions: state.RootOptions,
-                selectedRootSwitchOption: state.SelectedRootOption));
-            if (state.Watcher is null)
-                StartWatchingRootState(state);
-        }
-
-        ReconcileChildrenCore(Nodes, desired);
+                selectedRootSwitchOption: state.SelectedRootOption)).ToList());
 
         // diff/reuse で Nodes に入った実インスタンス（新規 or 再利用）を state.HeaderNode として記録する。
         foreach (var node in Nodes)
-            if (_multiRootStates.TryGetValue(node.RootKey, out var state))
+            if (_roots.TryGetValue(node.RootKey, out var state))
                 state.HeaderNode = node;
 
-        HasVisibleNodes = Nodes.Count > 0;
-        NeedsFolder = false;
-        EmptyMessage = Nodes.Count == 0 ? NoFolderMessage : "";
-
-        RefreshGitStateAsync();
-    }
-
-    private void StartWatchingRootState(FolderTreeRootState state)
-    {
-        state.Watcher = new DebouncedFolderWatcher(() => RefreshRootState(state));
-        state.Watcher.Watch(ExistingWatchPath(state.DisplayedPath, state.FolderPath));
+        ShowEmptyMessage("");
+        FilterStatus = DescribeFilter(GitTreeState.Empty);
+        RefreshWorkspace();
     }
 
     // ピン先が消えている間は、作成を検知できる最寄りの既存親（ただしワークスペース内）を監視する。

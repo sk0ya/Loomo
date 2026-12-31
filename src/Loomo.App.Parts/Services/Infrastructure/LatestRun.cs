@@ -16,6 +16,16 @@ public sealed class LatestRun
         return next.Token;
     }
 
+    /// <summary><paramref name="run"/> を始めて<b>から</b>前の回を取り消す。取り消しに時間がかかる仕事（git のプロセスを木ごと
+    /// 止めるなど）では、先に取り消すと、待っている側が「次の回は無い」と見て抜けてしまう。</summary>
+    public void Start(Action<CancellationToken> run)
+    {
+        var next = new CancellationTokenSource();
+        var previous = Interlocked.Exchange(ref _current, next);
+        run(next.Token);
+        previous?.Cancel();
+    }
+
     /// <summary>走っている回を捨てる（次は始めない）。</summary>
     public void Cancel() => Interlocked.Exchange(ref _current, null)?.Cancel();
 }

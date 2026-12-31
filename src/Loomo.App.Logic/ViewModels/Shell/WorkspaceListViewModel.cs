@@ -1,9 +1,6 @@
 using System.Collections.ObjectModel;
-using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Microsoft.Win32;
-using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.Core.Files;
 
 namespace sk0ya.Loomo.App.ViewModels;
@@ -57,20 +54,16 @@ public sealed partial class WorkspaceEntryViewModel : ObservableObject
     [ObservableProperty] private bool _isNested;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Label))]
-    [NotifyPropertyChangedFor(nameof(ToolTip))]
+    [NotifyPropertyChangedFor(nameof(Label), nameof(ToolTip))]
     private string _name;
 
     /// <summary>ユーザーが付けた表示名（null ならフォルダ名を出す）。</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Label))]
-    [NotifyPropertyChangedFor(nameof(HasCustomName))]
-    [NotifyPropertyChangedFor(nameof(ToolTip))]
+    [NotifyPropertyChangedFor(nameof(Label), nameof(HasCustomName), nameof(ToolTip))]
     private string? _customName;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(LastUsedLabel))]
-    [NotifyPropertyChangedFor(nameof(ToolTip))]
+    [NotifyPropertyChangedFor(nameof(LastUsedLabel), nameof(ToolTip))]
     private DateTime _lastUsedUtc;
 
     [ObservableProperty] private bool _isActive;
@@ -219,19 +212,14 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
     [RelayCommand]
     private void OpenFolder()
     {
-        var dlg = new OpenFolderDialog { Title = "ワークスペースフォルダを選択" };
-        if (dlg.ShowDialog() == true)
-            ActivateFolder(dlg.FolderName);
+        if (FilePicker.Folder("ワークスペースフォルダを選択") is { } folder)
+            ActivateFolder(folder);
     }
 
     [RelayCommand]
     private void ActivateWorkspace(WorkspaceEntryViewModel? entry)
     {
-        if (entry is null)
-            return;
-
-        var snapshot = FindSnapshot(entry.Id);
-        if (snapshot is not null)
+        if (entry is not null && FindSnapshot(entry.Id) is { } snapshot)
             Activate(snapshot);
     }
 
@@ -242,21 +230,7 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
     public async Task ActivateWorkspaceAsync(
         WorkspaceEntryViewModel? entry, CancellationToken ct = default)
     {
-        if (entry is null)
-            return;
-
-        var snapshot = FindSnapshot(entry.Id);
-        if (snapshot is null)
-            return;
-
-        if (_state.ActiveWorkspaceId == snapshot.Id)
-        {
-            snapshot.LastUsedUtc = DateTime.UtcNow;
-            Record(snapshot);
-            RefreshEntries();
-            return;
-        }
-        if (OpenElsewhere?.Invoke(snapshot) == true)
+        if (entry is null || FindSnapshot(entry.Id) is not { } snapshot || StaysHere(snapshot))
             return;
 
         var loaded = await _rooms.LoadWorkspaceAsync(snapshot.Id, ct).ConfigureAwait(true);
@@ -387,11 +361,7 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanRemoveWorkspace))]
     private void RemoveWorkspace(WorkspaceEntryViewModel? entry)
     {
-        if (entry is null)
-            return;
-
-        var snapshot = FindSnapshot(entry.Id);
-        if (snapshot is null)
+        if (entry is null || FindSnapshot(entry.Id) is null)
             return;
 
         if (_state.ActiveWorkspaceId == entry.Id)
@@ -539,16 +509,7 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
 
     /// <summary>そのフォルダーを根にする部屋を最後に開いた時刻（部屋が無ければ null）。ワークツリーの片付け（§24.55）用。</summary>
     public DateTime? LastUsedOfRoot(string path)
-    {
-        try
-        {
-            return FindByRoot(Path.GetFullPath(path)) is { LastUsedUtc: var used } && used != default ? used : null;
-        }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
-        {
-            return null;
-        }
-    }
+        => FindByRoot(path) is { LastUsedUtc: var used } && used != default ? used : null;
 
     private static bool SamePath(string a, string? b)
         => WorkspacePaths.IsWithin(a, b) && WorkspacePaths.IsWithin(b, a);
@@ -563,9 +524,7 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
     {
         TakeInOtherRooms();   // 別の Loomo が同じフォルダーを載せていたら、それを開く（同じフォルダーの行を 2 つ作らない）
         var fullPath = Path.GetFullPath(path);
-        var snapshot = _state.Workspaces.FirstOrDefault(w =>
-            string.Equals(Path.GetFullPath(w.RootPath), fullPath, StringComparison.OrdinalIgnoreCase));
-
+        var snapshot = FindByRoot(fullPath);
         if (snapshot is null)
         {
             snapshot = new WorkspaceSnapshot
@@ -611,8 +570,7 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
     {
         if (ActiveWorkspace is { IsDetailsLoaded: true } active)
             SaveSnapshot(active);
-        _rooms.Flush();
-        _catalog.Flush();
+        Flush();
     }
 
     /// <summary>一覧で「いま開いている」とする行を変える（箱の一覧：開くのは部屋なので、ここでは印だけ）。</summary>
@@ -700,14 +658,7 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
     /// 今開いている部屋そのものなら呼ばない。</param>
     private void Activate(WorkspaceSnapshot snapshot, Action<WorkspaceSnapshot>? adjust = null)
     {
-        if (_state.ActiveWorkspaceId == snapshot.Id)
-        {
-            snapshot.LastUsedUtc = DateTime.UtcNow;
-            Record(snapshot);
-            RefreshEntries();
-            return;
-        }
-        if (OpenElsewhere?.Invoke(snapshot) == true)
+        if (StaysHere(snapshot))
             return;
 
         var loaded = _rooms.LoadWorkspace(snapshot.Id);
@@ -734,15 +685,24 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
         return loaded;
     }
 
+    /// <summary>もう開いているなら、最後に使った時刻だけ改めて true。</summary>
+    private bool TouchIfActive(WorkspaceSnapshot snapshot)
+    {
+        if (_state.ActiveWorkspaceId != snapshot.Id)
+            return false;
+        snapshot.LastUsedUtc = DateTime.UtcNow;
+        Record(snapshot);
+        RefreshEntries();
+        return true;
+    }
+
+    /// <summary>ここで切り替えなくてよいか（もう開いている・ほかの部屋で見せた）。</summary>
+    private bool StaysHere(WorkspaceSnapshot snapshot) => TouchIfActive(snapshot) || OpenElsewhere?.Invoke(snapshot) == true;
+
     private void ActivateLoaded(WorkspaceSnapshot snapshot)
     {
-        if (_state.ActiveWorkspaceId == snapshot.Id)
-        {
-            snapshot.LastUsedUtc = DateTime.UtcNow;
-            Record(snapshot);
-            RefreshEntries();
+        if (TouchIfActive(snapshot))
             return;
-        }
 
         snapshot.LastUsedUtc = DateTime.UtcNow;
         _state.ActiveWorkspaceId = snapshot.Id;

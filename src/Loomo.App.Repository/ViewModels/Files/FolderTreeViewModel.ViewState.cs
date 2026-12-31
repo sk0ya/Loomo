@@ -1,6 +1,4 @@
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
+using sk0ya.Loomo.Core.Files;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
@@ -78,7 +76,7 @@ public sealed partial class FolderTreeViewModel
             _pendingSelectedPath = null;
         }
         else
-            RemovePendingWhere(p => roots.Any(root => IsPathWithinSafe(p, root)));
+            RemovePendingWhere(p => roots.Any(root => WorkspacePaths.IsWithin(root, p)));
 
         if (selected is not null)
         {
@@ -124,11 +122,8 @@ public sealed partial class FolderTreeViewModel
         if (_pendingExpandedPaths.Count == 0 && _pendingSelectedPath is null)
             return;
 
-        var roots = (_multiRootStates.Count > 0
-                ? _multiRootStates.Values.SelectMany(s => new[] { s.FolderPath, s.DisplayedPath }.OfType<string>())
-                : new[] { _workspaceRoot, _currentRoot }.OfType<string>())
-            .ToList();
-        RemovePendingWhere(p => !roots.Any(root => IsPathWithinSafe(p, root)));
+        var roots = _roots.Values.SelectMany(s => new[] { s.FolderPath, s.DisplayedPath }).ToList();
+        RemovePendingWhere(p => !roots.Any(root => WorkspacePaths.IsWithin(root, p)));
     }
 
     private void RemovePendingWhere(Func<string, bool> predicate)
@@ -136,12 +131,5 @@ public sealed partial class FolderTreeViewModel
         _pendingExpandedPaths.RemoveWhere(p => predicate(p));
         if (_pendingSelectedPath is not null && predicate(_pendingSelectedPath))
             _pendingSelectedPath = null;
-    }
-
-    private static bool IsPathWithinSafe(string path, string directory)
-    {
-        try { return IsPathWithin(path, directory); }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
-        { return false; }
     }
 }

@@ -86,28 +86,32 @@ public sealed class WorkItemsScene : IScene
             _vm.TakeIn(Organization, AzureDevOpsPatStore.CreateHeader("x"), []);
             _vm.StatusText = "";
             _vm.EmptyText = "";
-            Set("_checkedSignIn", true);
+            Set("SignInChecked", true);
             _vm.ErrorText = "サインインしていません。上の「Microsoft アカウントでサインイン」を押してください。";
             Notify();
         }),
         new SceneStep("rejected", () =>
         {
             SetAccount("someone.with.a.long.name@contoso-engineering.example.com");
-            Set("_signInRejected", true);
+            Set("SignInRejected", true);
             _vm.ErrorText = "Azure DevOps が HTTP 401 Unauthorized を返しました: TF400813: The user is not authorized to access this resource.";
             Notify();
         }),
         new SceneStep("signed-in-settings", () =>
         {
-            Set("_signInRejected", false);
+            Set("SignInRejected", false);
             _vm.ErrorText = "";
             _vm.IsSettingsVisible = true;
             Notify();
         }),
     ];
 
-    private void Set(string field, object value)
-        => typeof(WorkItemsViewModel).GetField(field, BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(_vm, value);
+    /// <summary>サインインの様子（読みに行った・断られた）を、読みに行かずに作る。</summary>
+    private void Set(string property, object value)
+    {
+        var access = typeof(WorkItemsViewModel).GetField("_access", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(_vm)!;
+        access.GetType().GetProperty(property)!.SetValue(access, value);
+    }
 
     private void SetAccount(string account)
         => typeof(AzureDevOpsSignIn).GetProperty(nameof(AzureDevOpsSignIn.Account))!.SetValue(_signIn, account);

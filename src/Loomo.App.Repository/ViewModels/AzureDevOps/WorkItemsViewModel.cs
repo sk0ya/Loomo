@@ -1,14 +1,6 @@
-﻿using System.Collections.ObjectModel;
-using System.Diagnostics;
-using System.Net;
+﻿using System.Net;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using sk0ya.Loomo.App.Services;
-using sk0ya.Loomo.Core.Abstractions;
-using sk0ya.Loomo.Core.Harness;
-using sk0ya.Loomo.Core.Settings;
-using sk0ya.Loomo.Services;
-using sk0ya.Loomo.Services.Settings;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
@@ -16,11 +8,6 @@ namespace sk0ya.Loomo.App.ViewModels;
 /// Work Items 一覧の1行（Work Item・PR・見出しのどれか）。種類の文字と ID は出さない——種類は左端の色で分かり、
 /// ID はツールチップとコピーで足りる。そのぶんタイトルに幅を回す。
 /// </summary>
-/// <summary>PR を部屋の中で扱う（§24.27.1）ための接続：Work Items と同じ設定・同じ PAT。</summary>
-public sealed record AzureDevOpsConnection(
-    string OrganizationUrl, IReadOnlyList<AzureDevOpsPrTarget> Targets,
-    System.Net.Http.Headers.AuthenticationHeaderValue Auth);
-
 public sealed partial class WorkItemListRowViewModel(WorkItemListEntry entry, bool hasChildren = false, bool isCollapsed = false) : ObservableObject
 {
     /// <summary>右側に中身を出している行。</summary>
@@ -123,9 +110,8 @@ public sealed partial class WorkItemFilterOption(string value, bool isChecked, A
 /// 自分の Work Items（箱の帯の 📋、§24.140）。部屋では PR を読む機能の接続（<see cref="ConnectAsync"/>）にだけ使う。<b>TaskAzure と同じ方式</b>：設定の組織 URL・プロジェクトで
 /// 自分に割り当たっている未完了の Work Item を引き、設定した PR 対象（プロジェクト/リポジトリ）から自分の進行中の PR を引いて
 /// 紐づく Work Item の下に添える。
-/// <para>認証は<b>職場のアカウントでのサインイン</b>（<see cref="AzureDevOpsSignIn"/>：Azure DevOps MCP サーバーと同じ MSAL）が先。
-/// サインインしていなければ予備として PAT（環境変数 ADO_PAT → 資格情報マネージャー ADO_PAT、<see cref="AzureDevOpsPatStore"/>）を読む。
-/// PAT は古い値が混ざる・期限が切れると一覧が止まったので、PAT で読んでいる間はサインインを勧める帯を出す。</para>
+/// 設定と認証を選んで読むのは <see cref="AzureDevOpsAccess"/>。PAT は古い値が混ざる・期限が切れると一覧が止まったので、
+/// PAT で読んでいる間はサインインを勧める帯を出す。
 /// </summary>
 public sealed partial class WorkItemsViewModel : ObservableObject
 {
@@ -133,16 +119,12 @@ public sealed partial class WorkItemsViewModel : ObservableObject
     private static readonly TimeSpan StaleAfter = TimeSpan.FromMinutes(2);
 
     private readonly LoomoSettings _settings;
-    private readonly SettingsStore _settingsStore;
-    private readonly AzureDevOpsPatStore _pats;
     private readonly AzureDevOpsSignIn _signIn;
     private readonly AzureDevOpsWorkItemClient _client;
+    private readonly AzureDevOpsAccess _access;
+    private readonly LatestRun _loading = new();
     private IReadOnlyList<WorkItemListEntry> _entries = [];
-    private CancellationTokenSource? _loading;
     private DateTime _loadedAt = DateTime.MinValue;
-
-    /// <summary>前回受け付けられた PAT の取得元。</summary>
-    private string? _workingPatSource;
 
     /// <summary>畳んでいる行の鍵（<see cref="WorkItemList.CollapseKey"/>）。更新で一覧を作り直しても畳んだままにする。</summary>
     private readonly HashSet<string> _collapsed = new(StringComparer.Ordinal);
@@ -154,10 +136,9 @@ public sealed partial class WorkItemsViewModel : ObservableObject
         AzureDevOpsPatStore pats, AzureDevOpsSignIn signIn, AzureDevOpsWorkItemClient client)
     {
         _settings = settings;
-        _settingsStore = settingsStore;
-        _pats = pats;
         _signIn = signIn;
         _client = client;
+        _access = new AzureDevOpsAccess(settings, settingsStore, pats, signIn, client);
         var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
         _signIn.Changed += (_, _) => dispatcher.BeginInvoke(NotifySignInChanged);
         LoadSettingsInputs();
@@ -171,35 +152,23 @@ public sealed partial class WorkItemsViewModel : ObservableObject
     public bool IsSignedIn => _signIn.IsSignedIn;
 
     /// <summary>サインインを勧める帯を出すか：一度読みに行ってサインインしていなかった、またはサインインのトークンが受け付けられなかった。</summary>
-    public bool ShowSignIn => _checkedSignIn && (!_signIn.IsSignedIn || _signInRejected);
+    public bool ShowSignIn => _access.SignInChecked && (!_signIn.IsSignedIn || _access.SignInRejected);
 
     /// <summary>帯の説明の1行。</summary>
-    public string SignInHint => _signInRejected
+    public string SignInHint => _access.SignInRejected
         ? $"{_signIn.Account} では読めませんでした。別のアカウントでサインインしてください。"
-        : _usingPat
+        : _access.UsingPat
             ? "いまは PAT（ADO_PAT）で読んでいます。サインインすると PAT の期限切れで止まらなくなります。"
             : "Azure DevOps に職場のアカウントで入ります。";
 
-    public string SignInButtonText => _signInRejected ? "別のアカウントでサインイン" : "Microsoft アカウントでサインイン";
+    public string SignInButtonText => _access.SignInRejected ? "別のアカウントでサインイン" : "Microsoft アカウントでサインイン";
 
     [ObservableProperty] private bool _isSigningIn;
 
-    /// <summary>一度でも読みに行った（それまではサインインの帯を出さない）。</summary>
-    private bool _checkedSignIn;
-
-    /// <summary>サインインのトークンで 401 などが返った（別のテナント・権限なし）。</summary>
-    private bool _signInRejected;
-
-    /// <summary>最後に読めたのが PAT の予備だった。</summary>
-    private bool _usingPat;
-
     private void NotifySignInChanged()
     {
-        OnPropertyChanged(nameof(SignedInAccount));
-        OnPropertyChanged(nameof(IsSignedIn));
-        OnPropertyChanged(nameof(ShowSignIn));
-        OnPropertyChanged(nameof(SignInHint));
-        OnPropertyChanged(nameof(SignInButtonText));
+        foreach (var name in new[] { nameof(SignedInAccount), nameof(IsSignedIn), nameof(ShowSignIn), nameof(SignInHint), nameof(SignInButtonText) })
+            OnPropertyChanged(name);
     }
 
     /// <summary>普段のブラウザでサインインのページを開き、入れたら読み直す。</summary>
@@ -213,9 +182,7 @@ public sealed partial class WorkItemsViewModel : ObservableObject
             var owner = System.Windows.Application.Current?.MainWindow is { } window
                 ? new System.Windows.Interop.WindowInteropHelper(window).Handle
                 : IntPtr.Zero;
-            var organizationUrl = AzureDevOpsWorkItemClient.NormalizeOrganizationUrl(_settings.AzureDevOps.OrganizationUrl);
-            await _signIn.SignInAsync(organizationUrl, owner, CancellationToken.None);
-            _signInRejected = false;
+            await _access.SignInAsync(owner);
             NotifySignInChanged();
         }
         catch (AzureDevOpsException ex)
@@ -231,49 +198,19 @@ public sealed partial class WorkItemsViewModel : ObservableObject
     [RelayCommand]
     private async Task SignOutAsync()
     {
-        await _signIn.SignOutAsync();
-        _signInRejected = false;
+        await _access.SignOutAsync();
         NotifySignInChanged();
         await RefreshAsync();
     }
 
-    private const string SignInSourcePrefix = "サインイン ";
-
-    /// <summary>試す認証の順：サインインできていればそのトークンだけ。していなければ PAT の候補（前回受け付けられたものを先）。</summary>
-    private async Task<IReadOnlyList<PatCandidate>> AuthCandidatesAsync(string organizationUrl, TaskAzureSettings? taskAzure, CancellationToken token)
-    {
-        _checkedSignIn = true;
-        if (await _signIn.TryGetHeaderSilentAsync(organizationUrl, token) is { } bearer)
-            return [new PatCandidate(bearer.Parameter ?? "", SignInSourcePrefix + _signIn.Account, bearer)];
-        return OrderCandidates(_pats.FindCandidates(taskAzure?.PatEnvVarName));
-    }
-
-    private static bool IsSignInCandidate(PatCandidate candidate) => candidate.Header is not null;
-
-    private void NoteWorkingCandidate(PatCandidate candidate)
-    {
-        if (IsSignInCandidate(candidate))
-            _signInRejected = false;
-        else
-            _workingPatSource = candidate.Source;
-        _usingPat = !IsSignInCandidate(candidate);
-        NotifySignInChanged();
-    }
-
-    private static string NoCredentialMessage(TaskAzureSettings? taskAzure)
-    {
-        var name = taskAzure?.PatEnvVarName ?? AzureDevOpsPatStore.EnvironmentVariable;
-        return $"サインインしていません。上の「Microsoft アカウントでサインイン」を押してください（PAT で読むなら環境変数 {name} か Windows 資格情報マネージャーの {name}）。";
-    }
-
     /// <summary>いま見せている行（フィルター後）。</summary>
-    public ObservableCollection<WorkItemListRowViewModel> Items { get; } = new();
+    public RowCollection<WorkItemListRowViewModel> Items { get; } = new();
 
     /// <summary>状態の選択肢（取れた Work Item に現れたものだけ）。1つも ☑ が無ければ絞らない。</summary>
-    public ObservableCollection<WorkItemFilterOption> StateOptions { get; } = new();
+    public RowCollection<WorkItemFilterOption> StateOptions { get; } = new();
 
     /// <summary>種類の選択肢。</summary>
-    public ObservableCollection<WorkItemFilterOption> TypeOptions { get; } = new();
+    public RowCollection<WorkItemFilterOption> TypeOptions { get; } = new();
 
     /// <summary>状態の絞り込みボタンの文字（選んだものを並べる）。</summary>
     public string StateFilterLabel => FilterLabel("状態", StateOptions);
@@ -346,44 +283,10 @@ public sealed partial class WorkItemsViewModel : ObservableObject
             WorkStartRequested?.Invoke(new WorkTicket(WorkTicketSource.AzureBoards, item.Id, item.Title, item.WebUrl));
     }
 
-    /// <summary>
-    /// PR 用の接続を作る。Work Items の一覧と同じ設定（TaskAzure から取り込んだものを含む）・同じ PAT の候補を、
-    /// 同じ順（前回受け付けられたものを先）で試す。読むだけの照会にしか使わない（書き込み口は持たない）。
-    /// 設定や PAT が足りなければ、何を足せばよいかを <see cref="AzureDevOpsException"/> の文言にして投げる。
-    /// </summary>
     public AzureDevOpsWorkItemClient Client => _client;
 
-    public async Task<AzureDevOpsConnection> ConnectAsync(CancellationToken cancellationToken)
-    {
-        var taskAzure = TaskAzureSettings.TryLoad();
-        ImportFromTaskAzureIfEmpty(taskAzure);
-        var settings = _settings.AzureDevOps;
-        var organizationUrl = AzureDevOpsWorkItemClient.NormalizeOrganizationUrl(settings.OrganizationUrl);
-        if (organizationUrl.Length == 0)
-            throw new AzureDevOpsException("組織 URL が設定されていません（タイトルバーの Work Items の設定、または TaskAzure の設定）。");
-        var targets = settings.PrTargets
-            .Where(t => t.Project.Trim().Length > 0 && t.Repository.Trim().Length > 0)
-            .Select(t => new AzureDevOpsPrTarget(t.Project.Trim(), t.Repository.Trim())).ToList();
-        if (targets.Count == 0)
-            throw new AzureDevOpsException("PR を引くリポジトリ（PR 対象）が設定されていません。タイトルバーの Work Items の設定で足してください。");
-        var candidates = await AuthCandidatesAsync(organizationUrl, taskAzure, cancellationToken);
-        if (candidates.Count == 0)
-            throw new AzureDevOpsException(NoCredentialMessage(taskAzure));
-        foreach (var candidate in candidates)
-        {
-            var auth = candidate.Header ?? AzureDevOpsPatStore.CreateHeader(candidate.Pat);
-            try
-            {
-                await _client.GetCurrentUserIdAsync(organizationUrl, auth, cancellationToken);
-                if (!IsSignInCandidate(candidate)) _workingPatSource = candidate.Source;
-                return new AzureDevOpsConnection(organizationUrl, targets, auth);
-            }
-            catch (AzureDevOpsException ex) when (ex.IsAuthentication && candidate != candidates[^1])
-            {
-            }
-        }
-        throw new AzureDevOpsException("PAT が受け付けられませんでした。", isAuthentication: true);   // ループの最後は必ず投げるか返す
-    }
+    /// <summary>PR 用の接続を作る（<see cref="AzureDevOpsAccess.ConnectAsync"/>）。</summary>
+    public Task<AzureDevOpsConnection> ConnectAsync(CancellationToken cancellationToken) => _access.ConnectAsync(cancellationToken);
 
     partial void OnIsShownChanged(bool value)
     {
@@ -501,21 +404,9 @@ public sealed partial class WorkItemsViewModel : ObservableObject
     [RelayCommand]
     private async Task SaveSettingsAsync()
     {
-        var a = _settings.AzureDevOps;
-        a.OrganizationUrl = AzureDevOpsWorkItemClient.NormalizeOrganizationUrl(OrganizationUrlInput ?? "");
-        a.Project = (ProjectInput ?? "").Trim();
-        a.PrTargets.Clear();
-        foreach (var line in (PrTargetsInput ?? "").Split('\n'))
-        {
-            var slash = line.IndexOf('/');
-            if (slash <= 0) continue;
-            var project = line[..slash].Trim();
-            var repository = line[(slash + 1)..].Trim();
-            if (project.Length > 0 && repository.Length > 0)
-                a.PrTargets.Add(new AzureDevOpsPrTargetSettings { Project = project, Repository = repository });
-        }
-        try { _settingsStore.Save(_settings); }
-        catch { /* 保存に失敗しても、この起動中は効かせる */ }
+        _access.Save(AzureDevOpsWorkItemClient.NormalizeOrganizationUrl(OrganizationUrlInput ?? ""), (ProjectInput ?? "").Trim(),
+            (PrTargetsInput ?? "").Split('\n').Select(line => line.Split('/', 2, StringSplitOptions.TrimEntries))
+                .Where(parts => parts is [{ Length: > 0 }, { Length: > 0 }]).Select(parts => (parts[0], parts[1])).ToList());
         IsSettingsVisible = false;
         await RefreshAsync();
     }
@@ -523,22 +414,14 @@ public sealed partial class WorkItemsViewModel : ObservableObject
     [RelayCommand]
     private async Task RefreshAsync()
     {
-        _loading?.Cancel();
-        var cts = _loading = new CancellationTokenSource();
-        var token = cts.Token;
-        IReadOnlyList<PatCandidate> triedPats = [];
-        string? settingsHint = null;
+        var token = _loading.Next();
         IsLoading = true;
         ErrorText = "";
         StatusText = "読み込み中…";
         try
         {
-            var taskAzure = TaskAzureSettings.TryLoad();
-            ImportFromTaskAzureIfEmpty(taskAzure);
-            var settings = _settings.AzureDevOps;
-            var organizationUrl = AzureDevOpsWorkItemClient.NormalizeOrganizationUrl(settings.OrganizationUrl);
-            var project = settings.Project.Trim();
-            if (organizationUrl.Length == 0 || project.Length == 0)
+            if (_access.ImportFromTaskAzure()) LoadSettingsInputs();
+            if (_access.OrganizationUrl.Length == 0 || _access.Project.Length == 0)
             {
                 OrganizationName = "";
                 SetEntries([]);
@@ -548,135 +431,24 @@ public sealed partial class WorkItemsViewModel : ObservableObject
                 IsSettingsVisible = true;
                 return;
             }
-            OrganizationName = project;
-            settingsHint = DifferenceFromTaskAzure(taskAzure, organizationUrl, project);
-
-            var candidates = await AuthCandidatesAsync(organizationUrl, taskAzure, token);
-            NotifySignInChanged();
-            if (candidates.Count == 0)
-            {
-                StatusText = "";
-                ErrorText = NoCredentialMessage(taskAzure);
-                return;
-            }
-
-            // PAT の候補を順に試す：受け付けられなかった（203 のサインイン画面・401）ときだけ次へ。
-            // 起動時に握った古い環境変数が、TaskAzure の使っている今の PAT を隠していることがある。
-            IReadOnlyList<AzureDevOpsWorkItem>? items = null;
-            System.Net.Http.Headers.AuthenticationHeaderValue? auth = null;
-            var tried = new List<PatCandidate>();
-            triedPats = tried;
-            foreach (var candidate in candidates)
-            {
-                tried.Add(candidate);
-                auth = candidate.Header ?? AzureDevOpsPatStore.CreateHeader(candidate.Pat);
-                try
-                {
-                    items = await _client.GetMyWorkItemsAsync(organizationUrl, project, auth, token);
-                    NoteWorkingCandidate(candidate);
-                    break;
-                }
-                catch (AzureDevOpsException ex) when (ex.IsAuthentication && candidate != candidates[^1])
-                {
-                }
-            }
-            // ループは成功して抜けるか、最後の候補の失敗を投げるかのどちらか。ここでは必ず取れている。
-            var workItems = items!;
-            var header = auth!;
-            triedPats = [];
-            var targets = settings.PrTargets.Select(t => new AzureDevOpsPrTarget(t.Project, t.Repository)).ToList();
-            var prsTask = LoadPullRequestsAsync(organizationUrl, targets, header, token);
-            // 自分の Task の親（Story など）が自分の担当でなくても、見出しとして取ってくる。
-            var itemIds = workItems.Select(i => i.Id).ToHashSet();
-            var missingParents = workItems.Select(i => i.ParentId)
-                .Where(id => id != 0 && !itemIds.Contains(id)).Distinct().ToList();
-            IReadOnlyList<AzureDevOpsWorkItem> parents = [];
-            if (missingParents.Count > 0)
-            {
-                try { parents = await _client.GetWorkItemsByIdsAsync(organizationUrl, project, missingParents, header, token); }
-                catch (Exception ex) when (ex is not OperationCanceledException) { /* 親が取れなくても一覧は出す */ }
-            }
-            var (prs, prError) = await prsTask;
+            OrganizationName = _access.Project;
+            var read = await _access.ReadMineAsync(token);
             if (token.IsCancellationRequested) return;
-
-            TakeIn(organizationUrl, header, WorkItemList.Build(WorkItemTree.Arrange(workItems, parents), prs));
-            var prPart = targets.Count > 0 ? $" ・ PR {prs.Count} 件" : "";
-            StatusText = $"{workItems.Count} 件{prPart} ・ 更新 {DateTime.Now:HH:mm}";
-            if (prError is not null)
-                ErrorText = prError;
-        }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
-        {
+            TakeIn(read.OrganizationUrl, read.Auth, read.Entries);
+            StatusText = read.Summary;
+            ErrorText = read.Warning;
         }
         catch (Exception ex)
         {
             // どんな失敗でもアプリは落とさない（⟳・F5 の非同期コマンドから例外が漏れると落ちる）。
+            if (token.IsCancellationRequested) return;
             StatusText = "";
-            if (ex is AzureDevOpsException { IsAuthentication: true } && triedPats.Any(IsSignInCandidate))
-            {
-                _signInRejected = true;
-                NotifySignInChanged();
-            }
-            var message = ex switch
-            {
-                TaskCanceledException => "Azure DevOps への接続がタイムアウトしました。",
-                AzureDevOpsException { IsAuthentication: true } when triedPats.Count > 0
-                    => $"{ex.Message}\n試したもの: {string.Join("、", triedPats.Select(c => c.Source))}",
-                _ => ex.Message,
-            };
-            ErrorText = settingsHint is null ? message : $"{message}\n{settingsHint}";
+            ErrorText = _access.Explain(ex);
         }
         finally
         {
-            if (ReferenceEquals(_loading, cts))
-                IsLoading = false;
-        }
-    }
-
-    /// <summary>前回受け付けられた PAT の取得元を先に試す（毎回だめな候補から叩かない）。</summary>
-    private IReadOnlyList<PatCandidate> OrderCandidates(IReadOnlyList<PatCandidate> candidates)
-        => candidates.OrderBy(c => c.Source == _workingPatSource ? 0 : 1).ToList();
-
-    /// <summary>Loomo 側が未設定なら、TaskAzure の設定（組織 URL・プロジェクト・PR 対象）をそのまま取り込む。</summary>
-    private void ImportFromTaskAzureIfEmpty(TaskAzureSettings? taskAzure)
-    {
-        var a = _settings.AzureDevOps;
-        if (taskAzure is null || (a.OrganizationUrl.Trim().Length > 0 && a.Project.Trim().Length > 0)) return;
-        a.OrganizationUrl = taskAzure.OrganizationUrl;
-        a.Project = taskAzure.Project;
-        if (a.PrTargets.Count == 0)
-            foreach (var t in taskAzure.PrTargets)
-                a.PrTargets.Add(new AzureDevOpsPrTargetSettings { Project = t.Project, Repository = t.Repository });
-        try { _settingsStore.Save(_settings); }
-        catch { /* 保存に失敗しても、この起動中は効かせる */ }
-        LoadSettingsInputs();
-    }
-
-    /// <summary>失敗したとき、TaskAzure（動いている方）と値が違えばそれを言う。写し間違いがいちばん見つけにくい。</summary>
-    private static string? DifferenceFromTaskAzure(TaskAzureSettings? taskAzure, string organizationUrl, string project)
-    {
-        if (taskAzure is null) return null;
-        var differences = new List<string>();
-        var theirs = AzureDevOpsWorkItemClient.NormalizeOrganizationUrl(taskAzure.OrganizationUrl);
-        if (!string.Equals(theirs, organizationUrl, StringComparison.OrdinalIgnoreCase))
-            differences.Add($"組織 URL（TaskAzure: {theirs}）");
-        if (!string.Equals(taskAzure.Project, project, StringComparison.Ordinal))
-            differences.Add($"プロジェクト（TaskAzure: {taskAzure.Project}）");
-        return differences.Count == 0 ? null : $"TaskAzure の設定と違います: {string.Join("、", differences)}";
-    }
-
-    /// <summary>PR を引く（TaskAzure と同じ：設定した PR 対象ごと）。失敗しても Work Item は出したいので、例外にせず一言にして返す。</summary>
-    private async Task<(IReadOnlyList<AzureDevOpsPullRequest> Prs, string? Error)> LoadPullRequestsAsync(
-        string organizationUrl, IReadOnlyList<AzureDevOpsPrTarget> targets,
-        System.Net.Http.Headers.AuthenticationHeaderValue auth, CancellationToken token)
-    {
-        try
-        {
-            return (await _client.GetMyPullRequestsAsync(organizationUrl, targets, auth, token), null);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            return ([], $"PR を取得できませんでした: {ex.Message}");
+            NotifySignInChanged();
+            if (!token.IsCancellationRequested) IsLoading = false;
         }
     }
 
@@ -699,16 +471,14 @@ public sealed partial class WorkItemsViewModel : ObservableObject
     }
 
     /// <summary>選択肢を取れた値で作り直す。☑ は値で引き継ぎ、消えた値の ☑ は捨てる（見えない条件で全部消えないように）。</summary>
-    private void ResetOptions(ObservableCollection<WorkItemFilterOption> options, IEnumerable<string> values)
+    private void ResetOptions(RowCollection<WorkItemFilterOption> options, IEnumerable<string> values)
     {
         var distinct = values.Where(v => v.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(v => v, StringComparer.CurrentCulture).ToList();
         if (options.Select(o => o.Value).SequenceEqual(distinct))
             return;
         var checkedValues = options.Where(o => o.IsChecked).Select(o => o.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        options.Clear();
-        foreach (var value in distinct)
-            options.Add(new WorkItemFilterOption(value, checkedValues.Contains(value), OnFilterOptionChanged));
+        options.ReplaceAll(distinct.Select(value => new WorkItemFilterOption(value, checkedValues.Contains(value), OnFilterOptionChanged)));
     }
 
     private void OnFilterOptionChanged()
@@ -733,16 +503,11 @@ public sealed partial class WorkItemsViewModel : ObservableObject
         var searching = FilterText.Trim().Length > 0;
         bool IsCollapsed(int i) => !searching && WorkItemList.CollapseKey(_entries[i]) is { } key && _collapsed.Contains(key);
         var shown = WorkItemList.Collapse(_entries, visible, IsCollapsed);
-        Items.Clear();
-        for (var i = 0; i < _entries.Count; i++)
-            if (shown[i])
-                Items.Add(new WorkItemListRowViewModel(_entries[i], hasChildren[i], hasChildren[i] && IsCollapsed(i)));
+        Items.ReplaceAll(Enumerable.Range(0, _entries.Count).Where(i => shown[i])
+            .Select(i => new WorkItemListRowViewModel(_entries[i], hasChildren[i], hasChildren[i] && IsCollapsed(i))));
         Reselect();
-        OnPropertyChanged(nameof(StateFilterLabel));
-        OnPropertyChanged(nameof(TypeFilterLabel));
-        OnPropertyChanged(nameof(IsStateFiltered));
-        OnPropertyChanged(nameof(IsTypeFiltered));
-        OnPropertyChanged(nameof(HasAnyFilter));
+        foreach (var name in new[] { nameof(StateFilterLabel), nameof(TypeFilterLabel), nameof(IsStateFiltered), nameof(IsTypeFiltered), nameof(HasAnyFilter) })
+            OnPropertyChanged(name);
         EmptyText = Items.Count > 0 ? ""
             : _entries.Count > 0 ? "条件に合うものはありません。"
             : _loadedAt != DateTime.MinValue ? "割り当たっている Work Item も進行中の PR もありません。" : "";

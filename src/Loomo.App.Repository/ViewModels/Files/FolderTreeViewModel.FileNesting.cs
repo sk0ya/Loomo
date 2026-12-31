@@ -75,8 +75,7 @@ public sealed partial class FolderTreeViewModel
     private void ApplyFileNestingChange()
     {
         _fileNesting = null;
-        try { _settingsStore?.Save(_settings!); }
-        catch { /* 永続化失敗でも表示の切替自体は効かせる */ }
+        SettingsStore.Change(_settingsStore, _settings);
         // 差分更新（同一インスタンス再利用）で組み直すので、展開・選択はそのまま残る。
         RefreshWorkspace();
     }
