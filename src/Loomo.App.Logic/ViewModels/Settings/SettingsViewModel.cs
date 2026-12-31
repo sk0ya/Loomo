@@ -1,15 +1,7 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Collections.ObjectModel;
-using System.IO;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
+using System.ComponentModel;
+using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using sk0ya.Loomo.Core.Abstractions;
-using sk0ya.Loomo.Core.Models;
-using sk0ya.Loomo.App.Services;
+using sk0ya.Loomo.Services.Formatting;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
@@ -17,8 +9,9 @@ namespace sk0ya.Loomo.App.ViewModels;
 /// 編集内容は共有の <see cref="LoomoSettings"/>（Singleton）へ書き戻し、変更のたびにファイルへ永続化する。</summary>
 public sealed partial class SettingsViewModel : ObservableObject
 {
-    private readonly SettingsPersistenceHandler _persistence;
-    // 初期ロード中の代入で自動保存（Persist）が走らないようにするためのガード。
+    private readonly LoomoSettings _settings;
+    private readonly SettingsStore _store;
+    // 初期ロード中の代入で自動保存が走らないようにするためのガード。
     private bool _suppressPersist = true;
 
     public event Action? Saved;
@@ -65,114 +58,70 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _rainbowBrackets = true;
     [ObservableProperty] private bool _smoothScrolling = true;
 
-    public SettingsViewModel(SettingsPersistenceHandler persistence)
+    /// <summary>この画面の欄と、書き戻す先の設定。同じ名前の項目を <see cref="EditorSettings"/>、無ければ
+    /// <see cref="LoomoSettings"/> から探すので、欄を足すときは上に 1 行足すだけでよい。</summary>
+    internal static readonly IReadOnlyDictionary<string, (PropertyInfo Field, PropertyInfo Setting)> Fields =
+        typeof(SettingsViewModel).GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Where(field => field.CanWrite && field.Name is not nameof(Status))
+            .Select(field => (Field: field, Setting: field.Name is nameof(VimEnabled)
+                ? typeof(VimSettings).GetProperty(nameof(VimSettings.Enabled))
+                : typeof(EditorSettings).GetProperty(field.Name) ?? typeof(LoomoSettings).GetProperty(field.Name)))
+            .Where(pair => pair.Setting is not null)
+            .ToDictionary(pair => pair.Field.Name, pair => (pair.Field, pair.Setting!));
+
+    public SettingsViewModel(LoomoSettings settings, SettingsStore store)
     {
-        _persistence = persistence;
-        LoadLocalFields();
+        _settings = settings;
+        _store = store;
+        LoadFields();
     }
 
     /// <summary>設定が外（別のプロセスの設定画面）で変わった：欄へ写して、開いているエディタへ当てさせる。</summary>
     public void TakeInOutsideChange()
     {
-        LoadLocalFields();
+        LoadFields();
         Saved?.Invoke();
     }
 
-    private void LoadLocalFields()
+    private void LoadFields()
     {
-        // 初期ロード中の代入で自動保存が走らないよう抑止する。
         _suppressPersist = true;
-        var form = _persistence.Load();
-        VimEnabled = form.VimEnabled;
-        HighlightWhitespace = form.HighlightWhitespace; ShowLineNumbers = form.ShowLineNumbers;
-        RelativeLineNumbers = form.RelativeLineNumbers; HighlightCurrentLine = form.HighlightCurrentLine;
-        WordWrap = form.WordWrap; ShowMinimap = form.ShowMinimap; ShowIndentGuides = form.ShowIndentGuides;
-        CollapseUsingsOnOpen = form.CollapseUsingsOnOpen;
-        FormatOnSave = form.FormatOnSave;
-        FormatOnSaveExcludedExtensions = form.FormatOnSaveExcludedExtensions;
-        ApplyEditorConfigOnSave = form.ApplyEditorConfigOnSave;
-        AutoClosePairs = form.AutoClosePairs; ShowInlayHints = form.ShowInlayHints;
-        ShowCaretLineBlame = form.ShowCaretLineBlame;
-        GitAutoFetch = form.GitAutoFetch;
-        SelfUpdateFromSource = form.SelfUpdateFromSource;
-        PersistUndoHistory = form.PersistUndoHistory;
-        LinkedEditing = form.LinkedEditing;
-        TabWidth = form.TabWidth; UseSpacesForTab = form.UseSpacesForTab;
-        ImagePasteDirectory = form.ImagePasteDirectory; ImagePasteFileName = form.ImagePasteFileName;
-        ImagePasteAltText = form.ImagePasteAltText;
-        InlineSuggest = form.InlineSuggest;
-        StickyLines = form.StickyLines; ShowBreadcrumb = form.ShowBreadcrumb; YankHighlight = form.YankHighlight;
-        RainbowBrackets = form.RainbowBrackets; SmoothScrolling = form.SmoothScrolling;
+        foreach (var (field, setting) in Fields.Values)
+        {
+            var value = setting.GetValue(OwnerOf(setting));
+            field.SetValue(this, value is List<string> extensions ? FormatOnSavePolicy.FormatExtensions(extensions) : value);
+        }
         _suppressPersist = false;
     }
 
-    // 「保存」ボタンは廃止。各項目の変更はその場で共有 LoomoSettings へ反映し、ファイルへ即永続化する。
-    partial void OnVimEnabledChanged(bool value) => Persist();
-    partial void OnHighlightWhitespaceChanged(bool value) => Persist();
-    partial void OnShowLineNumbersChanged(bool value) => Persist();
-    partial void OnRelativeLineNumbersChanged(bool value) => Persist();
-    partial void OnHighlightCurrentLineChanged(bool value) => Persist();
-    partial void OnWordWrapChanged(bool value) => Persist();
-    partial void OnShowMinimapChanged(bool value) => Persist();
-    partial void OnShowIndentGuidesChanged(bool value) => Persist();
-    partial void OnCollapseUsingsOnOpenChanged(bool value) => Persist();
-    partial void OnFormatOnSaveChanged(bool value) => Persist();
-    partial void OnFormatOnSaveExcludedExtensionsChanged(string value) => Persist();
-    partial void OnApplyEditorConfigOnSaveChanged(bool value) => Persist();
-    partial void OnAutoClosePairsChanged(bool value) => Persist();
-    partial void OnLinkedEditingChanged(bool value) => Persist();
-    partial void OnShowInlayHintsChanged(bool value) => Persist();
-    partial void OnShowCaretLineBlameChanged(bool value) => Persist();
-    partial void OnGitAutoFetchChanged(bool value) => Persist();
-    partial void OnSelfUpdateFromSourceChanged(bool value) => Persist();
-    partial void OnPersistUndoHistoryChanged(bool value) => Persist();
-    partial void OnTabWidthChanged(int value) => Persist();
-    partial void OnUseSpacesForTabChanged(bool value) => Persist();
-    partial void OnImagePasteDirectoryChanged(string value) => Persist();
-    partial void OnImagePasteFileNameChanged(string value) => Persist();
-    partial void OnImagePasteAltTextChanged(string value) => Persist();
-    partial void OnInlineSuggestChanged(bool value) => Persist();
-    partial void OnStickyLinesChanged(bool value) => Persist();
-    partial void OnShowBreadcrumbChanged(bool value) => Persist();
-    partial void OnYankHighlightChanged(bool value) => Persist();
-    partial void OnRainbowBracketsChanged(bool value) => Persist();
-    partial void OnSmoothScrollingChanged(bool value) => Persist();
+    private object OwnerOf(PropertyInfo setting)
+        => setting.DeclaringType == typeof(EditorSettings) ? _settings.Editor
+            : setting.DeclaringType == typeof(VimSettings) ? _settings.Vim : _settings;
 
-    /// <summary>変更を共有 <see cref="LoomoSettings"/> へ即時反映し、ファイルへ永続化する。
-    /// 「保存」ボタンを廃した代わりに、各項目の変更時に自動で呼ばれる（初期ロード中は抑止）。</summary>
-    private void Persist()
+    /// <summary>欄が変わったら、その場で共有の設定へ書き戻してファイルへ保存する（「保存」ボタンは無い）。</summary>
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
     {
-        if (_suppressPersist) return;
+        base.OnPropertyChanged(e);
+        if (_suppressPersist || e.PropertyName is not { } name || !Fields.TryGetValue(name, out var pair)) return;
 
-        var result = _persistence.Save(new SettingsFormState
+        var value = pair.Field.GetValue(this);
+        pair.Setting.SetValue(OwnerOf(pair.Setting), value switch
         {
-            VimEnabled = VimEnabled, HighlightWhitespace = HighlightWhitespace, ShowLineNumbers = ShowLineNumbers,
-            RelativeLineNumbers = RelativeLineNumbers, HighlightCurrentLine = HighlightCurrentLine,
-            WordWrap = WordWrap, ShowMinimap = ShowMinimap, ShowIndentGuides = ShowIndentGuides,
-            CollapseUsingsOnOpen = CollapseUsingsOnOpen,
-            FormatOnSave = FormatOnSave,
-            FormatOnSaveExcludedExtensions = FormatOnSaveExcludedExtensions,
-            ApplyEditorConfigOnSave = ApplyEditorConfigOnSave,
-            AutoClosePairs = AutoClosePairs, ShowInlayHints = ShowInlayHints,
-            ShowCaretLineBlame = ShowCaretLineBlame,
-            GitAutoFetch = GitAutoFetch,
-            SelfUpdateFromSource = SelfUpdateFromSource,
-            PersistUndoHistory = PersistUndoHistory,
-            LinkedEditing = LinkedEditing,
-            TabWidth = TabWidth, UseSpacesForTab = UseSpacesForTab,
-            ImagePasteDirectory = ImagePasteDirectory, ImagePasteFileName = ImagePasteFileName,
-            ImagePasteAltText = ImagePasteAltText,
-            InlineSuggest = InlineSuggest,
-            StickyLines = StickyLines, ShowBreadcrumb = ShowBreadcrumb, YankHighlight = YankHighlight,
-            RainbowBrackets = RainbowBrackets, SmoothScrolling = SmoothScrolling,
+            string text when pair.Setting.PropertyType == typeof(List<string>) => FormatOnSavePolicy.ParseExtensions(text),
+            string text => text.Trim(),
+            int and <= 0 => new EditorSettings().TabWidth,
+            _ => value,
         });
-        ApplyCommandResult(result);
-    }
-
-    /// <summary>永続化の結果を表示する。</summary>
-    private void ApplyCommandResult(SettingsCommandResult result)
-    {
-        Status = result.Message;
-        if (result.Success) Saved?.Invoke();
+        try
+        {
+            _store.Save(_settings);
+            Status = "設定を反映しました（自動保存済み）";
+        }
+        catch (Exception ex)
+        {
+            Status = $"保存に失敗しました: {ex.Message}";
+            return;
+        }
+        Saved?.Invoke();
     }
 }

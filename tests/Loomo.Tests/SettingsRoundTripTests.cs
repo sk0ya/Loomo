@@ -7,8 +7,8 @@ using Xunit;
 namespace sk0ya.Loomo.Tests;
 
 /// <summary>
-/// 設定の項目はどれも、変えて保存したら読み直しても同じ値になる。settings.json へは <c>PersistedSettings</c> という写しを通すので、
-/// 項目を足すときに写しへの足し忘れが起きやすい（2026-12-13 に 19 項目が、設定画面で切り替えても再起動で戻っていた）。
+/// 設定の項目はどれも、変えて保存したら読み直しても同じ値になる。いまは <see cref="LoomoSettings"/> をそのまま書く。
+/// 以前は項目を足すときの写しへの足し忘れで 19 項目が再起動で戻っていた（2026-12-13）。
 /// 単純な型（bool・int・double・string・enum）を、<see cref="LoomoSettings"/> と、その下の設定のまとまり 1 段まで見る。
 /// </summary>
 public class SettingsRoundTripTests

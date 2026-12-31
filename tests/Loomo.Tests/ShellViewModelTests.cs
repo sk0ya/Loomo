@@ -52,7 +52,7 @@ public class ShellViewModelTests
         var settings = new LoomoSettings();
         // 保存先はテスト用の一時パス（コンストラクタでは I/O しない）
         var store = new SettingsStore(Path.Combine(Path.GetTempPath(), "loomo-test-settings.json"));
-        var settingsVm = new SettingsViewModel(new SettingsPersistenceHandler(settings, store));
+        var settingsVm = new SettingsViewModel(settings, store);
         var appearanceVm = new AppearanceViewModel(settings, store, new ThemeManager(), new UiFontManager());
         var lspService = new sk0ya.Loomo.Services.Lsp.LspManagementService(new FakeTerminalService(), new sk0ya.Loomo.Services.Lsp.LspServerTable(null));
         var lspVm = new LspSettingsViewModel(lspService);

@@ -29,7 +29,6 @@ internal static class LoomoServiceCollectionExtensions
         // 実行中に変更される設定はアプリ全体で同じ状態を共有する。
         services.AddSingleton<LoomoSettings>();
         services.AddSingleton<SettingsStore>();
-        services.AddSingleton<SettingsPersistenceHandler>();
         services.AddSingleton<SettingsSync>();   // 別のプロセス（設定画面・別の部屋）が変えた設定を取り込む
         // WPF 画面と ViewModel はウィンドウ存続期間と一致し、選択状態を共有するため部屋に 1 つ。
         services.AddSingleton<ThemeManager>();
