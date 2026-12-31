@@ -62,7 +62,6 @@ internal sealed class BrowserExtensionPopupController
     {
         var view = new LoomoWebView2
         {
-            DefaultBackgroundColor = System.Drawing.Color.FromArgb(0x1E, 0x1E, 0x1E),
             CreationProperties = _createProperties(),
         };
         view.NavigationCompleted += async (_, _) => await FitToContentAsync(view);

@@ -14,7 +14,7 @@ public sealed class EditorSupportViewFactory : IEditorSupportViewFactory
 {
     public WebView2CompositionControl Create(CoreWebView2CreationProperties? creationProperties = null)
     {
-        var view = new LoomoWebView2 { DefaultBackgroundColor = System.Drawing.Color.FromArgb(0x1E, 0x1E, 0x1E) };
+        var view = new LoomoWebView2();
         // 渡されなければ LoomoWebView2 の既定（共有プロファイルとは別の、引数なしのフォルダー）のまま。
         if (creationProperties is not null)
             view.CreationProperties = creationProperties;

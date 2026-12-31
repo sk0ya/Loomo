@@ -514,6 +514,8 @@ public static class AppPaletteBuilder
         var bg = t["background"];
         var header = ThemeManager.PaneHeaderTint(bg, accent, t["dim"]);
 
+        Color Git(string hex, double contrast = 4.5) => GitColor(t.IsLight, CustomThemeFormat.Parse(hex), bg, t["surface"], contrast);
+
         var search = t["searchHighlight"];
         return new Dictionary<string, Color>
         {
@@ -540,6 +542,24 @@ public static class AppPaletteBuilder
             ["SymProperty"] = t["symProperty"],
             ["SymField"] = t["symField"],
             ["SymConstant"] = t["symConstant"],
+            ["GitModified"] = Git("#E2C08D"),
+            ["GitAdded"] = Git("#73C991"),
+            ["GitDeleted"] = Git("#C74E39"),
+            ["GitRenamed"] = Git("#6CB6FF"),
+            ["GitConflicted"] = Git("#E4676B"),
+            ["GitStaged"] = Git("#C792EA"),
+            ["GitIgnored"] = Git("#7F8490", 3.0),   // 無視対象は控えめのままにする
         };
+    }
+
+    /// <summary>Git の状態色。もとの色は暗い地に合わせてあるので、明るいテーマでは色味を保ったまま、
+    /// 本体と一段の面のどちらの上でも <paramref name="contrast"/> に届くまで濃くする。</summary>
+    private static Color GitColor(bool light, Color color, Color background, Color surface, double contrast)
+    {
+        if (!light) return color;
+        var result = color;
+        for (var k = 0.02; k <= 1.0 && Math.Min(ThemeManager.Contrast(result, background), ThemeManager.Contrast(result, surface)) < contrast; k += 0.02)
+            result = CustomThemeFormat.Mix(color, Colors.Black, k);
+        return result;
     }
 }

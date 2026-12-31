@@ -279,64 +279,69 @@
                             </MultiDataTrigger>
                             <DataTrigger Binding="{Binding GitStatus}" Value="Modified">
                                 <Setter TargetName="GitBadge" Property="Text" Value="M" />
-                                <Setter TargetName="GitBadge" Property="Foreground" Value="#E2C08D" />
+                                <Setter TargetName="GitBadge" Property="Foreground" Value="{DynamicResource GitModified}" />
                                 <Setter TargetName="GitBadge" Property="Visibility" Value="Visible" />
-                                <Setter TargetName="GitName" Property="Foreground" Value="#E2C08D" />
+                                <Setter TargetName="GitName" Property="Foreground" Value="{DynamicResource GitModified}" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding GitStatus}" Value="Added">
                                 <Setter TargetName="GitBadge" Property="Text" Value="A" />
-                                <Setter TargetName="GitBadge" Property="Foreground" Value="#73C991" />
+                                <Setter TargetName="GitBadge" Property="Foreground" Value="{DynamicResource GitAdded}" />
                                 <Setter TargetName="GitBadge" Property="Visibility" Value="Visible" />
-                                <Setter TargetName="GitName" Property="Foreground" Value="#73C991" />
+                                <Setter TargetName="GitName" Property="Foreground" Value="{DynamicResource GitAdded}" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding GitStatus}" Value="Untracked">
                                 <Setter TargetName="GitBadge" Property="Text" Value="U" />
-                                <Setter TargetName="GitBadge" Property="Foreground" Value="#73C991" />
+                                <Setter TargetName="GitBadge" Property="Foreground" Value="{DynamicResource GitAdded}" />
                                 <Setter TargetName="GitBadge" Property="Visibility" Value="Visible" />
-                                <Setter TargetName="GitName" Property="Foreground" Value="#73C991" />
+                                <Setter TargetName="GitName" Property="Foreground" Value="{DynamicResource GitAdded}" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding GitStatus}" Value="Deleted">
                                 <Setter TargetName="GitBadge" Property="Text" Value="D" />
-                                <Setter TargetName="GitBadge" Property="Foreground" Value="#C74E39" />
+                                <Setter TargetName="GitBadge" Property="Foreground" Value="{DynamicResource GitDeleted}" />
                                 <Setter TargetName="GitBadge" Property="Visibility" Value="Visible" />
-                                <Setter TargetName="GitName" Property="Foreground" Value="#C74E39" />
+                                <Setter TargetName="GitName" Property="Foreground" Value="{DynamicResource GitDeleted}" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding GitStatus}" Value="Renamed">
                                 <Setter TargetName="GitBadge" Property="Text" Value="R" />
-                                <Setter TargetName="GitBadge" Property="Foreground" Value="#73C991" />
+                                <Setter TargetName="GitBadge" Property="Foreground" Value="{DynamicResource GitAdded}" />
                                 <Setter TargetName="GitBadge" Property="Visibility" Value="Visible" />
-                                <Setter TargetName="GitName" Property="Foreground" Value="#73C991" />
+                                <Setter TargetName="GitName" Property="Foreground" Value="{DynamicResource GitAdded}" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding GitStatus}" Value="Conflicted">
                                 <Setter TargetName="GitBadge" Property="Text" Value="C" />
-                                <Setter TargetName="GitBadge" Property="Foreground" Value="#E4676B" />
+                                <Setter TargetName="GitBadge" Property="Foreground" Value="{DynamicResource GitConflicted}" />
                                 <Setter TargetName="GitBadge" Property="Visibility" Value="Visible" />
-                                <Setter TargetName="GitName" Property="Foreground" Value="#E4676B" />
+                                <Setter TargetName="GitName" Property="Foreground" Value="{DynamicResource GitConflicted}" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding GitStatus}" Value="Staged">
                                 <Setter TargetName="GitBadge" Property="Text" Value="S" />
-                                <Setter TargetName="GitBadge" Property="Foreground" Value="#C792EA" />
+                                <Setter TargetName="GitBadge" Property="Foreground" Value="{DynamicResource GitStaged}" />
                                 <Setter TargetName="GitBadge" Property="Visibility" Value="Visible" />
-                                <Setter TargetName="GitName" Property="Foreground" Value="#C792EA" />
+                                <Setter TargetName="GitName" Property="Foreground" Value="{DynamicResource GitStaged}" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding GitStatus}" Value="Ignored">
                                 <Setter TargetName="GitBadge" Property="Text" Value="I" />
-                                <Setter TargetName="GitBadge" Property="Foreground" Value="#7F8490" />
+                                <Setter TargetName="GitBadge" Property="Foreground" Value="{DynamicResource GitIgnored}" />
                                 <Setter TargetName="GitBadge" Property="Visibility" Value="Visible" />
-                                <Setter TargetName="GitName" Property="Foreground" Value="#7F8490" />
+                                <Setter TargetName="GitName" Property="Foreground" Value="{DynamicResource GitIgnored}" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding GitStatus}" Value="DirectoryChanged">
                                 <Setter TargetName="GitBadge" Property="Text" Value="●" />
-                                <Setter TargetName="GitBadge" Property="Foreground" Value="#E2C08D" />
+                                <Setter TargetName="GitBadge" Property="Foreground" Value="{DynamicResource GitModified}" />
                                 <Setter TargetName="GitBadge" Property="Visibility" Value="Visible" />
-                                <Setter TargetName="GitName" Property="Foreground" Value="#E2C08D" />
+                                <Setter TargetName="GitName" Property="Foreground" Value="{DynamicResource GitModified}" />
                             </DataTrigger>
                             <!-- 選択中は Accent 背景に git 色名が低コントラストになるため、名前だけ
                                  アクセント上の文字色（AccentFg）へ戻す。白の直書きだと明るいアクセントの
                                  テーマ（Monokai/Ayu など）で読めなくなる。
-                                 トリガは後勝ちなので、上の状態色より優先される（右端バッジの色はそのまま）。 -->
+                                 トリガは後勝ちなので、上の状態色より優先される。右端の状態文字も同じ（文字で状態は分かる）。 -->
                             <DataTrigger Binding="{Binding IsSelected}" Value="True">
                                 <Setter TargetName="GitName" Property="Foreground" Value="{DynamicResource AccentFg}" />
+                                <Setter TargetName="GitBadge" Property="Foreground" Value="{DynamicResource AccentFg}" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsMultiSelected}" Value="True">
+                                <Setter TargetName="GitName" Property="Foreground" Value="{DynamicResource AccentFg}" />
+                                <Setter TargetName="GitBadge" Property="Foreground" Value="{DynamicResource AccentFg}" />
                             </DataTrigger>
                         </HierarchicalDataTemplate.Triggers>
                     </HierarchicalDataTemplate>

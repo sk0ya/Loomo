@@ -4,6 +4,7 @@
     xmlns:vm="urn:sk0ya-loomo-app:ViewModels"
     xmlns:views="clr-namespace:sk0ya.Loomo.App.Views"
     xmlns:svc="urn:sk0ya-loomo-app:Services"
+    xmlns:conv="urn:sk0ya-loomo-app:Converters"
     Background="{DynamicResource BgAlt}">
 
     <UserControl.Resources>
@@ -178,7 +179,7 @@
                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
                 <TextBlock DockPanel.Dock="Right" Text="{Binding Change.Status}" Width="16" Margin="4,0,2,0"
-                           Foreground="{Binding Change.Status, Converter={StaticResource GitStatusBrush}}"
+                           conv:GitStatusColor.Status="{Binding Change.Status}"
                            TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center"
                            FontFamily="{DynamicResource MonoFont}">
                     <TextBlock.Style>
@@ -195,7 +196,7 @@
                            FontSize="{DynamicResource Fs10}" FontFamily="{DynamicResource MonoFont}"
                            ToolTip="増えた行・減った行"
                            Visibility="{Binding Change.LineStat.AddedText, Converter={StaticResource NonEmptyToVis}}">
-                    <Run Text="{Binding Change.LineStat.AddedText, Mode=OneWay}" Foreground="{Binding Source=A, Converter={StaticResource GitStatusBrush}}" /><Run Text="{Binding Change.LineStat.DeletedText, Mode=OneWay}" Foreground="{Binding Source=D, Converter={StaticResource GitStatusBrush}}" />
+                    <Run Text="{Binding Change.LineStat.AddedText, Mode=OneWay}" conv:GitStatusColor.Status="A" /><Run Text="{Binding Change.LineStat.DeletedText, Mode=OneWay}" conv:GitStatusColor.Status="D" />
                 </TextBlock>
                 <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
                     <TextBlock.Style>
@@ -512,7 +513,7 @@
                             </ControlTemplate>
                         </Button.Template>
                         <TextBlock Text="{Binding ConflictForecastLabel}" FontSize="{DynamicResource Fs11}"
-                                   Foreground="#E2C08D" TextTrimming="CharacterEllipsis" />
+                                   Foreground="{DynamicResource GitModified}" TextTrimming="CharacterEllipsis" />
                     </Button>
 
                     <!-- プルの前の確認（§24.64）：上流と分かれているときだけ。何が来るか・ぶつかるかを読んでから取り込み方を選ぶ。 -->
@@ -540,7 +541,7 @@
                                         <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding HasConflicts}" Value="True">
-                                                <Setter Property="Foreground" Value="#E2C08D" />
+                                                <Setter Property="Foreground" Value="{DynamicResource GitModified}" />
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -748,14 +749,14 @@
                                     <DataTemplate>
                                         <DockPanel Background="Transparent" ToolTip="{Binding ToolTipText}">
                                             <TextBlock DockPanel.Dock="Right" Text="{Binding Status}" Width="16" Margin="4,0,2,0"
-                                                       Foreground="{Binding Status, Converter={StaticResource GitStatusBrush}}"
+                                                       conv:GitStatusColor.Status="{Binding Status}"
                                                        TextAlignment="Center" FontWeight="SemiBold" VerticalAlignment="Center"
                                                        FontFamily="{DynamicResource MonoFont}" />
                                             <TextBlock DockPanel.Dock="Right" Margin="6,0,0,0" VerticalAlignment="Center"
                                                        FontSize="{DynamicResource Fs10}" FontFamily="{DynamicResource MonoFont}"
                                                        ToolTip="増えた行・減った行"
                                                        Visibility="{Binding LineStat.AddedText, Converter={StaticResource NonEmptyToVis}}">
-                                                <Run Text="{Binding LineStat.AddedText, Mode=OneWay}" Foreground="{Binding Source=A, Converter={StaticResource GitStatusBrush}}" /><Run Text="{Binding LineStat.DeletedText, Mode=OneWay}" Foreground="{Binding Source=D, Converter={StaticResource GitStatusBrush}}" />
+                                                <Run Text="{Binding LineStat.AddedText, Mode=OneWay}" conv:GitStatusColor.Status="A" /><Run Text="{Binding LineStat.DeletedText, Mode=OneWay}" conv:GitStatusColor.Status="D" />
                                             </TextBlock>
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="{Binding FileName}" TextTrimming="CharacterEllipsis"

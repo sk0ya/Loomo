@@ -50,6 +50,18 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
+        <!-- 変更の数。選んだ行（アクセントの地）の上では状態色が読めないので、行の文字と同じ色にする。 -->
+        <Style x:Key="ChangesPart" TargetType="Button" BasedOn="{StaticResource ChipPart}">
+            <Setter Property="Foreground" Value="{DynamicResource GitModified}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=TreeViewItem}, FallbackValue=False}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}, FallbackValue=False}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
     </UserControl.Resources>
 
     <StackPanel x:Name="Root" Orientation="Horizontal" ToolTip="{Binding ToolTip}" Background="Transparent">
@@ -87,8 +99,8 @@
                 ToolTip="送っていないコミット（押すと取得）" />
         <Button Style="{StaticResource ChipPart}" Content="{Binding BehindText}" Command="{Binding PullCommand}"
                 Foreground="#4FC1FF" ToolTip="取り込んでいないコミット（押すと取り込み）" />
-        <Button Style="{StaticResource ChipPart}" Content="{Binding ChangesText}" Command="{Binding OpenChangesCommand}"
-                Foreground="#E2C08D" ToolTip="変更のあるファイル（押すと Git パネル）" />
+        <Button Style="{StaticResource ChangesPart}" Content="{Binding ChangesText}" Command="{Binding OpenChangesCommand}"
+                ToolTip="変更のあるファイル（押すと Git パネル）" />
         <Button Style="{StaticResource ChipPart}" Content="{Binding OperationText}" Command="{Binding OpenChangesCommand}"
                 Foreground="#E57373" FontWeight="SemiBold" ToolTip="途中で止まっている操作（押すと Git パネル）" />
         <Button Style="{StaticResource ChipPart}" Content="{Binding ConflictText}" Command="{Binding OpenChangesCommand}"

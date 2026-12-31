@@ -32,55 +32,8 @@ public sealed class BoolToStarLengthConverter : IValueConverter
         => throw new NotSupportedException();
 }
 
-/// <summary>Git の状態文字（M/A/D/R/?/U…）を一般的な配色のブラシに変換する。
-/// VS Code のソース管理に倣ったセマンティック色（テーマ非依存）。</summary>
-public sealed class GitStatusToBrushConverter : IValueConverter
-{
-    private static readonly Brush Modified = Freeze("#E2C08D"); // 変更：ゴールド
-    private static readonly Brush Added = Freeze("#73C991");    // 追加・未追跡：緑
-    private static readonly Brush Deleted = Freeze("#E57373");  // 削除・コンフリクト：赤
-    private static readonly Brush Renamed = Freeze("#6CB6FF");  // リネーム：青
-    private static readonly Brush Other = Freeze("#9DA5B4");    // その他：灰
-    private static readonly Brush Staged = Freeze("#C792EA");   // ステージ済み：紫
-    private static readonly Brush Ignored = Freeze("#7F8490");  // 無視対象：灰
-
-    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
-    {
-        if (value is GitChangeKind kind)
-            return kind switch
-            {
-                GitChangeKind.Modified or GitChangeKind.DirectoryChanged => Modified,
-                GitChangeKind.Added or GitChangeKind.Untracked => Added,
-                GitChangeKind.Deleted or GitChangeKind.Conflicted => Deleted,
-                GitChangeKind.Renamed => Renamed,
-                GitChangeKind.Staged => Staged,
-                GitChangeKind.Ignored => Ignored,
-                _ => Other,
-            };
-
-        return (value as string) switch
-        {
-            "M" => Modified,
-            "A" or "?" or "C" => Added,
-            "D" or "U" => Deleted,
-            "R" => Renamed,
-            _ => Other,
-        };
-    }
-
-    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
-        => throw new NotSupportedException();
-
-    private static Brush Freeze(string hex)
-    {
-        var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
-        b.Freeze();
-        return b;
-    }
-}
-
 /// <summary>コミットに付いた参照の種類を色に変換する（ブランチ／リモート／タグを一目で分ける）。
-/// テーマ非依存のセマンティック色で、<see cref="GitStatusToBrushConverter"/> と同じ考え方。
+/// テーマ非依存のセマンティック色。
 /// HEAD が指している参照だけは別扱いにしたいので、ConverterParameter="Head" で前景色を返す。</summary>
 public sealed class GitRefKindToBrushConverter : IValueConverter
 {

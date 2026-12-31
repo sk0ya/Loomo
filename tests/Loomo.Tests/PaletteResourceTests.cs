@@ -66,6 +66,25 @@ public class PaletteResourceTests
         });
     }
 
+    /// <summary>Git の状態色は暗い地に合わせた色がもとなので、明るいテーマでは読める濃さまで落とす。暗いテーマの見た目は変えない。</summary>
+    [Fact]
+    public void 明るいテーマでもGitの状態色が読める()
+    {
+        foreach (var theme in Enum.GetValues<AppTheme>().Select(BuiltInThemes.For))
+        {
+            var p = AppPaletteBuilder.Build(theme);
+            if (!theme.IsLight)
+            {
+                Assert.Equal(Color.FromRgb(0xE2, 0xC0, 0x8D), p["GitModified"]);
+                continue;
+            }
+            foreach (var key in new[] { "GitModified", "GitAdded", "GitDeleted", "GitRenamed", "GitConflicted", "GitStaged", "GitIgnored" })
+                foreach (var surface in new[] { "Bg", "BgAlt" })
+                    Assert.True(ThemeManager.Contrast(p[key], p[surface]) >= (key == "GitIgnored" ? 3.0 : 4.5),
+                        $"{theme.Name}: {surface} の上の {key} が {ThemeManager.Contrast(p[key], p[surface]):0.00}");
+        }
+    }
+
     /// <summary>ユーザーが任意のアクセントを指定できる（設定のカラー入力）ので、色相・彩度・明度を
     /// 総なめして生成した文字色が AA を満たすこと。中間の明るさ（スチール等）は白も黒も 4.1 前後で、
     /// 素朴な「白か黒か」の選択では届かない範囲がある。</summary>

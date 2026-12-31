@@ -290,7 +290,6 @@ internal sealed partial class BrowserPaneController
     }
     public LoomoWebView2 CreateBrowserView()
         => new() {
-            DefaultBackgroundColor = System.Drawing.Color.FromArgb(0x1E, 0x1E, 0x1E),
             Visibility = Visibility.Collapsed,
             CreationProperties = CreateWebViewCreationProperties()
         };

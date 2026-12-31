@@ -111,6 +111,7 @@ public class UserThemeTests
             "Bg", "BgAlt", "Panel", "ActivityBarBg", "PaneHeaderBg", "Border", "Accent", "AccentHover", "AccentFg",
             "Fg", "FgDim", "SearchHighlight", "SelectionBg", "Success", "Error",
             "SymNamespace", "SymType", "SymInterface", "SymEnum", "SymMethod", "SymProperty", "SymField", "SymConstant",
+            "GitModified", "GitAdded", "GitDeleted", "GitRenamed", "GitConflicted", "GitStaged", "GitIgnored",
         ];
         return keys;
     }

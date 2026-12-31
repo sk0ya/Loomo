@@ -18,6 +18,7 @@ public sealed class LoomoWebView2 : WebView2CompositionControl
         // プロセスの組が2つ立ち、private で約130MB余計にかかっていた（以前は引数なしの別フォルダー WebView2-plain）。
         // 同じフォルダーに入る全員が同一引数である必要があるので、条件は WebViewEnvironment の1か所から取る。
         CreationProperties = Services.WebViewEnvironment.CreateProperties();
+        DefaultBackgroundColor = Services.WebPageCanvas.Dark;
         // ローカルファイルをパスだけで開く口（https://file.loomo/C:/…）は、どの WebView2 にも同じに付ける。
         // 初期化完了は EnsureCoreWebView2Async の待ちが明ける前・Source への最初の遷移より前に届く。
         CoreWebView2InitializationCompleted += (_, e) =>
@@ -25,6 +26,8 @@ public sealed class LoomoWebView2 : WebView2CompositionControl
             if (e.IsSuccess && this.TryCore() is { } core) {
                 Services.LocalFileServer.Attach(core);
                 Services.Browser.BrowserConsoleWatch.Attach(core);   // ページのエラーを読む道具のため（§45.5）
+                // 新しいページの中身が届いた時点（描かれる前）で、そのページに合う地の色へ替える。
+                core.ContentLoading += (_, _) => DefaultBackgroundColor = Services.WebPageCanvas.For(core.Source);
                 ApplyMemoryTarget();
             }
         };

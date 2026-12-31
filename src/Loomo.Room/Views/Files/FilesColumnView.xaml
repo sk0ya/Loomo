@@ -163,34 +163,33 @@
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding GitStatus}" Value="Modified">
-                    <Setter Property="Foreground" Value="#E2C08D" />
+                    <Setter Property="Foreground" Value="{DynamicResource GitModified}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding GitStatus}" Value="Added">
-                    <Setter Property="Foreground" Value="#73C991" />
+                    <Setter Property="Foreground" Value="{DynamicResource GitAdded}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding GitStatus}" Value="Untracked">
-                    <Setter Property="Foreground" Value="#73C991" />
+                    <Setter Property="Foreground" Value="{DynamicResource GitAdded}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding GitStatus}" Value="Deleted">
-                    <Setter Property="Foreground" Value="#C74E39" />
+                    <Setter Property="Foreground" Value="{DynamicResource GitDeleted}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding GitStatus}" Value="Renamed">
-                    <Setter Property="Foreground" Value="#73C991" />
+                    <Setter Property="Foreground" Value="{DynamicResource GitAdded}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding GitStatus}" Value="Conflicted">
-                    <Setter Property="Foreground" Value="#E4676B" />
+                    <Setter Property="Foreground" Value="{DynamicResource GitConflicted}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding GitStatus}" Value="Staged">
-                    <Setter Property="Foreground" Value="#C792EA" />
+                    <Setter Property="Foreground" Value="{DynamicResource GitStaged}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding GitStatus}" Value="Ignored">
-                    <Setter Property="Foreground" Value="#7F8490" />
+                    <Setter Property="Foreground" Value="{DynamicResource GitIgnored}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding GitStatus}" Value="DirectoryChanged">
-                    <Setter Property="Foreground" Value="#E2C08D" />
+                    <Setter Property="Foreground" Value="{DynamicResource GitModified}" />
                 </DataTrigger>
-                <!-- 選択中は Accent 背景の上で状態色が読みにくいので、名前だけ AccentFg へ戻す
-                     （バッジの色はそのまま＝状態は失われない）。 -->
+                <!-- 選択中は Accent 背景の上で状態色が読みにくいので AccentFg へ戻す（右端の状態文字も同じ）。 -->
                 <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
                              Value="True">
                     <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
@@ -199,11 +198,9 @@
         </Style>
 
         <!-- 行の右端に置く状態文字。名前の色と同じ表（FilesGitName）から引く。 -->
-        <Style x:Key="FilesGitBadge" TargetType="TextBlock">
+        <Style x:Key="FilesGitBadge" TargetType="TextBlock" BasedOn="{StaticResource FilesGitName}">
             <Setter Property="Text" Value="{Binding GitStatusBadge}" />
             <Setter Property="ToolTip" Value="{Binding GitStatusTooltip}" />
-            <Setter Property="Foreground"
-                    Value="{Binding GitStatus, Converter={StaticResource GitStatusBrush}}" />
             <!-- 状態文字があるときに出す。EmptyToVis はウォーターマーク用（空のとき出す）の逆で、
                  これを使っていたためバッジは変更のある行でだけ消えていた。 -->
             <Setter Property="Visibility"
