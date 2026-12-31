@@ -663,6 +663,8 @@ public sealed class DockSnapshot
 {
     /// <summary>既定と違う割り当てだけ。null／空なら <c>DockLayoutCoordinator.DefaultRegions</c> のまま。</summary>
     public List<DockPlacementSnapshot>? Placements { get; set; }
+    /// <summary>帯に並べる順。人が並べ替えていなければ null（<c>DockLayoutCoordinator.DockOrder</c> のまま）。</summary>
+    public List<PaneKind>? Order { get; set; }
     /// <summary>中央に立っていたペイン。</summary>
     public PaneKind? CenterPane { get; set; }
     /// <summary>中央を閉じてあったか（閉じた中央を次の起動で勝手に埋めないための印）。</summary>

@@ -18,7 +18,7 @@ public sealed class DockLayoutCoordinator
     public const double MinRightWidth = 160;
     public const double MaxRightWidth = 1200;
 
-    /// <summary>帯に並べる順（＝ペインの並び順）。<b>ここに無い面はドックに出ない。</b>
+    /// <summary>帯に並べる既定の順（人が並べ替えた順は <see cref="MoveBefore"/>）。<b>ここに無い面はドックに出ない。</b>
     /// 顔ぶれは袖の <c>StageOrder</c> と揃える——トレース（<see cref="PaneKind.Trace"/>）は
     /// 部屋の面としては出しておらず、ビュー・スイッチャーにもコマンドパレットにも並ばないので、
     /// ドックの帯だけがその面を出す唯一の入口になっていた。
@@ -70,6 +70,7 @@ public sealed class DockLayoutCoordinator
     public const PaneKind InitialRightPane = PaneKind.EditorSupport;
 
     private readonly Dictionary<PaneKind, DockRegion> _regions = new(DefaultRegions);
+    private readonly List<PaneKind> _order = [.. DockOrder];
     private bool _configured;
 
     public bool Active { get; private set; }
@@ -119,6 +120,7 @@ public sealed class DockLayoutCoordinator
         Placements = ChangedRegions()
             .Select(pair => new DockPlacementSnapshot { Kind = pair.Key, Region = pair.Value })
             .ToList(),
+        Order = _order.SequenceEqual(DockOrder) ? null : [.. _order],
         CenterPane = CenterPane,
         CenterClosed = CenterClosed,
         BottomPane = BottomPane,
@@ -152,6 +154,18 @@ public sealed class DockLayoutCoordinator
             snapshot?.BottomHeight,
             snapshot?.RightWidth);
         _configured |= configured;
+        if (snapshot?.Order is { } order)
+            RestoreOrder(order);
+    }
+
+    /// <summary>保存された順を当てる。知らない面・重複は捨て、保存のあとで増えた面は既定で前に居る面の次へ入れる。</summary>
+    private void RestoreOrder(IEnumerable<PaneKind> saved)
+    {
+        _order.Clear();
+        _order.AddRange(saved.Where(IsDockable).Distinct());
+        for (var i = 0; i < DockOrder.Length; i++)
+            if (!_order.Contains(DockOrder[i]))
+                _order.Insert(i == 0 ? 0 : _order.IndexOf(DockOrder[i - 1]) + 1, DockOrder[i]);
     }
 
     /// <summary><b>既定の引っ越しで、その領域に出せなくなった保存値</b>を読み替える。
@@ -211,7 +225,22 @@ public sealed class DockLayoutCoordinator
 
     /// <summary><paramref name="region"/> に割り当てられたペインを並び順で。</summary>
     public IEnumerable<PaneKind> PanesIn(DockRegion region)
-        => DockOrder.Where(kind => RegionOf(kind) == region);
+        => _order.Where(kind => RegionOf(kind) == region);
+
+    /// <summary>同じ領域の中で、<paramref name="before"/> の前へ並べ替える（null なら末尾へ）。並びが変わったら true。</summary>
+    public bool MoveBefore(PaneKind kind, PaneKind? before)
+    {
+        var region = RegionOf(kind);
+        if (!IsDockable(kind) || before == kind
+            || before is { } target && (!IsDockable(target) || RegionOf(target) != region))
+            return false;
+        var previous = PanesIn(region).ToList();
+        _order.Remove(kind);
+        _order.Insert(before is { } next
+            ? _order.IndexOf(next)
+            : _order.FindLastIndex(k => RegionOf(k) == region) + 1, kind);
+        return !PanesIn(region).SequenceEqual(previous);
+    }
 
     public PaneKind? OpenPaneIn(DockRegion region) => region switch
     {
@@ -364,6 +393,8 @@ public sealed class DockLayoutCoordinator
         Active = active;
         // ドックで開く部屋は、その時点で組んである部屋（次の保存から畳んだ状態が意思として残る）。
         _configured = active;
+        _order.Clear();
+        _order.AddRange(DockOrder);
         _regions.Clear();
         foreach (var (kind, region) in DefaultRegions)
             _regions[kind] = region;

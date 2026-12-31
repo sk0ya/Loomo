@@ -59,14 +59,16 @@ public sealed class ExplorerLayoutTests
         Assert.Contains("<DataTemplate x:Key=\"ActivityBarItemTemplate\">", xaml);
     }
 
-    /// <summary>並べ替えは OLE のドラッグに頼らない。始まった直後に OS 側で取り消される環境があり、
+    /// <summary>部屋の中のドラッグは OLE に頼らない。始まった直後に OS 側で取り消される環境があり、
     /// どこへも落とせなかった（2026-12-31）。</summary>
-    [Fact]
-    public void ActivityBarの並べ替えはOLEのドラッグを使わない()
+    [Theory]
+    [InlineData("ShellWindow.ActivityBar.cs")]
+    [InlineData("ShellWindow.Dock.cs")]
+    public void 左右のバーのドラッグはOLEを使わない(string file)
     {
-        var code = Read("src", "Loomo.Room", "Views", "Shell", "Layout", "ShellWindow.ActivityBar.cs");
-        Assert.DoesNotContain("DragDrop.DoDragDrop", code);
-        Assert.Contains("Mouse.Capture(ShellLayout)", code);
+        var code = Read("src", "Loomo.Room", "Views", "Shell", "Layout", file);
+        Assert.DoesNotContain("DoDragDrop", code);
+        Assert.Contains("RoomDrag.Begin(", code);
     }
 
     [Fact]

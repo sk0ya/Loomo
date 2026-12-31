@@ -620,4 +620,34 @@ public class DockLayoutCoordinatorTests
         Assert.True(dock.Enter());
         Assert.True(dock.IsOpen(PaneKind.Git));
     }
+
+    [Fact]
+    public void 並べ替えた順は保存と復元をまたぐ()
+    {
+        var dock = new DockLayoutCoordinator();
+        dock.Enter();
+        Assert.Null(dock.CaptureSnapshot().Order);   // 既定のままなら書かない
+
+        Assert.True(dock.MoveBefore(PaneKind.Editor, null));   // 末尾へ
+        PaneKind[] expected = [PaneKind.Terminal, PaneKind.Browser, PaneKind.Editor];
+        Assert.Equal(expected, dock.PanesIn(DockRegion.Center));
+
+        var restored = new DockLayoutCoordinator();
+        restored.Restore(active: true, dock.CaptureSnapshot());
+        Assert.Equal(expected, restored.PanesIn(DockRegion.Center));
+
+        // 並べ替えていない部屋へ切り替えたら、前の部屋の順を持ち越さない。
+        restored.Restore(active: true, new DockSnapshot());
+        Assert.Equal([PaneKind.Editor, PaneKind.Terminal, PaneKind.Browser], restored.PanesIn(DockRegion.Center));
+    }
+
+    [Fact]
+    public void 保存した順に無い面は消えずに既定の隣へ入る()
+    {
+        var dock = new DockLayoutCoordinator();
+        dock.Restore(active: true, new DockSnapshot { Order = [PaneKind.Browser, PaneKind.Editor, PaneKind.Browser, PaneKind.Diff] });
+
+        Assert.Equal([PaneKind.Browser, PaneKind.Editor, PaneKind.Terminal], dock.PanesIn(DockRegion.Center));
+        Assert.Equal([PaneKind.EditorSupport, PaneKind.Viewer, PaneKind.Grabble], dock.PanesIn(DockRegion.Right));
+    }
 }

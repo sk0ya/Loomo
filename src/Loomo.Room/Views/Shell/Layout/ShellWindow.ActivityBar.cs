@@ -168,82 +168,37 @@ public partial class ShellWindow {
     /// <summary>いま離したら入る場所。null なら何も起きない。</summary>
     private (ActivityBarSlot Slot, int Index)? _activityDrop;
 
-    /// <summary>項目を運び始める。OLE の <c>DoDragDrop</c> は使わず、マウスを捕捉して自分で追う——OLE のドラッグは
-    /// 人が Esc を押していなくても始まった直後に取り消される環境があり、どこへも落とせなかった（2026-12-31）。
-    /// 押したボタンから捕捉を取り上げるので、離してもクリック（開閉）にはならない。</summary>
+    /// <summary>部屋の中のドラッグ（ActivityBar の項目・ドックの面）を追う役。</summary>
+    private PointerDrag RoomDrag => _roomDrag ??= new PointerDrag(this, ShellLayout, DragGhost);
+    private PointerDrag? _roomDrag;
+
     private void BeginActivityDrag(ActivityBarItemViewModel item, bool ontoSidebar) {
-        if (_activityDragging is not null || !Mouse.Capture(ShellLayout))
-            return;
         _activityDragging = item;
         _activityDragOntoSidebar = ontoSidebar;
         PrimaryActivityDropHint.Visibility = _vm.ActivityBar.PrimaryItems.Count == 0
             ? Visibility.Visible : Visibility.Collapsed;
         SecondaryActivityDropHint.Visibility = _vm.ActivityBar.SecondaryItems.Count == 0
             ? Visibility.Visible : Visibility.Collapsed;
-        ActivityDragGhost.Content = item.Icon;
-        ActivityDragGhost.Visibility = Visibility.Visible;
         SidebarDropPreview.Background = TranslucentAccent(0.25);
-        ShellLayout.MouseMove += OnActivityDragMove;
-        ShellLayout.MouseLeftButtonUp += OnActivityDragUp;
-        ShellLayout.LostMouseCapture += OnActivityDragLostCapture;
-        PreviewKeyDown += OnActivityDragKeyDown;
-        FollowActivityDrag();
-    }
-
-    private void OnActivityDragMove(object sender, MouseEventArgs e) {
-        if (e.LeftButton == MouseButtonState.Pressed)
-            FollowActivityDrag();
-        else
+        if (!RoomDrag.Begin(item.Icon, FollowActivityDrag, EndActivityDrag))
             EndActivityDrag(commit: false);
-    }
-
-    private void OnActivityDragUp(object sender, MouseButtonEventArgs e) {
-        e.Handled = true;
-        FollowActivityDrag();
-        EndActivityDrag(commit: true);
-    }
-
-    private void OnActivityDragLostCapture(object sender, MouseEventArgs e) {
-        if (!ReferenceEquals(Mouse.Captured, ShellLayout))
-            EndActivityDrag(commit: false);
-    }
-
-    private void OnActivityDragKeyDown(object sender, KeyEventArgs e) {
-        if (e.Key != Key.Escape)
-            return;
-        e.Handled = true;
-        EndActivityDrag(commit: false);
     }
 
     private void EndActivityDrag(bool commit) {
-        if (_activityDragging is not { } item)
-            return;
-        var drop = _activityDrop;
-        _activityDragging = null;   // 捕捉を放すと LostMouseCapture で戻ってくるので、先に空ける
+        var (item, drop) = (_activityDragging, _activityDrop);
+        _activityDragging = null;
         _activityDrop = null;
-        ShellLayout.MouseMove -= OnActivityDragMove;
-        ShellLayout.MouseLeftButtonUp -= OnActivityDragUp;
-        ShellLayout.LostMouseCapture -= OnActivityDragLostCapture;
-        PreviewKeyDown -= OnActivityDragKeyDown;
-        if (ReferenceEquals(Mouse.Captured, ShellLayout))
-            Mouse.Capture(null);
-        ShellLayout.ClearValue(CursorProperty);
-        ActivityDragGhost.Visibility = Visibility.Collapsed;
         PrimaryActivityDropHint.Visibility = Visibility.Collapsed;
         SecondaryActivityDropHint.Visibility = Visibility.Collapsed;
         HideActivityDropMarks();
-        if (commit && drop is { } to)
+        if (commit && item is not null && drop is { } to)
             _vm.ActivityBar.Move(item, to.Slot, to.Index);
     }
 
-    /// <summary>いまのマウスの位置に合わせて、付いてくるアイコンと落とし先の印を動かす。</summary>
-    private void FollowActivityDrag() {
-        var at = Mouse.GetPosition(ShellLayout);
-        Canvas.SetLeft(ActivityDragGhost, at.X - ActivityDragGhost.Width / 2);
-        Canvas.SetTop(ActivityDragGhost, at.Y - ActivityDragGhost.Height / 2);
+    private bool FollowActivityDrag() {
         HideActivityDropMarks();
         _activityDrop = ResolveActivityDrop();
-        ShellLayout.Cursor = _activityDrop is null ? Cursors.No : Cursors.Hand;
+        return _activityDrop is not null;
     }
 
     /// <summary>マウスの下の落とし先を決め、その印（挿入線か、サイドバーの塗り）を出す。</summary>

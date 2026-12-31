@@ -284,9 +284,10 @@
                 </Grid>
             </DockPanel>
 
-            <!-- 運んでいる ActivityBar の項目（カーソルに付いてくる。ShellWindow.ActivityBar.cs）。 -->
+            <!-- 運んでいる物のアイコン（カーソルに付いてくる。ActivityBar の項目とドックの面。PointerDrag）。 -->
             <Canvas Grid.ColumnSpan="2" Grid.RowSpan="2" Panel.ZIndex="100" IsHitTestVisible="False">
-                <Button x:Name="ActivityDragGhost" Style="{StaticResource ActivityIconButton}" Width="48" Height="48"
+                <Border x:Name="DockInsertMark" Height="2" Background="{DynamicResource Accent}" Visibility="Collapsed" />
+                <Button x:Name="DragGhost" Style="{StaticResource ActivityIconButton}" Width="48" Height="48"
                         Background="{DynamicResource BgAlt}" Opacity="0.9" Focusable="False" Visibility="Collapsed" AutomationProperties.Name="運んでいる項目" />
             </Canvas>
 
@@ -1063,20 +1064,17 @@
                         <Border DockPanel.Dock="Top" Height="1" Margin="10,0,10,6"
                                 Background="{DynamicResource FgDim}" Opacity="0.4" />
                         <StackPanel x:Name="DockBarCenterZone" DockPanel.Dock="Top" Background="Transparent"
-                                    AllowDrop="True" MinHeight="26" Tag="Center"
-                                    DragOver="OnDockZoneDragOver" DragLeave="OnDockZoneDragLeave" Drop="OnDockZoneDrop"
+                                    MinHeight="26" Tag="Center"
                                     ToolTip="中央（タイル配置。ここへドラッグすると中央へ戻す）" />
                         <Border DockPanel.Dock="Top" Height="1" Margin="10,6"
                                 Background="{DynamicResource FgDim}" Opacity="0.4" />
                         <StackPanel x:Name="DockBarBottomZone" DockPanel.Dock="Bottom" Background="Transparent"
-                                    AllowDrop="True" MinHeight="26" Tag="Bottom"
-                                    DragOver="OnDockZoneDragOver" DragLeave="OnDockZoneDragLeave" Drop="OnDockZoneDrop"
+                                    MinHeight="26" Tag="Bottom"
                                     ToolTip="下の領域（ここへドラッグすると下に置く）" />
                         <Border DockPanel.Dock="Bottom" Height="1" Margin="10,6"
                                 Background="{DynamicResource FgDim}" Opacity="0.4" />
                         <StackPanel x:Name="DockBarRightZone" VerticalAlignment="Center" Background="Transparent"
-                                    AllowDrop="True" MinHeight="26" Tag="Right"
-                                    DragOver="OnDockZoneDragOver" DragLeave="OnDockZoneDragLeave" Drop="OnDockZoneDrop"
+                                    MinHeight="26" Tag="Right"
                                     ToolTip="右の領域（ここへドラッグすると右に置く）" />
                     </DockPanel>
                 </Border>
@@ -1191,12 +1189,10 @@
                     <!-- 中身（BranchSwitcherView）は初めて開くときに作る（ShellWindow.BranchSwitcher.cs）。起動で ~30ms 使っていた。 -->
                 </Popup>
 
-                <!-- ドックの割り当てを変えるドラッグ中だけ出す、実際の領域（中央・右・下）の受け皿。
-                     列 2〜6・全行＝中央・右・下をまとめた器に重ねる。右帯（列 7）は覆わない——帯の3区画も
-                     受け皿のまま。どこへ落ちるかは DockDropZones が決める（ShellWindow.Dock.cs）。 -->
+                <!-- ドックの割り当てを変えるドラッグの落とし先（中央・右・下）の塗り。
+                     列 2〜6・全行＝中央・右・下をまとめた器に重ねる。どこへ落ちるかは DockDropZones が決める（ShellWindow.Dock.cs）。 -->
                 <Grid x:Name="DockDropOverlay" Grid.Column="2" Grid.ColumnSpan="5" Grid.RowSpan="3"
-                      Panel.ZIndex="99" Background="Transparent" AllowDrop="True" Visibility="Collapsed"
-                      DragOver="OnDockOverlayDragOver" DragLeave="OnDockOverlayDragLeave" Drop="OnDockOverlayDrop">
+                      Panel.ZIndex="99" IsHitTestVisible="False">
                     <Canvas IsHitTestVisible="False">
                         <Border x:Name="DockDropPreview" Visibility="Collapsed" CornerRadius="2"
                                 BorderThickness="2" BorderBrush="{DynamicResource Accent}" />

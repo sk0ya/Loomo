@@ -188,8 +188,32 @@ public sealed class DockModeController(DockLayoutCoordinator dock, IDockRoomView
     {
         if (!dock.Active || dock.RegionOf(kind) == region)
             return;
+        MoveToRegion(kind, region, reorder: false, before: null);
+    }
+
+    /// <summary>帯のアイコンを落とした位置へ：その領域の <paramref name="before"/> の前（null なら末尾）に入れる。
+    /// 同じ領域の中なら並べ替えるだけで、面の開閉も焦点も変えない。</summary>
+    public void PlaceBefore(PaneKind kind, DockRegion region, PaneKind? before)
+    {
+        if (!dock.Active)
+            return;
+        if (dock.RegionOf(kind) != region)
+        {
+            MoveToRegion(kind, region, reorder: true, before);
+            return;
+        }
+        if (!dock.MoveBefore(kind, before))
+            return;
+        view.RebuildDock();
+        view.Save();
+    }
+
+    private void MoveToRegion(PaneKind kind, DockRegion region, bool reorder, PaneKind? before)
+    {
         view.BeginLayoutChange();   // 変える *前* の配置キーを捕まえないと軌跡に点が残らない
         dock.Place(kind, region);
+        if (reorder)
+            dock.MoveBefore(kind, before);
         dock.EnsureCenterPane(view.IsApplicable);   // 中央から出て行ったら次の面を立てる
         view.RebuildDock();
         view.Focus(kind);

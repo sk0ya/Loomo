@@ -49,6 +49,34 @@ public class DockModeControllerTests
     }
 
     [Fact]
+    public void 同じ領域の中で並べ替えると面の開閉と焦点は変えずに保存する()
+    {
+        var (dock, view, sut) = Entered();
+        var open = dock.OpenPanes().ToList();
+
+        sut.PlaceBefore(PaneKind.Browser, DockRegion.Center, PaneKind.Editor);
+
+        Assert.Equal([PaneKind.Browser, PaneKind.Editor, PaneKind.Terminal], dock.PanesIn(DockRegion.Center));
+        Assert.Equal(open, dock.OpenPanes());
+        Assert.Equal(["dock", "save"], view.Calls);
+
+        view.Calls.Clear();
+        sut.PlaceBefore(PaneKind.Browser, DockRegion.Center, PaneKind.Editor);   // もうその位置に居る
+        Assert.Empty(view.Calls);
+    }
+
+    [Fact]
+    public void 別の領域へは落とした位置に入る()
+    {
+        var (dock, _, sut) = Entered();
+
+        sut.PlaceBefore(PaneKind.Editor, DockRegion.Right, PaneKind.Viewer);
+
+        Assert.Equal([PaneKind.EditorSupport, PaneKind.Editor, PaneKind.Viewer, PaneKind.Grabble], dock.PanesIn(DockRegion.Right));
+        Assert.True(dock.IsOpen(PaneKind.Editor));
+    }
+
+    [Fact]
     public void 二度目のドックにするは何もしない()
     {
         var (_, view, sut) = Entered();

@@ -202,45 +202,103 @@ public partial class ShellWindow : IDockRoomView {
 
     // ===== ドラッグで割り当てを変える =====
 
-    private const string DockDragFormat = "Loomo.DockPane";
     /// <summary>ドックの割り当てを変えるドラッグを始める。タイルの2D並べ替え（<c>BeginPaneDrag</c>）とは
-    /// 別物で、行き先は帯の3区画だけ。</summary>
+    /// 別物で、行き先は帯の3区画と、画面の実際の領域（中央・右・下）。</summary>
     private void BeginDockPaneDrag(DependencyObject source, PaneKind kind) {
         if (!_dockActive)
             return;
-        var data = new DataObject(DockDragFormat, kind.ToString());
         PaneLayoutDebugLog.Log($"[dockdrag] begin {kind}");
-        // ヘッダーを押して数ピクセル動いただけのドラッグを、面の上に重なった受け皿へ落とさない（DockDragOriginGuard）。
-        _dockDragOrigin = new DockDragOriginGuard(IsOverPane(kind, Mouse.GetPosition));
-        // 帯の区画だけでなく、画面の実際の領域にも落とせるよう受け皿を被せる（運んでいる間だけ）。
-        // 全画面（F11）中は領域が1枚しか無いので被せない。
-        if (!_paneFullscreen) {
-            DockDropPreview.Background = TranslucentAccent(0.25);   // テーマ切替に追随するよう毎回作る
-            DockDropOverlay.Visibility = Visibility.Visible;
+        // ヘッダーを押して数ピクセル動いただけのドラッグを、面そのものの上へ落とさない（DockDragOriginGuard）。
+        _dockDragOrigin = new DockDragOriginGuard(IsOverPane(kind));
+        DockDropPreview.Background = TranslucentAccent(0.25);   // テーマ切替に追随するよう毎回作る
+        DockDrop? drop = null;
+        var icon = new System.Windows.Shapes.Path {
+            Data = TryFindResource($"PaneIcon.{kind}") as Geometry,
+            Width = 18, Height = 18, Stretch = Stretch.Uniform, StrokeThickness = 1.2,   // 帯のアイコン（DockBarViewBuilder）と同じ
+            Stroke = (Brush)FindResource("Fg"),
+        };
+        RoomDrag.Begin(icon,
+            follow: () => (drop = ResolveDockDrop(kind)) is not null,
+            end: commit => {
+                HideDockDropMarks();
+                if (!commit || drop is not { } target)
+                    return;
+                PaneLayoutDebugLog.Log($"[dockdrag] drop {kind} → {target}");
+                if (target.OnBar)
+                    DockMode.PlaceBefore(kind, target.Region, target.Before);
+                else
+                    PlaceDockPane(kind, target.Region);
+            });
+    }
+    /// <summary>ドックの落とし先。帯の上（<paramref name="OnBar"/>）なら <paramref name="Before"/> の前（null は末尾）へ入る。</summary>
+    private readonly record struct DockDrop(DockRegion Region, bool OnBar, PaneKind? Before);
+
+    /// <summary>マウスの下の落とし先を決め、その印を出す。帯の上は区画の中の位置まで決まる（同じ区画なら並べ替え）。
+    /// 画面の上は領域だけで、今いる領域へ落としても何も起きないので受けない。</summary>
+    private DockDrop? ResolveDockDrop(PaneKind kind) {
+        HideDockDropMarks();
+        if (IsMouseWithin(DockBar))
+            return ResolveDockBarDrop(kind);
+        // 全画面（F11）中は領域が1枚しか無いので、画面の上へは落とせない。
+        // 掴んだ面の上からまだ出ていない間も受けない（押しただけの手ぶれで面が動かないように）。
+        if (_paneFullscreen || _dockDragOrigin is not { } origin || !IsMouseWithin(DockDropOverlay)
+            || !origin.Allows(IsOverPane(kind)) || ResolveDockOverlayZone() is not { } target
+            || !DockLayoutPresentation.CanDrop(_dockMode, kind, target.Region))
+            return null;
+        Canvas.SetLeft(DockDropPreview, target.Preview.X);
+        Canvas.SetTop(DockDropPreview, target.Preview.Y);
+        DockDropPreview.Width = target.Preview.Width;
+        DockDropPreview.Height = target.Preview.Height;
+        DockDropPreview.Visibility = Visibility.Visible;
+        return new DockDrop(target.Region, OnBar: false, Before: null);
+    }
+    /// <summary>帯の上の落とし先。区画は縦にいちばん近いもの（区画の外のすき間で離しても、狙った端に入る）。</summary>
+    private DockDrop? ResolveDockBarDrop(PaneKind kind) {
+        var zone = DockBarZones.MinBy(z => {
+            var at = Mouse.GetPosition(z).Y;
+            return Math.Max(0, Math.Max(-at, at - z.ActualHeight));
+        })!;
+        if (DockZoneRegion(zone) is not { } region)
+            return null;
+        if (_dockMode.RegionOf(kind) != region)
+            zone.Background = (Brush)FindResource("SelectionBg");
+        // 帯のアイコンは、この並びのとおりに組んである（DockBarPresenter.FillZone）。
+        var panes = _dockMode.PanesIn(region).Where(IsPaneApplicable).ToList();
+        if (panes.Count == 0 || panes.Count != zone.Children.Count)
+            return new DockDrop(region, OnBar: true, Before: null);
+        var y = Mouse.GetPosition(zone).Y;
+        var index = 0;
+        var markY = 0.0;
+        foreach (FrameworkElement button in zone.Children) {
+            var top = button.TranslatePoint(new Point(), zone).Y;
+            if (y < top + button.ActualHeight / 2)
+                break;
+            index++;
+            markY = top + button.ActualHeight;
         }
-        try {
-            DragDrop.DoDragDrop(source, data, DragDropEffects.Move);
-        } finally {
-            _dockDragOrigin = null;
-            DockDropOverlay.Visibility = Visibility.Collapsed;
-            DockDropPreview.Visibility = Visibility.Collapsed;
-            ClearDockZoneHighlights();
-        }
+        var mark = zone.TranslatePoint(new Point(6, markY - 1), ShellLayout);
+        Canvas.SetLeft(DockInsertMark, mark.X);
+        Canvas.SetTop(DockInsertMark, mark.Y);
+        DockInsertMark.Width = Math.Max(0, zone.ActualWidth - 12);
+        DockInsertMark.Visibility = Visibility.Visible;
+        // 自分の直前は「いまと同じ場所」。次の面の前と読み替えて、並びを変えない。
+        if (index < panes.Count && panes[index] == kind)
+            index++;
+        return new DockDrop(region, OnBar: true, Before: index < panes.Count ? panes[index] : null);
+    }
+    private Panel[] DockBarZones => [DockBarRightZone, DockBarCenterZone, DockBarBottomZone];
+    private void HideDockDropMarks() {
+        DockDropPreview.Visibility = Visibility.Collapsed;
+        DockInsertMark.Visibility = Visibility.Collapsed;
+        foreach (var zone in DockBarZones)
+            zone.Background = Brushes.Transparent;
     }
     private DockDragOriginGuard? _dockDragOrigin;
-    /// <summary>位置が運んでいる面そのものの上か（その面が画面に出ていなければ false）。</summary>
-    private bool IsOverPane(PaneKind kind, Func<IInputElement, Point> positionIn) {
-        if (!_paneElements.TryGetValue(kind, out var element) || !element.IsVisible)
-            return false;
-        var point = positionIn(element);
-        return point.X >= 0 && point.Y >= 0 && point.X < element.ActualWidth && point.Y < element.ActualHeight;
-    }
-    /// <summary>受け皿の上のこの位置で落としてよいか（掴んだ面の上からまだ出ていなければ不可）。</summary>
-    private bool DockDropAllowedHere(PaneKind? kind, DragEventArgs e)
-        => kind is not { } pane || _dockDragOrigin is not { } origin
-           || origin.Allows(IsOverPane(pane, e.GetPosition));
+    /// <summary>マウスが、運んでいる面そのものの上か（その面が画面に出ていなければ false）。</summary>
+    private bool IsOverPane(PaneKind kind)
+        => _paneElements.TryGetValue(kind, out var element) && element.IsVisible && IsMouseWithin(element);
     /// <summary>受け皿の上のどこへ落とすか。右・下の領域は開いていればその大きさ、閉じていれば器の端の帯。</summary>
-    private (DockRegion Region, Rect Preview)? ResolveDockOverlayZone(DragEventArgs e) {
+    private (DockRegion Region, Rect Preview)? ResolveDockOverlayZone() {
         static double Shown(FrameworkElement host, Func<FrameworkElement, double> size)
             => host.Visibility == Visibility.Visible ? size(host) : 0;
         var rightWidth = Shown(DockRightHost, h => h.ActualWidth);
@@ -251,37 +309,7 @@ public partial class ShellWindow : IDockRoomView {
             rightWidth += DockRightSplitterColumn.ActualWidth;
         return DockDropZones.Resolve(
             new Size(DockDropOverlay.ActualWidth, DockDropOverlay.ActualHeight),
-            rightWidth, bottomHeight, e.GetPosition(DockDropOverlay));
-    }
-    private void OnDockOverlayDragOver(object sender, DragEventArgs e) {
-        e.Handled = true;
-        var zone = ResolveDockOverlayZone(e);
-        var kind = DockDragPayload(e.Data);
-        // 今いる領域へ落としても何も起きないので、受けない（帯の区画と同じ判断）。
-        // 掴んだ面の上からまだ出ていない間も受けない（押しただけの手ぶれで面が動かないように）。
-        if (zone is not { } z || !DockDropAllowedHere(kind, e)
-            || !DockLayoutPresentation.CanDrop(_dockMode, kind, z.Region)) {
-            e.Effects = DragDropEffects.None;
-            DockDropPreview.Visibility = Visibility.Collapsed;
-            return;
-        }
-        e.Effects = DragDropEffects.Move;
-        Canvas.SetLeft(DockDropPreview, z.Preview.X);
-        Canvas.SetTop(DockDropPreview, z.Preview.Y);
-        DockDropPreview.Width = z.Preview.Width;
-        DockDropPreview.Height = z.Preview.Height;
-        DockDropPreview.Visibility = Visibility.Visible;
-    }
-    private void OnDockOverlayDragLeave(object sender, DragEventArgs e)
-        => DockDropPreview.Visibility = Visibility.Collapsed;
-    private void OnDockOverlayDrop(object sender, DragEventArgs e) {
-        e.Handled = true;
-        DockDropPreview.Visibility = Visibility.Collapsed;
-        if (DockDragPayload(e.Data) is { } kind && DockDropAllowedHere(kind, e)
-            && ResolveDockOverlayZone(e) is { } zone) {
-            PaneLayoutDebugLog.Log($"[dockdrag] drop overlay={zone.Region} payload={kind}");
-            PlaceDockPane(kind, zone.Region);
-        }
+            rightWidth, bottomHeight, Mouse.GetPosition(DockDropOverlay));
     }
     /// <summary>受け皿の塗り（アクセント色を薄めたもの）。</summary>
     private Brush TranslucentAccent(double opacity) {
@@ -291,39 +319,10 @@ public partial class ShellWindow : IDockRoomView {
         brush.Freeze();
         return brush;
     }
-    private static PaneKind? DockDragPayload(IDataObject data)
-        => data.GetDataPresent(DockDragFormat)
-            ? DockLayoutPresentation.ParsePaneKind(data.GetData(DockDragFormat) as string)
-            : null;
     private static DockRegion? DockZoneRegion(object sender)
         => sender is FrameworkElement { Tag: string tag }
             ? DockLayoutPresentation.ParseRegion(tag)
             : null;
-    private void OnDockZoneDragOver(object sender, DragEventArgs e) {
-        var kind = DockDragPayload(e.Data);
-        var region = DockZoneRegion(sender);
-        // 同じ区画へ落としても何も起きないので、受けない（＝カーソルも「不可」のまま）。
-        var accepted = DockLayoutPresentation.CanDrop(_dockMode, kind, region);
-        e.Effects = accepted ? DragDropEffects.Move : DragDropEffects.None;
-        e.Handled = true;
-        ClearDockZoneHighlights();
-        if (accepted && sender is Panel panel)
-            panel.Background = (Brush)FindResource("SelectionBg");
-    }
-    private void OnDockZoneDragLeave(object sender, DragEventArgs e) => ClearDockZoneHighlights();
-    private void OnDockZoneDrop(object sender, DragEventArgs e) {
-        PaneLayoutDebugLog.Log($"[dockdrag] drop zone={DockZoneRegion(sender)} payload={DockDragPayload(e.Data)}");
-        ClearDockZoneHighlights();
-        e.Handled = true;
-        if (DockDragPayload(e.Data) is { } kind && DockZoneRegion(sender) is { } region)
-            PlaceDockPane(kind, region);
-    }
-    /// <summary>区画の受け皿の塗りを消す。<c>Transparent</c> に戻すのが要点で、null にすると
-    /// 当たり判定が消えて空の区画へ落とせなくなる。</summary>
-    private void ClearDockZoneHighlights() {
-        foreach (var zone in new[] { DockBarRightZone, DockBarCenterZone, DockBarBottomZone })
-            zone.Background = Brushes.Transparent;
-    }
     /// <summary>「どこに置くか」の共通メニュー。帯のアイコンとビュー・スイッチャーの行の
     /// 両方が使う（中央へ移した面は帯から消えるので、戻す口が一覧側にも要る）。</summary>
     private ContextMenu BuildDockPlacementMenu(PaneKind kind, bool openLeftOfCursor = false) {
