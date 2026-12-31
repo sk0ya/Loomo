@@ -43,9 +43,9 @@ internal static class Dialogs
         MessageBoxResult? defaultResult = null)
         => MessageImpl(null, text, caption, buttons, icon, defaultResult);
 
-    /// <summary>「はい」と答えたか。</summary>
+    /// <summary>「はい」と答えたか（別の窓から押したら、その窓の上に出す）。</summary>
     public static bool Confirm(string text, string caption, MessageBoxImage icon = MessageBoxImage.Warning)
-        => Message(Application.Current?.MainWindow, text, caption, MessageBoxButton.YesNo, icon) == MessageBoxResult.Yes;
+        => Message(text, caption, MessageBoxButton.YesNo, icon) == MessageBoxResult.Yes;
 
     /// <summary>1 行（または複数行）を入力してもらう。取り消しは null。</summary>
     public static string? Prompt(Window? owner, string title, string prompt, string initial = "",

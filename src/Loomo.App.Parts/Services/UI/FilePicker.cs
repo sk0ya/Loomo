@@ -31,6 +31,6 @@ internal static class FilePicker
     {
         if (Directory.Exists(folder))
             dialog.InitialDirectory = folder;
-        return (Application.Current?.MainWindow is { } owner ? dialog.ShowDialog(owner) : dialog.ShowDialog()) == true;
+        return dialog.ShowDialog() == true;   // 持ち主はいま手前の窓
     }
 }

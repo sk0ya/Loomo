@@ -416,7 +416,7 @@ public sealed class LspWorkspaceServiceTests : IDisposable
         _sut.DiagnosticsPublished += (uri, _) => publishedUri = uri;
 
         document.UpdateText("class # {}");
-        await Settle(600);
+        for (var i = 0; i < 100 && publishedUri is null; i++) await Settle(100);   // 混んでいると 600ms では届かない
 
         Assert.Equal(1, client.DocumentDiagnosticRequestCount);
         Assert.Equal("識別子が必要です", Assert.Single(received!).Message);
