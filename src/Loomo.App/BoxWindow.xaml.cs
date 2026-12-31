@@ -27,6 +27,7 @@ internal sealed partial class BoxWindow : Window, IBoxView
     private readonly ShellWindowPlacementStore _placements = new();
     private readonly DispatcherTimer _settingsPoll = new() { Interval = TimeSpan.FromSeconds(3) };
     private readonly List<Window> _tools = [];
+    private readonly IdleMemoryTrim _trim;
     private SettingsWindow? _settingsWindow, _keyboardWindow;
     private ShellWindowPlacement? _startup;
     private ScreenRect? _normalBounds, _spanRestore;
@@ -40,6 +41,8 @@ internal sealed partial class BoxWindow : Window, IBoxView
     {
         (_box, _workspaces, _settings, _recent, _titleBar, _workItems, _files) = (box, workspaces, settings, recent, titleBar, workItems, files);
         InitializeComponent();
+        _trim = new IdleMemoryTrim(TimeSpan.FromSeconds(5), () => _tools.Count > 0 || _filesWindow.IsOpen || ((IBoxView)this).HoldsForeground);
+        box.FirstUp.ContinueWith(_ => _trim.Request(), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.FromCurrentSynchronizationContext());
         TaskbarItemInfo = new TaskbarItemInfo();
         Tabs.ItemsSource = box.Rooms;
         WorkspaceSwitcher.DataContext = workspaces;
@@ -782,6 +785,7 @@ internal sealed partial class BoxWindow : Window, IBoxView
         window.Closed += (_, _) =>
         {
             _tools.Remove(window);
+            _trim.Request();
             _box.GiveForegroundSoon();
         };
         _tools.Add(window);

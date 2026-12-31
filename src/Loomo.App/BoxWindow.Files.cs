@@ -36,6 +36,7 @@ internal sealed partial class BoxWindow
         _filesWindow.Dismissed += pinned =>
         {
             _files.Value.Close();
+            _trim.Request();
             GiveBack(pinned);
         };
         _filesWindow.Resized += (width, height) => _files.Value.Resize(width, height);
