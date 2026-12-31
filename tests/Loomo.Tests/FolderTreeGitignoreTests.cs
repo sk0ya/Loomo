@@ -120,7 +120,7 @@ public sealed class FolderTreeGitignoreTests : IDisposable
             await sut.WhenTreeLoadedAsync();
 
             var header = sut.Nodes.Single(n => n.RootKey == Path.GetFullPath(secondary));
-            Assert.False(header.CanAddToGitignore);
+            Assert.False(sut.CanAddToGitignore(header.FullPath));
             sut.AddToGitignore(header);
 
             Assert.False(File.Exists(Path.Combine(secondary, ".gitignore")));

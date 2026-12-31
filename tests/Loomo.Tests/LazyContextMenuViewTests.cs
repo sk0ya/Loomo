@@ -22,8 +22,6 @@ public sealed class LazyContextMenuViewTests
     public LazyContextMenuViewTests(WpfViewHost host) => _host = host;
 
     [Theory]
-    [InlineData(typeof(FolderTreeView), 2)]
-    [InlineData(typeof(FilesColumnView), 1)]
     [InlineData(typeof(TabsView), 1)]
     [InlineData(typeof(DiffSessionView), 1)]
     [InlineData(typeof(WorkItemsView), 1)]
@@ -75,9 +73,9 @@ public sealed class LazyContextMenuViewTests
     private static IEnumerable<MenuItem> Leaves(ItemsControl menu)
         => menu.Items.OfType<MenuItem>().SelectMany(item => item.Items.Count == 0 ? [item] : Leaves(item));
 
-    /// <summary>開いたときに中身を詰める下位メニュー：押せない仮の項目（「探しています…」）か、詰める場所の印だけの項目。</summary>
+    /// <summary>開いたときに中身を詰める下位メニュー：押せない仮の項目（「探しています…」）。</summary>
     private static bool IsFilledOnOpen(MenuItem item)
-        => item.ReadLocalValue(UIElement.IsEnabledProperty) is false || item.Tag is "RootSwitchMenu";
+        => item.ReadLocalValue(UIElement.IsEnabledProperty) is false;
 
     private static bool HasCommand(MenuItem item)
         => item.Command is not null || BindingOperations.IsDataBound(item, MenuItem.CommandProperty);

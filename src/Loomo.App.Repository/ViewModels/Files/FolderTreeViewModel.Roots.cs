@@ -37,8 +37,7 @@ public sealed partial class FolderTreeViewModel : IFolderPinStore
 
     bool IFolderPinStore.IsPinned(string fullPath) => IsPinnedPath(fullPath);
 
-    /// <summary>ピン留めが実際に効くか。<see cref="PinFolder"/> が黙って何もしない条件
-    /// （実在しない・ワークスペース外・フォルダー自身・既にピン留め済み）をそのまま写したもの。</summary>
+    /// <summary>ピン留めできるか。実在しない・ワークスペース外・フォルダー自身・既にピン留め済みは対象外。</summary>
     public bool CanPin(string fullPath)
     {
         if (string.IsNullOrEmpty(fullPath) || FolderTreeShellNamespaces.IsShellPath(fullPath))
@@ -96,31 +95,23 @@ public sealed partial class FolderTreeViewModel : IFolderPinStore
     /// ルート、複数フォルダー時は所属するワークスペースフォルダー）の切替候補へ追加する。</summary>
     public void PinFolder(string fullPath)
     {
-        if (FolderTreeShellNamespaces.IsShellPath(fullPath))
+        if (!CanPin(fullPath))
             return;
         var full = Path.GetFullPath(fullPath);
-        if (!_query.DirectoryExists(full))
-            return;
 
         if (_multiRootStates.Count == 0)
         {
-            if (_workspaceRoot is null || PathsEqual(full, _workspaceRoot) || IsPinnedPath(full))
-                return;
-
             RootOptions.Add(new FolderRootOption(full, LabelFor(full), isPinned: true));
             RebuildPinnedSet();
-            RefreshPinMarks();
             RootStateChanged?.Invoke(this, EventArgs.Empty);
             return;
         }
 
-        var state = ResolveStateForPath(full);
-        if (state is null || PathsEqual(full, state.FolderPath) || IsPinnedPath(full))
+        if (ResolveStateForPath(full) is not { } state)
             return;
 
         state.RootOptions.Add(new FolderRootOption(full, LabelForWithin(state.FolderPath, full), isPinned: true));
         RebuildPinnedSet(state);
-        RefreshPinMarks();
         RootStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -140,7 +131,6 @@ public sealed partial class FolderTreeViewModel : IFolderPinStore
             var wasCurrent = _currentRoot is not null && PathsEqual(option.FullPath, _currentRoot);
             RootOptions.Remove(option);
             RebuildPinnedSet();
-            RefreshPinMarks();
 
             if (wasCurrent && RootOptions.Count > 0)
                 SelectRootOption(RootOptions[0]);
@@ -160,7 +150,6 @@ public sealed partial class FolderTreeViewModel : IFolderPinStore
         var wasDisplayed = PathsEqual(opt.FullPath, state.DisplayedPath);
         state.RootOptions.Remove(opt);
         RebuildPinnedSet(state);
-        RefreshPinMarks();
 
         if (wasDisplayed && state.RootOptions.Count > 0)
             SwitchRootOption(state, state.RootOptions[0]);
@@ -270,7 +259,6 @@ public sealed partial class FolderTreeViewModel : IFolderPinStore
             }
         }
 
-        RefreshPinMarks();
     }
 
     [RelayCommand]
@@ -281,7 +269,6 @@ public sealed partial class FolderTreeViewModel : IFolderPinStore
 
         RootOptions.Remove(option);
         RebuildPinnedSet();
-        RefreshPinMarks();
 
         if (RootOptions.Count > 0)
             SelectRootOption(RootOptions[0]);
@@ -489,14 +476,6 @@ public sealed partial class FolderTreeViewModel : IFolderPinStore
             foreach (var child in Walk(node.Children))
                 yield return child;
         }
-    }
-
-    // ピン状態の変化を、読込済みノードの IsPinned（コンテキストメニューの出し分け）へ反映する。
-    private void RefreshPinMarks()
-    {
-        foreach (var node in Walk(Nodes))
-            if (node.IsDirectory && node.FullPath.Length > 0)
-                node.IsPinned = IsPinnedPath(node.FullPath);
     }
 
     // テーマの明暗が変わるとアイコンの配色が入れ替わるので、読込済みノードに引き直させる。

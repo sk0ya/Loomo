@@ -176,12 +176,12 @@ public sealed class FilesBoardTests : IDisposable
         var board = Open(Tab(_a, true));
         var column = board.Columns[0].Content;
         column.Navigate(Path.Combine(_a, "src"));
-        Assert.True(column.CanPinCurrentFolder);
+        Assert.True(column.Pins.CanPin(column.CurrentFolder));
 
-        column.TogglePin(column.CurrentFolder);
+        column.Pins.Pin(column.CurrentFolder);
 
         Assert.Equal([Path.Combine(_a, "src")], _rooms.Pins);
-        Assert.False(column.CanPinCurrentFolder);
+        Assert.False(column.Pins.CanPin(column.CurrentFolder));
     });
 
     [Fact]

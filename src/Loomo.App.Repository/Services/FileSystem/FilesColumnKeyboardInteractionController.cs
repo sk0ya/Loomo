@@ -12,10 +12,7 @@ internal sealed class FilesColumnKeyboardInteractionController
     private readonly ListBox _list;
     private readonly TextBox _filterBox;
     private readonly Func<FilesColumnViewModel?> _getViewModel;
-    private readonly FilesColumnCommandController _commands;
-    private readonly Action _showProperties;
-    private readonly Action<FileEntryViewModel?> _renameEntry;
-    private readonly Action<IReadOnlyList<FileEntryViewModel>> _deleteEntries;
+    private readonly FileCommands _commands;
     private readonly DispatcherTimer _typeAheadResetTimer = new() { Interval = TimeSpan.FromMilliseconds(800) };
     private string _typeAheadText = string.Empty;
 
@@ -23,18 +20,12 @@ internal sealed class FilesColumnKeyboardInteractionController
         ListBox list,
         TextBox filterBox,
         Func<FilesColumnViewModel?> getViewModel,
-        FilesColumnCommandController commands,
-        Action showProperties,
-        Action<FileEntryViewModel?> renameEntry,
-        Action<IReadOnlyList<FileEntryViewModel>> deleteEntries)
+        FileCommands commands)
     {
         _list = list;
         _filterBox = filterBox;
         _getViewModel = getViewModel;
         _commands = commands;
-        _showProperties = showProperties;
-        _renameEntry = renameEntry;
-        _deleteEntries = deleteEntries;
         _typeAheadResetTimer.Tick += (_, _) => ResetTypeAhead();
     }
 
@@ -57,18 +48,42 @@ internal sealed class FilesColumnKeyboardInteractionController
         if (_getViewModel() is not { } vm)
             return;
 
-        if (_commands.HandleKeyDown(
-                vm,
-                e,
-                Selection,
-                SingleSelection,
-                () => _list.SelectedItem as FileEntryViewModel,
-                _showProperties,
-                OpenFilter,
-                MoveSelection,
-                _renameEntry,
-                _deleteEntries))
-            e.Handled = true;
+        e.Handled = _commands.HandleKey(e.Key, e.KeyboardDevice.Modifiers, SingleSelection(), Selection)
+            || HandleListKey(vm, e.Key == Key.System ? e.SystemKey : e.Key, e.KeyboardDevice.Modifiers);
+    }
+
+    /// <summary>一覧だけのキー（移動・絞り込み・開く）。扱ったら true。</summary>
+    private bool HandleListKey(FilesColumnViewModel vm, Key key, ModifierKeys modifiers)
+    {
+        if ((modifiers & ModifierKeys.Alt) != 0)
+            switch (key)
+            {
+                case Key.Left: return Run(vm.GoBackCommand);
+                case Key.Right: return Run(vm.GoForwardCommand);
+                case Key.Enter: _commands.ShowProperties(Selection()); return true;
+                default: return false;
+            }
+        if ((modifiers & ModifierKeys.Control) != 0)
+            return false;
+        switch (key)
+        {
+            case Key.OemQuestion or Key.Divide: OpenFilter(); return true;
+            case Key.Escape when vm.IsFilterBarOpen: vm.CloseFilter(); return true;
+            case Key.Enter: vm.OpenEntry(_list.SelectedItem as FileEntryViewModel); return true;
+            case Key.Back: Run(vm.GoUpCommand); return true;
+            case Key.F5: vm.RefreshCommand.Execute(null); return true;
+            case Key.J: MoveSelection(1); return true;
+            case Key.K: MoveSelection(-1); return true;
+            default: return false;
+        }
+
+        static bool Run(ICommand command)
+        {
+            if (!command.CanExecute(null))
+                return false;
+            command.Execute(null);
+            return true;
+        }
     }
 
     internal void OnFilterKeyDown(KeyEventArgs e)

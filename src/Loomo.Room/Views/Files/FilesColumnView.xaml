@@ -886,14 +886,10 @@
                          VirtualizingStackPanel.IsVirtualizing="True"
                          VirtualizingStackPanel.VirtualizationMode="Recycling"
                          SelectionChanged="OnSelectionChanged"
-                         PreviewMouseLeftButtonDown="OnListPreviewMouseLeftButtonDown"
-                         PreviewMouseMove="OnListPreviewMouseMove"
                          PreviewMouseRightButtonDown="OnListPreviewMouseRightButtonDown"
                          MouseDoubleClick="OnListMouseDoubleClick"
                          PreviewKeyDown="OnListPreviewKeyDown"
-                         PreviewTextInput="OnListPreviewTextInput"
-                         DragOver="OnListDragOver"
-                         Drop="OnListDrop">
+                         PreviewTextInput="OnListPreviewTextInput">
                     <ListBox.Style>
                         <Style TargetType="ListBox">
                             <Setter Property="ItemsPanel" Value="{StaticResource FilesVerticalItemsPanel}" />
@@ -945,90 +941,6 @@
                             </GroupStyle.HeaderTemplate>
                         </GroupStyle>
                     </ListBox.GroupStyle>
-                    <svc:LazyContextMenu.Menu>
-                        <DataTemplate>
-                        <!-- よく使う編集操作を直接表示し、開く先・ピン留め・共有は用途別にまとめる。 -->
-                        <ContextMenu Style="{StaticResource FileContextMenu}" Opened="OnContextMenuOpened">
-                            <MenuItem Header="開く" Tag="Single" Click="OnOpenClick" />
-                            <MenuItem Header="エクスプローラーで開く" Tag="Background"
-                                      Click="OnOpenCurrentFolderInExplorerClick"
-                                      ToolTip="表示中のフォルダーを Explorer で開きます" />
-                            <MenuItem Header="次で開く" Tag="AutoGroup">
-                                <MenuItem Header="エクスプローラー" Tag="Single" Click="OnOpenInExplorerClick"
-                                          ToolTip="フォルダーは中を、ファイルは親フォルダーを開いて選択します" />
-                                <!-- ファイルは上の「エクスプローラー」が同じ動きになるのでフォルダーだけに出す。 -->
-                                <MenuItem Header="エクスプローラー（親で選択）" Tag="DirOnly" Click="OnRevealInExplorerClick"
-                                          ToolTip="親フォルダーを開いてこのフォルダーを選択します" />
-                                <MenuItem Header="ブラウザ" Tag="Html" Click="OnOpenInBrowserClick" />
-                                <MenuItem Header="既定のアプリ" Tag="FileOnly" Click="OnOpenWithDefaultAppClick" />
-                                <MenuItem Header="アプリを選ぶ…" Tag="FileOnly" Click="OnOpenWithAppClick"
-                                          ToolTip="Windows の「プログラムから開く」を出します" />
-                            </MenuItem>
-                            <MenuItem Header="新規作成" Tag="AutoGroup">
-                                <MenuItem Header="新規ファイル…" Click="OnNewFileClick"
-                                          ToolTip="テンプレート（空のファイル・C#・dotnet new・Visual Studio・Rider・自分の）を選んで作ります" />
-                                <MenuItem Header="新規フォルダー…" Click="OnNewFolderClick" />
-                            </MenuItem>
-                            <Separator />
-                            <MenuItem Header="切り取り" InputGestureText="Ctrl+X" Tag="Selection" Click="OnCutClick" />
-                            <MenuItem Header="コピー" InputGestureText="Ctrl+C" Tag="Selection" Click="OnCopyClick" />
-                            <MenuItem Header="貼り付け" InputGestureText="Ctrl+V" Click="OnPasteClick" />
-                            <MenuItem Header="複製" InputGestureText="Ctrl+D" Tag="Selection" Click="OnDuplicateClick"
-                                      ToolTip="同じフォルダーに「 - コピー」を付けて複製します" />
-                            <MenuItem Header="名前の変更" InputGestureText="F2" Tag="Single" Click="OnRenameClick" />
-                            <MenuItem Header="削除" InputGestureText="Delete" Tag="Selection" Click="OnDeleteClick" />
-                            <MenuItem Header="パスをコピー" Tag="Selection">
-                                <MenuItem Header="フルパス" Click="OnCopyPathClick" />
-                                <MenuItem Header="相対パス" Click="OnCopyRelativePathClick"
-                                          ToolTip="所属するワークスペースフォルダーからの相対パス" />
-                                <MenuItem Header="名前" Click="OnCopyNameClick" />
-                            </MenuItem>
-                            <Separator />
-                            <MenuItem Header="元に戻す" Tag="UndoItem" InputGestureText="Ctrl+Z"
-                                      Click="OnUndoFileOperationClick" />
-                            <MenuItem Header="やり直す" Tag="RedoItem" InputGestureText="Ctrl+Y"
-                                      Click="OnRedoFileOperationClick" />
-                            <Separator />
-                            <!-- 「次で開く」＝部屋の外（Windows のアプリ）、「ペインへ送る」＝部屋の中の別ペイン（§24.3）。 -->
-                            <MenuItem Header="ペインへ送る" Tag="AutoGroup">
-                                <MenuItem Header="ターミナル" Tag="Single" Click="OnSetInTerminalClick"
-                                          ToolTip="フォルダーは作業場所に設定し、ファイルはパスを入力します" />
-                                <MenuItem Header="Viewer" Tag="Single" Click="OnOpenInViewerClick"
-                                          ToolTip="Viewer ペインで開きます（HTML は頁、PDF・画像などは EditorSupport と同じ表示、.exe は窓を重ねる、ほかは Claude Code が見せ方を作る）" />
-                            </MenuItem>
-                            <MenuItem Header="このフォルダーで検索" Tag="SearchableDir" Click="OnSearchInFolderClick" />
-                            <MenuItem Header="Diffへ送る" Tag="DiffMenu"
-                                      ToolTip="クリップボードや選択したファイルと Diff ペインで見比べます">
-                                <MenuItem Header="クリップボードと比較" Tag="FileOnly" Click="OnCompareWithClipboardClick" />
-                                <MenuItem Header="選択した2つを比較" Tag="CompareTwo" Click="OnCompareSelectedClick"
-                                          ToolTip="先に選んだ方を左（旧）、後を右（新）として比較します" />
-                                <MenuItem Header="選択した2つのフォルダーを比較" Tag="CompareTwoFolders" Click="OnCompareSelectedFoldersClick"
-                                          ToolTip="中身の違うファイルを Diff ペインの比較に並べます（先に選んだ方が左＝旧）" />
-                            </MenuItem>
-                            <MenuItem Header="Git" Tag="GitMenu">
-                                <MenuItem Header="履歴を表示" Click="OnGitHistoryClick" />
-                                <MenuItem Header="Git Blame" Tag="GitBlame" Click="OnGitBlameClick" />
-                                <MenuItem Header=".gitignore に追加" Tag="GitIgnore" Click="OnAddToGitignoreClick" />
-                            </MenuItem>
-                            <Separator />
-                            <MenuItem Header="ピン留めとワークスペース" Tag="AutoGroup">
-                                <MenuItem Header="ルートにピン留め" Tag="Pinnable" Click="OnPinClick" />
-                                <MenuItem Header="ピン留めを解除" Tag="Unpinnable" Click="OnUnpinClick" />
-                                <MenuItem Header="クイックアクセスにピン留め" Tag="QuickAccessPinnable"
-                                          Click="OnQuickAccessPinClick" />
-                                <MenuItem Header="クイックアクセスから解除" Tag="QuickAccessUnpinnable"
-                                          Click="OnQuickAccessUnpinClick" />
-                            </MenuItem>
-                            <MenuItem Header="テンプレートとして保存…" Tag="Selection" Click="OnSaveAsTemplateClick"
-                                      ToolTip="選んだファイル・フォルダーを写して、「新規ファイル…」の一覧から何度でも作れるようにします" />
-                            <MenuItem Header="ZIPに圧縮" Tag="DirSelection" Click="OnCompressToZipClick"
-                                      ToolTip="フォルダーを同じ場所の ZIP にまとめます（Ctrl+Z で取り消せます）" />
-                            <Separator />
-                            <!-- 共有・送る・プロパティ・Shell 拡張は Explorer のメニューに任せる（Shell がその場で組み立てる）。 -->
-                            <MenuItem Header="Explorer のメニュー…" Tag="Selection" Click="OnExplorerMenuClick" />
-                        </ContextMenu>
-                        </DataTemplate>
-                    </svc:LazyContextMenu.Menu>
                     <ListBox.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:FileEntryViewModel}">
                             <Grid Background="Transparent">

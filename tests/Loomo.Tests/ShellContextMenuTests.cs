@@ -29,23 +29,3 @@ public sealed class ShellContextMenuTests
         Assert.Equal(2, targets.Count);
     }
 }
-
-/// <summary>ZIP はフォルダーだけに出す（ファイルの ZIP 化は Explorer のメニューへ寄せた）。</summary>
-public sealed class CompressMenuVisibilityTests
-{
-    [Fact]
-    public void フォルダーだけを選んでいるときZIPを出す()
-    {
-        var state = new FileContextMenuState { SelectionCount = 2, FileCount = 0 };
-
-        Assert.True(FileContextMenuPolicy.IsVisible("DirSelection", state, false));
-    }
-
-    [Fact]
-    public void ファイルが混ざっていればZIPを出さない()
-    {
-        Assert.False(FileContextMenuPolicy.IsVisible(
-            "DirSelection", new FileContextMenuState { SelectionCount = 2, FileCount = 1 }, false));
-        Assert.False(FileContextMenuPolicy.IsVisible("DirSelection", default, false));
-    }
-}

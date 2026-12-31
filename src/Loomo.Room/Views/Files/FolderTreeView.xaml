@@ -224,41 +224,11 @@
                       MouseDoubleClick="OnTreeMouseDoubleClick"
                       PreviewMouseLeftButtonDown="OnTreePreviewMouseLeftButtonDown"
                       PreviewMouseLeftButtonUp="OnTreeMouseLeftButtonUp"
-                      PreviewMouseMove="OnTreePreviewMouseMove"
-                      DragOver="OnTreeDragOver"
-                      Drop="OnTreeDrop"
                       SelectedItemChanged="OnTreeSelectedItemChanged"
                       PreviewKeyDown="OnTreeKeyDown"
                       PreviewTextInput="OnTreePreviewTextInput"
                       PreviewMouseRightButtonDown="OnTreeRightButtonDown"
                       Visibility="{Binding HasVisibleNodes, Converter={StaticResource BoolToVis}}">
-                <svc:LazyContextMenu.Menu>
-                    <DataTemplate>
-                    <!-- 空き領域での右クリック。対象は「ツリー全体／表示ルート直下」に限る
-                         （項目に効く操作は下の ItemTemplate 側のメニュー）。空き領域で押す目的はたいてい
-                         「ここに作る／貼る」なのでそれを先頭に、部屋の外へ出る Explorer は項目のメニューと同じく最下段。 -->
-                    <ContextMenu Style="{StaticResource FileContextMenu}" Opened="OnTreeContextMenuOpened">
-                        <MenuItem Header="新規ファイル…" Tag="FileSystemOnly" Click="OnNewFileClick"
-                                  ToolTip="テンプレート（空のファイル・C#・dotnet new・Visual Studio・Rider・自分の）を選んで作ります" />
-                        <MenuItem Header="新規フォルダー…" Tag="FileSystemOnly" Click="OnNewFolderClick" />
-                        <Separator />
-                        <MenuItem Header="貼り付け" Tag="FileSystemOnly" InputGestureText="Ctrl+V" Click="OnPasteClick" />
-                        <!-- 見出しと表示可否は Opened で次の一手に合わせる（履歴が空なら隠す）。 -->
-                        <Separator />
-                        <MenuItem Header="元に戻す" Tag="UndoItem" InputGestureText="Ctrl+Z"
-                                  Click="OnUndoFileOperationClick" />
-                        <MenuItem Header="やり直す" Tag="RedoItem" InputGestureText="Ctrl+Y"
-                                  Click="OnRedoFileOperationClick" />
-                        <Separator />
-                        <MenuItem Header="すべて展開" Click="OnExpandAllClick" />
-                        <MenuItem Header="すべて折りたたむ" Click="OnCollapseAllClick" />
-                        <MenuItem Header="更新" Click="OnRefreshClick" />
-                        <Separator />
-                        <MenuItem Header="エクスプローラーで開く" Click="OnOpenRootInExplorerClick"
-                                  ToolTip="表示中のルートフォルダーを Explorer で開きます" />
-                    </ContextMenu>
-                    </DataTemplate>
-                </svc:LazyContextMenu.Menu>
                 <TreeView.ItemContainerStyle>
                     <Style TargetType="TreeViewItem">
                         <!-- 既定の BringIntoView は深い項目を見せようと水平にもスクロールして
@@ -377,132 +347,7 @@
                                               ItemsSource="{Binding Children}">
                         <!-- git 差分マーク: 変更名を状態色で着色し、行右端に状態文字（M/A/U/D/R/C）を出す。
                              フォルダは配下に変更があれば名前を着色＋右端にドット（●）。 -->
-                        <!-- コンテキストメニューは DataTemplate 側に置く（Style 内では Click ハンドラを
-                             直接指定できないため）。配置対象（DockPanel）の DataContext がノード。 -->
-                        <!-- 名前の右側の空白でも右クリックをこの DockPanel が受けるよう、透明背景で
-                             行全幅をヒットテスト対象にする（無いと背後の TreeView の空白用メニューが出る）。 -->
                         <DockPanel LastChildFill="True" Background="Transparent">
-                            <svc:LazyContextMenu.Menu>
-                                <DataTemplate>
-                                <!-- 並びは「開く → 作る（新規・複製・ZIP）→ クリップボード（パスのコピー含む）→ 名前の変更・削除 →
-                                     元に戻す → 送る/比較・Git・AI → 枝の開閉 → ワークスペース → Explorer のメニュー」。
-                                     削除は「パスをコピー」の隣で誤クリックされないよう名前の変更と組にして区切る
-                                     （ゴミ箱行き＋元に戻せるので最下段までは下げない）。「次で開く」＝部屋の外（Windows のアプリ）、
-                                     「ペインへ送る」＝部屋の中の別ペイン（§24.3 の「送る」）で分ける。区切り線は静的に置くだけで、実際の
-                                     出し分け（グループが丸ごと隠れたときに線だけ残さない）は
-                                     OnNodeContextMenuOpened から共有 Presenter が行う。 -->
-                                <ContextMenu Style="{StaticResource FileContextMenu}" Opened="OnNodeContextMenuOpened">
-                                    <MenuItem Header="次で開く" Tag="AutoGroup">
-                                        <MenuItem Header="エクスプローラー" Click="OnOpenInExplorerClick"
-                                                  ToolTip="フォルダーは中を、ファイルは親フォルダーを開いて選択します" />
-                                        <!-- ファイルは上の「エクスプローラー」が同じ動きになるのでフォルダーだけに出す。 -->
-                                        <MenuItem Header="エクスプローラー（親で選択）" Click="OnRevealInExplorerClick"
-                                                  Visibility="{Binding IsDirectory, Converter={StaticResource BoolToVis}}"
-                                                  ToolTip="親フォルダーを開いてこのフォルダーを選択します" />
-                                        <MenuItem Header="ブラウザ" Click="OnOpenInBrowserClick"
-                                                  Visibility="{Binding IsHtml, Converter={StaticResource BoolToVis}}" />
-                                        <MenuItem Header="既定のアプリ" Click="OnOpenWithDefaultAppClick"
-                                                  Visibility="{Binding IsDirectory, Converter={StaticResource InverseBoolToVis}}" />
-                                        <MenuItem Header="アプリを選ぶ…" Click="OnOpenWithAppClick"
-                                                  Visibility="{Binding IsDirectory, Converter={StaticResource InverseBoolToVis}}"
-                                                  ToolTip="Windows の『アプリで開く』画面を表示します" />
-                                    </MenuItem>
-                                    <Separator />
-                                    <!-- Uid は FileContextMenuPresenter が「C# クラス…」等を差し込む先の目印。 -->
-                                    <MenuItem Header="新規作成" Tag="AutoGroup" Uid="NewMenu">
-                                        <MenuItem Header="新規ファイル…" Tag="FileSystemOnly" Click="OnNewFileClick"
-                                                  ToolTip="テンプレート（空のファイル・C#・dotnet new・Visual Studio・Rider・自分の）を選んで作ります" />
-                                        <MenuItem Header="新規フォルダー…" Tag="FileSystemOnly" Click="OnNewFolderClick" />
-                                    </MenuItem>
-                                    <MenuItem Header="複製" InputGestureText="Ctrl+D" Click="OnDuplicateClick"
-                                              ToolTip="同じフォルダーに「 - コピー」を付けて複製します"
-                                              Visibility="{Binding CanDuplicate, Converter={StaticResource BoolToVis}}" />
-                                    <MenuItem Header="テンプレートとして保存…" Tag="FileSystemOnly" Click="OnSaveAsTemplateClick"
-                                              ToolTip="選んだファイル・フォルダーを写して、「新規ファイル…」の一覧から何度でも作れるようにします" />
-                                    <MenuItem Header="ZIPに圧縮" Click="OnCompressToZipClick"
-                                              Visibility="{Binding CanCompress, Converter={StaticResource BoolToVis}}"
-                                              ToolTip="フォルダーを同じ場所の ZIP に圧縮します（Undo/Redo 対応）" />
-                                    <Separator />
-                                    <MenuItem Header="切り取り" Tag="FileSystemOnly" InputGestureText="Ctrl+X" Click="OnCutClick" />
-                                    <MenuItem Header="コピー" Tag="FileSystemOnly" InputGestureText="Ctrl+C" Click="OnCopyClick" />
-                                    <MenuItem Header="貼り付け" Tag="FileSystemOnly" InputGestureText="Ctrl+V" Click="OnPasteClick" />
-                                    <MenuItem Header="パスをコピー">
-                                        <MenuItem Header="フルパス" Click="OnCopyPathClick" />
-                                        <MenuItem Header="相対パス" Click="OnCopyRelativePathClick"
-                                                  ToolTip="所属するワークスペースフォルダーからの相対パス" />
-                                        <MenuItem Header="名前" Click="OnCopyNameClick" />
-                                    </MenuItem>
-                                    <Separator />
-                                    <MenuItem Header="名前の変更" Tag="FileSystemOnly" InputGestureText="F2" Click="OnRenameClick" />
-                                    <MenuItem Header="削除" Tag="FileSystemOnly" InputGestureText="Delete" Click="OnDeleteClick" />
-                                    <Separator />
-                                    <MenuItem Header="元に戻す" Tag="UndoItem" InputGestureText="Ctrl+Z"
-                                              Click="OnUndoFileOperationClick" />
-                                    <MenuItem Header="やり直す" Tag="RedoItem" InputGestureText="Ctrl+Y"
-                                              Click="OnRedoFileOperationClick" />
-                                    <Separator />
-                                    <MenuItem Header="ペインへ送る" Tag="AutoGroup">
-                                        <MenuItem Header="ターミナル" Click="OnSetInTerminalClick"
-                                                  ToolTip="フォルダーは作業場所に設定し、ファイルはパスを入力します" />
-                                        <MenuItem Header="ファイル一覧" Click="OnRevealInFilesPaneClick"
-                                                  ToolTip="タイトルバーのファイル一覧でこの場所を開きます（並べ替え・絞り込み・一括操作）" />
-                                        <MenuItem Header="Viewer" Click="OnOpenInViewerClick"
-                                                  ToolTip="Viewer ペインで開きます（HTML は頁、PDF・画像などは EditorSupport と同じ表示、.exe は窓を重ねる、ほかは Claude Code が見せ方を作る）" />
-                                    </MenuItem>
-                                    <MenuItem Header="このフォルダーで検索" Click="OnSearchInFolderClick"
-                                              Visibility="{Binding IsDirectory, Converter={StaticResource BoolToVis}}" />
-                                    <MenuItem Header="Diffへ送る" Tag="DiffMenu"
-                                              ToolTip="クリップボードや選択したファイルと Diff ペインで見比べます"
-                                              Visibility="{Binding IsDirectory, Converter={StaticResource InverseBoolToVis}}">
-                                        <MenuItem Header="クリップボードと比較" Click="OnCompareWithClipboardClick"
-                                                  ToolTip="このファイルの内容とクリップボードの内容を Diff ペインで見比べます" />
-                                        <MenuItem Header="選択した2つを比較" Click="OnCompareSelectedClick" Tag="CompareTwo"
-                                                  ToolTip="先に選んだ方を左（旧）、後を右（新）として比較します"
-                                                  Visibility="Collapsed" />
-                                    </MenuItem>
-                                    <!-- フォルダーを2つ選んだときの「Diffへ送る」（§24.5.3）。上の Diffへ送る はフォルダーでは
-                                         出ないので、同じ名前が2度並ぶことはない。 -->
-                                    <MenuItem Header="Diffへ送る（選択した2つのフォルダーを比較）" Tag="CompareTwoFolders"
-                                              Click="OnCompareSelectedFoldersClick" Visibility="Collapsed"
-                                              ToolTip="中身の違うファイルを Diff ペインの比較に並べます（先に選んだ方が左＝旧）" />
-                                    <MenuItem Header="Git" Visibility="{Binding CanGitHistory, Converter={StaticResource BoolToVis}}">
-                                        <MenuItem Header="履歴を表示" Click="OnGitHistoryClick" />
-                                        <MenuItem Header="Git Blame" Click="OnGitBlameClick"
-                                                  Visibility="{Binding CanGitBlame, Converter={StaticResource BoolToVis}}" />
-                                        <Separator />
-                                        <!-- ワークスペースフォルダー直下の .gitignore に相対パスを1行追加する。 -->
-                                        <MenuItem Header=".gitignore に追加" Click="OnAddToGitignoreClick"
-                                                  Visibility="{Binding CanAddToGitignore, Converter={StaticResource BoolToVis}}" />
-                                    </MenuItem>
-                                    <Separator />
-                                    <!-- ツリー自身の枝の開閉（フォルダーだけ）。ファイルでは両方隠れ、区切り線も残らない。 -->
-                                    <MenuItem Header="配下をすべて展開" Click="OnExpandSubtreeClick"
-                                              Visibility="{Binding IsDirectory, Converter={StaticResource BoolToVis}}" />
-                                    <MenuItem Header="配下をすべて折りたたむ" Click="OnCollapseSubtreeClick"
-                                              Visibility="{Binding IsDirectory, Converter={StaticResource BoolToVis}}" />
-                                    <Separator />
-                                    <MenuItem Header="ピン留めとワークスペース" Tag="AutoGroup">
-                                        <MenuItem Header="ルートにピン留め" Click="OnPinClick"
-                                                  Visibility="{Binding IsPinnable, Converter={StaticResource BoolToVis}}" />
-                                        <MenuItem Header="ピン留めを解除" Click="OnUnpinClick"
-                                                  Visibility="{Binding IsPinned, Converter={StaticResource BoolToVis}}" />
-                                        <MenuItem Header="クイックアクセスにピン留め" Tag="QuickAccessPinnable"
-                                                  Click="OnPinToQuickAccessClick" Visibility="Collapsed"
-                                                  ToolTip="Windows Explorer のクイックアクセス（ホーム）へ追加します" />
-                                        <MenuItem Header="クイックアクセスから解除" Tag="QuickAccessUnpinnable"
-                                                  Click="OnUnpinFromQuickAccessClick" Visibility="Collapsed"
-                                                  ToolTip="Windows Explorer のクイックアクセス（ホーム）から解除します" />
-                                        <MenuItem Header="ピン留めフォルダーへ切替" Tag="RootSwitchMenu"
-                                                  Visibility="{Binding IsWorkspaceFolderRoot, Converter={StaticResource BoolToVis}}" />
-                                        <MenuItem Header="ワークスペースから削除" Click="OnRemoveFromWorkspaceClick"
-                                                  Visibility="{Binding CanRemoveFromWorkspace, Converter={StaticResource BoolToVis}}" />
-                                    </MenuItem>
-                                    <Separator />
-                                    <!-- 共有・送る・プロパティ・Shell 拡張は Explorer のメニューに任せる（Shell がその場で組み立てる）。 -->
-                                    <MenuItem Header="Explorer のメニュー…" Click="OnExplorerMenuClick" />
-                                </ContextMenu>
-                                </DataTemplate>
-                            </svc:LazyContextMenu.Menu>
                             <TextBlock x:Name="GitBadge" DockPanel.Dock="Right"
                                        Margin="6,0,4,0"
                                        FontFamily="Consolas" FontSize="{DynamicResource Fs11}" FontWeight="SemiBold"

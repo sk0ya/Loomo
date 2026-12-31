@@ -18,15 +18,11 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
-public sealed partial class FolderTreeViewModel : ObservableObject
+public sealed partial class FolderTreeViewModel : FileOperationsViewModel
 {
-    private readonly IWorkspaceService _workspace;
-    private readonly FolderTreeCommandHandler _fileCommands;
     private readonly FolderTreeQuery _query;
     /// <summary>リポジトリの印（§40.7）。null（テスト）なら印を出さない。</summary>
     private readonly GitRepositoryChips? _repositoryChips;
-    private readonly IShellFileOperations _shellOperations;
-    private readonly IQuickAccessService _quickAccess;
     private readonly GitService? _gitService;
     private IDisposable? _gitTracker;
     private GitTreeState _gitState = GitTreeState.Empty;
@@ -135,43 +131,14 @@ public sealed partial class FolderTreeViewModel : ObservableObject
     // ワークスペーススナップショットへ保存する。
     public event EventHandler? RootStateChanged;
 
-    public event EventHandler<string>? FileActivated;
-
-    // ファイル／フォルダのリネーム後（旧フルパス → 新フルパス）。ShellWindow が購読し、開いている
-    // エディタタブのパス・タブ名を新パスへ追従させる。フォルダのリネームでは配下のファイルも対象。
-    public event EventHandler<EntryRenamedEventArgs>? EntryRenamed;
-
-    // ファイル／フォルダの削除後（ゴミ箱送り）。ShellWindow が購読し、該当（フォルダなら配下）の
-    // エディタタブを閉じる。
-    public event EventHandler<string>? EntryDeleted;
-
     // ファイルの単クリックでのプレビュー表示要求。ShellWindow がプレビュータブ
     // （編集するまで確定せず、次のクリックで中身が差し替わる）で開く。
     public event EventHandler<string>? FilePreviewRequested;
-
-    // FolderTree の HTML をアプリ内ブラウザで開く要求。View（コンテキストメニュー）から発火し、
-    // ShellWindow がブラウザペインに新規タブを開いて file:// URL をナビゲートする。
-    public event EventHandler<string>? OpenInBrowserRequested;
-
-    // FolderTree の項目を可視ターミナルへ「セット」する要求。View（コンテキストメニュー）から発火し、
-    // ShellWindow が処理する：フォルダはそのフォルダへ cd、ファイルはパスをプロンプトへ入力（未実行）。
-    public event EventHandler<TerminalSetRequest>? SetInTerminalRequested;
-
-    // FolderTree の「Diff へ送る」要求（ファイルのみ）。View（コンテキストメニュー）から発火し、
-    // ShellWindow が中身を読んで Diff ペインのアドホック比較として表示する。
-    public event EventHandler<FileCompareRequest>? CompareRequested;
-
-    // FolderTree の「このフォルダーで検索」要求（フォルダのみ）。View（コンテキストメニュー）から発火し、
-    // ShellWindow が検索の画面を開いて、そのフォルダを検索の開始フォルダーに設定する。
-    public event EventHandler<string>? SearchInFolderRequested;
 
     // 「ファイル一覧で表示」要求（§26.10）。ツリー＝階層の把握、一覧＝集合の処理なので、
     // 見つけた場所をそのまま一覧側へ渡せるようにする。フォルダーはそこを開き、ファイルは
     // 親フォルダーを開いてその行を選ぶ。
     public event EventHandler<string>? RevealInFilesPaneRequested;
-
-    /// <summary>「ペインへ送る ▸ Viewer」（§44.2）。パスを Viewer ペインで開く（見せ方は Viewer が決める）。</summary>
-    public event EventHandler<string>? OpenInViewerRequested;
 
     // 表示ルートが変わったとき（フォルダを開いた・ピンルートへ切替えた）。ShellWindow が購読して
     // 検索の画面の既定の開始フォルダーへ反映する。
@@ -183,28 +150,9 @@ public sealed partial class FolderTreeViewModel : ObservableObject
     /// <summary>ツリーに現在表示している（ピン留めで切替わり得る）ルート。検索の既定フォルダーに使う。</summary>
     public string? CurrentRoot => _currentRoot;
 
-    // FolderTree の「Git」>「Git Blame」要求（ファイルのみ）。View（コンテキストメニュー）から発火し、
-    // ShellWindow がエディタペインでファイルを開いて VimEditorControl のネイティブ Git Blame を
-    // トリガーする。引数はファイルのフルパス。
-    public event EventHandler<string>? GitBlameRequested;
-
-    // FolderTree の「Git」>「履歴を表示」要求（ファイル・フォルダ両方）。View（コンテキストメニュー）から
-    // 発火し、ShellWindow が Git ペインを前面に出して、そのパスの履歴（git log -- path）に絞る。
-    // 引数は対象のフルパス。
-    public event EventHandler<string>? GitHistoryRequested;
-
     // FolderTree の「現在のファイルを選択」ボタン／ショートカット。ShellWindow が購読し、
     // エディタでアクティブなファイルをツリーで展開・選択する（同期）。
     public event EventHandler? RevealCurrentFileRequested;
-
-    /// <summary>FolderTree のプロパティ表示で使う、DI 管理の読み取りサービス。</summary>
-
-    /// <summary>FolderTree の「既定のアプリ／アプリを選ぶ」で使う Shell アダプター。</summary>
-    public IShellFileOperations ShellOperations => _shellOperations;
-
-    /// <summary>Windows Explorer のクイックアクセス／ホームの実状態を操作するアダプター。
-    /// WorkspaceRoomStore には複製せず、Explorer を正本として扱う。</summary>
-    public IQuickAccessService QuickAccess => _quickAccess;
 
     // 作られた UI スレッド。背景からの知らせはここへ渡す（UiDispatch.Post の owner）。
     private readonly System.Windows.Threading.Dispatcher? _owner = UiDispatch.CurrentOwner();
@@ -217,15 +165,12 @@ public sealed partial class FolderTreeViewModel : ObservableObject
         LoomoSettings? settings = null,
         SettingsStore? settingsStore = null,
         GitRepositoryChips? repositoryChips = null)
+        : base(workspace, fileCommands, shellOperations, quickAccess)
     {
         _repositoryChips = repositoryChips;
         _settings = settings;
         _settingsStore = settingsStore;
-        _workspace = workspace;
-        _fileCommands = fileCommands;
         _query = query;
-        _shellOperations = shellOperations ?? new ShellFileOperations();
-        _quickAccess = quickAccess ?? new WindowsQuickAccessService();
         _gitService = gitService;
         if (_gitService is not null)
         {
@@ -735,9 +680,6 @@ public sealed partial class FolderTreeViewModel : ObservableObject
     /// <summary>単一フォルダー時、表示ルートを含むリポジトリの印（ツリーの上の行に出す・§40.8.1）。</summary>
     [ObservableProperty] private RepositoryChipViewModel? _rootRepository;
 
-    /// <summary>rootKey が属するフォルダーが Git リポジトリ配下か（FileNodeViewModel の「Git」メニュー
-    /// 出し分けに使う）。</summary>
-    internal bool IsGitRepositoryFor(string rootKey) => ResolveGitState(rootKey).IsGitRepository;
 
     /// <summary>ワークスペースのどこかが Git リポジトリ配下か。ノードに紐付かない汎用のゲート
     /// （エディタの右クリックメニューの Git 系項目出し分け等）に使う。</summary>

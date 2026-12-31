@@ -16,27 +16,31 @@ namespace sk0ya.Loomo.App.Views;
 
 public partial class FolderTreeView : UserControl
 {
-    private readonly FolderTreeFileOperationSession _fileOperations = new();
     private readonly FolderTreeKeyboardController _keyboardController;
     private readonly FolderTreeSelectionInteractionController _selectionInteraction;
 
     public FolderTreeView()
     {
         InitializeComponent();
-        _keyboardController = new FolderTreeKeyboardController(new FolderTreeKeyboardActions(
+        _fileCommands = new FileCommands(this, NewFileDialog.FileDialogs,
+            path => { ClearMultiSelection(); RevealPath(path); }, ClearMultiSelection);
+        _menu = MenuRow.Attach(FileTree, e => MenuRows(NodeAt(e.OriginalSource)));
+        _menu.SetResourceReference(StyleProperty, "FileContextMenu");
+        _menu.Closed += (_, _) => _menu.ClearValue(ContextMenu.PlacementProperty);
+        // 選択集合の一員を掴んだときだけ、集合全体を運ぶ。
+        ItemsFileDragSource.Attach(FileTree, row => row is not FileNodeViewModel { IsShellItem: false } node ? []
+            : (_multiSelection.Contains(node) ? CurrentSelection(node) : [node]).Select(item => item.FullPath),
+            DragDropEffects.Copy | DragDropEffects.Move);
+        FileDropTarget.Attach(FileTree, _fileCommands);
+        _keyboardController = new FolderTreeKeyboardController(_fileCommands, new FolderTreeKeyboardActions(
             CurrentSelection,
             SelectAllVisibleNodes,
-            PasteInto,
-            DuplicateNodes,
-            undo => { if (undo) UndoFileOperation(); else RedoFileOperation(); },
             OpenSelectedContextMenu,
             ClearMultiSelection,
             MoveVisibleSelection,
             (tree, key) => RaiseKey(tree, key),
             Activate,
-            GoToEdge,
-            RenameNode,
-            DeleteNodes));
+            GoToEdge));
         _selectionInteraction = new FolderTreeSelectionInteractionController(
             FileTree, () => DataContext as FolderTreeViewModel, ClearMultiSelection);
         DataContextChanged += (_, e) =>
@@ -48,7 +52,7 @@ public partial class FolderTreeView : UserControl
         };
         Unloaded += (_, _) =>
         {
-            _fileOperations.CancelPending();
+            _fileCommands.CancelPending();
             _selectionInteraction.StopPendingSelectionPreview();
             _selectionInteraction.StopTypeAheadTimer();
         };
@@ -69,7 +73,7 @@ public partial class FolderTreeView : UserControl
             return;
 
         var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "ワークスペースに追加するフォルダーを選択" };
-        if (dlg.ShowDialog(OwnerWindow) == true && !vm.AddFolderToWorkspace(dlg.FolderName))
+        if (dlg.ShowDialog(Window.GetWindow(this)) == true && !vm.AddFolderToWorkspace(dlg.FolderName))
             Services.ToastService.Info(
                 $"「{WorkspacePaths.FolderName(dlg.FolderName)}」は追加しませんでした（既にワークスペースに含まれるフォルダーです）。");
     }
@@ -89,7 +93,7 @@ public partial class FolderTreeView : UserControl
 
         if (DataContext is FolderTreeViewModel vm)
         {
-            vm.NotifyActivated(node.FullPath);
+            vm.OpenFile(node.FullPath);
             e.Handled = true;
         }
     }
@@ -182,38 +186,10 @@ public partial class FolderTreeView : UserControl
             _selectionInteraction.FindContainer(current)?.Focus();
     }
 
-    private void OpenSelectedContextMenu(TreeView tree)
-    {
-        if (tree.SelectedItem is not FileNodeViewModel node)
-        {
-            if (LazyContextMenu.Of(tree) is { } emptyMenu)
-                emptyMenu.IsOpen = true;
-            return;
-        }
-
-        var container = _selectionInteraction.FindContainer(node);
-        if (container is null)
-            return;
-
-        // キーボード移動直後の遅延プレビューがメニュー表示中にファイルを開いてフォーカスを
-        // 奪わないようにする。右クリック経路は Mouse.RightButton の判定で既に抑止される。
-        _selectionInteraction.StopPendingSelectionPreview();
-        _selectionInteraction.SuppressSelectionPreview(() =>
-        {
-            container.IsSelected = true;
-            container.Focus();
-            if (WpfTreeTraversal.FindContextMenuHost(container) is { } target && LazyContextMenu.Of(target) is { } menu)
-            {
-                menu.PlacementTarget = target;
-                menu.IsOpen = true;
-            }
-        });
-    }
-
     private void Activate(FileNodeViewModel node)
     {
         if (DataContext is FolderTreeViewModel vm)
-            vm.NotifyActivated(node.FullPath);
+            vm.OpenFile(node.FullPath);
     }
 
     // ===== ヘルパー =====

@@ -110,7 +110,7 @@ public sealed class FilesPaneShellTests : IDisposable
     });
 
     [Fact]
-    public void クイックアクセスへのピン留めはフォルダーだけを対象にする() => TestDispatcher.Run(() =>
+    public void クイックアクセスへのピン留めはフォルダーだけを対象にする() => TestDispatcher.Run(async () =>
     {
         var column = CreateColumn();
         var folder = Entry("docs", isDirectory: true);
@@ -119,7 +119,7 @@ public sealed class FilesPaneShellTests : IDisposable
         Assert.False(column.CanPinToQuickAccess(new[] { file }));
         Assert.True(column.CanPinToQuickAccess(new[] { folder }));
 
-        var pinned = column.PinToQuickAccess(new[] { folder, file });
+        var pinned = await column.SetQuickAccessPinnedAsync(new[] { folder, file }, pin: true);
         Assert.Equal(1, pinned.SucceededCount);
         Assert.False(pinned.HasFailures);
         Assert.Equal(new[] { folder.FullPath }, _quickAccess.Pinned);
@@ -128,43 +128,37 @@ public sealed class FilesPaneShellTests : IDisposable
         Assert.False(column.CanPinToQuickAccess(new[] { folder }));
         Assert.True(column.CanUnpinFromQuickAccess(new[] { folder }));
 
-        var unpinned = column.UnpinFromQuickAccess(new[] { folder });
+        var unpinned = await column.SetQuickAccessPinnedAsync(new[] { folder }, pin: false);
         Assert.Equal(1, unpinned.SucceededCount);
         Assert.Empty(_quickAccess.Pinned);
-        return Task.CompletedTask;
     });
 
     [Fact]
-    public void 右クリックとキー操作の入口がファイル一覧側にもある()
+    public void 右クリックは余白なら今のフォルダー_1件ならその行が対象() => TestDispatcher.Run(() =>
     {
-        var xaml = Read("src", "Loomo.Room", "Views", "Files", "FilesColumnView.xaml");
-        foreach (var header in new[] { "アプリを選ぶ…", "ZIPに圧縮", "Explorer のメニュー…",
-                                       "クイックアクセスにピン留め", "クイックアクセスから解除" })
-            Assert.Contains($"Header=\"{header}\"", xaml);
+        var column = CreateColumn();
+        var folder = Entry("docs", isDirectory: true);
 
-        Assert.Contains("PreviewTextInput=\"OnListPreviewTextInput\"", xaml);
+        var background = Menu(column);
+        Assert.Contains("エクスプローラーで開く", background);
+        Assert.Contains("貼り付け", background);
+        Assert.DoesNotContain(background, header => header is "開く" or "コピー" or "Explorer のメニュー…");
 
-        var code = Read("src", "Loomo.App.Repository", "Services", "FileSystem", "FilesColumnKeyboardInteractionController.cs");
-        // Alt+Enter＝Windows のプロパティ、j/k＝上下移動、文字入力＝type-ahead 選択。
-        Assert.Contains("_showProperties", code);
-        Assert.Contains("FolderTreeKeyboardNavigation.FindAdjacentIndex", code);
-        Assert.Contains("ResolveTypeAheadSearch", code);
-    }
+        var single = Menu(column, folder);
+        Assert.Contains("開く", single);
+        Assert.Contains("ZIPに圧縮", single);
+        Assert.Contains("Explorer のメニュー…", single);
 
-    private static string Read(params string[] parts)
+        var several = Menu(column, folder, Entry("a.txt"));
+        Assert.Contains("コピー", several);
+        Assert.DoesNotContain(several, header => header is "開く" or "名前の変更" or "次で開く" or "ZIPに圧縮");
+        return Task.CompletedTask;
+    });
+
+    private static List<string> Menu(FilesColumnViewModel column, params FileEntryViewModel[] selection)
     {
-        var root = RepoRoot();
-        return File.ReadAllText(Path.Combine(new[] { root }.Concat(parts).ToArray()));
-    }
-
-    private static string RepoRoot([CallerFilePath] string sourceFile = "")
-    {
-        var directory = new DirectoryInfo(Path.GetDirectoryName(sourceFile)!);
-        var root = directory;
-        while (root is not null && !File.Exists(Path.Combine(root.FullName, "sk0ya.Loomo.sln")))
-            root = root.Parent;
-        Assert.NotNull(root);
-        return root!.FullName;
+        var single = selection is [var only] ? only : null;
+        return new FileMenu(column, null!, single, selection).ListRows(column, single).OfType<MenuRow>().Select(row => row.Header).ToList();
     }
 
     private sealed record ShellCall(ShellFileAction Action, IReadOnlyList<string> Paths);

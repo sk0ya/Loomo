@@ -17,30 +17,30 @@ public partial class FilesColumnView : UserControl
     private readonly FilesColumnWidthPresenter _columnWidths;
     private readonly FilesColumnBreadcrumbPickerPresenter _breadcrumbPicker;
     private double _placesPaneWidth = 240;
-    private readonly FilesColumnCommandController _fileCommands;
+    private readonly FileCommands _fileCommands;
     private readonly FilesColumnKeyboardInteractionController _keyboardInteraction;
-    private readonly FilesColumnDragDropController _dragDrop;
 
     public FilesColumnView()
     {
         InitializeComponent();
-        _fileCommands = new FilesColumnCommandController(
-            context => FileConflictDialog.Show(OwnerWindow, context));
-        _keyboardInteraction = new FilesColumnKeyboardInteractionController(
-            EntryList, FilterBox, () => Vm, _fileCommands, ShowProperties, RenameEntry, DeleteEntries);
-        _dragDrop = new FilesColumnDragDropController(EntryList, () => Vm, Selection, _fileCommands);
+        // 作ったものは ViewModel の PendingSelection が選ぶので、ここで改めて示すものは無い。
+        _fileCommands = new FileCommands(this, NewFileDialog.FileDialogs, reveal: _ => { });
+        _keyboardInteraction = new FilesColumnKeyboardInteractionController(EntryList, FilterBox, () => Vm, _fileCommands);
+        MenuRow.Attach(EntryList, MenuRows);
+        EntryList.ContextMenu!.SetResourceReference(StyleProperty, "FileContextMenu");
+        ItemsFileDragSource.Attach(EntryList, row => row is FileEntryViewModel entry ? [entry.FullPath] : [],
+            DragDropEffects.Copy | DragDropEffects.Move);
+        FileDropTarget.Attach(EntryList, _fileCommands);
         _columnWidths = new FilesColumnWidthPresenter(EntryList, this);
         _breadcrumbPicker = new FilesColumnBreadcrumbPickerPresenter(
             BreadcrumbPickerPopup, BreadcrumbPickerTree, BreadcrumbScroll, () => Vm);
-        _shellInteraction = new FilesColumnShellInteractionController(
-            () => Vm, Selection, () => OwnerWindow, SelectPath, ShowError, Dispatcher);
         DataContextChanged += OnDataContextChanged;
         // 閉じたカラムの裏で ZIP 生成を走らせ続けない
         // （ZIP は途中の一時ファイルもコマンド側が片付ける）。
         Unloaded += (_, _) =>
         {
             _keyboardInteraction.StopTypeAheadTimer();
-            _shellInteraction.CancelPending();
+            _fileCommands.CancelPending();
             // 住所欄を開いたまま外されたら、畳んでウィンドウの見張りも外す（見張りが残ると
             // 閉じたカラムがウィンドウのクリックを掴み続ける）。
             Vm?.CancelAddressEdit();
@@ -54,8 +54,6 @@ public partial class FilesColumnView : UserControl
     }
 
     private FilesColumnViewModel? Vm => DataContext as FilesColumnViewModel;
-
-    private Window? OwnerWindow => Window.GetWindow(this);
 
     private void OnColumnGripMouseDown(object sender, MouseButtonEventArgs e)
         => _columnWidths.OnColumnGripMouseDown(sender, e);
@@ -178,14 +176,6 @@ public partial class FilesColumnView : UserControl
             Vm?.OpenPlace(place);
     }
 
-    /// <summary>ピン留めの対象＝選んでいるフォルダー行、無ければ現在地。</summary>
-    private string? PinTarget()
-        => _fileCommands.PinTarget(Vm, SingleSelection());
-
-    private void OnPinClick(object sender, RoutedEventArgs e) => Vm?.TogglePin(PinTarget());
-
-    private void OnUnpinClick(object sender, RoutedEventArgs e) => Vm?.TogglePin(PinTarget());
-
     // ===== 選択・起動 =====
 
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -197,23 +187,18 @@ public partial class FilesColumnView : UserControl
 
     private void OnListMouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (FilesColumnDragDropController.EntryAt(e.OriginalSource) is { } entry)
+        if (EntryAt(e.OriginalSource) is { } entry)
         {
             Vm?.OpenEntry(entry);
             e.Handled = true;
         }
     }
 
-    private void OnListPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        _dragDrop.OnPreviewMouseLeftButtonDown(e);
-    }
-
     private void OnListPreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
     {
         // 右クリックした行を操作対象にする。選択集合の中を右クリックしたときは集合を保つ
         // （一括操作の対象にするため）。集合の外ならその1件へ絞る（エクスプローラーと同じ）。
-        if (FilesColumnDragDropController.EntryAt(e.OriginalSource) is not { } entry)
+        if (EntryAt(e.OriginalSource) is not { } entry)
             return;
         if (!EntryList.SelectedItems.Contains(entry))
         {
@@ -232,229 +217,20 @@ public partial class FilesColumnView : UserControl
 
     // ===== コンテキストメニュー =====
 
-    /// <summary>選択の中身と書き込み可否に合わせて項目を出し分ける。Tag の意味は
-    /// <c>Selection</c>＝1件以上選択、<c>Single</c>＝ちょうど1件、<c>FileOnly</c>／<c>DirOnly</c>＝
-    /// 1件かつファイル／フォルダー、<c>Html</c>＝1件かつ HTML、<c>CompareTwo</c>＝ファイルちょうど2件、
-    /// <c>Writable*</c>＝ワークスペース配下（＝書き込める）とき、<c>SearchableDir</c>＝検索へ送れる
-    /// フォルダー、<c>Pinnable</c>／<c>Unpinnable</c>＝ピン留めの可否。</summary>
-    private void OnContextMenuOpened(object sender, RoutedEventArgs e)
+    private IEnumerable<MenuRow?> MenuRows()
     {
-        if (sender is not ContextMenu menu || Vm is not { } vm)
-            return;
-
-        var selection = Selection();
-        // Explorer のクイックアクセス照会は数秒かかるため、準備済みの状態だけ先に反映する。
-        var menuState = _fileCommands.CreateContextMenuState(vm, selection);
-        var quickAccessReady = menuState.QuickAccessReady;
-
-        FileContextMenuPresenter.PrepareFilesColumnMenu(
-            menu, menuState, vm.History.UndoDescription, vm.History.RedoDescription);
-        FileContextMenuPresenter.UpdateFilesColumnQuickAccessItems(
-            menu, vm, selection, _fileCommands, quickAccessReady);
+        if (Vm is not { } vm)
+            return [];
+        var selection = EntryList.SelectedItems.OfType<FileEntryViewModel>().ToList();
+        var single = selection is [var only] ? only : null;
+        return new FileMenu(vm, _fileCommands, single, selection).ListRows(vm, single);
     }
 
-    private void OnOpenClick(object sender, RoutedEventArgs e)
-        => Vm?.OpenEntry(EntryList.SelectedItem as FileEntryViewModel);
+    private static FileEntryViewModel? EntryAt(object? source)
+        => ItemsFileDragSource.RowOf(source as DependencyObject)?.DataContext as FileEntryViewModel;
 
     // ===== 絞り込み（「/」で開く下端のバー） =====
 
     private void OnFilterKeyDown(object sender, KeyEventArgs e)
         => _keyboardInteraction.OnFilterKeyDown(e);
-
-    private void OnOpenInBrowserClick(object sender, RoutedEventArgs e)
-    {
-        if (SingleSelection() is { IsDirectory: false } entry)
-            Vm?.RequestOpenInBrowser(entry.FullPath);
-    }
-
-    // 拡張子に紐づく既定のアプリで開く（PDF・画像・Office 等、エディタペインで扱えない素材の逃げ道）。
-    private void OnOpenWithDefaultAppClick(object sender, RoutedEventArgs e)
-    {
-        if (SingleSelection() is not { IsDirectory: false } entry)
-            return;
-        FileExplorerLauncher.OpenWithDefaultApp(entry.FullPath);
-    }
-
-    private void OnRevealInExplorerClick(object sender, RoutedEventArgs e)
-    {
-        if (SingleSelection() is not { } entry)
-            return;
-        FileExplorerLauncher.RevealInExplorer(entry.FullPath);
-    }
-
-    private void OnOpenInExplorerClick(object sender, RoutedEventArgs e)
-    {
-        if (SingleSelection() is { } entry)
-            FileExplorerLauncher.OpenInExplorer(entry.FullPath);
-    }
-
-    private void OnOpenCurrentFolderInExplorerClick(object sender, RoutedEventArgs e)
-    {
-        if (Vm is { CurrentFolder: { Length: > 0 } folder })
-            FileExplorerLauncher.OpenInExplorer(folder);
-    }
-
-    private void OnSetInTerminalClick(object sender, RoutedEventArgs e)
-    {
-        if (SingleSelection() is { } entry)
-            Vm?.RequestSetInTerminal(entry);
-    }
-
-    private void OnOpenInViewerClick(object sender, RoutedEventArgs e)
-    {
-        if (SingleSelection() is { } entry)
-            Vm?.RequestOpenInViewer(entry);
-    }
-
-    private void OnCompareWithClipboardClick(object sender, RoutedEventArgs e)
-    {
-        if (SingleSelection() is { IsDirectory: false } entry)
-            Vm?.RequestCompare(entry.FullPath, rightPath: null);
-    }
-
-    private void OnCompareSelectedClick(object sender, RoutedEventArgs e)
-        => _fileCommands.CompareSelectedFiles(Vm, Selection());
-
-    private void OnCompareSelectedFoldersClick(object sender, RoutedEventArgs e)
-        => _fileCommands.CompareSelectedFolders(Vm, Selection());
-
-    private void OnSearchInFolderClick(object sender, RoutedEventArgs e)
-    {
-        if (SingleSelection() is { IsDirectory: true } entry)
-            Vm?.RequestSearchInFolder(entry.FullPath);
-    }
-
-    private void OnGitBlameClick(object sender, RoutedEventArgs e)
-    {
-        if (SingleSelection() is { IsDirectory: false } entry)
-            Vm?.RequestGitBlame(entry);
-    }
-
-    private void OnGitHistoryClick(object sender, RoutedEventArgs e)
-    {
-        if (SingleSelection() is { } entry)
-            Vm?.RequestGitHistory(entry);
-    }
-
-    private void OnAddToGitignoreClick(object sender, RoutedEventArgs e)
-        => _fileCommands.AddToGitignore(Vm, SingleSelection());
-
-    private void OnNewFileClick(object sender, RoutedEventArgs e) => CreateEntry(isDirectory: false);
-
-    private void OnNewFolderClick(object sender, RoutedEventArgs e) => CreateEntry(isDirectory: true);
-
-    private void CreateEntry(bool isDirectory)
-    {
-        if (!isDirectory)
-        {
-            CreateFileFromTemplate();
-            return;
-        }
-        _fileCommands.CreateEntry(Vm, isDirectory, _ => InputDialog.Prompt(OwnerWindow, "新規フォルダー", "新規フォルダー名を入力:"));
-    }
-
-    /// <summary>テンプレートを選んで現在地にファイルを作り、主なファイルを開く。</summary>
-    private void CreateFileFromTemplate()
-    {
-        if (Vm is not { TargetDirectory: { } directory } vm)
-            return;
-        var location = vm.NewFileLocationFor(directory);
-        var creation = NewFileDialog.Prompt(OwnerWindow, new NewFileDialogRequest(
-            location,
-            directory,
-            (template, name, cancellationToken) => vm.CreateFromTemplateAsync(template, name, location, cancellationToken)) { OpenFile = vm.OpenFile });
-        if (creation is null)
-            return;
-        if (creation.Note is { } note)
-            ToastService.Info(note);
-        if (creation.Created.FirstOrDefault(System.IO.File.Exists) is { } main)
-            vm.OpenEntry(vm.Entries.FirstOrDefault(
-                entry => string.Equals(entry.FullPath, main, StringComparison.OrdinalIgnoreCase)));
-    }
-
-    private async void OnSaveAsTemplateClick(object sender, RoutedEventArgs e)
-        => await SaveTemplateDialog.PromptAsync(OwnerWindow, Selection().Select(entry => entry.FullPath).ToList());
-
-    private void OnRenameClick(object sender, RoutedEventArgs e) => RenameEntry(SingleSelection());
-
-    private void RenameEntry(FileEntryViewModel? entry)
-        => _fileCommands.RenameEntry(Vm, entry, target => InputDialog.Prompt(
-            OwnerWindow, "名前の変更", "新しい名前を入力:", target.Name,
-            selectNameOnly: !target.IsDirectory));
-
-    private void OnDeleteClick(object sender, RoutedEventArgs e) => DeleteEntries(Selection());
-
-    /// <summary>選択をまとめてゴミ箱へ送る（確認は1回だけ）。</summary>
-    private void DeleteEntries(IReadOnlyList<FileEntryViewModel> entries)
-        => _fileCommands.DeleteEntries(Vm, entries, message =>
-            LoomoMessageBox.Show(message, "削除の確認", MessageBoxButton.OKCancel, MessageBoxImage.Warning)
-            == MessageBoxResult.OK);
-
-    private void OnDuplicateClick(object sender, RoutedEventArgs e) => DuplicateEntries(Selection());
-
-    private void DuplicateEntries(IReadOnlyList<FileEntryViewModel> entries)
-        => _fileCommands.DuplicateEntries(Vm, entries);
-
-    private void OnCopyClick(object sender, RoutedEventArgs e)
-        => _fileCommands.CopyFiles(Selection(), move: false);
-
-    private void OnCutClick(object sender, RoutedEventArgs e)
-        => _fileCommands.CopyFiles(Selection(), move: true);
-
-    private void OnPasteClick(object sender, RoutedEventArgs e) => PasteFromClipboard();
-
-    private void PasteFromClipboard()
-        => _fileCommands.PasteFromClipboard(Vm);
-
-    // ===== 元に戻す／やり直す（ファイル操作の Undo/Redo・ツリーと共有の履歴） =====
-
-    private void OnUndoFileOperationClick(object sender, RoutedEventArgs e) => UndoFileOperation();
-
-    private void OnRedoFileOperationClick(object sender, RoutedEventArgs e) => RedoFileOperation();
-
-    private void UndoFileOperation() => RunHistoryStep(undo: true);
-
-    private void RedoFileOperation() => RunHistoryStep(undo: false);
-
-    private async void RunHistoryStep(bool undo)
-        => await _fileCommands.RunHistoryStepAsync(Vm, undo);
-
-    private void OnCopyPathClick(object sender, RoutedEventArgs e)
-        => _fileCommands.CopyPaths(Selection());
-
-    private void OnCopyRelativePathClick(object sender, RoutedEventArgs e)
-    {
-        if (Vm is { } vm)
-            _fileCommands.CopyRelativePaths(vm, Selection());
-    }
-
-    private void OnCopyNameClick(object sender, RoutedEventArgs e)
-        => _fileCommands.CopyNames(Selection());
-
-    // ===== ドラッグ＆ドロップ =====
-    // カラム内・カラム間のドロップで移動、外部（エクスプローラー等）からのドロップでコピー。
-    // 修飾キー: Ctrl=コピー強制 / Shift=移動強制。ツリー（FolderTreeView.DragDrop.cs）と同じ規則。
-
-    private void OnListPreviewMouseMove(object sender, MouseEventArgs e)
-        => _dragDrop.OnPreviewMouseMove(e);
-
-    private void OnListDragOver(object sender, DragEventArgs e)
-        => _dragDrop.OnDragOver(e);
-
-    private void OnListDrop(object sender, DragEventArgs e)
-        => _dragDrop.OnDrop(e);
-
-    // ===== 小物 =====
-
-    /// <summary>選択中の行（一覧の並び順）。</summary>
-    private List<FileEntryViewModel> Selection()
-        => EntryList.SelectedItems.OfType<FileEntryViewModel>().ToList();
-
-    private FileEntryViewModel? SingleSelection()
-    {
-        var selection = Selection();
-        return selection.Count == 1 ? selection[0] : null;
-    }
-
-    private static void ShowError(string message) => ToastService.Error(message);
 }

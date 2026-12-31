@@ -7,7 +7,7 @@ using sk0ya.Loomo.App.Services;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
-public sealed partial class FileNodeViewModel : ObservableObject
+public sealed partial class FileNodeViewModel : ObservableObject, IFileItem
 {
     private readonly FolderTreeViewModel _owner;
     private bool _loaded;
@@ -48,11 +48,6 @@ public sealed partial class FileNodeViewModel : ObservableObject
         ? FileIcons.FolderImage(IsExpanded)
         : FileIcons.ImageFor(_iconIndex);
 
-    // HTML ファイルだけ「ブラウザで開く」コンテキストメニューを出すための判定。
-    public bool IsHtml => !IsDirectory
-        && (FullPath.EndsWith(".html", StringComparison.OrdinalIgnoreCase)
-            || FullPath.EndsWith(".htm", StringComparison.OrdinalIgnoreCase));
-
     public ObservableCollection<FileNodeViewModel> Children { get; } = new();
 
     [ObservableProperty] private bool _isExpanded;
@@ -69,43 +64,6 @@ public sealed partial class FileNodeViewModel : ObservableObject
 
     /// <summary>このファイル（フォルダーなら配下）のエラー・警告の数（§24.33）。無ければ null。</summary>
     [ObservableProperty] private ProblemMark? _problemMark;
-
-    // 現在のツリーが Git リポジトリ配下か（「Git」コンテキストメニューの出し分け用）。
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanGitBlame))]
-    [NotifyPropertyChangedFor(nameof(CanGitHistory))]
-    [NotifyPropertyChangedFor(nameof(CanAddToGitignore))]
-    private bool _isGitRepository;
-
-    /// <summary>「Git」メニュー（Git Blame 等）を出すか（ファイルかつ Git リポジトリ配下）。</summary>
-    public bool CanGitBlame => !IsShellItem && !IsDirectory && IsGitRepository;
-
-    /// <summary>「Git」メニューを出すか（Git リポジトリ配下。履歴表示はファイル・フォルダ両方に効く）。</summary>
-    public bool CanGitHistory => !IsShellItem && IsGitRepository;
-
-    /// <summary>「Git」＞「.gitignore に追加」を出すか。見出しノード（ワークスペースフォルダー自身）は
-    /// 除く——自分自身への相対パスは "." になり、無意味な行が書かれるだけのため。</summary>
-    public bool CanAddToGitignore => !IsShellItem && IsGitRepository && !IsWorkspaceFolderRoot;
-
-    /// <summary>「ZIPに圧縮」を出すか。ファイル1つを ZIP にしたい場面はまれで、要るときは
-    /// Explorer のメニューから行けるので、フォルダーだけに出す。</summary>
-    public bool CanCompress => !IsShellItem && IsDirectory;
-
-    /// <summary>「複製」を出すか。見出しノード（ワークスペースフォルダー自身）は除く——複製先が
-    /// 親フォルダー＝ワークスペース外になり得るため。</summary>
-    public bool CanDuplicate => !IsShellItem && !IsWorkspaceFolderRoot;
-
-    // ピン留め済みか（コンテキストメニューの「ピン留め／解除」の出し分け）。
-    // ピン状態の変更時は owner（RefreshPinMarks）が読込済みノードへ反映する。
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsPinnable))]
-    private bool _isPinned;
-
-    /// <summary>「ピン留め」メニューを出すか（フォルダかつ未ピン。見出しノードはピン留め不可）。</summary>
-    public bool IsPinnable => !IsShellItem && IsDirectory && !IsPinned && !IsWorkspaceFolderRoot;
-
-    /// <summary>「ワークスペースから削除」メニューを出すか（見出しノードのみ）。</summary>
-    public bool CanRemoveFromWorkspace => IsWorkspaceFolderRoot;
 
     public FileNodeViewModel(string fullPath, bool isDirectory, FolderTreeViewModel owner, string rootKey,
         bool isWorkspaceFolderRoot = false,
@@ -127,9 +85,6 @@ public sealed partial class FileNodeViewModel : ObservableObject
         if (isDirectory)
             _repository = owner.RepositoryChipFor(fullPath, rootKey, isWorkspaceFolderRoot);
         _problemMark = IsShellItem ? null : owner.ProblemCounts.For(fullPath);
-        IsGitRepository = owner.IsGitRepositoryFor(rootKey);
-        if (isDirectory && !isWorkspaceFolderRoot && !IsShellItem)
-            _isPinned = owner.IsPinnedPath(fullPath);
 
         RootSwitchOptions = rootSwitchOptions;
         if (rootSwitchOptions is not null)
@@ -158,7 +113,6 @@ public sealed partial class FileNodeViewModel : ObservableObject
         GitStatus = HasNestedChildren
             ? AggregateNestedGitStatus(own, Children.Select(c => c.GitStatus))
             : own;
-        IsGitRepository = _owner.IsGitRepositoryFor(RootKey);
         if (IsDirectory)
             Repository = _owner.RepositoryChipFor(FullPath, RootKey, IsWorkspaceFolderRoot);
     }

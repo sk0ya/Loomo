@@ -18,7 +18,7 @@ namespace sk0ya.Loomo.Tests;
 /// （「複製」＝<see cref="FolderTreeViewModel.DuplicateEntry"/>、
 /// 「パスをコピー」＞「相対パス」＝<see cref="FolderTreeViewModel.RelativePathFor"/>、
 /// 「配下をすべて折りたたむ」＝<see cref="FolderTreeViewModel.CollapseSubtree"/>）の検証。
-/// メニューの並び・出し分けそのものは View 側なので、ここでは対象の決まり方だけを見る。
+/// 並びは <see cref="FileMenu"/> が作るので、押さずに項目名だけを見る。
 /// </summary>
 public sealed class FolderTreeContextMenuTests : IDisposable
 {
@@ -98,7 +98,7 @@ public sealed class FolderTreeContextMenuTests : IDisposable
         var header = sut.Nodes.Single(n => n.RootKey == Path.GetFullPath(_secondary));
 
         Assert.True(header.IsWorkspaceFolderRoot);
-        Assert.False(header.CanDuplicate);
+        Assert.False(FileOperationsViewModel.CanDuplicate(header));
         Assert.Null(sut.DuplicateEntry(header));
         Assert.False(Directory.Exists(_secondary + " - コピー"));
     });
@@ -145,140 +145,75 @@ public sealed class FolderTreeContextMenuTests : IDisposable
         Assert.False(b.IsExpanded);
     });
 
-    // ===== 区切り線の出し分け（FileContextMenuPresenter.NormalizeSeparators） =====
-    // このメニューは項目の大半が条件付き表示なので、XAML に静的に置いた区切り線をそのまま出すと
-    // 「先頭・末尾に線」「線が2本続く」といった見え方になる。
+    // ===== 並ぶ項目（FileMenu） =====
 
-    [Fact]
-    public void 区切り線は前後に可視項目があるときだけ残る()
+    private static readonly FileCommands Unused = null!; // 並べるだけなら押さない
+
+    private static List<string> Headers(IEnumerable<MenuRow?> rows)
+        => rows.OfType<MenuRow>().SelectMany(row => row.Items.Length == 0 || row.Items.All(child => child is null)
+            ? row.Run is null ? [] : new List<string> { row.Header }
+            : Headers(row.Items).Select(child => $"{row.Header} ▸ {child}").ToList()).ToList();
+
+    private List<string> TreeMenu(FolderTreeViewModel sut, params FileNodeViewModel[] nodes)
+        => Headers(new FileMenu(sut, Unused, nodes[0], nodes).TreeRows(sut, nodes[0]));
+
+    private static async Task<FileNodeViewModel[]> LoadAsync(FolderTreeViewModel sut, string root, params string[] names)
     {
-        RunSta(() =>
-        {
-            var menu = BuildMenu("sep", "hidden", "sep", "visible", "sep", "visible", "sep", "hidden", "sep");
-
-            FileContextMenuPresenter.NormalizeSeparators(menu);
-
-            // 残るのは可視項目に挟まれた3本目だけ。先頭・空グループの手前・末尾は消える。
-            Assert.Equal(new[] { false, false, true, false, false }, Separators(menu));
-        });
+        sut.LoadRoot(root);
+        await sut.WhenTreeLoadedAsync();
+        return names.Select(name => sut.Nodes.Single(node => node.Name == name)).ToArray();
     }
 
     [Fact]
-    public void グループが丸ごと隠れたら区切り線も消える()
+    public void ファイルとフォルダーで並ぶ項目が変わる() => TestDispatcher.Run(async () =>
     {
-        RunSta(() =>
-        {
-            var menu = BuildMenu("visible", "sep", "hidden", "hidden", "sep", "visible");
+        Directory.CreateDirectory(Path.Combine(_primary, "src"));
+        File.WriteAllText(Path.Combine(_primary, "page.html"), "");
+        var (sut, _) = CreateSut();
+        var nodes = await LoadAsync(sut, _primary, "src", "page.html");
 
-            FileContextMenuPresenter.NormalizeSeparators(menu);
+        var folder = TreeMenu(sut, nodes[0]);
+        Assert.Contains("次で開く ▸ エクスプローラー（親で選択）", folder);
+        Assert.Contains("ZIPに圧縮", folder);
+        Assert.Contains("このフォルダーで検索", folder);
+        Assert.Contains("配下をすべて展開", folder);
+        Assert.Contains("ピン留めとワークスペース ▸ ルートにピン留め", folder);
+        Assert.DoesNotContain(folder, header => header.StartsWith("Diffへ送る") || header.StartsWith("Git"));
 
-            // 間のグループが空なので線は1本だけ（2本続けて出さない）。
-            Assert.Equal(new[] { false, true }, Separators(menu));
-        });
-    }
+        var file = TreeMenu(sut, nodes[1]);
+        Assert.Contains("次で開く ▸ ブラウザ", file);
+        Assert.Contains("Diffへ送る ▸ クリップボードと比較", file);
+        Assert.DoesNotContain(file, header => header is "ZIPに圧縮" or "このフォルダーで検索" || header.StartsWith("ピン留め"));
+    });
 
     [Fact]
-    public void 入れ子の空グループは隠れ項目が復活すると再表示される()
+    public void 二つ選ぶと比べられ_ファイルが混ざるとZIPは出ない() => TestDispatcher.Run(async () =>
     {
-        RunSta(() =>
-        {
-            var menu = new ContextMenu();
-            var outer = new MenuItem { Tag = "AutoGroup" };
-            var inner = new MenuItem { Tag = "AutoGroup" };
-            var pin = new MenuItem { Tag = "QuickAccessPinnable", Visibility = Visibility.Collapsed };
-            inner.Items.Add(pin);
-            outer.Items.Add(inner);
-            menu.Items.Add(outer);
-            var separator = new Separator();
-            menu.Items.Add(separator);
-            menu.Items.Add(new MenuItem { Header = "プロパティ" });
+        Directory.CreateDirectory(Path.Combine(_primary, "a"));
+        Directory.CreateDirectory(Path.Combine(_primary, "b"));
+        File.WriteAllText(Path.Combine(_primary, "x.txt"), "");
+        File.WriteAllText(Path.Combine(_primary, "y.txt"), "");
+        var (sut, _) = CreateSut();
+        var nodes = await LoadAsync(sut, _primary, "a", "b", "x.txt", "y.txt");
 
-            FileContextMenuPresenter.NormalizeMenuAndSubmenus(menu);
-            Assert.Equal(Visibility.Collapsed, outer.Visibility);
-            Assert.Equal(Visibility.Collapsed, separator.Visibility);
-
-            FileContextMenuPresenter.SetTaggedVisibility(menu, "QuickAccessPinnable", true);
-            FileContextMenuPresenter.NormalizeMenuAndSubmenus(menu);
-            Assert.Equal(Visibility.Visible, inner.Visibility);
-            Assert.Equal(Visibility.Visible, outer.Visibility);
-            Assert.Equal(Visibility.Visible, separator.Visibility);
-        });
-    }
+        Assert.Contains("Diffへ送る ▸ 選択した2つを比較", TreeMenu(sut, nodes[2], nodes[3]));
+        var folders = TreeMenu(sut, nodes[0], nodes[1]);
+        Assert.Contains("Diffへ送る ▸ 選択した2つのフォルダーを比較", folders);
+        Assert.Contains("ZIPに圧縮", folders);
+        Assert.DoesNotContain("ZIPに圧縮", TreeMenu(sut, nodes[0], nodes[2]));
+    });
 
     [Fact]
-    public void 新規作成の子項目にもシェルの制約が反映される()
+    public void 履歴があるときだけ元に戻すが出る() => TestDispatcher.Run(async () =>
     {
-        RunSta(() =>
-        {
-            var menu = new ContextMenu();
-            var create = new MenuItem { Tag = "AutoGroup" };
-            var file = new MenuItem { Tag = "FileSystemOnly" };
-            create.Items.Add(file);
-            menu.Items.Add(create);
-            FileContextMenuPresenter.PrepareFolderTreeMenu(menu, false, false, null, null);
-            Assert.Equal(Visibility.Collapsed, file.Visibility);
-            Assert.Equal(Visibility.Collapsed, create.Visibility);
-            FileContextMenuPresenter.PrepareFolderTreeMenu(menu, true, false, null, null);
-            Assert.Equal(Visibility.Visible, file.Visibility);
-            Assert.Equal(Visibility.Visible, create.Visibility);
-        });
-    }
+        File.WriteAllText(Path.Combine(_primary, "x.txt"), "");
+        var (sut, _) = CreateSut();
+        var nodes = await LoadAsync(sut, _primary, "x.txt");
+        var menu = new FileMenu(sut, Unused, null, []);
+        Assert.DoesNotContain(Headers(menu.TreeBackgroundRows(sut)), header => header.StartsWith("元に戻す"));
 
-    [Fact]
-    public void 二つのファイルを選ぶと比較の親メニューも表示される()
-    {
-        RunSta(() =>
-        {
-            var menu = new ContextMenu();
-            var diff = new MenuItem { Tag = "DiffMenu" };
-            var clipboard = new MenuItem { Tag = "FileOnly" };
-            var pair = new MenuItem { Tag = "CompareTwo" };
-            diff.Items.Add(clipboard);
-            diff.Items.Add(pair);
-            menu.Items.Add(diff);
-            var state = new FileContextMenuState { SelectionCount = 2, FileCount = 2 };
-            FileContextMenuPresenter.PrepareFilesColumnMenu(menu, state, null, null);
-            Assert.Equal(Visibility.Visible, diff.Visibility);
-            Assert.Equal(Visibility.Visible, pair.Visibility);
-            Assert.Equal(Visibility.Collapsed, clipboard.Visibility);
+        sut.DuplicateEntry(nodes[0]);
 
-            FileContextMenuPresenter.PrepareFilesColumnMenu(menu, default, null, null);
-            Assert.Equal(Visibility.Collapsed, diff.Visibility);
-        });
-    }
-
-    // ===== .NET プロジェクトのフォルダーのメニュー（C# プロジェクト（名前）／F# プロジェクト（名前）） =====
-
-    /// <summary>"sep"＝区切り線、"visible"/"hidden"＝その表示状態の項目。</summary>
-    private static ItemsControl BuildMenu(params string[] spec)
-    {
-        var menu = new ContextMenu();
-        foreach (var item in spec)
-            menu.Items.Add(item == "sep"
-                ? new Separator()
-                : new MenuItem
-                {
-                    Header = item,
-                    Visibility = item == "visible" ? Visibility.Visible : Visibility.Collapsed,
-                });
-        return menu;
-    }
-
-    private static bool[] Separators(ItemsControl menu)
-        => menu.Items.OfType<Separator>().Select(s => s.Visibility == Visibility.Visible).ToArray();
-
-    private static void RunSta(Action body)
-    {
-        Exception? ex = null;
-        var thread = new Thread(() =>
-        {
-            try { body(); }
-            catch (Exception e) { ex = e; }
-            finally { Dispatcher.CurrentDispatcher.InvokeShutdown(); }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-        if (ex is not null) throw ex;
-    }
+        Assert.Contains(Headers(menu.TreeBackgroundRows(sut)), header => header.StartsWith("元に戻す（"));
+    });
 }

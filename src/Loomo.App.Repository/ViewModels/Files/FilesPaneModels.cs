@@ -27,7 +27,7 @@ public sealed partial class FilesColumnSetting : ObservableObject
 /// <summary>ファイル一覧の1行。ツリー（<see cref="FileNodeViewModel"/>）と違い子を持たず、
 /// 一覧・並べ替えのための素の値（サイズ・更新日時・種類）を持つ。アイコンはツリーと同じ
 /// <see cref="FileIcons"/> から引く（種別ごとの共有インスタンスなので都度引いても配列参照ぶん）。</summary>
-public sealed partial class FileEntryViewModel : ObservableObject
+public sealed partial class FileEntryViewModel : ObservableObject, IFileItem
 {
     private readonly int _iconIndex;
 
@@ -124,10 +124,6 @@ public sealed partial class FileEntryViewModel : ObservableObject
 
     /// <summary>現在のグループ化方法に応じた、表示名と並び順を持つグループ値。</summary>
     public FilesGroupValue GroupValue(FilesGroupBy groupBy) => FilesListing.GroupValue(this, groupBy);
-
-    public bool IsHtml => !IsDirectory
-        && (FullPath.EndsWith(".html", StringComparison.OrdinalIgnoreCase)
-            || FullPath.EndsWith(".htm", StringComparison.OrdinalIgnoreCase));
 
     private static string FormatSize(long bytes)
     {

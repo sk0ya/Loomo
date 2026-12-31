@@ -17,7 +17,7 @@ internal sealed partial class BoxWindow
             Area = () => PhysicalBounds(Body),
             Share = () => (_files.Value.Width, _files.Value.Height),
             FocusContent = () => _filesView?.FocusList(),
-            IsBusy = () => FilesColumnDragDropController.IsDragging,
+            IsBusy = () => ItemsFileDragSource.IsMoving,
         };
         _filesWindow.Opening += () =>
         {

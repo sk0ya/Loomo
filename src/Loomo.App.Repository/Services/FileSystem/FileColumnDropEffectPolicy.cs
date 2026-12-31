@@ -16,8 +16,7 @@ internal static class FileColumnDropEffectPolicy
         bool internalDrag,
         bool controlPressed,
         bool shiftPressed,
-        Func<string, bool> isDirectory,
-        bool preventSameDirectoryMove = true)
+        Func<string, bool> isDirectory)
     {
         foreach (var source in sources)
         {
@@ -27,8 +26,7 @@ internal static class FileColumnDropEffectPolicy
                 return FileColumnDropEffect.None;
 
             // 同じフォルダーへの移動は何も起きないので受けない。
-            if (preventSameDirectoryMove
-                && internalDrag
+            if (internalDrag
                 && FilePathRelations.AreEqual(Path.GetDirectoryName(source), targetDirectory)
                 && !controlPressed)
                 return FileColumnDropEffect.None;

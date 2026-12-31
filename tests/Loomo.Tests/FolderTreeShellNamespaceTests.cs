@@ -68,7 +68,6 @@ public sealed class FolderTreeShellNamespaceTests
             Assert.Equal(root, workspace.PrimaryFolder);
             var node = Assert.Single(sut.Nodes);
             Assert.True(node.IsShellItem);
-            Assert.False(node.IsPinnable);
             Assert.False(sut.CanPin(shellChild));
             Assert.False(sut.IsPinnedPath(shellChild));
         }

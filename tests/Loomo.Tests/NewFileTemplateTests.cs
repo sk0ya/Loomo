@@ -510,14 +510,6 @@ MSTest テスト クラス                          mstest-class                
         });
     }
 
-    [Theory]
-    [InlineData(System.Windows.Input.Key.Z, System.Windows.Input.ModifierKeys.Control, true)]
-    [InlineData(System.Windows.Input.Key.Z, System.Windows.Input.ModifierKeys.Control | System.Windows.Input.ModifierKeys.Shift, false)]
-    [InlineData(System.Windows.Input.Key.Y, System.Windows.Input.ModifierKeys.Control, false)]
-    public void ツリーのCtrlZは元に戻す_ShiftかYならやり直す(
-        System.Windows.Input.Key key, System.Windows.Input.ModifierKeys modifiers, bool undo)
-        => Assert.Equal(undo, FolderTreeKeyboardController.IsUndo(key, modifiers));
-
     // ===== 右クリック「新規作成 ▸」 =====
 
     [Fact]
@@ -532,28 +524,14 @@ MSTest テスト クラス                          mstest-class                
         await sut.WhenTreeLoadedAsync();
         var app = sut.Nodes.Single(n => n.Name == "App");
         var docs = sut.Nodes.Single(n => n.Name == "docs");
-        string? requested = null;
 
-        RunSta(() =>
-        {
-            var menu = new ContextMenu();
-            var newMenu = new MenuItem { Header = "新規作成", Uid = "NewMenu", Tag = "AutoGroup" };
-            newMenu.Items.Add(new MenuItem { Header = "新規ファイル…" });
-            menu.Items.Add(newMenu);
+        Assert.Equal(["新規ファイル…", "新規フォルダー…", "C# クラス…", "C# インターフェース…", "C# レコード…", "C# 列挙型…", "C# 構造体…"],
+            NewItems(app));
+        Assert.Equal(["新規ファイル…", "新規フォルダー…"], NewItems(docs));
 
-            FileContextMenuPresenter.PrepareFolderTreeMenu(menu, sut, app, [app], id => requested = id);
-            FileContextMenuPresenter.PrepareFolderTreeMenu(menu, sut, app, [app], id => requested = id);
-
-            var headers = newMenu.Items.OfType<MenuItem>().Select(i => (string)i.Header).ToArray();
-            Assert.Equal(new[] { "新規ファイル…", "C# クラス…", "C# インターフェース…", "C# レコード…", "C# 列挙型…", "C# 構造体…" }, headers);
-            newMenu.Items.OfType<MenuItem>().Single(i => (string)i.Header == "C# クラス…")
-                .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-
-            FileContextMenuPresenter.PrepareFolderTreeMenu(menu, sut, docs, [docs], id => requested = id);
-            Assert.Single(newMenu.Items);
-        });
-
-        Assert.Equal(LoomoFileTemplates.CSharpClassId, requested);
+        IEnumerable<string> NewItems(FileNodeViewModel node)
+            => new FileMenu(sut, null!, node, [node]).TreeRows(sut, node).Single(row => row?.Header == "新規作成")!
+                .Items.Where(row => row is { Run: not null }).Select(row => row!.Header);
     }
 
     private static void RunSta(Action body)

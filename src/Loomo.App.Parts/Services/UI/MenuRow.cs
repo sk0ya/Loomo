@@ -19,8 +19,14 @@ internal sealed record MenuRow(string Header, Func<Task>? Run, params MenuRow?[]
 
     public bool Enabled { get; init; } = true;
     public bool Bold { get; init; }
+    public bool Checked { get; init; }
     public string? Gesture { get; init; }
     public string? ToolTip { get; init; }
+
+    /// <summary>調べ終わるまで分からない項目。先にメニューを出し、分かった時点でまだ開いていれば、この位置へ足す。</summary>
+    public static MenuRow Later(Func<Task<MenuRow?[]>> rows) => new("", (Func<Task>?)null) { _later = rows };
+
+    private Func<Task<MenuRow?[]>>? _later;
 
     /// <summary>右クリック（と Shift+F10）で、そのときの <paramref name="rows"/> から作ったメニューを出す。並びが空なら出さない。
     /// <paramref name="onClick"/> を渡したボタンは、押しても同じメニューをその位置に開く。</summary>
@@ -65,13 +71,16 @@ internal sealed record MenuRow(string Header, Func<Task>? Run, params MenuRow?[]
         var separate = false;
         foreach (var row in rows)
         {
-            if (row is null || row is { Run: null, Items.Length: > 0 } && row.Items.All(item => item is null))
+            if (row is null)
                 continue;
             if (ReferenceEquals(row, Separator))
             {
                 separate = menu.Items.Count > 0;
                 continue;
             }
+            // 中身の無い下位メニューは出さない。
+            if (row is { Run: null, _later: null } && row.Items.All(item => item is null || ReferenceEquals(item, Separator)))
+                continue;
             if (separate)
                 menu.Items.Add(new Separator());
             separate = false;
@@ -84,13 +93,35 @@ internal sealed record MenuRow(string Header, Func<Task>? Run, params MenuRow?[]
     {
         var item = new MenuItem
         {
-            Header = Header, IsEnabled = Enabled, InputGestureText = Gesture ?? "", ToolTip = ToolTip,
+            Header = Header, IsEnabled = Enabled, IsChecked = Checked, InputGestureText = Gesture ?? "", ToolTip = ToolTip,
         };
+        if (_later is not null)
+        {
+            item.Visibility = Visibility.Collapsed;
+            AddLater(item, _later);
+            return item;
+        }
         if (Bold)
             item.FontWeight = FontWeights.SemiBold;
         if (Run is { } run)
             item.Click += async (_, _) => await run();
         Fill(item, Items);
+        // 中身がまだ分からない項目だけなら、足すものが見つかるまで親も出さない。
+        if (Items.Length > 0 && !item.Items.OfType<MenuItem>().Any(child => child.Visibility == Visibility.Visible))
+            item.Visibility = Visibility.Collapsed;
         return item;
+    }
+
+    private static async void AddLater(MenuItem place, Func<Task<MenuRow?[]>> rows)
+    {
+        var found = await rows();
+        if (place.Parent is not ItemsControl parent)
+            return; // もう閉じて作り直された
+        var at = parent.Items.IndexOf(place);
+        foreach (var row in found)
+            if (row is not null)
+                parent.Items.Insert(++at, row.Create());
+        if (parent is MenuItem && parent.Items.Count > 1)
+            parent.Visibility = Visibility.Visible;
     }
 }

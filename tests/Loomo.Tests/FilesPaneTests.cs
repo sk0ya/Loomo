@@ -189,10 +189,10 @@ public sealed class FilesPaneTests : IDisposable
 
         Assert.Equal(_outside, sut.CurrentFolder);
         Assert.Contains(sut.Entries, e => e.Name == "外部.txt");
-        Assert.Equal(_outside, sut.TargetDirectory);
+        Assert.Equal(_outside, sut.GetTargetDirectory(null));
         Assert.Equal(_outside, sut.DropTargetFor(null));
 
-        var created = sut.CreateEntry("新規.txt", isDirectory: false);
+        var created = sut.CreateEntry(sut.CurrentFolder, "新規.txt", isDirectory: false);
         Assert.True(File.Exists(created));
 
         var renamed = sut.RenameEntry(sut.Entries.Single(e => e.Name == "新規.txt"), "改名.txt");
@@ -207,14 +207,14 @@ public sealed class FilesPaneTests : IDisposable
         sut.Navigate(_sub);
 
         // 外 → 中（取り込み）
-        var imported = sut.PasteEntry(Path.Combine(_outside, "外部.txt"), move: false);
+        var imported = sut.PasteEntry(sut.CurrentFolder, Path.Combine(_outside, "外部.txt"), move: false).DestinationPath;
         Assert.Equal(Path.Combine(_sub, "外部.txt"), imported);
         Assert.True(File.Exists(imported));
         Assert.True(File.Exists(Path.Combine(_outside, "外部.txt")));   // コピー元は残る
 
         // 中 → 外（書き出し）
         sut.Navigate(_outside);
-        var exported = sut.PasteEntry(Path.Combine(_root, "app.cs"), move: false);
+        var exported = sut.PasteEntry(sut.CurrentFolder, Path.Combine(_root, "app.cs"), move: false).DestinationPath;
         Assert.Equal(Path.Combine(_outside, "app.cs"), exported);
         Assert.True(File.Exists(exported));
     }
@@ -325,16 +325,16 @@ public sealed class FilesPaneTests : IDisposable
         var sut = CreateColumn();
         sut.Navigate(_sub);
 
-        Assert.True(sut.CanPin(_sub));
-        sut.TogglePin(_sub);
+        Assert.True(sut.Pins.CanPin(_sub));
+        sut.Pins.Pin(_sub);
 
         // ツリー側の一覧（＝保存されるピン）にそのまま出る。
         Assert.Contains(_sub, _tree.PinnedFolders);
         Assert.True(_tree.IsPinnedPath(_sub));
-        Assert.True(sut.IsPinned(_sub));
-        Assert.False(sut.CanPin(_sub));   // 二重にピンは留めない
+        Assert.True(sut.Pins.IsPinned(_sub));
+        Assert.False(sut.Pins.CanPin(_sub));   // 二重にピンは留めない
 
-        sut.TogglePin(_sub);
+        sut.Pins.Unpin(_sub);
         Assert.DoesNotContain(_sub, _tree.PinnedFolders);
     }
 
@@ -344,8 +344,8 @@ public sealed class FilesPaneTests : IDisposable
         var sut = CreateColumn();
         sut.Navigate(_outside);
 
-        Assert.False(sut.CanPin(_outside));
-        sut.TogglePin(_outside);
+        Assert.False(sut.Pins.CanPin(_outside));
+        sut.Pins.Pin(_outside);
 
         Assert.DoesNotContain(_outside, _tree.PinnedFolders);
     }
@@ -358,7 +358,7 @@ public sealed class FilesPaneTests : IDisposable
         var sut = CreateColumn();
         sut.Navigate(_sub);
 
-        var created = sut.CreateEntry("memo.md", isDirectory: false);
+        var created = sut.CreateEntry(sut.CurrentFolder, "memo.md", isDirectory: false);
         Assert.Equal(Path.Combine(_sub, "memo.md"), created);
         Assert.Contains(sut.Entries, e => e.Name == "memo.md");
         Assert.Equal(created, sut.PendingSelection);
@@ -381,8 +381,8 @@ public sealed class FilesPaneTests : IDisposable
         var sut = CreateColumn();
         sut.Navigate(_sub);
 
-        var first = sut.PasteEntry(Path.Combine(_root, "app.cs"), move: false);
-        var second = sut.PasteEntry(Path.Combine(_root, "app.cs"), move: false);
+        var first = sut.PasteEntry(sut.CurrentFolder, Path.Combine(_root, "app.cs"), move: false).DestinationPath;
+        var second = sut.PasteEntry(sut.CurrentFolder, Path.Combine(_root, "app.cs"), move: false).DestinationPath;
 
         Assert.Equal(Path.Combine(_sub, "app.cs"), first);
         Assert.NotEqual(first, second);                            // 上書きしない

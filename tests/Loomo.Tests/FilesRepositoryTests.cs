@@ -105,14 +105,14 @@ public sealed class FilesRepositoryTests : IDisposable
     {
         Directory.CreateDirectory(Path.Combine(_api, "out"));
         await _tree.WhenTreeLoadedAsync();
-        await Until(() => _tree.CanAddToGitignoreForPath(Path.Combine(_api, "out")));   // メニューと同じく、Git の状態がそろってから
+        await Until(() => _tree.CanAddToGitignore(Path.Combine(_api, "out")));   // メニューと同じく、Git の状態がそろってから
 
-        _tree.AddToGitignore(Path.Combine(_api, "out"), isDirectory: true);
+        _tree.AddToGitignore(new FileItem(Path.Combine(_api, "out"), IsDirectory: true));
 
         Assert.True(File.Exists(Path.Combine(_api, ".gitignore")));
         Assert.Contains("out/", File.ReadAllText(Path.Combine(_api, ".gitignore")));
         Assert.False(File.Exists(Path.Combine(_work, ".gitignore"))); // 以前はどのリポジトリでもない work に書いていた
-        Assert.False(_tree.CanAddToGitignoreForPath(_api)); // 外側にリポジトリが無ければ入れ子の根は対象外
+        Assert.False(_tree.CanAddToGitignore(_api)); // 外側にリポジトリが無ければ入れ子の根は対象外
     }
 
     private RepositoryOverviewRow Row(string name, int changes)

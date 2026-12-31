@@ -17,10 +17,8 @@ namespace sk0ya.Loomo.App.ViewModels;
 /// に委譲する。ただしこちらは<b>ワークスペース外でも操作できる版</b>（<c>Unconfined</c>）を使う——
 /// ワークスペース配下への限定はエージェントの手綱（§10）であって、人間のファイラに被せるものではない。
 /// AI のツールは従来どおり <see cref="IWorkspaceService.ResolvePath"/> を通る。</para></summary>
-public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
+public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDisposable
 {
-    private readonly IWorkspaceService _workspace;
-    private readonly FolderTreeCommandHandler _commands;
     private readonly IFolderPinStore _pins;
     private readonly IFilePlacesProvider _places;
     private readonly IFileThumbnailService? _thumbnails;
@@ -60,6 +58,7 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
         GitRepositoryChips? repositoryChips = null,
         IShellFileOperations? shellOperations = null,
         IQuickAccessService? quickAccess = null)
+        : base(workspace, commands, shellOperations, quickAccess)
     {
         _gitStatus = gitStatus;
         _repositoryChips = repositoryChips;
@@ -72,11 +71,7 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
                 _ = NavigateAsync(root);
             };
         }
-        _workspace = workspace;
-        _commands = commands;
         _pins = pins;
-        _shellOperations = shellOperations;
-        _quickAccess = quickAccess;
         _places = places;
         _thumbnails = thumbnails;
         Recent = recent;
@@ -174,7 +169,6 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
 
     private void OnPinsChanged(object? sender, EventArgs e)
     {
-        OnPropertyChanged(nameof(CanPinCurrentFolder));
         if (IsPlacesOpen)
             LoadPlaces();
     }
@@ -187,7 +181,6 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanGoUp))]
-    [NotifyPropertyChangedFor(nameof(CanPinCurrentFolder))]
     private string _currentFolder = "";
 
     [ObservableProperty] private FilesSortColumn _sortColumn = FilesSortColumn.Name;
@@ -303,9 +296,6 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
     /// <summary>「上へ」が効くか。ワークスペース外も見られるので、親フォルダーがある限り上がれる。</summary>
     public bool CanGoUp => ParentOf(CurrentFolder) is not null;
 
-    /// <summary>現在地をピン留めできるか（ツリーと共有・ワークスペース配下のみ）。</summary>
-    public bool CanPinCurrentFolder => CurrentFolder.Length > 0 && _pins.CanPin(CurrentFolder);
-
     /// <summary>列見出しに出す並べ替えの向き（現在の列だけ ▲▼ が付く）。</summary>
     public string NameSortMark => MarkFor(FilesSortColumn.Name);
     public string SizeSortMark => MarkFor(FilesSortColumn.Size);
@@ -315,17 +305,6 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
     private string MarkFor(FilesSortColumn column)
         => SortColumn != column ? "" : SortDescending ? " ▼" : " ▲";
 
-    // ファイルを開く要求（ダブルクリック／Enter）。そのワークスペースの部屋がエディタで開く。
-    public event EventHandler<string>? FileActivated;
-    public event EventHandler<EntryRenamedEventArgs>? EntryRenamed;
-    public event EventHandler<string>? EntryDeleted;
-    public event EventHandler<TerminalSetRequest>? SetInTerminalRequested;
-
-    /// <summary>「ペインへ送る ▸ Viewer」（§44.2）。</summary>
-    public event EventHandler<string>? OpenInViewerRequested;
-    public event EventHandler<FileCompareRequest>? CompareRequested;
-    public event EventHandler<string>? SearchInFolderRequested;
-    public event EventHandler<string>? OpenInBrowserRequested;
     public event EventHandler<string>? FolderNavigated;
 
     /// <summary>現在地・並べ替え・絞り込みが変わったので保存してほしい。</summary>
@@ -480,9 +459,6 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanGoUp))]
     private void GoUp() => _ = NavigateAsync(ParentOf(CurrentFolder));
 
-    /// <summary>一覧の外のファイル（自分のテンプレートなど）をエディタへ。</summary>
-    public void OpenFile(string fullPath) => FileActivated?.Invoke(this, fullPath);
-
     /// <summary>項目を開く。フォルダーなら移動、ファイルならエディタへ。</summary>
     public void OpenEntry(FileEntryViewModel? entry)
     {
@@ -491,7 +467,7 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
         if (entry.IsDirectory)
             _ = NavigateAsync(entry.FullPath);
         else if (File.Exists(entry.FullPath))
-            FileActivated?.Invoke(this, entry.FullPath);
+            OpenFile(entry.FullPath);
     }
 
     /// <summary>そのパスの場所を開く（ファイルなら親フォルダー＋その行を選ぶ）。</summary>
@@ -542,21 +518,7 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
     // 対象は「選んでいるフォルダー行」または現在地。ワークスペース配下だけが対象で、
     // 外の場所は Windows のクイックアクセス側で辿る（ピンはワークスペースの持ち物なので）。
 
-    public bool CanPin(string? path) => path is { Length: > 0 } && _pins.CanPin(path);
-
-    public bool IsPinned(string? path) => path is { Length: > 0 } && _pins.IsPinned(path);
-
-    /// <summary>ピン留め／解除。留まっていれば外し、留められるなら留める。</summary>
-    public void TogglePin(string? path)
-    {
-        if (path is not { Length: > 0 })
-            return;
-        if (_pins.IsPinned(path))
-            _pins.Unpin(path);
-        else if (_pins.CanPin(path))
-            _pins.Pin(path);
-        OnPropertyChanged(nameof(CanPinCurrentFolder));
-    }
+    public override IFolderPinStore Pins => _pins;
 
     /// <summary>「場所」パネルの一覧を作り直す。ワークスペースフォルダー・ピン留め
     /// （ツリーと共有）・Windows のクイックアクセス・ドライブを、近いものから順に並べる。
@@ -672,7 +634,7 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
         if (place.Kind == FilesPlaceKind.RecentFile)
         {
             if (File.Exists(place.FullPath))
-                FileActivated?.Invoke(this, place.FullPath);
+                OpenFile(place.FullPath);
             return;
         }
         _ = NavigateAsync(place.FullPath);
@@ -1563,299 +1525,37 @@ public sealed partial class FilesColumnViewModel : ObservableObject, IDisposable
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    // ===== ファイル操作（ツリーと同じ FolderTreeCommandHandler へ委譲） =====
+    // ===== ファイル操作のうち、一覧だけの部分（共通は FileOperationsViewModel） =====
 
-    /// <summary>新規作成の親フォルダー（＝現在地）。フォルダーを開いていなければ null。</summary>
-    public string? TargetDirectory => CurrentFolder.Length > 0 && Directory.Exists(CurrentFolder)
-        ? CurrentFolder
-        : null;
+    /// <summary>新規作成・貼り付けの置き場所（＝現在地。何を選んでいても同じ）。フォルダーを開いていなければ null。</summary>
+    public override string? GetTargetDirectory(IFileItem? item)
+        => CurrentFolder.Length > 0 && Directory.Exists(CurrentFolder) ? CurrentFolder : null;
 
-    public string CreateEntry(string name, bool isDirectory)
+    /// <summary>フォルダーの行の上ならそのフォルダー、それ以外は現在地。</summary>
+    public override string? DropTargetFor(IFileItem? item)
+        => item is { IsDirectory: true } && Directory.Exists(item.FullPath) ? item.FullPath : GetTargetDirectory(null);
+
+    /// <summary>読み直し、作ったものが今見ているフォルダーの中ならその行を選ぶ（別のフォルダーなら選択は動かさない）。</summary>
+    protected override void Reload(string? created = null)
     {
-        var parent = TargetDirectory ?? throw new InvalidOperationException("フォルダーが開かれていません。");
-        var created = _commands.Create(parent, name, isDirectory);
         Refresh();
-        PendingSelection = created;
-        return created;
-    }
-
-    /// <summary>新規作成の置き場所（現在地と、それを含む .NET プロジェクト）。</summary>
-    public NewFileLocation NewFileLocationFor(string directory)
-        => NewFileLocation.For(directory, _workspace.FolderFor(directory));
-
-    /// <summary>テンプレートから現在地へ作る（取り消しは Ctrl+Z の 1 手）。作ったものを選ぶ。</summary>
-    public async Task<NewFileCreation> CreateFromTemplateAsync(
-        NewFileTemplate template, string name, NewFileLocation location, CancellationToken cancellationToken)
-    {
-        var creation = await NewFileTemplateCreator.CreateAsync(template, name, location, _commands, cancellationToken);
-        Refresh();
-        if (creation.Created.FirstOrDefault() is { } first)
-            PendingSelection = first;
-        return creation;
-    }
-
-    public string RenameEntry(FileEntryViewModel entry, string newName)
-    {
-        var oldPath = Path.GetFullPath(entry.FullPath);
-        var newPath = _commands.Rename(oldPath, newName, entry.IsDirectory);
-        EntryRenamed?.Invoke(this, new EntryRenamedEventArgs(oldPath, newPath, entry.IsDirectory));
-        Refresh();
-        PendingSelection = newPath;
-        return newPath;
-    }
-
-    public void DeleteEntry(FileEntryViewModel entry)
-    {
-        var path = Path.GetFullPath(entry.FullPath);
-        _commands.Delete(path, entry.IsDirectory);
-        EntryDeleted?.Invoke(this, path);
-        Refresh();
-    }
-
-    /// <summary>クリップボード／ドロップされた項目を現在地へコピー（move=false）または移動する。
-    /// 貼り付け元・貼り付け先ともワークスペースの内外を問わない（エクスプローラーと同じ）。</summary>
-    public string PasteEntry(string sourcePath, bool move) => PasteEntry(CurrentFolder, sourcePath, move);
-
-    public string PasteEntry(string targetDirectory, string sourcePath, bool move)
-    {
-        var source = Path.GetFullPath(sourcePath);
-        var isDirectory = _commands.DirectoryExists(source);
-        var destination = _commands.Paste(targetDirectory, source, move);
-        if (move)
-            EntryRenamed?.Invoke(this, new EntryRenamedEventArgs(source, destination, isDirectory));
-        Refresh();
-        PendingSelection = destination;
-        return destination;
-    }
-
-    /// <summary>競合解決付きの貼り付け。キャンセル／スキップ時は表示と選択を変更しない。</summary>
-    public FilePasteResult PasteEntry(
-        string targetDirectory,
-        string sourcePath,
-        bool move,
-        Func<FileConflictContext, FileConflictDecision> resolver)
-    {
-        var source = Path.GetFullPath(sourcePath);
-        var isDirectory = _commands.DirectoryExists(source);
-        var result = _commands.PasteWithConflict(targetDirectory, source, move, resolver);
-        if (result.DestinationPath is not { } destination)
-            return result;
-
-        if (move)
-            EntryRenamed?.Invoke(this, new EntryRenamedEventArgs(source, destination, isDirectory));
-        Refresh();
-        PendingSelection = destination;
-        return result;
-    }
-
-    public string DuplicateEntry(FileEntryViewModel entry)
-    {
-        var parent = Path.GetDirectoryName(Path.GetFullPath(entry.FullPath))
-            ?? throw new InvalidOperationException("親フォルダーを特定できません。");
-        var copied = _commands.Paste(parent, Path.GetFullPath(entry.FullPath), move: false);
-        Refresh();
-        PendingSelection = copied;
-        return copied;
-    }
-
-    // ===== Undo / Redo =====
-    // 履歴は箱のファイル一覧で 1 本（部屋のツリーとは別のプロセスなので、履歴も別）。
-
-    /// <summary>ファイル操作の Undo／Redo 履歴。</summary>
-    public FileOperationHistory History => _commands.History;
-
-    /// <summary>複数選択ぶんを 1 回の Undo でまとめて戻すためのくくり。</summary>
-    public IDisposable BeginFileOperationBatch() => History.BeginBatch();
-
-    /// <summary>直近のファイル操作を元に戻す（戻せないときは <see cref="InvalidOperationException"/>）。</summary>
-    public FileOperationResult UndoFileOperation() => ApplyHistoryResult(History.Undo());
-
-    /// <summary>元に戻したファイル操作をやり直す。</summary>
-    public FileOperationResult RedoFileOperation() => ApplyHistoryResult(History.Redo());
-
-    /// <summary>ZIP の再生成を UI スレッドで塞がない非同期版。</summary>
-    public async Task<FileOperationResult> RedoFileOperationAsync(CancellationToken cancellationToken = default)
-        => ApplyHistoryResult(await History.RedoAsync(cancellationToken));
-
-    private FileOperationResult ApplyHistoryResult(FileOperationResult result)
-    {
-        foreach (var effect in result.Effects)
-        {
-            if (effect.MovedFrom is not null && effect.MovedTo is not null)
-                EntryRenamed?.Invoke(this, new EntryRenamedEventArgs(effect.MovedFrom, effect.MovedTo, effect.IsDirectory));
-            if (effect.Removed is not null)
-                EntryDeleted?.Invoke(this, effect.Removed);
-        }
-        Refresh();
-        // 戻した先が今見ているフォルダーの中なら、その行を選ぶ（別フォルダーなら選択は動かさない）。
-        if (result.RevealPath is { } reveal
-            && string.Equals(Path.GetDirectoryName(reveal), CurrentFolder, StringComparison.OrdinalIgnoreCase))
-            PendingSelection = reveal;
-        return result;
-    }
-
-    /// <summary>「相対パスをコピー」用。基準は所属するワークスペースフォルダー（マルチルートで
-    /// プライマリ固定にすると「..\..\」だらけの使えないパスになる）。外のファイルはフルパスのまま。</summary>
-    public string RelativePathFor(FileEntryViewModel entry)
-    {
-        var full = Path.GetFullPath(entry.FullPath);
-        var owner = _workspace.FolderFor(full);
-        return owner is null ? full : Path.GetRelativePath(owner, full);
-    }
-
-    /// <summary>ドロップ先として妥当なフォルダー。行の上ならそのフォルダー、空き領域なら現在地。</summary>
-    public string? DropTargetFor(FileEntryViewModel? entry)
-    {
-        var target = entry is { IsDirectory: true } ? entry.FullPath : CurrentFolder;
-        return target.Length > 0 && Directory.Exists(target) ? target : null;
+        if (created is not null && PathsEqual(Path.GetDirectoryName(created) ?? "", CurrentFolder))
+            PendingSelection = created;
     }
 
     public void NotifySelected(string fullPath) => _workspace.SelectedPath = fullPath;
 
-    public void RequestOpenInBrowser(string fullPath)
-    {
-        if (File.Exists(fullPath))
-            OpenInBrowserRequested?.Invoke(this, fullPath);
-    }
-
-    public void RequestSetInTerminal(FileEntryViewModel entry)
-    {
-        if (_commands.EntryExists(entry.FullPath, entry.IsDirectory))
-            SetInTerminalRequested?.Invoke(this, new TerminalSetRequest(entry.FullPath, entry.IsDirectory));
-    }
-
-    public void RequestOpenInViewer(FileEntryViewModel entry)
-    {
-        if (_commands.EntryExists(entry.FullPath, entry.IsDirectory))
-            OpenInViewerRequested?.Invoke(this, entry.FullPath);
-    }
-
-    /// <summary>Diff ペインでの比較要求。<paramref name="rightPath"/> が null なら
-    /// クリップボードとの比較（ツリーの「Diff へ送る」と同じ）。</summary>
-    public void RequestCompare(string leftPath, string? rightPath)
-    {
-        if (!File.Exists(leftPath))
-            return;
-        if (rightPath is not null && !File.Exists(rightPath))
-            return;
-        CompareRequested?.Invoke(this, new FileCompareRequest(leftPath, rightPath));
-    }
-
-    /// <summary>フォルダー同士の比較を要求する（§24.5.3）。左＝先に選んだ方。どちらも実在フォルダーのときだけ。</summary>
-    public void RequestCompareFolders(string leftPath, string rightPath)
-    {
-        if (Directory.Exists(leftPath) && Directory.Exists(rightPath))
-            CompareRequested?.Invoke(this, new FileCompareRequest(leftPath, rightPath));
-    }
-
-    public void RequestSearchInFolder(string folder)
-    {
-        // 検索はワークスペースを対象にする道具なので、外のフォルダーは渡さない。
-        if (Directory.Exists(folder) && _workspace.Contains(folder))
-            SearchInFolderRequested?.Invoke(this, folder);
-    }
-
-    /// <summary>そのフォルダーを検索へ送れるか（コンテキストメニューの出し分け）。</summary>
-    public bool CanSearchIn(string folder) => Directory.Exists(folder) && _workspace.Contains(folder);
-
-    // ===== Windows シェル連携（アプリで開く／ZIP／クイックアクセス） =====
-    private IShellFileOperations? _shellOperations;
-    private IQuickAccessService? _quickAccess;
-
-    public IShellFileOperations ShellOperations => _shellOperations ??= new ShellFileOperations();
-
-    public IQuickAccessService QuickAccess => _quickAccess ??= new WindowsQuickAccessService();
-
-    /// <summary>選択項目を同じ親フォルダーの ZIP にまとめ、生成物のフルパスを返す。
-    /// Ctrl+Z で取り消せる。
-    ///
-    /// <para>一覧の読み直しはここではせず、呼び出し側（View）が UI スレッドで行う——
-    /// <see cref="Entries"/> は Dispatcher スレッドの持ち物で、await の戻り先を
-    /// このメソッドの都合で決めてしまうと、UI の無い呼び出し元から使えなくなる。</para></summary>
-    public Task<string> CompressEntriesAsync(
-        IEnumerable<FileEntryViewModel> entries,
-        CancellationToken cancellationToken = default)
-    {
-        var paths = entries
-            .Where(entry => entry is not null)
-            .Select(entry => entry.FullPath)
-            .ToArray();
-        return _commands.CompressToZipAsync(paths, cancellationToken);
-    }
-
-    /// <summary>クイックアクセスへ留められる選択か（フォルダーで、まだ留まっていない）。</summary>
-    public bool CanPinToQuickAccess(IEnumerable<FileEntryViewModel> entries)
-        => QuickAccess.IsAvailable && entries.Any(entry =>
-            entry.IsDirectory && QuickAccess.CanPin(entry.FullPath));
-
-    public bool CanUnpinFromQuickAccess(IEnumerable<FileEntryViewModel> entries)
-        => QuickAccess.IsAvailable && entries.Any(entry =>
-            entry.IsDirectory && QuickAccess.IsPinned(entry.FullPath));
-
-    /// <summary>ピン留め／解除は Explorer の照会と反映待ちで秒単位かかるので、UI スレッドの外で行う
-    /// （FolderTree 側と同じ理由・同じ作法）。ピン済みかどうかの判定はサービス側の最新照会に任せる。</summary>
-    public Task<QuickAccessBatchResult> PinToQuickAccessAsync(IEnumerable<FileEntryViewModel> entries)
-        => QuickAccess.PinManyAsync(QuickAccessTargets(entries));
-
-    public Task<QuickAccessBatchResult> UnpinFromQuickAccessAsync(IEnumerable<FileEntryViewModel> entries)
-        => QuickAccess.UnpinManyAsync(QuickAccessTargets(entries));
-
-    private static IReadOnlyList<string> QuickAccessTargets(IEnumerable<FileEntryViewModel> entries)
-        => entries
-            .Where(entry => entry.IsDirectory)
-            .Select(entry => entry.FullPath)
-            .ToList();
-
-    public QuickAccessBatchResult PinToQuickAccess(IEnumerable<FileEntryViewModel> entries)
-        => QuickAccess.PinMany(entries
-            .Where(entry => entry.IsDirectory)
-            .Select(entry => entry.FullPath)
-            .Where(QuickAccess.CanPin));
-
-    public QuickAccessBatchResult UnpinFromQuickAccess(IEnumerable<FileEntryViewModel> entries)
-        => QuickAccess.UnpinMany(entries
-            .Where(entry => entry.IsDirectory)
-            .Select(entry => entry.FullPath)
-            .Where(QuickAccess.IsPinned));
-
-    /// <summary>クイックアクセスを変えた直後は「場所」の短期キャッシュを捨てる
-    /// （捨てないと、留めたばかりのフォルダーが30秒間出てこない）。</summary>
-    public void InvalidateQuickAccessCache()
+    /// <summary>捨てないと、留めたばかりのフォルダーが「場所」に 30 秒間出てこない。</summary>
+    protected override void OnQuickAccessChanged()
         => (_places as IQuickAccessCacheInvalidator)?.InvalidateQuickAccessCache();
 
-    /// <summary>Git のメニューを出せるか（ワークスペースのリポジトリの中）。</summary>
-    public bool CanGitFor(FileEntryViewModel? entry) => entry is not null && RepositoryOf(entry.FullPath) is not null;
+    public override bool CanGit(string fullPath) => RepositoryOf(fullPath) is not null;
 
-    public bool CanAddToGitignoreFor(FileEntryViewModel? entry)
-        => entry is not null && RepositoryOf(Path.GetDirectoryName(entry.FullPath)) is not null;
+    protected override string? RepositoryRootContaining(string fullPath)
+        => RepositoryOf(Path.GetDirectoryName(fullPath))?.Root;
 
     private GitRepositoryInfo? RepositoryOf(string? path)
         => path is not null && _workspace.Contains(path) ? _gitStatus?.Catalog.KnownRepositoryFor(path) : null;
-
-    /// <summary>Git Blame・履歴を出してほしい（出すのは部屋のエディタと Git ペイン）。</summary>
-    public event EventHandler<string>? GitBlameRequested;
-    public event EventHandler<string>? GitHistoryRequested;
-
-    public void RequestGitBlame(FileEntryViewModel entry)
-    {
-        if (!entry.IsDirectory && CanGitFor(entry) && File.Exists(entry.FullPath))
-            GitBlameRequested?.Invoke(this, entry.FullPath);
-    }
-
-    public void RequestGitHistory(FileEntryViewModel entry)
-    {
-        if (CanGitFor(entry) && _commands.EntryExists(entry.FullPath, entry.IsDirectory))
-            GitHistoryRequested?.Invoke(this, entry.FullPath);
-    }
-
-    /// <summary>それを中に持つリポジトリの根の .gitignore へ足す（入れ子のリポジトリ自身は、外側に書く・§40.8.1）。</summary>
-    public void AddToGitignore(FileEntryViewModel entry)
-    {
-        if (RepositoryOf(Path.GetDirectoryName(entry.FullPath)) is { } repository
-            && _commands.EntryExists(entry.FullPath, entry.IsDirectory)
-            && _commands.AddToGitignore(repository.Root, entry.FullPath, entry.IsDirectory))
-            Refresh();
-    }
 
     private static bool TryNormalizeFolder(string? path, out string folder)
     {

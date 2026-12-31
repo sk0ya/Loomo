@@ -16,6 +16,12 @@ public partial class FolderTreeView
 
     private readonly FolderTreeMultiSelectionController _multiSelection = new();
 
+    private void OnTreePreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (NodeAt(e.OriginalSource) is { } node)
+            ApplySelectionModifiers(node);
+    }
+
     private void ClearMultiSelection() => _multiSelection.Clear();
 
     private void AddToMultiSelection(FileNodeViewModel node) => _multiSelection.Add(node);

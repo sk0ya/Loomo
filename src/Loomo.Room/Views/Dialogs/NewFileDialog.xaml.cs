@@ -50,6 +50,9 @@ public partial class NewFileDialog : Window
         return content;
     }
 
+    /// <summary>エクスプローラーとファイル一覧のファイル操作が使う窓の組。</summary>
+    internal static readonly FileDialogs FileDialogs = new(Prompt, SaveTemplateDialog.PromptAsync, FileConflictDialog.Show);
+
     /// <summary>窓を開き、作れたものを返す。やめたら null。</summary>
     public static NewFileCreation? Prompt(Window? owner, NewFileDialogRequest request)
     {

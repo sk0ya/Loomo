@@ -47,7 +47,7 @@ public sealed class FolderTreeQuickAccessTests : IDisposable
         Assert.False(sut.CanPinToQuickAccess(new[] { folder }));
         Assert.True(sut.CanUnpinFromQuickAccess(new[] { folder, file }));
 
-        var result = sut.PinToQuickAccess(new[] { file, virtualNode });
+        var result = await sut.SetQuickAccessPinnedAsync(new[] { file, virtualNode }, pin: true);
         Assert.Equal(0, result.SucceededCount);
         Assert.Empty(result.FailedPaths);
         Assert.Equal(new[] { _folderA }, shell.Pinned);
@@ -69,35 +69,12 @@ public sealed class FolderTreeQuickAccessTests : IDisposable
             sut.Nodes.Single(node => node.Name == "file.txt"),
         };
 
-        var result = sut.PinToQuickAccess(nodes);
+        var result = await sut.SetQuickAccessPinnedAsync(nodes, pin: true);
 
         Assert.Equal(1, result.SucceededCount);
         Assert.Equal(new[] { _folderB }, result.FailedPaths);
         Assert.Contains(_folderA, shell.Pinned);
         Assert.DoesNotContain(_root, shell.Pinned);
-    }
-
-    [Fact]
-    public async Task Unpin_many_uses_current_state_and_does_not_touch_unpinned_folder()
-    {
-        var shell = new FakeQuickAccessService { Available = true };
-        shell.Pinned.Add(_folderA);
-        var sut = CreateViewModel(shell);
-        sut.LoadRoot(_root);
-        await sut.WhenTreeLoadedAsync();
-
-        var nodes = new[]
-        {
-            sut.Nodes.Single(node => node.FullPath == _folderA),
-            sut.Nodes.Single(node => node.FullPath == _folderB),
-        };
-
-        var result = sut.UnpinFromQuickAccess(nodes);
-
-        Assert.Equal(1, result.SucceededCount);
-        Assert.Empty(result.FailedPaths);
-        Assert.Empty(shell.Pinned);
-        Assert.Equal(new[] { _folderA }, shell.Unpinned);
     }
 
     [Fact]
@@ -149,11 +126,11 @@ public sealed class FolderTreeQuickAccessTests : IDisposable
             sut.Nodes.Single(node => node.Name == "file.txt"),
         };
 
-        var pinned = await sut.PinToQuickAccessAsync(nodes);
+        var pinned = await sut.SetQuickAccessPinnedAsync(nodes, pin: true);
         Assert.Equal(1, pinned.SucceededCount);
         Assert.Equal(new[] { _folderA }, shell.Pinned);
 
-        var unpinned = await sut.UnpinFromQuickAccessAsync(nodes);
+        var unpinned = await sut.SetQuickAccessPinnedAsync(nodes, pin: false);
         Assert.Equal(1, unpinned.SucceededCount);
         Assert.Empty(shell.Pinned);
         Assert.Equal(new[] { _folderA }, shell.Unpinned);
