@@ -1,12 +1,7 @@
-using System.Collections.ObjectModel;
-using System.IO;
 using System.Windows.Data;
-using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.Core.Harness;
-using sk0ya.Loomo.Services;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
@@ -26,7 +21,7 @@ public sealed partial class HarnessPaneViewModel
     private DispatcherTimer? _pollTimer;
     private int _stoppedPolls;
     private string? _unreadableText;
-    private int _rowsVersion;
+    private readonly LatestRun _rowsRun = new();
 
     /// <summary>Claude Code を起こす口（ShellWindow が渡す）。</summary>
     public IHarnessClaude? Claude { get; set; }
@@ -74,7 +69,7 @@ public sealed partial class HarnessPaneViewModel
     /// <summary>まだ一度も分析していないときの案内を出すか。</summary>
     public bool ShowIntro => !HasReview && !IsWaiting && ProblemText.Length == 0;
 
-    public ObservableCollection<HarnessReviewRow> ReviewRows { get; } = new();
+    public RowCollection<HarnessReviewRow> ReviewRows { get; } = new();
 
     private ListCollectionView? _reviewView;
     /// <summary>左の一覧（要改善・直すよう頼んだ・そのほかで見出しを分ける）。</summary>
@@ -106,7 +101,7 @@ public sealed partial class HarnessPaneViewModel
             {
                 var decisions = HarnessReviewStore.LoadDecisions(directory);
                 return (Review: HarnessReviewStore.LoadLatest(directory), Pending: HarnessReviewStore.LoadPending(directory),
-                    Decisions: decisions, Fixes: ReadFixes(directory, decisions));
+                    Decisions: decisions, Fixes: HarnessReviewStore.LoadFixes(directory, decisions));
             });
         if (directory != CurrentReviewDirectory())
             return;   // 読んでいる間にワークスペースが替わった
@@ -166,7 +161,7 @@ public sealed partial class HarnessPaneViewModel
 
     private async Task RebuildReviewRowsAsync()
     {
-        var version = ++_rowsVersion;
+        var run = _rowsRun.Next();
         var review = _review;
         var decisions = new Dictionary<string, HarnessReviewDecision>(_decisions, StringComparer.Ordinal);
         var fixes = new Dictionary<string, HarnessFixResult>(_fixes, StringComparer.Ordinal);
@@ -177,8 +172,8 @@ public sealed partial class HarnessPaneViewModel
         var (main, others) = review is null
             ? ([], [])
             : await Task.Run(() => HarnessReviewRows.Build(review, decisions, fixes,
-                path => conversations.GetValueOrDefault(path) ?? OlderConversation(path), where => ResolveFixPath(where, folders)));
-        if (version != _rowsVersion)
+                path => conversations.GetValueOrDefault(path) ?? OlderConversation(path), where => HarnessReviewRows.ResolveFixPath(where, folders)));
+        if (run.IsCancellationRequested)
             return;
         KeepOpenEvidence(_mainRows.Concat(_otherRows), main.Concat(others));
         (_mainRows, _otherRows) = (main, others);
@@ -223,32 +218,11 @@ public sealed partial class HarnessPaneViewModel
     private void ShowRows()
     {
         var key = SelectedReviewRow?.Key;
-        ReviewRows.Clear();
-        foreach (var row in ShowOthers ? _mainRows.Concat(_otherRows) : _mainRows)
-            ReviewRows.Add(row);
+        ReviewRows.ReplaceAll(ShowOthers ? _mainRows.Concat(_otherRows) : _mainRows);
         SelectedReviewRow = ReviewRows.FirstOrDefault(r => r.Key == key) ?? ReviewRows.FirstOrDefault();
     }
 
     partial void OnShowOthersChanged(bool value) => ShowRows();
-
-    /// <summary>「直す場所」が開けるファイルなら絶対パス。文章の中のパスは探さない（丸ごとか、最初の語だけを見る）。</summary>
-    internal static string? ResolveFixPath(string where, IReadOnlyList<string> folders)
-    {
-        var whole = where.Trim().Trim('`');
-        foreach (var candidate in new[] { whole, whole.Split([' ', '　', '（', '(', '、', '＋', '`'], 2)[0] })
-        {
-            if (candidate.Length == 0 || candidate.IndexOfAny(Path.GetInvalidPathChars()) >= 0)
-                continue;
-            var path = candidate.StartsWith("~/", StringComparison.Ordinal) || candidate.StartsWith("~\\", StringComparison.Ordinal)
-                ? Path.Combine(UserProfile, candidate[2..]) : candidate;
-            var found = Path.IsPathFullyQualified(path)
-                ? (File.Exists(path) ? path : null)
-                : folders.Select(f => Path.Combine(f, path)).FirstOrDefault(File.Exists);
-            if (found is not null)
-                return Path.GetFullPath(found);
-        }
-        return null;
-    }
 
     // ===== 分析を始める・待つ =====
 
@@ -257,24 +231,16 @@ public sealed partial class HarnessPaneViewModel
     [RelayCommand(CanExecute = nameof(CanAnalyze))]
     private async Task AnalyzeAsync()
     {
-        if (Claude is not { } claude || _snapshot is not { } snapshot
-            || _workspace.PrimaryFolder is not { } folder || CurrentReviewDirectory() is not { } directory)
+        if (_snapshot is not { } snapshot || CurrentReviewDirectory() is not { } directory)
             return;
-        IsStarting = true;
-        try
+        await StartClaudeAsync("分析を始められませんでした", async start =>
         {
             var now = DateTimeOffset.Now;
             var id = HarnessReviewStore.NewId(now);
-            var request = HarnessReviewStore.RequestPath(directory, id);
             var (note, review, decisions) = (Note, _review, new Dictionary<string, HarnessReviewDecision>(_decisions, StringComparer.Ordinal));
-            await Task.Run(() =>
-            {
-                var runs = snapshot.Runs.Where(r => !HarnessReviewStore.IsReviewRun(r)).ToList();
-                Directory.CreateDirectory(directory);
-                File.WriteAllText(request, HarnessAnalysisPrompt.Build(runs, snapshot.Definition.Components, snapshot.Since, now, DisplayPath,
-                    HarnessReviewStore.ResultPath(directory, id), snapshot.Definition.Enforcements, note, review, decisions));
-            });
-            if (await claude.StartAsync(folder, $"{request} を読んで、書かれているとおりに進めてください。", directory) is not { } tab)
+            if (await start(directory, id, "書かれているとおりに進めてください。", () => HarnessAnalysisPrompt.Build(
+                    snapshot.Runs.Where(r => !HarnessReviewStore.IsReviewRun(r)).ToList(), snapshot.Definition.Components, snapshot.Since, now, DisplayPath,
+                    HarnessReviewStore.ResultPath(directory, id), snapshot.Definition.Enforcements, note, review, decisions)) is not { } tab)
                 return;
             var pending = new HarnessPendingReview(id, now, tab, null);
             await Task.Run(() => HarnessReviewStore.SavePending(directory, pending));
@@ -282,10 +248,31 @@ public sealed partial class HarnessPaneViewModel
                 return;   // 戻ってきたときに保存した側から読む
             Note = "";
             SetPending(pending);
+        });
+    }
+
+    /// <summary>依頼を書いて Claude Code を起こす手順。<paramref name="run"/> には「依頼を書いて起こし、タブを返す」口を渡す。</summary>
+    private async Task StartClaudeAsync(string failure, Func<Func<string, string, string, Func<string>, Task<Guid?>>, Task> run)
+    {
+        if (Claude is not { } claude || _workspace.PrimaryFolder is not { } folder)
+            return;
+        IsStarting = true;
+        try
+        {
+            await run(async (directory, id, order, build) =>
+            {
+                var request = HarnessReviewStore.RequestPath(directory, id);
+                await Task.Run(() =>
+                {
+                    Directory.CreateDirectory(directory);
+                    File.WriteAllText(request, build());
+                });
+                return await claude.StartAsync(folder, $"{request} を読んで、{order}", directory);
+            });
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            ToastService.Error($"分析を始められませんでした: {ex.Message}");
+            ToastService.Error($"{failure}: {ex.Message}");
         }
         finally
         {
@@ -303,7 +290,7 @@ public sealed partial class HarnessPaneViewModel
         _polling = true;
         try
         {
-            var (review, text, error) = await Task.Run(() => ReadResult(directory, pending.Id));
+            var (review, text, error) = await Task.Run(() => HarnessReviewStore.LoadResult(directory, pending.Id));
             if (!ReferenceEquals(_pending, pending) || directory != _reviewDirectory)
                 return;
             if (review is not null)
@@ -334,17 +321,6 @@ public sealed partial class HarnessPaneViewModel
         }
     }
 
-    private static Dictionary<string, HarnessFixResult> ReadFixes(string directory, IEnumerable<KeyValuePair<string, HarnessReviewDecision>> decisions)
-    {
-        var fixes = new Dictionary<string, HarnessFixResult>(StringComparer.Ordinal);
-        foreach (var (id, decision) in decisions)
-        {
-            if (decision is { Kind: HarnessDecisionKind.Requested, RequestId: { } request } && HarnessReviewStore.LoadFix(directory, request) is { } fix)
-                fixes[id] = fix;
-        }
-        return fixes;
-    }
-
     private bool _pollingFixes;
 
     /// <summary>頼んだものの結果が書かれたか、書かれないまま Claude Code が終わったかを見る。</summary>
@@ -355,7 +331,7 @@ public sealed partial class HarnessPaneViewModel
         _pollingFixes = true;
         try
         {
-            var found = await Task.Run(() => ReadFixes(directory, waiting));
+            var found = await Task.Run(() => HarnessReviewStore.LoadFixes(directory, waiting));
             if (directory != _reviewDirectory)
                 return;
             var changed = false;
@@ -402,16 +378,6 @@ public sealed partial class HarnessPaneViewModel
         SetPending(next);
     }
 
-    private static (HarnessReview? Review, string? Text, string? Error) ReadResult(string directory, string id)
-    {
-        var path = HarnessReviewStore.ResultPath(directory, id);
-        if (!File.Exists(path))
-            return default;
-        var text = File.ReadAllText(path);
-        try { return (HarnessReviewStore.Parse(id, text), text, null); }
-        catch (HarnessReviewFormatException ex) { return (null, text, ex.Message); }
-    }
-
     /// <summary>待つのをやめる（Claude Code は止めない）。前回の結果はそのまま。</summary>
     [RelayCommand]
     private void StopWaiting()
@@ -434,33 +400,20 @@ public sealed partial class HarnessPaneViewModel
     [RelayCommand(CanExecute = nameof(CanRequestFix))]
     private async Task RequestFixAsync()
     {
-        if (Claude is not { } claude || SelectedReviewRow?.Finding is not { } finding || _review is not { } review
-            || _reviewDirectory is not { } directory || _workspace.PrimaryFolder is not { } folder)
+        if (SelectedReviewRow?.Finding is not { } finding || _review is not { } review || _reviewDirectory is not { } directory)
             return;
-        IsStarting = true;
-        try
+        await StartClaudeAsync("頼めませんでした", async start =>
         {
             // 名前は秒まで。続けて頼んでも前の依頼・結果と重ならないようにずらす。
             var at = DateTimeOffset.Now;
-            while (File.Exists(HarnessReviewStore.RequestPath(directory, HarnessReviewStore.FixPrefix + HarnessReviewStore.NewId(at))))
+            string id;
+            while (File.Exists(HarnessReviewStore.RequestPath(directory, id = HarnessReviewStore.FixPrefix + HarnessReviewStore.NewId(at))))
                 at = at.AddSeconds(1);
-            var id = HarnessReviewStore.FixPrefix + HarnessReviewStore.NewId(at);
-            var request = HarnessReviewStore.RequestPath(directory, id);
-            await Task.Run(() => File.WriteAllText(request, HarnessAnalysisPrompt.BuildFix(finding, HarnessReviewStore.ResultPath(directory, id))));
-            if (await claude.StartAsync(folder, $"{request} を読んで、書かれている 1 件を直してください。", directory) is not { } tab
-                || directory != _reviewDirectory)
-                return;
-            await DecideAsync(finding.Id,
-                new HarnessReviewDecision(HarnessDecisionKind.Requested, DateTimeOffset.Now, finding.Title, review.Id, id, tab));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            ToastService.Error($"頼めませんでした: {ex.Message}");
-        }
-        finally
-        {
-            IsStarting = false;
-        }
+            if (await start(directory, id, "書かれている 1 件を直してください。",
+                    () => HarnessAnalysisPrompt.BuildFix(finding, HarnessReviewStore.ResultPath(directory, id))) is { } tab && directory == _reviewDirectory)
+                await DecideAsync(finding.Id,
+                    new HarnessReviewDecision(HarnessDecisionKind.Requested, DateTimeOffset.Now, finding.Title, review.Id, id, tab));
+        });
     }
 
     [RelayCommand]

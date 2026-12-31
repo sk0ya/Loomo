@@ -177,6 +177,27 @@ public sealed class HarnessReviewStore(string root)
                 Texts(dto.Commits).Where(c => c.Length is >= 7 and <= 64 && c.All(char.IsAsciiHexDigit)).ToList(), Text(dto.Repository))
             : null;
 
+    /// <summary>頼んだものの結果（鍵は要改善箇所の id）。まだ無いものは入れない。</summary>
+    public static Dictionary<string, HarnessFixResult> LoadFixes(string directory, IEnumerable<KeyValuePair<string, HarnessReviewDecision>> decisions)
+    {
+        var fixes = new Dictionary<string, HarnessFixResult>(StringComparer.Ordinal);
+        foreach (var (id, decision) in decisions)
+            if (decision is { Kind: HarnessDecisionKind.Requested, RequestId: { } request } && LoadFix(directory, request) is { } fix)
+                fixes[id] = fix;
+        return fixes;
+    }
+
+    /// <summary>始めた分析の結果。まだ書かれていなければ全部 null、読めなければ書かれていた中身と理由。</summary>
+    public static (HarnessReview? Review, string? Text, string? Error) LoadResult(string directory, string id)
+    {
+        var path = ResultPath(directory, id);
+        if (!File.Exists(path))
+            return default;
+        var text = File.ReadAllText(path);
+        try { return (Parse(id, text), text, null); }
+        catch (HarnessReviewFormatException ex) { return (null, text, ex.Message); }
+    }
+
     private static T? Read<T>(string path) where T : class
     {
         try { return File.Exists(path) ? JsonSerializer.Deserialize<T>(File.ReadAllText(path), Json) : null; }

@@ -1,9 +1,5 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Editor.Core.Lsp;
 using sk0ya.Loomo.Services.Lsp;
 
 namespace sk0ya.Loomo.App.ViewModels;
@@ -110,7 +106,7 @@ public sealed partial class LspPromptViewModel : ObservableObject
             if (!_settings.Lsp.DismissedPromptExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
             {
                 _settings.Lsp.DismissedPromptExtensions.Add(ext);
-                try { _store.Save(_settings); } catch { /* 保存失敗でもバーは閉じる */ }
+                SettingsStore.Change(_store, _settings);
             }
         }
         Hide();

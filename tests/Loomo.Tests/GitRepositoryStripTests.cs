@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.App.ViewModels;
 using sk0ya.Loomo.Core.Safety;
 using sk0ya.Loomo.Services;
@@ -22,7 +23,7 @@ public sealed class GitRepositoryStripTests : IDisposable
     [Fact]
     public void 同じ名前のフォルダーだけ親フォルダーを前に足して見分ける()
     {
-        var names = GitRepositoryStripViewModel.DistinctNames(new[]
+        var names = GitRepositoryStripItems.DistinctNames(new[]
         {
             @"C:\Projects\Loomo", @"D:\wt\Loomo", @"C:\Projects\Editor",
         });
@@ -33,7 +34,7 @@ public sealed class GitRepositoryStripTests : IDisposable
     [Fact]
     public void 親も同じ名前なら更に遡る()
     {
-        var names = GitRepositoryStripViewModel.DistinctNames(new[]
+        var names = GitRepositoryStripItems.DistinctNames(new[]
         {
             @"C:\a\src\app", @"C:\b\src\app",
         });
@@ -50,7 +51,7 @@ public sealed class GitRepositoryStripTests : IDisposable
         var strip = new GitRepositoryStripViewModel(git, workspace);
         await strip.RebuildCompleted;
 
-        var items = strip.Build(workspace.Folders, git.Repositories.Repositories);
+        var items = GitRepositoryStripItems.Build(workspace.Folders, git.Repositories.Repositories, _ => null);
 
         Assert.Equal("one/app", items[0].Label);
         Assert.Equal("two/app（Git 管理外）", items[1].Label);
@@ -67,7 +68,7 @@ public sealed class GitRepositoryStripTests : IDisposable
         var strip = new GitRepositoryStripViewModel(git, workspace);
         await strip.RebuildCompleted;   // 背景の作り直しが後から選択を書き換えないように
 
-        var items = strip.Build(workspace.Folders, git.Repositories.Repositories);
+        var items = GitRepositoryStripItems.Build(workspace.Folders, git.Repositories.Repositories, _ => null);
 
         Assert.Equal(new[] { app, work, api, web }, items.Select(i => i.Root));
         Assert.True(items[0].IsRepository);
@@ -85,7 +86,7 @@ public sealed class GitRepositoryStripTests : IDisposable
         var (git, workspace) = NewGit(app, work);
         var strip = new GitRepositoryStripViewModel(git, workspace);
         await strip.RebuildCompleted;   // 背景の作り直しが後から選択を書き換えないように
-        strip.Apply(strip.Build(workspace.Folders, git.Repositories.Repositories));
+        strip.Apply(GitRepositoryStripItems.Build(workspace.Folders, git.Repositories.Repositories, _ => null));
 
         strip.SelectedItem = strip.Items.Single(i => i.Root == api);
 

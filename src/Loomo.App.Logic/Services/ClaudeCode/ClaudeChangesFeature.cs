@@ -163,7 +163,7 @@ internal sealed class ClaudeChangesFeature(
         }
         panes.Focus(PaneKind.Git);
         if (selected is null)
-            ToastService.Info($"{ClaudeChangesNoticeViewModel.PlaceName(scope)} は Git ペインで開けません（ワークスペースのリポジトリではありません）。「差分」で見られます");
+            ToastService.Info($"{ClaudeChangesPlaces.PlaceName(scope)} は Git ペインで開けません（ワークスペースのリポジトリではありません）。「差分」で見られます");
         else if (scope.SessionCommits.Count > 0 && selected == 0)
             ToastService.Info("この会話のコミットが履歴に見つかりませんでした（リベース・リセットで消えた可能性があります）");
         else if (selected < scope.SessionCommits.Count)
@@ -239,7 +239,7 @@ internal sealed class ClaudeChangesFeature(
             return;
         }
         _transcripts[tab.Id] = transcript;
-        var rows = ClaudeChangesNoticeViewModel.BuildPlaces(places, counts);
+        var rows = ClaudeChangesPlaces.BuildPlaces(places, counts);
         var items = rows.Select(row => new PaletteCommand("Claude の変更", row.Name,
                 row.CanShow ? () => ShowPlace(row, rows) : () => { }) {
                 Badge = row.Detail,
@@ -302,7 +302,7 @@ internal sealed class ClaudeChangesFeature(
             DiffOpenTarget.CommitScope Decorate(DiffOpenTarget.CommitScope target) => target with {
                 SessionCommits = marks,
                 Places = choices.Count > 1 ? PlaceTargets(choices, sessionFilter: false) : [],
-                PlaceName = scope is { Missing: false } ? ClaudeChangesNoticeViewModel.PlaceName(scope) : "",
+                PlaceName = scope is { Missing: false } ? ClaudeChangesPlaces.PlaceName(scope) : "",
             };
 
             if (request.Commit is { } commitRef) {
@@ -419,7 +419,7 @@ internal sealed class ClaudeChangesFeature(
                 ? $"この会話で Claude が作ったコミット（{DiffOpenTarget.Short(scope.StartCommit)} のあと）と作業中の変更"
                 : "作業中の変更（この会話で Claude はまだコミットしていません）") {
             SessionCommits = scope.SessionCommits,
-            PlaceName = ClaudeChangesNoticeViewModel.PlaceName(scope),
+            PlaceName = ClaudeChangesPlaces.PlaceName(scope),
             SessionFiles = sessionFilter ? scope.SessionFiles : null,
         };
 }

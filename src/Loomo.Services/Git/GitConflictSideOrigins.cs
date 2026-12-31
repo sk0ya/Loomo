@@ -16,7 +16,18 @@ public enum GitConflictSide
 public sealed record GitConflictLineAuthor(string Hash, string Subject, int Lines);
 
 /// <summary>競合の片側の行の出どころ（§24.125）。<see cref="Authors"/> は書いた行の多い順。</summary>
-public sealed record GitConflictSideOrigin(string Revision, int TotalLines, IReadOnlyList<GitConflictLineAuthor> Authors);
+public sealed record GitConflictSideOrigin(string Revision, int TotalLines, IReadOnlyList<GitConflictLineAuthor> Authors)
+{
+    /// <summary>いちばん多く書いたコミットを開いたときの一言。</summary>
+    public string Describe(string side)
+    {
+        var top = Authors[0];
+        var share = top.Lines == TotalLines ? $"{side} の {TotalLines} 行" : $"{side} の {TotalLines} 行のうち {top.Lines} 行";
+        var others = Authors.Count > 1 ? $"（ほかに {Authors.Count - 1} コミット）" : "";
+        var subject = top.Subject.Length > 0 ? $"「{top.Subject}」" : "";
+        return $"{share}を書いたコミット {top.Hash[..7]}{subject}を Git ペインで開きました{others}";
+    }
+}
 
 /// <summary>
 /// 競合の片側（Ours／Theirs）の行を、どのコミットが書いたか（lazygit v0.69.0 の「blame the "ours" or "theirs" hunks of a merge conflict」）。

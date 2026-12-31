@@ -1,9 +1,4 @@
-﻿using System.Collections.Generic;
-using System.Collections.ObjectModel;
-using System.Linq;
-using CommunityToolkit.Mvvm.ComponentModel;
-using sk0ya.Loomo.Core.Settings;
-using sk0ya.Loomo.Services.Settings;
+﻿using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
@@ -18,34 +13,18 @@ public enum ActivityBarSlot
 }
 
 /// <summary>ActivityBar のアイコン1つ。どの段に住むかは人間がドラッグで決める。</summary>
-public sealed partial class ActivityBarItemViewModel : ObservableObject
+/// <param name="id">設定へ保存する安定した識別子（表示名やアイコンを変えても配置が壊れないように）。</param>
+/// <param name="automationId">UI オートメーションの識別子。<paramref name="id"/>（保存用）とは別に持つ——保存の Id は並びの永続化に
+/// 使う都合で変えられない一方、実機検証が掴む名前は画面の語彙で付けたい。</param>
+public sealed partial class ActivityBarItemViewModel(string id, SidebarPanel panel, string icon, string label, string automationId) : ObservableObject
 {
-    public ActivityBarItemViewModel(string id, SidebarPanel panel, string icon, string label,
-        string automationId)
-    {
-        Id = id;
-        Panel = panel;
-        Icon = icon;
-        Label = label;
-        AutomationId = automationId;
-    }
-
-    /// <summary>設定へ保存する安定した識別子（表示名やアイコンを変えても配置が壊れないように）。</summary>
-    public string Id { get; }
-
+    public string Id => id;
     /// <summary>このアイコンが開くサイドバーパネル。</summary>
-    public SidebarPanel Panel { get; }
-
-    /// <summary>アイコン文字。</summary>
-    public string Icon { get; }
-
+    public SidebarPanel Panel => panel;
+    public string Icon => icon;
     /// <summary>ツールチップ／読み上げ名。</summary>
-    public string Label { get; }
-
-    /// <summary>UI オートメーションの識別子。<see cref="Id"/>（保存用）とは別に持つ——保存の Id は
-    /// 並びの永続化に使う都合で変えられない一方、実機検証が掴む名前は画面の語彙で付けたい。
-    /// 兼ねさせると、どちらかの都合でもう一方が黙って壊れる。</summary>
-    public string AutomationId { get; }
+    public string Label => label;
+    public string AutomationId => automationId;
 
     /// <summary>いま住んでいる段。</summary>
     [ObservableProperty] private ActivityBarSlot _slot;
@@ -90,21 +69,14 @@ public sealed partial class ActivityBarViewModel : ObservableObject
             new("git", SidebarPanel.Git, "⎇", "Git", "GitPanelButton"),
         ];
 
-        var layout = Arrange(
-            _items.Select(i => i.Id).ToList(),
-            settings?.ActivityBar.Primary ?? [],
-            settings?.ActivityBar.Secondary ?? []);
-        PrimaryItems = new ObservableCollection<ActivityBarItemViewModel>(layout.Primary.Select(ItemById));
-        SecondaryItems = new ObservableCollection<ActivityBarItemViewModel>(layout.Secondary.Select(ItemById));
-        foreach (var item in PrimaryItems) item.Slot = ActivityBarSlot.Primary;
-        foreach (var item in SecondaryItems) item.Slot = ActivityBarSlot.Secondary;
+        Fill(SavedLayout());
     }
 
     /// <summary>上段バーの項目（上から順）。</summary>
-    public ObservableCollection<ActivityBarItemViewModel> PrimaryItems { get; }
+    public RowCollection<ActivityBarItemViewModel> PrimaryItems { get; } = [];
 
     /// <summary>下段バーの項目（上から順）。</summary>
-    public ObservableCollection<ActivityBarItemViewModel> SecondaryItems { get; }
+    public RowCollection<ActivityBarItemViewModel> SecondaryItems { get; } = [];
 
     /// <summary>全項目（段をまたぐ）。</summary>
     public IReadOnlyList<ActivityBarItemViewModel> Items => _items;
@@ -112,7 +84,7 @@ public sealed partial class ActivityBarViewModel : ObservableObject
     /// <summary>項目が段を移った・並べ替えられた。ホストは区画の作り直しに使う。</summary>
     public event EventHandler<ActivityBarItemMoved>? ItemMoved;
 
-    public ObservableCollection<ActivityBarItemViewModel> ItemsIn(ActivityBarSlot slot)
+    public RowCollection<ActivityBarItemViewModel> ItemsIn(ActivityBarSlot slot)
         => slot == ActivityBarSlot.Primary ? PrimaryItems : SecondaryItems;
 
     public ActivityBarItemViewModel? ItemFor(SidebarPanel panel)
@@ -168,20 +140,25 @@ public sealed partial class ActivityBarViewModel : ObservableObject
     public void TakeInSettings()
     {
         if (_settings is null) return;
-        var layout = Arrange(_items.Select(i => i.Id).ToList(), _settings.ActivityBar.Primary, _settings.ActivityBar.Secondary);
+        var layout = SavedLayout();
         if (layout.Primary.SequenceEqual(PrimaryItems.Select(i => i.Id))
             && layout.Secondary.SequenceEqual(SecondaryItems.Select(i => i.Id)))
             return;
-        var moved = _items.Where(i => i.Slot != (layout.Secondary.Contains(i.Id)
-            ? ActivityBarSlot.Secondary : ActivityBarSlot.Primary)).ToList();
-        PrimaryItems.Clear();
-        SecondaryItems.Clear();
-        foreach (var id in layout.Primary) PrimaryItems.Add(ItemById(id));
-        foreach (var id in layout.Secondary) SecondaryItems.Add(ItemById(id));
-        foreach (var item in PrimaryItems) item.Slot = ActivityBarSlot.Primary;
-        foreach (var item in SecondaryItems) item.Slot = ActivityBarSlot.Secondary;
-        foreach (var item in moved)
+        var before = _items.ToDictionary(i => i, i => i.Slot);
+        Fill(layout);
+        foreach (var item in _items.Where(i => i.Slot != before[i]))
             ItemMoved?.Invoke(this, new ActivityBarItemMoved(item, SlotChanged: true));
+    }
+
+    private (List<string> Primary, List<string> Secondary) SavedLayout()
+        => Arrange(_items.Select(i => i.Id).ToList(), SavedState.Primary, SavedState.Secondary);
+
+    private void Fill((List<string> Primary, List<string> Secondary) layout)
+    {
+        PrimaryItems.ReplaceAll(layout.Primary.Select(ItemById));
+        SecondaryItems.ReplaceAll(layout.Secondary.Select(ItemById));
+        foreach (var item in _items)
+            item.Slot = SecondaryItems.Contains(item) ? ActivityBarSlot.Secondary : ActivityBarSlot.Primary;
     }
 
     /// <summary>以前の既定（上段＝エクスプローラ・Git／下段＝タブ一覧）のままの設定を、一度だけいまの既定へ移す。
@@ -210,8 +187,7 @@ public sealed partial class ActivityBarViewModel : ObservableObject
         if (_settings is null) return;
         _settings.ActivityBar.Primary = PrimaryItems.Select(i => i.Id).ToList();
         _settings.ActivityBar.Secondary = SecondaryItems.Select(i => i.Id).ToList();
-        try { _settingsStore?.Save(_settings); }
-        catch { /* 永続化に失敗しても並べ替え自体は効かせる */ }
+        SettingsStore.Change(_settingsStore, _settings);
     }
 
     /// <summary>保存された並びを今の項目一覧へ突き合わせる（純ロジック）。未知の Id は捨て、

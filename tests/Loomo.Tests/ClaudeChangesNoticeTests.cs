@@ -1,3 +1,4 @@
+using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.App.ViewModels;
 using sk0ya.Loomo.Services.ClaudeCode;
 
@@ -48,9 +49,9 @@ public sealed class ClaudeChangesNoticeTests
     public void ワークツリーの呼び名にはブランチを添える()
     {
         var worktree = new ClaudeWorkScope(@"C:\wt\fix", "abc", "fix", true, 0) { Branch = "feature/fix" };
-        Assert.Equal("ワークツリー fix・feature/fix", ClaudeChangesNoticeViewModel.PlaceName(worktree));
-        Assert.Equal("ワークツリー fix", ClaudeChangesNoticeViewModel.PlaceName(worktree with { Branch = null }));   // HEAD を切り離している
-        Assert.Equal("repo・main", ClaudeChangesNoticeViewModel.PlaceName(new ClaudeWorkScope(@"C:\repo", "abc", "repo", false, 0) { Branch = "main" }));
+        Assert.Equal("ワークツリー fix・feature/fix", ClaudeChangesPlaces.PlaceName(worktree));
+        Assert.Equal("ワークツリー fix", ClaudeChangesPlaces.PlaceName(worktree with { Branch = null }));   // HEAD を切り離している
+        Assert.Equal("repo・main", ClaudeChangesPlaces.PlaceName(new ClaudeWorkScope(@"C:\repo", "abc", "repo", false, 0) { Branch = "main" }));
     }
 
     [Fact]
@@ -106,7 +107,7 @@ public sealed class ClaudeChangesNoticeTests
         var a = new ClaudeWorkScope(@"C:\a", "abc", "a", false, 0);
         var b = new ClaudeWorkScope(@"C:\b", "abc", "b", false, 0);
 
-        var rows = ClaudeChangesNoticeViewModel.BuildPlaces(new ClaudeWorkPlaces([a, b], []),
+        var rows = ClaudeChangesPlaces.BuildPlaces(new ClaudeWorkPlaces([a, b], []),
             new Dictionary<string, ClaudeFileCounts>(StringComparer.OrdinalIgnoreCase) { [@"C:\a"] = new(2, 5), [@"C:\b"] = new(1, 1) });
 
         Assert.Equal(["2 ファイル・ほか 3", "1 ファイル"], rows.Select(r => r.Detail));

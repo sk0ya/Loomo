@@ -8,7 +8,7 @@ namespace sk0ya.Loomo.Tests;
 public class ProblemsViewModelTests
 {
     [Fact]
-    public void TaskProblems_groups_by_file_errors_first_and_counts()
+    public void TaskProblems_groups_by_file_errors_first()
     {
         var vm = new ProblemsViewModel();
         vm.SeedBuildOutput(string.Join("\n",
@@ -16,47 +16,14 @@ public class ProblemsViewModelTests
             @"C:\src\A.cs(9,1): error CS1002: ; が必要です [C:\src\P.csproj]",
             @"C:\src\A.cs(2,1): warning CS0168: 未使用 [C:\src\P.csproj]"));
 
-        Assert.True(vm.HasItems);
-        Assert.Equal(1, vm.ErrorCount);
-        Assert.Equal(2, vm.WarningCount);
         Assert.Equal(2, vm.Groups.Count);
         Assert.Equal("A.cs", vm.Groups[0].FileName);            // エラーを含むファイルが先
         Assert.Equal(2, vm.Groups[0].Items.Count);
         Assert.Equal(2, vm.Groups[0].Items[0].Line1);           // 配下は行順
-        Assert.True(vm.Groups[0].HasErrors);
-        Assert.False(vm.Groups[1].HasErrors);
 
         // きれいなビルド出力で空に戻る。
         vm.SeedBuildOutput("    0 個の警告\n    0 エラー");
-        Assert.False(vm.HasItems);
         Assert.Empty(vm.Groups);
-    }
-
-    [Fact]
-    public void TaskProblems_preserves_expansion_state_by_path()
-    {
-        var vm = new ProblemsViewModel();
-        var output = @"C:\src\A.cs(9,1): error CS1002: ; が必要です [C:\src\P.csproj]";
-        vm.SeedBuildOutput(output);
-        Assert.True(vm.Groups[0].IsExpanded);                   // 既定は展開
-
-        vm.Groups[0].IsExpanded = false;
-        vm.SeedBuildOutput(output);                          // 再ビルド相当
-        Assert.False(vm.Groups[0].IsExpanded);                  // 畳んだ状態を引き継ぐ
-    }
-
-    [Fact]
-    public void Group_relative_dir_uses_workspace_root()
-    {
-        var ws = new FakeWorkspaceService();
-        ws.OpenFolder(@"C:\src");
-        var vm = new ProblemsViewModel(ws);
-        vm.SeedBuildOutput(string.Join("\n",
-            @"C:\src\Sub\Deep\A.cs(1,1): error CS1002: ; が必要です [C:\src\P.csproj]",
-            @"C:\src\B.cs(1,1): error CS1002: ; が必要です [C:\src\P.csproj]"));
-
-        Assert.Equal("Sub/Deep", vm.Groups.First(g => g.FileName == "A.cs").RelativeDir);
-        Assert.Equal("", vm.Groups.First(g => g.FileName == "B.cs").RelativeDir);   // ルート直下は空
     }
 
     [Fact]
@@ -72,10 +39,6 @@ public class ProblemsViewModelTests
             new(new(new(0, 0), new(0, 1)), "ヒント", DiagnosticSeverity.Hint, "csharp"),
         ]);
 
-        Assert.Equal(1, vm.ErrorCount);
-        Assert.Equal(1, vm.WarningCount);
-        Assert.Equal(0, vm.InformationCount);
-        Assert.Equal(1, vm.HintCount);
         var lsp = vm.Groups.Single(g => g.FileName == "B.cs").Items
             .Single(item => item.Severity == ProblemSeverity.Error);
         Assert.Equal(5, lsp.Line1);
@@ -106,53 +69,6 @@ public class ProblemsViewModelTests
     }
 
     [Fact]
-    public void Filters_apply_severity_source_and_current_file_without_losing_backing_items()
-    {
-        var vm = new ProblemsViewModel();
-        vm.SeedBuildOutput(string.Join("\n",
-            @"C:\src\A.cs(1,1): error CS1001: build error [C:\src\P.csproj]",
-            @"C:\src\B.cs(2,1): warning CS1002: build warning [C:\src\P.csproj]"));
-        vm.SetLspDiagnostics(new Uri(@"C:\src\A.cs").AbsoluteUri,
-        [
-            new(new(new(2, 0), new(2, 1)), "lsp warning", DiagnosticSeverity.Warning, "csharp"),
-        ]);
-
-        vm.ShowTask = false;
-        Assert.Single(vm.Groups.SelectMany(g => g.Items));
-        Assert.Equal(ProblemSource.Lsp, vm.Groups[0].Items[0].Source);
-
-        vm.ShowTask = true;
-        vm.ShowWarnings = false;
-        Assert.Single(vm.Groups.SelectMany(g => g.Items));
-        Assert.Equal(ProblemSeverity.Error, vm.Groups[0].Items[0].Severity);
-
-        vm.ShowWarnings = true;
-        vm.CurrentFilePath = @"C:\src\B.cs";
-        vm.Scope = ProblemScope.CurrentFile;
-        Assert.Single(vm.Groups.SelectMany(g => g.Items));
-        Assert.Equal("B.cs", vm.Groups[0].FileName);
-
-        vm.Scope = ProblemScope.Workspace;
-        Assert.Equal(3, vm.Groups.SelectMany(g => g.Items).Count());
-    }
-
-    [Fact]
-    public void Source_filter_keeps_lsp_copy_of_a_deduplicated_build_problem()
-    {
-        var vm = new ProblemsViewModel();
-        vm.SeedBuildOutput(@"C:\src\A.cs(1,1): error CS1001: same message [C:\src\P.csproj]");
-        vm.SetLspDiagnostics(new Uri(@"C:\src\A.cs").AbsoluteUri,
-        [
-            new(new(new(0, 0), new(0, 1)), "same message", DiagnosticSeverity.Error, "CS1001"),
-        ]);
-
-        vm.ShowTask = false;
-
-        var item = Assert.Single(vm.Groups.SelectMany(g => g.Items));
-        Assert.Equal(ProblemSource.Lsp, item.Source);
-    }
-
-    [Fact]
     public void Build_and_lsp_diagnostics_dedupe_even_when_severity_differs()
     {
         var vm = new ProblemsViewModel();
@@ -165,11 +81,6 @@ public class ProblemsViewModelTests
         var item = Assert.Single(vm.Groups.SelectMany(g => g.Items));
         Assert.Equal(ProblemSource.Task, item.Source);
         Assert.Equal(ProblemSeverity.Warning, item.Severity);
-
-        vm.ShowTask = false;
-        item = Assert.Single(vm.Groups.SelectMany(g => g.Items));
-        Assert.Equal(ProblemSource.Lsp, item.Source);
-        Assert.Equal(ProblemSeverity.Error, item.Severity);
     }
 
     [Fact]
@@ -185,11 +96,6 @@ public class ProblemsViewModelTests
         var item = Assert.Single(vm.Groups.SelectMany(g => g.Items));
         Assert.Equal(ProblemSource.Task, item.Source);
         Assert.Equal("Build message", item.Message);
-
-        vm.ShowTask = false;
-        item = Assert.Single(vm.Groups.SelectMany(g => g.Items));
-        Assert.Equal(ProblemSource.Lsp, item.Source);
-        Assert.Equal("LSP message", item.Message);
     }
 
     [Fact]
@@ -208,35 +114,6 @@ public class ProblemsViewModelTests
         vm.PreviousCommand.Execute(null);
 
         Assert.Equal(["CS1001", "CS1002", "CS1001", "CS1002"], opened);
-    }
-
-    [Fact]
-    public void QuickFix_requests_editor_owned_code_actions_for_the_problem()
-    {
-        var vm = new ProblemsViewModel();
-        vm.SeedBuildOutput(@"C:\src\A.cs(4,2): error CS1001: broken [C:\src\P.csproj]");
-        ProblemItemViewModel? requested = null;
-        vm.QuickFixRequested += item => requested = item;
-        var item = Assert.Single(vm.Groups.SelectMany(g => g.Items));
-
-        vm.QuickFixCommand.Execute(item);
-
-        Assert.Same(item, requested);
-    }
-
-    [Fact]
-    public void Thousand_diagnostics_replace_the_collection_with_one_property_notification()
-    {
-        var vm = new ProblemsViewModel();
-        var groupsChanged = 0;
-        vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(vm.Groups)) groupsChanged++; };
-        var output = string.Join("\n", Enumerable.Range(1, 1000).Select(i =>
-            $@"C:\src\File{i}.cs(1,1): error CS1001: problem {i} [C:\src\P.csproj]"));
-
-        vm.SeedBuildOutput(output);
-
-        Assert.Equal(1000, vm.Groups.Count);
-        Assert.Equal(1, groupsChanged);
     }
 
     /// <summary>コードを持たない LSP 診断は、Code に発生源名（"LSP" 等）が代入される。

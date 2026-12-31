@@ -1,16 +1,13 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using sk0ya.Loomo.App.Services;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
 /// <summary>通知欄の履歴の1行。</summary>
-public sealed partial class NotificationEntryViewModel : ObservableObject
+public sealed partial class NotificationEntryViewModel(Notification notification) : ObservableObject
 {
-    public NotificationEntryViewModel(Notification notification) => Notification = notification;
-
-    public Notification Notification { get; }
+    public Notification Notification => notification;
     public string Message => Notification.Message;
     public NotificationKind Kind => Notification.Kind;
     public string? Source => Notification.Source;
@@ -115,13 +112,11 @@ public sealed partial class NotificationCenterViewModel : ObservableObject
         catch (Exception ex) { ToastService.Error($"「{action.Label}」に失敗しました: {ex.Message}"); }
     }
 
+    private static readonly string[] SummaryProperties =
+        [nameof(Latest), nameof(HasItems), nameof(UnreadCount), nameof(HasUnread), nameof(UnreadBadge), nameof(Summary)];
+
     private void RaiseSummaryChanged()
     {
-        OnPropertyChanged(nameof(Latest));
-        OnPropertyChanged(nameof(HasItems));
-        OnPropertyChanged(nameof(UnreadCount));
-        OnPropertyChanged(nameof(HasUnread));
-        OnPropertyChanged(nameof(UnreadBadge));
-        OnPropertyChanged(nameof(Summary));
+        foreach (var name in SummaryProperties) OnPropertyChanged(name);
     }
 }

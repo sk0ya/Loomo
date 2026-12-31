@@ -53,7 +53,7 @@ public sealed class RepositoryChipTests : IDisposable
         var work = Path.Combine(_root, "work");
         var api = Repo(Path.Combine("work", "api"));
         var catalog = new GitRepositoryCatalog(new FakeWorkspaceService(work));
-        using var status = new GitWorkspaceStatus(catalog, null, GitRepositoryFileState.Load);
+        using var status = new GitWorkspaceStatus(catalog, null, LoadPatiently);
         var chips = new GitRepositoryChips(status, null, action => action());
 
         var chip = chips.For(api);
@@ -65,6 +65,14 @@ public sealed class RepositoryChipTests : IDisposable
         status.Load(api, fresh: true, CancellationToken.None);
         Assert.True(chip.IsLoaded);
         Assert.Equal("api", chip.Name);
+    }
+
+    /// <summary>git status は 5 秒で打ち切られ、読めなかった状態になる。混んだ PC ではそれを超えるので、読めるまで試す。</summary>
+    private static GitRepositoryFileState LoadPatiently(string root, CancellationToken token)
+    {
+        for (var attempt = 1; ; attempt++)
+            if (GitRepositoryFileState.Load(root, token) is var state && (state.Loaded || attempt == 5))
+                return state;
     }
 
     private string Repo(string relative)

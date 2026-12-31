@@ -302,7 +302,7 @@ public sealed class HttpRequestFileTests
             TimeSpan.FromMilliseconds(12), 200, "OK", "HTTP/1.1", [], "application/json", 7,
             """{"a":1}""", "{\n  \"a\": 1\n}", false, false, null);
 
-        Assert.Equal("GET https://a/b → 200 OK · 10/18 14:03", HttpRequestPanelViewModel.MaterialTitle(result));
+        Assert.Equal("GET https://a/b → 200 OK · 10/18 14:03", sk0ya.Loomo.App.Services.HttpResponseText.MaterialTitle(result));
     }
 
     private sealed record SentRequest(HttpMethod Method, string Url, Dictionary<string, string> Headers, string? Body);

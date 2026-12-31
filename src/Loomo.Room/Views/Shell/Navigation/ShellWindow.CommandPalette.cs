@@ -155,7 +155,7 @@ public partial class ShellWindow {
         list.Add(new("ナビゲーション", "ファイル構造（宣言の一覧）", () => { _ = Locations.OpenFileStructureAsync(); },
             Sc("nav.fileStructure"), "nav.fileStructure"));
         list.Add(new("問題", "表示中の問題を抜粋タブで開く",
-            () => CurrentProblems().OpenDisplayedAsExcerptsCommand.Execute(null),
+            () => CurrentProblems().OpenAsExcerptsCommand.Execute(null),
             Sc("problems.openAsExcerpts"), "problems.openAsExcerpts"));
         list.Add(new("ターミナル", "最近のコマンドを選び直す", TerminalRecentCommands.OpenRecentTerminalCommands,
             Sc("terminal.recentCommands"), "terminal.recentCommands"));

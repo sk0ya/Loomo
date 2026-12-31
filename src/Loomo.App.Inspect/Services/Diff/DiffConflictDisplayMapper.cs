@@ -7,12 +7,12 @@ public sealed record DiffConflictDisplay(
     IReadOnlyList<object> Blocks, string OursHeader, string TheirsHeader, int Remaining);
 
 /// <summary>解析済みコンフリクトを3ペイン用の表示ブロックへ変換する。</summary>
-public sealed class DiffConflictDisplayMapper
+public static class DiffConflictDisplayMapper
 {
     internal static ConflictRegionVm? FindRegion(IEnumerable<object> blocks, int index)
         => blocks.OfType<ConflictRegionVm>().FirstOrDefault(region => region.Index == index);
 
-    public DiffConflictDisplay Map(ParsedConflictFile parsed)
+    public static DiffConflictDisplay Map(ParsedConflictFile parsed)
     {
         var blocks = new List<object>();
         var oursNo = 1;

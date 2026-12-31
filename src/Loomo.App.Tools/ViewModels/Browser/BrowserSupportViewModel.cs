@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using sk0ya.Loomo.App.Services;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
@@ -61,16 +60,18 @@ public sealed partial class BrowserSupportSection(string key, string title, int 
     public bool Leads => Order < LeadOrderLimit;
     public const int LeadOrderLimit = 10;
     /// <summary>見出しの横の件数（空なら出さない）。</summary>
-    [ObservableProperty] private string _count = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCount))]
+    private string _count = "";
     public bool HasCount => Count.Length > 0;
-    partial void OnCountChanged(string value) => OnPropertyChanged(nameof(HasCount));
     /// <summary>読み込み中・0 件・失敗の一言（行の上に出す）。</summary>
-    [ObservableProperty] private string _note = "";
-    public ObservableCollection<BrowserSupportRow> Rows { get; } = [];
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNote))]
+    private string _note = "";
+    public RowCollection<BrowserSupportRow> Rows { get; } = [];
     /// <summary>節の見出しの右のボタン（読み直す 等）。</summary>
     public ObservableCollection<BrowserSupportButton> Buttons { get; } = [];
     public bool HasNote => Note.Length > 0;
-    partial void OnNoteChanged(string value) => OnPropertyChanged(nameof(HasNote));
 }
 
 /// <summary>
@@ -91,10 +92,16 @@ public sealed partial class BrowserSupportViewModel : ObservableObject
 
     [ObservableProperty] private bool _hasPage;
     [ObservableProperty] private string _site = "";
-    [ObservableProperty] private string _heading = "";
-    [ObservableProperty] private string _detail = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasHeading))]
+    private string _heading = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDetail))]
+    private string _detail = "";
     /// <summary>手元のクローンの在りか（または無いこと）・押した道具の結果。</summary>
-    [ObservableProperty] private string _status = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStatus))]
+    private string _status = "";
     /// <summary>ページが無いときの一言（タブが無い・このページに合う道具が無い）。</summary>
     [ObservableProperty] private string _emptyText = "";
 
@@ -108,15 +115,12 @@ public sealed partial class BrowserSupportViewModel : ObservableObject
         new("「ブラウザへ送る」で来たタブ", "調べ始めた場所へ戻る・ページのコードをそこへ貼る"),
     ];
 
-    public ObservableCollection<BrowserSupportActionRow> Actions { get; } = [];
+    public RowCollection<BrowserSupportActionRow> Actions { get; } = [];
     public ObservableCollection<BrowserSupportSection> Sections { get; } = [];
 
     public bool HasStatus => Status.Length > 0;
     public bool HasHeading => Heading.Length > 0;
     public bool HasDetail => Detail.Length > 0;
-    partial void OnStatusChanged(string value) => OnPropertyChanged(nameof(HasStatus));
-    partial void OnHeadingChanged(string value) => OnPropertyChanged(nameof(HasHeading));
-    partial void OnDetailChanged(string value) => OnPropertyChanged(nameof(HasDetail));
 
     private string? _key;
 
@@ -180,9 +184,7 @@ public sealed partial class BrowserSupportViewModel : ObservableObject
         }
         section.Note = note;
         section.Count = count is { } n ? n.ToString() : "";
-        section.Rows.Clear();
-        foreach (var row in rows)
-            section.Rows.Add(row);
+        section.Rows.ReplaceAll(rows);
         return section;
     }
 
@@ -208,13 +210,7 @@ public sealed partial class BrowserSupportViewModel : ObservableObject
     /// <summary>見せているページを忘れる：次の <see cref="Show"/> は同じページでも作り直す（フォルダーの出し入れでクローンを探し直すとき）。</summary>
     public void Forget() => _key = null;
 
-    private void Rebuild()
-    {
-        Actions.Clear();
-        if (Page is null)
-            return;
-        foreach (var action in Page.Actions)
-            if ((!action.NeedsLocalRepository || RepositoryRoot is not null) && (!action.NeedsClaude || HasClaude))
-                Actions.Add(new BrowserSupportActionRow(action, a => ActionRequested?.Invoke(a)));
-    }
+    private void Rebuild() => Actions.ReplaceAll((Page?.Actions ?? [])
+        .Where(a => (!a.NeedsLocalRepository || RepositoryRoot is not null) && (!a.NeedsClaude || HasClaude))
+        .Select(a => new BrowserSupportActionRow(a, action => ActionRequested?.Invoke(action))));
 }

@@ -1,16 +1,12 @@
-using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using sk0ya.Loomo.App.Services;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
 /// <summary>棚の1行（§24.29）。</summary>
-public sealed partial class ShelvedTabEntryViewModel : ObservableObject
+public sealed partial class ShelvedTabEntryViewModel(ShelvedTabSnapshot snapshot) : ObservableObject
 {
-    public ShelvedTabEntryViewModel(ShelvedTabSnapshot snapshot) => Snapshot = snapshot;
-
-    public ShelvedTabSnapshot Snapshot { get; }
+    public ShelvedTabSnapshot Snapshot { get; } = snapshot;
 
     public bool IsEditor => Snapshot.Kind == ShelvedTabSnapshot.EditorKind;
 
@@ -98,13 +94,13 @@ public sealed partial class TabShelfViewModel : ObservableObject
     }
 
     /// <summary>新しい順（正本。種類ごとの一覧はここから作る）。</summary>
-    public ObservableCollection<ShelvedTabEntryViewModel> Items { get; } = new();
+    public RowCollection<ShelvedTabEntryViewModel> Items { get; } = new();
 
     /// <summary>棚のうちエディタのタブ（新しい順）。TABS の帯と同じく種類で区切って見せる。</summary>
-    public ObservableCollection<ShelvedTabEntryViewModel> EditorItems { get; } = new();
+    public RowCollection<ShelvedTabEntryViewModel> EditorItems { get; } = new();
 
     /// <summary>棚のうちブラウザのタブ（新しい順）。</summary>
-    public ObservableCollection<ShelvedTabEntryViewModel> BrowserItems { get; } = new();
+    public RowCollection<ShelvedTabEntryViewModel> BrowserItems { get; } = new();
 
     public int Count => Items.Count;
     public bool HasItems => Items.Count > 0;
@@ -113,20 +109,10 @@ public sealed partial class TabShelfViewModel : ObservableObject
 
     private void SyncKinds()
     {
-        Fill(EditorItems, Items.Where(i => i.IsEditor));
-        Fill(BrowserItems, Items.Where(i => !i.IsEditor));
+        EditorItems.ReplaceIfChanged(Items.Where(i => i.IsEditor).ToList());
+        BrowserItems.ReplaceIfChanged(Items.Where(i => !i.IsEditor).ToList());
         OnPropertyChanged(nameof(HasEditorItems));
         OnPropertyChanged(nameof(HasBrowserItems));
-
-        static void Fill(ObservableCollection<ShelvedTabEntryViewModel> target, IEnumerable<ShelvedTabEntryViewModel> source)
-        {
-            var items = source.ToList();
-            if (items.SequenceEqual(target))
-                return;
-            target.Clear();
-            foreach (var item in items)
-                target.Add(item);
-        }
     }
 
     /// <summary>行を押した（戻す）。</summary>
@@ -137,11 +123,7 @@ public sealed partial class TabShelfViewModel : ObservableObject
 
     /// <summary>ワークスペース切替で中身を入れ替える（保存は発火しない）。</summary>
     public void Load(IEnumerable<ShelvedTabSnapshot>? snapshots)
-    {
-        Items.Clear();
-        foreach (var snapshot in snapshots ?? [])
-            Items.Add(CreateEntry(snapshot));
-    }
+        => Items.ReplaceAll((snapshots ?? []).Select(s => new ShelvedTabEntryViewModel(s) { Icon = IconFor(s) }));
 
     public List<ShelvedTabSnapshot> ToSnapshots() => Items.Select(i => i.Snapshot).ToList();
 
@@ -150,8 +132,7 @@ public sealed partial class TabShelfViewModel : ObservableObject
     {
         if (added.Count == 0)
             return;
-        var merged = TabShelfPolicy.Merge(ToSnapshots(), added);
-        Load(merged);
+        Load(TabShelfPolicy.Merge(ToSnapshots(), added));
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -159,15 +140,12 @@ public sealed partial class TabShelfViewModel : ObservableObject
     public bool Remove(IEnumerable<Guid> ids)
     {
         var set = ids.ToHashSet();
-        var removed = false;
-        foreach (var item in Items.Where(i => set.Contains(i.Snapshot.Id)).ToList())
-        {
+        var gone = Items.Where(i => set.Contains(i.Snapshot.Id)).ToList();
+        foreach (var item in gone)
             Items.Remove(item);
-            removed = true;
-        }
-        if (removed)
+        if (gone.Count > 0)
             Changed?.Invoke(this, EventArgs.Empty);
-        return removed;
+        return gone.Count > 0;
     }
 
     /// <summary>このファイルの行を外す（棚を通らずに開き直した）。</summary>
@@ -228,9 +206,6 @@ public sealed partial class TabShelfViewModel : ObservableObject
     [RelayCommand]
     private void Clear()
         => Remove(Items.Where(i => !i.IsPinned).Select(i => i.Snapshot.Id).ToList());
-
-    private ShelvedTabEntryViewModel CreateEntry(ShelvedTabSnapshot snapshot)
-        => new(snapshot) { Icon = IconFor(snapshot) };
 
     private ImageSource? IconFor(ShelvedTabSnapshot snapshot)
         => snapshot.Kind == ShelvedTabSnapshot.EditorKind

@@ -36,11 +36,10 @@ internal sealed partial class ProblemsFeature
     private void ShowRefactorStatus(string message) => status.Show(message);
 
     /// <summary>問題の集計（<see cref="ViewModels.ProblemsViewModel"/>）とエディタの橋渡し。中身は集計側で完結しており、
-    /// ここは開く・クイックフィックス・抜粋の依頼と、エディタの印の付け直しを配線する。</summary>
+    /// ここは開く・抜粋の依頼と、エディタの印の付け直しを配線する。</summary>
     public void InitializeProblemsWiring()
     {
         _vm.Problems.OpenRequested += OnProblemOpenRequested;
-        _vm.Problems.QuickFixRequested += OnProblemQuickFixRequested;
         _vm.Problems.ExcerptRequested += OnProblemExcerptRequested;
         _lspWorkspace.DiagnosticsPublished += OnLspDiagnosticsPublished;
         _workspace.FoldersChanged += OnProblemWorkspaceFoldersChanged;
@@ -95,17 +94,7 @@ internal sealed partial class ProblemsFeature
         SelectProblemRange(item);
     }
 
-    private async void OnProblemQuickFixRequested(ProblemItemViewModel item)
-    {
-        await OpenPathInEditorAsync(item.FilePath, item.Line1, item.Column1);
-        SelectProblemRange(item);
-        if (_activeEditorTab is { IsRealized: true } tab &&
-            string.Equals(tab.Control.FilePath, item.FilePath, StringComparison.OrdinalIgnoreCase))
-            tab.Control.ExecuteCommand("QuickFix");
-    }
-
-    /// <summary>問題一覧から抜粋タブ（§35.3）を開く。どの行を流すか（表示中・同じコード・1ファイル）は
-    /// <see cref="ProblemExcerpts"/> が決めており、ここは開くだけ。</summary>
+    /// <summary>抜粋タブ（§35.3）を開く。どの行を流すかは <see cref="ProblemExcerpts"/> が決めており、ここは開くだけ。</summary>
     private void OnProblemExcerptRequested(ProblemExcerptPlan plan)
     {
         if (plan.Requests.Count == 0)

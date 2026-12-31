@@ -1,8 +1,6 @@
-﻿using System.Collections.ObjectModel;
-using System.Text;
+﻿using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.Core.Http;
 
 namespace sk0ya.Loomo.App.ViewModels;
@@ -59,7 +57,7 @@ public sealed partial class HttpRequestPanelViewModel : ObservableObject
 
     public HttpRequestPanelViewModel(HttpEditorSupport owner) => _owner = owner;
 
-    public ObservableCollection<HttpRequestRowViewModel> Requests { get; } = new();
+    public RowCollection<HttpRequestRowViewModel> Requests { get; } = new();
 
     [ObservableProperty] private string? _filePath;
 
@@ -71,9 +69,9 @@ public sealed partial class HttpRequestPanelViewModel : ObservableObject
     partial void OnSelectedChanged(HttpRequestRowViewModel? value) => RaiseResultChanged();
 
     /// <summary>応答の欄でヘッダーを見せるか（既定は本文）。</summary>
-    [ObservableProperty] private bool _showHeaders;
-
-    partial void OnShowHeadersChanged(bool value) => OnPropertyChanged(nameof(ResultText));
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ResultText))]
+    private bool _showHeaders;
 
     public bool HasResult => Result is not null;
     public bool IsResultFailure => Result is { } r && !r.IsSuccess;
@@ -85,23 +83,14 @@ public sealed partial class HttpRequestPanelViewModel : ObservableObject
     public string ResultStatus => Result?.StatusLine ?? "";
 
     /// <summary>応答の添え書き（「123 ms · 4.2 KB · HTTP/1.1 · 14:03:21」）。</summary>
-    public string ResultMeta => Result is not { } r
-        ? ""
-        : string.Join(" · ", new[]
-        {
-            $"{r.Elapsed.TotalMilliseconds:0} ms",
-            r.StatusCode is null ? null : HttpRequestRunner.FormatSize(r.BodyBytes),
-            r.HttpVersion,
-            // 前回の起動から戻した応答（§24.30.2）は日付まで出す——いつの答えかが一目で分かるように。
-            r.StartedAt.ToLocalTime().Date == DateTime.Today ? r.StartedAt.ToString("HH:mm:ss") : r.StartedAt.ToString("M/d HH:mm:ss"),
-        }.Where(p => !string.IsNullOrEmpty(p)));
+    public string ResultMeta => Result is { } r ? HttpResponseText.Meta(r) : "";
 
     /// <summary>欄の中身（本文かヘッダー。送れなかったときはその理由）。</summary>
     public string ResultText => Result switch
     {
         null => "",
         { Error: { } error } => error,
-        { } r when ShowHeaders => HeadersText(r),
+        { } r when ShowHeaders => HttpResponseText.HeadersText(r),
         { IsTruncated: true } r => r.DisplayBody + "\n\n…（大きいので途中までです。全文は「エディタで開く」）",
         { } r => r.DisplayBody,
     };
@@ -114,18 +103,13 @@ public sealed partial class HttpRequestPanelViewModel : ObservableObject
     /// <summary>送った先（変数を解決した URL）。</summary>
     public string ResultRequestLine => Result is { } r ? $"{r.Request.Method} {r.Request.Url}" : "";
 
+    private static readonly string[] ResultProperties =
+        [nameof(Result), nameof(HasResult), nameof(IsResultFailure), nameof(IsResultError), nameof(ResultStatus), nameof(ResultMeta),
+            nameof(ResultText), nameof(ResultWarning), nameof(ResultRequestLine), nameof(HasPrevious)];
+
     private void RaiseResultChanged()
     {
-        OnPropertyChanged(nameof(Result));
-        OnPropertyChanged(nameof(HasResult));
-        OnPropertyChanged(nameof(IsResultFailure));
-        OnPropertyChanged(nameof(IsResultError));
-        OnPropertyChanged(nameof(ResultStatus));
-        OnPropertyChanged(nameof(ResultMeta));
-        OnPropertyChanged(nameof(ResultText));
-        OnPropertyChanged(nameof(ResultWarning));
-        OnPropertyChanged(nameof(ResultRequestLine));
-        OnPropertyChanged(nameof(HasPrevious));
+        foreach (var name in ResultProperties) OnPropertyChanged(name);
     }
 
     public bool HasSelection => Selected is not null;
@@ -153,17 +137,10 @@ public sealed partial class HttpRequestPanelViewModel : ObservableObject
                 row.Block = block;
             else
                 row = new HttpRequestRowViewModel(block, key);
-            row.Result = _owner.LastResult(filePath, key);
-            row.IsRunning = _owner.IsRunning(filePath, key);
+            TakeState(row, filePath);
             rows.Add(row);
         }
-        // 同じ並びなら Clear しない（ListBox の選択とスクロールを揺らさない）
-        if (!rows.SequenceEqual(Requests))
-        {
-            Requests.Clear();
-            foreach (var row in rows)
-                Requests.Add(row);
-        }
+        Requests.ReplaceIfChanged(rows);   // 同じ並びなら触らない（ListBox の選択とスクロールを揺らさない）
         Selected = rows.FirstOrDefault(r => r.Key == selectedKey) ?? (Selected is { } s && rows.Contains(s) ? s : rows.FirstOrDefault());
         OnPropertyChanged(nameof(IsEmpty));
         RaiseResultChanged();
@@ -172,23 +149,26 @@ public sealed partial class HttpRequestPanelViewModel : ObservableObject
     /// <summary>工場から「状態が変わった」。自分のファイルの行だけ引き直す。</summary>
     public void Refresh(HttpRequestStateChanged change)
     {
-        if (FilePath is null || HttpEditorSupport.Normalize(FilePath) != change.File)
-            return;
-        foreach (var row in Requests.Where(r => r.Key == change.Key))
-        {
-            row.Result = _owner.LastResult(FilePath, row.Key);
-            row.IsRunning = _owner.IsRunning(FilePath, row.Key);
-        }
-        if (Selected?.Key == change.Key)
+        foreach (var row in RowsOf(change))
+            TakeState(row, FilePath!);
+        if (RowsOf(change).Contains(Selected))
             RaiseResultChanged();
     }
+
+    private void TakeState(HttpRequestRowViewModel row, string filePath)
+    {
+        row.Result = _owner.LastResult(filePath, row.Key);
+        row.IsRunning = _owner.IsRunning(filePath, row.Key);
+    }
+
+    /// <summary>知らせが自分のファイルのものなら、その行。</summary>
+    private IEnumerable<HttpRequestRowViewModel> RowsOf(HttpRequestStateChanged change)
+        => FilePath is not null && HttpEditorSupport.Normalize(FilePath) == change.File ? Requests.Where(r => r.Key == change.Key) : [];
 
     /// <summary>キャレットから送った行を選んで見せる。</summary>
     public void Select(HttpRequestStateChanged change)
     {
-        if (FilePath is null || HttpEditorSupport.Normalize(FilePath) != change.File)
-            return;
-        if (Requests.FirstOrDefault(r => r.Key == change.Key) is { } row)
+        if (RowsOf(change).FirstOrDefault() is { } row)
             Selected = row;
     }
 
@@ -216,7 +196,7 @@ public sealed partial class HttpRequestPanelViewModel : ObservableObject
     private void OpenInEditor()
     {
         if (Result is { } result)
-            _owner.RequestOpenInEditor(new HttpResponseMaterial(MaterialTitle(result), result.IsBinary ? result.DisplayBody : Formatted(result), result));
+            _owner.RequestOpenInEditor(new HttpResponseMaterial(HttpResponseText.MaterialTitle(result), HttpResponseText.Formatted(result), result));
     }
 
     /// <summary>応答の中の URL をブラウザペインで開く（Ctrl+クリック・右クリック、§24.30.1）。</summary>
@@ -239,39 +219,15 @@ public sealed partial class HttpRequestPanelViewModel : ObservableObject
         if (FilePath is not { } path || Selected is not { } row || Result is not { } latest
             || _owner.PreviousResult(path, row.Key) is not { } previous)
             return;
-        _owner.RequestCompare(new HttpResponseComparison(Comparison(previous, latest)));
+        _owner.RequestCompare(new HttpResponseComparison(HttpResponseText.Comparison(previous, latest)));
     }
-
-    /// <summary>比べる左右（純粋）。題は「前 14:03 200 OK」「最後 14:10 500 Internal Server Error」。</summary>
-    public static DiffComparison Comparison(HttpExchangeResult previous, HttpExchangeResult latest)
-        => new(SideTitle("前", previous), CompareText(previous), SideTitle("最後", latest), CompareText(latest))
-        {
-            Label = $"{latest.Request.Method} {latest.Request.Url}",
-        };
-
-    private static string SideTitle(string label, HttpExchangeResult result)
-        => $"{label} {result.StartedAt.ToLocalTime():M/d HH:mm:ss} {result.StatusLine}";
-
-    private static string CompareText(HttpExchangeResult result)
-        => $"{result.StatusLine}\n\n{Formatted(result)}";
 
     [RelayCommand]
     private void CopyBody()
     {
         if (Result is not { } result)
             return;
-        try { Clipboard.SetText(ShowHeaders ? HeadersText(result) : Formatted(result)); }
+        try { Clipboard.SetText(ShowHeaders ? HttpResponseText.HeadersText(result) : HttpResponseText.Formatted(result)); }
         catch { /* クリップボード占有中は無視 */ }
     }
-
-    /// <summary>出典の1行（「GET https://api/x → 200 OK · 10/18 14:03」）。</summary>
-    public static string MaterialTitle(HttpExchangeResult result)
-        => $"{result.Request.Method} {result.Request.Url} → {result.StatusLine} · {result.StartedAt:M/d HH:mm}";
-
-    /// <summary>整形した本文の全文（表示は切り詰めることがあるので、こちらは整形し直す）。</summary>
-    private static string Formatted(HttpExchangeResult result)
-        => result.IsBinary ? result.DisplayBody : HttpRequestRunner.Pretty(result.BodyText, result.ContentType);
-
-    public static string HeadersText(HttpExchangeResult result)
-        => string.Join("\n", result.Headers.Select(h => $"{h.Key}: {h.Value}"));
 }

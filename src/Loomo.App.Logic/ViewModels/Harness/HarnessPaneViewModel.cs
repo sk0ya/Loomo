@@ -1,17 +1,6 @@
-using System;
-using System.Collections.Generic;
-using System.Collections.ObjectModel;
-using System.IO;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
-using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using sk0ya.Loomo.App.Services;
-using sk0ya.Loomo.Core.Abstractions;
 using sk0ya.Loomo.Core.Harness;
-using sk0ya.Loomo.Services;
 using sk0ya.Loomo.Core.Files;
 
 namespace sk0ya.Loomo.App.ViewModels;
@@ -37,7 +26,7 @@ public sealed partial class HarnessPaneViewModel : ObservableObject
     private readonly HarnessAnalyzer _analyzer;
     private readonly IWorkspaceService _workspace;
     private readonly HarnessReviewStore _store;
-    private CancellationTokenSource? _loadCts;
+    private readonly LatestRun _load = new();
     private HarnessSnapshot? _snapshot;
     private bool _loaded;
     private bool _stale = true;
@@ -92,7 +81,7 @@ public sealed partial class HarnessPaneViewModel : ObservableObject
     [ObservableProperty] private string _emptyMessage = "";
 
     // ===== 構成 =====
-    public ObservableCollection<HarnessConfigRow> ConfigRows { get; } = new();
+    public RowCollection<HarnessConfigRow> ConfigRows { get; } = new();
     /// <summary>構成タブの一覧（効く範囲＝このワークスペース／ユーザー全体で見出しを分ける）。</summary>
     public System.ComponentModel.ICollectionView ConfigView { get; }
     [ObservableProperty] private HarnessConfigRow? _selectedConfig;
@@ -167,20 +156,19 @@ public sealed partial class HarnessPaneViewModel : ObservableObject
 
     private async Task LoadAsync()
     {
-        _loadCts?.Cancel();
-        var cts = _loadCts = new CancellationTokenSource();
+        var run = _load.Next();
         IsLoading = true;
         StatusText = "記録を読んでいます…";
         var progress = new Progress<(int Done, int Total)>(p =>
         {
-            if (!cts.IsCancellationRequested && p.Total > 0)
+            if (!run.IsCancellationRequested && p.Total > 0)
                 StatusText = $"記録を読んでいます… {p.Done}/{p.Total}";
         });
         try
         {
             var period = TimeSpan.FromDays((SelectedPeriod ?? DefaultPeriod).Days);
-            var snapshot = await _analyzer.AnalyzeAsync(period, progress, cts.Token);
-            if (cts.IsCancellationRequested)
+            var snapshot = await _analyzer.AnalyzeAsync(period, progress, run);
+            if (run.IsCancellationRequested)
                 return;
             Apply(snapshot);
             StatusText = "";
@@ -192,7 +180,7 @@ public sealed partial class HarnessPaneViewModel : ObservableObject
         }
         finally
         {
-            if (ReferenceEquals(_loadCts, cts))
+            if (!run.IsCancellationRequested)
                 IsLoading = false;
         }
     }
@@ -213,83 +201,10 @@ public sealed partial class HarnessPaneViewModel : ObservableObject
     private void ApplyConfig(HarnessSnapshot snapshot)
     {
         var previous = SelectedConfig?.Key;
-        ConfigRows.Clear();
-        // 強制の段を先頭に（見出しは最初に現れた順に並ぶ）。
-        foreach (var row in EnforcementRows(snapshot))
-            ConfigRows.Add(row);
-        // 開きに来ることが多いもの（指示・設定）を先に、ワークスペースのものをユーザー全体のものより先に並べる。
-        // Hook は設定ファイルの中身なので行を分けず、その設定ファイルの行に「hooks: …」として添える（同じファイルが3行並ばない）。
-        var hooksByFile = snapshot.Definition.Components.Where(c => c.Kind == HarnessComponentKind.Hook)
-            .GroupBy(c => c.Path, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.Select(c => HookEvent(c.Name)).ToList(), StringComparer.OrdinalIgnoreCase);
-        foreach (var component in snapshot.Definition.Components
-                     .Where(c => c.Kind != HarnessComponentKind.Hook)
-                     .OrderBy(c => c.UserScope).ThenBy(c => ConfigRank(c.Kind)))
-        {
-            var usage = component.Kind == HarnessComponentKind.Settings && hooksByFile.TryGetValue(component.Path, out var hooks)
-                ? "hooks: " + string.Join(", ", hooks)
-                : UsageOf(component, snapshot.Runs);
-            ConfigRows.Add(new HarnessConfigRow(component, usage, DisplayPath(component.Path)));
-        }
+        ConfigRows.ReplaceAll(HarnessConfigRows.Build(snapshot, DisplayPath));
         ConfigNote = "Claude Code が読む指示・設定・Skill など（設定されているもの）と、期間内の使用（観測）。";
         SelectedConfig = ConfigRows.FirstOrDefault(r => r.Key == previous);
     }
-
-    /// <summary>強制の段（§37.12）：設定された hooks・deny・ask と、記録の跡との突き合わせ。決まらない跡は1行にまとめる。</summary>
-    private IEnumerable<HarnessConfigRow> EnforcementRows(HarnessSnapshot snapshot)
-    {
-        var enforcements = snapshot.Definition.Enforcements;
-        var usage = HarnessEnforcementMatch.Count(enforcements, snapshot.Runs);
-        if (enforcements.Count == 0)
-            yield return new HarnessConfigRow("enforcement:none", "", "設定ファイルに hooks・deny・ask は無い", "", "", null, 0,
-                "守らせたいこと（してはいけない操作・編集後の検証）は .claude/settings.json の hooks か permissions.deny に書ける");
-        foreach (var e in enforcements)
-        {
-            var place = DisplayPath(e.SettingsPath) + (e.Line is { } line ? $":{line}" : "");
-            yield return new HarnessConfigRow(e.Id, HarnessEnforcementText.KindLabel(e.Kind), HarnessEnforcementText.Name(e),
-                HarnessEnforcementText.Usage(e, usage.For(e)),
-                e.Kind == HarnessEnforcementKind.Hook ? $"{e.Rule} — {place}" : place,
-                e.SettingsPath, e.Line ?? 0,
-                e.Kind == HarnessEnforcementKind.Hook ? $"{e.Rule}\n{e.SettingsPath}" : e.SettingsPath);
-        }
-        if (usage.Unattributed.Count > 0)
-        {
-            var first = usage.Unattributed[0];
-            yield return new HarnessConfigRow("enforcement:unattributed", "フック", "どの設定か特定できない跡",
-                string.Join("・", usage.Unattributed.GroupBy(o => o.KindLabel).Select(g => $"{g.Key} {g.Count()}")),
-                "プラグインのフック・同じ呼び出しに掛かる複数のフック（開くと最初の跡の記録）",
-                first.TranscriptPath, first.LineNumber,
-                string.Join("\n", usage.Unattributed.GroupBy(o => (o.SourceLabel, o.KindLabel)).OrderByDescending(g => g.Count())
-                    .Take(10).Select(g => $"{g.Key.SourceLabel}が{g.Key.KindLabel} {g.Count()} 回")));
-        }
-    }
-
-    /// <summary>Hook の構成要素名「Notification（settings.json）」からイベント名だけを取る。</summary>
-    private static string HookEvent(string name) => name.IndexOf('（') is var i and > 0 ? name[..i] : name;
-
-    private static int ConfigRank(HarnessComponentKind kind) => kind switch
-    {
-        HarnessComponentKind.Instructions => 0,
-        HarnessComponentKind.Settings => 1,
-        HarnessComponentKind.Hook => 2,
-        _ => 3,
-    };
-
-    /// <summary>構成要素の使用（観測）。Skill／サブエージェントだけは呼ばれた回数が記録に残る。</summary>
-    private static string UsageOf(HarnessComponent component, IReadOnlyList<HarnessRun> runs) => component.Kind switch
-    {
-        HarnessComponentKind.Skill => CountLabel(runs.Sum(r => r.SkillsUsed.Count(s => s.Equals(component.Name, StringComparison.OrdinalIgnoreCase)))),
-        HarnessComponentKind.Agent when component.Path.Contains(Path.DirectorySeparatorChar + ".claude" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
-            => CountLabel(runs.Sum(r => r.AgentsUsed.Count(a => a.Equals(component.Name, StringComparison.OrdinalIgnoreCase)))),
-        HarnessComponentKind.Instructions => string.Join("・", new[]
-            {
-                component.AlwaysLoaded ? "毎回読まれる" : null,
-                component.Lines is { } lines ? $"{lines} 行" : null,
-            }.Where(p => p is not null)),
-        _ => "",
-    };
-
-    private static string CountLabel(int count) => count == 0 ? "観測なし" : $"{count}回";
 
     [RelayCommand]
     private void OpenConfig(HarnessConfigRow? row)

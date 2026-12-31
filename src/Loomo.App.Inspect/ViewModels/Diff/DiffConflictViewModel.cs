@@ -1,13 +1,6 @@
-using System;
-using System.Collections.Generic;
-using System.Collections.ObjectModel;
-using System.Linq;
-using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.Core.Diff;
-using sk0ya.Loomo.Services;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
@@ -19,7 +12,6 @@ public sealed partial class DiffConflictViewModel : ObservableObject
     private readonly Action _clearDiff;
     private readonly Action<string, bool> _reportStatus;
     private readonly Action<string, string> _openCommitInGit;
-    private readonly DiffConflictDisplayMapper _displayMapper = new();
     private DiffFileItem? _selectedFile;
 
     /// <param name="openCommitInGit">コミットを Git ペインの履歴で選ぶ（ファイルの絶対パス・ハッシュ）。</param>
@@ -32,7 +24,9 @@ public sealed partial class DiffConflictViewModel : ObservableObject
         _clearDiff = clearDiff;
         _reportStatus = reportStatus;
     }
-    [ObservableProperty] private bool _isConflictMode;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowDiffBody))]
+    private bool _isConflictMode;
 
     public bool ShowDiffBody => !IsConflictMode;
 
@@ -48,7 +42,7 @@ public sealed partial class DiffConflictViewModel : ObservableObject
 
     private int _conflictCursor = -1;
 
-    public ObservableCollection<object> ConflictBlocks { get; } = new();
+    public RowCollection<object> ConflictBlocks { get; } = new();
 
     [ObservableProperty] private string _conflictOursHeader = "";
     [ObservableProperty] private string _conflictTheirsHeader = "";
@@ -157,12 +151,8 @@ public sealed partial class DiffConflictViewModel : ObservableObject
             SetStatus($"{label} の行を書いたコミットを引けませんでした：{found.Error}", isError: true);
             return;
         }
-        var top = origin.Authors[0];
-        _openCommitInGit(item.FullPath, top.Hash);
-        var share = top.Lines == origin.TotalLines ? $"{label} の {origin.TotalLines} 行" : $"{label} の {origin.TotalLines} 行のうち {top.Lines} 行";
-        var others = origin.Authors.Count > 1 ? $"（ほかに {origin.Authors.Count - 1} コミット）" : "";
-        var subject = top.Subject.Length > 0 ? $"「{top.Subject}」" : "";
-        SetStatus($"{share}を書いたコミット {top.Hash[..7]}{subject}を Git ペインで開きました{others}", isError: false);
+        _openCommitInGit(item.FullPath, origin.Authors[0].Hash);
+        SetStatus(origin.Describe(label), isError: false);
     }
 
     public async Task LoadAsync(DiffFileItem? item, Func<DiffFileItem?, Task> loadDiff)
@@ -199,8 +189,6 @@ public sealed partial class DiffConflictViewModel : ObservableObject
         CanUndoResolve = false;
         ConflictBlocks.Clear();
     }
-
-    partial void OnIsConflictModeChanged(bool value) => OnPropertyChanged(nameof(ShowDiffBody));
 
     private async Task LoadConflictAsync(DiffFileItem item)
     {
@@ -256,9 +244,8 @@ public sealed partial class DiffConflictViewModel : ObservableObject
 
     private void RebuildConflictDisplay(ParsedConflictFile parsed)
     {
-        var display = _displayMapper.Map(parsed);
-        ConflictBlocks.Clear();
-        foreach (var block in display.Blocks) ConflictBlocks.Add(block);
+        var display = DiffConflictDisplayMapper.Map(parsed);
+        ConflictBlocks.ReplaceAll(display.Blocks);
         ConflictOursHeader = display.OursHeader;
         ConflictTheirsHeader = display.TheirsHeader;
         CanMarkResolved = display.Remaining == 0;

@@ -154,6 +154,25 @@ public static class HarnessReviewRows
         return (main, others);
     }
 
+    /// <summary>「直す場所」が開けるファイルなら絶対パス。文章の中のパスは探さない（丸ごとか、最初の語だけを見る）。</summary>
+    internal static string? ResolveFixPath(string where, IReadOnlyList<string> folders)
+    {
+        var whole = where.Trim().Trim('`');
+        foreach (var candidate in new[] { whole, whole.Split([' ', '　', '（', '(', '、', '＋', '`'], 2)[0] })
+        {
+            if (candidate.Length == 0 || candidate.IndexOfAny(Path.GetInvalidPathChars()) >= 0)
+                continue;
+            var path = candidate.StartsWith("~/", StringComparison.Ordinal) || candidate.StartsWith("~\\", StringComparison.Ordinal)
+                ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), candidate[2..]) : candidate;
+            var found = Path.IsPathFullyQualified(path)
+                ? (File.Exists(path) ? path : null)
+                : folders.Select(f => Path.Combine(f, path)).FirstOrDefault(File.Exists);
+            if (found is not null)
+                return Path.GetFullPath(found);
+        }
+        return null;
+    }
+
     private static string OutcomeLabel(HarnessFollowUpOutcome outcome) => outcome switch
     {
         HarnessFollowUpOutcome.Resolved => "再発なし",

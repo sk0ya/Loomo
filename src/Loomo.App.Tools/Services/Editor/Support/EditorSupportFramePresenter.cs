@@ -115,9 +115,8 @@ internal sealed class EditorSupportFramePresenter
                 if (_controller.OutlineView is not { } shown)
                     return false;
                 if (panels.CurrentLine1 is int current)
-                    shown.SetCurrentAndPanels(current, panels.Panels);
-                else
-                    shown.SetPanels(panels.Panels);
+                    shown.SetCurrent(current);
+                shown.SetPanels(panels.Panels);
                 break;
             case EditorSupportFrameContent.NoticeContent notice:
                 var noticeView = _ensureOutlineView();

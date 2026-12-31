@@ -4,6 +4,7 @@ using System.IO;
 using System.Text;
 using Editor.Core.Lsp;
 using sk0ya.Loomo.Services.Lsp;
+using sk0ya.Loomo.App.ViewModels;
 
 namespace sk0ya.Loomo.App.Services;
 
@@ -328,26 +329,11 @@ internal static class CallPanelModel
     /// <summary>各セクションで表示する最大件数。超過分は「他 N 件」で畳む。</summary>
     internal const int MaxRows = 50;
 
-    /// <summary>1 行分の表示モデル。</summary>
-    /// <param name="Symbol">シンボル名（呼び出し元/先。使用箇所は空）。</param>
-    /// <param name="FileName">表示用ファイル名。</param>
-    /// <param name="Line1">表示・ジャンプ用の行（1 始まり）。</param>
-    /// <param name="Path">ジャンプ先ローカルパス（変換できなければ null＝ジャンプ不可）。</param>
-    /// <param name="Column0">ジャンプ先列（0 始まり）。</param>
-    internal sealed record Row(string Symbol, string FileName, int Line1, string? Path, int Column0 = 0);
-
-    /// <summary>1 セクション分の表示モデル（見出し＋総件数＋表示行＋超過数）。</summary>
-    /// <param name="Title">見出し（「呼び出し元」等）。</param>
-    /// <param name="TotalCount">総件数（上限前）。</param>
-    /// <param name="Rows">表示する行（最大 <see cref="MaxRows"/>）。</param>
-    /// <param name="Overflow">上限超過で畳んだ件数（0 なら畳みなし）。</param>
-    internal sealed record Section(string Title, int TotalCount, IReadOnlyList<Row> Rows, int Overflow);
-
     /// <summary>
     /// 3 セクション（呼び出し元 / 呼び出し先 / 使用箇所）へ整形した結果。<paramref name="Target"/> は
     /// 見出し（「◯◯ の呼び出し関係」）用のシンボル名（解決できなければ null）。
     /// </summary>
-    internal sealed record Result(string? Target, IReadOnlyList<Section> Sections);
+    internal sealed record Result(string? Target, IReadOnlyList<CodeCallSection> Sections);
 
     public static Result Build(CallPanels panels) => new(
         panels.Target,
@@ -358,21 +344,15 @@ internal static class CallPanelModel
             BuildSection("使用箇所", panels.References),
         });
 
-    private static Section BuildSection(string title, IReadOnlyList<CallReference> items)
+    private static CodeCallSection BuildSection(string title, IReadOnlyList<CallReference> items)
     {
-        var shown = Math.Min(items.Count, MaxRows);
-        var rows = new List<Row>(shown);
-        for (var i = 0; i < shown; i++)
-        {
-            var it = items[i];
-            rows.Add(new Row(
-                it.Symbol,
-                CodeEditorSupport.DisplayFileName(it.Uri),
-                it.Line0 + 1, // 0 始まり(LSP) → 1 始まり(表示・ジャンプ)
-                LspLocalPath.TryFromUri(it.Uri),
-                it.Column0));
-        }
-        return new Section(title, items.Count, rows, Math.Max(0, items.Count - MaxRows));
+        var rows = items.Take(MaxRows).Select(it => new CodeCallRow(
+            it.Symbol,
+            CodeEditorSupport.DisplayFileName(it.Uri),
+            it.Line0 + 1, // 0 始まり(LSP) → 1 始まり(表示・ジャンプ)
+            LspLocalPath.TryFromUri(it.Uri),
+            it.Column0)).ToList();
+        return new CodeCallSection(title, items.Count, rows, Math.Max(0, items.Count - MaxRows));
     }
 }
 

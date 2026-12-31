@@ -67,7 +67,7 @@ public partial class ShellWindow {
             ["search.scope.terminal"] = () => OpenSearch(SearchScope.Terminal),
             ["search.scope.class"] = () => OpenSearch(SearchScope.Class),
             ["search.scope.symbol"] = () => OpenSearch(SearchScope.Symbol),
-            ["problems.next"] = () => CurrentProblems().NextCommand.Execute(null), ["problems.previous"] = () => CurrentProblems().PreviousCommand.Execute(null), ["problems.openAsExcerpts"] = () => CurrentProblems().OpenDisplayedAsExcerptsCommand.Execute(null),
+            ["problems.next"] = () => CurrentProblems().NextCommand.Execute(null), ["problems.previous"] = () => CurrentProblems().PreviousCommand.Execute(null), ["problems.openAsExcerpts"] = () => CurrentProblems().OpenAsExcerptsCommand.Execute(null),
             ["nav.back"] = () => { _ = Locations.NavigateEditorLocationAsync(back: true); }, ["nav.forward"] = () => { _ = Locations.NavigateEditorLocationAsync(back: false); },
             ["nav.lastEditLocation"] = Locations.GoToLastEditLocation,
             ["nav.recentFiles"] = Locations.OpenRecentFilesOrToggle, ["nav.recentLocations"] = () => { _ = Locations.OpenRecentLocationsAsync(); },

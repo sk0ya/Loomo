@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
+using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.App.ViewModels;
 using sk0ya.Loomo.Services;
 using Xunit;
@@ -96,17 +97,17 @@ public class ClaudeUsageTests
     [Fact]
     public void FormatLabel_5時間枠の割合だけ_無ければ週枠()
     {
-        Assert.Equal("35%", ClaudeUsageViewModel.FormatLabel(new(new(34.6, null), new(98, null))));
-        Assert.Equal("98%", ClaudeUsageViewModel.FormatLabel(new(null, new(98, null))));
+        Assert.Equal("35%", ClaudeUsageText.FormatLabel(new(new(34.6, null), new(98, null))));
+        Assert.Equal("98%", ClaudeUsageText.FormatLabel(new(null, new(98, null))));
     }
 
     [Fact]
     public void FormatRemaining_分_時間分_日時間()
     {
-        Assert.Equal("19分", ClaudeUsageViewModel.FormatRemaining(TimeSpan.FromMinutes(18.2)));
-        Assert.Equal("2時間39分", ClaudeUsageViewModel.FormatRemaining(TimeSpan.FromMinutes(159)));
-        Assert.Equal("4日15時間", ClaudeUsageViewModel.FormatRemaining(TimeSpan.FromHours(4 * 24 + 15.5)));
-        Assert.Equal("まもなく", ClaudeUsageViewModel.FormatRemaining(TimeSpan.FromMinutes(-1)));
+        Assert.Equal("19分", ClaudeUsageText.FormatRemaining(TimeSpan.FromMinutes(18.2)));
+        Assert.Equal("2時間39分", ClaudeUsageText.FormatRemaining(TimeSpan.FromMinutes(159)));
+        Assert.Equal("4日15時間", ClaudeUsageText.FormatRemaining(TimeSpan.FromHours(4 * 24 + 15.5)));
+        Assert.Equal("まもなく", ClaudeUsageText.FormatRemaining(TimeSpan.FromMinutes(-1)));
     }
 
     [Fact]
@@ -115,7 +116,7 @@ public class ClaudeUsageTests
         var now = new DateTimeOffset(2026, 10, 5, 22, 21, 0, TimeSpan.FromHours(9));
         var usage = new ClaudeUsage(new(34, now.AddHours(1)), new(98, now.AddDays(3.5)));
 
-        var rows = ClaudeUsageViewModel.BuildRows(usage, now);
+        var rows = ClaudeUsageText.BuildRows(usage, now);
 
         Assert.Equal(2, rows.Count);
         Assert.Equal("5時間  34%", rows[0].Name);
@@ -129,7 +130,7 @@ public class ClaudeUsageTests
     [Fact]
     public void BuildRows_リセット時刻が無ければ経過線を出さない()
     {
-        var row = Assert.Single(ClaudeUsageViewModel.BuildRows(new(new(10, null), null), DateTimeOffset.Now));
+        var row = Assert.Single(ClaudeUsageText.BuildRows(new(new(10, null), null), DateTimeOffset.Now));
         Assert.False(row.HasElapsed);
         Assert.Equal("", row.Remaining);
     }
@@ -138,12 +139,12 @@ public class ClaudeUsageTests
     public void FormatFooter_取得時刻と状態()
     {
         var at = new DateTimeOffset(2026, 10, 5, 22, 21, 0, TimeSpan.FromHours(9));
-        Assert.Contains("認証の期限切れ", ClaudeUsageViewModel.FormatFooter(at, ClaudeUsageProblem.TokenExpired, null, at));
-        Assert.Contains("クリックで更新", ClaudeUsageViewModel.FormatFooter(at, ClaudeUsageProblem.None, null, at));
-        Assert.Contains("取得制限中", ClaudeUsageViewModel.FormatFooter(at, ClaudeUsageProblem.RateLimited, at.AddMinutes(3), at));
+        Assert.Contains("認証の期限切れ", ClaudeUsageText.FormatFooter(at, ClaudeUsageProblem.TokenExpired, null, at));
+        Assert.Contains("クリックで更新", ClaudeUsageText.FormatFooter(at, ClaudeUsageProblem.None, null, at));
+        Assert.Contains("取得制限中", ClaudeUsageText.FormatFooter(at, ClaudeUsageProblem.RateLimited, at.AddMinutes(3), at));
         // 保存した前日の値を出しているなら日付も付ける
         var noon = new DateTimeOffset(new DateTime(2026, 10, 5, 12, 0, 0, DateTimeKind.Local));
-        Assert.StartsWith("10/4 12:00", ClaudeUsageViewModel.FormatFooter(noon.AddDays(-1), ClaudeUsageProblem.None, null, noon));
+        Assert.StartsWith("10/4 12:00", ClaudeUsageText.FormatFooter(noon.AddDays(-1), ClaudeUsageProblem.None, null, noon));
     }
 
     [Fact]

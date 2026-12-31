@@ -31,9 +31,6 @@ internal interface ICodeOutlineView
     /// <summary>アウトライン＋②パネルを（作り直して）表示する。<paramref name="currentLine1"/> は 0 で current 無し。</summary>
     void ShowOutline(IReadOnlyList<OutlineNode> roots, int currentLine1, CallPanels panels);
 
-    /// <summary>キャレット追従：ツリーは作り直さず current 付替え＋②差し替えのみ（折りたたみを保つ）。</summary>
-    void SetCurrentAndPanels(int currentLine1, CallPanels panels);
-
     /// <summary>キャレット移動時に current ハイライトだけを即時更新する。</summary>
     void SetCurrent(int currentLine1);
 

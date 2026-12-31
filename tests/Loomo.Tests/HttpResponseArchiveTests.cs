@@ -169,7 +169,7 @@ public sealed class HttpResponseArchiveTests : IDisposable
         var previous = Result("{\"a\":1}", at);
         var latest = Result("{\"a\":2}", at.AddMinutes(7)) with { StatusCode = 500, ReasonPhrase = "Internal Server Error" };
 
-        var comparison = sk0ya.Loomo.App.ViewModels.HttpRequestPanelViewModel.Comparison(previous, latest);
+        var comparison = sk0ya.Loomo.App.Services.HttpResponseText.Comparison(previous, latest);
 
         Assert.StartsWith("前 ", comparison.LeftTitle);
         Assert.Contains("200", comparison.LeftTitle);

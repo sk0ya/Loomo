@@ -128,10 +128,10 @@ public sealed class HarnessReviewTests : IDisposable
     public void Fix_place_opens_only_when_the_file_exists()
     {
         File.WriteAllText(Path.Combine(_base, "AGENTS.md"), "x");
-        Assert.Equal(Path.Combine(_base, "AGENTS.md"), HarnessPaneViewModel.ResolveFixPath("`AGENTS.md`", [_base]));
-        Assert.Equal(Path.Combine(_base, "AGENTS.md"), HarnessPaneViewModel.ResolveFixPath("AGENTS.md（テストの節）", [_base]));
-        Assert.Null(HarnessPaneViewModel.ResolveFixPath("テストの本体", [_base]));
-        Assert.Null(HarnessPaneViewModel.ResolveFixPath("", [_base]));
+        Assert.Equal(Path.Combine(_base, "AGENTS.md"), HarnessReviewRows.ResolveFixPath("`AGENTS.md`", [_base]));
+        Assert.Equal(Path.Combine(_base, "AGENTS.md"), HarnessReviewRows.ResolveFixPath("AGENTS.md（テストの節）", [_base]));
+        Assert.Null(HarnessReviewRows.ResolveFixPath("テストの本体", [_base]));
+        Assert.Null(HarnessReviewRows.ResolveFixPath("", [_base]));
     }
 
     [Fact]

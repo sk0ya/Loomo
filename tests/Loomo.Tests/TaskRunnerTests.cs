@@ -844,8 +844,7 @@ public class TaskRunnerTests
         vm.SetTaskProblems("app|build", [P(@"C:\work\app\A.cs", 1), P(@"C:\work\app\A.cs", 2)]);
         vm.SetTaskProblems("app|lint", [P(@"C:\work\app\B.js", 3, null, TaskProblemSeverity.Warning)]);
 
-        Assert.Equal(2, vm.ErrorCount);
-        Assert.Equal(1, vm.WarningCount);
+        Assert.Equal(3, vm.AllProblems().Count);
         var lint = vm.Groups.Single(g => g.FileName == "B.js").Items.Single();
         Assert.Equal(ProblemSource.Task, lint.Source);
         Assert.Equal("Task", lint.SourceLabel);
@@ -853,18 +852,13 @@ public class TaskRunnerTests
         Assert.False(lint.HasCode);
 
         vm.SetTaskProblems("app|build", [P(@"C:\work\app\A.cs", 9)]);   // 走らせ直し＝丸ごと差し替え
-        Assert.Equal(1, vm.ErrorCount);
         Assert.Equal(9, vm.Groups.Single(g => g.FileName == "A.cs").Items.Single().Line1);
 
         vm.SetTaskProblems("app|build", []);                           // きれいになった
-        Assert.Equal(0, vm.ErrorCount);
-        Assert.Equal(1, vm.WarningCount);
+        Assert.Equal("B.js", Assert.Single(vm.Groups).FileName);
 
-        vm.ShowTask = false;
-        Assert.False(vm.HasItems);
-        vm.ShowTask = true;
         vm.ClearTaskProblems();
-        Assert.False(vm.HasItems);
+        Assert.Empty(vm.AllProblems());
     }
 
     [Fact]

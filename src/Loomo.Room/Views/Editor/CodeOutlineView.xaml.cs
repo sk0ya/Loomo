@@ -12,7 +12,7 @@ namespace sk0ya.Loomo.App.Views;
 /// LSP のコード構造アウトライン＋②呼び出し解析を表示するネイティブ WPF ビュー（EditorSupport ペインの
 /// コードフォールバック）。以前は WebView2 に HTML を描いていたが、初回コールドスタート・白フラッシュ・
 /// HTML 生成コストを避けるため WPF へ移行（2026-07）。LSP 駆動は <see cref="ShellWindow"/> が担い、この
-/// ビューは <see cref="ShowOutline"/>／<see cref="SetCurrentAndPanels"/>／<see cref="ShowNotice"/> で
+/// ビューは <see cref="ShowOutline"/>／<see cref="SetCurrent"/>／<see cref="SetPanels"/>／<see cref="ShowNotice"/> で
 /// モデルを受け取って描くだけ。ジャンプ・インストール等の操作は CLR イベントでホストへ返す。
 /// </summary>
 public partial class CodeOutlineView : UserControl, ICodeOutlineView
@@ -47,10 +47,6 @@ public partial class CodeOutlineView : UserControl, ICodeOutlineView
     internal void ShowOutline(IReadOnlyList<OutlineNode> roots, int currentLine1, CallPanels panels)
         => _vm.ShowOutline(roots, currentLine1, panels);
 
-    /// <summary>キャレット追従：ツリーは作り直さず current 付替え＋②差し替えのみ（折りたたみを保つ）。</summary>
-    internal void SetCurrentAndPanels(int currentLine1, CallPanels panels)
-        => _vm.SetCurrentAndPanels(currentLine1, panels);
-
     /// <summary>キャレット移動時に current ハイライトだけを即時更新する。</summary>
     internal void SetCurrent(int currentLine1)
         => _vm.SetCurrent(currentLine1);
@@ -67,7 +63,6 @@ public partial class CodeOutlineView : UserControl, ICodeOutlineView
     FrameworkElement ICodeOutlineView.Element => this;
     void ICodeOutlineView.ShowOutline(IReadOnlyList<OutlineNode> roots, int currentLine1, CallPanels panels)
         => ShowOutline(roots, currentLine1, panels);
-    void ICodeOutlineView.SetCurrentAndPanels(int currentLine1, CallPanels panels) => SetCurrentAndPanels(currentLine1, panels);
     void ICodeOutlineView.SetCurrent(int currentLine1) => SetCurrent(currentLine1);
     void ICodeOutlineView.SetPanels(CallPanels panels) => SetPanels(panels);
     void ICodeOutlineView.ShowNotice(LspNoticeModel.Notice notice) => ShowNotice(notice);
