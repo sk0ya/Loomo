@@ -494,6 +494,19 @@ public sealed class GitService
         return (defaultBranch, await Worktrees.GetMergedBranchesAsync(branches, defaultBranch, cancellationToken).ConfigureAwait(false));
     }
 
+    /// <summary>amend の対象に選べるコミット（いまのブランチの主系列・新しい順に 300 件）。いまの変更（<paramref name="paths"/>）が直している行を
+    /// 何行書いたかを添える（§24.123）。行の出どころが読めなければ 0 のまま。</summary>
+    public async Task<IReadOnlyList<GitAmendCandidate>> GetAmendCandidatesAsync(IReadOnlyList<string> paths)
+    {
+        var rows = await GetLogAsync(new GitLogQuery { BranchRef = "HEAD", FirstParent = true, Limit = 300 });
+        IReadOnlyDictionary<string, int> origins = new Dictionary<string, int>();
+        try { origins = await GetLineOriginsAsync(paths); }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or System.IO.IOException) { }
+        return rows.Where(row => row.IsCommit && row.Hash is not null).Select(row => new GitAmendCandidate(
+            row.Hash!, row.ShortHash ?? row.Hash![..Math.Min(8, row.Hash!.Length)], row.Subject, row.Date ?? "",
+            origins.GetValueOrDefault(row.Hash!))).ToList();
+    }
+
     /// <summary>
     /// 未コミットの変更（<paramref name="paths"/>。ステージ済みも作業ツリーも）が直している HEAD の行を、どのコミットが書いたか（§24.123）。
     /// コミット（完全なハッシュ）→ 行数。読めなければ空。

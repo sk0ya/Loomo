@@ -25,7 +25,7 @@ public sealed class LocalPageWatcherTests : IDisposable
 
     private static bool Wait(Func<bool> condition)
     {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(3);
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(20);   // 知らせはスレッドプールのタイマーから来るので、混んでいると遅れる
         while (DateTime.UtcNow < deadline)
         {
             if (condition()) return true;

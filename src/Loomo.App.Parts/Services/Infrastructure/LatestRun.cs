@@ -1,0 +1,21 @@
+namespace sk0ya.Loomo.App.Services;
+
+/// <summary>
+/// 同じ読み込みのうち、いちばん新しい 1 回だけを生かす。次を始めるか <see cref="Cancel"/> すると、前の回の
+/// 印が取り消し済みになる——受け手は <c>await</c> のあとで印を見て、取り消されていれば結果を捨てる。
+/// </summary>
+public sealed class LatestRun
+{
+    private CancellationTokenSource? _current;
+
+    /// <summary>前の回を捨てて、新しい回を始める。</summary>
+    public CancellationToken Next()
+    {
+        var next = new CancellationTokenSource();
+        Interlocked.Exchange(ref _current, next)?.Cancel();
+        return next.Token;
+    }
+
+    /// <summary>走っている回を捨てる（次は始めない）。</summary>
+    public void Cancel() => Interlocked.Exchange(ref _current, null)?.Cancel();
+}

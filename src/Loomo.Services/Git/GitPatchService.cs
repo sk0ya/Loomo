@@ -88,8 +88,26 @@ public sealed class GitPatchService
             : new GitPatchPreview(files, GitPatchApplyMode.None, FirstLine(direct.Message) ?? "パッチが当たりません。", patchFile);
     }
 
-    /// <summary>確かめた方式で当てる。</summary>
-    public Task<GitCommandResult> ApplyAsync(GitPatchPreview preview)
+    /// <summary>確かめた方式で当てる。<paramref name="source"/> は何のパッチか（結果の文面に使う）。</summary>
+    public async Task<GitCommandResult> ApplyAsync(GitPatchPreview preview, string source = "パッチ")
+    {
+        var applied = await ApplyCoreAsync(preview).ConfigureAwait(false);
+        if (applied.Success)
+            return applied with { Note = preview.Mode == GitPatchApplyMode.ThreeWay
+                ? $"{source}を 3-way で当てました（{preview.Files.Count} ファイル・当たった変更はステージ済み）。"
+                : $"{source}を当てました（{preview.Files.Count} ファイル）。" };
+        // 3-way は衝突しても当たる（衝突したファイルに印を付けて終わる）。失敗ではなく「直す番」と伝える。
+        return IsConflicted(preview, applied)
+            ? GitCommandResult.Fail($"{source}を当てましたが、衝突したファイルがあります（印の付いたところを直してください）: {applied.Message}")
+            : applied;
+    }
+
+    private static bool IsConflicted(GitPatchPreview preview, GitCommandResult applied)
+        => preview.Mode == GitPatchApplyMode.ThreeWay
+           && (applied.Message.Contains("with conflicts", StringComparison.OrdinalIgnoreCase)
+               || applied.Message.Contains("競合", StringComparison.Ordinal));
+
+    private Task<GitCommandResult> ApplyCoreAsync(GitPatchPreview preview)
         => preview.Mode switch
         {
             GitPatchApplyMode.Direct => _mutations.ExecuteAsync("apply", "--whitespace=nowarn", preview.PatchFile),
@@ -164,7 +182,7 @@ public sealed class GitPatchService
     }
 
     /// <summary>確かめた方式で、別の作業ツリー <paramref name="root"/> へ当てる（§24.81）。こちらのリポジトリの監視は動かない（相手は別の作業ツリー）。</summary>
-    public Task<GitCommandResult> ApplyInAsync(GitPatchPreview preview, string root)
+    private Task<GitCommandResult> ApplyInAsync(GitPatchPreview preview, string root)
         => preview.Mode switch
         {
             GitPatchApplyMode.Direct => RunAsync(root, null, "apply", "--whitespace=nowarn", preview.PatchFile),
@@ -172,10 +190,29 @@ public sealed class GitPatchService
             _ => Task.FromResult(new GitCommandResult(-1, "", preview.Error ?? "パッチが当たりません。")),
         };
 
+    /// <summary>用意したパッチを <paramref name="root"/> の作業ツリーへ当てる。移すとき（<paramref name="indexedPaths"/> を渡す）は、
+    /// 当たったのを確かめてからこちらの変更を消す（3-way で衝突したら消さない）。</summary>
+    /// <param name="what">運ぶもの（「a.txt」「3 ファイル」）。</param>
+    /// <param name="where">運び先の呼び名。</param>
+    public async Task<GitCommandResult> CarryAsync(
+        GitPatchPreview preview, string root, string what, string where, IReadOnlyList<string>? indexedPaths)
+    {
+        var applied = await ApplyInAsync(preview, root).ConfigureAwait(false);
+        if (!applied.Success)
+            return IsConflicted(preview, applied)
+                ? GitCommandResult.Fail($"{where} へ当てましたが、衝突したファイルがあります（向こうで印の付いたところを直してください）。"
+                    + (indexedPaths is null ? "" : "こちらの変更は消していません。"))
+                : applied;
+        if (indexedPaths is null)
+            return applied with { Note = $"{what} の変更を {where} へ写しました。" };
+        return (await RemoveCarriedAsync(preview, indexedPaths).ConfigureAwait(false)).Describe(
+            $"{what} の変更を {where} へ移しました。", $"{where} へは当てましたが、こちらから消せませんでした（両方に残っています）");
+    }
+
     /// <summary>運び終えた変更をこちらから消す（§24.81 の「移す」）。ステージを HEAD へ戻してから（<paramref name="indexedPaths"/>＝インデックスに
     /// 載っているパス）、同じパッチを逆向きに作業ツリーへ当てる——作った時点の作業ツリーそのものから取ったパッチなので、逆向きは必ず当たり、
     /// 運んだもの以外（選ばなかったファイル・パッチを作った後の編集）には触らない。当たらなければ何も消さずに理由を返す。</summary>
-    public async Task<GitCommandResult> RemoveCarriedAsync(GitPatchPreview preview, IReadOnlyList<string> indexedPaths)
+    private async Task<GitCommandResult> RemoveCarriedAsync(GitPatchPreview preview, IReadOnlyList<string> indexedPaths)
     {
         var check = await _runner.RunAsync("apply", "-R", "--check", "--whitespace=nowarn", preview.PatchFile).ConfigureAwait(false);
         if (!check.Success)

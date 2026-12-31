@@ -81,6 +81,16 @@ public sealed class SettingsStore
         return ToJson(settings).Where(item => !JsonNode.DeepEquals(item.Value, mine[item.Key])).Select(item => item.Key).ToHashSet();
     }
 
+    /// <summary>画面の操作で設定を変えて保存する。保存に失敗しても、変えたことはこの起動中は効く。
+    /// 設定や保存先を持たない相手（テスト・単体で出した画面）ではその分を飛ばす。</summary>
+    public static void Change(SettingsStore? store, LoomoSettings? settings, Action<LoomoSettings>? change = null)
+    {
+        if (settings is null) return;
+        change?.Invoke(settings);
+        try { store?.Save(settings); }
+        catch { /* 次の保存でまとめて書かれる */ }
+    }
+
     private static JsonObject ToJson(LoomoSettings settings)
         => (JsonObject)JsonSerializer.SerializeToNode(settings, JsonOpts)!;
 

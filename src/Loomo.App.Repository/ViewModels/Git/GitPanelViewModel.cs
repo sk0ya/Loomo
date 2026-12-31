@@ -1,19 +1,8 @@
-using sk0ya.Loomo.App.Views;
-using System;
 using System.Collections;
-using System.Collections.Generic;
-using System.IO;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
-using System.ComponentModel;
-using System.Linq;
-using System.Threading.Tasks;
-using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using sk0ya.Loomo.Core.Abstractions;
-using sk0ya.Loomo.App.Services;
-using sk0ya.Loomo.Services;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
@@ -140,9 +129,11 @@ public sealed record GitAmendCommitOption(string Hash, string ShortHash, string 
 /// サイドバー Git パネルの ViewModel。変更一覧・ステージ操作・コミット・push/pull/fetch を扱う。
 /// 複雑な操作（ログツリー・rebase 等）は Git セッションペイン（<see cref="GitSessionViewModel"/>）が担う。
 /// </summary>
-public sealed partial class GitPanelViewModel : ObservableObject
+public sealed partial class GitPanelViewModel : OperationViewModel
 {
     private readonly GitService _git;
+    /// <summary>更新系の操作の走らせ方（多重実行の抑止・実行中と結果の表示）。</summary>
+    private readonly GitSessionCommandHandler _run;
     private readonly IEditorService _editor;
     private readonly IWorkspaceService _workspace;
 
@@ -187,7 +178,7 @@ public sealed partial class GitPanelViewModel : ObservableObject
             ConflictForecastOpenRequested?.Invoke(forecast);
     }
 
-    private int _forecastGeneration;
+    private readonly LatestRun _forecastRun = new();
 
     /// <summary>
     /// 分岐元（比較基準がブランチ／分岐点ならそのブランチ、作業ツリーなら既定のブランチ）とぶつかるかを確かめ直す（§24.40）。
@@ -196,19 +187,17 @@ public sealed partial class GitPanelViewModel : ObservableObject
     /// </summary>
     private async Task UpdateConflictForecastAsync()
     {
-        var generation = ++_forecastGeneration;
-        string? target = CompareBase.NeedsBranch ? CompareBase.Selection.Target : null;
-        target ??= await _git.GetDefaultBranchAsync();
-        if (generation != _forecastGeneration) return;
+        var run = _forecastRun.Next();
+        var target = (CompareBase.NeedsBranch ? CompareBase.Selection.Target : null) ?? await _git.GetDefaultBranchAsync();
+        if (run.IsCancellationRequested) return;
         if (string.IsNullOrWhiteSpace(target) || string.Equals(target, BranchLabel, StringComparison.Ordinal))
         {
             ConflictForecast = null;
             return;
         }
         var forecast = await _git.ForecastConflictsAsync(target);
-        if (generation != _forecastGeneration) return;
         // 同じ答え（サービスが前回の答えをそのまま返した）なら触らない——ツールチップや一覧を作り直さない。
-        if (!ReferenceEquals(ConflictForecast, forecast))
+        if (!run.IsCancellationRequested && !ReferenceEquals(ConflictForecast, forecast))
             ConflictForecast = forecast.Error is null ? forecast : null;
     }
     /// <summary>上流より進んでいるコミット数（プッシュ対象）。0 なら送るものなし。</summary>
@@ -228,23 +217,30 @@ public sealed partial class GitPanelViewModel : ObservableObject
     [ObservableProperty] private bool _hasUpstream;
     [ObservableProperty] private string _commitMessage = "";
 
-    /// <summary>このリポジトリで誰としてコミットするか（コミット欄の下の 1 行）。読めていなければ空で、行ごと出さない。</summary>
+    /// <summary>このリポジトリで誰としてコミットするか（コミット欄の下の 1 行）。まだ読めていなければ null。</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CommitToolTip))]
-    private string _commitIdentityText = "";
+    [NotifyPropertyChangedFor(nameof(CommitIdentityText), nameof(CommitIdentityToolTip), nameof(CommitIdentityMissing),
+        nameof(CommitIdentityVisible), nameof(CommitToolTip))]
+    private GitCommitIdentity? _commitIdentity;
+
+    /// <summary>仕事用と個人用のリポジトリを並べたとき、違うメールでコミットするのをコミットの前に気づけるように
+    /// （GitHub Desktop 4.0 のリポジトリごとの名前とメール）。</summary>
+    public string CommitIdentityText => CommitIdentity is not { } who ? ""
+        : who.IsComplete ? $"コミットする名前：{who.Name} <{who.Email}>"
+        : $"{(string.IsNullOrWhiteSpace(who.Email) ? "user.email" : "user.name")} が未設定です（このままではコミットできません）";
     /// <summary>名前とメールのそれぞれがどこの設定から来たか（このリポジトリ／includeIf のファイル／グローバル）。</summary>
-    [ObservableProperty] private string _commitIdentityToolTip = "";
+    public string CommitIdentityToolTip => CommitIdentity is { IsComplete: true } who
+        ? $"名前の設定元：{who.NameOrigin}\nメールの設定元：{who.EmailOrigin}"
+        : "git config --global user.name / user.email、またはこのリポジトリの git config で設定します。";
     /// <summary>名前かメールが未設定（このままではコミットが失敗する）。</summary>
-    [ObservableProperty] private bool _commitIdentityMissing;
+    public bool CommitIdentityMissing => CommitIdentity is { IsComplete: false };
     /// <summary>コミット欄の下に「コミットする名前」の行を出すか。未設定のときと、いつもの設定（グローバル）と違う名前・メールで
     /// コミットするとき（このリポジトリの設定・includeIf）だけ出す。いつもどおりなら行を畳み、コミットボタンのツールチップで見せる
     /// （2026-12-25：常に出していると欄が詰まって見えた）。</summary>
-    [ObservableProperty] private bool _commitIdentityVisible;
+    public bool CommitIdentityVisible => CommitIdentity is { } who && !(who.IsComplete && who.UsesDefault);
 
     /// <summary>コミットボタンのツールチップ。誰としてコミットするかも添える（名前の行を畳んでいるときもここで見える）。</summary>
-    public string CommitToolTip => CommitIdentityText is { Length: > 0 } who
-        ? "チェックしたファイルだけをコミットします。\n" + who
-        : "チェックしたファイルだけをコミットします。";
+    public string CommitToolTip => "チェックしたファイルだけをコミットします。" + (CommitIdentity is null ? "" : "\n" + CommitIdentityText);
     /// <summary>書きかけのメッセージの帳面（対象フォルダーごと・ワークスペースに保存・§24.32）。</summary>
     private readonly CommitDraftBook _commitDrafts = new();
     /// <summary>いまメッセージ欄が誰の下書きを映しているか（Git の対象フォルダー）。</summary>
@@ -261,29 +257,25 @@ public sealed partial class GitPanelViewModel : ObservableObject
     [ObservableProperty] private GitAmendCommitOption? _amendOrigin;
     private Task? _amendCommitsLoadTask;
     private bool _amendCommitsLoaded;
-    private int _amendCommitsGeneration;
+    private readonly LatestRun _amendCommitsRun = new();
     /// <summary>amend が有効なときだけ表示する、現在ブランチの主系列コミット。</summary>
     public ObservableCollection<GitAmendCommitOption> AmendCommits { get; } = new();
     [ObservableProperty] private GitAmendCommitOption? _selectedAmendCommit;
     /// <summary>true なら次のコミットに <c>-S</c>（GPG署名）を付ける。署名鍵未設定・gpg 未インストール等の
-    /// 失敗は通常の失敗時と同じく RunOpAsync が git のエラー出力をそのまま表示する。</summary>
+    /// 失敗は通常の失敗時と同じく git のエラー出力をそのまま表示する。</summary>
     [ObservableProperty] private bool _sign;
-    [ObservableProperty] private bool _isBusy;
-    [ObservableProperty] private string _statusMessage = "";
     /// <summary>うまくいった操作の「〜が完了しました。」を消すまでの時間。残り続けると欄の下が常に埋まって見えた（2026-12-25）。
     /// 失敗・注意の一言は次の操作まで残す。</summary>
     internal static TimeSpan CompletedStatusLifetime { get; set; } = TimeSpan.FromSeconds(6);
-    private int _statusGeneration;
-    partial void OnStatusMessageChanged(string value) => _statusGeneration++;
+    private readonly LatestRun _statusClearing = new();
 
     private async void ClearStatusLater()
     {
-        var generation = _statusGeneration;
+        var shown = _statusClearing.Next();
         await Task.Delay(CompletedStatusLifetime);
-        if (generation == _statusGeneration)
+        if (!shown.IsCancellationRequested)
             StatusMessage = "";
     }
-    [ObservableProperty] private bool _statusIsError;
 
     /// <summary>ステージ済みの変更。コミット時はこれがそのまま入る（チェックボックスは持たない）。</summary>
     public ObservableCollection<GitChangeItem> Staged { get; } = new();
@@ -331,8 +323,6 @@ public sealed partial class GitPanelViewModel : ObservableObject
         StagedSelectedCount = _stagedSelection.Count;
     }
 
-    /// <summary>Git 操作の対象フォルダーの切替 UI 状態。サイドバー Git パネルとセッションペイン
-    /// （<see cref="GitSessionViewModel"/>）で共有する（どちらから切り替えても両方に反映される）。</summary>
     /// <summary>リポジトリの帯（§40.8.3）。Git ペイン・ブランチ切替と同じインスタンス。</summary>
     public GitRepositoryStripViewModel Repositories { get; }
 
@@ -344,6 +334,13 @@ public sealed partial class GitPanelViewModel : ObservableObject
         GitRepositoryStripViewModel repositories, GitCompareBaseViewModel compareBase)
     {
         _git = git;
+        _run = new GitSessionCommandHandler(git);
+        _run.StatusChanged += (_, status) =>
+        {
+            SetStatus(status.Message, status.IsError);
+            IsBusy = status.IsBusy;
+            if (status.IsRoutine) ClearStatusLater();
+        };
         _editor = editor;
         _workspace = workspace;
         Repositories = repositories;
@@ -376,10 +373,8 @@ public sealed partial class GitPanelViewModel : ObservableObject
 
     partial void OnSectionChanged(GitPanelSection value)
     {
-        OnPropertyChanged(nameof(IsChangesSection));
-        OnPropertyChanged(nameof(IsCompareSection));
-        OnPropertyChanged(nameof(IsStashSection));
-        OnPropertyChanged(nameof(SectionIndex));
+        foreach (var name in new[] { nameof(IsChangesSection), nameof(IsCompareSection), nameof(IsStashSection), nameof(SectionIndex) })
+            OnPropertyChanged(name);
         switch (value)
         {
             case GitPanelSection.Changes: CompareBase.ResetToWorkingTree(); break;
@@ -424,23 +419,30 @@ public sealed partial class GitPanelViewModel : ObservableObject
             CommitCommand.NotifyCanExecuteChanged();
     }
 
-    partial void OnCapabilitiesChanged(GitCompareCapabilities value) =>
-        CommitCommand.NotifyCanExecuteChanged();
-
-    partial void OnCommitMessageChanged(string value) => CommitCommand.NotifyCanExecuteChanged();
+    /// <summary>押せるかどうかを左右する状態は、変わったらここでまとめて知らせる（コマンドごとに書き並べると、増やしたときに必ず 1 つ漏れる）。</summary>
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.PropertyName is nameof(IsBusy) or nameof(IsRepository) or nameof(HasRemote) or nameof(HasUpstream) or nameof(Ahead) or nameof(Behind))
+            foreach (var command in new IRelayCommand[] { CommitCommand, CloneCommand, FetchCommand, PullCommand, PullMergeCommand,
+                         PullRebaseCommand, PullFastForwardCommand, PushCommand, PushForceCommand })
+                command.NotifyCanExecuteChanged();
+        else if (e.PropertyName is nameof(Capabilities) or nameof(CommitMessage) or nameof(Amend) or nameof(SelectedAmendCommit))
+            CommitCommand.NotifyCanExecuteChanged();
+        else if (e.PropertyName is nameof(StatusMessage))
+            _statusClearing.Cancel();
+    }
     partial void OnAmendChanged(bool value)
     {
-        CommitCommand.NotifyCanExecuteChanged();
         if (!value)
         {
-            _amendCommitsGeneration++;
+            _amendCommitsRun.Cancel();
             SelectedAmendCommit = null;
             AmendCommits.Clear();
             AmendOrigin = null;
             AmendOriginHint = "";
             CommitMessage = _messageBeforeAmend;
             _messageBeforeAmend = "";
-            return;
         }
         _messageBeforeAmend = CommitMessage;
         _amendCommitsLoaded = false;
@@ -473,30 +475,28 @@ public sealed partial class GitPanelViewModel : ObservableObject
             SelectedAmendCommit = option;
     }
 
-    partial void OnSelectedAmendCommitChanged(GitAmendCommitOption? value)
-    {
-        CommitCommand.NotifyCanExecuteChanged();
-        // amend は元コミットのメッセージを --no-edit / fixup で保持するため、
-        // 選択変更のたびに git show を実行する必要はない。件名だけを表示する。
-        CommitMessage = value?.Subject ?? "";
-    }
+    // amend は元コミットのメッセージを --no-edit / fixup で保持するため、
+    // 選択変更のたびに git show を実行する必要はない。件名だけを表示する。
+    partial void OnSelectedAmendCommitChanged(GitAmendCommitOption? value) => CommitMessage = value?.Subject ?? "";
 
     /// <summary>amend 候補の読み直しを試す上限。1回目は走っている読み込みに相乗りしうるので複数回。</summary>
     private const int MaxAmendCommitsLoadAttempts = 3;
 
     private void RequestAmendCommitsLoad()
     {
-        if (_amendCommitsLoadTask is { IsCompleted: false }) return;
-        _amendCommitsLoadTask = LoadAmendCommitsAsync(_amendCommitsGeneration);
-        _ = _amendCommitsLoadTask;
+        if (_amendCommitsLoadTask is not { IsCompleted: false })
+            _amendCommitsLoadTask = LoadAmendCommitsAsync(_amendCommitsRun.Next());
     }
 
-    /// <summary>
-    /// amend 候補が読めていなければ読む。履歴は pull・チェックアウト・別ペインからのコミットでも
-    /// 動くので、その通知（<see cref="OnRepositoryChanged"/>／<see cref="OnActiveRootChanged"/>）で
-    /// 読み込み済みフラグを落として引き直す——一度きりにすると、amend にチェックを入れたままの
-    /// 一覧が古いブランチのハッシュを指したまま残る。
-    /// </summary>
+    /// <summary>履歴が動いたかもしれない（pull・チェックアウト・別ペインからのコミット）。次の <see cref="EnsureAmendCommitsLoadedAsync"/> で
+    /// 引き直す——一度きりにすると、amend にチェックを入れたままの一覧が古いブランチのハッシュを指したまま残る。</summary>
+    private void ForgetAmendCommits()
+    {
+        _amendCommitsLoaded = false;
+        _amendCommitsRun.Cancel();
+    }
+
+    /// <summary>amend 候補が読めていなければ読む。</summary>
     private async Task EnsureAmendCommitsLoadedAsync()
     {
         // 割り込み（世代更新）や、走っていた古い読み込みの取りこぼしを拾い直すが、回数は必ず
@@ -511,45 +511,23 @@ public sealed partial class GitPanelViewModel : ObservableObject
         }
     }
 
-    private async Task LoadAmendCommitsAsync(int generation)
+    private async Task LoadAmendCommitsAsync(CancellationToken run)
     {
-        IReadOnlyList<GitLogRow> rows;
+        IReadOnlyList<GitAmendCandidate> candidates;
         try
         {
-            rows = await _git.GetLogAsync(new GitLogQuery
-            {
-                BranchRef = "HEAD",
-                FirstParent = true,
-                Limit = 300,
-            });
+            candidates = await _git.GetAmendCandidatesAsync(
+                Changes.Where(i => i.IsChecked).Concat(Staged).Select(i => i.Entry.Path).Distinct(StringComparer.Ordinal).ToList());
         }
         catch (Exception ex)
         {
             ReportGitException("amend対象の履歴取得", ex);
             return;
         }
-        if (!Amend || generation != _amendCommitsGeneration) return;
+        if (!Amend || run.IsCancellationRequested) return;
 
-        // いまの変更が直している行を、どのコミットが書いたか（§24.123）。読めなければ印を付けないだけ。
-        IReadOnlyDictionary<string, int> origins;
-        try
-        {
-            var touched = Changes.Where(i => i.IsChecked).Concat(Staged)
-                .Select(i => i.Entry.Path).Distinct(StringComparer.Ordinal).ToList();
-            origins = await _git.GetLineOriginsAsync(touched);
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or IOException)
-        {
-            origins = new Dictionary<string, int>();
-        }
-        if (!Amend || generation != _amendCommitsGeneration) return;
-
-        var options = rows.Where(row => row.IsCommit && row.Hash is not null)
-            .Select(row => new GitAmendCommitOption(
-                row.Hash!, row.ShortHash ?? row.Hash![..Math.Min(8, row.Hash!.Length)],
-                string.IsNullOrWhiteSpace(row.Subject) ? "（メッセージなし）" : row.Subject,
-                row.Date ?? "", origins.GetValueOrDefault(row.Hash!)))
-            .ToList();
+        var options = candidates.Select(c => new GitAmendCommitOption(c.Hash, c.ShortHash,
+            string.IsNullOrWhiteSpace(c.Subject) ? "（メッセージなし）" : c.Subject, c.Date, c.TouchedLines)).ToList();
         UpdateAmendOrigin(options);
         _amendCommitsLoaded = true;
         // 履歴が動いていない更新（作業ツリーを触っただけ）で一覧を作り直すと、開いている
@@ -567,36 +545,6 @@ public sealed partial class GitPanelViewModel : ObservableObject
         if (SelectedAmendCommit is null)
             CommitMessage = "";
     }
-    /// <summary>
-    /// 同期系コマンドの可否をまとめて再評価する。プル／プッシュは<b>方式ごとに別コマンド</b>
-    /// （通常・リベース・早送りのみ／通常・強制）なので、条件が変わる場所ごとに列挙していると
-    /// 増やしたときに必ず1つ書き漏らす——通知先はここ1箇所に持つ。
-    /// </summary>
-    private void NotifySyncCommands()
-    {
-        FetchCommand.NotifyCanExecuteChanged();
-        PullCommand.NotifyCanExecuteChanged();
-        PullMergeCommand.NotifyCanExecuteChanged();
-        PullRebaseCommand.NotifyCanExecuteChanged();
-        PullFastForwardCommand.NotifyCanExecuteChanged();
-        PushCommand.NotifyCanExecuteChanged();
-        PushForceCommand.NotifyCanExecuteChanged();
-    }
-    partial void OnIsBusyChanged(bool value)
-    {
-        CommitCommand.NotifyCanExecuteChanged();
-        CloneCommand.NotifyCanExecuteChanged();
-        NotifySyncCommands();
-    }
-    partial void OnIsRepositoryChanged(bool value)
-    {
-        CommitCommand.NotifyCanExecuteChanged();
-        NotifySyncCommands();
-    }
-    partial void OnHasRemoteChanged(bool value) => NotifySyncCommands();
-    partial void OnHasUpstreamChanged(bool value) => NotifySyncCommands();
-    partial void OnAheadChanged(int value) => NotifySyncCommands();
-    partial void OnBehindChanged(int value) => NotifySyncCommands();
     private IDisposable? _live;
 
     /// <summary>Git パネルが見えている間のライブ監視を開始する（手動更新ボタンの代わり）。
@@ -618,20 +566,22 @@ public sealed partial class GitPanelViewModel : ObservableObject
 
     private void OnRepositoryChanged(object? sender, EventArgs e)
     {
-        _amendCommitsLoaded = false;
-        _amendCommitsGeneration++;
-        if (!_loaded) return;
-        // 更新系コマンドの完了スレッドは UI とは限らないためディスパッチする
-        UiDispatch.Post(() => _ = RefreshAsync());
+        ForgetAmendCommits();
+        RefreshIfLoaded();
     }
 
     private void OnActiveRootChanged(object? sender, EventArgs e)
     {
         UiDispatch.Post(SwitchCommitDraftToActiveRoot);
-        _amendCommitsLoaded = false;
-        _amendCommitsGeneration++;
-        if (!_loaded) return;
-        UiDispatch.Post(() => _ = RefreshAsync());
+        ForgetAmendCommits();
+        RefreshIfLoaded();
+    }
+
+    /// <summary>一度も開いていないパネルでは読まない（表示された時点の <see cref="StartLiveTracking"/> が読み直すので、
+    /// 隠れている間に git を叩く必要はない）。知らせは UI スレッドから来るとは限らない。</summary>
+    private void RefreshIfLoaded()
+    {
+        if (_loaded) UiDispatch.Post(() => _ = RefreshAsync());
     }
 
     /// <summary>いまの欄の下書き（amend 中は amend を立てる前に書いていたもの）。</summary>
@@ -679,26 +629,7 @@ public sealed partial class GitPanelViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private async Task RefreshAsync() => await RefreshSafeAsync();
-
-    /// <summary>コミット欄の下の「コミットする名前」を出す。仕事用と個人用のリポジトリを並べたとき、違うメールでコミットするのを
-    /// コミットの前に気づけるように（GitHub Desktop 4.0 のリポジトリごとの名前とメール）。</summary>
-    private void ApplyCommitIdentity(GitCommitIdentity identity)
-    {
-        CommitIdentityMissing = !identity.IsComplete;
-        CommitIdentityVisible = !identity.IsComplete || !identity.UsesDefault;
-        if (identity.IsComplete)
-        {
-            CommitIdentityText = $"コミットする名前：{identity.Name} <{identity.Email}>";
-            CommitIdentityToolTip = $"名前の設定元：{identity.NameOrigin}\nメールの設定元：{identity.EmailOrigin}";
-            return;
-        }
-        var missing = string.IsNullOrWhiteSpace(identity.Email) ? "user.email" : "user.name";
-        CommitIdentityText = $"{missing} が未設定です（このままではコミットできません）";
-        CommitIdentityToolTip = "git config --global user.name / user.email、またはこのリポジトリの git config で設定します。";
-    }
-
-    private async Task RefreshSafeAsync()
+    private async Task RefreshAsync()
     {
         try
         {
@@ -720,15 +651,10 @@ public sealed partial class GitPanelViewModel : ObservableObject
         if (!status.IsRepository)
         {
             BranchLabel = "";
-            Ahead = 0;
-            Behind = 0;
-            HasRemote = false;
-            HasUpstream = false;
+            Ahead = Behind = 0;
+            HasRemote = HasUpstream = false;
             PullPreview = null;
-            Staged.Clear();
-            Changes.Clear();
-            UnversionedFiles.Clear();
-            WorkingTreeSections = Array.Empty<GitChangeTreeNode>();
+            ClearChanges();
             Stashes.Clear();
             CompareBaseError = "";
             Capabilities = GitCompareCapabilities.For(GitCompareBaseKind.WorkingTree);
@@ -736,7 +662,7 @@ public sealed partial class GitPanelViewModel : ObservableObject
         }
 
         BranchLabel = status.Branch;
-        ApplyCommitIdentity(await _git.GetCommitIdentityAsync());
+        CommitIdentity = await _git.GetCommitIdentityAsync();
         Ahead = status.Ahead;
         Behind = status.Behind;
         HasUpstream = !string.IsNullOrWhiteSpace(status.Upstream);
@@ -821,6 +747,14 @@ public sealed partial class GitPanelViewModel : ObservableObject
             item.LineStat = unstaged.GetValueOrDefault(item.Entry.Path);
     }
 
+    private void ClearChanges()
+    {
+        Staged.Clear();
+        Changes.Clear();
+        UnversionedFiles.Clear();
+        WorkingTreeSections = [];
+    }
+
     /// <summary>
     /// ブランチ／分岐点基準の変更ファイル一覧を組み立てる。<c>git diff --name-status &lt;base&gt;</c>
     /// （二点記法＝未コミットの編集も含む）なので、<b>未追跡ファイルは出ない</b>——まだ git に足していない
@@ -829,47 +763,28 @@ public sealed partial class GitPanelViewModel : ObservableObject
     /// </summary>
     private async Task LoadCompareBaseChangesAsync(GitCompareResolution resolution)
     {
-        Staged.Clear();
-        Changes.Clear();
-        UnversionedFiles.Clear();
-
-        if (resolution.BaseRef is null)
-        {
-            // 解決できていない（理由は CompareBaseError に出ている）。空一覧のままにする。
-            WorkingTreeSections = Array.Empty<GitChangeTreeNode>();
-            return;
-        }
+        ClearChanges();
+        if (resolution.BaseRef is null) return;   // 解決できていない（理由は基準選択 UI が出している）
 
         var changes = await _git.GetCompareChangesAsync(resolution.BaseRef);
         if (changes.HasError)
         {
             // 一覧が取れないのに黙って空を出すと「差分があるのに無い」と嘘をつく。理由を出す。
             CompareBaseError = changes.Error!;
-            WorkingTreeSections = Array.Empty<GitChangeTreeNode>();
             return;
         }
 
-        var items = changes.Files
-            .Select(change => new GitChangeItem(
-                new GitChangeEntry(change.Path, change.OrigPath, ' ', change.Status,
-                    IsUntracked: false, IsConflicted: false),
-                isStaged: false))
-            .ToList();
-        WorkingTreeSections = items.Count == 0
-            ? Array.Empty<GitChangeTreeNode>()
-            : new[] { GitChangeTreeNode.BuildSection(resolution.Label, items) };
-        if (items.Count > 0)
+        if (changes.Files.Count > 0)
+        {
+            WorkingTreeSections = [GitChangeTreeNode.BuildSection(resolution.Label, changes.Files.Select(change => new GitChangeItem(
+                new GitChangeEntry(change.Path, change.OrigPath, ' ', change.Status, IsUntracked: false, IsConflicted: false),
+                isStaged: false)))];
             await ApplyLineStatsAsync(resolution.BaseRef);
+        }
         await UpdateConflictForecastAsync();
     }
 
-    private void OnCompareBaseChanged(object? sender, EventArgs e)
-    {
-        // まだ開いていない（＝一度も読んでいない）パネルでは読まない。表示された時点の
-        // StartLiveTracking が最新の基準で読み直すので、隠れている間に git を叩く必要はない。
-        if (!_loaded) return;
-        UiDispatch.Post(() => _ = RefreshAsync());
-    }
+    private void OnCompareBaseChanged(object? sender, EventArgs e) => RefreshIfLoaded();
 
     /// <summary>現在の変更を退避する（任意のメッセージ付き・未追跡ファイルも含める）。</summary>
     [RelayCommand]
@@ -878,32 +793,28 @@ public sealed partial class GitPanelViewModel : ObservableObject
         var message = Dialogs.Prompt(
             Application.Current?.MainWindow, "スタッシュ", "メッセージ（任意）:", allowEmpty: true);
         if (message is null) return; // キャンセル
-        await RunOpAsync("スタッシュ", () => _git.Stashes.PushAsync(message, includeUntracked: true));
+        await _run.RunAsync("スタッシュ", () => _git.Stashes.PushAsync(message, includeUntracked: true));
     }
 
     /// <summary>スタッシュを作業ツリーへ復元する（退避は残す）。</summary>
     [RelayCommand]
     private Task StashApplyAsync(GitStashEntry? stash) => stash is null
         ? Task.CompletedTask
-        : RunOpAsync("スタッシュ適用", () => _git.Stashes.ApplyAsync(stash.Ref));
+        : _run.RunAsync("スタッシュ適用", () => _git.Stashes.ApplyAsync(stash.Ref));
 
     /// <summary>スタッシュを作業ツリーへ復元し、その退避を削除する。</summary>
     [RelayCommand]
     private Task StashPopAsync(GitStashEntry? stash) => stash is null
         ? Task.CompletedTask
-        : RunOpAsync("スタッシュ取り出し", () => _git.Stashes.PopAsync(stash.Ref));
+        : _run.RunAsync("スタッシュ取り出し", () => _git.Stashes.PopAsync(stash.Ref));
 
     /// <summary>スタッシュを破棄する（復元しない・確認つき）。</summary>
     [RelayCommand]
     private async Task StashDropAsync(GitStashEntry? stash)
     {
-        if (stash is null) return;
-        var answer = Dialogs.Message(
-            Application.Current?.MainWindow!,
-            $"{stash.Ref} を破棄しますか？\n{stash.Description}\n復元できません。",
-            "スタッシュの破棄", MessageBoxButton.YesNo, MessageBoxImage.Warning);
-        if (answer != MessageBoxResult.Yes) return;
-        await RunOpAsync("スタッシュ破棄", () => _git.Stashes.DropAsync(stash.Ref));
+        if (stash is not null && Dialogs.Confirm(
+                $"{stash.Ref} を破棄しますか？\n{stash.Description}\n復元できません。", "スタッシュの破棄"))
+            await _run.RunAsync("スタッシュ破棄", () => _git.Stashes.DropAsync(stash.Ref));
     }
 
     /// <summary>スタッシュの中身を差分で見る（適用しない）。退避したときの HEAD → スタッシュの範囲として
@@ -915,14 +826,14 @@ public sealed partial class GitPanelViewModel : ObservableObject
         var snapshot = await _git.Stashes.ResolveAsync(stash.Ref);
         if (snapshot is null)
         {
-            StatusMessage = $"{stash.Ref} が見つかりません。一覧を更新してください。";
+            SetStatus($"{stash.Ref} が見つかりません。一覧を更新してください。", isError: true);
             return;
         }
         DiffOpenRequested?.Invoke(this, new DiffOpenTarget.CommitRange(
             snapshot.BaseHash, snapshot.StashHash, $"スタッシュ {stash.Ref}"));
-        StatusMessage = snapshot.UntrackedCount > 0
+        SetStatus(snapshot.UntrackedCount > 0
             ? $"{stash.Ref}：未追跡のファイル {snapshot.UntrackedCount} 件は差分に出ません（パッチとして保存すると入ります）。"
-            : "";
+            : "");
     }
 
     /// <summary>スタッシュの中身をパッチとして保存し、エディタで開く（未追跡のファイル・バイナリも含む）。
@@ -930,27 +841,17 @@ public sealed partial class GitPanelViewModel : ObservableObject
     [RelayCommand]
     private async Task SaveStashPatchAsync(GitStashEntry? stash)
     {
-        if (stash is null) return;
-        var dialog = new Microsoft.Win32.SaveFileDialog
-        {
-            Title = "スタッシュをパッチとして保存",
-            Filter = "パッチ (*.patch)|*.patch|すべてのファイル (*.*)|*.*",
-            FileName = stash.PatchFileName,
-        };
-        if (_git.RootPath is { Length: > 0 } root && Directory.Exists(root))
-            dialog.InitialDirectory = root;
-        var owner = Application.Current?.MainWindow;
-        if ((owner is null ? dialog.ShowDialog() : dialog.ShowDialog(owner)) != true) return;
+        if (stash is not null)
+            await SavePatchAsync("スタッシュをパッチとして保存", stash.Ref, stash.PatchFileName, path => _git.Stashes.SavePatchAsync(stash.Ref, path));
+    }
 
-        var path = dialog.FileName;
-        var result = await _git.Stashes.SavePatchAsync(stash.Ref, path);
-        if (!result.Success)
-        {
-            StatusMessage = $"パッチの保存に失敗しました: {Truncate(result.Message)}";
-            return;
-        }
-        StatusMessage = $"{stash.Ref} を {Path.GetFileName(path)} に保存しました。";
-        await _editor.OpenFileAsync(path);
+    private const string PatchFilter = "パッチ (*.patch)|*.patch";
+
+    private async Task SavePatchAsync(string title, string what, string fileName, Func<string, Task<GitCommandResult>> save)
+    {
+        if (FilePicker.Save(title, PatchFilter, fileName, _git.RootPath) is not { } path) return;
+        if (Show((await save(path)).Describe($"{what} を {Path.GetFileName(path)} に保存しました。", "パッチの保存に失敗しました")))
+            await _editor.OpenFileAsync(path);
     }
 
     /// <summary>右クリックした行から、パッチ・移す先に含めるパス（§24.79）。その行がチェックされていればチェックした全部、
@@ -986,12 +887,7 @@ public sealed partial class GitPanelViewModel : ObservableObject
     public string HandoffLabelFor(GitChangeItem? item)
     {
         var picked = ItemsForChangesAction(item);
-        return picked.Count switch
-        {
-            0 => "ファイル",
-            1 => Path.GetFileName(picked[0].Entry.Path),
-            _ => $"{picked.Count} ファイル",
-        };
+        return picked.Count == 0 ? "ファイル" : FilesLabel(picked.Select(i => i.Entry.Path).ToList());
     }
 
     private static string FilesLabel(IReadOnlyList<string> paths)
@@ -1005,22 +901,12 @@ public sealed partial class GitPanelViewModel : ObservableObject
         var paths = PathsForChangesAction(item);
         if (paths.Count == 0) return;
         var (text, result) = await _git.Patches.GetWorkingPatchTextAsync(paths);
-        if (text is null)
-        {
-            StatusMessage = $"パッチを作れませんでした: {Truncate(result.Message)}";
-            StatusIsError = true;
-            return;
-        }
-        if (text.Length == 0)
-        {
-            StatusMessage = $"{FilesLabel(paths)} に HEAD との差がありません。";
-            return;
-        }
         // ほかのコピーと同じ口で書く。Clipboard.SetText は書けた後でも（クリップボードの履歴などが掴んで）例外を投げることがあり、
         // 失敗と言うと書けているのに「使えませんでした」になる（実機で確かめて分かった）。
-        ClipboardText.Set(text);
-        StatusMessage = $"{FilesLabel(paths)} の変更をパッチとしてコピーしました。";
-        StatusIsError = false;
+        if (text is { Length: > 0 }) ClipboardText.Set(text);
+        Show(result.Describe(text is { Length: > 0 }
+            ? $"{FilesLabel(paths)} の変更をパッチとしてコピーしました。"
+            : $"{FilesLabel(paths)} に HEAD との差がありません。", "パッチを作れませんでした"));
     }
 
     /// <summary>運び先に選べるワークツリー（§24.81）。ShellWindow が Git ペインの一覧をつなぐ。いまのワークツリーは含めなくてよい（こちらで外す）。</summary>
@@ -1046,7 +932,7 @@ public sealed partial class GitPanelViewModel : ObservableObject
     {
         if (IsBusy) return;
         var items = ItemsForChangesAction(item);
-        var paths = items.SelectMany(i => PathsOf(i.Entry)).Distinct(StringComparer.Ordinal).ToList();
+        var paths = PathsForChangesAction(item);
         if (paths.Count == 0) return;
         var verb = move ? "移す" : "写す";
         var where = target.Branch is { Length: > 0 } branch ? $"{branch}（{Path.GetFileName(target.Path.TrimEnd('\\', '/'))}）" : target.Path;
@@ -1055,8 +941,7 @@ public sealed partial class GitPanelViewModel : ObservableObject
         {
             if (preview.Mode == GitPatchApplyMode.None)
             {
-                StatusMessage = $"{where} へ{verb}せません: {Truncate(preview.Error ?? "")}";
-                StatusIsError = true;
+                Show(GitCommandResult.Fail($"{where} へ{verb}せません: {preview.Error}"));
                 return;
             }
             // 「写す／移す」の確認。パッチを当てる確認（DescribePatch）の文頭は「〜を当てます」なので流用すると
@@ -1064,40 +949,11 @@ public sealed partial class GitPanelViewModel : ObservableObject
             var description = DescribePatchAs(
                     $"{FilesLabel(paths)} の変更を {where} の作業ツリーへ{(move ? "移します" : "写します")}（{preview.Files.Count} ファイル）。", preview)
                 + (move ? "\n\n当たったら、この作業ツリーからは消します。" : "\n\nこの作業ツリーの変更はそのまま残します。");
-            if (ConfirmPatch is { } confirm && !confirm($"変更を別のワークツリーへ{verb}", description))
+            if (ConfirmPatch?.Invoke($"変更を別のワークツリーへ{verb}", description) == false)
                 return;
-
-            GitCommandResult? applied = null;
-            await RunOpAsync($"変更を{verb}", async () => applied = await _git.Patches.ApplyInAsync(preview, target.Path));
-            if (applied is null) return;
-            var conflicted = !applied.Success && preview.Mode == GitPatchApplyMode.ThreeWay && IsConflictReport(applied.Message);
-            if (!applied.Success && !conflicted) return;   // RunOpAsync が理由を出している
-            if (conflicted)
-            {
-                StatusMessage = $"{where} へ当てましたが、衝突したファイルがあります（向こうで印の付いたところを直してください）。"
-                    + (move ? "こちらの変更は消していません。" : "");
-                StatusIsError = true;
-                return;
-            }
-            if (!move)
-            {
-                StatusMessage = $"{FilesLabel(paths)} の変更を {where} へ写しました。";
-                StatusIsError = false;
-                return;
-            }
             var indexed = items.Where(i => !i.Entry.IsUntracked).SelectMany(i => PathsOf(i.Entry)).Distinct(StringComparer.Ordinal).ToList();
-            GitCommandResult? removed = null;
-            await RunOpAsync("運んだ変更を消す", async () => removed = await _git.Patches.RemoveCarriedAsync(preview, indexed));
-            if (removed is { Success: true })
-            {
-                StatusMessage = $"{FilesLabel(paths)} の変更を {where} へ移しました。";
-                StatusIsError = false;
-            }
-            else if (removed is not null)
-            {
-                StatusMessage = $"{where} へは当てましたが、こちらから消せませんでした（両方に残っています）: {Truncate(removed.Message)}";
-                StatusIsError = true;
-            }
+            await _run.RunAsync($"変更を{verb}", () => _git.Patches.CarryAsync(
+                preview, target.Path, FilesLabel(paths), where, move ? indexed : null));
         }
         finally
         {
@@ -1110,29 +966,10 @@ public sealed partial class GitPanelViewModel : ObservableObject
     private async Task SaveChangesPatchAsync(GitChangeItem? item)
     {
         var paths = PathsForChangesAction(item);
-        if (paths.Count == 0) return;
-        var dialog = new Microsoft.Win32.SaveFileDialog
-        {
-            Title = "変更をパッチとして保存",
-            Filter = "パッチ (*.patch)|*.patch|すべてのファイル (*.*)|*.*",
-            FileName = paths.Count == 1 ? Path.GetFileNameWithoutExtension(paths[0]) + ".patch" : "changes.patch",
-        };
-        if (_git.RootPath is { Length: > 0 } root && Directory.Exists(root))
-            dialog.InitialDirectory = root;
-        var owner = Application.Current?.MainWindow;
-        if ((owner is null ? dialog.ShowDialog() : dialog.ShowDialog(owner)) != true) return;
-
-        var path = dialog.FileName;
-        var result = await _git.WriteWorkingPatchAsync(paths, path);
-        if (!result.Success)
-        {
-            StatusMessage = $"パッチの保存に失敗しました: {Truncate(result.Message)}";
-            StatusIsError = true;
-            return;
-        }
-        StatusMessage = $"{FilesLabel(paths)} の変更を {Path.GetFileName(path)} に保存しました。";
-        StatusIsError = false;
-        await _editor.OpenFileAsync(path);
+        if (paths.Count > 0)
+            await SavePatchAsync("変更をパッチとして保存", $"{FilesLabel(paths)} の変更",
+                paths.Count == 1 ? Path.GetFileNameWithoutExtension(paths[0]) + ".patch" : "changes.patch",
+                path => _git.WriteWorkingPatchAsync(paths, path));
     }
 
     /// <summary>クリップボードのパッチを作業ツリーへ当てる（§24.38.1）。</summary>
@@ -1144,8 +981,7 @@ public sealed partial class GitPanelViewModel : ObservableObject
         catch (System.Runtime.InteropServices.ExternalException) { text = ""; }
         if (string.IsNullOrWhiteSpace(text))
         {
-            StatusMessage = "クリップボードにパッチ（差分の文字）がありません。";
-            StatusIsError = true;
+            SetStatus("クリップボードにパッチ（差分の文字）がありません。", isError: true);
             return;
         }
         await ApplyPatchAsync("クリップボードのパッチ", () => _git.Patches.PreviewTextAsync(text));
@@ -1155,16 +991,8 @@ public sealed partial class GitPanelViewModel : ObservableObject
     [RelayCommand]
     private async Task ApplyPatchFromFileAsync()
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog
-        {
-            Title = "当てるパッチを選択",
-            Filter = "パッチ (*.patch;*.diff)|*.patch;*.diff|すべてのファイル (*.*)|*.*",
-        };
-        if (_git.RootPath is { Length: > 0 } root && Directory.Exists(root))
-            dialog.InitialDirectory = root;
-        var owner = Application.Current?.MainWindow;
-        if ((owner is null ? dialog.ShowDialog() : dialog.ShowDialog(owner)) != true) return;
-        await ApplyPatchFileAsync(dialog.FileName);
+        if (FilePicker.Open("当てるパッチを選択", "パッチ (*.patch;*.diff)|*.patch;*.diff", _git.RootPath) is { } path)
+            await ApplyPatchFileAsync(path);
     }
 
     /// <summary>このパッチのファイルを当てる（エディタで開いた <c>.patch</c> の右クリックからも）。</summary>
@@ -1179,39 +1007,16 @@ public sealed partial class GitPanelViewModel : ObservableObject
         var checkedPatch = await preview();
         try
         {
-            await ApplyCheckedPatchAsync(source, checkedPatch);
+            if (checkedPatch.Mode == GitPatchApplyMode.None)
+                Show(GitCommandResult.Fail($"{source}は当たりません: {checkedPatch.Error}"));
+            else if (ConfirmPatch?.Invoke("パッチを当てる", DescribePatch(source, checkedPatch)) != false)
+                await _run.RunAsync("パッチを当てる", () => _git.Patches.ApplyAsync(checkedPatch, source));
         }
         finally
         {
             checkedPatch.Discard();
         }
     }
-
-    private async Task ApplyCheckedPatchAsync(string source, GitPatchPreview checkedPatch)
-    {
-        if (checkedPatch.Mode == GitPatchApplyMode.None)
-        {
-            StatusMessage = $"{source}は当たりません: {Truncate(checkedPatch.Error ?? "")}";
-            StatusIsError = true;
-            return;
-        }
-        if (ConfirmPatch is { } confirm && !confirm("パッチを当てる", DescribePatch(source, checkedPatch)))
-            return;
-        GitCommandResult? applied = null;
-        await RunOpAsync("パッチを当てる", async () => applied = await _git.Patches.ApplyAsync(checkedPatch));
-        if (applied is null) return;
-        if (applied.Success)
-            StatusMessage = checkedPatch.Mode == GitPatchApplyMode.ThreeWay
-                ? $"{source}を 3-way で当てました（{checkedPatch.Files.Count} ファイル・当たった変更はステージ済み）。"
-                : $"{source}を当てました（{checkedPatch.Files.Count} ファイル）。";
-        else if (checkedPatch.Mode == GitPatchApplyMode.ThreeWay && IsConflictReport(applied.Message))
-            // 3-way は衝突しても当たる（衝突したファイルに印を付けて終わる）。失敗ではなく「直す番」と伝える。
-            StatusMessage = $"{source}を当てましたが、衝突したファイルがあります（印の付いたところを直してください）: {Truncate(applied.Message)}";
-    }
-
-    internal static bool IsConflictReport(string message)
-        => message.Contains("with conflicts", StringComparison.OrdinalIgnoreCase)
-           || message.Contains("競合", StringComparison.Ordinal);
 
     /// <summary>当てる前の確認（タイトル, 本文）→ 当てるなら true。ShellWindow がダイアログをつなぐ。null なら確かめずに当てる。</summary>
     public Func<string, string, bool>? ConfirmPatch { get; set; }
@@ -1237,7 +1042,7 @@ public sealed partial class GitPanelViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private Task InitRepositoryAsync() => RunOpAsync("git init", () => _git.Commits.InitializeAsync());
+    private Task InitRepositoryAsync() => _run.RunAsync("git init", () => _git.Commits.InitializeAsync());
 
     /// <summary>
     /// 所有者が違うために git が拒否したリポジトリを信頼する（§24.91）。ユーザー全体の git 設定（<c>~/.gitconfig</c>）へ
@@ -1246,17 +1051,15 @@ public sealed partial class GitPanelViewModel : ObservableObject
     [RelayCommand]
     private async Task TrustRepositoryAsync()
     {
-        if (UntrustedRepositoryPath is not { Length: > 0 } path)
-            return;
-        var answer = Dialogs.Message(
+        if (UntrustedRepositoryPath is not { Length: > 0 } path || !Dialogs.Confirm(
             $"このリポジトリは今のユーザーの持ち物ではないため、git が扱いを拒否しています。\n\n  {path}\n\n" +
             "信頼すると、ユーザー全体の git 設定（~/.gitconfig）に次を足します：\n\n" +
             $"  git config --global --add safe.directory {path}\n\n" +
             "中身を確かめた自分のリポジトリだけを信頼してください。信頼しますか？",
-            "リポジトリを信頼する", MessageBoxButton.YesNo, MessageBoxImage.Warning);
-        if (answer != MessageBoxResult.Yes) return;
-        await RunOpAsync("リポジトリの信頼", () => _git.TrustRepositoryAsync(path));
-        await RefreshSafeAsync();
+            "リポジトリを信頼する"))
+            return;
+        await _run.RunAsync("リポジトリの信頼", () => _git.TrustRepositoryAsync(path));
+        await RefreshAsync();
     }
 
     /// <summary>
@@ -1272,8 +1075,7 @@ public sealed partial class GitPanelViewModel : ObservableObject
             "リポジトリの URL を入力してください（例: https://github.com/user/repo.git）");
         if (string.IsNullOrWhiteSpace(url)) return;
 
-        var picker = new Microsoft.Win32.OpenFolderDialog { Title = "クローン先の親フォルダーを選択" };
-        if (picker.ShowDialog(owner) != true) return;
+        if (FilePicker.Folder("クローン先の親フォルダーを選択") is not { } parent) return;
 
         var folderName = Dialogs.Prompt(owner, "リポジトリをクローン",
             "作成するフォルダー名", GitCloneService.FolderNameFrom(url));
@@ -1282,9 +1084,9 @@ public sealed partial class GitPanelViewModel : ObservableObject
         // 実行状態（多重実行の抑止・進行中表示・結果表示）は他の git 操作と同じ土俵に乗せる
         // ——ここだけ自前で IsBusy を上げ下げすると、長いクローンの最中に他のボタンが復活する。
         GitCloneResult? outcome = null;
-        await RunOpAsync($"{folderName} のクローン", async () =>
+        await _run.RunAsync($"{folderName} のクローン", async () =>
         {
-            outcome = await _git.Clones.CloneAsync(url, picker.FolderName, folderName);
+            outcome = await _git.Clones.CloneAsync(url, parent, folderName);
             return new GitCommandResult(outcome.Success ? 0 : -1, "", outcome.Message);
         });
 
@@ -1326,7 +1128,7 @@ public sealed partial class GitPanelViewModel : ObservableObject
     }
 
     [RelayCommand(CanExecute = nameof(CanFetch))]
-    private Task FetchAsync() => RunOpAsync("フェッチ", () => _git.Branches.FetchAsync());
+    private Task FetchAsync() => _run.FetchAsync();
 
     /// <summary>いまのブランチの上流（<c>origin/main</c> 等）。プルの前の確認で使う。</summary>
     private string? _upstream;
@@ -1363,28 +1165,22 @@ public sealed partial class GitPanelViewModel : ObservableObject
 
     /// <summary>確認を挟まずにマージで取り込む（右クリックの「マージで取り込む」・確認の「マージで取り込む」）。</summary>
     [RelayCommand(CanExecute = nameof(CanPull))]
-    private Task PullMergeAsync()
-    {
-        PullPreview = null;
-        return RunOpAsync("プル", () => _git.Branches.PullAsync());
-    }
+    private Task PullMergeAsync() => PullAsync(GitPullMode.Merge);
 
     [RelayCommand]
     private void CancelPullPreview() => PullPreview = null;
 
     /// <summary>取り込み方を選んでプルする（プルボタンの右クリックメニュー）。</summary>
     [RelayCommand(CanExecute = nameof(CanPull))]
-    private Task PullRebaseAsync()
-    {
-        PullPreview = null;
-        return RunOpAsync("プル（リベース）", () => _git.Branches.PullAsync(GitPullMode.Rebase));
-    }
+    private Task PullRebaseAsync() => PullAsync(GitPullMode.Rebase);
 
     [RelayCommand(CanExecute = nameof(CanPull))]
-    private Task PullFastForwardAsync()
+    private Task PullFastForwardAsync() => PullAsync(GitPullMode.FastForwardOnly);
+
+    private Task PullAsync(GitPullMode mode)
     {
         PullPreview = null;
-        return RunOpAsync("プル（早送りのみ）", () => _git.Branches.PullAsync(GitPullMode.FastForwardOnly));
+        return _run.PullAsync(mode);
     }
 
     /// <summary>プッシュ。リモートに手元に無いコミットがあって拒まれたら（§24.99）、GitService が取得して ↓ を今に合わせ、
@@ -1393,9 +1189,8 @@ public sealed partial class GitPanelViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanPush))]
     private async Task PushAsync()
     {
-        GitCommandResult? result = null;
-        await RunOpAsync("プッシュ", async () => result = await _git.Branches.PushAsync());
-        if (result is { Success: false } && result.Error.StartsWith(GitRefusal.PushBehindMessage, StringComparison.Ordinal))
+        if (await _run.PushAsync() is { Success: false } result
+            && result.Error.StartsWith(GitRefusal.PushBehindMessage, StringComparison.Ordinal))
             NotificationService.Post(GitRefusal.PushBehindMessage, NotificationKind.Warning, "Git",
                 new NotificationAction("取り込む（予告を見る）", () => PullCommand.Execute(null)));
     }
@@ -1404,26 +1199,24 @@ public sealed partial class GitPanelViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanPushForce))]
     private async Task PushForceAsync()
     {
-        if (!GitBranchDialogs.ConfirmForcePush(
-            Application.Current?.MainWindow, BranchLabel))
-            return;
-        await RunOpAsync("強制プッシュ", () => _git.Branches.PushAsync(force: true));
+        if (GitBranchDialogs.ConfirmForcePush(Application.Current?.MainWindow, BranchLabel))
+            await _run.RunAsync("強制プッシュ", () => _git.Branches.PushAsync(force: true));
     }
 
     [RelayCommand]
     private Task UnstageAllAsync() => Capabilities.CanUnstage
-        ? RunOpAsync("全アンステージ", () => _git.Commits.UnstageAllAsync())
+        ? _run.RunAsync("全アンステージ", () => _git.Commits.UnstageAllAsync())
         : Task.CompletedTask;
 
     [RelayCommand]
     private Task StageAsync(GitChangeItem? item) => item is null || !Capabilities.CanStage
         ? Task.CompletedTask
-        : RunOpAsync("ステージ", () => _git.Commits.StageAsync(item.Entry.Path));
+        : _run.RunAsync("ステージ", () => _git.Commits.StageAsync(item.Entry.Path));
 
     [RelayCommand]
     private Task UnstageAsync(GitChangeItem? item) => item is null || !Capabilities.CanUnstage
         ? Task.CompletedTask
-        : RunOpAsync("アンステージ", () => _git.Commits.UnstageAsync(item.Entry.Path));
+        : _run.RunAsync("アンステージ", () => _git.Commits.UnstageAsync(item.Entry.Path));
 
     [RelayCommand]
     private async Task DiscardAsync(GitChangeItem? item)
@@ -1431,12 +1224,8 @@ public sealed partial class GitPanelViewModel : ObservableObject
         // ビュー側でも出さないが、基準がブランチ／分岐点のときは概念として存在しない操作なので二重に塞ぐ。
         if (item is null || !Capabilities.CanDiscard) return;
         var detail = item.Entry.IsUntracked ? "未追跡ファイルなので削除されます。" : "作業ツリーの変更が失われます。";
-        var answer = Dialogs.Message(
-            Application.Current?.MainWindow!,
-            $"{item.Entry.Path} の変更を破棄しますか？\n{detail}",
-            "変更の破棄", MessageBoxButton.YesNo, MessageBoxImage.Warning);
-        if (answer != MessageBoxResult.Yes) return;
-        await RunOpAsync("破棄", () => _git.Commits.DiscardAsync(item.Entry));
+        if (Dialogs.Confirm($"{item.Entry.Path} の変更を破棄しますか？\n{detail}", "変更の破棄"))
+            await _run.RunAsync("破棄", () => _git.Commits.DiscardAsync(item.Entry));
     }
 
     /// <summary>ステージ済みリストで選択中のファイルをまとめてアンステージする。</summary>
@@ -1445,7 +1234,7 @@ public sealed partial class GitPanelViewModel : ObservableObject
     {
         if (!Capabilities.CanUnstage) return Task.CompletedTask;
         var paths = _stagedSelection.Select(i => i.Entry.Path).ToArray();
-        return paths.Length == 0 ? Task.CompletedTask : RunOpAsync("アンステージ", () => _git.Commits.UnstageAsync(paths));
+        return paths.Length == 0 ? Task.CompletedTask : _run.RunAsync("アンステージ", () => _git.Commits.UnstageAsync(paths));
     }
 
     /// <summary>
@@ -1457,66 +1246,37 @@ public sealed partial class GitPanelViewModel : ObservableObject
     {
         // コミットはインデックスの内容を確定する操作。基準がブランチ／分岐点のときは概念として存在しない。
         if (!Capabilities.CanCommit) return;
-        if (string.IsNullOrWhiteSpace(CommitMessage))
-        {
-            StatusMessage = "コミットメッセージを入力してください。";
-            StatusIsError = true;
-            return;
-        }
-        var message = CommitMessage.Trim();
-        var amend = Amend;
-        var amendTarget = SelectedAmendCommit;
-        var sign = Sign;
-        if (amend && amendTarget is null)
-        {
-            StatusMessage = "amend 対象のコミットを選択してください。";
-            StatusIsError = true;
-            return;
-        }
+        var (message, amend, sign) = (CommitMessage.Trim(), Amend, Sign);
         // チェックした作業ツリーのファイルをステージ対象にする。リネームは新旧パスを両方含める。
         var pathsToStage = Changes.Concat(UnversionedFiles).Where(i => i.IsChecked)
             .SelectMany(i => PathsOf(i.Entry)).Distinct(StringComparer.Ordinal).ToArray();
-        if (!amend && Staged.Count == 0 && pathsToStage.Length == 0)
+        var target = SelectedAmendCommit?.Hash ?? "";
+        var refusal = message.Length == 0 ? "コミットメッセージを入力してください。"
+            : amend && target.Length == 0 ? "amend 対象のコミットを選択してください。"
+            : !amend && Staged.Count == 0 && pathsToStage.Length == 0 ? "コミットするファイルをチェックしてください。"
+            : WarnProblemsBeforeCommit(Staged.Select(i => i.Entry.Path).Concat(pathsToStage))
+              ?? (amend ? await WarnPublishedBeforeAmendAsync(target) : null);
+        if (refusal is not null)
         {
-            StatusMessage = "コミットするファイルをチェックしてください。";
-            StatusIsError = true;
+            SetStatus(refusal, isError: true);
             return;
         }
-        if (WarnProblemsBeforeCommit(Staged.Select(i => i.Entry.Path).Concat(pathsToStage)) is { } warning)
+        var result = await _run.RunAsync(amend ? "コミット（amend）" : "コミット", async () =>
         {
-            StatusMessage = warning;
-            StatusIsError = true;
-            return;
-        }
-        if (amend && await WarnPublishedBeforeAmendAsync(amendTarget!.Hash) is { } published)
-        {
-            StatusMessage = published;
-            StatusIsError = true;
-            return;
-        }
-        await RunOpAsync(amend ? "コミット（amend）" : "コミット", async () =>
-        {
-            if (pathsToStage.Length > 0)
-            {
-                var stage = await _git.Commits.StageAsync(pathsToStage);
-                if (!stage.Success) return stage;
-            }
-            if (!amend) return await _git.Commits.CommitAsync(message, sign: sign);
-
+            if (pathsToStage.Length > 0 && await _git.Commits.StageAsync(pathsToStage) is { Success: false } stage)
+                return stage;
             // HEAD は通常の --amend、過去のコミットは fixup + rebase で対象へ統合する。
-            return await _git.Rebases.AmendCommitAsync(amendTarget!.Hash, sign);
+            return amend ? await _git.Rebases.AmendCommitAsync(target, sign) : await _git.Commits.CommitAsync(message, sign: sign);
         });
-        if (!StatusIsError)
+        if (result is not { Success: true }) return;
+        if (!amend)
         {
-            if (!amend)
-            {
-                CommitMessage = "";
-                _commitDrafts.Put(_commitDraftRoot, "");
-            }
-            // amend の後は、amend を立てる前に書いていた下書きが欄へ戻る（OnAmendChanged）。
-            Amend = false;
-            Sign = false;
+            CommitMessage = "";
+            _commitDrafts.Put(_commitDraftRoot, "");
         }
+        // amend の後は、amend を立てる前に書いていた下書きが欄へ戻る（OnAmendChanged）。
+        Amend = false;
+        Sign = false;
     }
 
     /// <summary>ファイルのエラーの数を引く口（§24.34）。ShellWindow が Problems の索引（§24.33）をつなぐ。
@@ -1533,19 +1293,17 @@ public sealed partial class GitPanelViewModel : ObservableObject
     /// エラーの警告（§24.34）と同じく、ダイアログは出さず同じ対象でもう一度押せばそのまま通す。</summary>
     internal async Task<string?> WarnPublishedBeforeAmendAsync(string hash)
     {
-        var remotes = await _git.GetRemoteBranchesContainingAsync(hash);
-        if (GitPublishedHistory.Describe(remotes) is not { } warning)
-        {
-            _acknowledgedPublishedAmend = null;
-            return null;
-        }
-        if (hash == _acknowledgedPublishedAmend)
-        {
-            _acknowledgedPublishedAmend = null;
-            return null;
-        }
-        _acknowledgedPublishedAmend = hash;
-        return warning + "もう一度コミットを押すと、そのまま amend します。";
+        var warning = GitPublishedHistory.Describe(await _git.GetRemoteBranchesContainingAsync(hash));
+        return IsNews(ref _acknowledgedPublishedAmend, warning is null ? null : hash)
+            ? warning + "もう一度コミットを押すと、そのまま amend します。" : null;
+    }
+
+    /// <summary>まだ見せていない警告か。見せたら控え、同じもので押し直されたら（または警告が消えたら）控えを下ろして通す。</summary>
+    private static bool IsNews(ref string? acknowledged, string? signature)
+    {
+        var news = signature is not null && signature != acknowledged;
+        acknowledged = news ? signature : null;
+        return news;
     }
 
     /// <summary>
@@ -1563,18 +1321,8 @@ public sealed partial class GitPanelViewModel : ObservableObject
             .Where(x => x.Mark is { Errors: > 0 })
             .OrderBy(x => x.Path, StringComparer.Ordinal)
             .ToList();
-        if (withErrors.Count == 0)
-        {
-            _acknowledgedProblemWarning = null;
-            return null;
-        }
-        var signature = string.Join("|", withErrors.Select(x => $"{x.Path}:{x.Mark!.Errors}"));
-        if (signature == _acknowledgedProblemWarning)
-        {
-            _acknowledgedProblemWarning = null;
-            return null;
-        }
-        _acknowledgedProblemWarning = signature;
+        var signature = withErrors.Count == 0 ? null : string.Join("|", withErrors.Select(x => $"{x.Path}:{x.Mark!.Errors}"));
+        if (!IsNews(ref _acknowledgedProblemWarning, signature)) return null;
         var first = withErrors[0];
         var others = withErrors.Count > 1 ? $" ほか {withErrors.Count - 1} ファイル" : "";
         var total = withErrors.Sum(x => x.Mark!.Errors);
@@ -1584,7 +1332,7 @@ public sealed partial class GitPanelViewModel : ObservableObject
 
     /// <summary>変更行の作業ツリーの実体（ドラッグで運ぶ・§24.102）。削除済みなど実体が無ければ null。</summary>
     public string? WorkingFilePathOf(GitChangeItem item)
-        => string.IsNullOrEmpty(_git.RootPath) ? null : Path.Combine(_git.RootPath, item.Entry.Path);
+        => _git.RootPath is { Length: > 0 } root ? Path.Combine(root, item.Entry.Path) : null;
 
     /// <summary>変更行の右クリックメニュー「ファイルを開く」：そのファイルの実体をエディタで開く
     /// （差分ではなくファイルそのもの。差分はダブルクリック／「差分を開く」の <see cref="OpenDiffCommand"/>）。
@@ -1592,12 +1340,9 @@ public sealed partial class GitPanelViewModel : ObservableObject
     [RelayCommand]
     private async Task OpenFileAsync(GitChangeItem? item)
     {
-        if (item is null) return;
-        var root = _git.RootPath;
-        if (string.IsNullOrEmpty(root)) return;
-        var fullPath = Path.Combine(root, item.Entry.Path);
-        if (!File.Exists(fullPath)) return;  // 削除済みなど、開く実体が無い
-        await _editor.OpenFileAsync(fullPath);
+        // 削除済みなど、開く実体が無ければ何もしない。
+        if (item is not null && WorkingFilePathOf(item) is { } path && File.Exists(path))
+            await _editor.OpenFileAsync(path);
     }
 
     /// <summary>変更行のダブルクリック／コンテキストメニュー「差分を開く」：その作業ツリー差分を見せてほしいと頼む
@@ -1605,49 +1350,16 @@ public sealed partial class GitPanelViewModel : ObservableObject
     [RelayCommand]
     private void OpenDiff(GitChangeItem? item)
     {
-        if (item is null) return;
-        DiffOpenRequested?.Invoke(this, new DiffOpenTarget.WorkingTreeFile(item.Entry, item.IsStaged));
+        if (item is not null)
+            DiffOpenRequested?.Invoke(this, new DiffOpenTarget.WorkingTreeFile(item.Entry, item.IsStaged));
     }
 
-    /// <summary>更新系操作の共通枠：多重実行の抑止・結果メッセージの表示。</summary>
-    private async Task RunOpAsync(string label, Func<Task<GitCommandResult>> operation)
-    {
-        if (IsBusy) return;
-        IsBusy = true;
-        StatusMessage = $"{label}を実行中…";
-        StatusIsError = false;
-        try
-        {
-            var result = await operation();
-            StatusIsError = !result.Success;
-            StatusMessage = result.Success
-                ? $"{label}が完了しました。"
-                : Truncate(result.Message);
-            if (result.Success)
-                ClearStatusLater();
-        }
-        catch (Exception ex)
-        {
-            ReportGitException(label, ex);
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-    }
 
     /// <summary>Git操作中の予期せぬ例外もUIへ戻し、fire-and-forget経路から未処理にしない。</summary>
     private void ReportGitException(string operation, Exception ex)
     {
         System.Diagnostics.Debug.WriteLine($"[Git] {operation} に失敗: {ex}");
-        StatusIsError = true;
-        StatusMessage = $"{operation}に失敗しました: {Truncate(ex.Message)}";
-    }
-
-    private static string Truncate(string text)
-    {
-        var t = text.Trim();
-        return t.Length <= 300 ? t : t[..300] + "…";
+        Show(GitCommandResult.Fail($"{operation}に失敗しました: {ex.Message}"));
     }
 
     /// <summary>pathspec 用のパス。リネームは旧パスも含め、旧パスの削除を同じコミットへ入れる。</summary>

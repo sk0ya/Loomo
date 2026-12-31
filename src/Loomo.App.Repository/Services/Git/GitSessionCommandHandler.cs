@@ -3,7 +3,8 @@ using sk0ya.Loomo.Services;
 
 namespace sk0ya.Loomo.App.Services;
 
-public sealed record GitOperationStatus(bool IsBusy, bool IsError, string Message);
+/// <param name="IsRoutine">「〜が完了しました。」だけの、しばらくしたら消してよい知らせ。</param>
+public sealed record GitOperationStatus(bool IsBusy, bool IsError, string Message, bool IsRoutine = false);
 
 /// <summary>切替がローカル変更で止まったときの選択（§24.99）。</summary>
 public enum CheckoutRefusalChoice
@@ -78,7 +79,7 @@ public sealed class GitSessionCommandHandler
     public Task<GitCommandResult?> DeleteBranchAsync(GitBranchInfo branch, bool force) =>
         RunAsync($"ブランチ削除 {branch.Name}", () => _git.Branches.DeleteBranchAsync(branch.Name, force));
 
-    public async Task<GitCommandResult?> MergeAsync(
+    public Task<GitCommandResult?> MergeAsync(
         GitBranchInfo branch, GitMergeStrategy strategy = GitMergeStrategy.Default)
     {
         var label = strategy switch
@@ -88,11 +89,12 @@ public sealed class GitSessionCommandHandler
             GitMergeStrategy.Squash => $"{branch.Name} をスカッシュマージ",
             _ => $"{branch.Name} をマージ",
         };
-        var result = await RunAsync(label, () => _git.Merges.MergeAsync(branch.Name, strategy));
-        if (result is { Success: true } && strategy == GitMergeStrategy.Squash)
-            StatusChanged?.Invoke(this, new(false, false,
-                $"{label}してステージしました。内容を確認してコミットしてください。"));
-        return result;
+        return RunAsync(label, async () =>
+        {
+            var result = await _git.Merges.MergeAsync(branch.Name, strategy);
+            return strategy == GitMergeStrategy.Squash
+                ? result with { Note = $"{label}してステージしました。内容を確認してコミットしてください。" } : result;
+        });
     }
 
     public Task<(IReadOnlyList<RebasePlanEntry> Entries, string? Error)> GetRebaseCandidatesAsync(GitLogRow row) =>
@@ -204,26 +206,26 @@ public sealed class GitSessionCommandHandler
     public Task<GitCommandResult?> RunAsync(string label, Func<GitService, Task<GitCommandResult>> operation)
         => RunAsync(label, () => operation(_git));
 
+    /// <summary>更新系の操作の共通の枠。実行中・結果・例外は、すべてここから <see cref="StatusChanged"/> で伝える。
+    /// ほかの操作の実行中なら、何もせず null。</summary>
     public async Task<GitCommandResult?> RunAsync(string label, Func<Task<GitCommandResult>> operation)
     {
         if (Interlocked.CompareExchange(ref _busy, 1, 0) != 0) return null;
         StatusChanged?.Invoke(this, new(true, false, $"{label}を実行中…"));
+        GitCommandResult result;
         try
         {
-            var result = await operation();
-            StatusChanged?.Invoke(this, new(false, !result.Success,
-                result.Success ? $"{label}が完了しました。" : Truncate(result.Message)));
-            return result;
+            result = await operation();
         }
-        finally
+        catch (Exception ex)
         {
-            Interlocked.Exchange(ref _busy, 0);
+            Debug.WriteLine($"[Git] {label} に失敗: {ex}");
+            result = GitCommandResult.Fail($"{label}に失敗しました: {ex.Message}");
         }
-    }
-
-    private static string Truncate(string text)
-    {
-        var trimmed = text.Trim();
-        return trimmed.Length <= 300 ? trimmed : trimmed[..300] + "…";
+        Interlocked.Exchange(ref _busy, 0);
+        StatusChanged?.Invoke(this, result.Success
+            ? new(false, false, result.Note ?? $"{label}が完了しました。", IsRoutine: result.Note is null)
+            : new(false, true, result.ShortMessage));
+        return result;
     }
 }
