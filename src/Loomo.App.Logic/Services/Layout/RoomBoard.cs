@@ -10,8 +10,9 @@ namespace sk0ya.Loomo.App.Services;
 /// コントラスト 1.12〜1.17）でも、縁と角で「1 枚ずつ置かれた板」と読める（2026-12-23、すき間の色を変える案・
 /// 暗い受け皿の案と見比べて利用者が選んだ）。
 /// ペインは分割・ドック・ズーム・袖・切り離しでたびたび付け替わるので、XAML に枠を持たせず、要素そのものに
-/// 角丸の Clip を掛け、縁は AdornerLayer に載せる（載せ先は付け替わるたびに Loaded で取り直す）。
-/// 中身（ヘッダーの帯・エディタ・WebView2 のコンポジション版）は Clip で角に沿って切られる。</summary>
+/// 角丸と縁を AdornerLayer に載せる（載せ先は付け替わるたびに Loaded で取り直す）。
+/// 角は切り抜かず、角の外側を地の色で塗って丸く見せる。角丸の Clip は WPF が板ごとに中間の描画先を作り、
+/// それだけで GPU 描画用のメモリを約 10MB 使っていた（§31.22）。板は必ず地の上に置くので、見た目は変わらない。</summary>
 public static class RoomBoard
 {
     /// <summary>角の丸み。焦点の印（<see cref="PaneFocusMark"/>）も同じ丸みで描く。</summary>
@@ -27,26 +28,36 @@ public static class RoomBoard
             return;
         var adorner = new FrameAdorner(board);
         board.SetValue(FrameProperty, adorner);
-        board.SizeChanged += (_, _) => UpdateClip(board);
-        board.Loaded += (_, _) => { UpdateClip(board); Show(board, adorner); };
+        board.UseLayoutRounding = false;   // 丸めるのは板の置き場所だけ（中の並びは変えない）
+        board.Loaded += (_, _) => Show(board, adorner);
         board.Unloaded += (_, _) => Hide(adorner);
         // 畳んだ板（Collapsed）の縁が前の大きさのまま残らないよう、見えている間だけ出す。
         board.IsVisibleChanged += (_, _) => adorner.Visibility = board.IsVisible ? Visibility.Visible : Visibility.Collapsed;
         if (board.IsLoaded)
-        {
-            UpdateClip(board);
             Show(board, adorner);
-        }
     }
 
-    private static void UpdateClip(FrameworkElement board)
+    /// <summary>板の四隅の、丸みの外側（地の色で塗る所）。</summary>
+    internal static Geometry CornerGeometry(Size size)
     {
-        var size = board.RenderSize;
-        if (size.Width <= 0 || size.Height <= 0)
-            return;
-        var clip = new RectangleGeometry(new Rect(size), CornerRadius, CornerRadius);
-        clip.Freeze();
-        board.Clip = clip;
+        var r = Math.Min(CornerRadius, Math.Min(size.Width, size.Height) / 2);
+        var geometry = new StreamGeometry();
+        using (var context = geometry.Open())
+        {
+            Corner(new Point(0, 0), new Point(r, 0), new Point(0, r));
+            Corner(new Point(size.Width, 0), new Point(size.Width, r), new Point(size.Width - r, 0));
+            Corner(new Point(size.Width, size.Height), new Point(size.Width - r, size.Height), new Point(size.Width, size.Height - r));
+            Corner(new Point(0, size.Height), new Point(0, size.Height - r), new Point(r, size.Height));
+
+            void Corner(Point tip, Point from, Point to)
+            {
+                context.BeginFigure(tip, isFilled: true, isClosed: true);
+                context.LineTo(from, isStroked: false, isSmoothJoin: false);
+                context.ArcTo(to, new Size(r, r), 0, isLargeArc: false, SweepDirection.Counterclockwise, isStroked: false, isSmoothJoin: false);
+            }
+        }
+        geometry.Freeze();
+        return geometry;
     }
 
     private static void Show(FrameworkElement board, FrameAdorner adorner)
@@ -81,6 +92,9 @@ public static class RoomBoard
 
     private sealed class FrameAdorner : Adorner
     {
+        private static readonly DependencyProperty GroundProperty = DependencyProperty.Register(
+            "Ground", typeof(Brush), typeof(FrameAdorner), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
         private readonly Border _frame;
 
         public AdornerLayer? Layer { get; set; }
@@ -96,6 +110,13 @@ public static class RoomBoard
             };
             _frame.SetResourceReference(Border.BorderBrushProperty, "Border");
             AddVisualChild(_frame);
+            SetResourceReference(GroundProperty, "ActivityBarBg");
+        }
+
+        protected override void OnRender(DrawingContext drawingContext)
+        {
+            if (GetValue(GroundProperty) is Brush ground && RenderSize is { Width: > 0, Height: > 0 })
+                drawingContext.DrawGeometry(ground, null, CornerGeometry(RenderSize));
         }
 
         protected override int VisualChildrenCount => 1;

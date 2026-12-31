@@ -132,6 +132,35 @@ public class PaneFocusMarkTests
         });
     }
 
+    /// <summary>角丸の Clip は板ごとに中間の描画先を作り、メモリを約 10MB 使う（§31.22）。角は外側だけを塗る。</summary>
+    [Fact]
+    public void 板の角は切り抜かず_丸みの外側だけを塗る()
+    {
+        _host.Run(() =>
+        {
+            var board = new Border { Width = 100, Height = 50 };
+            var window = new Window { Content = new AdornerDecorator { Child = board }, Width = 400, Height = 300 };
+            window.ShowOffscreen();
+            try
+            {
+                RoomBoard.Attach(board);
+                Pump();
+                Assert.Null(board.Clip);
+            }
+            finally
+            {
+                window.Close();
+            }
+
+            var corners = RoomBoard.CornerGeometry(new Size(100, 50));
+            Assert.Equal(new Rect(0, 0, 100, 50), corners.Bounds);
+            foreach (var (x, y) in new[] { (0.5, 0.5), (99.5, 0.5), (99.5, 49.5), (0.5, 49.5) })
+                Assert.True(corners.FillContains(new Point(x, y)));
+            foreach (var (x, y) in new[] { (3.0, 3.0), (97, 3), (97, 47), (3, 47), (50, 25), (50, 0.5) })
+                Assert.False(corners.FillContains(new Point(x, y)));
+        });
+    }
+
     /// <summary>Loaded を通す（印は読み込み済みの要素にしか載らない）。</summary>
     private static void Pump()
     {

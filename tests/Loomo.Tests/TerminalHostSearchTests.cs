@@ -57,15 +57,20 @@ public sealed class TerminalHostSearchTests : IDisposable
         session.Start();
         await WaitAsync(() => { lock (output) return output.ToString().Contains(">>"); }, "プロンプト");
         session.Write("echo needle-in-host-77\r");
-        await WaitAsync(() => { lock (output) return output.ToString().Split("needle-in-host-77").Length >= 3; }, "echo の結果");
+        await WaitAsync(() => { lock (output) return output.ToString().Contains("needle-in-host-77"); }, "打った行");
         session.Abandon();   // Loomo が落ちた／まだ表示していない：画面はホストにだけある
 
+        // 結果の行はホストの画面で待つ。出力に同じ文字が 2 回来ても、打った行の描き直しのことがある。
         var matches = await client.SearchAsync("NEEDLE-in-host", [id, Guid.NewGuid()]);
+        for (var watch = Stopwatch.StartNew(); !matches.Any(IsResult) && watch.Elapsed < TimeSpan.FromSeconds(20); await Task.Delay(50))
+            matches = await client.SearchAsync("NEEDLE-in-host", [id, Guid.NewGuid()]);
 
         Assert.True(matches.Count >= 1);
         Assert.All(matches, m => Assert.Equal(id, m.SessionId));
-        Assert.Contains(matches, m => m.LineText.Trim() == "needle-in-host-77");
+        Assert.Contains(matches, m => IsResult(m));
         await client.KillAsync(id);
+
+        static bool IsResult(PtyProtocol.SearchMatch match) => match.LineText.Trim() == "needle-in-host-77";
     }
 
     private static async Task WaitAsync(Func<bool> condition, string what)

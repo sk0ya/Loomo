@@ -300,7 +300,8 @@
             <!-- ペイン領域だけの AdornerLayer。焦点の印（PaneFocusMark）はここに描く——ウィンドウの層に描くと、
                  コマンドパレットなど本体に被せる面の上にまで枠が出た。 -->
             <AdornerDecorator x:Name="MainAreaFrame" Grid.Column="1" Margin="4,0,0,6">
-            <Grid x:Name="MainArea" Background="{DynamicResource ActivityBarBg}">
+            <!-- 板の境目を画素に揃える（端数があると縁の外に薄い線がにじむ）。板の中までは丸めない→ RoomBoard。 -->
+            <Grid x:Name="MainArea" Background="{DynamicResource ActivityBarBg}" UseLayoutRounding="True">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition x:Name="SidebarColumn" Width="220" MinWidth="120" />   <!-- Sidebar -->
                     <ColumnDefinition x:Name="SidebarSplitterColumn" Width="8" />    <!-- splitter -->
