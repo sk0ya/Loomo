@@ -19,6 +19,9 @@ namespace sk0ya.Loomo.Core.Git;
 /// </summary>
 public static class GitAskPass
 {
+    /// <summary>つながる・最初の問いが届くまで待つ長さ。短いと、PC が混んでいるだけで人に聞かずに認証が失敗する（5 秒で時々起きた）。</summary>
+    public static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
+
     /// <summary>exe が問いを送る先（Loomo のパイプ名）。</summary>
     public const string PipeVariable = "LOOMO_ASKPASS_PIPE";
 
@@ -100,7 +103,7 @@ public static class GitAskPass
             // 非同期ハンドル必須（同期だと読み待ちが書きを塞ぐ。memory: named-pipe-sync-deadlock）。
             await using var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut,
                 PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-            await pipe.ConnectAsync(5000, cancellationToken).ConfigureAwait(false);
+            await pipe.ConnectAsync(Patience, cancellationToken).ConfigureAwait(false);
             await WriteLineAsync(pipe, JsonSerializer.Serialize(request, Json), cancellationToken).ConfigureAwait(false);
             var line = await ReadLineAsync(pipe, cancellationToken).ConfigureAwait(false);
             return line is null

@@ -165,7 +165,7 @@ public sealed class GitAskPassServer : IDisposable
         {
             using (var first = CancellationTokenSource.CreateLinkedTokenSource(stopping))
             {
-                first.CancelAfter(TimeSpan.FromSeconds(5));
+                first.CancelAfter(GitAskPass.Patience);
                 var line = await GitAskPass.ReadLineAsync(pipe, first.Token).ConfigureAwait(false);
                 if (line is null || JsonSerializer.Deserialize<GitAskPass.Request>(line, GitAskPass.Json) is not { } request)
                     return;
