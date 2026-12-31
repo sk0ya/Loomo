@@ -37,7 +37,7 @@ public static class WorktreeRuns
     public static string Describe(WorktreeRun run, DateTime nowUtc)
     {
         var when = run.FinishedUtc ?? run.StartedUtc;
-        var ago = Ago(nowUtc - when);
+        var ago = RelativeAgeText.Of(nowUtc - when);
         return run switch
         {
             { IsRunning: true } => $"{run.Command}\n実行中（{ago}に開始）",
@@ -55,12 +55,6 @@ public static class WorktreeRuns
             marks[Path.TrimEndingDirectorySeparator(run.WorktreePath)] = Mark(run);
         return marks;
     }
-
-    private static string Ago(TimeSpan age)
-        => age.TotalMinutes < 1 ? "たった今"
-            : age.TotalHours < 1 ? $"{(int)age.TotalMinutes} 分前"
-            : age.TotalDays < 1 ? $"{(int)age.TotalHours} 時間前"
-            : $"{(int)age.TotalDays} 日前";
 
     /// <summary>リポジトリ（メインのワークツリー）ごとに覚えるコマンドの置き場（<c>%APPDATA%\Loomo\worktree-run-commands.json</c>）。</summary>
     public static string DefaultStorePath

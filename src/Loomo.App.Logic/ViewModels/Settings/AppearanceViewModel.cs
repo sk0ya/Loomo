@@ -1,10 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Windows;
-using CommunityToolkit.Mvvm.ComponentModel;
-using sk0ya.Loomo.App.Services;
-using sk0ya.Loomo.Core.Models;
+﻿using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
@@ -35,40 +29,40 @@ public sealed partial class AppearanceViewModel : ObservableObject
     public IReadOnlyList<PresetSwatch> TerminalThemes { get; private set; }
 
     /// <summary>アプリ UI 全体の基準フォントサイズ（本文の px）の選択肢。既定は 16px。</summary>
-    public IReadOnlyList<FontSizeChoice> FontSizes { get; } = new[]
-    {
-        new FontSizeChoice(12, "12 px"),
-        new FontSizeChoice(13, "13 px"),
-        new FontSizeChoice(14, "14 px"),
-        new FontSizeChoice(15, "15 px"),
-        new FontSizeChoice(16, "16 px（既定）"),
-        new FontSizeChoice(17, "17 px"),
-        new FontSizeChoice(18, "18 px"),
-        new FontSizeChoice(20, "20 px"),
-        new FontSizeChoice(22, "22 px"),
-    };
+    public IReadOnlyList<Choice<double>> FontSizes { get; } =
+    [
+        new(12, "12 px"),
+        new(13, "13 px"),
+        new(14, "14 px"),
+        new(15, "15 px"),
+        new(16, "16 px（既定）"),
+        new(17, "17 px"),
+        new(18, "18 px"),
+        new(20, "20 px"),
+        new(22, "22 px"),
+    ];
 
     /// <summary>「機能をペインに前面表示する」ときの配置の振る舞いの選択肢（メイン／サブ／ループ）。</summary>
-    public IReadOnlyList<PaneOpenBehaviorChoice> PaneOpenBehaviors { get; } = new[]
-    {
-        new PaneOpenBehaviorChoice(PaneOpenBehavior.Main, "メイン（左上と入れ替え・従来）"),
-        new PaneOpenBehaviorChoice(PaneOpenBehavior.Sub,  "サブ（サブと入れ替え・無ければメインの隣へ追加）"),
-        new PaneOpenBehaviorChoice(PaneOpenBehavior.Loop, "ループ（サブに表示・サブ起点ならメインへ繰り上げ）"),
-    };
+    public IReadOnlyList<Choice<PaneOpenBehavior>> PaneOpenBehaviors { get; } =
+    [
+        new(PaneOpenBehavior.Main, "メイン（左上と入れ替え・従来）"),
+        new(PaneOpenBehavior.Sub,  "サブ（サブと入れ替え・無ければメインの隣へ追加）"),
+        new(PaneOpenBehavior.Loop, "ループ（サブに表示・サブ起点ならメインへ繰り上げ）"),
+    ];
 
     /// <summary>サブペインをメインのどちら側に置くか（横に並べる＝右／縦に並べる＝下）の選択肢。</summary>
-    public IReadOnlyList<PaneSubDirectionChoice> PaneSubDirections { get; } = new[]
-    {
-        new PaneSubDirectionChoice(PaneSubDirection.Horizontal, "横に並べる（サブ＝右・既定）"),
-        new PaneSubDirectionChoice(PaneSubDirection.Vertical,   "縦に並べる（サブ＝下）"),
-    };
+    public IReadOnlyList<Choice<PaneSubDirection>> PaneSubDirections { get; } =
+    [
+        new(PaneSubDirection.Horizontal, "横に並べる（サブ＝右・既定）"),
+        new(PaneSubDirection.Vertical,   "縦に並べる（サブ＝下）"),
+    ];
 
     /// <summary>袖（右端のミニチュア一覧）の列数の選択肢。</summary>
-    public IReadOnlyList<WingColumnsChoice> WingColumnChoices { get; } = new[]
-    {
-        new WingColumnsChoice(1, "1列（既定）"),
-        new WingColumnsChoice(2, "2列（枚数優先・カードは小さくなる）"),
-    };
+    public IReadOnlyList<Choice<int>> WingColumnChoices { get; } =
+    [
+        new(1, "1列（既定）"),
+        new(2, "2列（枚数優先・カードは小さくなる）"),
+    ];
 
     /// <summary>コンボボックスで選択中の各項目。<c>SelectedItem</c> に双方向バインドする。</summary>
     [ObservableProperty] private PresetSwatch _selectedTheme;
@@ -76,10 +70,10 @@ public sealed partial class AppearanceViewModel : ObservableObject
     [ObservableProperty] private PresetSwatch _selectedEditorTheme;
     [ObservableProperty] private PresetSwatch _selectedPreviewTheme;
     [ObservableProperty] private PresetSwatch _selectedTerminalTheme;
-    [ObservableProperty] private PaneOpenBehaviorChoice _selectedPaneOpenBehavior;
-    [ObservableProperty] private PaneSubDirectionChoice _selectedPaneSubDirection;
-    [ObservableProperty] private WingColumnsChoice _selectedWingColumns;
-    [ObservableProperty] private FontSizeChoice _selectedFontSize;
+    [ObservableProperty] private Choice<PaneOpenBehavior> _selectedPaneOpenBehavior;
+    [ObservableProperty] private Choice<PaneSubDirection> _selectedPaneSubDirection;
+    [ObservableProperty] private Choice<int> _selectedWingColumns;
+    [ObservableProperty] private Choice<double> _selectedFontSize;
 
     /// <summary>アクセントカラーの上書き（"#RRGGBB"）。空ならテーマ既定。コンボボックスと任意指定の入力欄で共有する。</summary>
     [ObservableProperty] private string _accentColor = "";
@@ -209,7 +203,7 @@ public sealed partial class AppearanceViewModel : ObservableObject
 
         // 現在の基準フォントサイズ（未設定なら既定）に最も近いプリセットを選択に反映する。
         var effectiveSize = UiFontManager.Effective(ap.UiFontSize);
-        _selectedFontSize = FontSizes.OrderBy(c => Math.Abs(c.Size - effectiveSize)).First();
+        _selectedFontSize = FontSizes.OrderBy(c => Math.Abs(c.Value - effectiveSize)).First();
 
         _editorFontFamily = ap.EditorFontFamily ?? "";
         _editorFontSize = ap.EditorFontSize > 0 ? ap.EditorFontSize.ToString("0.#") : "";
@@ -234,7 +228,7 @@ public sealed partial class AppearanceViewModel : ObservableObject
     partial void OnSelectedThemeChanged(PresetSwatch value)
     {
         if (_applyingSet || value is null) return;
-        SelectSetFromList(value);
+        SelectSet(value, SaveMode.Deferred);
     }
 
     /// <summary>アクセント：選択を <see cref="AccentColor"/> 経由で適用する（空=テーマ既定）。</summary>
@@ -244,28 +238,29 @@ public sealed partial class AppearanceViewModel : ObservableObject
         AccentColor = value.Hex;
     }
 
-    partial void OnSelectedEditorThemeChanged(PresetSwatch value)
+    partial void OnSelectedEditorThemeChanged(PresetSwatch value) =>
+        ChangeTheme(_settings.Appearance.EditorTheme, value, key => _settings.Appearance.EditorTheme = key, "エディタのテーマを変更しました");
+
+    partial void OnSelectedPreviewThemeChanged(PresetSwatch value) =>
+        ChangeTheme(_settings.Appearance.MarkdownPreviewTheme, value, key => _settings.Appearance.MarkdownPreviewTheme = key, "プレビューのテーマを変更しました");
+
+    partial void OnSelectedTerminalThemeChanged(PresetSwatch value) =>
+        ChangeTheme(_settings.Appearance.TerminalTheme, value, key => _settings.Appearance.TerminalTheme = key, "ターミナルのテーマを変更しました");
+
+    private void ChangeTheme(string? current, PresetSwatch? value, Action<string> write, string message)
     {
-        if (_applyingSet) return;   // テーマひとそろいで当てている最中（ThemeSet.cs が保存・反映する）
-        if (value is null || string.Equals(_settings.Appearance.EditorTheme, value.Key, StringComparison.Ordinal)) return;
-        _settings.Appearance.EditorTheme = value.Key;
-        PersistAppearance("エディタのテーマを変更しました");
+        // テーマひとそろいで当てている最中は ThemeSet.cs が保存・反映する。
+        if (!_applyingSet && value is not null) Change(current, value.Key, write, message);
     }
 
-    partial void OnSelectedPreviewThemeChanged(PresetSwatch value)
+    /// <summary>設定の値が変わったときだけ、書いて保存する。</summary>
+    /// <param name="repaint">開いているエディタ・ターミナル・プレビュー（ホスト）へも反映を促す。</param>
+    private void Change<T>(T current, T value, Action<T> write, string message, bool repaint = true)
     {
-        if (_applyingSet) return;   // テーマひとそろいで当てている最中（ThemeSet.cs が保存・反映する）
-        if (value is null || string.Equals(_settings.Appearance.MarkdownPreviewTheme, value.Key, StringComparison.Ordinal)) return;
-        _settings.Appearance.MarkdownPreviewTheme = value.Key;
-        PersistAppearance("プレビューのテーマを変更しました");
-    }
-
-    partial void OnSelectedTerminalThemeChanged(PresetSwatch value)
-    {
-        if (_applyingSet) return;   // テーマひとそろいで当てている最中（ThemeSet.cs が保存・反映する）
-        if (value is null || string.Equals(_settings.Appearance.TerminalTheme, value.Key, StringComparison.Ordinal)) return;
-        _settings.Appearance.TerminalTheme = value.Key;
-        PersistAppearance("ターミナルのテーマを変更しました");
+        if (EqualityComparer<T>.Default.Equals(current, value)) return;
+        write(value);
+        Persist(message);
+        if (repaint) AppearanceChanged?.Invoke();
     }
 
     /// <summary>アクセント指定が変わったら検証して即時適用＆永続化。空ならテーマ既定へ戻す。
@@ -273,29 +268,19 @@ public sealed partial class AppearanceViewModel : ObservableObject
     partial void OnAccentColorChanged(string value)
     {
         var trimmed = value?.Trim() ?? "";
-        if (trimmed.Length == 0)
-        {
-            _settings.AccentColor = null;
-            _themeManager.ApplyAccentColor(null);
-            SyncAccentSelection("");
-            Persist("アクセントをテーマ既定に戻しました");
-            AppearanceChanged?.Invoke();
-            return;
-        }
-        if (!ThemeManager.IsValidColor(trimmed))
+        var color = trimmed.Length == 0 ? null : trimmed;
+        if (color is not null && !ThemeManager.IsValidColor(color))
         {
             Status = "無効なカラー指定です（例: #1E90FF）";
-            // 入力欄を直前に適用済みの値へ戻し、表示と実際の配色のずれを残さない。
-            // 背面フィールドを直接書き換えて OnAccentColorChanged の再入を避ける（エラー表示を保つ）。
-            _accentColor = _settings.AccentColor ?? "";
+            // 入力欄を直前に適用済みの値へ戻し、表示と実際の配色のずれを残さない（エラー表示は保つ）。
+            ReadSelections();
             OnPropertyChanged(nameof(AccentColor));
             return;
         }
-        _settings.AccentColor = trimmed;
-        _themeManager.ApplyAccentColor(trimmed);
+        _settings.AccentColor = color;
+        _themeManager.ApplyAccentColor(color);
         SyncAccentSelection(trimmed);
-        Persist("アクセントカラーを変更しました");
-        AppearanceChanged?.Invoke();
+        PersistAppearance(color is null ? "アクセントをテーマ既定に戻しました" : "アクセントカラーを変更しました");
     }
 
     /// <summary>コンボボックスの選択を現在のアクセント値に合わせる（一致が無ければ null＝任意指定中）。
@@ -309,45 +294,39 @@ public sealed partial class AppearanceViewModel : ObservableObject
 
     /// <summary>ペイン前面表示の配置の振る舞い：選択を即時反映＆永続化する（<see cref="AppearanceChanged"/> は不要
     /// ＝次回の前面化から効くので、開いているタブの再描画は起こさない）。</summary>
-    partial void OnSelectedPaneOpenBehaviorChanged(PaneOpenBehaviorChoice value)
+    partial void OnSelectedPaneOpenBehaviorChanged(Choice<PaneOpenBehavior> value)
     {
-        if (value is null || _settings.PaneOpenBehavior == value.Value) return;
-        _settings.PaneOpenBehavior = value.Value;
-        Persist("ペインの表示方法を変更しました");
+        if (value is not null)
+            Change(_settings.PaneOpenBehavior, value.Value, v => _settings.PaneOpenBehavior = v, "ペインの表示方法を変更しました", repaint: false);
     }
 
     /// <summary>サブペインの位置（横＝右／縦＝下）：選択を即時反映＆永続化する。既存の配置は動かさず、
     /// 次回の前面化（サブ／ループ）から効く。</summary>
-    partial void OnSelectedPaneSubDirectionChanged(PaneSubDirectionChoice value)
+    partial void OnSelectedPaneSubDirectionChanged(Choice<PaneSubDirection> value)
     {
-        if (value is null || _settings.PaneSubDirection == value.Value) return;
-        _settings.PaneSubDirection = value.Value;
-        Persist(value.Value == PaneSubDirection.Vertical
-            ? "サブペインを下（縦に並べる）にしました"
-            : "サブペインを右（横に並べる）にしました");
+        if (value is not null)
+            Change(_settings.PaneSubDirection, value.Value, v => _settings.PaneSubDirection = v, value.Value == PaneSubDirection.Vertical
+                ? "サブペインを下（縦に並べる）にしました" : "サブペインを右（横に並べる）にしました", repaint: false);
     }
 
     /// <summary>袖の列数：選択を即時反映＆永続化する。袖のカードはコードビハインドで幅を決めて組むため、
     /// <see cref="AppearanceChanged"/> でホスト（ShellWindow）に袖の組み直しを促す。</summary>
-    partial void OnSelectedWingColumnsChanged(WingColumnsChoice value)
+    partial void OnSelectedWingColumnsChanged(Choice<int> value)
     {
-        if (value is null || _settings.Appearance.WingColumns == value.Value) return;
-        _settings.Appearance.WingColumns = value.Value;
-        Persist($"袖を{value.Value}列表示にしました");
-        AppearanceChanged?.Invoke();
+        if (value is not null)
+            Change(_settings.Appearance.WingColumns, value.Value, v => _settings.Appearance.WingColumns = v, $"袖を{value.Value}列表示にしました");
     }
 
     /// <summary>アプリ UI の基準フォントサイズ：選択を即時適用＆永続化する。DynamicResource 参照のため
     /// 開いている画面へその場で反映される（エディタ／ターミナルの個別フォント設定とは連動しない）。
     /// 袖／俯瞰カードの名札のようにコードビハインドで <see cref="UiFontManager.Scaled"/> を使う箇所は
     /// DynamicResource が効かないため、<see cref="AppearanceChanged"/> でホストに組み直しを促す。</summary>
-    partial void OnSelectedFontSizeChanged(FontSizeChoice value)
+    partial void OnSelectedFontSizeChanged(Choice<double> value)
     {
-        if (value is null || _settings.Appearance.UiFontSize == value.Size) return;
-        _settings.Appearance.UiFontSize = value.Size;
-        _UiFontManager.Apply(value.Size);
-        Persist("文字サイズを変更しました");
-        AppearanceChanged?.Invoke();
+        if (value is null || _settings.Appearance.UiFontSize == value.Value) return;
+        _settings.Appearance.UiFontSize = value.Value;
+        _UiFontManager.Apply(value.Value);
+        PersistAppearance("文字サイズを変更しました");
     }
 
     partial void OnEditorFontFamilyChanged(string value)
@@ -357,9 +336,7 @@ public sealed partial class AppearanceViewModel : ObservableObject
     }
 
     partial void OnEditorFontSizeChanged(string value) =>
-        ApplyFontSize(value, v => _settings.Appearance.EditorFontSize = v,
-            () => _settings.Appearance.EditorFontSize, () => _editorFontSize,
-            v => _editorFontSize = v, nameof(EditorFontSize), "エディタのフォントサイズを変更しました");
+        ApplyFontSize(value, v => _settings.Appearance.EditorFontSize = v, nameof(EditorFontSize), "エディタのフォントサイズを変更しました");
 
     partial void OnTerminalFontFamilyChanged(string value)
     {
@@ -368,82 +345,51 @@ public sealed partial class AppearanceViewModel : ObservableObject
     }
 
     partial void OnTerminalFontSizeChanged(string value) =>
-        ApplyFontSize(value, v => _settings.Appearance.TerminalFontSize = v,
-            () => _settings.Appearance.TerminalFontSize, () => _terminalFontSize,
-            v => _terminalFontSize = v, nameof(TerminalFontSize), "ターミナルのフォントサイズを変更しました");
+        ApplyFontSize(value, v => _settings.Appearance.TerminalFontSize = v, nameof(TerminalFontSize), "ターミナルのフォントサイズを変更しました");
 
-    partial void OnTerminalFontLigaturesChanged(bool value)
-    {
-        if (_settings.Appearance.TerminalFontLigatures == value) return;
-        _settings.Appearance.TerminalFontLigatures = value;
-        PersistAppearance(value ? "ターミナルの合字を有効にしました" : "ターミナルの合字を無効にしました");
-    }
+    partial void OnTerminalFontLigaturesChanged(bool value) =>
+        Change(_settings.Appearance.TerminalFontLigatures, value, v => _settings.Appearance.TerminalFontLigatures = v,
+            value ? "ターミナルの合字を有効にしました" : "ターミナルの合字を無効にしました");
 
-    partial void OnTerminalLineTimeOnHoverChanged(bool value)
-    {
-        if (_settings.Appearance.TerminalLineTimeOnHover == value) return;
-        _settings.Appearance.TerminalLineTimeOnHover = value;
-        PersistAppearance(value ? "ターミナルの行に出た時刻を出します" : "ターミナルの行に出た時刻を出しません");
-    }
+    partial void OnTerminalLineTimeOnHoverChanged(bool value) =>
+        Change(_settings.Appearance.TerminalLineTimeOnHover, value, v => _settings.Appearance.TerminalLineTimeOnHover = v,
+            value ? "ターミナルの行に出た時刻を出します" : "ターミナルの行に出た時刻を出しません");
 
-    partial void OnClaudeReadsTerminalOutputChanged(bool value)
-    {
-        if (_settings.ClaudeReadsTerminalOutput == value) return;
-        _settings.ClaudeReadsTerminalOutput = value;
-        Persist(value
+    partial void OnClaudeReadsTerminalOutputChanged(bool value) =>
+        Change(_settings.ClaudeReadsTerminalOutput, value, v => _settings.ClaudeReadsTerminalOutput = v, value
             ? "ターミナルの出力を Claude が読めるようにしました（次に起動した claude から）"
-            : "ターミナルの出力を Claude に読ませないようにしました");
-    }
+            : "ターミナルの出力を Claude に読ませないようにしました", repaint: false);
 
-    partial void OnClaudeCodeIdeIntegrationChanged(bool value)
-    {
-        if (_settings.ClaudeCodeIdeIntegration == value) return;
-        _settings.ClaudeCodeIdeIntegration = value;
-        Persist(value
+    partial void OnClaudeCodeIdeIntegrationChanged(bool value) =>
+        Change(_settings.ClaudeCodeIdeIntegration, value, v => _settings.ClaudeCodeIdeIntegration = v, value
             ? "Claude Code との IDE 連携を有効にしました（Loomo の再起動後に効きます）"
-            : "Claude Code との IDE 連携を無効にしました（Loomo の再起動後に効きます）");
-    }
+            : "Claude Code との IDE 連携を無効にしました（Loomo の再起動後に効きます）", repaint: false);
 
-    partial void OnNotifyLongTerminalCommandsChanged(bool value)
-    {
-        if (_settings.NotifyLongTerminalCommands == value) return;
-        _settings.NotifyLongTerminalCommands = value;
-        Persist(value
+    partial void OnNotifyLongTerminalCommandsChanged(bool value) =>
+        Change(_settings.NotifyLongTerminalCommands, value, v => _settings.NotifyLongTerminalCommands = v, value
             ? "時間のかかったコマンドが見ていない間に終わったら知らせます"
-            : "時間のかかったコマンドの終わりを知らせません");
-    }
+            : "時間のかかったコマンドの終わりを知らせません", repaint: false);
 
-    partial void OnPersistentTerminalSessionsChanged(bool value)
-    {
-        if (_settings.PersistentTerminalSessions == value) return;
-        _settings.PersistentTerminalSessions = value;
-        Persist(value
+    partial void OnPersistentTerminalSessionsChanged(bool value) =>
+        Change(_settings.PersistentTerminalSessions, value, v => _settings.PersistentTerminalSessions = v, value
             ? "ターミナルを閉じても残すようにしました（次に開くタブから）"
-            : "ターミナルを Loomo と一緒に終わらせるようにしました（次に開くタブから）");
-    }
+            : "ターミナルを Loomo と一緒に終わらせるようにしました（次に開くタブから）", repaint: false);
 
     /// <summary>フォントサイズ入力を検証して設定へ反映する。空なら既定(0)へ、数値なら適用、
     /// 不正値は直前値へ戻す（<see cref="OnAccentColorChanged"/> と同じ戻し方）。</summary>
-    private void ApplyFontSize(
-        string value, Action<double> set, Func<double> get,
-        Func<string> getField, Action<string> setField, string propertyName, string message)
+    private void ApplyFontSize(string value, Action<double> write, string propertyName, string message)
     {
         var trimmed = value?.Trim() ?? "";
-        if (trimmed.Length == 0)
-        {
-            set(0);
-            PersistAppearance("フォントサイズを既定に戻しました");
-            return;
-        }
-        if (!double.TryParse(trimmed, out var size) || size < 4 || size > 96)
+        var size = 0d;
+        if (trimmed.Length > 0 && (!double.TryParse(trimmed, out size) || size < 4 || size > 96))
         {
             Status = "無効なフォントサイズです（4〜96）";
-            setField(get() > 0 ? get().ToString("0.#") : "");
+            ReadSelections();
             OnPropertyChanged(propertyName);
             return;
         }
-        set(size);
-        PersistAppearance(message);
+        write(size);
+        PersistAppearance(trimmed.Length == 0 ? "フォントサイズを既定に戻しました" : message);
     }
 
     /// <summary>
@@ -452,10 +398,7 @@ public sealed partial class AppearanceViewModel : ObservableObject
     /// 保存したときに<b>ついでに</b>書かれる——つまり「再起動で戻ることもあるし残ることもある」になる。
     /// 状態メッセージは出さない（オーバーレイを開いていないので誰も読まない）。
     /// </summary>
-    public void SaveOutsideOverlay()
-    {
-        try { _store.Save(_settings); } catch { /* 保存失敗でも in-memory は反映済み */ }
-    }
+    public void SaveOutsideOverlay() => SettingsStore.Change(_store, _settings);
 
     /// <summary>外観（エディタ/プレビュー/ターミナル）の変更を保存し、ホストへ即時反映を促す。</summary>
     private void PersistAppearance(string message)
@@ -464,80 +407,19 @@ public sealed partial class AppearanceViewModel : ObservableObject
         AppearanceChanged?.Invoke();
     }
 
-    private void Persist(string message)
-    {
-        try
-        {
-            _store.Save(_settings);
-            Status = message;
-        }
-        catch (Exception ex)
-        {
-            Status = $"保存に失敗しました: {ex.Message}";
-        }
-    }
+    private void Persist(string message) => Status = SettingsStore.SaveMessage(_store, _settings, message);
 
     /// <summary>配色プリセット1つ。コンボボックスの色チップ用の代表色（背景／アクセント／文字）を持つ。
     /// アプリ全体テーマ・エディタ・ターミナル・プレビューで共通。<see cref="Key"/> は永続化値／照合キー。</summary>
-    public sealed class PresetSwatch
+    public sealed record PresetSwatch(string Key, string Name, string Bg, string Accent, string Fg)
     {
-        public string Key { get; }
-        public string Name { get; }
-        public string Bg { get; }
-        public string Accent { get; }
-        public string Fg { get; }
-
         /// <summary>明色か（背景の明るさ。自分のテーマも同じ物差しで分ける）。</summary>
         public bool IsLight => CustomThemeFormat.IsLightBackground(CustomThemeFormat.Parse(Bg));
-
-        public PresetSwatch(string key, string name, string bg, string accent, string fg)
-        {
-            Key = key; Name = name; Bg = bg; Accent = accent; Fg = fg;
-        }
     }
 
-    /// <summary>アプリ UI の基準フォントサイズの選択肢1つ（コンボボックス用）。<see cref="Size"/> が永続化値（本文の px）。</summary>
-    public sealed class FontSizeChoice
-    {
-        public double Size { get; }
-        public string Name { get; }
-
-        public FontSizeChoice(double size, string name) { Size = size; Name = name; }
-    }
-
-    /// <summary>ペイン前面表示の配置の振る舞いの選択肢1つ（コンボボックス用）。<see cref="Value"/> が永続化値。</summary>
-    public sealed class PaneOpenBehaviorChoice
-    {
-        public PaneOpenBehavior Value { get; }
-        public string Name { get; }
-
-        public PaneOpenBehaviorChoice(PaneOpenBehavior value, string name) { Value = value; Name = name; }
-    }
-
-    /// <summary>サブペインの位置（並べ方）の選択肢1つ（コンボボックス用）。<see cref="Value"/> が永続化値。</summary>
-    public sealed class PaneSubDirectionChoice
-    {
-        public PaneSubDirection Value { get; }
-        public string Name { get; }
-
-        public PaneSubDirectionChoice(PaneSubDirection value, string name) { Value = value; Name = name; }
-    }
-
-    /// <summary>袖の列数の選択肢1つ（コンボボックス用）。<see cref="Value"/> が永続化値（列数）。</summary>
-    public sealed class WingColumnsChoice
-    {
-        public int Value { get; }
-        public string Name { get; }
-
-        public WingColumnsChoice(int value, string name) { Value = value; Name = name; }
-    }
+    /// <summary>コンボボックスの選択肢1つ。<see cref="Value"/> が永続化値。</summary>
+    public sealed record Choice<T>(T Value, string Name);
 
     /// <summary>アクセントのプリセット1つ。Hex が空文字なら「テーマ既定」。</summary>
-    public sealed class AccentSwatch
-    {
-        public string Name { get; }
-        public string Hex { get; }
-
-        public AccentSwatch(string name, string hex) { Name = name; Hex = hex; }
-    }
+    public sealed record AccentSwatch(string Name, string Hex);
 }

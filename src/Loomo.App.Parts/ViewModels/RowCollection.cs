@@ -20,4 +20,11 @@ public sealed class RowCollection<T> : ObservableCollection<T>
         OnPropertyChanged(new PropertyChangedEventArgs("Item[]"));
         OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
     }
+
+    /// <summary>中身が同じなら触らない（更新で選択・開閉・スクロールを壊さない）。</summary>
+    public void ReplaceIfChanged(IReadOnlyList<T> rows)
+    {
+        if (Count != rows.Count || !this.SequenceEqual(rows))
+            ReplaceAll(rows);
+    }
 }

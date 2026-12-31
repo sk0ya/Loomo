@@ -1,15 +1,6 @@
-using sk0ya.Loomo.App.Views;
-using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.IO;
-using System.Linq;
-using System.Text;
-using System.Windows;
-using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using sk0ya.Loomo.App.Services;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
@@ -38,7 +29,7 @@ public sealed partial class UserThemeEditorViewModel : ObservableObject, IDispos
     public IReadOnlyList<KindTab> Kinds { get; } =
         ThemeSchemas.All.Select(s => new KindTab(s.Kind, s.Title)).ToArray();
 
-    public ObservableCollection<AppearanceViewModel.PresetSwatch> Items { get; } = new();
+    public RowCollection<AppearanceViewModel.PresetSwatch> Items { get; } = new();
     public ObservableCollection<ColorSlotViewModel> Slots { get; } = new();
 
     [ObservableProperty] private KindTab _selectedKind;
@@ -104,9 +95,7 @@ public sealed partial class UserThemeEditorViewModel : ObservableObject, IDispos
         IsDirty = false;
         RefreshItems();
         var current = UserThemes.IsUserKey(selectedKey) ? selectedKey!.Trim()[CustomTheme.KeyPrefix.Length..] : null;
-        _loading = true;
-        SelectedItem = Items.FirstOrDefault(i => string.Equals(i.Key, current, StringComparison.OrdinalIgnoreCase)) ?? Items.FirstOrDefault();
-        _loading = false;
+        Quietly(() => SelectedItem = Items.FirstOrDefault(i => string.Equals(i.Key, current, StringComparison.OrdinalIgnoreCase)) ?? Items.FirstOrDefault());
         HasTheme = SelectedItem is not null;
         if (SelectedItem is { } item) LoadFromFile(item.Key);
         else Recompute();
@@ -120,7 +109,7 @@ public sealed partial class UserThemeEditorViewModel : ObservableObject, IDispos
         // 書き切れなかったら切り替えない（下書きは読み込んだ元＝前の種類のテーマへ書く。種類はもう新しい値）。
         if (!Flush())
         {
-            Application.Current?.Dispatcher.BeginInvoke(() => { _loading = true; SelectedKind = oldValue; _loading = false; });
+            Application.Current?.Dispatcher.BeginInvoke(() => Quietly(() => SelectedKind = oldValue));
             return;
         }
         EnterKind();
@@ -129,16 +118,12 @@ public sealed partial class UserThemeEditorViewModel : ObservableObject, IDispos
     private void RefreshItems()
     {
         var keep = SelectedItem?.Key;
-        var wasLoading = _loading;
-        _loading = true;
-        Items.Clear();
-        foreach (var t in UserThemes.All(Kind).OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase))
+        Quietly(() =>
         {
-            var chip = AppearanceViewModel.Chip(t);
-            Items.Add(new AppearanceViewModel.PresetSwatch(t.Id, t.Name, chip.Bg, chip.Accent, chip.Fg));
-        }
-        SelectedItem = Items.FirstOrDefault(i => string.Equals(i.Key, keep, StringComparison.OrdinalIgnoreCase));
-        _loading = wasLoading;
+            Items.ReplaceAll(UserThemes.All(Kind).OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)
+                .Select(t => AppearanceViewModel.Chip(t) with { Key = t.Id, Name = t.Name }));
+            SelectedItem = Items.FirstOrDefault(i => string.Equals(i.Key, keep, StringComparison.OrdinalIgnoreCase));
+        });
         HasTheme = SelectedItem is not null;
     }
 
@@ -149,7 +134,7 @@ public sealed partial class UserThemeEditorViewModel : ObservableObject, IDispos
         RefreshItems();
         if (SelectedItem is not { } item || IsDirty || !string.Equals(item.Key, _draftId, StringComparison.OrdinalIgnoreCase)) return;
         string text;
-        try { text = File.ReadAllText(PathOf(_draft.Kind, item.Key)); }
+        try { text = File.ReadAllText(UserThemes.PathOf(_draft.Kind, item.Key)); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return; }
         if (text != _lastWritten) LoadFromFile(item.Key);
     }
@@ -160,7 +145,7 @@ public sealed partial class UserThemeEditorViewModel : ObservableObject, IDispos
         // 選択はもう新しいテーマへ移っているが、下書きは読み込んだ元（_draftId）へ書くので取り違えない。
         if (!Flush())
         {
-            Application.Current?.Dispatcher.BeginInvoke(() => { _loading = true; SelectedItem = oldValue; _loading = false; });
+            Application.Current?.Dispatcher.BeginInvoke(() => Quietly(() => SelectedItem = oldValue));
             return;
         }
         HasTheme = newValue is not null;
@@ -174,13 +159,11 @@ public sealed partial class UserThemeEditorViewModel : ObservableObject, IDispos
         return !IsDirty || SaveCore();
     }
 
-    private static string PathOf(CustomThemeKind kind, string id) => Path.Combine(UserThemes.FolderFor(kind), id + ".json");
-
     private void LoadFromFile(string id)
     {
         try
         {
-            var text = File.ReadAllText(PathOf(Kind, id));
+            var text = File.ReadAllText(UserThemes.PathOf(Kind, id));
             var draft = CustomThemeDraft.FromJson(Kind, text);
             _draftId = id;
             _lastWritten = text;
@@ -198,11 +181,12 @@ public sealed partial class UserThemeEditorViewModel : ObservableObject, IDispos
 
     private void LoadDraft(CustomThemeDraft draft)
     {
-        _loading = true;
-        _draft = draft;
-        Name = draft.Name;
-        foreach (var slot in Slots) slot.Load(draft.Values.GetValueOrDefault(slot.Key));
-        _loading = false;
+        Quietly(() =>
+        {
+            _draft = draft;
+            Name = draft.Name;
+            foreach (var slot in Slots) slot.Load(draft.Values.GetValueOrDefault(slot.Key));
+        });
         IsDirty = false;
         Recompute();
     }
@@ -298,22 +282,32 @@ public sealed partial class UserThemeEditorViewModel : ObservableObject, IDispos
 
     private void CreateFile(CustomThemeDraft draft, string message)
     {
-        try
+        Try("作れませんでした", () =>
         {
-            var folder = UserThemes.FolderFor(Kind);
-            Directory.CreateDirectory(folder);
-            var id = "my-theme";
-            for (var i = 2; File.Exists(Path.Combine(folder, id + ".json")); i++) id = $"my-theme-{i}";
-            File.WriteAllText(PathOf(Kind, id), draft.ToJson(), new UTF8Encoding(false));
-            UserThemes.Reload();
+            var id = UserThemes.Create(draft);
             RefreshItems();
             SelectedItem = Items.FirstOrDefault(i => i.Key == id);
             Status = message;
-        }
+        });
+    }
+
+    private bool Try(string failure, Action act)
+    {
+        try { act(); return true; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Status = $"作れませんでした: {ex.Message}";
+            Status = $"{failure}: {ex.Message}";
+            return false;
         }
+    }
+
+    /// <summary>選び直しても読み込み・保存を起こさずに書き換える。</summary>
+    private void Quietly(Action change)
+    {
+        var was = _loading;
+        _loading = true;
+        try { change(); }
+        finally { _loading = was; }
     }
 
     /// <summary>下書きを、読み込んだ元のテーマ（種類と id）へ書く。切り替えの途中で種類・選択がもう新しい値に
@@ -322,22 +316,13 @@ public sealed partial class UserThemeEditorViewModel : ObservableObject, IDispos
     {
         _saveTimer.Stop();
         if (_draftId is not { } id) return false;
-        try
+        return Try("保存できませんでした", () =>
         {
-            var json = _draft.ToJson();
-            File.WriteAllText(PathOf(_draft.Kind, id), json, new UTF8Encoding(false));
-            _lastWritten = json;
+            _lastWritten = UserThemes.Write(_draft, id);
             IsDirty = false;
-            UserThemes.Reload();
             if (_draft.Kind == Kind) RefreshItems();
             Status = "自動で保存しました";
-            return true;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Status = $"保存できませんでした: {ex.Message}";
-            return false;
-        }
+        });
     }
 
     /// <summary>外観パネルのこの種類の欄でこのテーマを選ぶ。</summary>
@@ -365,22 +350,17 @@ public sealed partial class UserThemeEditorViewModel : ObservableObject, IDispos
         if (_draftId is not { } id) return;
         if (Dialogs.Message($"「{Name}」を削除しますか？", "自分のテーマ",
                 MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
-        try
+        Try("削除できませんでした", () =>
         {
             _saveTimer.Stop();
-            File.Delete(PathOf(_draft.Kind, id));
+            UserThemes.Delete(_draft.Kind, id);
             IsDirty = false;
             _draftId = null;
-            UserThemes.Reload();
             RefreshItems();
             SelectedItem = Items.FirstOrDefault();
             HasTheme = SelectedItem is not null;
             Status = "削除しました";
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Status = $"削除できませんでした: {ex.Message}";
-        }
+        });
     }
 
     [RelayCommand]
@@ -390,7 +370,7 @@ public sealed partial class UserThemeEditorViewModel : ObservableObject, IDispos
     [RelayCommand]
     private void OpenJson()
     {
-        if (_draftId is { } id && Flush()) _appearance.RequestOpenFile(PathOf(_draft.Kind, id));
+        if (_draftId is { } id && Flush()) _appearance.RequestOpenFile(UserThemes.PathOf(_draft.Kind, id));
     }
 }
 

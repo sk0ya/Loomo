@@ -1,11 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Windows;
-using System.Windows.Threading;
-using sk0ya.Loomo.App.Services;
-using sk0ya.Loomo.Core.Models;
-
 namespace sk0ya.Loomo.App.ViewModels;
 
 /// <summary>カラーテーマを「部屋ひとそろい」で当てる（2026-12-23）。アプリの画面のテーマを 1 つ選ぶと、同じ名前の
@@ -31,15 +23,21 @@ public sealed partial class AppearanceViewModel
         new(SelectedTheme, SelectedEditorTheme, SelectedTerminalTheme, SelectedPreviewTheme);
 
     /// <summary>試しに当てる（保存しない）。</summary>
-    public void TryThemeSet(PresetSwatch app) => SelectSet(app, save: SaveMode.None);
+    public void TryThemeSet(PresetSwatch app) => SelectSet(app, SaveMode.None);
 
     /// <summary>決める：当てて保存する。</summary>
-    public void CommitThemeSet(PresetSwatch app) => SelectSet(app, save: SaveMode.Now);
+    public void CommitThemeSet(PresetSwatch app) => SelectSet(app, SaveMode.Now);
 
     /// <summary>試す前へ戻す（保存は試している間にしていないので、戻すだけ）。</summary>
     public void RestoreThemeSet(ThemeSetSnapshot s)
     {
         _saveTimer?.Stop();
+        ApplySet(s);
+    }
+
+    /// <summary>4 欄をまとめて選び、設定（メモリ上）へ書いて塗り替えを予約する。</summary>
+    private void ApplySet(ThemeSetSnapshot s)
+    {
         _applyingSet = true;
         try
         {
@@ -49,7 +47,7 @@ public sealed partial class AppearanceViewModel
             SelectedPreviewTheme = s.Preview;
         }
         finally { _applyingSet = false; }
-        WriteSet(s.App, s.Editor.Key, s.Terminal.Key, s.Preview.Key);
+        WriteSet(s);
         ScheduleApply(s.App);
     }
 
@@ -146,26 +144,12 @@ public sealed partial class AppearanceViewModel
 
     private enum SaveMode { None, Deferred, Now }
 
-    /// <summary>設定の一覧から選んだ（クリック・矢印）：当てて、少し待ってから保存する（矢印で送り続ける間は書かない）。</summary>
-    private void SelectSetFromList(PresetSwatch app) => SelectSet(app, SaveMode.Deferred);
-
     private void SelectSet(PresetSwatch app, SaveMode save)
     {
-        var editor = Same(EditorThemes, app.Key) ?? SelectedEditorTheme;
-        var terminal = Same(TerminalThemes, app.Key) ?? SelectedTerminalTheme;
-        var preview = Same(PreviewThemes, UserThemes.IsUserKey(app.Key) ? null : MarkdownPage.PreviewTheme(app.Key).Key) ?? SelectedPreviewTheme;
-        _applyingSet = true;
-        try
-        {
-            SelectedTheme = app;
-            SelectedEditorTheme = editor;
-            SelectedTerminalTheme = terminal;
-            SelectedPreviewTheme = preview;
-        }
-        finally { _applyingSet = false; }
-        WriteSet(app, editor.Key, terminal.Key, preview.Key);
-        ScheduleApply(app);
-
+        ApplySet(new(app,
+            Same(EditorThemes, app.Key) ?? SelectedEditorTheme,
+            Same(TerminalThemes, app.Key) ?? SelectedTerminalTheme,
+            Same(PreviewThemes, UserThemes.IsUserKey(app.Key) ? null : MarkdownPage.PreviewTheme(app.Key).Key) ?? SelectedPreviewTheme));
         Save(save, $"テーマを「{app.Name}」にしました");
     }
 
@@ -205,18 +189,18 @@ public sealed partial class AppearanceViewModel
             : choices.FirstOrDefault(c => string.Equals(c.Key, key, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>設定（メモリ上）へ書く。ファイルへの保存は <see cref="Persist"/> の仕事。</summary>
-    private void WriteSet(PresetSwatch app, string editor, string terminal, string preview)
+    private void WriteSet(ThemeSetSnapshot s)
     {
-        if (UserThemes.TryGet(CustomThemeKind.App, app.Key) is { } user)
+        if (UserThemes.TryGet(CustomThemeKind.App, s.App.Key) is { } user)
             _settings.UserTheme = user.Id;
-        else if (Enum.TryParse<AppTheme>(app.Key, out var theme))
+        else if (Enum.TryParse<AppTheme>(s.App.Key, out var theme))
         {
             _settings.UserTheme = null;
             _settings.Theme = theme;
         }
-        _settings.Appearance.EditorTheme = editor;
-        _settings.Appearance.TerminalTheme = terminal;
-        _settings.Appearance.MarkdownPreviewTheme = preview;
+        _settings.Appearance.EditorTheme = s.Editor.Key;
+        _settings.Appearance.TerminalTheme = s.Terminal.Key;
+        _settings.Appearance.MarkdownPreviewTheme = s.Preview.Key;
     }
 
     /// <summary>塗り替えは最後に選んだ 1 つだけ（矢印を押し続けたときに途中のテーマを全部塗らない）。

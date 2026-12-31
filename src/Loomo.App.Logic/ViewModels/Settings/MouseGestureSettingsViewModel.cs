@@ -1,10 +1,5 @@
-﻿using System.Collections.ObjectModel;
-using CommunityToolkit.Mvvm.ComponentModel;
+﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using sk0ya.Loomo.App.Input;
-using sk0ya.Loomo.App.Services;
-using sk0ya.Loomo.Core.Settings;
-using sk0ya.Loomo.Services.Settings;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
@@ -27,61 +22,44 @@ public sealed partial class MouseGestureSettingsViewModel : ObservableObject
     }
 
     /// <summary>ジェスチャーに結べるコマンド（ブラウザのもの＋設定から足したスクリプト）。</summary>
-    public ObservableCollection<GestureCommandChoice> Commands { get; } = new();
+    public RowCollection<GestureCommandChoice> Commands { get; } = new();
 
     /// <summary>設定から足したスクリプトのコマンド。</summary>
-    public ObservableCollection<BrowserScriptRowViewModel> Scripts { get; } = new();
+    public RowCollection<BrowserScriptRowViewModel> Scripts { get; } = new();
 
-    [ObservableProperty]
-    private string _newScriptTitle = "";
+    [ObservableProperty] private string _newScriptTitle = "";
 
-    [ObservableProperty]
-    private string _newScriptBody = "";
+    [ObservableProperty] private string _newScriptBody = "";
 
     /// <summary>足すときに一緒に結ぶ向き（任意）。</summary>
-    [ObservableProperty]
-    private string _newScriptGesture = "";
+    [ObservableProperty] private string _newScriptGesture = "";
 
-    public ObservableCollection<MouseGestureRowViewModel> Rows { get; } = new();
+    public RowCollection<MouseGestureRowViewModel> Rows { get; } = new();
 
-    [ObservableProperty]
-    private bool _enabled;
+    [ObservableProperty] private bool _enabled;
 
     /// <summary>追加欄：向き（↓→ も DR も受ける）。</summary>
-    [ObservableProperty]
-    private string _newGesture = "";
+    [ObservableProperty] private string _newGesture = "";
 
-    [ObservableProperty]
-    private GestureCommandChoice? _newCommand;
+    [ObservableProperty] private GestureCommandChoice? _newCommand;
 
-    [ObservableProperty]
-    private string _status = "";
+    [ObservableProperty] private string _status = "";
 
     /// <summary>見ていないタブを休ませるまでの長さの選択肢（<see cref="BrowserTabSleepPolicy"/>）。</summary>
     public IReadOnlyList<BrowserTabSleepChoice> TabSleepChoices => BrowserTabSleepPolicy.Choices;
 
-    [ObservableProperty]
-    private BrowserTabSleepChoice? _tabSleep;
+    [ObservableProperty] private BrowserTabSleepChoice? _tabSleep;
 
     partial void OnTabSleepChanged(BrowserTabSleepChoice? value)
     {
         if (_loading || value is null || _settings.BrowserTabSleepMinutes == value.Minutes) return;
         _settings.BrowserTabSleepMinutes = value.Minutes;
         var message = value.Minutes <= 0 ? "保存しました：見ていないタブを休ませません" : $"保存しました：裏に回ってから {value.Name}たったタブを休ませます";
-        try
-        {
-            _store?.Save(_settings);
-            TabSleepStatus = message;
-        }
-        catch (Exception ex)
-        {
-            TabSleepStatus = $"保存に失敗しました: {ex.Message}";
-        }
+        TabSleepStatus = SettingsStore.SaveMessage(_store, _settings, message);
     }
 
     /// <summary>休ませる長さを変えた結果（欄のすぐ下に出す）。</summary>
-    [ObservableProperty]
-    private string _tabSleepStatus = "";
+    [ObservableProperty] private string _tabSleepStatus = "";
 
     partial void OnEnabledChanged(bool value)
     {
@@ -95,7 +73,7 @@ public sealed partial class MouseGestureSettingsViewModel : ObservableObject
     {
         if (ParseGesture(NewGesture) is not { } gesture)
         {
-            Status = "向きは ↑↓←→ か U/D/L/R で、8 画までで入れてください（例：↓→ / DR）。";
+            Status = BadGesture;
             return;
         }
         if (NewCommand is null)
@@ -103,8 +81,7 @@ public sealed partial class MouseGestureSettingsViewModel : ObservableObject
             Status = "コマンドを選んでください。";
             return;
         }
-        _settings.MouseGestures.Bindings.Remove(ExistingKey(gesture) ?? gesture);
-        _settings.MouseGestures.Bindings[gesture] = NewCommand.Id;
+        Bind(gesture, NewCommand.Id);
         NewGesture = "";
         Reload();
         Persist($"{BrowserMouseGesture.Arrows(gesture)} に「{NewCommand.Title}」を割り当てました");
@@ -138,16 +115,13 @@ public sealed partial class MouseGestureSettingsViewModel : ObservableObject
         string? gesture = null;
         if (!string.IsNullOrWhiteSpace(NewScriptGesture) && (gesture = ParseGesture(NewScriptGesture)) is null)
         {
-            Status = "向きは ↑↓←→ か U/D/L/R で、8 画までで入れてください（例：↓→ / DR）。";
+            Status = BadGesture;
             return;
         }
         var command = new BrowserScriptCommand { Id = BrowserScriptCommand.NewId(), Title = NewScriptTitle.Trim(), Script = NewScriptBody.Trim() };
         _settings.BrowserScripts.Add(command);
         if (gesture is not null)
-        {
-            _settings.MouseGestures.Bindings.Remove(ExistingKey(gesture) ?? gesture);
-            _settings.MouseGestures.Bindings[gesture] = command.Id;
-        }
+            Bind(gesture, command.Id);
         NewScriptTitle = NewScriptBody = NewScriptGesture = "";
         CommandsChanged();
         Persist(gesture is null
@@ -211,8 +185,15 @@ public sealed partial class MouseGestureSettingsViewModel : ObservableObject
         return BrowserMouseGesture.Normalize(letters);
     }
 
-    private string? ExistingKey(string gesture)
-        => _settings.MouseGestures.Bindings.Keys.FirstOrDefault(k => BrowserMouseGesture.Normalize(k) == gesture);
+    private const string BadGesture = "向きは ↑↓←→ か U/D/L/R で、8 画までで入れてください（例：↓→ / DR）。";
+
+    /// <summary>向きにコマンドを結ぶ（同じ向きの前の割り当ては、書き方が違っても外す）。</summary>
+    private void Bind(string gesture, string command)
+    {
+        var bindings = _settings.MouseGestures.Bindings;
+        bindings.Remove(bindings.Keys.FirstOrDefault(k => BrowserMouseGesture.Normalize(k) == gesture) ?? gesture);
+        bindings[gesture] = command;
+    }
 
     /// <summary>設定が外で変わった：欄へ写し直す。</summary>
     public void TakeInOutsideChange() => Load();
@@ -236,41 +217,23 @@ public sealed partial class MouseGestureSettingsViewModel : ObservableObject
         try
         {
             var selected = NewCommand?.Id;
-            Commands.Clear();
-            foreach (var c in CommandCatalog.WithUserCommands(_settings)
-                         .Where(c => c.Id.StartsWith("browser.", StringComparison.Ordinal) || c.Id == "tab.newBrowser"))
-                Commands.Add(new GestureCommandChoice(c.Id, c.Title));
+            Commands.ReplaceAll(CommandCatalog.WithUserCommands(_settings)
+                .Where(c => c.Id.StartsWith("browser.", StringComparison.Ordinal) || c.Id == "tab.newBrowser")
+                .Select(c => new GestureCommandChoice(c.Id, c.Title)));
             NewCommand = Commands.FirstOrDefault(c => c.Id == selected) ?? Commands.FirstOrDefault();
 
-            Scripts.Clear();
-            foreach (var script in _settings.BrowserScripts)
-                Scripts.Add(new BrowserScriptRowViewModel(this, script.Id, script.Title, script.Script));
+            Scripts.ReplaceAll(_settings.BrowserScripts.Select(s => new BrowserScriptRowViewModel(this, s.Id, s.Title, s.Script)));
 
-            Rows.Clear();
-            foreach (var (key, id) in _settings.MouseGestures.Bindings
-                         .OrderBy(b => b.Key.Length).ThenBy(b => b.Key, StringComparer.Ordinal))
-            {
-                var gesture = BrowserMouseGesture.Normalize(key);
-                var choice = Commands.FirstOrDefault(c => c.Id == id) ?? new GestureCommandChoice(id, $"（不明なコマンド：{id}）");
-                Rows.Add(new MouseGestureRowViewModel(this, key, gesture is null ? key : BrowserMouseGesture.Arrows(gesture), Commands, choice));
-            }
+            Rows.ReplaceAll(_settings.MouseGestures.Bindings
+                .OrderBy(b => b.Key.Length).ThenBy(b => b.Key, StringComparer.Ordinal)
+                .Select(b => new MouseGestureRowViewModel(this, b.Key,
+                    BrowserMouseGesture.Normalize(b.Key) is { } gesture ? BrowserMouseGesture.Arrows(gesture) : b.Key, Commands,
+                    Commands.FirstOrDefault(c => c.Id == b.Value) ?? new GestureCommandChoice(b.Value, $"（不明なコマンド：{b.Value}）"))));
         }
         finally { _loading = false; }
     }
 
-    private void Persist(string message)
-    {
-        if (_store is null) { Status = message; return; }
-        try
-        {
-            _store.Save(_settings);
-            Status = message;
-        }
-        catch (Exception ex)
-        {
-            Status = $"保存に失敗しました: {ex.Message}";
-        }
-    }
+    private void Persist(string message) => Status = SettingsStore.SaveMessage(_store, _settings, message);
 }
 
 /// <summary>スクリプトのコマンドの 1 行（名前とスクリプトはその場で書き換えられる）。</summary>
@@ -288,11 +251,9 @@ public sealed partial class BrowserScriptRowViewModel : ObservableObject
 
     public string Id { get; }
 
-    [ObservableProperty]
-    private string _title;
+    [ObservableProperty] private string _title;
 
-    [ObservableProperty]
-    private string _script;
+    [ObservableProperty] private string _script;
 
     partial void OnTitleChanged(string value) => _owner.OnScriptEdited(this);
     partial void OnScriptChanged(string value) => _owner.OnScriptEdited(this);
@@ -322,8 +283,7 @@ public sealed partial class MouseGestureRowViewModel : ObservableObject
     public string Arrows { get; }
     public IReadOnlyList<GestureCommandChoice> Commands { get; }
 
-    [ObservableProperty]
-    private GestureCommandChoice? _command;
+    [ObservableProperty] private GestureCommandChoice? _command;
 
     partial void OnCommandChanged(GestureCommandChoice? value) => _owner.OnRowCommandChanged(this);
 }

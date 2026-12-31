@@ -1,11 +1,4 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
-using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
-using sk0ya.Loomo.App.Services;
-using sk0ya.Loomo.Services;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
@@ -130,7 +123,9 @@ public sealed partial class GitCompareBaseViewModel : ObservableObject
     [ObservableProperty] private string? _selectedBranch;
 
     /// <summary>比較先に選べるワークツリー（いま開いているもの自身と bare は除く）。</summary>
-    [ObservableProperty] private IReadOnlyList<GitWorktreeInfo> _worktreeOptions = Array.Empty<GitWorktreeInfo>();
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNoWorktreeOptions))]
+    private IReadOnlyList<GitWorktreeInfo> _worktreeOptions = Array.Empty<GitWorktreeInfo>();
 
     /// <summary>比較先ワークツリーのパス（<see cref="WorktreeOptions"/> の <see cref="GitWorktreeInfo.Path"/>）。</summary>
     [ObservableProperty] private string? _selectedWorktree;
@@ -140,7 +135,9 @@ public sealed partial class GitCompareBaseViewModel : ObservableObject
 
     /// <summary>基準を解決できなかった理由（空リポジトリ・ブランチ不在・分岐点なし）。空なら問題なし。
     /// 一覧の取得そのものが失敗した理由は<b>ここではなく</b>一覧側（空メッセージ）に出す。</summary>
-    [ObservableProperty] private string _errorMessage = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasError))]
+    private string _errorMessage = "";
 
     /// <summary>今の基準。UI の選択から組み立てた正本。</summary>
     public GitCompareBaseSelection Selection => new(SelectedMode.Kind, TargetFor(SelectedMode.Kind));
@@ -170,11 +167,11 @@ public sealed partial class GitCompareBaseViewModel : ObservableObject
     {
         if (IsWorkingTree)
         {
-            SetError("");
+            ErrorMessage = "";
             return GitCompareResolution.WorkingTree;
         }
         var resolution = await _git.ResolveCompareBaseAsync(Selection);
-        SetError(resolution.Error ?? "");
+        ErrorMessage = resolution.Error ?? "";
         return resolution;
     }
 
@@ -186,7 +183,7 @@ public sealed partial class GitCompareBaseViewModel : ObservableObject
     public void Apply(GitCompareBaseSelection selection)
     {
         if (Selection == selection) return;
-        using (Suppress())
+        Quietly(() =>
         {
             switch (selection.Kind)
             {
@@ -204,8 +201,7 @@ public sealed partial class GitCompareBaseViewModel : ObservableObject
             }
             SelectedMode = ModeOptions.First(o => o.Kind == selection.Kind);
             ErrorMessage = "";
-        }
-        NotifyModeDependents();
+        });
         RaiseChanged();
         if (NeedsBranch) _ = ReloadBranchesAsync();
         if (NeedsWorktree) _ = ReloadWorktreesAsync();
@@ -227,7 +223,7 @@ public sealed partial class GitCompareBaseViewModel : ObservableObject
             : null;
 
         var before = SelectedBranch;
-        using (Suppress())
+        Quietly(() =>
         {
             ApplyBranchOptions(refs);
             if (wantedExists)
@@ -246,7 +242,7 @@ public sealed partial class GitCompareBaseViewModel : ObservableObject
                 _desiredBranch = null;
                 SelectedBranch = fallback;
             }
-        }
+        });
 
         if (NeedsBranch && !string.Equals(before, SelectedBranch, StringComparison.Ordinal))
         {
@@ -272,7 +268,7 @@ public sealed partial class GitCompareBaseViewModel : ObservableObject
         var match = wanted is null ? null : options.FirstOrDefault(w => w.IsSamePath(wanted));
 
         var before = SelectedWorktree;
-        using (Suppress())
+        Quietly(() =>
         {
             if (!SameWorktrees(options, WorktreeOptions))
                 WorktreeOptions = options;
@@ -290,7 +286,7 @@ public sealed partial class GitCompareBaseViewModel : ObservableObject
                 _desiredWorktree = null;
                 SelectedWorktree = options[0].Path;
             }
-        }
+        });
         OnPropertyChanged(nameof(HasNoWorktreeOptions));
 
         if (NeedsWorktree && !string.Equals(before, SelectedWorktree, StringComparison.OrdinalIgnoreCase))
@@ -374,7 +370,7 @@ public sealed partial class GitCompareBaseViewModel : ObservableObject
         var kind = snapshot is not null && Enum.IsDefined(typeof(GitCompareBaseKind), snapshot.Kind)
             ? (GitCompareBaseKind)snapshot.Kind
             : GitCompareBaseKind.WorkingTree;
-        using (Suppress())
+        Quietly(() =>
         {
             _desiredBranch = snapshot?.Branch;
             SelectedBranch = snapshot?.Branch;
@@ -383,8 +379,7 @@ public sealed partial class GitCompareBaseViewModel : ObservableObject
             Revision = snapshot?.Revision;
             SelectedMode = ModeOptions.First(o => o.Kind == kind);
             ErrorMessage = "";
-        }
-        NotifyModeDependents();
+        });
         RaiseChanged();
         _ = ReloadBranchesAsync();
         if (NeedsWorktree) _ = ReloadWorktreesAsync();
@@ -397,19 +392,11 @@ public sealed partial class GitCompareBaseViewModel : ObservableObject
         // ブランチ基準へ切り替えた瞬間に選ぶものが無いと「押せるのに何も起きない」ので、
         // 先に候補（＝既定ブランチ）を埋めてから通知する。読み込みが選択を動かせばそちらが
         // 通知を出すので、出なかったときだけここで種別の切替として1回出す（二重に出さない）。
-        if (NeedsBranch && SelectedBranch is null)
-        {
-            _ = ReloadThenNotifyAsync(ReloadBranchesAsync);
-            return;
-        }
         // ワークツリーは選ぶたびに候補を読み直す（作った・消したがブランチより頻繁で、しかも
         // こちらのリポジトリ監視に現れないことがある）。
-        if (NeedsWorktree)
-        {
-            _ = ReloadThenNotifyAsync(ReloadWorktreesAsync);
-            return;
-        }
-        RaiseChanged();
+        if (NeedsBranch && SelectedBranch is null) _ = ReloadThenNotifyAsync(ReloadBranchesAsync);
+        else if (NeedsWorktree) _ = ReloadThenNotifyAsync(ReloadWorktreesAsync);
+        else RaiseChanged();
     }
 
     partial void OnSelectedBranchChanged(string? value)
@@ -430,11 +417,6 @@ public sealed partial class GitCompareBaseViewModel : ObservableObject
         if (NeedsRevision) RaiseChanged();
     }
 
-    partial void OnWorktreeOptionsChanged(IReadOnlyList<GitWorktreeInfo> value)
-        => OnPropertyChanged(nameof(HasNoWorktreeOptions));
-
-    partial void OnErrorMessageChanged(string value) => OnPropertyChanged(nameof(HasError));
-
     private string? TargetFor(GitCompareBaseKind kind) => kind switch
     {
         GitCompareBaseKind.Branch or GitCompareBaseKind.MergeBase => SelectedBranch,
@@ -453,7 +435,7 @@ public sealed partial class GitCompareBaseViewModel : ObservableObject
     /// 候補を差し替える。WPF の <c>Selector</c> は ItemsSource を差し替えると選択をクリアし、
     /// TwoWay の <c>SelectedItem</c> バインドへ<b>null を書き戻す</b>——放っておくと、ブランチが1本
     /// 増減しただけでユーザーの選んだ基準が既定ブランチへ勝手に移る。候補に残っている選択は
-    /// ここで明示的に戻す（この区間は <see cref="Suppress"/> の中なので通知は出ない）。
+    /// ここで明示的に戻す（この区間は <see cref="Quietly"/> の中なので通知は出ない）。
     /// </summary>
     private void ApplyBranchOptions(IReadOnlyList<string> refs)
     {
@@ -486,38 +468,18 @@ public sealed partial class GitCompareBaseViewModel : ObservableObject
     private void NotifyModeDependents()
     {
         if (!IsWorkingTree) _lastCompareMode = SelectedMode;
-        OnPropertyChanged(nameof(CompareMode));
-        OnPropertyChanged(nameof(Selection));
-        OnPropertyChanged(nameof(IsWorkingTree));
-        OnPropertyChanged(nameof(NeedsBranch));
-        OnPropertyChanged(nameof(NeedsWorktree));
-        OnPropertyChanged(nameof(NeedsRevision));
-        OnPropertyChanged(nameof(HasNoWorktreeOptions));
-        OnPropertyChanged(nameof(Capabilities));
+        foreach (var name in ModeDependents) OnPropertyChanged(name);
     }
 
-    private void SetError(string message)
-    {
-        if (ErrorMessage != message)
-            ErrorMessage = message;
-    }
+    private static readonly string[] ModeDependents =
+        [nameof(CompareMode), nameof(Selection), nameof(IsWorkingTree), nameof(NeedsBranch), nameof(NeedsWorktree),
+            nameof(NeedsRevision), nameof(HasNoWorktreeOptions), nameof(Capabilities)];
 
-    private IDisposable Suppress()
+    /// <summary><see cref="Changed"/> を出さずに書き換える。</summary>
+    private void Quietly(Action change)
     {
         _suppressDepth++;
-        return new Suppression(this);
-    }
-
-    private sealed class Suppression : IDisposable
-    {
-        private GitCompareBaseViewModel? _owner;
-        public Suppression(GitCompareBaseViewModel owner) => _owner = owner;
-
-        public void Dispose()
-        {
-            var owner = _owner;
-            _owner = null;
-            if (owner is not null) owner._suppressDepth--;
-        }
+        try { change(); }
+        finally { _suppressDepth--; }
     }
 }

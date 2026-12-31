@@ -1,14 +1,6 @@
-﻿using sk0ya.Loomo.App.Views;
-using System;
-using System.Collections.Generic;
-using System.Collections.ObjectModel;
-using System.ComponentModel;
-using System.Linq;
-using System.Windows;
-using System.Windows.Data;
+﻿using System.Windows.Data;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using sk0ya.Loomo.App.Input;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
@@ -36,7 +28,7 @@ public sealed partial class KeybindingsViewModel : ObservableObject
 {
     private readonly KeybindingService _service;
 
-    public ObservableCollection<KeybindingRowViewModel> Rows { get; } = new();
+    public RowCollection<KeybindingRowViewModel> Rows { get; } = new();
 
     /// <summary>小分類でグループ化し、大分類・<see cref="Query"/>／<see cref="Scope"/> で絞り込んだ表示用ビュー。</summary>
     public ICollectionView RowsView { get; }
@@ -134,38 +126,28 @@ public sealed partial class KeybindingsViewModel : ObservableObject
 
     /// <summary>そのジェスチャを持つ行だけを一覧に残す。競合警告から呼び、当事者どちらの行も
     /// 同時に見える状態にして直せるようにする。</summary>
-    internal void RevealGesture(string gestureText)
-    {
-        // 当事者は別の大分類にいることが多い（例: ペイン操作とエディタ）ので「すべて」へ戻す。
-        SelectedArea = Areas[0];
-        Scope = KeybindingScope.All;
-        Query = gestureText;
-    }
+    internal void RevealGesture(string gestureText) => Reveal(gestureText);   // 当事者は別の大分類にいることが多い（例: ペイン操作とエディタ）
 
     /// <summary>1 つの操作の行だけを一覧に残す（パレットの「キーボードショートカットの設定で決める…」から・§24.126）。</summary>
-    public void RevealCommand(string title)
+    public void RevealCommand(string title) => Reveal(title);
+
+    private void Reveal(string query)
     {
         SelectedArea = Areas[0];
-        Scope = KeybindingScope.All;
-        Query = title;
+        ClearFilters();
+        Query = query;
     }
+
+    private static readonly string[] Counts =
+        [nameof(TotalCount), nameof(CustomizedCount), nameof(UnassignedCount), nameof(ProblemCount),
+            nameof(AllChipText), nameof(CustomizedChipText), nameof(UnassignedChipText), nameof(ProblemChipText)];
 
     private void Reload()
     {
-        Rows.Clear();
         // 大分類 → 小分類の表示順で並べる（同じ小分類の中はカタログ順のまま＝OrderBy は安定）。
-        foreach (var row in _service.Rows().OrderBy(r => DisplayOrder(r.Descriptor)))
-            Rows.Add(new KeybindingRowViewModel(this, _service, row));
+        Rows.ReplaceAll(_service.Rows().OrderBy(r => DisplayOrder(r.Descriptor)).Select(row => new KeybindingRowViewModel(this, _service, row)));
         MarkShadowedRows();
-
-        OnPropertyChanged(nameof(TotalCount));
-        OnPropertyChanged(nameof(CustomizedCount));
-        OnPropertyChanged(nameof(UnassignedCount));
-        OnPropertyChanged(nameof(ProblemCount));
-        OnPropertyChanged(nameof(AllChipText));
-        OnPropertyChanged(nameof(CustomizedChipText));
-        OnPropertyChanged(nameof(UnassignedChipText));
-        OnPropertyChanged(nameof(ProblemChipText));
+        foreach (var name in Counts) OnPropertyChanged(name);
         ResetAllCommand.NotifyCanExecuteChanged();
         RefreshView();
     }
@@ -210,15 +192,8 @@ public sealed partial class KeybindingsViewModel : ObservableObject
 
     /// <summary>大分類を除いた絞り込み条件（観点チップと検索）に合うか。左ナビの件数はこちらで数える。</summary>
     private bool MatchesFilters(KeybindingRowViewModel row)
-    {
-        if (!ScopeMatches(row)) return false;
-        if (Query.Length == 0) return true;
-
-        foreach (var term in Query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            if (!row.SearchText.Contains(term, StringComparison.OrdinalIgnoreCase))
-                return false;
-        return true;
-    }
+        => ScopeMatches(row) && Query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .All(term => row.SearchText.Contains(term, StringComparison.OrdinalIgnoreCase));
 
     private bool ScopeMatches(KeybindingRowViewModel row) => Scope switch
     {
@@ -305,9 +280,7 @@ public sealed partial class KeybindingRowViewModel : ObservableObject
 
     /// <summary>連鎖の 1 打目に隠れて発火しない単独ジェスチャか（<see cref="KeybindingsViewModel"/> が判定）。</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasProblem))]
-    [NotifyPropertyChangedFor(nameof(WarningText))]
-    [NotifyPropertyChangedFor(nameof(HasWarning))]
+    [NotifyPropertyChangedFor(nameof(HasProblem), nameof(WarningText), nameof(HasWarning))]
     private bool _isShadowed;
 
     internal void MarkShadowed() => IsShadowed = true;

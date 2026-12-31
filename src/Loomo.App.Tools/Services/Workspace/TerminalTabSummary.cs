@@ -154,11 +154,5 @@ public static class TerminalTabSummary
     }
 
     /// <summary>終わってからの時間。</summary>
-    public static string Ago(TimeSpan elapsed) => elapsed switch
-    {
-        { TotalMinutes: < 1 } => "たった今",
-        { TotalHours: < 1 } => $"{(int)elapsed.TotalMinutes}分前",
-        { TotalDays: < 1 } => $"{(int)elapsed.TotalHours}時間前",
-        _ => $"{(int)elapsed.TotalDays}日前",
-    };
+    public static string Ago(TimeSpan elapsed) => RelativeAgeText.WithinDay(elapsed) ?? $"{(int)elapsed.TotalDays}日前";
 }

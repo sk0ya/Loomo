@@ -229,18 +229,11 @@ public sealed partial class ShellViewModel : ObservableObject
             if (moved.SlotChanged)
             {
                 var panel = moved.Item.Panel;
-                var fromSecondary = moved.Item.Slot == ActivityBarSlot.Primary;
-                var wasShowing = fromSecondary
-                    ? IsSecondarySidebarVisible && SecondaryPanel == panel
-                    : IsSidebarVisible && ActivePanel == panel;
-                if (wasShowing)
+                var from = moved.Item.Slot == ActivityBarSlot.Primary ? ActivityBarSlot.Secondary : ActivityBarSlot.Primary;
+                if (Shows(from, panel))
                 {
                     IsPanelChangeAutomatic = true;
-                    try
-                    {
-                        if (fromSecondary) IsSecondarySidebarVisible = false;
-                        else IsSidebarVisible = false;
-                    }
+                    try { SetVisible(from, false); }
                     finally { IsPanelChangeAutomatic = false; }
                     Reveal(panel);
                 }
@@ -297,14 +290,10 @@ public sealed partial class ShellViewModel : ObservableObject
     /// （控えが無ければ、1回目で開いた分を畳んで閉じたままにする）。</summary>
     public void ToggleAllSidebars(SidebarSections before)
     {
-        if (before.PrimaryVisible || before.SecondaryVisible)
-        {
+        var wasOpen = before.PrimaryVisible || before.SecondaryVisible;
+        if (wasOpen)
             _sidebarsBeforeCollapse = before;
-            IsSidebarVisible = false;
-            IsSecondarySidebarVisible = false;
-            return;
-        }
-        if (_sidebarsBeforeCollapse is not { } saved)
+        if (wasOpen || _sidebarsBeforeCollapse is not { } saved)
         {
             IsSidebarVisible = false;
             IsSecondarySidebarVisible = false;
@@ -431,14 +420,25 @@ public sealed partial class ShellViewModel : ObservableObject
     /// <summary>そのパネルを、住んでいる段の区画で必ず開く（トグルしない）。</summary>
     private void Reveal(SidebarPanel panel)
     {
-        if (ActivityBar.SlotOf(panel) == ActivityBarSlot.Secondary)
-        {
-            SecondaryPanel = panel;
-            IsSecondarySidebarVisible = true;
-            return;
-        }
-        ActivePanel = panel;
-        IsSidebarVisible = true;
+        var slot = ActivityBar.SlotOf(panel);
+        SetPanel(slot, panel);
+        SetVisible(slot, true);
+    }
+
+    private bool Shows(ActivityBarSlot slot, SidebarPanel panel) => slot == ActivityBarSlot.Secondary
+        ? IsSecondarySidebarVisible && SecondaryPanel == panel
+        : IsSidebarVisible && ActivePanel == panel;
+
+    private void SetPanel(ActivityBarSlot slot, SidebarPanel panel)
+    {
+        if (slot == ActivityBarSlot.Secondary) SecondaryPanel = panel;
+        else ActivePanel = panel;
+    }
+
+    private void SetVisible(ActivityBarSlot slot, bool visible)
+    {
+        if (slot == ActivityBarSlot.Secondary) IsSecondarySidebarVisible = visible;
+        else IsSidebarVisible = visible;
     }
 
     /// <summary>ActivityBar の Git アイコン。表示中は作業ツリーをライブ監視して自動更新する
@@ -482,17 +482,14 @@ public sealed partial class ShellViewModel : ObservableObject
 
     /// <summary>そのパネルがいまどちらかの区画に見えているか。</summary>
     public bool IsPanelShowing(SidebarPanel panel)
-        => (IsSidebarVisible && ActivePanel == panel)
-           || (IsSecondarySidebarVisible && SecondaryPanel == panel);
+        => Shows(ActivityBarSlot.Primary, panel) || Shows(ActivityBarSlot.Secondary, panel);
 
     /// <summary>ActivityBar のアイコン強調を今の区画の状態へ合わせる。強調は
     /// 「その段の区画が開いていて、かつそのパネル」のときだけ。</summary>
     private void RefreshActivitySelection()
     {
         foreach (var item in ActivityBar.Items)
-            item.IsSelected = item.Slot == ActivityBarSlot.Secondary
-                ? IsSecondarySidebarVisible && SecondaryPanel == item.Panel
-                : IsSidebarVisible && ActivePanel == item.Panel;
+            item.IsSelected = Shows(item.Slot, item.Panel);
     }
 
     /// <summary>区画が「もうその段に居ない／出せないパネル」を映したままにならないよう寄せ直す。
@@ -502,19 +499,11 @@ public sealed partial class ShellViewModel : ObservableObject
         IsPanelChangeAutomatic = true;
         try
         {
-            if (!ActivityBar.Holds(ActivityBarSlot.Primary, ActivePanel))
+            foreach (var slot in new[] { ActivityBarSlot.Primary, ActivityBarSlot.Secondary })
             {
-                if (ActivityBar.FirstAvailablePanel(ActivityBarSlot.Primary) is { } fallback)
-                    ActivePanel = fallback;
-                else
-                    IsSidebarVisible = false;
-            }
-            if (!ActivityBar.Holds(ActivityBarSlot.Secondary, SecondaryPanel))
-            {
-                if (ActivityBar.FirstAvailablePanel(ActivityBarSlot.Secondary) is { } fallback)
-                    SecondaryPanel = fallback;
-                else
-                    IsSecondarySidebarVisible = false;
+                if (ActivityBar.Holds(slot, slot == ActivityBarSlot.Secondary ? SecondaryPanel : ActivePanel)) continue;
+                if (ActivityBar.FirstAvailablePanel(slot) is { } fallback) SetPanel(slot, fallback);
+                else SetVisible(slot, false);
             }
         }
         finally { IsPanelChangeAutomatic = false; }
@@ -524,17 +513,8 @@ public sealed partial class ShellViewModel : ObservableObject
     /// 効く区画は、そのアイコンが住んでいる段のもの。</summary>
     private void Activate(SidebarPanel panel)
     {
-        if (ActivityBar.SlotOf(panel) == ActivityBarSlot.Secondary)
-        {
-            if (IsSecondarySidebarVisible && SecondaryPanel == panel)
-                IsSecondarySidebarVisible = false;
-            else
-                Reveal(panel);
-            return;
-        }
-        if (IsSidebarVisible && ActivePanel == panel)
-            IsSidebarVisible = false;
-        else
-            Reveal(panel);
+        var slot = ActivityBar.SlotOf(panel);
+        if (Shows(slot, panel)) SetVisible(slot, false);
+        else Reveal(panel);
     }
 }

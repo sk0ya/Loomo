@@ -91,6 +91,13 @@ public sealed class SettingsStore
         catch { /* 次の保存でまとめて書かれる */ }
     }
 
+    /// <summary>保存して、画面に出す文を返す：保存できたら <paramref name="saved"/>、できなければその理由。</summary>
+    public static string SaveMessage(SettingsStore? store, LoomoSettings settings, string saved)
+    {
+        try { store?.Save(settings); return saved; }
+        catch (Exception ex) { return $"保存に失敗しました: {ex.Message}"; }
+    }
+
     private static JsonObject ToJson(LoomoSettings settings)
         => (JsonObject)JsonSerializer.SerializeToNode(settings, JsonOpts)!;
 

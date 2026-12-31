@@ -99,7 +99,7 @@ public static class RecentTerminalCommands
         var when = item.LastRunUtc == default
             ? "最終実行: 不明"
             : $"最終実行: {item.LastRunUtc.ToLocalTime().ToString("yyyy/MM/dd HH:mm", CultureInfo.InvariantCulture)}"
-              + $"（{Ago(nowUtc - item.LastRunUtc)}）";
+              + $"（{RelativeAgeText.Of(nowUtc - item.LastRunUtc)}）";
         var action = IsMultiline(item.Command)
             ? "Enter でエディタの新しいタブに開く（複数行のため・実行はしない）"
             : "Enter でターミナルへ送る（実行はしない）";
@@ -110,14 +110,6 @@ public static class RecentTerminalCommands
         return $"{body}{exit}{Environment.NewLine}{when}{Environment.NewLine}実行回数: {Math.Max(1, item.RunCount)}"
                + $"{Environment.NewLine}{Environment.NewLine}{action}";
     }
-
-    private static string Ago(TimeSpan elapsed) => elapsed switch
-    {
-        { TotalMinutes: < 1 } => "たった今",
-        { TotalHours: < 1 } => $"{(int)elapsed.TotalMinutes} 分前",
-        { TotalDays: < 1 } => $"{(int)elapsed.TotalHours} 時間前",
-        _ => $"{(int)elapsed.TotalDays} 日前",
-    };
 }
 
 /// <summary>

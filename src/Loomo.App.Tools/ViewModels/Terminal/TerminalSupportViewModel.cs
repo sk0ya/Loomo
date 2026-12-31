@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using sk0ya.Loomo.App.Services;
@@ -36,7 +35,7 @@ public sealed partial class ClaudeTreeItem(string id) : ObservableObject
     [ObservableProperty] private bool _working;
     [ObservableProperty] private bool _isExpanded;
     [ObservableProperty] private bool _isSelected;
-    public ObservableCollection<ClaudeTreeItem> Children { get; } = [];
+    public RowCollection<ClaudeTreeItem> Children { get; } = [];
     internal ClaudeTreeNode? Node { get; set; }
 }
 
@@ -64,13 +63,13 @@ public sealed partial class TerminalSupportViewModel : ObservableObject
     private string? _transcriptPath;
     private ClaudeSessionFollower? _follower;
     private int _appliedVersion = -1;
-    private int _digestGeneration;
+    private readonly LatestRun _digestRead = new();
     private Func<string, string> _displayPath = path => path;
     private Func<string, bool> _inWorkspace = _ => true;
     private string? _agentTitle;
     private ClaudeAgentState? _agentState;
     private ClaudeSessionDigest? _digest;
-    private int _bodyGeneration;
+    private readonly LatestRun _bodyBuild = new();
     private ClaudeConversationDocument.RenderCache _renderCache = new();
     private TerminalSupportImageStore? _imageStore;
 
@@ -104,7 +103,7 @@ public sealed partial class TerminalSupportViewModel : ObservableObject
     [ObservableProperty] private bool _showsWholeConversation;
 
     // ── Claude：ツリーとトグル（§39.9） ──
-    public ObservableCollection<ClaudeTreeItem> Tree { get; } = [];
+    public RowCollection<ClaudeTreeItem> Tree { get; } = [];
     [ObservableProperty] private bool _showReplies = true;
     [ObservableProperty] private bool _showChanges = true;
     [ObservableProperty] private bool _showAgents = true;
@@ -128,9 +127,10 @@ public sealed partial class TerminalSupportViewModel : ObservableObject
     private string? _renderedKey;
 
     /// <summary>ターミナル側の一言（Claude Code へ渡せなかった理由など）。空なら出さない。</summary>
-    [ObservableProperty] private string _notice = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNotice))]
+    private string _notice = "";
     public bool HasNotice => Notice.Length > 0;
-    partial void OnNoticeChanged(string value) => OnPropertyChanged(nameof(HasNotice));
     public void ReportNotice(string message) => Notice = message;
 
     partial void OnShowRepliesChanged(bool value) => _ = RebuildConversationAsync();
@@ -144,8 +144,8 @@ public sealed partial class TerminalSupportViewModel : ObservableObject
     private ClaudeTreeFilter CurrentFilter
         => new(ShowReplies, ShowChanges, ShowAgents, ShowCommands, ShowFailures, ShowNotes, TreeFilter ?? "");
 
-    public ObservableCollection<TerminalSupportKeyRow> Keys { get; } = [];
-    public ObservableCollection<TerminalSupportRunRow> Runs { get; } = [];
+    public RowCollection<TerminalSupportKeyRow> Keys { get; } = [];
+    public RowCollection<TerminalSupportRunRow> Runs { get; } = [];
 
     [ObservableProperty] private bool _hasRuns;
     [ObservableProperty] private bool _hasKeys;
@@ -158,7 +158,7 @@ public sealed partial class TerminalSupportViewModel : ObservableObject
     [ObservableProperty] private string _outputBody = "";
     private TerminalCommandOutput? _presentedOutput;
     private bool _followNewestRun = true;
-    private int _outputGeneration;
+    private readonly LatestRun _outputBuild = new();
     private Func<TerminalCommandOutput, TerminalOutputMatching> _matching =
         output => new TerminalOutputMatching(new ProblemMatchContext(output.WorkingDirectory ?? "", output.WorkingDirectory ?? ""));
 
@@ -236,7 +236,7 @@ public sealed partial class TerminalSupportViewModel : ObservableObject
         ProgramDescription = program?.Description ?? "";
         _runningSinceUtc = subject.RunningSinceUtc;
         // 操作キーは TUI の面だけ。Claude の面は会話を読む場所で、キーの案内は Claude Code 自身が出している。
-        ReplaceIfChanged(Keys, (mode == TerminalSupportMode.Program ? program?.Keys ?? [] : [])
+        Keys.ReplaceIfChanged((mode == TerminalSupportMode.Program ? program?.Keys ?? [] : [])
             .Select(k => new TerminalSupportKeyRow(k.Keys, k.Action)).ToList());
         HasKeys = Keys.Count > 0;
 
@@ -269,9 +269,9 @@ public sealed partial class TerminalSupportViewModel : ObservableObject
     /// <summary>一覧を組み直し、<paramref name="selected"/> を選んだ回にする（行は値なので、選んだ印も行に入れる）。</summary>
     private void RebuildRuns(TerminalCommandOutput? selected)
     {
-        ReplaceIfChanged(Runs, _tabRuns.Select(r => new TerminalSupportRunRow(
+        Runs.ReplaceIfChanged(_tabRuns.Select(r => new TerminalSupportRunRow(
             r, RecentTerminalCommands.Title(r.Command), RecentTerminalCommands.Badge(r.ExitCode),
-            r.ExitCode is { } code && code != 0, Age(_runsNowUtc - r.FinishedUtc), _comparable(r),
+            r.ExitCode is { } code && code != 0, RelativeAgeText.Of(_runsNowUtc - r.FinishedUtc), _comparable(r),
             ReferenceEquals(r, selected))).ToList());
         HasRuns = Runs.Count > 0;
         SelectedRun = Runs.FirstOrDefault(r => r.IsSelected);
@@ -288,7 +288,7 @@ public sealed partial class TerminalSupportViewModel : ObservableObject
     /// <summary>選んだ回の出力を形に合わせて見せ直す。出力は最大 1MB あるので裏のスレッドで。</summary>
     private async Task PresentOutputAsync(TerminalCommandOutput? output)
     {
-        var generation = ++_outputGeneration;
+        var latest = _outputBuild.Next();
         if (output is null)
         {
             OutputLabel = OutputBody = "";
@@ -298,7 +298,7 @@ public sealed partial class TerminalSupportViewModel : ObservableObject
         var store = _imageStore;
         var presentation = await Task.Run(() =>
             TerminalOutputImagePresentation.With(TerminalOutputPresenter.Present(output, matching), output, store));
-        if (generation != _outputGeneration)
+        if (latest.IsCancellationRequested)
             return;
         OutputLabel = presentation.Label;
         OutputBody = presentation.Body;
@@ -331,13 +331,13 @@ public sealed partial class TerminalSupportViewModel : ObservableObject
         _transcriptPath = transcriptPath;
         var follower = _follower;
 
-        var generation = ++_digestGeneration;
+        var latest = _digestRead.Next();
         (int Version, ClaudeSessionDigest? Digest) result;
         try { result = await Task.Run(follower.Refresh); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return; }
         // 読んでいる間にタブが替わった・もっと新しい読み直しが走った。捨てても取りこぼさない——次の読み直しは
         // 版がこちらの描いたものと違えば（追記が無くても）描く。
-        if (generation != _digestGeneration || !ReferenceEquals(_follower, follower) || result.Version == _appliedVersion)
+        if (latest.IsCancellationRequested || !ReferenceEquals(_follower, follower) || result.Version == _appliedVersion)
             return;
         _appliedVersion = result.Version;
         await ApplyDigest(result.Digest);
@@ -362,13 +362,7 @@ public sealed partial class TerminalSupportViewModel : ObservableObject
     {
         if (_digest is not { } digest)
         {
-            ++_bodyGeneration;
-            Tree.Clear();
-            _treeItems.Clear();
-            _selectedNodeId = null;
-            _selectedNode = null;
-            _renderedKey = null;
-            ConversationBody = "";
+            ClearTree();
             return Task.CompletedTask;
         }
         var counts = ClaudeSessionTree.Count(digest, _inWorkspace);
@@ -395,7 +389,7 @@ public sealed partial class TerminalSupportViewModel : ObservableObject
 
     /// <summary>ツリーの行を節に合わせる。同じ id の行は使い回す（開閉・選択がそのまま残る）。</summary>
     private void SyncTree(
-        ObservableCollection<ClaudeTreeItem> target, IReadOnlyList<ClaudeTreeNode> nodes, Dictionary<string, ClaudeTreeNode> byId,
+        RowCollection<ClaudeTreeItem> target, IReadOnlyList<ClaudeTreeNode> nodes, Dictionary<string, ClaudeTreeNode> byId,
         string? latestTurnId, bool searching)
     {
         var items = new List<ClaudeTreeItem>(nodes.Count);
@@ -422,7 +416,7 @@ public sealed partial class TerminalSupportViewModel : ObservableObject
             SyncTree(item.Children, node.Children, byId, latestTurnId, searching);
             items.Add(item);
         }
-        ReplaceIfChanged(target, items);
+        target.ReplaceIfChanged(items);
     }
 
     private static string Icon(ClaudeTreeKind kind) => kind switch
@@ -537,7 +531,7 @@ public sealed partial class TerminalSupportViewModel : ObservableObject
     {
         if (_digest is not { } digest || _selectedNode is not { } node)
         {
-            ++_bodyGeneration;
+            _bodyBuild.Cancel();
             _renderedKey = null;
             // 頼みごとがまだ無いセッションは、その旨だけ（会話をすべての空の形）。
             ConversationBody = _digest is { } empty ? ClaudeConversationDocument.BuildBody(empty, _inWorkspace, _displayPath, false) : "";
@@ -547,7 +541,7 @@ public sealed partial class TerminalSupportViewModel : ObservableObject
         var key = node.Id + "#" + node.Key + "#" + working;
         if (key == _renderedKey)
             return;
-        var generation = ++_bodyGeneration;
+        var latest = _bodyBuild.Next();
         var matching = _matching;
         var store = _imageStore;
         var context = new ClaudeConversationDocument.NodeContext(
@@ -556,7 +550,7 @@ public sealed partial class TerminalSupportViewModel : ObservableObject
             output => TerminalOutputImagePresentation.With(TerminalOutputPresenter.Present(output, matching(output)), output, store),
             _renderCache, store is null ? null : store.ForTranscript);
         var body = await Task.Run(() => ClaudeConversationDocument.BuildNodeBody(node, digest, context));
-        if (generation != _bodyGeneration)
+        if (latest.IsCancellationRequested)
             return;
         _renderedKey = key;
         ShowsWholeConversation = node.Kind == ClaudeTreeKind.Conversation;
@@ -594,21 +588,27 @@ public sealed partial class TerminalSupportViewModel : ObservableObject
         _appliedVersion = -1;
         _digest = null;
         _renderCache = new();
-        _digestGeneration++;
-        _bodyGeneration++;
-        Tree.Clear();
-        _treeItems.Clear();
-        _selectedNodeId = null;
-        _selectedNode = null;
-        _renderedKey = null;
+        _digestRead.Cancel();
+        ClearTree();
         _followLatestTurn = true;
         ConversationNodeId = "";
         ShowsWholeConversation = false;
         _agentTitle = null;
         _agentState = null;
-        ClaudeTitle = ClaudeFacts = ClaudeNotice = NowHeadline = ConversationBody = "";
+        ClaudeTitle = ClaudeFacts = ClaudeNotice = NowHeadline = "";
         NowTone = TerminalSupportNowTone.Idle;
         HasClaudeSession = false;
+    }
+
+    private void ClearTree()
+    {
+        _bodyBuild.Cancel();
+        Tree.Clear();
+        _treeItems.Clear();
+        _selectedNodeId = null;
+        _selectedNode = null;
+        _renderedKey = null;
+        ConversationBody = "";
     }
 
     [RelayCommand]
@@ -657,24 +657,8 @@ public sealed partial class TerminalSupportViewModel : ObservableObject
     [RelayCommand]
     private void GoToTerminal() => GoToTerminalRequested?.Invoke(this, EventArgs.Empty);
 
-    /// <summary>中身が同じなら入れ替えない（更新でビュー状態を壊さない）。</summary>
-    private static void ReplaceIfChanged<T>(ObservableCollection<T> target, IReadOnlyList<T> items)
-    {
-        if (target.Count == items.Count && target.SequenceEqual(items))
-            return;
-        target.Clear();
-        foreach (var item in items)
-            target.Add(item);
-    }
-
     private static string FirstWord(string? commandLine)
         => TerminalProgramCatalog.Tokenize(commandLine).FirstOrDefault() ?? "";
-
-    internal static string Age(TimeSpan age)
-        => age.TotalSeconds < 60 ? "たった今"
-            : age.TotalHours < 1 ? $"{(int)age.TotalMinutes} 分前"
-            : age.TotalDays < 1 ? $"{(int)age.TotalHours} 時間前"
-            : $"{(int)age.TotalDays} 日前";
 
     internal static string FormatElapsed(TimeSpan elapsed)
         => elapsed < TimeSpan.Zero ? ""

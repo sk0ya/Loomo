@@ -1,6 +1,4 @@
 using System.Collections.ObjectModel;
-using System.ComponentModel;
-using System.Globalization;
 using System.Windows.Data;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -8,102 +6,6 @@ using sk0ya.Loomo.Core.Git;
 using sk0ya.Loomo.Services;
 
 namespace sk0ya.Loomo.App.ViewModels;
-
-/// <summary>
-/// 操作ログ（reflog）の1行。記録そのもの（<see cref="Entry"/>）に、一覧で読むための言い換え
-/// （日付の見出し・時刻・種類の名前）と「どの ref からも辿れない」印を添える。
-/// </summary>
-public sealed class GitReflogRow
-{
-    public GitReflogRow(GitReflogEntry entry, bool isLost, DateTimeOffset now)
-    {
-        Entry = entry;
-        IsLost = isLost;
-        var local = entry.Time?.ToLocalTime();
-        DayLabel = local is { } day ? GitReflogTimeFormat.Day(day, now) : "日時不明";
-        TimeLabel = local?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? "";
-        AbsoluteTime = local?.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) ?? "";
-        RelativeTime = local is { } time ? GitReflogTimeFormat.Relative(time, now) : "";
-    }
-
-    public GitReflogEntry Entry { get; }
-
-    /// <summary>このコミットはどのブランチ・タグ・リモート追跡ブランチ・HEAD からも辿れない
-    /// （放っておくと gc で消える＝取り戻すならいま）。</summary>
-    public bool IsLost { get; }
-
-    /// <summary>その ref のいまの位置（最新の記録）。</summary>
-    public bool IsCurrent => Entry.Index == 0;
-
-    /// <summary>日付の見出し（「今日」「昨日」「9月12日（金）」）。一覧はこれで区切る。</summary>
-    public string DayLabel { get; }
-
-    public string TimeLabel { get; }
-    public string AbsoluteTime { get; }
-    public string RelativeTime { get; }
-
-    public string KindLabel => GitReflogTimeFormat.KindLabel(Entry.Kind);
-    public GitReflogKind Kind => Entry.Kind;
-    public string Description => Entry.Description;
-    public string ShortHash => Entry.ShortHash;
-    public string Selector => Entry.Selector;
-
-    /// <summary>行のツールチップ：言い換える前の git の記録も添える（言い換えを疑えるように）。</summary>
-    public string ToolTipText =>
-        $"{Description}\n{AbsoluteTime}（{RelativeTime}）  {Selector}  {ShortHash}\ngit: {Entry.Message}"
-        + (IsLost ? "\n\nこのコミットはどのブランチからも辿れません。ブランチを作れば取り戻せます。" : "");
-
-    /// <summary>コミット一覧と同じ操作（ブランチ作成・チェックアウト・リセット）へ渡すための形。</summary>
-    public GitLogRow ToLogRow() => new(
-        "", Entry.Hash, Entry.ShortHash, Entry.Author, AbsoluteTime, null, Entry.Subject);
-}
-
-/// <summary>操作ログの時刻・種類の言い換え（純ロジック）。</summary>
-public static class GitReflogTimeFormat
-{
-    private static readonly string[] Weekdays = { "日", "月", "火", "水", "木", "金", "土" };
-
-    public static string Day(DateTimeOffset time, DateTimeOffset now)
-    {
-        var date = time.Date;
-        var today = now.ToOffset(time.Offset).Date;
-        if (date == today) return "今日";
-        if (date == today.AddDays(-1)) return "昨日";
-        var weekday = Weekdays[(int)date.DayOfWeek];
-        return date.Year == today.Year
-            ? $"{date.Month}月{date.Day}日（{weekday}）"
-            : $"{date.Year}年{date.Month}月{date.Day}日（{weekday}）";
-    }
-
-    public static string Relative(DateTimeOffset time, DateTimeOffset now)
-    {
-        var span = now - time;
-        if (span < TimeSpan.FromMinutes(1)) return "たった今";
-        if (span < TimeSpan.FromHours(1)) return $"{(int)span.TotalMinutes}分前";
-        if (span < TimeSpan.FromDays(1)) return $"{(int)span.TotalHours}時間前";
-        if (span < TimeSpan.FromDays(30)) return $"{(int)span.TotalDays}日前";
-        if (span < TimeSpan.FromDays(365)) return $"{(int)(span.TotalDays / 30)}か月前";
-        return $"{(int)(span.TotalDays / 365)}年前";
-    }
-
-    public static string KindLabel(GitReflogKind kind) => kind switch
-    {
-        GitReflogKind.Commit => "コミット",
-        GitReflogKind.Amend => "修正",
-        GitReflogKind.Merge => "マージ",
-        GitReflogKind.Checkout => "切替",
-        GitReflogKind.Reset => "リセット",
-        GitReflogKind.Rebase => "リベース",
-        GitReflogKind.Pull => "プル",
-        GitReflogKind.CherryPick => "ピック",
-        GitReflogKind.Revert => "リバート",
-        GitReflogKind.Branch => "ブランチ",
-        GitReflogKind.Clone => "クローン",
-        GitReflogKind.Sync => "同期",
-        GitReflogKind.Stash => "スタッシュ",
-        _ => "その他",
-    };
-}
 
 /// <summary>
 /// Git ペインの「操作ログ」面。reflog を「いつ・何をして・どこへ動いたか」の一覧にし、
@@ -123,9 +25,9 @@ public sealed partial class GitReflogViewModel : ObservableObject
     private readonly GitService _git;
     private readonly Func<DateTimeOffset> _clock;
 
-    /// <summary>一覧読み込みの世代。追い越された古い読み込み（ref の切替・連続した更新）を捨てる。</summary>
-    private int _loadGeneration;
-    private int _detailGeneration;
+    /// <summary>追い越された古い読み込み（ref の切替・連続した更新）を捨てる。</summary>
+    private readonly LatestRun _load = new();
+    private readonly LatestRun _detail = new();
     private bool _loaded;
 
     public GitReflogViewModel(GitService git, Func<DateTimeOffset>? clock = null)
@@ -152,10 +54,18 @@ public sealed partial class GitReflogViewModel : ObservableObject
     /// <summary>どの ref からも辿れない行だけを見る。</summary>
     [ObservableProperty] private bool _lostOnly;
 
-    [ObservableProperty] private GitReflogRow? _selectedRow;
-    [ObservableProperty] private bool _isLoading;
-    [ObservableProperty] private bool _hasMore;
-    [ObservableProperty] private string? _error;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(CanShowOperationDiff), nameof(SelectionHeader), nameof(SelectionMove))]
+    private GitReflogRow? _selectedRow;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CountLabel), nameof(EmptyMessage), nameof(IsEmpty))]
+    private bool _isLoading;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CountLabel))]
+    private bool _hasMore;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CountLabel), nameof(EmptyMessage), nameof(IsEmpty))]
+    private string? _error;
 
     /// <summary>選んだ記録のコミットのコメントと素性（<see cref="CommitSummary.Header"/>）。</summary>
     [ObservableProperty] private string _detailMessage = "";
@@ -223,8 +133,9 @@ public sealed partial class GitReflogViewModel : ObservableObject
     /// <summary>リポジトリから外れたとき（空にして、次に見えたときに読み直す）。</summary>
     public void Clear()
     {
-        _loadGeneration++;
+        _load.Cancel();
         _loaded = false;
+        IsLoading = false;
         Rows.Clear();
         SelectedRow = null;
         HasMore = false;
@@ -241,18 +152,8 @@ public sealed partial class GitReflogViewModel : ObservableObject
 
     partial void OnFilterChanged(string value) => RefreshView();
     partial void OnLostOnlyChanged(bool value) => RefreshView();
-    partial void OnHasMoreChanged(bool value) => OnPropertyChanged(nameof(CountLabel));
-    partial void OnIsLoadingChanged(bool value) => NotifyListChanged();
-    partial void OnErrorChanged(string? value) => NotifyListChanged();
 
-    partial void OnSelectedRowChanged(GitReflogRow? value)
-    {
-        OnPropertyChanged(nameof(HasSelection));
-        OnPropertyChanged(nameof(CanShowOperationDiff));
-        OnPropertyChanged(nameof(SelectionHeader));
-        OnPropertyChanged(nameof(SelectionMove));
-        _ = LoadDetailAsync(value);
-    }
+    partial void OnSelectedRowChanged(GitReflogRow? value) => _ = LoadDetailAsync(value);
 
     /// <summary>
     /// 読み直す。<b>読み込んだ件数は保つ</b>（さらに読み込んで遡っていたのに、操作1回で先頭200件へ
@@ -262,35 +163,47 @@ public sealed partial class GitReflogViewModel : ObservableObject
     [RelayCommand]
     public Task ReloadAsync() => LoadAsync(resetPaging: false);
 
-    private async Task LoadAsync(bool resetPaging)
+    /// <param name="more">一覧を作り直さず、続きのページを末尾へ足す。</param>
+    private async Task LoadAsync(bool resetPaging, bool more = false)
     {
-        _loaded = true;
-        var generation = ++_loadGeneration;
-        var refName = SelectedRef;
-        var take = resetPaging ? PageSize : Math.Max(PageSize, Rows.Count);
-        var keep = resetPaging ? null : SelectedRow?.Entry;
+        if (!more) _loaded = true;
+        var latest = _load.Next();
+        var skip = more ? Rows.Count : 0;
+        var take = more || resetPaging ? PageSize : Math.Max(PageSize, Rows.Count);
+        var keep = more || resetPaging ? null : SelectedRow?.Entry;
 
         IsLoading = true;
         try
         {
-            var page = await _git.Reflog.GetPageAsync(refName, 0, take);
+            var page = await _git.Reflog.GetPageAsync(SelectedRef, skip, take);
             var lost = await _git.Reflog.GetUnreachableAsync(page.Entries.Select(e => e.Hash));
-            if (generation != _loadGeneration) return;
+            if (latest.IsCancellationRequested) return;
 
             var now = _clock();
-            Rows.Clear();
+            if (more) FillPreviousHash(page.Entries, now);
+            else Rows.Clear();
             foreach (var entry in page.Entries)
                 Rows.Add(new GitReflogRow(entry, lost.Contains(entry.Hash), now));
             HasMore = page.HasMore;
             Error = page.Error;
             LostCount = Rows.Count(row => row.IsLost);
-            SelectedRow = keep is null ? null : Rows.FirstOrDefault(row => SameRecord(row.Entry, keep));
+            if (!more)
+                SelectedRow = keep is null ? null : Rows.FirstOrDefault(row => SameRecord(row.Entry, keep));
             NotifyListChanged();
         }
         finally
         {
-            if (generation == _loadGeneration) IsLoading = false;
+            if (!latest.IsCancellationRequested) IsLoading = false;
         }
+    }
+
+    /// <summary>読み込んでいた最後の行は、続きが来て初めて「操作の前」が分かる（次の記録＝続きの先頭）。</summary>
+    private void FillPreviousHash(IReadOnlyList<GitReflogEntry> next, DateTimeOffset now)
+    {
+        if (Rows.Count == 0 || next.Count == 0 || Rows[^1] is not { Entry.PreviousHash: null } last) return;
+        var wasSelected = ReferenceEquals(SelectedRow, last);
+        Rows[^1] = new GitReflogRow(last.Entry with { PreviousHash = next[0].Hash }, last.IsLost, now);
+        if (wasSelected) SelectedRow = Rows[^1];
     }
 
     /// <summary>同じ記録か（番号ではなく、移動先・メッセージ・時刻で見る）。</summary>
@@ -299,43 +212,7 @@ public sealed partial class GitReflogViewModel : ObservableObject
 
     /// <summary>古い記録を続けて読む（一覧の末尾の「さらに読み込む」）。</summary>
     [RelayCommand]
-    private async Task LoadMoreAsync()
-    {
-        if (!HasMore || IsLoading) return;
-        var generation = ++_loadGeneration;
-        var refName = SelectedRef;
-        var skip = Rows.Count;
-
-        IsLoading = true;
-        try
-        {
-            var page = await _git.Reflog.GetPageAsync(refName, skip, PageSize);
-            var lost = await _git.Reflog.GetUnreachableAsync(page.Entries.Select(e => e.Hash));
-            if (generation != _loadGeneration) return;
-
-            // 読み込んでいた最後の行は、ここで初めて「操作の前」が分かる（次の記録＝今回の先頭）。
-            if (Rows.Count > 0 && page.Entries.Count > 0 && Rows[^1].Entry.PreviousHash is null)
-            {
-                var last = Rows[^1];
-                var filled = new GitReflogRow(last.Entry with { PreviousHash = page.Entries[0].Hash }, last.IsLost, _clock());
-                var wasSelected = ReferenceEquals(SelectedRow, last);
-                Rows[^1] = filled;
-                if (wasSelected) SelectedRow = filled;
-            }
-
-            var now = _clock();
-            foreach (var entry in page.Entries)
-                Rows.Add(new GitReflogRow(entry, lost.Contains(entry.Hash), now));
-            HasMore = page.HasMore;
-            Error = page.Error;
-            LostCount = Rows.Count(row => row.IsLost);
-            NotifyListChanged();
-        }
-        finally
-        {
-            if (generation == _loadGeneration) IsLoading = false;
-        }
-    }
+    private Task LoadMoreAsync() => HasMore && !IsLoading ? LoadAsync(resetPaging: false, more: true) : Task.CompletedTask;
 
     [RelayCommand]
     private void ClearFilter()
@@ -346,7 +223,7 @@ public sealed partial class GitReflogViewModel : ObservableObject
 
     private async Task LoadDetailAsync(GitReflogRow? row)
     {
-        var generation = ++_detailGeneration;
+        var latest = _detail.Next();
         if (row is null)
         {
             DetailMessage = "";
@@ -356,13 +233,11 @@ public sealed partial class GitReflogViewModel : ObservableObject
         }
 
         var text = await _git.History.GetCommitSummaryAsync(row.Entry.Hash);
-        if (generation != _detailGeneration) return;
+        if (latest.IsCancellationRequested) return;
         var summary = CommitSummary.Parse(text);
         DetailMessage = summary.Header;
         DetailFiles = summary.Files;
-        var added = summary.Files.Sum(file => file.Added ?? 0);
-        var deleted = summary.Files.Sum(file => file.Deleted ?? 0);
-        DetailFileSummary = summary.Files.Count == 0 ? "変更なし" : $"{summary.Files.Count} ファイル +{added} -{deleted}";
+        DetailFileSummary = summary.Files.Count == 0 ? "変更なし" : summary.FilesLabel();
     }
 
     private void RefreshView()

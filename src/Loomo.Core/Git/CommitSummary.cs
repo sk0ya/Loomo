@@ -40,6 +40,10 @@ public sealed partial record CommitSummary(string Header, IReadOnlyList<CommitFi
     /// <summary><c>git show --format=</c> に渡す書式。並び順は <see cref="BuildHeader"/> と対で決まる。</summary>
     public const string Format = "%h%x1f%an%x1f%ad%x1f%cn%x1f%cd%x1f%s%x1f%B";
 
+    /// <summary>「N ファイル +A -D」。</summary>
+    public string FilesLabel(string gap = " ")
+        => $"{Files.Count} ファイル{gap}+{Files.Sum(f => f.Added ?? 0)} -{Files.Sum(f => f.Deleted ?? 0)}";
+
     public static CommitSummary Empty { get; } = new("", Array.Empty<CommitFileStat>());
 
     /// <summary>「追加行数 TAB 削除行数 TAB パス」。バイナリは数値の代わりに <c>-</c>。</summary>

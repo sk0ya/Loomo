@@ -91,7 +91,7 @@ public sealed partial class DiffSessionViewModel
     public void ApplyLiveSideRows(IReadOnlyList<DiffSideRowVm> rows)
     {
         if (!IsSideBySide || SideRowsItem is null) return;
-        ReplaceIfChanged(SideRows, rows.ToList());
+        SideRows.ReplaceIfChanged(rows.ToList());
     }
 
     /// <summary>
@@ -142,7 +142,7 @@ public sealed partial class DiffSessionViewModel
             SetSideRowsItem(item);
             SetSideShown(DiffShownSidesRule.For(content.Rows));
             LineEndingNotice = content.LineEndingNotice;
-            ReplaceIfChanged(SideRows, content.Rows);
+            SideRows.ReplaceIfChanged(content.Rows);
         }
         else
         {
@@ -161,15 +161,7 @@ public sealed partial class DiffSessionViewModel
         UnifiedInline = content.Inline;
         UnifiedMoves = content.Moves;
         LineEndingNotice = content.LineEndingNotice;
-        ReplaceIfChanged(DiffRows, content.Rows);
-    }
-
-    /// <summary>同一内容なら再描画しない差し替え（行 VM は record なので値比較）。差し替えの知らせは 1 回だけ出す。</summary>
-    private static void ReplaceIfChanged<T>(RowCollection<T> target, List<T> rows)
-    {
-        if (rows.Count == target.Count && rows.SequenceEqual(target))
-            return;
-        target.ReplaceAll(rows);
+        DiffRows.ReplaceIfChanged(content.Rows);
     }
 
     /// <summary>

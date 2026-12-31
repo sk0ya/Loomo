@@ -16,17 +16,11 @@ public sealed partial class TrailViewModel : ObservableObject
     private readonly TrailRecordHandler _recorder;
     private readonly TrailStore _store;
     private bool _loaded;
-    private int _workspaceLoadVersion;
+    private readonly LatestRun _workspaceLoad = new();
 
     private bool _followingToday = true;
 
-    /// <summary>いま記録が積まれている論理的な「今日」。<see cref="_todayLatest"/> はこの日に属する。
-    /// 実行したまま日付を跨いだら、次の記録でこの日を新しい今日へ繰り上げてデデュープを仕切り直す。</summary>
-
     private string _workspaceKey = "";
-
-    /// <summary>今日の最新エントリ（デデュープと離脱位置上書きの対象）。過去日を表示中でも
-    /// 記録は常に今日へ積むため、表示リストとは別に保持する。</summary>
 
     public TrailViewModel(TrailStore store, Func<DateTime>? clock = null,
         LoomoSettings? settings = null, SettingsStore? settingsStore = null)
@@ -62,9 +56,7 @@ public sealed partial class TrailViewModel : ObservableObject
     {
         if (_settings is null || _settings.TrailVisible == value)
             return;   // 同じ値なら、設定が外で変わったのを写しただけ
-        _settings.TrailVisible = value;
-        try { _settingsStore?.Save(_settings); }
-        catch { /* 永続化失敗でも表示切替自体は効かせる */ }
+        SettingsStore.Change(_settingsStore, _settings, s => s.TrailVisible = value);
     }
 
     [RelayCommand]
@@ -74,14 +66,7 @@ public sealed partial class TrailViewModel : ObservableObject
     [ObservableProperty]
     private bool _expanded;
 
-    partial void OnExpandedChanged(bool value)
-    {
-        if (_settings is null)
-            return;
-        _settings.TrailExpanded = value;
-        try { _settingsStore?.Save(_settings); }
-        catch { /* 永続化失敗でも開閉自体は効かせる */ }
-    }
+    partial void OnExpandedChanged(bool value) => SettingsStore.Change(_settingsStore, _settings, s => s.TrailExpanded = value);
 
     [RelayCommand]
     private void ToggleExpanded() => Expanded = !Expanded;
@@ -91,16 +76,14 @@ public sealed partial class TrailViewModel : ObservableObject
 
     /// <summary>表示中の日。記録は常に今日へ追加される。</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DateLabel))]
-    [NotifyPropertyChangedFor(nameof(DateTimeLabel))]
+    [NotifyPropertyChangedFor(nameof(DateLabel), nameof(DateTimeLabel))]
     private DateOnly _displayDate;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HourLabel))]
-    [NotifyPropertyChangedFor(nameof(DateTimeLabel))]
+    [NotifyPropertyChangedFor(nameof(HourLabel), nameof(DateTimeLabel))]
     private int _currentIndex = -1;
 
-    public ObservableCollection<TrailHourViewModel> Hours { get; } = new();
+    public RowCollection<TrailHourViewModel> Hours { get; } = new();
 
     private DateOnly Today => DateOnly.FromDateTime(_now());
 
@@ -140,27 +123,27 @@ public sealed partial class TrailViewModel : ObservableObject
     /// <summary>表示・記録対象のワークスペースを切り替える。</summary>
     public void SetWorkspace(string workspaceKey)
     {
+        if (SwitchWorkspace(workspaceKey) && _loaded)
+            ReloadForWorkspace();
+    }
+
+    private bool SwitchWorkspace(string workspaceKey)
+    {
         if (string.Equals(_workspaceKey, workspaceKey, StringComparison.Ordinal))
-            return;
+            return false;
         _workspaceKey = workspaceKey;
         _recorder.SetWorkspace(workspaceKey);
-        Interlocked.Increment(ref _workspaceLoadVersion);
-        if (_loaded)
-            ReloadForWorkspace();
+        _workspaceLoad.Cancel();
+        return true;
     }
 
     /// <summary>ワークスペース切替用。SQLiteの読込をUIスレッドから外し、結果だけをUIへ反映する。</summary>
     public async Task SetWorkspaceAsync(string workspaceKey, CancellationToken ct = default)
     {
-        if (string.Equals(_workspaceKey, workspaceKey, StringComparison.Ordinal))
+        if (!SwitchWorkspace(workspaceKey) || !_loaded)
             return;
 
-        _workspaceKey = workspaceKey;
-        _recorder.SetWorkspace(workspaceKey);
-        var version = Interlocked.Increment(ref _workspaceLoadVersion);
-        if (!_loaded)
-            return;
-
+        var latest = _workspaceLoad.Next();
         try
         {
             var day = Today;
@@ -172,8 +155,7 @@ public sealed partial class TrailViewModel : ObservableObject
                 return (Records: records, HasAny: hasAny);
             }, ct).ConfigureAwait(true);
 
-            if (version != _workspaceLoadVersion
-                || !string.Equals(_workspaceKey, workspaceKey, StringComparison.Ordinal))
+            if (latest.IsCancellationRequested)
                 return;
 
             ApplyRecords(day, result.Records);
@@ -208,25 +190,16 @@ public sealed partial class TrailViewModel : ObservableObject
     // 記録 API は入力を正規化し、デデュープと永続化を TrailRecordHandler へ委譲する。
     public void RecordFile(string path, int line = -1, int column = -1,
         DisplayMode displayMode = DisplayMode.Layout, PaneKind? stagePane = null, string? paneLayout = null)
-    {
-        if (string.IsNullOrWhiteSpace(path)) return;
-        Record(TrailEntryKind.File, path, Path.GetFileName(path), line, column, displayMode, stagePane, paneLayout);
-    }
+        => Record(TrailEntryKind.File, path, Path.GetFileName(path), line, column, displayMode, stagePane, paneLayout);
 
     public void RecordEdit(string path, int line = -1, int column = -1,
         DisplayMode displayMode = DisplayMode.Layout, PaneKind? stagePane = null, string? paneLayout = null)
-    {
-        if (string.IsNullOrWhiteSpace(path)) return;
-        Record(TrailEntryKind.Edit, path, Path.GetFileName(path), line, column, displayMode, stagePane, paneLayout);
-    }
+        => Record(TrailEntryKind.Edit, path, Path.GetFileName(path), line, column, displayMode, stagePane, paneLayout);
 
     public void RecordGit(string operationKey, string label,
         DisplayMode displayMode = DisplayMode.Layout, PaneKind? stagePane = null)
-    {
-        if (string.IsNullOrWhiteSpace(operationKey)) return;
-        Record(TrailEntryKind.Git, operationKey, string.IsNullOrWhiteSpace(label) ? "Git" : label,
+        => Record(TrailEntryKind.Git, operationKey, string.IsNullOrWhiteSpace(label) ? "Git" : label,
             displayMode: displayMode, stagePane: stagePane, paneLayout: null);
-    }
 
     /// <summary>Git ペインで読んだコミット（§24.103）。同じコミットを選び直しても 1 点（target が同じならデデュープで畳む）。</summary>
     public void RecordCommit(string repository, string hash, string? subject,
@@ -266,19 +239,13 @@ public sealed partial class TrailViewModel : ObservableObject
 
     public void RecordPreview(string path,
         DisplayMode displayMode = DisplayMode.Layout, PaneKind? stagePane = null, string? paneLayout = null)
-    {
-        if (string.IsNullOrWhiteSpace(path)) return;
-        Record(TrailEntryKind.Preview, path, Path.GetFileName(path),
+        => Record(TrailEntryKind.Preview, path, Path.GetFileName(path),
             displayMode: displayMode, stagePane: stagePane, paneLayout: paneLayout);
-    }
 
     public void RecordSession(string id, string title,
         DisplayMode displayMode = DisplayMode.Layout, PaneKind? stagePane = null, string? paneLayout = null)
-    {
-        if (string.IsNullOrWhiteSpace(id)) return;
-        Record(TrailEntryKind.Session, id, string.IsNullOrWhiteSpace(title) ? "セッション" : title,
+        => Record(TrailEntryKind.Session, id, string.IsNullOrWhiteSpace(title) ? "セッション" : title,
             displayMode: displayMode, stagePane: stagePane, paneLayout: paneLayout);
-    }
 
     public void RecordLayout(string layoutKey, string label,
         DisplayMode displayMode, PaneKind? stagePane, string? paneLayout)
@@ -301,7 +268,7 @@ public sealed partial class TrailViewModel : ObservableObject
             SetCurrent(-1); Entries.Clear(); DisplayDate = Today; OnEntriesChanged();
         }
         HasEntries = true;
-        if (IsShowingToday())
+        if (_followingToday)
         {
             if (result.Added) Entries.Add(result.Entry);
             SetCurrent(Entries.IndexOf(result.Entry));
@@ -314,8 +281,7 @@ public sealed partial class TrailViewModel : ObservableObject
     {
         RecomputeHourBands();
         RebuildHours();
-        OnPropertyChanged(nameof(HourLabel));
-        OnPropertyChanged(nameof(DateTimeLabel));
+        RefreshHourLabel();
         OnPropertyChanged(nameof(HasHours));
     }
 
@@ -327,10 +293,7 @@ public sealed partial class TrailViewModel : ObservableObject
 
     private void RebuildHours()
     {
-        var hours = Entries.Select(e => e.Timestamp.Hour).Distinct().OrderBy(h => h).ToList();
-        Hours.Clear();
-        foreach (var hour in hours)
-            Hours.Add(new TrailHourViewModel(hour));
+        Hours.ReplaceAll(Entries.Select(e => e.Timestamp.Hour).Distinct().OrderBy(h => h).Select(hour => new TrailHourViewModel(hour)));
         UpdateHourSelection();   // 作り直した項目へ現在地の選択を貼り直す
     }
 
@@ -345,34 +308,20 @@ public sealed partial class TrailViewModel : ObservableObject
     {
         if (hour is null)
             return;
-        for (var i = 0; i < Entries.Count; i++)
-        {
-            if (Entries[i].Timestamp.Hour == hour.Hour)
-            {
-                SetCurrent(i);
-                return;
-            }
-        }
+        if (Entries.FirstOrDefault(e => e.Timestamp.Hour == hour.Hour) is { } first)
+            SetCurrent(Entries.IndexOf(first));
     }
 
     /// <summary>最新ファイル地点の離脱位置を更新する。</summary>
-    public void UpdateLatestFilePosition(string path, int line, int column)
-    {
-        _recorder.UpdateLatestFilePosition(path, line, column);
-    }
+    public void UpdateLatestFilePosition(string path, int line, int column) => _recorder.UpdateLatestFilePosition(path, line, column);
 
     /// <summary>最新地点のペイン配置を同期する。</summary>
-    public void UpdateLatestPaneLayout(string? paneLayout)
-    {
-        _recorder.UpdateLatestPaneLayout(paneLayout);
-    }
+    public void UpdateLatestPaneLayout(string? paneLayout) => _recorder.UpdateLatestPaneLayout(paneLayout);
 
-    public string? LatestFileTarget =>
-        _recorder.LatestFileTarget;
+    public string? LatestFileTarget => _recorder.LatestFileTarget;
 
     /// <summary>最新地点がファイルか編集なら、その位置。</summary>
-    internal TrailFilePosition? LatestFilePosition =>
-        _recorder.LatestFilePosition;
+    internal TrailFilePosition? LatestFilePosition => _recorder.LatestFilePosition;
 
     /// <summary>現在地を前後に動かし、移動後のエントリを返す。</summary>
     public TrailEntryViewModel? MoveCurrent(int delta)
@@ -437,13 +386,10 @@ public sealed partial class TrailViewModel : ObservableObject
 
     private void LoadInto(DateOnly day)
     {
-        var records = LoadDay(_workspaceKey, day);
-        ApplyRecords(day, records);
+        ApplyRecords(day, LoadDay(_workspaceKey, day));
         // 今日に戻ったら、以後の記録が表示へも反映されるようデデュープ対象を差し替える。
         if (_followingToday)
-        {
             _recorder.SetLatest(Today, Entries.Count > 0 ? Entries[^1] : null);
-        }
     }
 
     private void ApplyRecords(DateOnly day, IReadOnlyList<TrailEntryViewModel> records)
@@ -452,14 +398,11 @@ public sealed partial class TrailViewModel : ObservableObject
         Entries.Clear();
         foreach (var entry in records) Entries.Add(entry);
         DisplayDate = day;
-        var today = Today;
-        SetFollowingToday(day == today);
+        SetFollowingToday(day == Today);
         OnEntriesChanged();
         if (Entries.Count > 0)
             SetCurrent(Entries.Count - 1);
     }
-
-    private bool IsShowingToday() => _followingToday;
 
     private void SetFollowingToday(bool value)
     {

@@ -43,12 +43,7 @@ internal static class GitAutoFetchPolicy
         var auto = enabled ? $"（自動で {Math.Max(1, intervalMinutes)} 分ごと）" : "（自動の取得は切っています）";
         if (lastFetchUtc is not { } last)
             return $"まだ取得していません{auto}";
-        var ago = nowUtc - last;
-        var when = ago < TimeSpan.FromMinutes(1) ? "たった今"
-            : ago < TimeSpan.FromHours(1) ? $"{(int)ago.TotalMinutes} 分前"
-            : ago < TimeSpan.FromDays(1) ? $"{(int)ago.TotalHours} 時間前"
-            : $"{(int)ago.TotalDays} 日前";
-        return $"最後に取得：{last.ToLocalTime():M/d HH:mm}（{when}）{auto}";
+        return $"最後に取得：{last.ToLocalTime():M/d HH:mm}（{RelativeAgeText.Of(nowUtc - last)}）{auto}";
     }
 }
 

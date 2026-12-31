@@ -31,8 +31,8 @@ public sealed partial class GitHistoryViewModel : ObservableObject
     /// （絞り込み中は一覧がその作者だけになるので、そのつど作り直すと選択肢が1件に痩せてしまう）。</summary>
     private readonly SortedSet<string> _knownAuthors = new(StringComparer.CurrentCultureIgnoreCase);
 
-    /// <summary>絞り込みの再問い合わせ世代。打鍵ごとの遅延実行のうち最新だけを通す。</summary>
-    private int _requeryGeneration;
+    /// <summary>絞り込みの再問い合わせ。打鍵ごとの遅延実行のうち最新だけを通す。</summary>
+    private readonly LatestRun _requery = new();
 
     /// <summary>一覧読み込みの世代。追い越された古い読み込みの結果を捨てるための番号。</summary>
     private int _loadGeneration;
@@ -77,7 +77,7 @@ public sealed partial class GitHistoryViewModel : ObservableObject
     public ObservableCollection<GitLogRow> LogRows { get; } = new();
 
     /// <summary>選択コミットの変更ファイル一覧（フォルダ構造つき）。最上位ノードだけを持つ。</summary>
-    public ObservableCollection<CommitFileNode> CommitFiles { get; } = new();
+    public RowCollection<CommitFileNode> CommitFiles { get; } = new();
 
     public System.ComponentModel.ICollectionView LogView { get; }
     private string? EffectiveAuthor => string.IsNullOrEmpty(AuthorSelection)
@@ -113,17 +113,11 @@ public sealed partial class GitHistoryViewModel : ObservableObject
         // 打鍵のたびに git を起こさない。押し下げた条件で読み直すのは手が止まってから。
         ScheduleRequery(RequeryDebounceMs);
     }
-    partial void OnAuthorSelectionChanged(string value)
-    {
-        RefreshView();
-        ScheduleRequery(0);
-    }
-    partial void OnDateFromChanged(DateTime? value)
-    {
-        RefreshView();
-        ScheduleRequery(0);
-    }
-    partial void OnDateToChanged(DateTime? value)
+    partial void OnAuthorSelectionChanged(string value) => Refilter();
+    partial void OnDateFromChanged(DateTime? value) => Refilter();
+    partial void OnDateToChanged(DateTime? value) => Refilter();
+
+    private void Refilter()
     {
         RefreshView();
         ScheduleRequery(0);
@@ -140,7 +134,7 @@ public sealed partial class GitHistoryViewModel : ObservableObject
         // 世代は<b>抑止中でも</b>進める。ここで進めないと、打鍵で予約済みの読み直しが
         // 「絞り込みを落として自分で読む」経路（コミットへ手繰る等）を追い越して後から走り、
         // せっかく着地した選択を消してしまう——抑止旗の目的そのものが破れる。
-        var generation = ++_requeryGeneration;
+        var requery = _requery.Next();
         if (_suppressRequery) return;
         try
         {
@@ -150,7 +144,7 @@ public sealed partial class GitHistoryViewModel : ObservableObject
                 await Task.Delay(delayMilliseconds);
             else
                 await Task.Yield();
-            if (generation != _requeryGeneration) return;
+            if (requery.IsCancellationRequested) return;
             // 明示的な ReloadAsync が先に始まっていた場合は、その再読込が
             // 予約処理を無効化している。ここでは世代を進めず、同じ一覧へ
             // 追記する通常の再読込だけを実行する。
@@ -171,18 +165,8 @@ public sealed partial class GitHistoryViewModel : ObservableObject
         var summary = CommitSummary.Parse(value);
         CommitMessage = summary.Header;
 
-        CommitFiles.Clear();
-        foreach (var node in CommitFileNode.Build(summary.Files))
-            CommitFiles.Add(node);
-
-        if (summary.Files.Count == 0)
-        {
-            CommitFileSummary = "";
-            return;
-        }
-        var added = summary.Files.Sum(f => f.Added ?? 0);
-        var deleted = summary.Files.Sum(f => f.Deleted ?? 0);
-        CommitFileSummary = $"{summary.Files.Count} ファイル  +{added} -{deleted}";
+        CommitFiles.ReplaceAll(CommitFileNode.Build(summary.Files));
+        CommitFileSummary = summary.Files.Count == 0 ? "" : summary.FilesLabel("  ");
     }
 
     partial void OnSelectedLogRowChanged(GitLogRow? value)
@@ -197,8 +181,8 @@ public sealed partial class GitHistoryViewModel : ObservableObject
     /// ビューが <see cref="SetSelectedCommits"/> で渡す。</summary>
     private IReadOnlyList<GitLogRow> _selectedCommits = Array.Empty<GitLogRow>();
 
-    /// <summary>詳細読み込みの世代。選択を素早く動かしたとき、追い越された古い結果で上書きしないための番号。</summary>
-    private int _detailGeneration;
+    /// <summary>詳細の読み込み。選択を素早く動かしたとき、追い越された古い結果で上書きしない。</summary>
+    private readonly LatestRun _detail = new();
 
     /// <summary>いま詳細に出している対象（同じ対象の読み直しを省くための鍵）。</summary>
     private string? _detailKey;
@@ -231,9 +215,9 @@ public sealed partial class GitHistoryViewModel : ObservableObject
             : SelectedLogRow?.Hash;
         if (key is null || key == _detailKey) return;
         _detailKey = key;
-        var generation = ++_detailGeneration;
-        _ = SelectedRange is { } r ? LoadRangeDetailAsync(r, commits, generation)
-            : LoadDetailAsync(SelectedLogRow!.Hash!, generation);
+        var latest = _detail.Next();
+        _ = SelectedRange is { } r ? LoadRangeDetailAsync(r, commits, latest)
+            : LoadDetailAsync(SelectedLogRow!.Hash!, latest);
     }
 
     /// <summary>一覧の並び（新しい順）に揃える。SelectedItems は選んだ順なので当てにならない。
@@ -301,8 +285,8 @@ public sealed partial class GitHistoryViewModel : ObservableObject
     {
         // LogFilter のデバウンス再読込と、呼び出し側が明示する再読込が
         // 競合すると、古いリクエストが新しい一覧を無効化して空表示を残す。
-        // 明示側を優先するため、予約側の世代をここで進める。
-        _requeryGeneration++;
+        // 明示側を優先するため、予約を取り消す。
+        _requery.Cancel();
         return ReloadCoreAsync();
     }
 
@@ -396,12 +380,7 @@ public sealed partial class GitHistoryViewModel : ObservableObject
     private async Task SelectBranchOwnCommitsAsync()
     {
         if (BranchOwnMarks.Count == 0) return;
-        for (var pages = 0; pages < 20 && HasMoreLog
-             && LogRows.Count(r => r.Hash is { } h && BranchOwnMarks.ContainsKey(h)) < BranchOwnMarks.Count; pages++)
-        {
-            if (!await LoadMoreAsync()) break;
-        }
-        var rows = LogRows.Where(r => r.Hash is { } h && BranchOwnMarks.ContainsKey(h)).ToList();
+        var rows = await FindOrLoadCommitRowsAsync(BranchOwnMarks.Keys.ToList());
         if (rows.Count > 0)
             SelectRowsRequested?.Invoke(rows);
     }
@@ -448,20 +427,24 @@ public sealed partial class GitHistoryViewModel : ObservableObject
 
     public Task ShowBranchAsync(GitBranchInfo branch)
     {
-        _branch = branch.Name;
-        ScopedBranchLabel = branch.Name;
-        IsLogScoped = true;
+        ScopeToBranch(branch.Name);
         _knownAuthors.Clear();
         return ReloadAsync();
     }
 
     public Task ShowAllBranchesAsync()
     {
-        _branch = null;
-        ScopedBranchLabel = "";
-        IsLogScoped = false;
+        ScopeToBranch(null);
         _knownAuthors.Clear();
         return ReloadAsync();
+    }
+
+    /// <summary>一覧をそのブランチに絞る（null なら全部）。読み直しは呼び出し側。</summary>
+    private void ScopeToBranch(string? branch)
+    {
+        _branch = branch;
+        ScopedBranchLabel = branch ?? "";
+        IsLogScoped = branch is not null;
     }
 
     /// <summary>
@@ -497,12 +480,7 @@ public sealed partial class GitHistoryViewModel : ObservableObject
     {
         if (hashes.Count == 0) return 0;
         await ReloadWholeLogAsync();
-        var rows = FindCommitRows(hashes);
-        for (var pages = 0; pages < 20 && rows.Count < hashes.Count && HasMoreLog; pages++)
-        {
-            if (!await LoadMoreAsync()) break;
-            rows = FindCommitRows(hashes);
-        }
+        var rows = await FindOrLoadCommitRowsAsync(hashes);
         if (rows.Count == 0) return 0;
         if (rows.Any(row => !LogView.Contains(row))) ClearFilters(requery: false);
         if (rows.Count == 1)
@@ -515,9 +493,7 @@ public sealed partial class GitHistoryViewModel : ObservableObject
     /// <summary>ブランチ・パスの限定と絞り込みを外して、全体の一覧を読み直す（特定のコミットへ着地させる前に）。</summary>
     private Task ReloadWholeLogAsync()
     {
-        _branch = null;
-        ScopedBranchLabel = "";
-        IsLogScoped = false;
+        ScopeToBranch(null);
         ResetPathScope();
         // 絞り込みが残っていると git 側が篩ってしまい、目的のコミットまで手繰れない。
         ClearFilters(requery: false);
@@ -529,6 +505,15 @@ public sealed partial class GitHistoryViewModel : ObservableObject
     {
         var sought = new HashSet<string>(hashes.Select(h => h.Trim()), StringComparer.OrdinalIgnoreCase);
         return LogRows.Where(row => row is { IsCommit: true, Hash: { } hash } && sought.Contains(hash)).ToList();
+    }
+
+    /// <summary>渡したコミットの行。まだ読み込んでいない古いものはページを読み足して手繰る（上限つき）。</summary>
+    private async Task<List<GitLogRow>> FindOrLoadCommitRowsAsync(IReadOnlyList<string> hashes)
+    {
+        var rows = FindCommitRows(hashes);
+        for (var pages = 0; pages < 20 && rows.Count < hashes.Count && HasMoreLog && await LoadMoreAsync(); pages++)
+            rows = FindCommitRows(hashes);
+        return rows;
     }
 
     public void Clear()
@@ -656,35 +641,10 @@ public sealed partial class GitHistoryViewModel : ObservableObject
         focus ??= Route?.Focus is { } current && SelectedLogRow?.Hash is null ? current : SelectedLogRow?.Hash;
         Route = IsRouteActive && ShowGraph && focus is not null ? GitCommitRoute.Build(LogRows, focus) : null;
 
-        RouteSummary = Route is { } route ? DescribeRoute(route) : null;
+        RouteSummary = Route?.Describe(LogRows);
         OnPropertyChanged(nameof(Route));
         OnPropertyChanged(nameof(RouteSummary));
         if (raiseGraphChanged) GraphChanged?.Invoke(this, EventArgs.Empty);
-    }
-
-    /// <summary>下（押したコミット）から上（先端）へ＝取り込まれた順に1行ずつ。</summary>
-    private string DescribeRoute(GitCommitRoute route)
-    {
-        var lines = new List<string> { "経路" };
-        lines.Add(Line("●", route.Focus, withRef: false));
-        foreach (var step in route.Merges.Reverse())
-            lines.Add(Line("⑂", step.Hash, withRef: false));
-        if (route.Tip is { } tip && tip != route.Focus)
-            lines.Add(Line("◆", tip, withRef: true));
-        return string.Join(Environment.NewLine, lines);
-
-        string Line(string mark, string hash, bool withRef)
-        {
-            var row = FindCommitRow(hash);
-            var shortHash = row?.ShortHash ?? hash[..Math.Min(7, hash.Length)];
-            // 先端は参照名で呼ぶ（main のような名前の方が通じる）。
-            var refName = withRef
-                ? row?.RefLabels.FirstOrDefault(label => label.Kind != GitRefKind.Head)?.Name
-                : null;
-            return refName is { Length: > 0 } name
-                ? $"{mark} {name}  ({shortHash})"
-                : $"{mark} {shortHash}  {row?.Subject}".TrimEnd();
-        }
     }
 
     // ---- グラフ列の幅 ----
@@ -772,10 +732,10 @@ public sealed partial class GitHistoryViewModel : ObservableObject
             AuthorSelection = AllAuthorsLabel;
     }
 
-    private async Task LoadDetailAsync(string hash, int generation)
+    private async Task LoadDetailAsync(string hash, CancellationToken latest)
     {
         var detail = await _query.GetCommitSummaryAsync(hash);
-        if (generation == _detailGeneration) CommitDetail = detail;
+        if (!latest.IsCancellationRequested) CommitDetail = detail;
     }
 
     /// <summary>
@@ -785,52 +745,12 @@ public sealed partial class GitHistoryViewModel : ObservableObject
     /// 1本道に乗る（numstat より前の行は見出しとして扱われる）。
     /// </summary>
     private async Task LoadRangeDetailAsync(
-        GitCommitSelectionRange range, IReadOnlyList<GitLogRow> commits, int generation)
+        GitCommitSelectionRange range, IReadOnlyList<GitLogRow> commits, CancellationToken latest)
     {
         var numstatTask = _query.GetRangeNumstatAsync(range.FromHash, range.ToHash);
         var count = await _query.CountRangeCommitsAsync(range.FromHash, range.ToHash);
         var numstat = await numstatTask;
-        if (generation != _detailGeneration) return;
+        if (latest.IsCancellationRequested) return;
         CommitDetail = GitCommitSelectionRange.DescribeHeader(range, commits, count) + "\n" + numstat;
-    }
-}
-
-/// <summary>
-/// 複数選択したコミットを1本の範囲として見るときの両端。起点は<b>最古のコミットの親</b>
-/// （＝最古のコミット自身の変更も含める。最古そのものを起点にすると、選んだ3件のうち2件ぶんしか出ない）。
-/// 親の無いルートコミットなら空のツリーから。
-/// </summary>
-public sealed record GitCommitSelectionRange(string FromHash, string ToHash, string Label)
-{
-    /// <param name="newestFirst">一覧の並び（新しい順）に揃えた、2件以上のコミット。</param>
-    public static GitCommitSelectionRange From(IReadOnlyList<GitLogRow> newestFirst)
-    {
-        var newest = newestFirst[0];
-        var oldest = newestFirst[^1];
-        var from = oldest.Parents.FirstOrDefault() ?? GitHistoryService.EmptyTreeHash;
-        return new GitCommitSelectionRange(from, newest.Hash!,
-            $"{newestFirst.Count} コミット {oldest.ShortHash}…{newest.ShortHash}");
-    }
-
-    /// <summary>
-    /// 詳細のコメント欄に出す見出し。範囲に入るコミット数（<paramref name="rangeCount"/>）が
-    /// 選んだ数より多ければ、<b>間の未選択コミットの変更も一覧に混ざる</b>ことを書いておく
-    /// （飛び飛びに選んだとき・別の枝のコミットを混ぜたとき）——黙っていると、選んでいない変更を
-    /// 選んだコミットのものと読んでしまう。
-    /// </summary>
-    public static string DescribeHeader(
-        GitCommitSelectionRange range, IReadOnlyList<GitLogRow> newestFirst, int? rangeCount)
-    {
-        var builder = new System.Text.StringBuilder();
-        builder.Append(newestFirst.Count).Append(" コミットを選択");
-        if (rangeCount is { } count && count > newestFirst.Count)
-            builder.Append('\n').Append("※ 変更ファイルは ")
-                .Append(newestFirst[^1].ShortHash).Append(" 〜 ").Append(newestFirst[0].ShortHash)
-                .Append(" の範囲全体（未選択の ").Append(count - newestFirst.Count).Append(" コミットを含む）");
-        builder.Append('\n');
-        foreach (var row in newestFirst)
-            builder.Append('\n').Append(row.ShortHash).Append("  ").Append(row.Subject)
-                .Append("  (").Append(row.Author).Append(')');
-        return builder.ToString();
     }
 }

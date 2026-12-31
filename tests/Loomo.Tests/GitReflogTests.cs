@@ -1,5 +1,7 @@
 using System.IO;
+using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.App.ViewModels;
+using sk0ya.Loomo.Core.Models;
 using sk0ya.Loomo.Services;
 
 namespace sk0ya.Loomo.Tests;
@@ -98,10 +100,10 @@ public sealed class GitReflogRowTests
     [Fact]
     public void 相対時刻()
     {
-        Assert.Equal("たった今", GitReflogTimeFormat.Relative(Now.AddSeconds(-10), Now));
-        Assert.Equal("5分前", GitReflogTimeFormat.Relative(Now.AddMinutes(-5), Now));
-        Assert.Equal("3時間前", GitReflogTimeFormat.Relative(Now.AddHours(-3), Now));
-        Assert.Equal("2日前", GitReflogTimeFormat.Relative(Now.AddDays(-2), Now));
+        Assert.Equal("たった今", RelativeAgeText.Coarse(Now - Now.AddSeconds(-10)));
+        Assert.Equal("5分前", RelativeAgeText.Coarse(Now - Now.AddMinutes(-5)));
+        Assert.Equal("3時間前", RelativeAgeText.Coarse(Now - Now.AddHours(-3)));
+        Assert.Equal("2日前", RelativeAgeText.Coarse(Now - Now.AddDays(-2)));
     }
 
     [Fact]

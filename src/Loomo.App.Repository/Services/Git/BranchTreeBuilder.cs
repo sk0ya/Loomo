@@ -199,20 +199,9 @@ public sealed class BranchTreeNode : INotifyPropertyChanged
     public bool IsUpstreamGone => Branch?.UpstreamGone == true;
 
     /// <summary>先頭コミットの相対日時（例: "2日前"）。日時を持たないノードは空。</summary>
-    public string RelativeDate => Branch?.LastCommit is { } at ? FormatRelative(at) : "";
-
-    /// <summary>「いつ触ったブランチか」が分かれば十分なので、粒度は粗くてよい。</summary>
-    private static string FormatRelative(DateTimeOffset at)
-    {
-        var span = DateTimeOffset.Now - at;
-        if (span < TimeSpan.Zero) return "";               // 時計ずれ。出さない
-        if (span.TotalMinutes < 1) return "たった今";
-        if (span.TotalHours < 1) return $"{(int)span.TotalMinutes}分前";
-        if (span.TotalDays < 1) return $"{(int)span.TotalHours}時間前";
-        if (span.TotalDays < 30) return $"{(int)span.TotalDays}日前";
-        if (span.TotalDays < 365) return $"{(int)(span.TotalDays / 30)}か月前";
-        return $"{(int)(span.TotalDays / 365)}年前";
-    }
+    /// 「いつ触ったブランチか」が分かれば十分なので、粒度は粗くてよい。時計がずれて未来になったものは出さない。
+    public string RelativeDate => Branch?.LastCommit is { } at && DateTimeOffset.Now - at is var age && age >= TimeSpan.Zero
+        ? RelativeAgeText.Coarse(age) : "";
 }
 
 /// <summary>

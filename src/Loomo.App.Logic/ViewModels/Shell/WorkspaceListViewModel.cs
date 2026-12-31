@@ -809,9 +809,7 @@ public sealed partial class WorkspaceListViewModel : ObservableObject
         var span = DateTime.UtcNow - utc;
         if (span < TimeSpan.Zero)
             span = TimeSpan.Zero;
-        if (span.TotalMinutes < 1) return "たった今";
-        if (span.TotalHours < 1) return $"{(int)span.TotalMinutes}分前";
-        if (span.TotalDays < 1) return $"{(int)span.TotalHours}時間前";
+        if (RelativeAgeText.WithinDay(span) is { } recent) return recent;
         if (span.TotalDays < 7) return $"{(int)span.TotalDays}日前";
         if (span.TotalDays < 30) return $"{(int)(span.TotalDays / 7)}週間前";
         return utc.ToLocalTime().ToString("yyyy/M/d");

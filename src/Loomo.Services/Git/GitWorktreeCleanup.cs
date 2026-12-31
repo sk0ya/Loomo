@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using sk0ya.Loomo.Core.Models;
 
 namespace sk0ya.Loomo.Services;
 
@@ -110,14 +111,8 @@ public static class GitWorktreeCleanup
     {
         if (utc is not { } t) return "不明";
         var elapsed = nowUtc - t;
-        return elapsed switch
-        {
-            { TotalMinutes: < 1 } => "たった今",
-            { TotalHours: < 1 } => $"{(int)elapsed.TotalMinutes}分前",
-            { TotalDays: < 1 } => $"{(int)elapsed.TotalHours}時間前",
-            { TotalDays: < 60 } => $"{(int)elapsed.TotalDays}日前",
-            _ => $"{(int)(elapsed.TotalDays / 30)}か月前",
-        };
+        return RelativeAgeText.WithinDay(elapsed)
+            ?? (elapsed.TotalDays < 60 ? $"{(int)elapsed.TotalDays}日前" : $"{(int)(elapsed.TotalDays / 30)}か月前");
     }
 
     /// <summary>フォルダーの大きさ。シンボリックリンク・ジャンクションはたどらない（同じものを二度数えない・外へ出ない）。

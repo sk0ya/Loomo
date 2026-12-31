@@ -400,6 +400,33 @@ public static class UserThemes
 
     public static string FolderFor(CustomThemeKind kind) => System.IO.Path.Combine(Folder, ThemeSchemas.For(kind).Folder);
 
+    public static string PathOf(CustomThemeKind kind, string id) => System.IO.Path.Combine(FolderFor(kind), id + ".json");
+
+    /// <summary>下書きを空いている名前の新しいファイルにして、その id を返す。</summary>
+    public static string Create(CustomThemeDraft draft)
+    {
+        Directory.CreateDirectory(FolderFor(draft.Kind));
+        var id = "my-theme";
+        for (var i = 2; File.Exists(PathOf(draft.Kind, id)); i++) id = $"my-theme-{i}";
+        Write(draft, id);
+        return id;
+    }
+
+    /// <summary>下書きをその id のファイルへ書き、一覧を読み直す。書いた中身を返す。</summary>
+    public static string Write(CustomThemeDraft draft, string id)
+    {
+        var json = draft.ToJson();
+        File.WriteAllText(PathOf(draft.Kind, id), json, new System.Text.UTF8Encoding(false));
+        Reload();
+        return json;
+    }
+
+    public static void Delete(CustomThemeKind kind, string id)
+    {
+        File.Delete(PathOf(kind, id));
+        Reload();
+    }
+
     public static IReadOnlyList<CustomTheme> All(CustomThemeKind kind) =>
         _all.TryGetValue(kind, out var list) ? list : ImmutableArray<CustomTheme>.Empty;
 

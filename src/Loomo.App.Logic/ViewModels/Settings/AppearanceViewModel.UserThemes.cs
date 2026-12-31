@@ -1,14 +1,5 @@
-using System;
-using System.Collections.Generic;
-using System.Diagnostics;
-using System.IO;
-using System.Linq;
-using System.Windows;
-using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using sk0ya.Loomo.App.Services;
-using sk0ya.Loomo.Core.Models;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
@@ -83,24 +74,11 @@ public sealed partial class AppearanceViewModel
     private void RefreshUserThemes()
     {
         ComposeChoices();
-        OnPropertyChanged(nameof(Themes));
-        OnPropertyChanged(nameof(EditorThemes));
-        OnPropertyChanged(nameof(PreviewThemes));
-        OnPropertyChanged(nameof(TerminalThemes));
-
-        // 選択は背面フィールドへ直接戻す（setter を通すと保存・再適用が走る）。一覧の差し替えで
+        // 選択は setter を通さず戻す（通すと保存・再適用が走る）。一覧の差し替えで
         // コンボボックスが選択を null にしてくることがあるので、保存値から引き直す。
-        var ap = _settings.Appearance;
-#pragma warning disable MVVMTK0034 // 生成プロパティを避けて背面フィールドへ直接書くのが目的
-        _selectedTheme = CurrentThemeChoice();
-        _selectedEditorTheme = Match(EditorThemes, ap.EditorTheme, "Dracula");
-        _selectedPreviewTheme = Match(PreviewThemes, ap.MarkdownPreviewTheme, "Dracula");
-        _selectedTerminalTheme = Match(TerminalThemes, ap.TerminalTheme, "Dark");
-#pragma warning restore MVVMTK0034
-        OnPropertyChanged(nameof(SelectedTheme));
-        OnPropertyChanged(nameof(SelectedEditorTheme));
-        OnPropertyChanged(nameof(SelectedPreviewTheme));
-        OnPropertyChanged(nameof(SelectedTerminalTheme));
+        foreach (var kind in Enum.GetValues<CustomThemeKind>()) OnPropertyChanged(ThemesNameOf(kind));
+        ReadSelections();
+        foreach (var kind in Enum.GetValues<CustomThemeKind>()) OnPropertyChanged(SelectedThemeNameOf(kind));
 
         if (_settings.UserTheme is { } id)
         {
@@ -117,25 +95,18 @@ public sealed partial class AppearanceViewModel
         UserThemes.Reload();
         RefreshUserThemes();
         var key = CustomTheme.KeyPrefix + id;
-        PresetSwatch? Find(IReadOnlyList<PresetSwatch> list) =>
-            list.FirstOrDefault(c => string.Equals(c.Key, key, StringComparison.OrdinalIgnoreCase));
+        if (ThemesOf(kind).FirstOrDefault(c => string.Equals(c.Key, key, StringComparison.OrdinalIgnoreCase)) is not { } choice) return;
         switch (kind)
         {
-            case CustomThemeKind.App when Find(Themes) is { } c: SelectedTheme = c; break;
-            case CustomThemeKind.Editor when Find(EditorThemes) is { } c: SelectedEditorTheme = c; break;
-            case CustomThemeKind.Terminal when Find(TerminalThemes) is { } c: SelectedTerminalTheme = c; break;
-            case CustomThemeKind.Preview when Find(PreviewThemes) is { } c: SelectedPreviewTheme = c; break;
+            case CustomThemeKind.App: SelectedTheme = choice; break;
+            case CustomThemeKind.Editor: SelectedEditorTheme = choice; break;
+            case CustomThemeKind.Terminal: SelectedTerminalTheme = choice; break;
+            default: SelectedPreviewTheme = choice; break;
         }
     }
 
     /// <summary>いまその種類の欄で選んでいる選択肢の鍵（編集画面を開いたとき、どれを開くか・何をもとにするかに使う）。</summary>
-    public string? SelectedKey(CustomThemeKind kind) => kind switch
-    {
-        CustomThemeKind.App => SelectedTheme?.Key,
-        CustomThemeKind.Editor => SelectedEditorTheme?.Key,
-        CustomThemeKind.Terminal => SelectedTerminalTheme?.Key,
-        _ => SelectedPreviewTheme?.Key,
-    };
+    public string? SelectedKey(CustomThemeKind kind) => SelectedThemeOf(kind)?.Key;
 
     /// <summary>ファイルを部屋のエディタで開く（編集画面の「JSON を開く」）。</summary>
     public void RequestOpenFile(string path) => OpenFileRequested?.Invoke(path);

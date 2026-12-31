@@ -172,4 +172,25 @@ public sealed class GitCommitRoute
             steps.Add(new GitRouteStep(at, came[at].Merge));
         return (tip, steps);
     }
+
+    /// <summary>道のりを文字にする：下（押したコミット）から上（先端）へ＝取り込まれた順に1行ずつ。</summary>
+    public string Describe(IReadOnlyList<GitLogRow> rows)
+    {
+        var lines = new List<string> { "経路", Line("●", Focus, withRef: false) };
+        lines.AddRange(Merges.Reverse().Select(step => Line("⑂", step.Hash, withRef: false)));
+        if (Tip is { } tip && tip != Focus)
+            lines.Add(Line("◆", tip, withRef: true));
+        return string.Join(Environment.NewLine, lines);
+
+        string Line(string mark, string hash, bool withRef)
+        {
+            var row = rows.FirstOrDefault(r => r.IsCommit && string.Equals(r.Hash, hash, StringComparison.OrdinalIgnoreCase));
+            var shortHash = row?.ShortHash ?? hash[..Math.Min(7, hash.Length)];
+            // 先端は参照名で呼ぶ（main のような名前の方が通じる）。
+            var refName = withRef ? row?.RefLabels.FirstOrDefault(label => label.Kind != GitRefKind.Head)?.Name : null;
+            return refName is { Length: > 0 }
+                ? $"{mark} {refName}  ({shortHash})"
+                : $"{mark} {shortHash}  {row?.Subject}".TrimEnd();
+        }
+    }
 }
