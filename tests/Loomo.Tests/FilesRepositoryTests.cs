@@ -105,6 +105,7 @@ public sealed class FilesRepositoryTests : IDisposable
     {
         Directory.CreateDirectory(Path.Combine(_api, "out"));
         await _tree.WhenTreeLoadedAsync();
+        await Until(() => _tree.CanAddToGitignoreForPath(Path.Combine(_api, "out")));   // メニューと同じく、Git の状態がそろってから
 
         _tree.AddToGitignore(Path.Combine(_api, "out"), isDirectory: true);
 
