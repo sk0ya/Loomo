@@ -106,6 +106,9 @@ internal sealed partial class BoxWindow : Window, IBoxView
         base.OnSourceInitialized(e);
         var source = (HwndSource)PresentationSource.FromVisual(this)!;
         _handle = source.Handle;
+        // 箱が描くのは上の帯だけで、残りは部屋の窓が覆う。GPU で描くと窓ぜんぶの大きさの描画先を抱え、それだけで 16MB ほど使う（§31.22）。
+        // 一覧・設定の窓は別の窓なので、これまでどおり GPU で描く。
+        source.CompositionTarget!.RenderMode = RenderMode.SoftwareOnly;
         source.AddHook(WndProc);
         MaximizedWorkArea.Attach(this);
         if (_startup is { } saved && WindowStartupLocation == WindowStartupLocation.Manual)

@@ -63,15 +63,16 @@ if ($RealRoom) { $data = Join-Path $work 'real-data' }
 $metrics = [ordered]@{
     firstFrameMs = '初フレーム (ms)'
     restoredMs   = '部屋の復元まで (ms)'
-    appCpuMs     = '本体の CPU 時間 (ms)'
-    appMB        = '本体のメモリ (MB)'
+    appCpuMs     = '部屋の CPU 時間 (ms)'
+    appMB        = '部屋のメモリ (MB)'
+    boxMB        = '箱のメモリ (MB)'
     webViewMB    = 'WebView2 のメモリ (MB)'
 }
 $referenceOnly = @('appCpuMs')
 
 function Invoke-Run([string]$shot) {
     if ($RealRoom) { Reset-RealData } else { Reset-Data }
-    $start = [Diagnostics.ProcessStartInfo]::new($exe)
+    $start = [Diagnostics.ProcessStartInfo]::new($boxExe)
     $start.UseShellExecute = $false
     $start.WorkingDirectory = $room
     # Loomo のターミナルから測ると、そのタブの LOOMO_* が付いてくる。
@@ -89,15 +90,20 @@ function Invoke-Run([string]$shot) {
         Start-Sleep -Seconds $SettleSeconds
         $process.Refresh()
         if ($process.HasExited) { throw '落ち着くのを待つ間に Loomo が終わりました。' }
+        $tree = @(Get-Process -Id @(Get-Tree $process.Id) -ErrorAction SilentlyContinue)
+        # 普段の部屋の写しでは、部屋がいくつか開くことがある。
+        $rooms = @($tree | Where-Object ProcessName -eq 'sk0ya.Loomo.Room')
+        if ($rooms.Count -eq 0) { throw '部屋のプロセスが居ません。' }
         if (Test-Path (Join-Path $data 'crash.log')) { throw "例外が出ています: $(Join-Path $data 'crash.log')" }
-        $webView = @(Get-Process -Id @(Get-Tree $process.Id) -ErrorAction SilentlyContinue | Where-Object ProcessName -eq 'msedgewebview2')
+        $webView = @($tree | Where-Object ProcessName -eq 'msedgewebview2')
         # WebView2 が居ない回は「軽くなった」のではなく、部屋がそろっていない。
         if ($webView.Count -eq 0 -and -not $RealRoom) { throw 'ブラウザの WebView2 が起きていません。部屋が復元されていない疑いがあります。' }
         $run = [ordered]@{
             firstFrameMs = Read-Mark 'ContentRendered'
             restoredMs   = Read-Mark 'OnLoaded 完了'
-            appCpuMs     = [math]::Round($process.TotalProcessorTime.TotalMilliseconds)
-            appMB        = [math]::Round($process.PrivateMemorySize64 / 1MB, 1)
+            appCpuMs     = [math]::Round([double]($rooms | ForEach-Object { $_.TotalProcessorTime.TotalMilliseconds } | Measure-Object -Sum).Sum)
+            appMB        = [math]::Round([double]($rooms | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB, 1)
+            boxMB        = [math]::Round($process.PrivateMemorySize64 / 1MB, 1)
             webViewMB    = [math]::Round([double]($webView | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB, 1)
         }
         if ($shot) {
@@ -176,7 +182,8 @@ $unclear = $false
 $table = foreach ($key in $metrics.Keys) {
     $now = Get-Summary $after.runs $key
     $row = [ordered]@{ 項目 = $metrics[$key]; 中央値 = $now.median; 最小 = $now.min; 最大 = $now.max; ばらつき = $now.noise }
-    if ($before) {
+    # 箱を測る前（2026-12-31 より前）の結果には boxMB が無い。
+    if ($before -and $before.runs[0].PSObject.Properties[$key]) {
         $old = Get-Summary $before.runs $key
         $diff = $now.median - $old.median
         $noise = [math]::Max($now.noise, $old.noise)

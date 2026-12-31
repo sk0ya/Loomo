@@ -2,8 +2,9 @@
 # 普段使いの Loomo とは別のデータ（%TEMP%\Loomo-perf）で起こし、常駐ホスト・MCP の窓口など起動中の Loomo すべてで共有するものは使わない。
 
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-# 測るのは部屋の exe（画面を持つほう）。入口（sk0ya.Loomo.App.exe）は部屋を起こして待つだけ。
+# 部屋の exe（ペインの画面を持つほう）と、それを起こす箱の exe。部屋はじかに起こせない（箱を起こして終わる）。
 $exe = Join-Path $repo 'src\Loomo.App\bin\Release\sk0ya.Loomo.Room.exe'
+$boxExe = Join-Path (Split-Path $exe) 'sk0ya.Loomo.App.exe'
 $work = Join-Path ([IO.Path]::GetTempPath()) 'Loomo-perf'
 $data = Join-Path $work 'data'
 $room = Join-Path $work 'room'
@@ -40,6 +41,7 @@ function Reset-Data {
     @{ version = 2; activeWorkspaceId = $workspaceId
        workspaces = @(@{ id = $workspaceId; rootPath = $room; name = 'room'; lastUsedUtc = $now; pinned = $false; additionalFolders = @() }) } |
         ConvertTo-Json -Depth 5 | Set-Content (Join-Path $data 'workspaces.json') -Encoding utf8NoBOM
+    @{ rooms = @($room); active = $room; ratio = 0.5 } | ConvertTo-Json | Set-Content (Join-Path $data 'box.json') -Encoding utf8NoBOM
     $stateDir = Join-Path $data "workspaces\$($workspaceId.Replace('-', ''))"
     New-Item -ItemType Directory -Force $stateDir | Out-Null
     (Get-Content (Join-Path $PSScriptRoot 'room.state.json') -Raw).
