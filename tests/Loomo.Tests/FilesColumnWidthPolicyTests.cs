@@ -23,7 +23,16 @@ public sealed class FilesColumnWidthPolicyTests
         Assert.Equal(100, widths[FilesColumnKey.Type]);
         Assert.Equal(500, widths.Values.Sum());
 
-        Assert.Equal(72, Widths(name: 400, available: 400)[FilesColumnKey.Type]);
+        // 読めない幅でしか残せないなら、種類は出さない。
+        Assert.Equal(0, Widths(name: 400, available: 400)[FilesColumnKey.Type]);
+        Assert.Equal(400, Widths(name: 400, available: 400).Values.Sum());
+    }
+
+    [Fact]
+    public void 広いときは名前を中身までにして余りを右に残す()
+    {
+        Assert.Equal(424, Widths(name: 400, available: 1200)[FilesColumnKey.Name]);
+        Assert.Equal(260, Widths(name: 100, available: 1200)[FilesColumnKey.Name]);
     }
 
     [Theory]

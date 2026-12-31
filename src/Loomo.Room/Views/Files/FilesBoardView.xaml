@@ -79,7 +79,7 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <local:FilesPlacesView x:Name="PlacesView" x:FieldModifier="private" Opened="OnPlaceOpened" />
-            <GridSplitter Grid.Column="1" Width="4" HorizontalAlignment="Center" VerticalAlignment="Stretch" Focusable="False"
+            <GridSplitter Grid.Column="1" Width="3" HorizontalAlignment="Center" VerticalAlignment="Stretch" Focusable="False"
                           ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" Background="{DynamicResource Border}"
                           DragCompleted="OnPlacesResized" />
             <TextBlock x:Name="Nothing" Grid.Column="2" Text="開いているワークスペースがありません。" Foreground="{DynamicResource FgDim}"

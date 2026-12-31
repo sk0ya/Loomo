@@ -251,7 +251,7 @@ public sealed class FilesPaneTests : IDisposable
     // ===== 場所（ピン留め共有・クイックアクセス） =====
 
     private List<FilesPlaceGroup> BuildPlaces() => FilesPlaces.Build([new FilesTab(_root, "部屋", [_root], IsActive: true)],
-        new FilesPlacesSource(_root, [_root], [], null, _tree.AllPins, null),
+        new FilesPlacesSource(_root, [_root], _tree.AllPins),
         new FakeFilePlacesProvider().QuickAccess(), new FakeFilePlacesProvider().Drives());
 
     [Fact]
@@ -261,10 +261,10 @@ public sealed class FilesPaneTests : IDisposable
 
         var places = BuildPlaces();
 
-        Assert.Equal(new[] { "ワークスペース", "フォルダーとリポジトリ", "ピン留め", "クイックアクセス", "PC" }, places.Select(g => g.Name));
+        Assert.Equal(new[] { "ワークスペース", "ピン留め", "クイックアクセス", "PC" }, places.Select(g => g.Name));
         Assert.Equal(_root, places[0].Items.Single().FullPath);
-        Assert.Equal(_sub, places[2].Items.Single().FullPath);
-        Assert.Equal(FilesPlaceKind.QuickAccess, places[3].Items[0].Kind);
+        Assert.Equal(_sub, places[1].Items.Single().FullPath);
+        Assert.Equal(FilesPlaceKind.QuickAccess, places[2].Items[0].Kind);
     }
 
     [Fact]
@@ -411,7 +411,7 @@ public sealed class FilesPaneTests : IDisposable
         size.IsVisible = false;
         sut.MoveColumnDownCommand.Execute(sut.ColumnSettings[0]);
 
-        Assert.Equal(new[] { FilesColumnKey.Size, FilesColumnKey.Name, FilesColumnKey.Modified, FilesColumnKey.Type },
+        Assert.Equal(new[] { FilesColumnKey.Modified, FilesColumnKey.Name, FilesColumnKey.Type, FilesColumnKey.Size },
             sut.ColumnSettings.Select(setting => setting.Key));
         Assert.Equal(360, sut.ColumnWidth(FilesColumnKey.Name));
         Assert.False(size.IsVisible);
@@ -475,12 +475,26 @@ public sealed class FilesPaneTests : IDisposable
 
         sut.ResetColumnLayoutCommand.Execute(null);
 
-        Assert.Equal(new[] { FilesColumnKey.Name, FilesColumnKey.Size, FilesColumnKey.Modified, FilesColumnKey.Type },
+        Assert.Equal(new[] { FilesColumnKey.Name, FilesColumnKey.Modified, FilesColumnKey.Type, FilesColumnKey.Size },
             sut.ColumnSettings.Select(setting => setting.Key));
         Assert.Equal(240, sut.ColumnWidth(FilesColumnKey.Name));
         Assert.All(sut.ColumnSettings, setting => Assert.True(setting.IsVisible));
         // 既定に戻ったフォルダーは覚えない（覚えたままだと復元で同じ結果を書き戻すだけ太る）。
         Assert.Empty(sut.Capture().FolderColumnSettings);
+    }
+
+    [Fact]
+    public void 狭くて出していない列は_幅を掴んでも潰れたまま残らず隠した列になる()
+    {
+        var sut = CreateColumn();
+        sut.ApplyAutoColumnWidths(new Dictionary<FilesColumnKey, double> { [FilesColumnKey.Type] = 0 });
+        Assert.False(sut.IsTypeColumnVisible);
+
+        sut.SetColumnWidth(FilesColumnKey.Name, 200);
+
+        var type = sut.ColumnSettings.Single(setting => setting.Key == FilesColumnKey.Type);
+        Assert.False(type.IsVisible);
+        Assert.Equal(type.DefaultWidth, type.Width);
     }
 
     [Fact]

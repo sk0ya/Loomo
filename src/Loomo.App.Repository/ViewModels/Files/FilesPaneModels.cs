@@ -91,6 +91,7 @@ public sealed partial class FileEntryViewModel : ObservableObject, IFileItem
     /// <summary>バイト数（フォルダーは 0）。監視更新で既存インスタンスを再利用するため可変。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IconImage))]
+    [NotifyPropertyChangedFor(nameof(LargeIconImage))]
     private ImageSource? _thumbnailImage;
 
     [ObservableProperty]
@@ -104,8 +105,11 @@ public sealed partial class FileEntryViewModel : ObservableObject, IFileItem
     /// <summary>サムネイルがまだ無い間も必ず通常アイコンを返す。これにより非同期取得中、
     /// 非対応形式、壊れたファイル、Shell 拡張の無い環境で表示が空白にならない。</summary>
     public ImageSource IconImage => ThumbnailImage ?? (IsDirectory
-        ? FileIcons.FolderImage(open: false)
-        : FileIcons.ImageFor(_iconIndex));
+        ? ShellIcons.Folder ?? FileIcons.FolderImage(open: false)
+        : ShellIcons.ForFile(Name) ?? FileIcons.ImageFor(_iconIndex));
+
+    /// <summary>中・大アイコンの表示用。</summary>
+    public ImageSource LargeIconImage => ThumbnailImage ?? (IsDirectory ? ShellIcons.LargeFolder : ShellIcons.LargeForFile(Name)) ?? IconImage;
 
     /// <summary>テーマの明暗が変わってアイコンの配色が入れ替わったとき、引き直させる。</summary>
     public void RefreshIcon() => OnPropertyChanged(nameof(IconImage));
@@ -147,22 +151,12 @@ public sealed record FilesBreadcrumb(string Name, string FullPath, bool IsLast, 
 /// <summary>「場所」候補の出どころ。表示の並び順もこの順（近いものから遠いものへ）。</summary>
 public enum FilesPlaceKind
 {
-    /// <summary>ワークスペースフォルダー（プライマリ＋追加）。</summary>
-    WorkspaceFolder,
     /// <summary>ピン留め。ツリーと共有する（<see cref="IFolderPinStore"/>）。</summary>
     Pinned,
     /// <summary>Windows エクスプローラーのクイックアクセス。</summary>
     QuickAccess,
     /// <summary>ドライブのルート。</summary>
     Drive,
-    /// <summary>最近使ったファイル。</summary>
-    RecentFile,
-    /// <summary>頻繁に使うフォルダー。</summary>
-    FrequentFolder,
-    /// <summary>ワークスペースフォルダーの下で見つけた入れ子のリポジトリ（§40.8.2）。</summary>
-    Repository,
-    /// <summary>全リポジトリを表で見る「リポジトリ一覧」（§40.8.2）。開くと一覧の代わりに表を出す。</summary>
-    RepositoryOverview,
     /// <summary>ワークスペース（開いているもの・開いていないもの）。</summary>
     Workspace,
 }
@@ -170,12 +164,6 @@ public enum FilesPlaceKind
 /// <summary>「場所」ポップアップの1項目。</summary>
 public sealed record FilesPlace(string Name, string FullPath, FilesPlaceKind Kind)
 {
-    /// <summary>リポジトリの根（または根を含むワークスペースフォルダー）なら、その印（§40.8.2）。</summary>
-    public RepositoryChipViewModel? Repository { get; init; }
-
-    /// <summary>字下げの段（ワークスペースフォルダーの下の入れ子のリポジトリは 1）。</summary>
-    public int Indent { get; init; }
-
     /// <summary>操作しているカラムに出ているワークスペースか。</summary>
     public bool IsCurrent { get; init; }
 
@@ -187,26 +175,17 @@ public sealed record FilesPlace(string Name, string FullPath, FilesPlaceKind Kin
 
     public string ToolTip => IsMissing ? $"{FullPath}\nフォルダーが見つかりません。" : FullPath;
 
-    /// <summary>字下げの余白（XAML 用）。</summary>
-    public System.Windows.Thickness IndentMargin => new(Indent * 14, 0, 0, 0);
+    /// <summary>その場所だけのアイコン（ダウンロード・ドライブなど）。無ければふつうのフォルダー。</summary>
+    public ImageSource? Icon { get; init; }
 
-    /// <summary>行頭のアイコン。ツリー・一覧と同じ <see cref="FileIcons"/> から引くので、
-    /// 同じフォルダーが場所一覧とツリーで違う絵になることがない。名前だけが縦に並ぶ一覧は、
-    /// フォルダーとファイルの区別が付かず走査しづらい。</summary>
-    public ImageSource IconImage => Kind == FilesPlaceKind.RecentFile
-        ? FileIcons.ImageFor(FileIcons.IndexFor(FullPath, isDirectory: false))
-        : FileIcons.FolderImage(open: false);
+    public ImageSource IconImage => Icon ?? ShellIcons.Folder ?? FileIcons.FolderImage(open: false);
 
-    /// <summary>名前だけでは区別できない同名フォルダーのための補足（親フォルダー名）。
-    /// ワークスペース・ピン留めは名前自体が場所を表すので付けない。</summary>
-    public string Detail => Kind is FilesPlaceKind.QuickAccess or FilesPlaceKind.RecentFile
-        or FilesPlaceKind.FrequentFolder
-        ? Path.GetFileName(Path.GetDirectoryName(FullPath.TrimEnd('\\', '/')) ?? "")
-        : "";
+    /// <summary>同じ見出しの中に同じ名前があるときの補足（親フォルダー名）。</summary>
+    public string Detail { get; init; } = "";
 }
 
 /// <summary>「場所」パネルの1グループ（見出し＋項目）。見出しを押すと畳める——クイックアクセスや
-/// 最近使ったファイルは長くなり、下の PC まで届かなくなるので。</summary>
+/// 開いていないワークスペースは長くなり、下の PC まで届かなくなるので。</summary>
 public sealed partial class FilesPlaceGroup(string name, IReadOnlyList<FilesPlace> items) : ObservableObject
 {
     public string Name { get; } = name;

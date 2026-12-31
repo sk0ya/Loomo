@@ -147,17 +147,14 @@ public sealed class FilesPanePresentationTests
     [Fact]
     public void 場所の行はアイコンを持ち同名を親フォルダーで区別する()
     {
-        var quick = new FilesPlace("Data", @"C:\Users\koya\Data", FilesPlaceKind.QuickAccess);
-        var workspaceFolder = new FilesPlace("Loomo", @"C:\Projects\Loomo", FilesPlaceKind.WorkspaceFolder);
-        var recent = new FilesPlace("Roadmap.md", @"C:\Projects\Loomo\Roadmap.md", FilesPlaceKind.RecentFile);
+        FilesPlace Quick(string name, string path) => new(name, path, FilesPlaceKind.QuickAccess);
 
-        Assert.NotNull(quick.IconImage);
-        Assert.NotNull(recent.IconImage);
+        var places = FilesPlaces.Build([], null,
+            [Quick("Data", @"C:\first\Data"), Quick("Data", @"C:\second\Data"), Quick("ピクチャ", @"C:\first\Pictures")], [])
+            .Single(group => group.Name == "クイックアクセス").Items;
 
-        Assert.Equal("koya", quick.Detail);
-        Assert.Equal("Loomo", recent.Detail);
-        // ワークスペース・ピン留めは名前自体が場所を表すので補足を付けない。
-        Assert.Equal("", workspaceFolder.Detail);
+        Assert.All(places, place => Assert.NotNull(place.IconImage));
+        Assert.Equal(new[] { "first", "second", "" }, places.Select(place => place.Detail));   // 名前だけで分かるものには付けない
     }
 
     private static string Read(params string[] parts)

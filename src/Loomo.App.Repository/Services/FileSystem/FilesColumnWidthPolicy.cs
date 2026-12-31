@@ -7,6 +7,8 @@ internal static class FilesColumnWidthPolicy
 {
     private const double NameShare = 0.4;
     private const double NarrowTypeWidth = 72;
+    private const double RoomyNameWidth = 260;
+    private const double NameGap = 24;
 
     public static Dictionary<FilesColumnKey, double> ComputeAutoWidths(
         IReadOnlyDictionary<FilesColumnKey, double> contentWidths,
@@ -29,9 +31,15 @@ internal static class FilesColumnWidthPolicy
             var given = Math.Clamp(widths[FilesColumnKey.Type] - NarrowTypeWidth, 0, shortage);
             widths[FilesColumnKey.Type] -= given;
             name += given;
+            if (given < shortage)   // それでも足りなければ、読めない幅で残さず引っ込める
+            {
+                name += widths[FilesColumnKey.Type];
+                widths[FilesColumnKey.Type] = 0;
+            }
         }
 
-        widths[FilesColumnKey.Name] = name;
+        // 広いときは余りを右に残す。名前で埋めると、日時やサイズが名前から離れて同じ行をたどりにくい。
+        widths[FilesColumnKey.Name] = Math.Min(name, Math.Max(contentWidths[FilesColumnKey.Name] + NameGap, RoomyNameWidth));
         return widths;
     }
 }

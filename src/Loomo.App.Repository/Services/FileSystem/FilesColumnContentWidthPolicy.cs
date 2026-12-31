@@ -7,10 +7,10 @@ namespace sk0ya.Loomo.App.Services;
 /// <summary>列見出しと表示中のセルから、ファイル一覧の列に必要な幅を算出する。</summary>
 internal static class FilesColumnContentWidthPolicy
 {
-    private const double NameCellExtra = 40;
-    private const double SizeCellExtra = 16;
-    private const double CellExtra = 14;
-    private const double HeaderCellExtra = 14;
+    private const double NameCellExtra = 52;   // 行のテンプレートの余白とアイコンと、状態文字の余白
+    private const double SizeCellExtra = 20;
+    private const double CellExtra = 18;
+    private const double HeaderCellExtra = 18;
 
     public static double Measure(
         FilesColumnKey key,
@@ -27,7 +27,7 @@ internal static class FilesColumnContentWidthPolicy
             var cell = key switch
             {
                 FilesColumnKey.Name => text.Width(entry.Name, nameSize) + NameCellExtra
-                    + badge.Width(entry.GitStatusBadge, headerSize),
+                    + badge.Width("M", headerSize),   // 状態は幅を決めた後に届くので、いつも 1 文字ぶん空けておく
                 FilesColumnKey.Size => text.Width(entry.SizeText, headerSize) + SizeCellExtra,
                 FilesColumnKey.Modified => text.Width(entry.ModifiedText, headerSize) + CellExtra,
                 FilesColumnKey.Type => text.Width(entry.TypeText, headerSize) + CellExtra,

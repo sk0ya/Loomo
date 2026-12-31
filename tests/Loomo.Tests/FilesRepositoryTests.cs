@@ -67,40 +67,6 @@ public sealed class FilesRepositoryTests : IDisposable
     });
 
     [Fact]
-    public void 場所にはフォルダーの下の入れ子のリポジトリとリポジトリ一覧が並ぶ() => TestDispatcher.Run(async () =>
-    {
-        _ = _catalog.Repositories; // 一覧は背景で作られる（実アプリではツリーの読み込みで）
-        var column = NewColumn();
-        await column.NavigateAsync(_work);
-
-        var workspace = FilesPlaces.Build([new FilesTab(_work, "work", [_work], IsActive: true)],
-            new FilesPlacesSource(_work, [_work], _catalog.KnownRepositories!, _chips, [], null), [], [])
-            .First(g => g.Name == "フォルダーとリポジトリ").Items;
-        Assert.Equal(FilesPlaceKind.WorkspaceFolder, workspace[0].Kind);
-        Assert.Contains(workspace, p => p.Kind == FilesPlaceKind.Repository && p.FullPath == _api && p.Indent == 1 && p.Repository is not null);
-        Assert.Contains(workspace, p => p.Kind == FilesPlaceKind.Repository && p.FullPath == _web);
-        Assert.Equal(FilesPlaceKind.RepositoryOverview, workspace[^1].Kind);
-
-        column.OpenPlace(workspace[^1]);
-        Assert.True(column.IsRepositoryOverviewOpen);
-        await Until(() => column.RepositoryOverview!.Rows.Count == 2);
-        Assert.Equal(new[] { "api", "web" }, column.RepositoryOverview!.Rows.Select(r => r.Name));
-
-        await column.NavigateAsync(_web);
-        Assert.False(column.IsRepositoryOverviewOpen);
-    });
-
-    [Fact]
-    public void リポジトリ一覧は数の列を降順から並べ_同値は名前順()
-    {
-        var rows = new[] { Row("b", 0), Row("a", 3), Row("c", 3) };
-
-        var byChanges = RepositoryOverviewViewModel.Sort(rows, "Changes", descending: true);
-        Assert.Equal(new[] { "a", "c", "b" }, byChanges.Select(r => r.Name));
-        Assert.Equal(new[] { "a", "b", "c" }, RepositoryOverviewViewModel.Sort(rows, "Name", false).Select(r => r.Name));
-    }
-
-    [Fact]
     public async Task gitignore_は属するリポジトリの根に書き_入れ子のリポジトリ自身は外側に書く()
     {
         Directory.CreateDirectory(Path.Combine(_api, "out"));
@@ -113,23 +79,6 @@ public sealed class FilesRepositoryTests : IDisposable
         Assert.Contains("out/", File.ReadAllText(Path.Combine(_api, ".gitignore")));
         Assert.False(File.Exists(Path.Combine(_work, ".gitignore"))); // 以前はどのリポジトリでもない work に書いていた
         Assert.False(_tree.CanAddToGitignore(_api)); // 外側にリポジトリが無ければ入れ子の根は対象外
-    }
-
-    private RepositoryOverviewRow Row(string name, int changes)
-    {
-        var dir = Path.Combine(_root, "rows", name);
-        Directory.CreateDirectory(dir);
-        var state = changes == 0 ? null : FakeState(dir, changes);
-        return new RepositoryOverviewRow(new GitRepositoryInfo(dir, GitRepositoryKind.Main, dir, null),
-            new RepositoryChipViewModel(dir, null), name, state, null);
-    }
-
-    private GitRepositoryFileState FakeState(string dir, int changes)
-    {
-        Git(dir, "init");
-        for (var i = 0; i < changes; i++)
-            File.WriteAllText(Path.Combine(dir, $"f{i}.txt"), "x");
-        return GitRepositoryFileState.Load(dir, CancellationToken.None);
     }
 
     private FilesColumnViewModel NewColumn()

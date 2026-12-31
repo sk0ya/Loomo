@@ -66,6 +66,14 @@ public partial class FilesColumnView : UserControl
     private void OnColumnGripDragCompleted(object sender, DragCompletedEventArgs e)
         => _columnWidths.OnColumnGripDragCompleted(sender, e);
 
+    /// <summary>戻る・進むの左に置くもの（箱では、出しているワークスペースの名前）。</summary>
+    public static readonly DependencyProperty LeadProperty = DependencyProperty.Register(nameof(Lead), typeof(object), typeof(FilesColumnView));
+    public object? Lead
+    {
+        get => GetValue(LeadProperty);
+        set => SetValue(LeadProperty, value);
+    }
+
     /// <summary>このカラムへフォーカスを移す（ペインのフォーカス受け口から呼ばれる）。</summary>
     public void FocusList()
         => _keyboardInteraction.FocusList();
@@ -152,6 +160,8 @@ public partial class FilesColumnView : UserControl
 
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (Vm is not null)
+            Vm.SelectionText = EntryList.SelectedItems.Count == 0 ? "" : $"{EntryList.SelectedItems.Count} 個を選択";
         if (Vm is not null && EntryList.SelectedItems.Count == 1
             && EntryList.SelectedItem is FileEntryViewModel entry)
             Vm.NotifySelected(entry.FullPath);

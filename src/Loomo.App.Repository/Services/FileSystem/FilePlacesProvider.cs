@@ -76,7 +76,7 @@ public sealed class WindowsFilePlacesProvider : IFilePlacesProvider, IQuickAcces
                                 var name = item.Name as string;
                                 places.Add(new FilesPlace(
                                     string.IsNullOrEmpty(name) ? Path.GetFileName(fullPath.TrimEnd('\\', '/')) : name,
-                                    fullPath, FilesPlaceKind.QuickAccess));
+                                    fullPath, FilesPlaceKind.QuickAccess) { Icon = ShellIcons.ForPlace(fullPath) });
                             }
                             catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException
                                 or UnauthorizedAccessException or System.Security.SecurityException)
@@ -115,7 +115,7 @@ public sealed class WindowsFilePlacesProvider : IFilePlacesProvider, IQuickAcces
                 var label = string.IsNullOrWhiteSpace(drive.VolumeLabel)
                     ? drive.Name.TrimEnd('\\')
                     : $"{drive.VolumeLabel} ({drive.Name.TrimEnd('\\')})";
-                places.Add(new FilesPlace(label, drive.RootDirectory.FullName, FilesPlaceKind.Drive));
+                places.Add(new FilesPlace(label, drive.RootDirectory.FullName, FilesPlaceKind.Drive) { Icon = ShellIcons.ForPlace(drive.RootDirectory.FullName) });
             }
         }
         catch (IOException)
@@ -127,17 +127,15 @@ public sealed class WindowsFilePlacesProvider : IFilePlacesProvider, IQuickAcces
 }
 
 /// <summary>操作しているカラムのワークスペースが持つ、「場所」に出すもの。</summary>
-/// <param name="Repositories">作り済みの一覧だけ（UI スレッドで組むため）。</param>
-public sealed record FilesPlacesSource(string Workspace, IReadOnlyList<string> Folders, IReadOnlyList<GitRepositoryInfo> Repositories,
-    GitRepositoryChips? Chips, IEnumerable<string> Pins, RecentItemsViewModel? Recent);
+public sealed record FilesPlacesSource(string Workspace, IReadOnlyList<string> Folders, IEnumerable<string> Pins);
 
 /// <summary>「場所」の一覧の組み立て。</summary>
 public static class FilesPlaces
 {
     public const string ClosedWorkspaces = "開いていないワークスペース";
 
-    /// <summary>ワークスペース・ピン留め（ツリーと共有）・最近と頻繁・Windows のクイックアクセス・ドライブを、
-    /// 近いものから順に並べる。操作しているカラムで変わるものはワークスペースの後ろへまとめる（間に挟むと、カラムを替えたとき押す行がずれる）。</summary>
+    /// <summary>ワークスペース・ピン留め（ツリーと共有）・Windows のクイックアクセス・ドライブを、
+    /// 近いものから順に並べる。操作しているカラムで変わるピン留めはワークスペースの後ろに置く（間に挟むと、カラムを替えたとき押す行がずれる）。</summary>
     public static List<FilesPlaceGroup> Build(IReadOnlyList<FilesTab> workspaces, FilesPlacesSource? current,
         IReadOnlyList<FilesPlace> quickAccess, IReadOnlyList<FilesPlace> drives)
     {
@@ -150,14 +148,9 @@ public static class FilesPlaces
 
         Add("ワークスペース", workspaces.Where(w => w.IsOpen).Select(Row));
         Add(ClosedWorkspaces, workspaces.Where(w => !w.IsOpen).Select(Row));
-        Add("フォルダーとリポジトリ", current is null ? [] : Inside(current));
         Add("ピン留め", (current?.Pins ?? []).Where(Directory.Exists)
             .Select(path => new FilesPlace(LabelForPin(current!.Folders, path), path, FilesPlaceKind.Pinned)));
-        Add("最近使ったファイル", (current?.Recent?.RecentFiles ?? []).Where(item => File.Exists(item.FullPath))
-            .Select(item => new FilesPlace(item.Name, item.FullPath, FilesPlaceKind.RecentFile)));
-        Add("よく使うフォルダー", (current?.Recent?.FrequentFolders ?? []).Where(item => Directory.Exists(item.FullPath))
-            .Select(item => new FilesPlace(item.Name, item.FullPath, FilesPlaceKind.FrequentFolder)));
-        Add("クイックアクセス", quickAccess);
+        Add("クイックアクセス", TellApart(quickAccess));
         Add("PC", drives);
         return groups;
 
@@ -169,30 +162,10 @@ public static class FilesPlaces
         };
     }
 
-    private static RepositoryChipViewModel? ChipOf(FilesPlacesSource source, string folder)
-        => source.Repositories.Where(r => WorkspacePaths.IsWithin(r.Root, folder)).MaxBy(r => r.Root.Length) is { } enclosing
-            ? source.Chips?.For(enclosing.Root) : null;
-
-    /// <summary>フォルダーと、その下で見つけた入れ子のリポジトリ（字下げ）。末尾に「リポジトリ一覧」（§40.8.2）。</summary>
-    private static IEnumerable<FilesPlace> Inside(FilesPlacesSource source)
-    {
-        foreach (var folder in source.Folders.Where(Directory.Exists))
-        {
-            yield return new FilesPlace(FilePathRelations.FileNameOrPath(folder), folder, FilesPlaceKind.WorkspaceFolder)
-            {
-                Repository = ChipOf(source, folder),
-            };
-            foreach (var nested in source.Repositories.Where(r => FilePathRelations.IsAncestorOf(folder, r.Root)))
-                yield return new FilesPlace(Path.GetRelativePath(folder, nested.Root).Replace('\\', '/'),
-                    nested.Root, FilesPlaceKind.Repository)
-                {
-                    Repository = source.Chips?.For(nested.Root),
-                    Indent = 1,
-                };
-        }
-        if (source.Chips is not null && source.Repositories.Count > 0)
-            yield return new FilesPlace("リポジトリ一覧", "", FilesPlaceKind.RepositoryOverview);
-    }
+    /// <summary>同じ名前のものにだけ、親フォルダー名を添える。</summary>
+    private static IEnumerable<FilesPlace> TellApart(IReadOnlyList<FilesPlace> places)
+        => places.Select(place => places.Count(p => p.Name == place.Name) == 1 ? place
+            : place with { Detail = Path.GetFileName(Path.GetDirectoryName(place.FullPath.TrimEnd('\\', '/')) ?? "") });
 
     /// <summary>ピンの表示名。所属ワークスペースフォルダーからの相対パスで、同名フォルダーを区別する。</summary>
     private static string LabelForPin(IReadOnlyList<string> folders, string path)

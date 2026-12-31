@@ -2,7 +2,7 @@ using System.IO;
 
 namespace sk0ya.Loomo.App.Views;
 
-/// <summary>箱のファイル一覧の 1 枚：頭にワークスペースの名前、その下に一覧（<see cref="FilesColumnView"/>）。</summary>
+/// <summary>箱のファイル一覧の 1 枚：頭の行の左端にワークスペースの名前を置いた一覧（<see cref="FilesColumnView"/>）。</summary>
 public partial class FilesBoardCell : UserControl
 {
     private FilesBoardViewModel? _board;
@@ -11,6 +11,8 @@ public partial class FilesBoardCell : UserControl
     public FilesBoardCell()
     {
         InitializeComponent();
+        Host.Children.Remove(NameButton);
+        ColumnView.Lead = NameButton;
         NameMenu.Closed += (_, _) => _menuClosedAt = DateTime.UtcNow;
         NameButton.ContextMenuOpening += (_, e) =>
         {
@@ -25,7 +27,7 @@ public partial class FilesBoardCell : UserControl
     internal void Show(FilesBoardViewModel board, FilesBoardColumn column)
     {
         (_board, Column) = (board, column);
-        DataContext = column;
+        DataContext = NameButton.DataContext = column;   // 名前は一覧の行の中に置くので、受け継がせず直に渡す
         ColumnView.DataContext = column.Content;
     }
 

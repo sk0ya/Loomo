@@ -349,7 +349,7 @@ public sealed class FilesBoardTests : IDisposable
         public List<(string Folder, string Path)> Opened { get; } = [];
         public List<(string Folder, FilesOrder Order)> Orders { get; } = [];
 
-        public Task<FilesFacts?> FactsAsync(string folder) => Task.FromResult<FilesFacts?>(new FilesFacts([.. Pins], [], []));
+        public Task<FilesFacts?> FactsAsync(string folder) => Task.FromResult<FilesFacts?>(new FilesFacts([.. Pins]));
 
         public Task<FilesFacts?> PinAsync(string folder, FilesPin pin)
         {

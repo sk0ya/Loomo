@@ -8,7 +8,7 @@ namespace sk0ya.Loomo.App.Services;
 /// <summary>ファイル一覧のカラムのビューを Grid へ並べる。1 枚・左右 2 枚・上 2 枚と下 1 枚・2×2。</summary>
 internal static class FilesBoardLayoutPresenter
 {
-    private const double SplitterThickness = 4;
+    private const double SplitterThickness = 3;
 
     public static void Clear(Grid host)
     {

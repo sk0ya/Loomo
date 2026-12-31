@@ -387,18 +387,6 @@ public sealed class RecentItemsViewModel : ObservableObject
         ApplyState(RecentUsageState.Empty);
     }
 
-    /// <summary>ほかの部屋から受け取った一覧をそのまま見せる（箱のファイル一覧。記録はその部屋がする）。</summary>
-    public void Show(IEnumerable<RecentUsageItem> files, IEnumerable<RecentUsageItem> folders)
-    {
-        RecentFiles.Clear();
-        FrequentFolders.Clear();
-        foreach (var item in files)
-            RecentFiles.Add(item);
-        foreach (var item in folders)
-            FrequentFolders.Add(item);
-        Changed?.Invoke(this, EventArgs.Empty);
-    }
-
     public void RecordFile(string? path) => QueueRecord(path, isDirectory: false);
     public void RecordFolder(string? path) => QueueRecord(path, isDirectory: true);
 

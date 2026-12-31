@@ -152,7 +152,7 @@ public sealed class FilesColumnViewLayoutTests
                     Assert.NotNull(down.Command);
                     down.Command!.Execute(down.CommandParameter);
                     window.UpdateLayout();
-                    Assert.Equal(FilesColumnKey.Size, column.ColumnSettings[0].Key);
+                    Assert.Equal(FilesColumnKey.Modified, column.ColumnSettings[0].Key);
                     Assert.Equal(1, column.NameColumnIndex);
 
                     column.DisplayMode = FilesDisplayMode.Details;
@@ -391,7 +391,7 @@ public sealed class FilesColumnViewLayoutTests
     }
 
     [Fact]
-    public void 既定で開いた列は中身に合わせて名前が残りを受け持つ()
+    public void 既定で開いた列は中身に合わせ余りを右に残し_狭ければ名前から削る()
     {
         RunSta(() =>
         {
@@ -433,22 +433,22 @@ public sealed class FilesColumnViewLayoutTests
                     widths.ApplyAutoColumnWidths();
                     window.UpdateLayout();
 
-                    // 使える幅は一覧の幅から右端の逃げ（スクロールバーぶん 8px）を引いたもの。
+                    // 使える幅は一覧の幅から左右の逃げ（左 6・右 8px）を引いたもの。
                     // 見出しの帯は列がはみ出すと「はみ出した合計」を返すので物差しにしない。
-                    double 使える幅() => list.ActualWidth - 8;
+                    double 使える幅() => list.ActualWidth - 14;
                     double 合計() => column.ColumnSettings.Where(setting => setting.IsVisible)
                         .Sum(setting => setting.Width);
 
-                    // 名前以外は中身ぴったり、名前が残りを受け持つ＝行いっぱいに広がり、はみ出さない。
+                    // 広いときは名前を必要なぶんだけにして、余りは右に残す（日時・サイズを名前から離さない）。
                     Assert.True(column.ColumnWidthsAreAuto);
-                    Assert.Equal(使える幅(), 合計(), 0);
-                    Assert.NotEqual(240, column.ColumnWidth(FilesColumnKey.Name));
+                    Assert.Equal(260, column.ColumnWidth(FilesColumnKey.Name));
+                    Assert.True(合計() < 使える幅());
 
                     // 自動のあいだはペインの幅に追随する（ウィンドウの幅変更は WM_SIZE 待ちで
                     // 即時に効かないので、ビュー自身の幅を変えて測る）。
                     var 元の幅 = 使える幅();
                     var 元の名前幅 = column.ColumnWidth(FilesColumnKey.Name);
-                    view.Width = 700;
+                    view.Width = 合計() - 40;
                     window.UpdateLayout();
                     widths.ApplyAutoColumnWidths();
                     window.UpdateLayout();
@@ -475,7 +475,8 @@ public sealed class FilesColumnViewLayoutTests
                     widths.ApplyAutoColumnWidths();
                     window.UpdateLayout();
                     Assert.True(column.ColumnWidthsAreAuto);
-                    Assert.Equal(使える幅(), 合計(), 0);
+                    Assert.True(column.ColumnWidth(FilesColumnKey.Name) > 260);   // 長い名前のぶん広い
+                    Assert.True(合計() <= 使える幅());
 
                     // 戻れば覚えた幅（自動ではない）。
                     column.Navigate(root);

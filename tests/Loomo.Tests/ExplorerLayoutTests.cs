@@ -81,18 +81,6 @@ public sealed class ExplorerLayoutTests
     }
 
     [Fact]
-    public void 最近項目は場所の通常グループである()
-    {
-        var vm = Read("src", "Loomo.App.Repository", "ViewModels", "Files", "FilesColumnViewModel.cs");
-        var places = Read("src", "Loomo.App.Repository", "Services", "FileSystem", "FilePlacesProvider.cs");
-        Assert.Contains("Add(\"最近使ったファイル\"", places);
-        Assert.Contains("Add(\"よく使うフォルダー\"", places);
-        Assert.Contains("FilesPlaceKind.RecentFile", places);
-        Assert.Contains("FilesPlaceKind.FrequentFolder", places);
-        Assert.DoesNotContain("RecentSection", vm);
-    }
-
-    [Fact]
     public void アドレスバーはファイル一覧が持ちサイドバーには置かない()
     {
         // 住所は「いま見ている場所」なので、その場所を持っているファイル一覧の道具にする。

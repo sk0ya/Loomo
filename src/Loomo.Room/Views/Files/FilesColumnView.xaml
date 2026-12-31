@@ -12,9 +12,10 @@
         <!-- 列幅は見出しと行で必ず同じ値を使う（別々に書くと片方だけ直って列がずれる）ため、
              どちらも ViewModel の Slot0..3Width を見る。実体は FilesColumnSetting.Width で、
              見出しの境目のつまみ（FilesColumnGrip）で変えられる。 -->
-        <!-- 行と見出しの右端に空ける幅。重ねて描く縦スクロールバー（7px）の下へ
-             最終列の文字が潜らないようにするためのもので、見出し・行の両方に同じ値を入れる。 -->
-        <Thickness x:Key="FilesRowInset">0,0,8,0</Thickness>
+        <!-- 見出しの左右に空ける幅。右は、重ねて描く縦スクロールバー（7px）の下へ最終列の文字が
+             潜らないようにするためのもの。行は ListBoxItem の余白（左右 6）に FilesRowInset を足して同じ幅にする。 -->
+        <Thickness x:Key="FilesHeaderInset">6,0,8,0</Thickness>
+        <Thickness x:Key="FilesRowInset">0,0,2,0</Thickness>
 
         <Style x:Key="FilesToolButton" TargetType="Button" BasedOn="{StaticResource Plate}">
             <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
@@ -74,9 +75,9 @@
             <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
             <Setter Property="FontSize" Value="{DynamicResource Fs11}" />
             <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
-            <Setter Property="BorderThickness" Value="0,0,0,1" />
-            <Setter Property="Padding" Value="6,0" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="HorizontalContentAlignment" Value="Left" />
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
@@ -145,22 +146,23 @@
                  見なされ、見えない行まで作る（フォルダーを開くのが数十秒止まる）。どの表示形式の行も 24 以上ある。 -->
             <Setter Property="MinHeight" Value="24" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="Border.CornerRadius" Value="3" />
+            <Setter Property="Border.CornerRadius" Value="4" />
+            <Setter Property="Margin" Value="6,0" />
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource Border}" />
+                    <Setter Property="Background" Value="{DynamicResource BgAlt}" />
                 </Trigger>
+                <!-- 操作しているカラムでは、この上に淡いアクセント色を重ねる（行のテンプレートの Tint）。
+                     Border は下地にしない（ハイコントラストでは明るい線の色で、文字が読めなくなる）。 -->
                 <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource Accent}" />
-                    <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
+                    <Setter Property="Background" Value="{DynamicResource BgAlt}" />
                 </Trigger>
             </Style.Triggers>
         </Style>
 
         <!-- Git 状態の見せ方はツリー（FolderTreeView）と同じ語彙にそろえる：名前そのものを状態色で塗り、
              状態文字は行の右端に置く。バッジを名前の前に置くと、状態のある行だけ名前が右へずれて
-             一覧の左端が揃わなくなる——同じデータを見せる2つのペインで作法を変えない。
-             トリガは後勝ちなので、選択時の AccentFg が状態色より後に来る。 -->
+             一覧の左端が揃わなくなる——同じデータを見せる2つのペインで作法を変えない。 -->
         <Style x:Key="FilesGitName" TargetType="TextBlock">
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
@@ -192,12 +194,19 @@
                 <DataTrigger Binding="{Binding GitStatus}" Value="DirectoryChanged">
                     <Setter Property="Foreground" Value="{DynamicResource GitModified}" />
                 </DataTrigger>
-                <!-- 選択中は Accent 背景の上で状態色が読みにくいので AccentFg へ戻す（右端の状態文字も同じ）。 -->
-                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
-                             Value="True">
-                    <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
-                </DataTrigger>
             </Style.Triggers>
+        </Style>
+
+        <!-- 名前以外の列。名前を先に読めるよう薄くする。 -->
+        <Style x:Key="FilesFact" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
+            <Setter Property="FontSize" Value="{DynamicResource Fs11}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <!-- 列見出しの文字。暗黙の TextBlock の大きさ・色が勝つので、見出しボタンのものを引き直す。 -->
+        <Style x:Key="FilesHeaderText" TargetType="TextBlock" BasedOn="{StaticResource ContentText}">
+            <Setter Property="FontSize" Value="{DynamicResource Fs11}" />
         </Style>
 
         <!-- 行の右端に置く状態文字。名前の色と同じ表（FilesGitName）から引く。 -->
@@ -236,7 +245,9 @@
         </Border.Style>
         <DockPanel>
             <!-- ツールバー：戻る／進む ＋ パンくず ＋ 絞り込み -->
-            <DockPanel x:Name="NavRow" DockPanel.Dock="Top" Margin="4,2,4,1" LastChildFill="True">
+            <DockPanel x:Name="NavRow" DockPanel.Dock="Top" Margin="6,5,6,3" LastChildFill="True">
+                <ContentPresenter DockPanel.Dock="Left" Content="{Binding Lead, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                  VerticalAlignment="Center" Margin="0,0,4,0" />
                 <Button DockPanel.Dock="Left" Style="{StaticResource FilesToolButton}"
                         Command="{Binding GoBackCommand}" ToolTip="戻る（Alt+←）">
                     <Path Width="11" Height="11" Stretch="Uniform" StrokeThickness="1.6"
@@ -381,14 +392,10 @@
                         </StackPanel>
                     </Border>
                 </Popup>
-                <!-- 件数は独立したステータス行にせず、ナビゲーション行へ統合して縦幅を節約する。 -->
-                <TextBlock DockPanel.Dock="Right" Text="{Binding StatusText}"
-                           Foreground="{DynamicResource FgDim}" FontSize="{DynamicResource Fs10}"
-                           VerticalAlignment="Center" Margin="8,0,2,0"
-                           TextTrimming="CharacterEllipsis" />
                 <!-- 住所欄。エクスプローラーと同じく、ふだんはパンくず（常にドライブから並べる＝
                      フルパスとして読める）で、Ctrl+L か余白クリックで同じ場所が入力欄になる。
                      読むのと打ち込むのは同じ一行の別の顔なので、行を2つに増やさない。 -->
+                <Border Background="{DynamicResource BgAlt}" CornerRadius="4" Padding="4,2" Margin="4,0">
                 <Grid x:Name="AddressArea">
                     <ScrollViewer x:Name="BreadcrumbScroll" HorizontalScrollBarVisibility="Hidden"
                                   VerticalScrollBarVisibility="Disabled" ScrollChanged="OnBreadcrumbScrollChanged"
@@ -412,7 +419,18 @@
                                                     Tag="{Binding}"
                                                     ToolTip="{Binding FullPath}">
                                                 <TextBlock Text="{Binding Name}" FontSize="{DynamicResource Fs12}"
-                                                           TextTrimming="CharacterEllipsis" MaxWidth="160" />
+                                                           TextTrimming="CharacterEllipsis" MaxWidth="160">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                                            <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsLast}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
                                             </Button>
                                             <!-- リポジトリの根の区切りに印（§40.8.2）。 -->
                                             <ContentControl Content="{Binding Repository}" Focusable="False"
@@ -485,6 +503,7 @@
                         </Border>
                     </Popup>
                 </Grid>
+                </Border>
             </DockPanel>
 
             <Grid>
@@ -501,6 +520,13 @@
                               PreviewMouseLeftButtonDown="OnBreadcrumbPickerPreviewMouseLeftButtonDown" />
                 </Border>
             </Popup>
+
+            <!-- 件数と、選んでいる数。 -->
+            <DockPanel DockPanel.Dock="Bottom" Margin="14,2,14,4">
+                <TextBlock Text="{Binding StatusText}" Foreground="{DynamicResource FgDim}" FontSize="{DynamicResource Fs10}" Margin="0,0,12,0" />
+                <TextBlock Text="{Binding SelectionText}" Foreground="{DynamicResource FgDim}" FontSize="{DynamicResource Fs10}"
+                           TextTrimming="CharacterEllipsis" />
+            </DockPanel>
 
             <!-- 絞り込みバー。一覧で「/」を押したときだけ出す（常設の入力欄はツールバーの幅を食い、
                  いつも使うものでもない）。エディタと同じく下端に出し、Esc で解除・Enter で一覧へ戻る。
@@ -525,7 +551,7 @@
             </Border>
 
             <!-- 列見出し -->
-            <Grid x:Name="ColumnHeader" DockPanel.Dock="Top" Margin="{StaticResource FilesRowInset}">
+            <Grid x:Name="ColumnHeader" DockPanel.Dock="Top" Margin="{StaticResource FilesHeaderInset}">
                 <Grid.Style>
                     <Style TargetType="Grid">
                         <Setter Property="Visibility" Value="Visible" />
@@ -561,23 +587,23 @@
                         Visibility="{Binding IsNameColumnVisible, Converter={StaticResource BoolToVis}}"
                         Command="{Binding SortCommand}" CommandParameter="Name"
                         ToolTip="名前で並べ替え（数字は数として読みます）">
-                    <TextBlock><Run Text="名前" /><Run Text="{Binding NameSortMark, Mode=OneWay}" /></TextBlock>
+                    <TextBlock Style="{StaticResource FilesHeaderText}"><Run Text="名前" /><Run Text="{Binding NameSortMark, Mode=OneWay}" /></TextBlock>
                 </Button>
                 <Button Grid.Column="{Binding SizeColumnIndex}" Tag="Size" Style="{StaticResource FilesColumnHeader}"
                         Visibility="{Binding IsSizeColumnVisible, Converter={StaticResource BoolToVis}}"
                         HorizontalContentAlignment="Right"
                         Command="{Binding SortCommand}" CommandParameter="Size" ToolTip="サイズで並べ替え">
-                    <TextBlock><Run Text="サイズ" /><Run Text="{Binding SizeSortMark, Mode=OneWay}" /></TextBlock>
+                    <TextBlock Style="{StaticResource FilesHeaderText}"><Run Text="サイズ" /><Run Text="{Binding SizeSortMark, Mode=OneWay}" /></TextBlock>
                 </Button>
                 <Button Grid.Column="{Binding ModifiedColumnIndex}" Tag="Modified" Style="{StaticResource FilesColumnHeader}"
                         Visibility="{Binding IsModifiedColumnVisible, Converter={StaticResource BoolToVis}}"
                         Command="{Binding SortCommand}" CommandParameter="Modified" ToolTip="更新日時で並べ替え">
-                    <TextBlock><Run Text="更新日時" /><Run Text="{Binding ModifiedSortMark, Mode=OneWay}" /></TextBlock>
+                    <TextBlock Style="{StaticResource FilesHeaderText}"><Run Text="更新日時" /><Run Text="{Binding ModifiedSortMark, Mode=OneWay}" /></TextBlock>
                 </Button>
                 <Button Grid.Column="{Binding TypeColumnIndex}" Tag="Type" Style="{StaticResource FilesColumnHeader}"
                         Visibility="{Binding IsTypeColumnVisible, Converter={StaticResource BoolToVis}}"
                         Command="{Binding SortCommand}" CommandParameter="Type" ToolTip="種類で並べ替え">
-                    <TextBlock><Run Text="種類" /><Run Text="{Binding TypeSortMark, Mode=OneWay}" /></TextBlock>
+                    <TextBlock Style="{StaticResource FilesHeaderText}"><Run Text="種類" /><Run Text="{Binding TypeSortMark, Mode=OneWay}" /></TextBlock>
                 </Button>
                 <!-- 幅のつまみは見出しボタンより後に置く（後に置いたぶんが上＝先に当たり判定を取る）。
                      列の並びは表示中の列で決まるので、Grid.Column と表示・非表示は見出しと同じものを見る。 -->
@@ -607,6 +633,9 @@
                        ToolTip="ドラッグで「種類」の幅を変更（ダブルクリックで内容に合わせる）" />
             </Grid>
 
+            <Border DockPanel.Dock="Top" Height="1" Margin="6,0" Background="{DynamicResource Border}"
+                    Visibility="{Binding Visibility, ElementName=ColumnHeader}" />
+
             <!-- 一覧本体 -->
             <Grid>
                 <ListBox x:Name="EntryList"
@@ -614,7 +643,7 @@
                          SelectionMode="Extended"
                          Background="Transparent"
                          BorderThickness="0"
-                         Padding="0,1,0,4"
+                         Padding="0,3,0,4"
                          HorizontalContentAlignment="Stretch"
                          ItemContainerStyle="{StaticResource FilesRow}"
                          AllowDrop="True"
@@ -683,6 +712,9 @@
                     <ListBox.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:FileEntryViewModel}">
                             <Grid Background="Transparent">
+                                <Border x:Name="Tint" Visibility="Collapsed" CornerRadius="4" Background="{DynamicResource Accent}" Opacity="0.28" />
+                                <Border x:Name="Mark" Visibility="Collapsed" Width="3" Height="14" VerticalAlignment="Center" CornerRadius="1.5" HorizontalAlignment="Left"
+                                        Background="{DynamicResource FgDim}" />
                                 <!-- 詳細：既存の4列レイアウト。見出しと同じ幅リソースを使う。 -->
                                 <Grid x:Name="DetailsLayout" Visibility="Collapsed" Height="24"
                                       Margin="{StaticResource FilesRowInset}">
@@ -696,9 +728,9 @@
                                          長い名前は列の中で省略され、状態のある行でも左端が揃う。 -->
                                     <DockPanel Grid.Column="{Binding DataContext.NameColumnIndex, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                Visibility="{Binding DataContext.IsNameColumnVisible, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"
-                                               Margin="6,0,4,0" LastChildFill="True">
+                                               Margin="8,0,4,0" LastChildFill="True">
                                         <Image DockPanel.Dock="Left" Source="{Binding IconImage}" Width="16" Height="16"
-                                               Margin="0,0,6,0" VerticalAlignment="Center" SnapsToDevicePixels="True" />
+                                               Margin="0,0,8,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
                                         <TextBlock DockPanel.Dock="Right" Style="{StaticResource FilesGitBadge}"
                                                    Margin="6,0,2,0" />
                                         <!-- リポジトリの根のフォルダー行の印（§40.8.2）。型で選ぶ DataTemplate なので null では何も描かない。 -->
@@ -716,23 +748,20 @@
                                     <TextBlock Grid.Column="{Binding DataContext.SizeColumnIndex, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                Visibility="{Binding DataContext.IsSizeColumnVisible, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"
                                                Text="{Binding SizeText}" HorizontalAlignment="Right"
-                                               Margin="0,0,8,0" VerticalAlignment="Center" FontSize="{DynamicResource Fs11}" />
+                                               Margin="8,0" Style="{StaticResource FilesFact}" />
                                     <TextBlock Grid.Column="{Binding DataContext.ModifiedColumnIndex, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                Visibility="{Binding DataContext.IsModifiedColumnVisible, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"
-                                               Text="{Binding ModifiedText}" Margin="6,0,0,0"
-                                               VerticalAlignment="Center" FontSize="{DynamicResource Fs11}" />
+                                               Text="{Binding ModifiedText}" Margin="8,0,0,0" Style="{StaticResource FilesFact}" />
                                     <TextBlock Grid.Column="{Binding DataContext.TypeColumnIndex, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                Visibility="{Binding DataContext.IsTypeColumnVisible, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"
-                                               Text="{Binding TypeText}" Margin="6,0,0,0"
-                                               VerticalAlignment="Center" FontSize="{DynamicResource Fs11}"
-                                               TextTrimming="CharacterEllipsis" />
+                                               Text="{Binding TypeText}" Margin="8,0,0,0" Style="{StaticResource FilesFact}" />
                                 </Grid>
 
                                 <!-- 一覧：縦方向の1行。 -->
                                 <DockPanel x:Name="ListLayout" Visibility="Collapsed"
-                                           Height="24" Margin="6,0,4,0" LastChildFill="True">
+                                           Height="24" Margin="8,0,4,0" LastChildFill="True">
                                     <Image DockPanel.Dock="Left" Source="{Binding IconImage}" Width="16" Height="16"
-                                           Margin="0,0,6,0" VerticalAlignment="Center" />
+                                           Margin="0,0,8,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
                                     <TextBlock DockPanel.Dock="Right" Style="{StaticResource FilesGitBadge}"
                                                Margin="6,0,2,0" />
                                     <TextBlock Text="{Binding Name}" Style="{StaticResource FilesGitName}"
@@ -748,7 +777,7 @@
                                 <StackPanel x:Name="LargeIconsLayout" Visibility="Collapsed" Width="112" Height="150"
                                             Margin="4,6" HorizontalAlignment="Center">
                                     <Grid Width="96" Height="96" HorizontalAlignment="Center">
-                                        <Image Source="{Binding IconImage}" Width="96" Height="96" />
+                                        <Image Source="{Binding LargeIconImage}" Width="96" Height="96" RenderOptions.BitmapScalingMode="HighQuality" />
                                         <TextBlock Style="{StaticResource FilesGitBadge}"
                                                    HorizontalAlignment="Right" VerticalAlignment="Top" />
                                     </Grid>
@@ -759,7 +788,7 @@
                                 <StackPanel x:Name="MediumIconsLayout" Visibility="Collapsed" Width="92" Height="104"
                                             Margin="4,5" HorizontalAlignment="Center">
                                     <Grid Width="48" Height="48" HorizontalAlignment="Center">
-                                        <Image Source="{Binding IconImage}" Width="48" Height="48" />
+                                        <Image Source="{Binding LargeIconImage}" Width="48" Height="48" RenderOptions.BitmapScalingMode="HighQuality" />
                                         <TextBlock Style="{StaticResource FilesGitBadge}"
                                                    HorizontalAlignment="Right" VerticalAlignment="Top" />
                                     </Grid>
@@ -800,6 +829,17 @@
                                 </Grid>
                             </Grid>
                             <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                    <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True" />
+                                        <Condition Binding="{Binding (Selector.IsSelectionActive), RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter TargetName="Tint" Property="Visibility" Value="Visible" />
+                                    <Setter TargetName="Mark" Property="Background" Value="{DynamicResource Accent}" />
+                                </MultiDataTrigger>
                                 <DataTrigger Binding="{Binding DataContext.DisplayMode, RelativeSource={RelativeSource AncestorType=ListBox}}"
                                              Value="{x:Static vm:FilesDisplayMode.Details}">
                                     <Setter TargetName="DetailsLayout" Property="Visibility" Value="Visible" />
@@ -839,9 +879,6 @@
                 </StackPanel>
             </Grid>
                 </DockPanel>
-                <!-- リポジトリ一覧（§40.8.2）：開いている間は一覧の代わりに全リポジトリの表を出す。 -->
-                <local:RepositoryOverviewView DataContext="{Binding RepositoryOverview}"
-                                              Visibility="{Binding DataContext.IsRepositoryOverviewOpen, RelativeSource={RelativeSource AncestorType=local:FilesColumnView}, Converter={StaticResource BoolToVis}}" />
             </Grid>
         </DockPanel>
     </Border>

@@ -20,7 +20,7 @@ public sealed record FilesOrder(FilesOrderKind Kind, string Path, bool IsDirecto
 }
 
 /// <summary>「場所」に出す、部屋が持っているもの。</summary>
-public sealed record FilesFacts(string[] Pins, RecentUsageItem[] RecentFiles, RecentUsageItem[] FrequentFolders);
+public sealed record FilesFacts(string[] Pins);
 
 /// <summary>ピン留めの付け外しの頼み。</summary>
 public sealed record FilesPin(string Path, bool On);

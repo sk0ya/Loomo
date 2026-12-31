@@ -16,7 +16,7 @@ public sealed record FilesBoardServices(
     IQuickAccessService? QuickAccess = null,
     GitAskPassServer? AskPass = null);
 
-/// <summary>箱のファイル一覧で開いているワークスペース 1 つぶん：フォルダーの組・git の様子・部屋から借りたピンと最近の項目と、
+/// <summary>箱のファイル一覧で開いているワークスペース 1 つぶん：フォルダーの組・git の様子・部屋から借りたピンと、
 /// それを見るカラム（同じワークスペースを 2 枚で見ることもある）。</summary>
 internal sealed class FilesWorkspace : IDisposable
 {
@@ -27,7 +27,6 @@ internal sealed class FilesWorkspace : IDisposable
     private readonly GitWorkspaceStatus _status;
     private readonly GitRepositoryChips _chips;
     private readonly RoomPins _pins;
-    private readonly RecentItemsViewModel _recent = new(new RecentUsageService());
     private readonly List<FilesColumnViewModel> _columns = [];
 
     public FilesWorkspace(string folder, FilesBoardServices services, IFilesRooms rooms,
@@ -42,16 +41,12 @@ internal sealed class FilesWorkspace : IDisposable
         _chips = new GitRepositoryChips(_status, actions);
         _pins = new RoomPins(_workspace, pin => rooms.PinAsync(folder, pin), Take, () => HasRoom);
         _pins.PinsChanged += (_, _) => PlacesChanged?.Invoke();
-        _recent.Changed += (_, _) => PlacesChanged?.Invoke();
-        _status.StatusLoaded += (_, _) => UiDispatch.Post(_owner, () => PlacesChanged?.Invoke());   // 入れ子のリポジトリが見つかった
     }
 
-    private readonly System.Windows.Threading.Dispatcher? _owner = UiDispatch.CurrentOwner();
-
-    /// <summary>「場所」に出すもの（ピン・最近の項目・リポジトリ）が変わった。</summary>
+    /// <summary>「場所」に出すもの（ピン）が変わった。</summary>
     public event Action? PlacesChanged;
 
-    public FilesPlacesSource Places => new(_folder, _workspace.Folders, _status.Catalog.KnownRepositories ?? [], _chips, _pins.AllPins, _recent);
+    public FilesPlacesSource Places => new(_folder, _workspace.Folders, _pins.AllPins);
 
     /// <summary>タブとして開いているか。</summary>
     public bool HasRoom { get; private set; } = true;
@@ -100,11 +95,7 @@ internal sealed class FilesWorkspace : IDisposable
         return column;
     }
 
-    public void Take(FilesFacts facts)
-    {
-        _pins.Take(facts.Pins);
-        _recent.Show(facts.RecentFiles, facts.FrequentFolders);
-    }
+    public void Take(FilesFacts facts) => _pins.Take(facts.Pins);
 
     public void Suspend()
     {

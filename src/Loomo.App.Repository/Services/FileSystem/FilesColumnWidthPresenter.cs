@@ -105,8 +105,8 @@ internal sealed class FilesColumnWidthPresenter
             setting => setting.Key,
             setting => setting.IsVisible ? ContentWidth(setting.Key) : setting.Width);
 
-        var inset = _resourceScope.TryFindResource("FilesRowInset") is Thickness rowInset
-            ? rowInset.Right
+        var inset = _resourceScope.TryFindResource("FilesHeaderInset") is Thickness margin
+            ? margin.Left + margin.Right
             : 0;
         var available = _entryList.ActualWidth - inset;
         vm.ApplyAutoColumnWidths(FilesColumnWidthPolicy.ComputeAutoWidths(

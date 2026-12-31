@@ -46,7 +46,15 @@ public sealed class FilesBoardScene : IScene, IFilesRooms
 
     public IEnumerable<SceneStep> Steps(FrameworkElement root) =>
     [
-        new SceneStep("two", () => { Tabs("Loomo", "Editor"); _board!.ColumnCount = 2; }),
+        new SceneStep("selected", () =>
+        {
+            var list = Lists(root).First();
+            list.SelectedItems.Add(list.Items[1]);
+            list.SelectedItems.Add(list.Items[5]);
+            (list.ItemContainerGenerator.ContainerFromIndex(5) as ListBoxItem)?.Focus();
+        }),
+        new SceneStep("large", () => _board!.Columns[0].Content.DisplayMode = FilesDisplayMode.LargeIcons),
+        new SceneStep("two", () => { _board!.Columns[0].Content.DisplayMode = FilesDisplayMode.Details; Tabs("Loomo", "Editor"); _board!.ColumnCount = 2; }),
         new SceneStep("three", () => { _board!.ColumnCount = 4; Tabs("Loomo", "Editor", "Terminal"); }),
         new SceneStep("four", () => Tabs("Loomo", "Editor", "Terminal", "とても長い名前のワークスペースでカラムの幅を使い切ってしまうもの")),
         new SceneStep("unopened", () =>
@@ -64,6 +72,11 @@ public sealed class FilesBoardScene : IScene, IFilesRooms
         }),
         new SceneStep("none", () => Tabs()),
     ];
+
+    private static IEnumerable<ListBox> Lists(DependencyObject root)
+        => Enumerable.Range(0, System.Windows.Media.VisualTreeHelper.GetChildrenCount(root))
+            .Select(i => System.Windows.Media.VisualTreeHelper.GetChild(root, i))
+            .SelectMany(child => child is ListBox { Name: "EntryList" } list ? [list] : Lists(child));
 
     public Task<FilesFacts?> FactsAsync(string folder) => Task.FromResult<FilesFacts?>(null);
     public Task<FilesFacts?> PinAsync(string folder, FilesPin pin) => Task.FromResult<FilesFacts?>(null);

@@ -103,7 +103,7 @@ internal sealed class BoxedRoomFeature : IDisposable
         _link.Tell(BoxOps.Files, BoxOps.Write(new FilesPlaceOrder(folder, path)));
     }
 
-    private FilesFacts Facts() => new([.. ((IFolderPinStore)_vm.FolderTree).AllPins], [.. _vm.Recent.RecentFiles], [.. _vm.Recent.FrequentFolders]);
+    private FilesFacts Facts() => new([.. ((IFolderPinStore)_vm.FolderTree).AllPins]);
 
     public void Fullscreen(bool on) => _link.Tell(BoxOps.Fullscreen, $"{Environment.ProcessId}:{(on ? "on" : "off")}");
     public void Flash() => _link.Tell(BoxOps.Flash);

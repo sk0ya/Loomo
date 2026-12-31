@@ -50,15 +50,6 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
     {
         _gitStatus = gitStatus;
         _repositoryChips = repositoryChips;
-        if (gitStatus is not null && repositoryChips is not null)
-        {
-            RepositoryOverview = new RepositoryOverviewViewModel(gitStatus, repositoryChips, workspace);
-            RepositoryOverview.OpenRequested += (_, root) =>
-            {
-                IsRepositoryOverviewOpen = false;
-                _ = NavigateAsync(root);
-            };
-        }
         _pins = pins;
         _thumbnails = thumbnails;
         _watcher = new DebouncedFolderWatcher(Refresh);
@@ -88,23 +79,6 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
 
     private readonly GitWorkspaceStatus? _gitStatus;
     private readonly GitRepositoryChips? _repositoryChips;
-
-    /// <summary>「リポジトリ一覧」（§40.8.2）。全リポジトリの共有が無い（テスト）ときは null。</summary>
-    public RepositoryOverviewViewModel? RepositoryOverview { get; }
-
-    /// <summary>一覧の代わりにリポジトリ一覧の表を出しているか。どこかへ移れば閉じる（履歴には積まない）。</summary>
-    [ObservableProperty] private bool _isRepositoryOverviewOpen;
-
-    /// <summary>リポジトリ一覧を開く（場所の「リポジトリ一覧」から）。</summary>
-    public void OpenRepositoryOverview()
-    {
-        if (RepositoryOverview is null) return;
-        IsRepositoryOverviewOpen = true;
-        _ = RepositoryOverview.RefreshAsync();
-    }
-
-    /// <summary>リポジトリ一覧を閉じて一覧へ戻る。</summary>
-    public void CloseRepositoryOverview() => IsRepositoryOverviewOpen = false;
 
     // 共有の状態がリポジトリを読み終えた：今見ている場所にかかるなら印を引き直す（UI へ回して、続けて来ても1回に）。
     private int _statusRefreshQueued;
@@ -211,7 +185,7 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
     public bool IsNameColumnVisible => IsColumnVisible(FilesColumnKey.Name);
     public bool IsSizeColumnVisible => IsColumnVisible(FilesColumnKey.Size);
     public bool IsModifiedColumnVisible => IsColumnVisible(FilesColumnKey.Modified);
-    public bool IsTypeColumnVisible => IsColumnVisible(FilesColumnKey.Type);
+    public bool IsTypeColumnVisible => IsColumnVisible(FilesColumnKey.Type) && ColumnWidth(FilesColumnKey.Type) > 0;
 
     public GridLength Slot0Width => SlotWidth(0);
     public GridLength Slot1Width => SlotWidth(1);
@@ -236,6 +210,9 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
     [ObservableProperty] private bool _showHiddenFiles;
 
     [ObservableProperty] private string _statusText = "";
+
+    /// <summary>選んでいる数（件数の右に添える）。</summary>
+    [ObservableProperty] private string _selectionText = "";
 
     [ObservableProperty] private bool _isEmpty = true;
 
@@ -466,23 +443,11 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
 
     public override IFolderPinStore Pins => _pins;
 
-    /// <summary>「場所」の項目を開く。最近使ったファイルだけは直接エディタへ渡す。</summary>
+    /// <summary>「場所」の項目を開く。</summary>
     public void OpenPlace(FilesPlace? place)
     {
-        if (place is null)
-            return;
-        if (place.Kind == FilesPlaceKind.RepositoryOverview)
-        {
-            OpenRepositoryOverview();
-            return;
-        }
-        if (place.Kind == FilesPlaceKind.RecentFile)
-        {
-            if (File.Exists(place.FullPath))
-                OpenFile(place.FullPath);
-            return;
-        }
-        _ = NavigateAsync(place.FullPath);
+        if (place is not null)
+            _ = NavigateAsync(place.FullPath);
     }
 
     /// <summary>ワークスペース切替・復元時の入り口。保存してあった現在地へ戻し、無ければ
@@ -566,8 +531,6 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
         CancelLoads();
         if (!_restoringLayout)
             SaveFolderLayout(CurrentFolder);
-        if (!FilePathRelations.AreEqual(folder, CurrentFolder))
-            IsRepositoryOverviewOpen = false; // どこかへ移ったらリポジトリ一覧は閉じる（§40.8.2）
         CurrentFolder = folder;
         if (!_restoringLayout)
             ApplyFolderLayout(folder, resetIfMissing: !preserveWidthsDuringLoad);
@@ -619,12 +582,13 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
     /// 引き上げ判定にだけ使う（<see cref="ApplyLayout"/>）。</summary>
     private const double LegacyTypeColumnWidth = 72;
 
+    /// <summary>並びはエクスプローラーと同じ。</summary>
     private static IEnumerable<FilesColumnSetting> CreateColumnSettings()
     {
         yield return new FilesColumnSetting(FilesColumnKey.Name, "名前", 240, canHide: false);
-        yield return new FilesColumnSetting(FilesColumnKey.Size, "サイズ", 86, canHide: true);
         yield return new FilesColumnSetting(FilesColumnKey.Modified, "更新日時", 124, canHide: true);
         yield return new FilesColumnSetting(FilesColumnKey.Type, "種類", 150, canHide: true);
+        yield return new FilesColumnSetting(FilesColumnKey.Size, "サイズ", 86, canHide: true);
     }
 
     private void OnColumnSettingPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -661,7 +625,7 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
         {
             foreach (var setting in ColumnSettings)
                 if (widths.TryGetValue(setting.Key, out var width))
-                    setting.Width = ClampWidth(setting, width);
+                    setting.Width = width <= 0 ? 0 : ClampWidth(setting, width);   // 0 は、狭くて出さない列
         }
         finally
         {
@@ -714,6 +678,8 @@ public sealed partial class FilesColumnViewModel : FileOperationsViewModel, IDis
         if (setting is null)
             return;
         ColumnWidthsAreAuto = false;   // ここから先はユーザーの指定
+        foreach (var left in ColumnSettings.Where(s => s != setting && s.Width <= 0))   // 狭くて出していなかった列は、隠した列にする（列の設定から戻せる）
+            (left.IsVisible, left.Width) = (false, left.DefaultWidth);
         setting.Width = ClampWidth(setting, width);
     }
 
