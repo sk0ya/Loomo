@@ -59,12 +59,12 @@ internal static class BrowserDisplayMapper
             ? Math.Clamp(receivedBytes * 100.0 / totalBytes, 0, 100)
             : 0;
         var status = isCompleted
-            ? $"完了 · {FormatBytes(receivedBytes)}"
+            ? $"完了 · {FileSizeText.Of(receivedBytes)}"
             : isInterrupted
                 ? "中断"
                 : totalBytes > 0
-                    ? $"{FormatBytes(receivedBytes)} / {FormatBytes(totalBytes)}"
-                    : FormatBytes(receivedBytes);
+                    ? $"{FileSizeText.Of(receivedBytes)} / {FileSizeText.Of(totalBytes)}"
+                    : FileSizeText.Of(receivedBytes);
 
         return new(
             IsIndeterminate: totalBytes <= 0,
@@ -77,14 +77,6 @@ internal static class BrowserDisplayMapper
                 ? Path.GetFileName(resultFilePath)
                 : null);
     }
-
-    public static string FormatBytes(long bytes) => bytes switch
-    {
-        >= 1024L * 1024 * 1024 => $"{bytes / (1024.0 * 1024 * 1024):0.#} GB",
-        >= 1024 * 1024 => $"{bytes / (1024.0 * 1024):0.#} MB",
-        >= 1024 => $"{bytes / 1024.0:0.#} KB",
-        _ => $"{bytes} B",
-    };
 }
 
 internal sealed record BrowserDownloadPresentation(

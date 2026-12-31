@@ -102,7 +102,7 @@ public partial class NewFileDialog : Window
         }
         var menu = TemplateList.ContextMenu!;
         menu.Items.Clear();
-        var files = NewFileDialogViewModel.EditableFiles(template);
+        var files = NewFileTemplateList.EditableFiles(template);
         if (_vm.OpenFile is not null && files.Count > 0)
         {
             var edit = new MenuItem { Header = "編集" };

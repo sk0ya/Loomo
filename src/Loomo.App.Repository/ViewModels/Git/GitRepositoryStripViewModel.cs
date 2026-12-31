@@ -31,7 +31,7 @@ public sealed partial class GitRepositoryStripViewModel : ObservableObject
     private readonly GitRepositoryChips? _chips;
     private bool _suppressSelection;
     private bool _selecting;
-    private int _rebuildGeneration;
+    private readonly LatestRun _rebuild = new();
     private DispatcherTimer? _noticeTimer;
     private Task? _rebuilding;
 
@@ -57,7 +57,7 @@ public sealed partial class GitRepositoryStripViewModel : ObservableObject
     /// <summary>項目を作り直す（一覧の作成は背景で）。</summary>
     public void Rebuild()
     {
-        var generation = ++_rebuildGeneration;
+        var generation = _rebuild.Next();
         var folders = _workspace.Folders.ToArray();
         // 完了の印は Apply が終わったあとに置く（テストの待ちが、投稿された Apply より前に抜けないように）。
         var applied = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -65,7 +65,7 @@ public sealed partial class GitRepositoryStripViewModel : ObservableObject
         Task.Run(() => GitRepositoryStripItems.Build(folders, _git.Repositories.Repositories, root => _chips?.For(root)))
             .ContinueWith(task =>
             {
-                if (task.IsFaulted || generation != _rebuildGeneration)
+                if (task.IsFaulted || generation.IsCancellationRequested)
                 {
                     applied.TrySetResult();
                     return;

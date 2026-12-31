@@ -126,7 +126,7 @@ internal sealed class DiffBinaryCompareBuilder(GitService workspaceGit)
     private const string AddedMessage = "この版にはありません（追加されたファイル）";
     private const string DeletedMessage = "この版にはありません（削除されたファイル）";
     private static readonly string TooLargeMessage =
-        $"大きすぎるので並べません（{BinaryComparePage.FormatBytes(BinaryComparePage.MaxBytes)} まで）。一覧の行をダブルクリックすると EditorSupport で開けます";
+        $"大きすぎるので並べません（{FileSizeText.Of(BinaryComparePage.MaxBytes)} まで）。一覧の行をダブルクリックすると EditorSupport で開けます";
 
     private static bool IsMissingInRevision(string? reason)
         => reason is not null

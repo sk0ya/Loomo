@@ -524,7 +524,7 @@ public sealed partial class DiffSessionViewModel : OperationViewModel, IDisposab
             dir.IsExpanded = !collapsed.Contains(dir.Key);
 
         var viewedStates = SnapshotViewedStates();
-        _viewedGeneration++;   // 古い一覧への照らし合わせは捨てる
+        _viewedRun.Cancel();   // 古い一覧への照らし合わせは捨てる
         _selectedNode = null;
         _fileNodes.Clear();
         Files.Clear();
@@ -818,15 +818,15 @@ public sealed partial class DiffSessionViewModel : OperationViewModel, IDisposab
     public string? ActiveChangeFilter => ChangeFilter.Trim() is { Length: > 0 } term ? term : null;
 
     private int _unfilteredFileCount;
-    private int _changeFilterGeneration;
+    private readonly LatestRun _changeFilterRun = new();
 
     partial void OnChangeFilterChanged(string value) => _ = ApplyChangeFilterSoonAsync();
 
     private async Task ApplyChangeFilterSoonAsync()
     {
-        var generation = ++_changeFilterGeneration;
+        var generation = _changeFilterRun.Next();
         await Task.Delay(300);
-        if (generation != _changeFilterGeneration) return;
+        if (generation.IsCancellationRequested) return;
         OnPropertyChanged(nameof(ActiveChangeFilter));
         await RefreshAsync(force: true);
         OnPropertyChanged(nameof(FileListHeader));

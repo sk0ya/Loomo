@@ -1,5 +1,4 @@
-using sk0ya.Loomo.App.Services;
-using sk0ya.Loomo.Core.Abstractions;
+using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
@@ -15,42 +14,29 @@ public sealed class SearchResultTab
     /// （grep 自体が 1000 件で打ち切るので、ふだんの検索はまるごと収まる）。</summary>
     public const int MaxHits = 5000;
 
-    private readonly List<SearchTabHitSnapshot> _hits;
     private IReadOnlyList<object>? _roots;
 
-    private SearchResultTab(Guid id, SearchScope scope, string query, string nameQuery,
-        bool caseSensitive, bool useRegex, DateTime createdUtc, bool truncated, List<SearchTabHitSnapshot> hits)
-    {
-        Id = id;
-        Scope = scope;
-        Query = query;
-        NameQuery = nameQuery;
-        CaseSensitive = caseSensitive;
-        UseRegex = useRegex;
-        CreatedUtc = createdUtc;
-        Truncated = truncated;
-        _hits = hits;
-    }
+    private SearchResultTab() { }
 
-    public Guid Id { get; }
-    public SearchScope Scope { get; }
+    public Guid Id { get; private init; } = Guid.NewGuid();
+    public SearchScope Scope { get; private init; }
 
     /// <summary>一致行で強調する語（見出しにも使う）。</summary>
-    public string Query { get; }
+    public string Query { get; private init; } = "";
 
     /// <summary>ファイル名で強調する語。</summary>
-    public string NameQuery { get; }
+    public string NameQuery { get; private init; } = "";
 
-    public bool CaseSensitive { get; }
-    public bool UseRegex { get; }
-    public DateTime CreatedUtc { get; }
-    public bool Truncated { get; }
+    public bool CaseSensitive { get; private init; }
+    public bool UseRegex { get; private init; }
+    public DateTime CreatedUtc { get; private init; }
+    public bool Truncated { get; private init; }
 
     /// <summary>残した結果（読み取り専用。保存のたびにこの同じ一覧を書き出すので、作った後は決して変えない）。</summary>
-    public IReadOnlyList<SearchTabHitSnapshot> Hits => _hits;
+    public List<SearchTabHitSnapshot> Hits { get; private init; } = [];
 
-    public int MatchCount => _hits.Count(h => h.Line > 0);
-    public int FileCount => _hits.Select(h => h.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+    public int MatchCount => Hits.Count(h => h.Line > 0);
+    public int FileCount => Hits.Select(h => h.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count();
 
     /// <summary>タブの見出し（TABS・ペインのヘッダー・▾ 一覧に出す）。</summary>
     public string Title => $"{ScopeLabel(Scope)}「{Shorten(Label, 40)}」";
@@ -90,46 +76,22 @@ public sealed class SearchResultTab
     public static SearchResultTab? Capture(SearchScope scope, string query, string nameQuery,
         bool caseSensitive, bool useRegex, IEnumerable<SearchFileGroup> groups, DateTime? nowUtc = null)
     {
-        var hits = new List<SearchTabHitSnapshot>();
-        var truncated = false;
-        foreach (var group in groups)
+        var all = groups.Where(group => !string.IsNullOrEmpty(group.FullPath)).SelectMany(group => group.Matches.Count == 0
+            ? [new SearchTabHitSnapshot { Path = group.FullPath }]
+            : group.Matches.Where(match => !match.IsTerminal).Select(match => new SearchTabHitSnapshot
+            {
+                Path = match.FullPath,
+                Line = Math.Max(1, match.Line),
+                Column = Math.Max(1, match.Column),
+                Text = match.LineText,
+                Location = match.Location,
+            })).Take(MaxHits + 1).ToList();
+        return all.Count == 0 ? null : new SearchResultTab
         {
-            if (string.IsNullOrEmpty(group.FullPath))
-                continue;
-            if (group.Matches.Count == 0)
-            {
-                if (!TryAdd(hits, new SearchTabHitSnapshot { Path = group.FullPath })) { truncated = true; break; }
-                continue;
-            }
-            foreach (var match in group.Matches)
-            {
-                if (match.IsTerminal) continue;
-                if (!TryAdd(hits, new SearchTabHitSnapshot
-                    {
-                        Path = match.FullPath,
-                        Line = Math.Max(1, match.Line),
-                        Column = Math.Max(1, match.Column),
-                        Text = match.LineText,
-                        Location = match.Location,
-                    }))
-                {
-                    truncated = true;
-                    break;
-                }
-            }
-            if (truncated) break;
-        }
-        if (hits.Count == 0)
-            return null;
-        return new SearchResultTab(Guid.NewGuid(), scope, query ?? "", nameQuery ?? "",
-            caseSensitive, useRegex, nowUtc ?? DateTime.UtcNow, truncated, hits);
-    }
-
-    private static bool TryAdd(List<SearchTabHitSnapshot> hits, SearchTabHitSnapshot hit)
-    {
-        if (hits.Count >= MaxHits) return false;
-        hits.Add(hit);
-        return true;
+            Scope = scope, Query = query ?? "", NameQuery = nameQuery ?? "",
+            CaseSensitive = caseSensitive, UseRegex = useRegex, CreatedUtc = nowUtc ?? DateTime.UtcNow,
+            Truncated = all.Count > MaxHits, Hits = all.Take(MaxHits).ToList(),
+        };
     }
 
     /// <summary>保存形から戻す。結果の無い・読めない保存は捨てる（null）。</summary>
@@ -143,10 +105,14 @@ public sealed class SearchResultTab
             .ToList();
         if (hits.Count == 0)
             return null;
-        var scope = Enum.TryParse<SearchScope>(snapshot.Scope, out var parsed) ? parsed : SearchScope.Text;
-        return new SearchResultTab(snapshot.Id == Guid.Empty ? Guid.NewGuid() : snapshot.Id, scope,
-            snapshot.Query ?? "", snapshot.NameQuery ?? snapshot.Query ?? "",
-            snapshot.CaseSensitive, snapshot.UseRegex, snapshot.CreatedUtc, snapshot.Truncated, hits);
+        return new SearchResultTab
+        {
+            Id = snapshot.Id == Guid.Empty ? Guid.NewGuid() : snapshot.Id,
+            Scope = Enum.TryParse<SearchScope>(snapshot.Scope, out var parsed) ? parsed : SearchScope.Text,
+            Query = snapshot.Query ?? "", NameQuery = snapshot.NameQuery ?? snapshot.Query ?? "",
+            CaseSensitive = snapshot.CaseSensitive, UseRegex = snapshot.UseRegex, CreatedUtc = snapshot.CreatedUtc,
+            Truncated = snapshot.Truncated, Hits = hits,
+        };
     }
 
     /// <summary>保存形へ。結果の一覧は同じものを渡す（作った後は変えないので、書き出しスレッドに渡しても安全）。</summary>
@@ -161,7 +127,7 @@ public sealed class SearchResultTab
         CreatedUtc = CreatedUtc,
         IsActive = isActive,
         Truncated = Truncated,
-        Hits = _hits,
+        Hits = Hits,
     };
 
     /// <summary>このタブの結果ツリー。表示パス（マルチルートならフォルダー名付き）はその時点の
@@ -173,7 +139,7 @@ public sealed class SearchResultTab
     public void InvalidateRoots() => _roots = null;
 
     private List<SearchFileGroup> BuildGroups(IWorkspaceService workspace)
-        => _hits
+        => Hits
             .GroupBy(h => h.Path, StringComparer.OrdinalIgnoreCase)
             .Select(g =>
             {
@@ -206,20 +172,11 @@ public sealed class SearchResultTab
 }
 
 /// <summary>検索の画面内のタブ帯の1枚。<see cref="TabId"/> が null なら「現在の検索」（閉じられない）。</summary>
-public sealed partial class SearchTabStripEntry : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
+public sealed partial class SearchTabStripEntry(Guid? tabId, string title, string? toolTip, bool isActive) : ObservableObject
 {
-    public SearchTabStripEntry(Guid? tabId, string title, string? toolTip, bool isActive)
-    {
-        TabId = tabId;
-        Title = title;
-        ToolTip = toolTip;
-        _isActive = isActive;
-    }
-
-    public Guid? TabId { get; }
-    public string Title { get; }
-    public string? ToolTip { get; }
+    public Guid? TabId => tabId;
+    public string Title => title;
+    public string? ToolTip => toolTip;
+    [ObservableProperty] private bool _isActive = isActive;
     public bool CanClose => TabId is not null;
-
-    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty] private bool _isActive;
 }

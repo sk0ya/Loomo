@@ -184,15 +184,6 @@ public sealed partial class FileNodeViewModel : ObservableObject, IFileItem
         Children.Add(Placeholder);
     }
 
-    // フィルタ済みの子を先に流し込み、遅延読込を無効化する（展開しても再読込しない）。
-    public void LoadChildren(IReadOnlyList<FileNodeViewModel> children)
-    {
-        _loaded = true;
-        Children.Clear();
-        foreach (var child in children)
-            Children.Add(child);
-    }
-
     partial void OnIsSelectedChanged(bool value)
     {
         if (value) _owner.NotifySelected(FullPath);

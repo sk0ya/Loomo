@@ -6,13 +6,16 @@ namespace sk0ya.Loomo.App.Services;
 /// </summary>
 public sealed class LatestRun
 {
-    private CancellationTokenSource? _current;
+    private CancellationTokenSource _current = new();
+
+    /// <summary>いま生きている回の印（待つ前に取っておき、待ったあとで見る）。</summary>
+    public CancellationToken Current => _current.Token;
 
     /// <summary>前の回を捨てて、新しい回を始める。</summary>
     public CancellationToken Next()
     {
         var next = new CancellationTokenSource();
-        Interlocked.Exchange(ref _current, next)?.Cancel();
+        Interlocked.Exchange(ref _current, next).Cancel();
         return next.Token;
     }
 
@@ -23,9 +26,9 @@ public sealed class LatestRun
         var next = new CancellationTokenSource();
         var previous = Interlocked.Exchange(ref _current, next);
         run(next.Token);
-        previous?.Cancel();
+        previous.Cancel();
     }
 
     /// <summary>走っている回を捨てる（次は始めない）。</summary>
-    public void Cancel() => Interlocked.Exchange(ref _current, null)?.Cancel();
+    public void Cancel() => Next();
 }

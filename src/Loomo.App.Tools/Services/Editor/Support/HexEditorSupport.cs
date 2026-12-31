@@ -163,8 +163,8 @@ public sealed class HexVisual : IEditorSupportVisual
                 bytes.Length == 0
                     ? $"{Path.GetFileName(filePath)}  （空のファイル）"
                     : truncated
-                        ? $"{Path.GetFileName(filePath)}  {FormatBytes(total)}  先頭 {FormatBytes(bytes.Length)} を表示"
-                        : $"{Path.GetFileName(filePath)}  {FormatBytes(total)}");
+                        ? $"{Path.GetFileName(filePath)}  {FileSizeText.Of(total)}  先頭 {FileSizeText.Of(bytes.Length)} を表示"
+                        : $"{Path.GetFileName(filePath)}  {FileSizeText.Of(total)}");
         }
         catch (Exception ex)
         {
@@ -238,20 +238,6 @@ public sealed class HexVisual : IEditorSupportVisual
     {
         try { Clipboard.SetText(text); }
         catch { /* クリップボードが他プロセスに握られている等は黙って無視 */ }
-    }
-
-    private static string FormatBytes(long bytes)
-    {
-        string[] units = ["B", "KB", "MB", "GB"];
-        var value = (double)bytes;
-        var unit = 0;
-        while (value >= 1024 && unit < units.Length - 1)
-        {
-            value /= 1024;
-            unit++;
-        }
-
-        return unit == 0 ? $"{bytes} B" : $"{value:0.#} {units[unit]}";
     }
 }
 

@@ -1,7 +1,5 @@
-using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using sk0ya.Loomo.App.Services;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
@@ -14,7 +12,7 @@ namespace sk0ya.Loomo.App.ViewModels;
 /// </summary>
 public sealed partial class AwaySummaryViewModel : ObservableObject
 {
-    public ObservableCollection<AwayItem> Items { get; } = new();
+    public RowCollection<AwayItem> Items { get; } = new();
 
     [ObservableProperty]
     private bool _isVisible;
@@ -52,9 +50,7 @@ public sealed partial class AwaySummaryViewModel : ObservableObject
         AutoDismiss = summary.Title is null && !onRequest;
         if (summary.Title is null)
             LastAway = summary;
-        Items.Clear();
-        foreach (var item in summary.Items)
-            Items.Add(item);
+        Items.ReplaceAll(summary.Items);
         Header = summary.Header;
         Counts = summary.Counts;
         IsVisible = Items.Count > 0;

@@ -35,7 +35,7 @@ public sealed partial class GitHistoryViewModel : ObservableObject
     private readonly LatestRun _requery = new();
 
     /// <summary>一覧読み込みの世代。追い越された古い読み込みの結果を捨てるための番号。</summary>
-    private int _loadGeneration;
+    private readonly LatestRun _load = new();
 
     /// <summary>まとめて絞り込みを書き換えている間（＝自分で読み直す側）だけ立てる抑止旗。</summary>
     private bool _suppressRequery;
@@ -292,10 +292,10 @@ public sealed partial class GitHistoryViewModel : ObservableObject
 
     private async Task ReloadCoreAsync()
     {
-        var generation = ++_loadGeneration;
+        var generation = _load.Next();
         var selectedHash = SelectedLogRow?.Hash;
         var page = await _query.GetLogPageAsync(BuildQuery(0));
-        if (generation != _loadGeneration) return;
+        if (generation.IsCancellationRequested) return;
 
         LogRows.Clear();
         _loadedCommitCount = 0;
@@ -353,7 +353,7 @@ public sealed partial class GitHistoryViewModel : ObservableObject
     /// <summary>このブランチで入れたコミットを一覧で選んでほしい（ListView の複数選択は束縛できないのでビューが選ぶ）。</summary>
     public event Action<IReadOnlyList<GitLogRow>>? SelectRowsRequested;
 
-    private async Task RefreshBranchOwnAsync(int generation)
+    private async Task RefreshBranchOwnAsync(CancellationToken generation)
     {
         IReadOnlyList<string> hashes;
         string? baseRef;
@@ -365,7 +365,7 @@ public sealed partial class GitHistoryViewModel : ObservableObject
         {
             (baseRef, hashes) = (null, Array.Empty<string>());
         }
-        if (generation != _loadGeneration) return;
+        if (generation.IsCancellationRequested) return;
         var marks = GitBranchOwnCommits.Marks(hashes);
         if (marks.Count == BranchOwnMarks.Count && marks.Keys.All(BranchOwnMarks.ContainsKey) && baseRef == BranchOwnBase)
             return;   // 同じなら差し替えない（行の再描画を起こさない）
@@ -409,11 +409,11 @@ public sealed partial class GitHistoryViewModel : ObservableObject
         IsLoadingMoreLog = true;
         try
         {
-            var generation = _loadGeneration;
+            var generation = _load.Current;
             var before = LogRows.Count;
             var page = await _query.GetLogPageAsync(BuildQuery(_loadedCommitCount));
             // 読み込み中に読み直しが始まっていたら、この続きはもう別の一覧のもの
-            if (generation != _loadGeneration) return false;
+            if (generation.IsCancellationRequested) return false;
             ApplyPage(page, SelectedLogRow?.Hash);
             UpdateAuthorOptions();
             return LogRows.Count > before;

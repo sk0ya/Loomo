@@ -1,11 +1,6 @@
-using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.IO;
-using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using sk0ya.Loomo.App.Services;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
@@ -42,7 +37,6 @@ public sealed partial class TemplatePreviewFile(TemplateSourceFile source) : Obs
 /// <summary>「テンプレートとして保存」の窓（§3）：名前・毎回変わる文字・保存されるファイルと中身。</summary>
 public sealed partial class SaveTemplateDialogViewModel : ObservableObject
 {
-    private const int PreviewLength = 20_000;
     private readonly IReadOnlyList<TemplateSourceFile> _sources;
     private readonly string? _root;
 
@@ -82,12 +76,11 @@ public sealed partial class SaveTemplateDialogViewModel : ObservableObject
             : Directory.Exists(paths[0]) ? Path.GetFileName(Path.TrimEndingDirectorySeparator(paths[0]))
             : Path.GetFileNameWithoutExtension(paths[0]);
 
-    partial void OnTitleChanged(string value)
-    {
-        // 打っている途中で「入力してください」とは言わない。もうある名前だけすぐ知らせる。
-        var title = value.Trim();
-        ErrorText = title.Length == 0 ? "" : TemplateMaker.TitleError(title, _root) ?? "";
-    }
+    partial void OnTitleChanged(string value) => ShowTitleError();
+
+    // 打っている途中で「入力してください」とは言わない。もうある名前だけすぐ知らせる。
+    private void ShowTitleError()
+        => ErrorText = Title.Trim() is { Length: > 0 } title ? TemplateMaker.TitleError(title, _root) ?? "" : "";
 
     partial void OnSelectedFileChanged(TemplatePreviewFile? value) => UpdateContent();
 
@@ -147,17 +140,12 @@ public sealed partial class SaveTemplateDialogViewModel : ObservableObject
 
     private void Update()
     {
-        ErrorText = Title.Trim().Length == 0 ? "" : TemplateMaker.TitleError(Title.Trim(), _root) ?? "";
+        ShowTitleError();
         for (var i = 0; i < Replacements.Count; i++)
         {
             var row = Replacements[i];
             row.CanRemove = !row.IsBlank;
-            var field = row.Field.Trim();
-            row.Problem =
-                row.From.Length > 0 && Replacements.Take(i).Any(other => other.From == row.From) ? $"「{row.From}」はもう上にあります。"
-                : row.From.Length > 0 && !_sources.Any(source => TemplateMaker.Occurs(source, row.From)) ? $"「{row.From}」はどのファイルにもありません。"
-                : field.Length > 0 && !FolderTemplates.IsValidFieldName(field) ? "名前に { } とファイル名に使えない文字は使えません。"
-                : "";
+            row.Problem = TemplateMaker.RowProblem(row.From, row.Field.Trim(), Replacements.Take(i).Select(other => other.From), _sources);
         }
         var current = Current();
         foreach (var file in Files)
@@ -166,16 +154,5 @@ public sealed partial class SaveTemplateDialogViewModel : ObservableObject
     }
 
     private void UpdateContent()
-    {
-        if (SelectedFile is not { } file)
-            PreviewContent = "";
-        else if (file.Source.Text is not { } text)
-            PreviewContent = "（文字のファイルではないので、そのまま写します）";
-        else
-        {
-            var content = TemplateMaker.Apply(text.Text, Current());
-            PreviewContent = content.Length == 0 ? "（空のファイル）"
-                : content.Length > PreviewLength ? content[..PreviewLength] + Environment.NewLine + "…" : content;
-        }
-    }
+        => PreviewContent = SelectedFile is { } file ? TemplateMaker.Preview(file.Source, Current()) : "";
 }

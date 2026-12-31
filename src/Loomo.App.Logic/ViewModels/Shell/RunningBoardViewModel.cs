@@ -1,6 +1,4 @@
-using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
-using sk0ya.Loomo.App.Services;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
@@ -62,7 +60,7 @@ public sealed partial class RunningItemViewModel : RunningRow
 /// <param name="select">その部屋を前に出す。</param>
 public sealed partial class RunningBoardViewModel(IReadOnlyList<BoxRoom> rooms, Action<BoxRoom> select) : ObservableObject
 {
-    public ObservableCollection<RunningRow> Rows { get; } = [];
+    public RowCollection<RunningRow> Rows { get; } = [];
 
     /// <summary>画面を映している行。</summary>
     [ObservableProperty] private RunningRow? _selected;
@@ -131,16 +129,7 @@ public sealed partial class RunningBoardViewModel(IReadOnlyList<BoxRoom> rooms, 
         }
 
         var selected = Selected;
-        foreach (var gone in Rows.Except(wanted).ToList())
-            Rows.Remove(gone);
-        for (var i = 0; i < wanted.Count; i++)
-        {
-            var index = Rows.IndexOf(wanted[i]);
-            if (index < 0)
-                Rows.Insert(i, wanted[i]);
-            else if (index != i)
-                Rows.Move(index, i);
-        }
+        Rows.MergeTo(wanted);
         // 並べ替えで ListBox が選択を落とすことがあるので、残っている行なら選び直す。
         Selected = selected is not null && Rows.Contains(selected) ? selected : null;
 

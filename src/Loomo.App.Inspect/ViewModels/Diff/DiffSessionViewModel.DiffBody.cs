@@ -25,7 +25,7 @@ public sealed partial class DiffSessionViewModel
     // ===== 差分本体 =====
 
     /// <summary>読込の世代番号。読込中に選択や一覧が変わったとき、古い結果の適用を捨てる。</summary>
-    private int _diffLoadVersion;
+    private readonly LatestRun _diffLoad = new();
 
     /// <summary>統合表示の各行と1対1の構文トークン列（色付けしない差分では空）。ビューは行の入れ替え時に
     /// これを読んで <see cref="Run"/> を割る。<b>行と必ず同時に差し替える</b>——別々に置くと、次のファイルの
@@ -101,7 +101,7 @@ public sealed partial class DiffSessionViewModel
     /// </summary>
     private async Task LoadDiffAsync(DiffFileItem? item)
     {
-        var version = ++_diffLoadVersion;
+        var version = _diffLoad.Next();
         if (IsChapterView)
         {
             await LoadChaptersAsync(version);
@@ -111,7 +111,7 @@ public sealed partial class DiffSessionViewModel
         {
             // 通しで読む（§24.50）：一覧の全ファイルを 1 本に。選んでいるファイルに関わらず同じ中身。
             var continuous = await BuildContinuousContentAsync();
-            if (version != _diffLoadVersion)
+            if (version.IsCancellationRequested)
                 return;
             MarkdownRenderHtml = null;
             ShowUnified(continuous);
@@ -122,7 +122,7 @@ public sealed partial class DiffSessionViewModel
             // Markdown の描画（§24.10）と、画像・PDF の前後の版の並び（§24.116）。どちらもテキスト行は組み立てない
             // （画面から退けてあるものを作っても捨てるだけ）。
             var render = await (UseMarkdownRender(item) ? BuildMarkdownRenderAsync(item!) : _binaryCompare.BuildAsync(item!, _commitRange));
-            if (version != _diffLoadVersion)
+            if (version.IsCancellationRequested)
                 return; // より新しい読込が始まっている
             ApplyMarkdownRender(render);
             return;
@@ -137,7 +137,7 @@ public sealed partial class DiffSessionViewModel
         if (IsSideBySide)
         {
             var content = await BuildSideContentAsync(item, stageMap);
-            if (version != _diffLoadVersion)
+            if (version.IsCancellationRequested)
                 return; // より新しい読込が始まっている
             SetSideRowsItem(item);
             SetSideShown(DiffShownSidesRule.For(content.Rows));
@@ -148,7 +148,7 @@ public sealed partial class DiffSessionViewModel
         {
             var context = UnifiedContext;
             var content = await BuildUnifiedContentAsync(item, context, stageMap);
-            if (version != _diffLoadVersion)
+            if (version.IsCancellationRequested)
                 return;
             ShowUnified(content);
         }

@@ -11,7 +11,7 @@ namespace sk0ya.Loomo.App.ViewModels;
 /// </summary>
 public sealed partial class DiffSessionViewModel
 {
-    private int _originGeneration;
+    private readonly LatestRun _originRun = new();
 
     /// <summary>git blame がまだコミットしていない行に返すハッシュ（ゼロ）。</summary>
     private const string UncommittedHash = "0000000000000000000000000000000000000000";
@@ -26,7 +26,7 @@ public sealed partial class DiffSessionViewModel
 
     private async Task UpdateChangeOriginAsync(int anchor)
     {
-        var generation = ++_originGeneration;
+        var generation = _originRun.Next();
         var source = anchor >= 0 && IsSideBySide && CommitRows.Count > 0 ? OriginSource(SideRowsItem) : null;
         var newLine = source is not null ? FirstAddedLine(anchor) : null;
         if (source is not { } origin || newLine is null)
@@ -47,7 +47,7 @@ public sealed partial class DiffSessionViewModel
         {
             hash = null;   // 輪は添え物。引けなければ付けないだけ
         }
-        if (generation != _originGeneration) return;   // 待つあいだに別の変更へ移った
+        if (generation.IsCancellationRequested) return;   // 待つあいだに別の変更へ移った
         MarkChangeOrigin(hash);
     }
 

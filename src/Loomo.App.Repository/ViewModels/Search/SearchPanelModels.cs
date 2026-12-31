@@ -42,36 +42,20 @@ public readonly record struct SymbolSearchResult(bool HasConnection, IReadOnlyLi
 
 public sealed partial class SearchMatchItem : ObservableObject
 {
-    public SearchMatchItem(ContentSearchHit hit)
-    {
-        FullPath = hit.FullPath;
-        RelativePath = hit.RelativePath;
-        Line = hit.Line;
-        Column = hit.Column;
-        LineText = hit.LineText.TrimEnd();
-    }
-
-    private SearchMatchItem(TerminalSearchHit hit)
-    {
-        IsTerminal = true;
-        TerminalHit = hit;
-        FullPath = "";
-        RelativePath = "";
-        Line = hit.LineIndex + 1;
-        Column = hit.Column;
-        LineText = hit.LineText.TrimEnd();
-    }
-
-    private SearchMatchItem(string fullPath, string relativePath, int line, int column, string preview)
+    private SearchMatchItem(string fullPath, string relativePath, int line, int column, string lineText)
     {
         FullPath = fullPath;
         RelativePath = relativePath;
         Line = line;
         Column = column;
-        LineText = preview;
+        LineText = lineText;
     }
 
-    public static SearchMatchItem ForTerminal(TerminalSearchHit hit) => new(hit);
+    public SearchMatchItem(ContentSearchHit hit)
+        : this(hit.FullPath, hit.RelativePath, hit.Line, hit.Column, hit.LineText.TrimEnd()) { }
+
+    public static SearchMatchItem ForTerminal(TerminalSearchHit hit)
+        => new("", "", hit.LineIndex + 1, hit.Column, hit.LineText.TrimEnd()) { IsTerminal = true, TerminalHit = hit };
 
     /// <summary>クラス／シンボル検索（LSP のワークスペースシンボル）の1件。</summary>
     public static SearchMatchItem ForSymbol(string fullPath, string relativePath, int line, int column, string preview)
@@ -81,8 +65,9 @@ public sealed partial class SearchMatchItem : ObservableObject
     public static SearchMatchItem ForSnapshot(string fullPath, string relativePath, int line, int column, string lineText,
         string? location = null)
         => new(fullPath, relativePath, line, column, lineText.TrimEnd()) { Location = location };
-    public bool IsTerminal { get; }
-    public TerminalSearchHit TerminalHit { get; }
+
+    public bool IsTerminal { get; private init; }
+    public TerminalSearchHit TerminalHit { get; private init; }
     public string FullPath { get; }
     public string RelativePath { get; }
     public int Line { get; }
@@ -139,17 +124,8 @@ public sealed partial class SearchFileGroup : ObservableObject
     public long Size { get; }
     public DateTime LastWriteTimeUtc { get; }
     public string MetadataText => HasMetadata
-        ? $"{FormatSize(Size)}  {LastWriteTimeUtc.ToLocalTime():yyyy-MM-dd HH:mm}"
+        ? $"{FileSizeText.Of(Size)}  {LastWriteTimeUtc.ToLocalTime():yyyy-MM-dd HH:mm}"
         : "";
-
-    private static string FormatSize(long size)
-        => size switch
-        {
-            < 1024 => $"{size} B",
-            < 1024 * 1024 => $"{size / 1024d:0.#} KB",
-            < 1024 * 1024 * 1024 => $"{size / (1024d * 1024):0.#} MB",
-            _ => $"{size / (1024d * 1024 * 1024):0.#} GB",
-        };
 
     private string Segment(bool afterSlash)
     {

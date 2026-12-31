@@ -1,9 +1,6 @@
 using System.Collections.ObjectModel;
-using System.ComponentModel;
-using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using sk0ya.Loomo.Services;
 using sk0ya.Loomo.Services.ClaudeCode;
 
 namespace sk0ya.Loomo.App.ViewModels;
@@ -30,6 +27,18 @@ public sealed partial class DiffCommitRow : ObservableObject
     public bool IsCommitKind => Kind == DiffCommitRowKind.Commit;
     /// <summary>読み上げの名前（点は文字を持たないので、件名を名乗らせる）。</summary>
     public string AccessibleName => IsMerge ? $"{ShortHash} マージ {Subject}" : ToString();
+    internal static DiffCommitRow From(GitLogRow row, DiffCommitRowKind kind, DiffCommitScope scope) => new()
+    {
+        IsSessionCommit = row.Hash is { } hash && scope.SessionCommits.Contains(hash),
+        Kind = kind,
+        Hash = row.Hash,
+        ShortHash = row.ShortHash ?? DiffOpenTarget.Short(row.Hash),
+        Subject = row.Subject ?? "",
+        Detail = string.Join("・", new[] { row.Author, row.Date }.Where(s => !string.IsNullOrEmpty(s))),
+        FirstParent = row.Parents.FirstOrDefault(),
+        ParentCount = row.Parents.Count,
+    };
+
     /// <summary>いまの範囲の外（‹ で足した行・範囲より先のコミット）。薄く出す。</summary>
     public bool IsOutsideScope => Kind is DiffCommitRowKind.Earlier or DiffCommitRowKind.Later;
     public string ToolTipText => IsWorking ? "まだコミットしていない変更（ステージ済みも含む）"
@@ -78,7 +87,7 @@ public sealed partial class DiffSessionViewModel
     public ObservableCollection<DiffCommitRow> CommitRows { get; } = new();
 
     /// <summary>同じ会話で触った場所（2 つ以上のときだけ見出しに出す）。</summary>
-    public ObservableCollection<DiffScopeChoice> ScopeChoices { get; } = new();
+    public RowCollection<DiffScopeChoice> ScopeChoices { get; } = new();
 
     public bool HasScopeChoices => ScopeChoices.Count > 1;
 
@@ -130,7 +139,7 @@ public sealed partial class DiffSessionViewModel
     private bool _syncingCommitSelection;
 
     /// <summary>一覧を引き直している世代（開き直し・範囲の差し替えで古い読み込みを捨てる）。</summary>
-    private int _commitRowsGeneration;
+    private readonly LatestRun _commitRowsRun = new();
 
     /// <summary>いまの表示から範囲を決めようとした（決められなかったときに、読み直しのたびに git を呼ばない）。</summary>
     private bool _scopeDeriveTried;
@@ -184,14 +193,14 @@ public sealed partial class DiffSessionViewModel
             {
                 var changes = await _git.ForRepository(scope.Root).GetCommitFilesAsync(hash);
                 touched = changes.Files
-                    .Select(f => System.IO.Path.GetFullPath(System.IO.Path.Combine(scope.Root, f.Path)))
+                    .Select(f => Path.GetFullPath(Path.Combine(scope.Root, f.Path)))
                     .ToHashSet(StringComparer.OrdinalIgnoreCase);
                 _commitFilesCache[hash] = touched;
             }
             if (!ReferenceEquals(_hoveredCommit, row)) return;   // 待つ間に別の点へ移った
         }
         foreach (var leaf in DiffFileTreeNode.Leaves(FileTree))
-            leaf.IsTouchedByHoveredCommit = touched is not null && touched.Contains(System.IO.Path.GetFullPath(leaf.File!.FullPath));
+            leaf.IsTouchedByHoveredCommit = touched is not null && touched.Contains(Path.GetFullPath(leaf.File!.FullPath));
     }
 
     /// <summary>外から別の差分が来た：範囲を捨てる（一覧は次に開いたとき、いまの表示から作り直す）。</summary>
@@ -203,7 +212,7 @@ public sealed partial class DiffSessionViewModel
         ClearChapters();
         NotifySessionFileFilter();
         _scopeSeed = null;
-        _commitRowsGeneration++;
+        _commitRowsRun.Cancel();
         _commitPickTimer?.Stop();
         if (!keepShown)
             ClearShownScope();
@@ -265,18 +274,12 @@ public sealed partial class DiffSessionViewModel
         var samePlaces = choices.Count == ScopeChoices.Count
             && choices.Zip(ScopeChoices).All(pair => pair.First.Name == pair.Second.Name
                 && string.Equals(pair.First.ToolTip, pair.Second.ToolTip, StringComparison.OrdinalIgnoreCase));
-        if (samePlaces)
-        {
+        if (!samePlaces)
+            ScopeChoices.ReplaceAll(choices);
+        else
             for (var i = 0; i < choices.Count; i++)
                 if (!Equals(choices[i], ScopeChoices[i]))
                     ScopeChoices[i] = choices[i];
-        }
-        else
-        {
-            ScopeChoices.Clear();
-            foreach (var choice in choices)
-                ScopeChoices.Add(choice);
-        }
         OnPropertyChanged(nameof(HasScopeChoices));
     }
 
@@ -367,15 +370,15 @@ public sealed partial class DiffSessionViewModel
     private async Task ShowEarlierCommitsAsync()
     {
         if (_scope is not { } scope) return;
-        var generation = _commitRowsGeneration;
+        var generation = _commitRowsRun.Current;
         var rows = await _git.ForRepository(scope.Root).GetLogAsync(new GitLogQuery
         {
             BranchRef = scope.Start, Limit = EarlierPage + 1, Skip = _earlierLoaded, FirstParent = true,
         });
-        if (generation != _commitRowsGeneration) return;
+        if (generation.IsCancellationRequested) return;
         var commits = rows.Where(r => r.IsCommit).ToList();
         foreach (var row in commits.Take(EarlierPage))
-            AddCommitRow(ToRow(row, DiffCommitRowKind.Earlier, scope.SessionCommits));
+            InsertCommitRow(CommitRows.Count, DiffCommitRow.From(row, DiffCommitRowKind.Earlier, scope));
         _earlierLoaded += EarlierPage;
         HasMoreEarlier = commits.Count > EarlierPage;   // 1 件多く引いて、まだ前があるかを知る
         CommitPickerMessage = "";   // 「この範囲にコミットはありません」は前を足したら役目を終える
@@ -388,7 +391,8 @@ public sealed partial class DiffSessionViewModel
         if (_scope is not { } scope) return;
         var next = _laterPool.Skip(_laterShown).Take(LaterLimit).ToList();
         foreach (var row in next)
-            InsertCommitRow(0, ToRow(row, DiffCommitRowKind.Later, scope.SessionCommits));
+            InsertCommitRow(0, DiffCommitRow.From(row, DiffCommitRowKind.Later, scope));
+        RefreshChangeOrigin();
         _laterShown += next.Count;
         HasMoreLater = _laterShown < _laterPool.Count;
     }
@@ -396,9 +400,11 @@ public sealed partial class DiffSessionViewModel
     /// <summary>一覧を開いた・範囲が決まった：範囲のコミットを引き直す。範囲がまだなければいまの表示から決める。</summary>
     private async Task LoadCommitRowsAsync()
     {
-        var generation = ++_commitRowsGeneration;
-        _scope ??= await DeriveScopeAsync();
-        if (generation != _commitRowsGeneration) return;
+        var generation = _commitRowsRun.Next();
+        _scope ??= Source != DiffSource.Git ? null : await DiffCommitScope.DeriveAsync(
+            _git, _scopeSeed, _commitRange, _rangeRepository, GitTargetLabel,
+            async () => CompareBase.IsWorkingTree ? null : (await CompareBase.ResolveAsync()).BaseRef);
+        if (generation.IsCancellationRequested) return;
         if (_scope is not { } scope)
         {
             ReplaceCommitRows([]);
@@ -410,16 +416,16 @@ public sealed partial class DiffSessionViewModel
         }
         CommitPickerCaption = scope.Caption;
         var (commits, laterPool, hasEarlier) = await scope.LoadCommitsAsync(_git.ForRepository(scope.Root));
-        if (generation != _commitRowsGeneration) return;
+        if (generation.IsCancellationRequested) return;
         _laterPool = laterPool;
         _laterShown = Math.Min(LaterLimit, laterPool.Count);
         HasMoreLater = _laterShown < laterPool.Count;
         HasMoreEarlier = hasEarlier;
         var rows = new List<DiffCommitRow>();
-        rows.AddRange(laterPool.Take(_laterShown).Reverse().Select(c => ToRow(c, DiffCommitRowKind.Later, scope.SessionCommits)));
+        rows.AddRange(laterPool.Take(_laterShown).Reverse().Select(c => DiffCommitRow.From(c, DiffCommitRowKind.Later, scope)));
         if (scope.IncludesWorking)
             rows.Add(new DiffCommitRow { Kind = DiffCommitRowKind.Working, Subject = "作業中の変更（コミット前）" });
-        rows.AddRange(commits.Where(c => c.IsCommit).Select(c => ToRow(c, DiffCommitRowKind.Commit, scope.SessionCommits)));
+        rows.AddRange(commits.Where(c => c.IsCommit).Select(c => DiffCommitRow.From(c, DiffCommitRowKind.Commit, scope)));
         _earlierLoaded = 0;
         _rowsScope = scope;
         ReplaceCommitRows(rows);
@@ -430,53 +436,6 @@ public sealed partial class DiffSessionViewModel
         // 点の段は出しっぱなし（畳むトグルは置かない）：作業中の変更だけでも ‹ で前のコミットを足せるように。
         IsCommitPickerOpen = true;
     }
-
-    /// <summary>いまの表示から範囲を決める（一覧を開いたときに、札・<c>show_diff</c> 以外の開き方で）。</summary>
-    private async Task<DiffCommitScope?> DeriveScopeAsync()
-    {
-        if (Source != DiffSource.Git) return null;
-        // 2点比較で右がワークツリー：起点（解決済みの左）からそのワークツリーの作業中まで。
-        if (_scopeSeed is { To.Kind: GitCompareEndpointKind.Worktree } seed && _commitRange is { From: { } seedFrom })
-        {
-            var worktree = _git.ForRepository(seed.To.Value);
-            if (await worktree.ResolveCommitAsync("HEAD") is { } worktreeHead && await worktree.ResolveCommitAsync(seedFrom) is { } fromCommit)
-                return new DiffCommitScope(seed.To.Value, fromCommit, worktreeHead, true, seed.Label,
-                    $"{DiffOpenTarget.Short(fromCommit)} のあとから {seed.To.Label}まで");
-        }
-        var root = (_commitRange is not null ? _rangeRepository : null) ?? DiffRepositoryRouting.SelectedRepository(_git);
-        if (root is null) return null;
-        var git = _git.ForRepository(root);
-        if (_commitRange is { } range)
-        {
-            if (await git.ResolveCommitAsync(range.To) is not { } to) return null;
-            var from = range.From is { } f ? await git.ResolveCommitAsync(f) : await git.ResolveCommitAsync(to + "^");
-            if (from is null) return null;
-            return new DiffCommitScope(root, from, to, false, GitTargetLabel,
-                $"{DiffOpenTarget.Short(from)} のあとから {DiffOpenTarget.Short(to)} まで");
-        }
-        if (await git.ResolveCommitAsync("HEAD") is not { } head) return null;
-        var start = head;
-        var caption = "作業中の変更だけ（点の左の ‹ で前のコミットを足せます）";
-        if (!CompareBase.IsWorkingTree && (await CompareBase.ResolveAsync()).BaseRef is { } baseRef
-            && await git.ResolveCommitAsync(baseRef) is { } baseCommit)
-        {
-            start = baseCommit;
-            caption = $"{baseRef} から作業中の変更まで";
-        }
-        return new DiffCommitScope(root, start, head, true, "", caption) { StartFollowsTip = start == head };
-    }
-
-    private static DiffCommitRow ToRow(GitLogRow row, DiffCommitRowKind kind, IReadOnlySet<string> sessionCommits) => new()
-    {
-        IsSessionCommit = row.Hash is { } hash && sessionCommits.Contains(hash),
-        Kind = kind,
-        Hash = row.Hash,
-        ShortHash = row.ShortHash ?? DiffOpenTarget.Short(row.Hash),
-        Subject = row.Subject ?? "",
-        Detail = string.Join("・", new[] { row.Author, row.Date }.Where(s => !string.IsNullOrEmpty(s))),
-        FirstParent = row.Parents.FirstOrDefault(),
-        ParentCount = row.Parents.Count,
-    };
 
     /// <summary>点・場所の段・見出しを空にする。</summary>
     private void ClearShownScope()
@@ -497,23 +456,16 @@ public sealed partial class DiffSessionViewModel
     {
         foreach (var old in CommitRows) old.PropertyChanged -= OnCommitRowChanged;
         CommitRows.Clear();
-        foreach (var row in rows) AddCommitRow(row);
+        foreach (var row in rows) InsertCommitRow(CommitRows.Count, row);
         OnPropertyChanged(nameof(ShownCommit));
         // 点が並ぶより先に最初の変更へ飛んでいることがある（開いた直後の自動ジャンプ）。並んだら輪を付け直す。
         RefreshChangeOrigin();
-    }
-
-    private void AddCommitRow(DiffCommitRow row)
-    {
-        row.PropertyChanged += OnCommitRowChanged;
-        CommitRows.Add(row);
     }
 
     private void InsertCommitRow(int index, DiffCommitRow row)
     {
         row.PropertyChanged += OnCommitRowChanged;
         CommitRows.Insert(index, row);
-        RefreshChangeOrigin();
     }
 
     private void OnCommitRowChanged(object? sender, PropertyChangedEventArgs e)
@@ -553,17 +505,9 @@ public sealed partial class DiffSessionViewModel
         // 間を埋めた行も選んで見せる（見えている選択と、出している範囲を食い違わせない）。
         SelectCommitRowsQuietly(CommitRows.Take(selected[^1].index + 1).Skip(selected[0].index), true);
 
-        var from = older.IsWorking ? scope.Tip : older.FirstParent ?? GitHistoryService.EmptyTreeHash;
-        var to = newer.IsWorking ? null : newer.Hash;
-        var count = selected[^1].index - selected[0].index + 1 - (newer.IsWorking ? 1 : 0);
-        // 札は短く（ヘッダーの幅で切れる）：1 つなら「ハッシュ 件名」、範囲なら「古い 〜 新しい（N 件）」。
-        var label = newer.IsWorking && older.IsWorking ? "作業中の変更"
-            : ReferenceEquals(newer, older) ? $"{newer.ShortHash} {Trim(newer.Subject)}"
-            : $"{older.ShortHash} 〜 {(newer.IsWorking ? "作業中" : newer.ShortHash)}（{count} 件）";
-        ApplyScopeRange(from, to, label, single: ReferenceEquals(newer, older) && !newer.IsWorking, quiet);
+        var range = scope.RangeOf(newer, older, selected[^1].index - selected[0].index + 1);
+        ApplyScopeRange(range.From, range.To, range.Label, single: ReferenceEquals(newer, older) && !newer.IsWorking, quiet);
     }
-
-    private static string Trim(string text) => text.Length <= 24 ? text : text[..23] + "…";
 
     /// <summary>
     /// 範囲の中の 2 点を出す（範囲は保つ）。<paramref name="to"/> が null なら作業中まで：選んでいるリポジトリの作業中の変更

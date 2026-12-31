@@ -92,7 +92,7 @@ public static class BinaryComparePage
             html.Append("<span class=\"title\">");
         html.Append(Encode(side.Title)).Append("</span>")
             .Append("<span class=\"meta\" id=\"meta-").Append(id).Append("\">");
-        if (side.Bytes is { } bytes) html.Append(Encode(FormatBytes(bytes)));
+        if (side.Bytes is { } bytes) html.Append(Encode(FileSizeText.Of(bytes)));
         html.Append("</span><span class=\"meta\" id=\"scale-").Append(id).Append("\"></span></div><div class=\"body\">");
         if (side.Url is not { } url)
             html.Append("<div class=\"missing\">").Append(Encode(side.Missing ?? "この版にはありません")).Append("</div>");
@@ -141,13 +141,6 @@ public static class BinaryComparePage
           window.addEventListener('resize', fit);
         })();
         """;
-
-    internal static string FormatBytes(long bytes) => bytes switch
-    {
-        < 1024 => $"{bytes} B",
-        < 1024 * 1024 => $"{bytes / 1024.0:0.#} KB",
-        _ => $"{bytes / (1024.0 * 1024):0.#} MB",
-    };
 
     private static string Encode(string text) => WebUtility.HtmlEncode(text);
 }

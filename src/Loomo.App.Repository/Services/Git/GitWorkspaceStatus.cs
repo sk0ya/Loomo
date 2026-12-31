@@ -236,6 +236,19 @@ public sealed class GitWorkspaceStatus : IDisposable
             : null;
     }
 
+    /// <summary>最後に取得した時刻＝FETCH_HEAD の更新時刻（§24.92 と同じ物差し）。ワークツリーは共通ディレクトリにある。</summary>
+    internal static DateTime? LastFetchUtc(string root)
+    {
+        if (GitRepositoryCatalog.ResolveGitDirectory(root) is not { } gitDirectory) return null;
+        try
+        {
+            return new[] { gitDirectory, CommonDirectoryOf(gitDirectory) }.OfType<string>()
+                .Select(directory => Path.Combine(directory, "FETCH_HEAD")).FirstOrDefault(File.Exists) is { } path
+                ? File.GetLastWriteTimeUtc(path) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    }
+
     private void OnGitDirectoryEvent(Entry entry, string watchedDirectory, string fullPath)
     {
         if (IsRelevantGitPath(watchedDirectory, fullPath))

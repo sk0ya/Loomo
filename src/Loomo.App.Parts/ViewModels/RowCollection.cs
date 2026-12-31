@@ -27,4 +27,29 @@ public sealed class RowCollection<T> : ObservableCollection<T>
         if (Count != rows.Count || !this.SequenceEqual(rows))
             ReplaceAll(rows);
     }
+
+    /// <summary>並びを <paramref name="wanted"/> にそろえる。残る行は同じものを使い、消えた・足した・動いた分だけ変える
+    /// （差し替えると、選択と焦点と入力中の欄が失われる）。</summary>
+    /// <param name="update">そろえたあとの 1 行ずつへ、新しい中身を写す。</param>
+    public void MergeTo<TSource>(IReadOnlyList<TSource> wanted, Func<T, TSource, bool> same, Func<TSource, T> create,
+        Action<T, TSource>? update = null)
+    {
+        for (var i = Count - 1; i >= 0; i--)
+            if (!wanted.Any(source => same(this[i], source)))
+                RemoveAt(i);
+        for (var i = 0; i < wanted.Count; i++)
+        {
+            var at = i;
+            while (at < Count && !same(this[at], wanted[i]))
+                at++;
+            if (at == Count)
+                Insert(i, create(wanted[i]));
+            else if (at != i)
+                Move(at, i);
+            update?.Invoke(this[i], wanted[i]);
+        }
+    }
+
+    /// <inheritdoc cref="MergeTo{TSource}"/>
+    public void MergeTo(IReadOnlyList<T> wanted) => MergeTo(wanted, EqualityComparer<T>.Default.Equals, row => row);
 }

@@ -1,6 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using System.Collections.ObjectModel;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
@@ -14,7 +13,9 @@ public sealed partial class BrowserImportSourceViewModel : ObservableObject
     /// <summary>その相手固有の但し書き（「Cookie を取り込むには終了が必要」「パスワードは
     /// アプリ束縛暗号で読めない」）。<b>選ぶ前に見えている</b>ことが大事——押してから
     /// 「できませんでした」と言われるのが一番腹立たしい。</summary>
-    [ObservableProperty] private string _note = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNote))]
+    private string _note = "";
 
     /// <summary>選択前に分かるブックマーク件数。取り込んでから空振りに気付かないようにする。</summary>
     public int BookmarkCount { get; init; }
@@ -25,8 +26,6 @@ public sealed partial class BrowserImportSourceViewModel : ObservableObject
     public bool CanImportCookies { get; init; } = true;
 
     public bool HasNote => Note.Length > 0;
-
-    partial void OnNoteChanged(string value) => OnPropertyChanged(nameof(HasNote));
 
     /// <summary>一覧の見た目は <c>DisplayMemberPath</c> が作るが、支援技術（と UI 自動化）が読むのは
     /// こちら——既定のままだと型名が読み上げられる。</summary>
@@ -42,19 +41,23 @@ public sealed partial class BrowserImportSourceViewModel : ObservableObject
 /// </summary>
 public sealed partial class BrowserImportViewModel : ObservableObject
 {
-    public ObservableCollection<BrowserImportSourceViewModel> Sources { get; } = new();
+    public RowCollection<BrowserImportSourceViewModel> Sources { get; } = new();
 
-    [ObservableProperty] private BrowserImportSourceViewModel? _selectedSource;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelectedSource))]
+    [NotifyCanExecuteChangedFor(nameof(ImportCommand))]
+    private BrowserImportSourceViewModel? _selectedSource;
+
     [ObservableProperty] private bool _isOpen;
-    [ObservableProperty] private bool _isBusy;
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ImportCommand))] private bool _isBusy;
     [ObservableProperty] private string _status = "";
 
     // 既定は全部入り。「引っ越してきた」と感じられるのが目的で、
     // 個別に外したい人だけが外せばよい。
-    [ObservableProperty] private bool _importBookmarks = true;
-    [ObservableProperty] private bool _importHistory = true;
-    [ObservableProperty] private bool _importPasswords = true;
-    [ObservableProperty] private bool _importCookies = true;
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ImportCommand))] private bool _importBookmarks = true;
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ImportCommand))] private bool _importHistory = true;
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ImportCommand))] private bool _importPasswords = true;
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ImportCommand))] private bool _importCookies = true;
 
     /// <summary>一覧を作り直す要求（開いたときと、ブラウザを終了してもらった後の押し直し）。</summary>
     public event EventHandler? SourcesRefreshRequested;
@@ -74,17 +77,6 @@ public sealed partial class BrowserImportViewModel : ObservableObject
         SourcesRefreshRequested?.Invoke(this, EventArgs.Empty);
     }
 
-    partial void OnSelectedSourceChanged(BrowserImportSourceViewModel? value)
-    {
-        ImportCommand.NotifyCanExecuteChanged();
-        OnPropertyChanged(nameof(HasSelectedSource));
-    }
-    partial void OnIsBusyChanged(bool value) => ImportCommand.NotifyCanExecuteChanged();
-    partial void OnImportBookmarksChanged(bool value) => ImportCommand.NotifyCanExecuteChanged();
-    partial void OnImportHistoryChanged(bool value) => ImportCommand.NotifyCanExecuteChanged();
-    partial void OnImportPasswordsChanged(bool value) => ImportCommand.NotifyCanExecuteChanged();
-    partial void OnImportCookiesChanged(bool value) => ImportCommand.NotifyCanExecuteChanged();
-
     public BrowserImportSelection Selection
         => new(ImportBookmarks, ImportHistory,
             ImportPasswords && (SelectedSource?.CanImportPasswords ?? false),
@@ -95,9 +87,7 @@ public sealed partial class BrowserImportViewModel : ObservableObject
     public void SetSources(IReadOnlyList<BrowserImportSourceViewModel> sources, string? status)
     {
         var previous = SelectedSource?.Profile.Path;
-        Sources.Clear();
-        foreach (var source in sources)
-            Sources.Add(source);
+        Sources.ReplaceAll(sources);
         SelectedSource = Sources.FirstOrDefault(s =>
                 string.Equals(s.Profile.Path, previous, StringComparison.OrdinalIgnoreCase))
             ?? Sources.FirstOrDefault();
@@ -112,22 +102,13 @@ public sealed partial class BrowserImportViewModel : ObservableObject
     private bool CanImport() => !IsBusy && SelectedSource is not null && !Selection.IsEmpty;
 
     [RelayCommand]
-    private void SelectBookmarksOnly()
-    {
-        ImportBookmarks = true;
-        ImportHistory = false;
-        ImportPasswords = false;
-        ImportCookies = false;
-    }
+    private void SelectBookmarksOnly() => Select(rest: false);
 
     [RelayCommand]
-    private void SelectAll()
-    {
-        ImportBookmarks = true;
-        ImportHistory = true;
-        ImportPasswords = true;
-        ImportCookies = true;
-    }
+    private void SelectAll() => Select(rest: true);
+
+    private void Select(bool rest)
+        => (ImportBookmarks, ImportHistory, ImportPasswords, ImportCookies) = (true, rest, rest, rest);
 
     [RelayCommand(CanExecute = nameof(CanImport))]
     private void Import()

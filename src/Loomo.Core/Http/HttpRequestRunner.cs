@@ -3,6 +3,7 @@ using System.Net;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using sk0ya.Loomo.Core.Models;
 
 namespace sk0ya.Loomo.Core.Http;
 
@@ -144,7 +145,7 @@ public sealed class HttpRequestRunner : IDisposable
             var isBinary = IsBinary(contentType, bytes);
             var text = isBinary ? "" : Decode(bytes, response.Content.Headers.ContentType?.CharSet);
             var display = isBinary
-                ? $"（バイナリ {FormatSize(bytes.LongLength)}・{contentType ?? "種類不明"}）"
+                ? $"（バイナリ {FileSizeText.Of(bytes.LongLength)}・{contentType ?? "種類不明"}）"
                 : Pretty(text, contentType);
             var truncated = truncatedBytes;
             if (display.Length > MaxDisplayChars)
@@ -265,13 +266,6 @@ public sealed class HttpRequestRunner : IDisposable
             return text;
         }
     }
-
-    public static string FormatSize(long bytes) => bytes switch
-    {
-        < 1024 => $"{bytes} B",
-        < 1024 * 1024 => $"{bytes / 1024.0:0.#} KB",
-        _ => $"{bytes / (1024.0 * 1024):0.#} MB",
-    };
 
     private static string Describe(Exception ex)
     {

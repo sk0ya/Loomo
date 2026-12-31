@@ -191,11 +191,11 @@ public sealed partial class DiffSessionViewModel
     }
 
     /// <summary>いまの一覧から章を組み直して出す（<see cref="LoadDiffAsync"/> から）。</summary>
-    private async Task LoadChaptersAsync(int version)
+    private async Task LoadChaptersAsync(CancellationToken version)
     {
         if (!_chapterFilesReady) return;
         var built = await BuildChaptersAsync(Files.ToList());
-        if (version != _diffLoadVersion || !IsChapterView) return;
+        if (version.IsCancellationRequested || !IsChapterView) return;
         MarkdownRenderHtml = null;
         _chapterBaseline ??= built.Baseline;
         _chapterContents = built.Chapters.Select(c => c.Content).ToList();

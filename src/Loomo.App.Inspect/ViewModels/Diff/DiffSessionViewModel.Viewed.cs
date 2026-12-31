@@ -18,7 +18,7 @@ public sealed partial class DiffSessionViewModel
     private readonly DiffViewedStore? _viewed;
 
     /// <summary>照らし合わせの世代。一覧が組み直されたら、走っている照合の結果は捨てる。</summary>
-    private int _viewedGeneration;
+    private readonly LatestRun _viewedRun = new();
 
     private string _viewedSummary = "";
 
@@ -67,19 +67,19 @@ public sealed partial class DiffSessionViewModel
     private async Task RecheckViewedAsync()
     {
         if (_viewed is null) return;
-        var generation = ++_viewedGeneration;
+        var generation = _viewedRun.Next();
         foreach (var (item, node) in _fileNodes.ToList())
         {
             var scope = ViewedScope(item);
             var remembered = scope is null ? null : await _viewed.GetAsync(scope, item.FullPath);
-            if (generation != _viewedGeneration) return;
+            if (generation.IsCancellationRequested) return;
             if (remembered is null)
             {
                 node.ViewedState = DiffViewedState.None;
                 continue;
             }
             var fingerprint = await FingerprintAsync(item);
-            if (generation != _viewedGeneration) return;
+            if (generation.IsCancellationRequested) return;
             node.ViewedState = fingerprint is null ? DiffViewedState.None : DiffViewedMarks.StateOf(scope, remembered, fingerprint);
         }
         UpdateViewedSummary();

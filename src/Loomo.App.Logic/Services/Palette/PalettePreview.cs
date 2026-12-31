@@ -147,7 +147,7 @@ public static class PalettePreviewLoader
         catch (Exception ex) { return Failed(header, sub, $"読み込めませんでした: {ex.Message}"); }
 
         if (IsBinary(buffer))
-            return Failed(header, $"{sub}  ·  {FormatSize(info.Length)}", "バイナリのためプレビューできません。");
+            return Failed(header, $"{sub}  ·  {FileSizeText.Of(info.Length)}", "バイナリのためプレビューできません。");
 
         var text = Decode(buffer);
         var lines = text.Split('\n');
@@ -156,7 +156,7 @@ public static class PalettePreviewLoader
 
         var truncated = info.Length > MaxBytes;
         if (truncated)
-            sub += $"  ·  先頭 {FormatSize(MaxBytes)} のみ（全体 {FormatSize(info.Length)}）";
+            sub += $"  ·  先頭 {FileSizeText.Of(MaxBytes)} のみ（全体 {FileSizeText.Of(info.Length)}）";
 
         var slice = PalettePreviewSlice.Slice(lines, target.Line);
         return new PalettePreviewContent(header, sub, null,
@@ -180,14 +180,6 @@ public static class PalettePreviewLoader
         try { return JapaneseWindows.Value.GetString(span); } catch (DecoderFallbackException) { }
         return Encoding.Latin1.GetString(span);
     }
-
-    private static string FormatSize(long size) => size switch
-    {
-        < 1024 => $"{size} B",
-        < 1024 * 1024 => $"{size / 1024d:0.#} KB",
-        < 1024 * 1024 * 1024 => $"{size / (1024d * 1024):0.#} MB",
-        _ => $"{size / (1024d * 1024 * 1024):0.#} GB",
-    };
 }
 
 /// <summary>

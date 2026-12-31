@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using System.IO;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -25,7 +24,7 @@ public sealed partial class PaneHeaderTabs : ObservableObject
         });
     }
 
-    public ObservableCollection<PaneHeaderTabViewModel> Items { get; } = [];
+    public RowCollection<PaneHeaderTabViewModel> Items { get; } = [];
 
     /// <summary>帯の中でのドラッグの並べ替え（パネルが落とした位置で呼ぶ）。</summary>
     public ICommand MoveCommand { get; }
@@ -46,35 +45,16 @@ public sealed partial class PaneHeaderTabs : ObservableObject
     /// <summary>タブの増減・並び・見出しの変化を帯へ写す。変わっていない項目は作り直さない。</summary>
     internal void Refresh(IReadOnlyList<TabEntryViewModel> tabs)
     {
-        for (var i = Items.Count - 1; i >= 0; i--)
-            if (!tabs.Contains(Items[i].Tab))
-                Items.RemoveAt(i);
         var sameNames = tabs
             .Where(t => t.FilePath is { Length: > 0 })
             .GroupBy(t => Path.GetFileName(t.FilePath!), StringComparer.OrdinalIgnoreCase)
             .Where(g => g.Count() > 1)
             .SelectMany(g => g)
             .ToHashSet();
-        for (var i = 0; i < tabs.Count; i++)
-        {
-            var tab = tabs[i];
-            var at = IndexOf(tab);
-            if (at < 0)
-                Items.Insert(i, new PaneHeaderTabViewModel(
-                    tab, new RelayCommand(() => _activate.Execute(tab)), new RelayCommand(() => _close.Execute(tab))));
-            else if (at != i)
-                Items.Move(at, i);
-            Items[i].Label = LabelOf(tab, sameNames.Contains(tab));
-        }
+        Items.MergeTo(tabs, (item, tab) => ReferenceEquals(item.Tab, tab),
+            tab => new PaneHeaderTabViewModel(tab, new RelayCommand(() => _activate.Execute(tab)), new RelayCommand(() => _close.Execute(tab))),
+            (item, tab) => item.Label = LabelOf(tab, sameNames.Contains(tab)));
         Total = tabs.Count;
-    }
-
-    private int IndexOf(TabEntryViewModel tab)
-    {
-        for (var i = 0; i < Items.Count; i++)
-            if (ReferenceEquals(Items[i].Tab, tab))
-                return i;
-        return -1;
     }
 
     /// <summary>同じ名前のファイルが開いているときだけ、フォルダー名を前に添える。</summary>

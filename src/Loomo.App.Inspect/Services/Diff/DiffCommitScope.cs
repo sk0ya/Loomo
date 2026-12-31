@@ -17,6 +17,46 @@ internal sealed record DiffCommitScope(string Root, string Start, string Tip, bo
 
     private const int Limit = 300;
 
+    /// <summary>いまの表示から範囲を決める（札・<c>show_diff</c> 以外の開き方で、一覧を開いたとき）。決められなければ null。</summary>
+    /// <param name="points">2点比較で開いたときの要求。</param>
+    /// <param name="range">いま出しているコミットの 2 点。null なら作業中の変更。</param>
+    /// <param name="baseRef">比較基準の参照（作業ツリーの表示なら null）。</param>
+    public static async Task<DiffCommitScope?> DeriveAsync(GitService service, DiffOpenTarget.PointsRange? points,
+        (string? From, string To)? range, string? rangeRepository, string label, Func<Task<string?>> baseRef)
+    {
+        // 2点比較で右がワークツリー：起点（解決済みの左）からそのワークツリーの作業中まで。
+        if (points is { To: { Kind: GitCompareEndpointKind.Worktree } place } && range is { From: { } left })
+        {
+            var worktree = service.ForRepository(place.Value);
+            if (await worktree.ResolveCommitAsync("HEAD") is { } worktreeHead && await worktree.ResolveCommitAsync(left) is { } leftCommit)
+                return new DiffCommitScope(place.Value, leftCommit, worktreeHead, true, points.Label,
+                    $"{DiffOpenTarget.Short(leftCommit)} のあとから {place.Label}まで");
+        }
+        if (((range is not null ? rangeRepository : null) ?? DiffRepositoryRouting.SelectedRepository(service)) is not { } root) return null;
+        var git = service.ForRepository(root);
+        if (range is { } shown)
+            return await git.ResolveCommitAsync(shown.To) is { } to && await git.ResolveCommitAsync(shown.From ?? to + "^") is { } from
+                ? new DiffCommitScope(root, from, to, false, label, $"{DiffOpenTarget.Short(from)} のあとから {DiffOpenTarget.Short(to)} まで")
+                : null;
+        if (await git.ResolveCommitAsync("HEAD") is not { } head) return null;
+        return await baseRef() is { } reference && await git.ResolveCommitAsync(reference) is { } baseCommit
+            ? new DiffCommitScope(root, baseCommit, head, true, "", $"{reference} から作業中の変更まで") { StartFollowsTip = baseCommit == head }
+            : new DiffCommitScope(root, head, head, true, "", "作業中の変更だけ（点の左の ‹ で前のコミットを足せます）") { StartFollowsTip = true };
+    }
+
+    /// <summary>選んだ行のいちばん新しいものからいちばん古いものまでの 2 点（<c>To</c> が null なら作業中まで）と札。
+    /// 札は短く（ヘッダーの幅で切れる）：1 つなら「ハッシュ 件名」、範囲なら「古い 〜 新しい（N 件）」。</summary>
+    /// <param name="rows">間も含めた行の数。</param>
+    public (string From, string? To, string Label) RangeOf(DiffCommitRow newer, DiffCommitRow older, int rows)
+    {
+        static string Trim(string text) => text.Length <= 24 ? text : text[..23] + "…";
+        return (older.IsWorking ? Tip : older.FirstParent ?? GitHistoryService.EmptyTreeHash,
+            newer.IsWorking ? null : newer.Hash,
+            newer.IsWorking && older.IsWorking ? "作業中の変更"
+                : ReferenceEquals(newer, older) ? $"{newer.ShortHash} {Trim(newer.Subject)}"
+                : $"{older.ShortHash} 〜 {(newer.IsWorking ? "作業中" : newer.ShortHash)}（{rows - (newer.IsWorking ? 1 : 0)} 件）");
+    }
+
     /// <summary>
     /// 範囲を今の履歴へ付け直す（コミットが作り変えられた・足された・HEAD が動いた）。変わっていない・付け直せないなら null。
     /// </summary>

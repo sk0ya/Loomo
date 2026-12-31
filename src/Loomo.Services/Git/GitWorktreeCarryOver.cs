@@ -13,6 +13,21 @@ public sealed record GitWorktreeCarryResult(
     public static readonly GitWorktreeCarryResult Empty = new([], [], [], []);
 
     public bool IsEmpty => Linked.Count + Copied.Count + Skipped.Count + Failed.Count == 0;
+
+    /// <summary>結果の一言。頼まれたものが無ければ null。</summary>
+    public string? Summary
+    {
+        get
+        {
+            if (IsEmpty) return null;
+            var parts = new[] { ("リンク", Linked), ("コピー", Copied), ("失敗", Failed) }
+                .Where(part => part.Item2.Count > 0)
+                .Select(part => $"{part.Item1} {string.Join(", ", part.Item2)}").ToArray();
+            return parts.Length == 0
+                ? "引き継ぐものはありませんでした（元に無いか、新しいワークツリーに既にあります）。"
+                : "ワークツリーへ引き継ぎました: " + string.Join(" / ", parts);
+        }
+    }
 }
 
 /// <summary>

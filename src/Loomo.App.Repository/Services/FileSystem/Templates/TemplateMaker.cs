@@ -119,6 +119,24 @@ public static class TemplateMaker
         => from.Length > 0 && (file.RelativePath.Contains(from, StringComparison.Ordinal)
            || file.Text?.Text.Contains(from, StringComparison.Ordinal) == true);
 
+    /// <summary>「毎回変わる文字 → 欄の名前」の 1 行の直すところ。無ければ空。</summary>
+    /// <param name="above">上の行の「毎回変わる文字」。</param>
+    public static string RowProblem(string from, string field, IEnumerable<string> above, IReadOnlyList<TemplateSourceFile> sources)
+        => from.Length > 0 && above.Contains(from) ? $"「{from}」はもう上にあります。"
+            : from.Length > 0 && !sources.Any(source => Occurs(source, from)) ? $"「{from}」はどのファイルにもありません。"
+            : field.Length > 0 && !FolderTemplates.IsValidFieldName(field) ? "名前に { } とファイル名に使えない文字は使えません。"
+            : "";
+
+    /// <summary>保存されるファイルの中身の見え方。</summary>
+    public static string Preview(TemplateSourceFile file, IReadOnlyList<TemplateReplacement> replacements)
+    {
+        const int Limit = 20_000;
+        if (file.Text is not { } text) return "（文字のファイルではないので、そのまま写します）";
+        var content = Apply(text.Text, replacements);
+        return content.Length == 0 ? "（空のファイル）"
+            : content.Length > Limit ? content[..Limit] + Environment.NewLine + "…" : content;
+    }
+
     /// <summary>名前がそのままフォルダー名になるので、使えない名前はここで断る。使えるなら null。</summary>
     public static string? TitleError(string title, string? root = null)
     {

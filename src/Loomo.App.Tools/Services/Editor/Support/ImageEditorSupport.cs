@@ -354,22 +354,8 @@ public sealed class ImageVisual : IEditorSupportVisual
         SetCaption(
             $"{Path.GetFileName(_filePath)}  " +
             $"{bitmap.PixelWidth} x {bitmap.PixelHeight}px  " +
-            (size is { } s ? $"{FormatBytes(s)}  " : "") +
+            (size is { } s ? $"{FileSizeText.Of(s)}  " : "") +
             $"{Math.Round(_zoom.Zoom * 100):0}%");
-    }
-
-    private static string FormatBytes(long bytes)
-    {
-        string[] units = ["B", "KB", "MB", "GB"];
-        var value = (double)bytes;
-        var unit = 0;
-        while (value >= 1024 && unit < units.Length - 1)
-        {
-            value /= 1024;
-            unit++;
-        }
-
-        return unit == 0 ? $"{bytes} B" : $"{value:0.#} {units[unit]}";
     }
 
     private static Brush CreateCheckerBrush()

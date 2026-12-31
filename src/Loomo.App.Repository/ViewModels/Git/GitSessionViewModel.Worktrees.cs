@@ -1,9 +1,4 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
-using sk0ya.Loomo.Services;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
@@ -84,23 +79,16 @@ public sealed partial class GitSessionViewModel
 
     /// <summary>作成ダイアログで起点・既存ブランチとして選べるもの（ローカル → リモート → タグ）。</summary>
     public IReadOnlyList<string> WorktreeStartPointOptions()
-        => _allBranches.Where(b => !b.IsRemote).Select(b => b.Name)
-            .Concat(_allBranches.Where(b => b.IsRemote).Select(b => b.Name))
-            .Concat(Tags.Select(t => t.Name))
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
+        => LocalThenRemote(_ => true).Concat(Tags.Select(t => t.Name)).Distinct(StringComparer.Ordinal).ToList();
 
     /// <summary>既存ブランチのうち、まだどのワークツリーにもチェックアウトされていないもの
     /// （git は同じブランチを2か所に置けない）。リモート追跡ブランチも含める——選べば git が追跡ブランチを作る。</summary>
     public IReadOnlyList<string> CheckoutableBranches()
-    {
-        var used = Worktrees.Select(w => w.Branch).Where(b => b is not null).ToHashSet(StringComparer.Ordinal);
-        return _allBranches.Where(b => !b.IsRemote && !used.Contains(b.Name)).Select(b => b.Name)
-            .Concat(_allBranches.Where(b => b.IsRemote && !b.Name.EndsWith("/HEAD", StringComparison.Ordinal))
-                .Select(b => b.Name))
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
-    }
+        => LocalThenRemote(b => b.IsRemote ? !b.Name.EndsWith("/HEAD", StringComparison.Ordinal) : Worktrees.All(w => w.Branch != b.Name))
+            .Distinct(StringComparer.Ordinal).ToList();
+
+    private IEnumerable<string> LocalThenRemote(Func<GitBranchInfo, bool> include)
+        => _allBranches.Where(include).OrderBy(b => b.IsRemote).Select(b => b.Name);
 
     /// <summary>2点比較の端として選べるもの：ワークツリー（いまの状態）→ ローカルブランチ → リモート → タグ。</summary>
     public IReadOnlyList<GitCompareEndpoint> CompareEndpoints()
@@ -152,10 +140,10 @@ public sealed partial class GitSessionViewModel
         }
     }
 
-    /// <summary>ワークツリーを作る。成功したら <paramref name="openAfter"/> の開き方で開く。</summary>
     /// <summary>作成ダイアログの「引き継ぐもの」の初期値（リポジトリに覚えたもの・§24.48）。</summary>
     public Task<IReadOnlyList<string>> LoadWorktreeCarryEntriesAsync() => _git.Worktrees.GetCarryEntriesAsync();
 
+    /// <summary>ワークツリーを作る。成功したら <paramref name="openAfter"/> の開き方で開く。</summary>
     public async Task<bool> CreateWorktreeAsync(
         GitWorktreeAddRequest request, GitWorktreeOpenMode? openAfter, IReadOnlyList<string>? carryOver = null)
     {
@@ -165,23 +153,12 @@ public sealed partial class GitSessionViewModel
         if (carryOver is not null)
         {
             var carried = await _git.Worktrees.CarryOverAsync(request.Path, carryOver);
-            if (CarrySummary(carried) is { } summary)
+            if (carried.Summary is { } summary)
                 SetStatus(summary, isError: carried.Failed.Count > 0);
         }
         if (openAfter is { } mode)
             WorktreeOpenRequested?.Invoke(this, new GitWorktreeOpenRequest(request.Path, mode));
         return true;
-    }
-
-    private static string? CarrySummary(GitWorktreeCarryResult result)
-    {
-        if (result.IsEmpty) return null;
-        var parts = new[] { ("リンク", result.Linked), ("コピー", result.Copied), ("失敗", result.Failed) }
-            .Where(part => part.Item2.Count > 0)
-            .Select(part => $"{part.Item1} {string.Join(", ", part.Item2)}").ToArray();
-        return parts.Length == 0
-            ? "引き継ぐものはありませんでした（元に無いか、新しいワークツリーに既にあります）。"
-            : "ワークツリーへ引き継ぎました: " + string.Join(" / ", parts);
     }
 
     /// <summary>
@@ -234,7 +211,7 @@ public sealed partial class GitSessionViewModel
         if (result is not { Success: true })
             return result?.Message.Trim() is { Length: > 0 } message ? message : "繋ぎ直せませんでした。";
         await RefreshWorktreesAsync();
-        WorktreeMoved?.Invoke(this, (worktree.Path, System.IO.Path.GetFullPath(movedPath)));
+        WorktreeMoved?.Invoke(this, (worktree.Path, Path.GetFullPath(movedPath)));
         return null;
     }
 
@@ -245,7 +222,7 @@ public sealed partial class GitSessionViewModel
     /// <summary>片付けの材料（大きさ・最後のコミット・取り込み済みか）を集める（§24.55）。</summary>
     public Task<IReadOnlyList<GitWorktreeUsage>> InspectWorktreesAsync(
         IReadOnlyList<GitWorktreeInfo> worktrees, IProgress<GitWorktreeUsage>? progress,
-        System.Threading.CancellationToken cancellationToken)
+        CancellationToken cancellationToken)
         => _git.InspectWorktreesAsync(worktrees, progress, cancellationToken);
 
     public void OpenWorktree(GitWorktreeInfo worktree, GitWorktreeOpenMode mode)
