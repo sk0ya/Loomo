@@ -12,9 +12,6 @@ public partial class ShellWindow {
     /// ——片方しか出ていない間の下段は行いっぱい（*）なので、その高さを覚えると開き直したときに
     /// 上段を最小まで潰してしまう。</summary>
     private bool _sidebarSectionsBothShown = true;
-    /// <summary>ActivityBar の項目ドラッグで運ぶ中身の形式名。中身は項目の Id（文字列）。項目そのものを載せると、
-    /// OLE を通る間に直列化が要る扱いになり、受け側では null しか取れない（どこへも落とせなくなっていた）。</summary>
-    private const string ActivityItemFormat = "Loomo.ActivityBarItem";
     private Point _activityDragOrigin;
     private ActivityBarItemViewModel? _activityDragItem;
     /// <summary>直前のシングル押下の時点のサイドバー状態。ダブルクリックの判断に使う。</summary>
@@ -160,53 +157,123 @@ public partial class ShellWindow {
             && Math.Abs(delta.Y) < SystemParameters.MinimumVerticalDragDistance)
             return;
         var item = _activityDragItem;
-        _activityDragItem = null;   // DoDragDrop は入れ子のメッセージループなので、先に手を放す
-        DragActivityItem((DependencyObject)sender, item);
+        _activityDragItem = null;
+        BeginActivityDrag(item, ontoSidebar: false);
     }
 
-    /// <summary>項目を運ぶ。運んでいる間だけ、空の段には落とせる場所を枠で見せる。</summary>
-    private void DragActivityItem(DependencyObject source, ActivityBarItemViewModel item) {
+    /// <summary>運んでいる項目。</summary>
+    private ActivityBarItemViewModel? _activityDragging;
+    /// <summary>サイドバーの上半分／下半分も落とし先にするか（見出しを掴んだとき）。</summary>
+    private bool _activityDragOntoSidebar;
+    /// <summary>いま離したら入る場所。null なら何も起きない。</summary>
+    private (ActivityBarSlot Slot, int Index)? _activityDrop;
+
+    /// <summary>項目を運び始める。OLE の <c>DoDragDrop</c> は使わず、マウスを捕捉して自分で追う——OLE のドラッグは
+    /// 人が Esc を押していなくても始まった直後に取り消される環境があり、どこへも落とせなかった（2026-12-31）。
+    /// 押したボタンから捕捉を取り上げるので、離してもクリック（開閉）にはならない。</summary>
+    private void BeginActivityDrag(ActivityBarItemViewModel item, bool ontoSidebar) {
+        if (_activityDragging is not null || !Mouse.Capture(ShellLayout))
+            return;
+        _activityDragging = item;
+        _activityDragOntoSidebar = ontoSidebar;
         PrimaryActivityDropHint.Visibility = _vm.ActivityBar.PrimaryItems.Count == 0
             ? Visibility.Visible : Visibility.Collapsed;
         SecondaryActivityDropHint.Visibility = _vm.ActivityBar.SecondaryItems.Count == 0
             ? Visibility.Visible : Visibility.Collapsed;
-        try {
-            DragDrop.DoDragDrop(source, new DataObject(ActivityItemFormat, item.Id), DragDropEffects.Move);
-        } finally {
-            PrimaryActivityDropHint.Visibility = Visibility.Collapsed;
-            SecondaryActivityDropHint.Visibility = Visibility.Collapsed;
-            HideActivityDropMarks();
-        }
+        ActivityDragGhost.Content = item.Icon;
+        ActivityDragGhost.Visibility = Visibility.Visible;
+        SidebarDropPreview.Background = TranslucentAccent(0.25);
+        ShellLayout.MouseMove += OnActivityDragMove;
+        ShellLayout.MouseLeftButtonUp += OnActivityDragUp;
+        ShellLayout.LostMouseCapture += OnActivityDragLostCapture;
+        PreviewKeyDown += OnActivityDragKeyDown;
+        FollowActivityDrag();
     }
 
-    private void OnActivityGroupDragOver(object sender, DragEventArgs e) {
-        if (ResolveActivityGroup(sender) is not { } group || DraggedActivityItem(e) is null) {
-            e.Effects = DragDropEffects.None;
-            e.Handled = true;
-            return;
-        }
-        var markY = ResolveActivityDropIndex(group.List, e.GetPosition((IInputElement)sender).Y).MarkY;
-        group.Mark.Margin = new Thickness(6, markY, 6, 0);
-        // 空の段は枠（DropHint）が落とし先を示すので、挿入線は引かない。
-        group.Mark.Visibility = group.List.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        e.Effects = DragDropEffects.Move;
+    private void OnActivityDragMove(object sender, MouseEventArgs e) {
+        if (e.LeftButton == MouseButtonState.Pressed)
+            FollowActivityDrag();
+        else
+            EndActivityDrag(commit: false);
+    }
+
+    private void OnActivityDragUp(object sender, MouseButtonEventArgs e) {
         e.Handled = true;
+        FollowActivityDrag();
+        EndActivityDrag(commit: true);
     }
 
-    private void OnActivityGroupDragLeave(object sender, DragEventArgs e) => HideActivityDropMarks();
+    private void OnActivityDragLostCapture(object sender, MouseEventArgs e) {
+        if (!ReferenceEquals(Mouse.Captured, ShellLayout))
+            EndActivityDrag(commit: false);
+    }
 
-    private void OnActivityGroupDrop(object sender, DragEventArgs e) {
+    private void OnActivityDragKeyDown(object sender, KeyEventArgs e) {
+        if (e.Key != Key.Escape)
+            return;
+        e.Handled = true;
+        EndActivityDrag(commit: false);
+    }
+
+    private void EndActivityDrag(bool commit) {
+        if (_activityDragging is not { } item)
+            return;
+        var drop = _activityDrop;
+        _activityDragging = null;   // 捕捉を放すと LostMouseCapture で戻ってくるので、先に空ける
+        _activityDrop = null;
+        ShellLayout.MouseMove -= OnActivityDragMove;
+        ShellLayout.MouseLeftButtonUp -= OnActivityDragUp;
+        ShellLayout.LostMouseCapture -= OnActivityDragLostCapture;
+        PreviewKeyDown -= OnActivityDragKeyDown;
+        if (ReferenceEquals(Mouse.Captured, ShellLayout))
+            Mouse.Capture(null);
+        ShellLayout.ClearValue(CursorProperty);
+        ActivityDragGhost.Visibility = Visibility.Collapsed;
+        PrimaryActivityDropHint.Visibility = Visibility.Collapsed;
+        SecondaryActivityDropHint.Visibility = Visibility.Collapsed;
         HideActivityDropMarks();
-        if (ResolveActivityGroup(sender) is not { } group || DraggedActivityItem(e) is not { } item)
-            return;
-        var (index, _) = ResolveActivityDropIndex(group.List, e.GetPosition((IInputElement)sender).Y);
-        _vm.ActivityBar.Move(item, group.Slot, index);
-        e.Handled = true;
+        if (commit && drop is { } to)
+            _vm.ActivityBar.Move(item, to.Slot, to.Index);
     }
 
-    private ActivityBarItemViewModel? DraggedActivityItem(DragEventArgs e)
-        => e.Data.GetDataPresent(ActivityItemFormat)
-            ? _vm.ActivityBar.FindById(e.Data.GetData(ActivityItemFormat) as string) : null;
+    /// <summary>いまのマウスの位置に合わせて、付いてくるアイコンと落とし先の印を動かす。</summary>
+    private void FollowActivityDrag() {
+        var at = Mouse.GetPosition(ShellLayout);
+        Canvas.SetLeft(ActivityDragGhost, at.X - ActivityDragGhost.Width / 2);
+        Canvas.SetTop(ActivityDragGhost, at.Y - ActivityDragGhost.Height / 2);
+        HideActivityDropMarks();
+        _activityDrop = ResolveActivityDrop();
+        ShellLayout.Cursor = _activityDrop is null ? Cursors.No : Cursors.Hand;
+    }
+
+    /// <summary>マウスの下の落とし先を決め、その印（挿入線か、サイドバーの塗り）を出す。</summary>
+    private (ActivityBarSlot Slot, int Index)? ResolveActivityDrop() {
+        foreach (var group in new[] { PrimaryActivityGroup, SecondaryActivityGroup }) {
+            if (!IsMouseWithin(group) || ResolveActivityGroup(group) is not { } target)
+                continue;
+            var (index, markY) = ResolveActivityDropIndex(target.List, Mouse.GetPosition(group).Y);
+            target.Mark.Margin = new Thickness(6, markY, 6, 0);
+            // 空の段は枠（DropHint）が落とし先を示すので、挿入線は引かない。
+            target.Mark.Visibility = target.List.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            return (target.Slot, index);
+        }
+        // 今いる段へ落としても何も起きないので、受けない（並べ替えはアイコンの列で）。
+        if (!_activityDragOntoSidebar || !IsMouseWithin(SidebarContainer) || ResolveSidebarDropZone() is not { } zone
+            || _activityDragging!.Slot == zone.Slot)
+            return null;
+        Canvas.SetLeft(SidebarDropPreview, zone.Preview.X);
+        Canvas.SetTop(SidebarDropPreview, zone.Preview.Y);
+        SidebarDropPreview.Width = zone.Preview.Width;
+        SidebarDropPreview.Height = zone.Preview.Height;
+        SidebarDropPreview.Visibility = Visibility.Visible;
+        return (zone.Slot, _vm.ActivityBar.ItemsIn(zone.Slot).Count);   // 移した先の段の末尾へ
+    }
+
+    /// <summary>マウスが要素の四角の中か。捕捉中は IsMouseOver が当てにならないので位置で見る。</summary>
+    private static bool IsMouseWithin(FrameworkElement element) {
+        var at = Mouse.GetPosition(element);
+        return at.X >= 0 && at.Y >= 0 && at.X < element.ActualWidth && at.Y < element.ActualHeight;
+    }
 
     /// <summary>落とし先の段（Tag）と、その段の一覧・挿入線。</summary>
     private (ItemsControl List, ActivityBarSlot Slot, Border Mark)? ResolveActivityGroup(object sender)
@@ -235,11 +302,12 @@ public partial class ShellWindow {
     private void HideActivityDropMarks() {
         PrimaryActivityDropMark.Visibility = Visibility.Collapsed;
         SecondaryActivityDropMark.Visibility = Visibility.Collapsed;
+        SidebarDropPreview.Visibility = Visibility.Collapsed;
     }
 
     // ===== パネルの見出しを掴んで段を移す =====
-    // ActivityBar のアイコンを運ぶのと同じ中身（ActivityItemFormat）を運ぶので、アイコンの列へ落としても、
-    // サイドバーの上半分（上段）／下半分（下段）へ落としてもよい。
+    // ActivityBar のアイコンと同じく運ぶ。アイコンの列へ落としても、サイドバーの上半分（上段）／下半分（下段）へ
+    // 落としてもよい。
 
     private Point _sidebarHeaderDragOrigin;
     private ActivityBarItemViewModel? _sidebarHeaderDragItem;
@@ -264,15 +332,8 @@ public partial class ShellWindow {
             && Math.Abs(delta.Y) < SystemParameters.MinimumVerticalDragDistance)
             return;
         var item = _sidebarHeaderDragItem;
-        _sidebarHeaderDragItem = null;   // DoDragDrop は入れ子のメッセージループなので、先に手を放す
-        SidebarDropPreview.Background = TranslucentAccent(0.25);
-        SidebarDropOverlay.Visibility = Visibility.Visible;
-        try {
-            DragActivityItem(SidebarContainer, item);
-        } finally {
-            SidebarDropOverlay.Visibility = Visibility.Collapsed;
-            SidebarDropPreview.Visibility = Visibility.Collapsed;
-        }
+        _sidebarHeaderDragItem = null;
+        BeginActivityDrag(item, ontoSidebar: true);
     }
 
     /// <summary>押した場所がサイドバーのパネルの見出し帯（<c>SidebarHeaderBand</c>）の空きなら、そのパネル。
@@ -298,12 +359,12 @@ public partial class ShellWindow {
     }
 
     /// <summary>サイドバーの受け皿：上半分＝上段・下半分＝下段。両段とも出ていれば、その段の実際の区画を塗る。</summary>
-    private (ActivityBarSlot Slot, Rect Preview)? ResolveSidebarDropZone(DragEventArgs e) {
+    private (ActivityBarSlot Slot, Rect Preview)? ResolveSidebarDropZone() {
         var width = SidebarDropOverlay.ActualWidth;
         var height = SidebarDropOverlay.ActualHeight;
         if (width <= 0 || height <= 0)
             return null;
-        var slot = e.GetPosition(SidebarDropOverlay).Y < height / 2 ? ActivityBarSlot.Primary : ActivityBarSlot.Secondary;
+        var slot = Mouse.GetPosition(SidebarDropOverlay).Y < height / 2 ? ActivityBarSlot.Primary : ActivityBarSlot.Secondary;
         var preview = slot == ActivityBarSlot.Primary
             ? new Rect(0, 0, width, height / 2)
             : new Rect(0, height / 2, width, height / 2);
@@ -313,34 +374,5 @@ public partial class ShellWindow {
             preview = new Rect(origin, new Size(host.ActualWidth, host.ActualHeight));
         }
         return (slot, preview);
-    }
-
-    private void OnSidebarOverlayDragOver(object sender, DragEventArgs e) {
-        e.Handled = true;
-        // 今いる段へ落としても何も起きないので、受けない（並べ替えはアイコンの列で）。
-        if (DraggedActivityItem(e) is not { } item || ResolveSidebarDropZone(e) is not { } zone
-            || _vm.ActivityBar.SlotOf(item.Panel) == zone.Slot) {
-            e.Effects = DragDropEffects.None;
-            SidebarDropPreview.Visibility = Visibility.Collapsed;
-            return;
-        }
-        e.Effects = DragDropEffects.Move;
-        Canvas.SetLeft(SidebarDropPreview, zone.Preview.X);
-        Canvas.SetTop(SidebarDropPreview, zone.Preview.Y);
-        SidebarDropPreview.Width = zone.Preview.Width;
-        SidebarDropPreview.Height = zone.Preview.Height;
-        SidebarDropPreview.Visibility = Visibility.Visible;
-    }
-
-    private void OnSidebarOverlayDragLeave(object sender, DragEventArgs e)
-        => SidebarDropPreview.Visibility = Visibility.Collapsed;
-
-    private void OnSidebarOverlayDrop(object sender, DragEventArgs e) {
-        e.Handled = true;
-        SidebarDropPreview.Visibility = Visibility.Collapsed;
-        if (DraggedActivityItem(e) is not { } item || ResolveSidebarDropZone(e) is not { } zone
-            || _vm.ActivityBar.SlotOf(item.Panel) == zone.Slot)
-            return;
-        _vm.ActivityBar.Move(item, zone.Slot, _vm.ActivityBar.ItemsIn(zone.Slot).Count);   // 移した先の段の末尾へ
     }
 }

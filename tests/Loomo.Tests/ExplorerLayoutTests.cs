@@ -52,8 +52,6 @@ public sealed class ExplorerLayoutTests
             var start = xaml.IndexOf($"<Grid x:Name=\"{group}\"", StringComparison.Ordinal);
             Assert.True(start >= 0, $"{group} があること");
             var tag = xaml[start..xaml.IndexOf('>', start)];
-            Assert.Contains("AllowDrop=\"True\"", tag);
-            Assert.Contains("Drop=\"OnActivityGroupDrop\"", tag);
             Assert.Contains("Background=\"Transparent\"", tag);   // 空の段にも落とせる受け皿
         }
         Assert.Contains("ItemsSource=\"{Binding ActivityBar.PrimaryItems}\"", xaml);
@@ -61,14 +59,14 @@ public sealed class ExplorerLayoutTests
         Assert.Contains("<DataTemplate x:Key=\"ActivityBarItemTemplate\">", xaml);
     }
 
-    /// <summary>ドラッグで運ぶのは項目の Id（文字列）。項目そのものを載せると、受け側では null しか取れず、
-    /// どこへも落とせなくなる（2026-12-31 まで壊れていた）。</summary>
+    /// <summary>並べ替えは OLE のドラッグに頼らない。始まった直後に OS 側で取り消される環境があり、
+    /// どこへも落とせなかった（2026-12-31）。</summary>
     [Fact]
-    public void ActivityBarのドラッグは文字列のIdを運ぶ()
+    public void ActivityBarの並べ替えはOLEのドラッグを使わない()
     {
         var code = Read("src", "Loomo.Room", "Views", "Shell", "Layout", "ShellWindow.ActivityBar.cs");
-        Assert.Contains("new DataObject(ActivityItemFormat, item.Id)", code);
-        Assert.DoesNotContain("new DataObject(ActivityItemFormat, item)", code);
+        Assert.DoesNotContain("DragDrop.DoDragDrop", code);
+        Assert.Contains("Mouse.Capture(ShellLayout)", code);
     }
 
     [Fact]

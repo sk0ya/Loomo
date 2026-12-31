@@ -256,9 +256,7 @@
                     </Grid.RowDefinitions>
                     <!-- 段まるごとが落とし先。項目が1つも無い段にも落とせるよう、地を透明にして
                          受け皿にする（空の上段もアイコン 1 つぶんの高さは残す。透明なのでウィンドウ移動のドラッグは下の DockPanel へ抜ける）。 -->
-                    <Grid x:Name="PrimaryActivityGroup" Grid.Row="0" Tag="Primary" Background="Transparent" MinHeight="48"
-                          AllowDrop="True" DragOver="OnActivityGroupDragOver"
-                          DragLeave="OnActivityGroupDragLeave" Drop="OnActivityGroupDrop">
+                    <Grid x:Name="PrimaryActivityGroup" Grid.Row="0" Tag="Primary" Background="Transparent" MinHeight="48">
                         <ItemsControl x:Name="PrimaryActivityItems" VerticalAlignment="Top"
                                       ItemsSource="{Binding ActivityBar.PrimaryItems}"
                                       ItemTemplate="{StaticResource ActivityBarItemTemplate}" />
@@ -269,9 +267,7 @@
                                 Background="{DynamicResource Accent}" Visibility="Collapsed"
                                 IsHitTestVisible="False" />
                     </Grid>
-                    <Grid x:Name="SecondaryActivityGroup" Grid.Row="1" Tag="Secondary" Background="Transparent"
-                          AllowDrop="True" DragOver="OnActivityGroupDragOver"
-                          DragLeave="OnActivityGroupDragLeave" Drop="OnActivityGroupDrop">
+                    <Grid x:Name="SecondaryActivityGroup" Grid.Row="1" Tag="Secondary" Background="Transparent">
                         <!-- 上段と下段の区切り。下段が空でも出す（右の帯の区切りと同じ見た目）。 -->
                         <Border Height="1" Margin="10,6" VerticalAlignment="Top"
                                 Background="{DynamicResource FgDim}" Opacity="0.4" IsHitTestVisible="False" />
@@ -287,6 +283,12 @@
                     </Grid>
                 </Grid>
             </DockPanel>
+
+            <!-- 運んでいる ActivityBar の項目（カーソルに付いてくる。ShellWindow.ActivityBar.cs）。 -->
+            <Canvas Grid.ColumnSpan="2" Grid.RowSpan="2" Panel.ZIndex="100" IsHitTestVisible="False">
+                <Button x:Name="ActivityDragGhost" Style="{StaticResource ActivityIconButton}" Width="48" Height="48"
+                        Background="{DynamicResource BgAlt}" Opacity="0.9" Focusable="False" Visibility="Collapsed" AutomationProperties.Name="運んでいる項目" />
+            </Canvas>
 
             <!-- ===== メイン領域 ===== -->
             <!-- 地（ActivityBarBg＝タイトルバー・アクティビティバー・軌跡と同じ色）。ペインとサイドバーの区画は
@@ -348,12 +350,8 @@
                     <!-- 下段区画。既定では空（下段バーへ移したパネルが載る）。 -->
                     <Grid x:Name="SecondarySidebarHost" Grid.Row="2" Background="{DynamicResource Panel}" />
 
-                    <!-- パネルの見出しを掴んで運んでいる間だけ出す、上段／下段の受け皿
-                         （上半分＝上段・下半分＝下段。ShellWindow.ActivityBar.cs）。 -->
-                    <Grid x:Name="SidebarDropOverlay" Grid.RowSpan="3" Panel.ZIndex="10"
-                          Background="Transparent" AllowDrop="True" Visibility="Collapsed"
-                          DragOver="OnSidebarOverlayDragOver" DragLeave="OnSidebarOverlayDragLeave"
-                          Drop="OnSidebarOverlayDrop">
+                    <!-- 運んでいるパネルの落とし先の塗り（上半分＝上段・下半分＝下段。ShellWindow.ActivityBar.cs）。 -->
+                    <Grid x:Name="SidebarDropOverlay" Grid.RowSpan="3" Panel.ZIndex="10" IsHitTestVisible="False">
                         <Canvas IsHitTestVisible="False">
                             <Border x:Name="SidebarDropPreview" Visibility="Collapsed" CornerRadius="2"
                                     BorderThickness="2" BorderBrush="{DynamicResource Accent}" />

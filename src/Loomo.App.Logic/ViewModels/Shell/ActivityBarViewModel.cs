@@ -115,9 +115,6 @@ public sealed partial class ActivityBarViewModel : ObservableObject
     public ObservableCollection<ActivityBarItemViewModel> ItemsIn(ActivityBarSlot slot)
         => slot == ActivityBarSlot.Primary ? PrimaryItems : SecondaryItems;
 
-    /// <summary>保存用の Id から項目を引く（ドラッグで運ぶのも Id）。</summary>
-    public ActivityBarItemViewModel? FindById(string? id) => _items.FirstOrDefault(i => i.Id == id);
-
     public ActivityBarItemViewModel? ItemFor(SidebarPanel panel)
         => _items.FirstOrDefault(i => i.Panel == panel);
 
