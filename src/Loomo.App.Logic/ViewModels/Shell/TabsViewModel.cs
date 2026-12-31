@@ -575,14 +575,14 @@ public sealed partial class TabsViewModel : ObservableObject
     public bool IsAllKindsHidden => !ShowEditorTabs && !ShowBrowserTabs && !ShowTerminalTabs && !ShowViewerTabs;
 
     // ===== ペインのヘッダーに出す「いま見ているもの」 =====
-    // 全件のタブ帯は置かず、最近使った数枚だけを出す（PaneHeaderTabs・§21.4）。
+    // 帯には、空いている幅に収まるだけのタブを出す（PaneHeaderTabs・§21.4）。
 
     /// <summary>各ペインのアクティブなタブ（無ければ null）。</summary>
     [ObservableProperty] private TabEntryViewModel? _activeTerminalTab;
     [ObservableProperty] private TabEntryViewModel? _activeEditorTab;
     [ObservableProperty] private TabEntryViewModel? _activeBrowserTab;
 
-    /// <summary>各ペインのヘッダーに出す、最近使ったタブ。</summary>
+    /// <summary>各ペインのヘッダーに出すタブ。</summary>
     public PaneHeaderTabs TerminalHeader { get; }
     public PaneHeaderTabs EditorHeader { get; }
     public PaneHeaderTabs BrowserHeader { get; }
@@ -602,9 +602,9 @@ public sealed partial class TabsViewModel : ObservableObject
         _settings = settings;
         _settingsStore = settingsStore;
         _workspace = workspace;
-        TerminalHeader = new(ActivateTabCommand, CloseTabCommand);
-        EditorHeader = new(ActivateTabCommand, CloseTabCommand);
-        BrowserHeader = new(ActivateTabCommand, CloseTabCommand);
+        TerminalHeader = new(ActivateTabCommand, CloseTabCommand, RequestMove);
+        EditorHeader = new(ActivateTabCommand, CloseTabCommand, RequestMove);
+        BrowserHeader = new(ActivateTabCommand, CloseTabCommand, RequestMove);
         _editorKind = new(TabEntryKind.Editor, "エディタ", "TabsShowEditorToggle", EditorTabs);
         _browserKind = new(TabEntryKind.Browser, "ブラウザ", "TabsShowBrowserToggle", BrowserTabs);
         _terminalKind = new(TabEntryKind.Terminal, "ターミナル", "TabsShowTerminalToggle", TerminalTabs);
@@ -1422,6 +1422,11 @@ public sealed partial class TabsViewModel : ObservableObject
 
     internal void RequestWorktreeCounterpart(TabEntryViewModel tab, WorktreeCounterpart target, WorktreeCounterpartAction action)
         => WorktreeCounterpartRequested?.Invoke(this, new(tab, target, action));
+
+    /// <summary>ペインのヘッダーで掴んで並べ替えた（動かすタブ, 行き先に居るタブ）。持ち主（ShellWindow）が実体の並びと一緒に動かす。</summary>
+    public event Action<TabEntryViewModel, TabEntryViewModel>? TabMoveRequested;
+
+    private void RequestMove(TabEntryViewModel tab, TabEntryViewModel target) => TabMoveRequested?.Invoke(tab, target);
 
     /// <summary>行 <paramref name="id"/> を、同じ種別の行 <paramref name="targetId"/> の位置へ動かす（§24.77）。
     /// 一覧はコレクションの変更で組み直されるので、ここでは並びを変えるだけ。</summary>

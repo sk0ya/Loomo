@@ -6,28 +6,29 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace sk0ya.Loomo.App.ViewModels;
 
-/// <summary>ペイン（Terminal / Editor / Browser）のヘッダーに出す、最近使った数枚のタブ（§21.4）。
-/// 全件は「▾」と TABS で見る。ここは見ているタブと、行き来している相手だけ。並びは TABS と同じなので、
-/// 出ているタブを押しても場所は動かない。幅が足りないときに減らすのは <see cref="Views.PaneHeaderTabPanel"/>。</summary>
+/// <summary>ペイン（Terminal / Editor / Browser）のヘッダーに出すタブ（§21.4）。並びは TABS と同じ。
+/// 何枚まで見せるか・どこから見せるかは、空いている幅で <see cref="Views.PaneHeaderTabPanel"/> が決める。</summary>
 public sealed partial class PaneHeaderTabs : ObservableObject
 {
-    /// <summary>ヘッダーに出す上限。これより多いと、帯を見るより一覧を開くほうが早い。</summary>
-    public const int MaxShown = 3;
-
-    /// <summary>使った順を覚えておく数。ワークスペースを切り替えると行は作り直されるので、消えた ID もしばらく残す。</summary>
-    private const int MemoryCapacity = 128;
-
     private readonly ICommand _activate;
     private readonly ICommand _close;
-    private readonly List<Guid> _recent = [];
 
-    public PaneHeaderTabs(ICommand activate, ICommand close)
+    /// <param name="move">並べ替えの頼み先（動かすタブ, 行き先に居るタブ）。</param>
+    public PaneHeaderTabs(ICommand activate, ICommand close, Action<TabEntryViewModel, TabEntryViewModel> move)
     {
         _activate = activate;
         _close = close;
+        MoveCommand = new RelayCommand<PaneHeaderTabMove>(m =>
+        {
+            if (m is not null && m.From != m.To && m.From >= 0 && m.To >= 0 && m.From < Items.Count && m.To < Items.Count)
+                move(Items[m.From].Tab, Items[m.To].Tab);
+        });
     }
 
     public ObservableCollection<PaneHeaderTabViewModel> Items { get; } = [];
+
+    /// <summary>帯の中でのドラッグの並べ替え（パネルが落とした位置で呼ぶ）。</summary>
+    public ICommand MoveCommand { get; }
 
     /// <summary>このペインのタブの総数。</summary>
     [ObservableProperty]
@@ -42,27 +43,28 @@ public sealed partial class PaneHeaderTabs : ObservableObject
     /// <summary>「タブ一覧」のボタンの文字。帯に出ていないタブがあれば、その数を添える。</summary>
     public string OverflowLabel => ShownCount > 0 && Total > ShownCount ? $"+{Total - ShownCount} ▾" : "▾";
 
-    /// <summary>タブの増減・切り替え・見出しの変化を帯へ写す。変わっていない項目は作り直さない。</summary>
+    /// <summary>タブの増減・並び・見出しの変化を帯へ写す。変わっていない項目は作り直さない。</summary>
     internal void Refresh(IReadOnlyList<TabEntryViewModel> tabs)
     {
-        if (tabs.FirstOrDefault(t => t.IsActive) is { } active)
-            Touch(active.Id);
-
-        var chosen = Choose(tabs);
         for (var i = Items.Count - 1; i >= 0; i--)
-            if (!chosen.Any(c => ReferenceEquals(c.Tab, Items[i].Tab)))
+            if (!tabs.Contains(Items[i].Tab))
                 Items.RemoveAt(i);
-        for (var i = 0; i < chosen.Count; i++)
+        var sameNames = tabs
+            .Where(t => t.FilePath is { Length: > 0 })
+            .GroupBy(t => Path.GetFileName(t.FilePath!), StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Count() > 1)
+            .SelectMany(g => g)
+            .ToHashSet();
+        for (var i = 0; i < tabs.Count; i++)
         {
-            var (tab, rank) = chosen[i];
+            var tab = tabs[i];
             var at = IndexOf(tab);
             if (at < 0)
                 Items.Insert(i, new PaneHeaderTabViewModel(
                     tab, new RelayCommand(() => _activate.Execute(tab)), new RelayCommand(() => _close.Execute(tab))));
             else if (at != i)
                 Items.Move(at, i);
-            Items[i].Rank = rank;
-            Items[i].Label = LabelOf(tab, chosen);
+            Items[i].Label = LabelOf(tab, sameNames.Contains(tab));
         }
         Total = tabs.Count;
     }
@@ -75,41 +77,20 @@ public sealed partial class PaneHeaderTabs : ObservableObject
         return -1;
     }
 
-    private void Touch(Guid id)
-    {
-        if (_recent.Count > 0 && _recent[0] == id)
-            return;
-        _recent.Remove(id);
-        _recent.Insert(0, id);
-        if (_recent.Count > MemoryCapacity)
-            _recent.RemoveAt(_recent.Count - 1);
-    }
-
-    /// <summary>最近使った順に <see cref="MaxShown"/> 枚選び、元の並びで返す（Rank は使った順。0＝見ているタブ）。
-    /// まだ使っていないタブは、その後ろに並び順で続ける。</summary>
-    private List<(TabEntryViewModel Tab, int Rank)> Choose(IReadOnlyList<TabEntryViewModel> tabs)
-        => tabs
-            .Select((tab, index) => (Tab: tab, Index: index, Recent: _recent.IndexOf(tab.Id)))
-            .OrderBy(t => t.Recent < 0 ? int.MaxValue : t.Recent)
-            .Take(MaxShown)
-            .Select((t, rank) => (t.Tab, t.Index, Rank: rank))
-            .OrderBy(t => t.Index)
-            .Select(t => (t.Tab, t.Rank))
-            .ToList();
-
-    /// <summary>同じ名前のファイルが並ぶときだけ、フォルダー名を前に添える。</summary>
-    private static string LabelOf(TabEntryViewModel tab, List<(TabEntryViewModel Tab, int Rank)> shown)
+    /// <summary>同じ名前のファイルが開いているときだけ、フォルダー名を前に添える。</summary>
+    private static string LabelOf(TabEntryViewModel tab, bool hasSameName)
     {
         if (tab.Title.Length == 0)
             return tab.BrowserDomain ?? "新しいタブ";
-        if (tab.FilePath is not { Length: > 0 } path
-            || !shown.Any(o => !ReferenceEquals(o.Tab, tab) && o.Tab.FilePath is { } other
-                && string.Equals(Path.GetFileName(other), Path.GetFileName(path), StringComparison.OrdinalIgnoreCase)))
+        if (!hasSameName)
             return tab.Title;
-        var folder = Path.GetFileName(Path.GetDirectoryName(path));
+        var folder = Path.GetFileName(Path.GetDirectoryName(tab.FilePath));
         return string.IsNullOrEmpty(folder) ? tab.Title : $"{folder}/{tab.Title}";
     }
 }
+
+/// <summary>帯の並べ替え：<paramref name="From"/> 番目のタブを <paramref name="To"/> 番目へ。</summary>
+public sealed record PaneHeaderTabMove(int From, int To);
 
 /// <summary>ヘッダーの帯のタブ 1 枚。</summary>
 public sealed partial class PaneHeaderTabViewModel : ObservableObject
@@ -129,8 +110,8 @@ public sealed partial class PaneHeaderTabViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ToolTip))]
     private string _label = "";
 
-    /// <summary>使った順（0＝見ているタブ）。幅が足りないときは大きいものから出さない。</summary>
-    [ObservableProperty] private int _rank;
+    /// <summary>掴んで運んでいる（地を塗って、下を通る隣の文字と重ならないようにする）。</summary>
+    [ObservableProperty] private bool _isDragged;
 
     /// <summary>省略される前の見出し。ファイルはフルパス。</summary>
     public string ToolTip => Tab.FilePath ?? Label;

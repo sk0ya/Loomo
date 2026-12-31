@@ -119,6 +119,25 @@ internal sealed class RoomTabs
         _ => null,
     };
 
+    /// <summary>ヘッダーの帯で掴んで動かした（§21.4）：<paramref name="id"/> を <paramref name="targetId"/> の位置へ。動いたら true。</summary>
+    public bool MoveTo(PaneKind kind, Guid id, Guid targetId) => kind switch
+    {
+        PaneKind.Editor => MoveTo(Editors, id, targetId, t => t.Id),
+        PaneKind.Terminal => MoveTo(Terminals, id, targetId, t => t.Id),
+        PaneKind.Browser => MoveTo(Browsers, id, targetId, t => t.Id),
+        _ => false,
+    };
+
+    private static bool MoveTo<TTab>(List<TTab> tabs, Guid id, Guid targetId, Func<TTab, Guid> idOf)
+    {
+        var from = tabs.FindIndex(t => idOf(t) == id);
+        var to = tabs.FindIndex(t => idOf(t) == targetId);
+        if (from < 0 || to < 0 || from == to)
+            return false;
+        TabMovePolicy.Move(tabs, from, to);
+        return true;
+    }
+
     private static (Guid, Guid)? Move<TTab>(List<TTab> tabs, TTab? active, int delta, Func<TTab, bool> isPinned, Func<TTab, Guid> idOf)
         where TTab : class
     {

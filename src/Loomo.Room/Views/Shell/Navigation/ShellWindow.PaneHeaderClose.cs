@@ -1,10 +1,18 @@
 namespace sk0ya.Loomo.App.Views;
-/// <summary>ShellWindow: ペインヘッダー（Terminal / Editor / Browser）のタブの中クリックと右クリック。
+/// <summary>ShellWindow: ペインヘッダー（Terminal / Editor / Browser）のタブの並べ替え・中クリック・右クリック。
 /// 切り替えと × はタブのコマンド（<see cref="PaneHeaderTabs"/>）が TABS と同じ口へ流す。
 /// 閉じ方は TABS と同じ経路（<see cref="CloseSidebarTabsAsync"/>）に流し、挙動を分けない。</summary>
 public partial class ShellWindow {
     private static TabEntryViewModel? PaneHeaderTabAt(RoutedEventArgs e)
         => (e.OriginalSource as FrameworkElement)?.DataContext is PaneHeaderTabViewModel item ? item.Tab : null;
+
+    /// <summary>番号（§24.47）が数える並びと TABS の並びの両方を同じ位置へ動かす（<see cref="MoveFocusedTab"/> と同じ）。</summary>
+    private void OnHeaderTabMoveRequested(TabEntryViewModel tab, TabEntryViewModel target) {
+        if (PaneOfTab(tab.Kind) is not { } pane || !_tabs.MoveTo(pane, tab.Id, target.Id))
+            return;
+        _vm.Tabs.MoveTab(tab.Id, target.Id);
+        SaveActiveWorkspaceSnapshot();
+    }
 
     private async void OnPaneHeaderTitleMouseDown(object sender, MouseButtonEventArgs e) {
         if (e.ChangedButton != MouseButton.Middle || PaneHeaderTabAt(e) is not { } tab)

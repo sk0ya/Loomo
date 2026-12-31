@@ -48,17 +48,17 @@ public class DetachedPaneWindowTests
     public void 右へ運んだタブは右端が隣の中心を越えたところで入れ替わる()
     {
         // A(幅160)を掴んで右へ。右端が B の中心(235)を越える＝左端 75 を過ぎたら B と入れ替わる。
-        Assert.Equal(0, DetachedPaneWindow.CalculateReorderIndex(Centers, 0, draggedLeft: 70, draggedRight: 230));
-        Assert.Equal(1, DetachedPaneWindow.CalculateReorderIndex(Centers, 0, draggedLeft: 80, draggedRight: 240));
-        Assert.Equal(2, DetachedPaneWindow.CalculateReorderIndex(Centers, 0, draggedLeft: 220, draggedRight: 380));
+        Assert.Equal(0, TabMovePolicy.DragTarget(Centers, 0, draggedLeft: 70, draggedRight: 230));
+        Assert.Equal(1, TabMovePolicy.DragTarget(Centers, 0, draggedLeft: 80, draggedRight: 240));
+        Assert.Equal(2, TabMovePolicy.DragTarget(Centers, 0, draggedLeft: 220, draggedRight: 380));
     }
 
     [Fact]
     public void 左へ運んだタブは左端が手前の中心を越えたところで入れ替わる()
     {
-        Assert.Equal(2, DetachedPaneWindow.CalculateReorderIndex(Centers, 2, draggedLeft: 240, draggedRight: 360));
-        Assert.Equal(1, DetachedPaneWindow.CalculateReorderIndex(Centers, 2, draggedLeft: 230, draggedRight: 350));
-        Assert.Equal(0, DetachedPaneWindow.CalculateReorderIndex(Centers, 2, draggedLeft: 70, draggedRight: 190));
+        Assert.Equal(2, TabMovePolicy.DragTarget(Centers, 2, draggedLeft: 240, draggedRight: 360));
+        Assert.Equal(1, TabMovePolicy.DragTarget(Centers, 2, draggedLeft: 230, draggedRight: 350));
+        Assert.Equal(0, TabMovePolicy.DragTarget(Centers, 2, draggedLeft: 70, draggedRight: 190));
     }
 
     [Fact]
@@ -68,7 +68,7 @@ public class DetachedPaneWindowTests
         // 隣(幅150)より広いと中心が隣の中心を越えられず、右端まで運んでも末尾へ行けなかった。
         var centers = new[] { 80.0, 235.0 };   // A[0..160] B[160..310]、クランプ後の A の左端は最大 150
 
-        Assert.Equal(1, DetachedPaneWindow.CalculateReorderIndex(centers, 0, draggedLeft: 150, draggedRight: 310));
+        Assert.Equal(1, TabMovePolicy.DragTarget(centers, 0, draggedLeft: 150, draggedRight: 310));
     }
 
     [Fact]
@@ -77,8 +77,8 @@ public class DetachedPaneWindowTests
         // A を右へ運んで B と入れ替えた直後（A は index 1・左端 76）、そのまま押し戻さない限り戻らない。
         var afterSwap = new[] { 75.0, 230.0 };   // B[0..150] A[150..310]
 
-        Assert.Equal(1, DetachedPaneWindow.CalculateReorderIndex(afterSwap, 1, draggedLeft: 76, draggedRight: 236));
-        Assert.Equal(0, DetachedPaneWindow.CalculateReorderIndex(afterSwap, 1, draggedLeft: 74, draggedRight: 234));
+        Assert.Equal(1, TabMovePolicy.DragTarget(afterSwap, 1, draggedLeft: 76, draggedRight: 236));
+        Assert.Equal(0, TabMovePolicy.DragTarget(afterSwap, 1, draggedLeft: 74, draggedRight: 234));
     }
 
     [Fact]
@@ -87,8 +87,8 @@ public class DetachedPaneWindowTests
         // 中心が取れないタブ（NaN）は境目に数えない＝掴んだタブが勝手に飛ばない。
         var centers = new[] { 80.0, double.NaN, 370.0 };
 
-        Assert.Equal(0, DetachedPaneWindow.CalculateReorderIndex(centers, 0, draggedLeft: 70, draggedRight: 230));
-        Assert.Equal(-1, DetachedPaneWindow.CalculateReorderIndex(centers, 5, draggedLeft: 70, draggedRight: 230));
+        Assert.Equal(0, TabMovePolicy.DragTarget(centers, 0, draggedLeft: 70, draggedRight: 230));
+        Assert.Equal(-1, TabMovePolicy.DragTarget(centers, 5, draggedLeft: 70, draggedRight: 230));
     }
 
     [Fact]

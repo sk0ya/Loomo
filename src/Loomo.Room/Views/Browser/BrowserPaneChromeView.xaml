@@ -262,7 +262,7 @@
                     ToolTip="{Binding Browser.PageErrorToolTip}" AutomationProperties.Name="このページのエラー"
                     Visibility="{Binding Browser.HasPageErrors, Converter={StaticResource BoolToVis}}"
                     Click="OnBrowserPageErrorsClick" />
-            <!-- 最近使ったタブ（3 枚まで・§21.4）と、すぐ隣に「タブ一覧」「新しいタブ」。タブはクリックで切り替え／ホバーで × ／
+            <!-- タブ（空いている幅に収まるだけ・§21.4）と、すぐ隣に「タブ一覧」「新しいタブ」。クリックで切り替え／掴んで並べ替え／ホイールで送る／ホバーで × ／
                  中クリックで閉じる／右クリックでタブの操作。空いている所の右クリックは、見ているタブの操作 -->
             <Grid Background="Transparent" Tag="{Binding Tabs.ActiveBrowserTab}"
                   MouseDown="OnPaneHeaderTitleMouseDown" MouseRightButtonUp="OnPaneHeaderTitleRightClick">

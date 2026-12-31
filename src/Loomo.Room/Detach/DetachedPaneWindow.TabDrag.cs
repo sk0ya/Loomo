@@ -139,7 +139,7 @@ public partial class DetachedPaneWindow
 
         var draggedIndex = _items.IndexOf(item);
         var left = slot.X + _reorderTransform.X;
-        var newIndex = CalculateReorderIndex(HomeCenters(), draggedIndex, left, left + slot.Width);
+        var newIndex = TabMovePolicy.DragTarget(HomeCenters(), draggedIndex, left, left + slot.Width);
         if (newIndex == draggedIndex || newIndex < 0)
             return;
 
@@ -226,31 +226,6 @@ public partial class DetachedPaneWindow
             centers.Add(slot.X + slot.Width / 2);
         }
         return centers;
-    }
-
-    /// <summary>
-    /// 掴んだタブの落ち着き先の添字。判定は<b>進む側の端</b>と隣のタブの中心で行う——右へ運ぶなら
-    /// 右端が隣の中心を越えたら入れ替え、左へ運ぶなら左端が手前の中心を越えたら入れ替え
-    /// （＝隣に半分以上かぶったら場所を譲る）。
-    ///
-    /// <para>中心どうしで比べると<b>最後の位置へ届かない</b>：掴んだタブは帯の内側へクランプされるので、
-    /// 掴んだタブが隣より幅広いと、右端まで運んでも中心が隣の中心を越えられず末尾へ行けない
-    /// （実機のドラッグで踏んだ。幅の違う2枚では入れ替えが一度も起きなかった）。端で比べればこの取りこぼしが
-    /// 無く、しかも入れ替えの境目は左右どちらへ運んでも同じ位置になる＝行き来しても暴れない。</para>
-    /// </summary>
-    internal static int CalculateReorderIndex(
-        IReadOnlyList<double> homeCenters, int draggedIndex, double draggedLeft, double draggedRight)
-    {
-        if (draggedIndex < 0 || draggedIndex >= homeCenters.Count)
-            return -1;
-        var index = draggedIndex;
-        for (var i = draggedIndex + 1; i < homeCenters.Count; i++)
-            if (!double.IsNaN(homeCenters[i]) && homeCenters[i] < draggedRight)
-                index = i;
-        for (var i = draggedIndex - 1; i >= 0; i--)
-            if (!double.IsNaN(homeCenters[i]) && homeCenters[i] > draggedLeft)
-                index = i;
-        return index;
     }
 
     private FrameworkElement? ContainerFor(DetachedItem item)

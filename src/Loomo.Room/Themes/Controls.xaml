@@ -972,7 +972,7 @@
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
-    <!-- 見出しの帯のタブに付く ×。Viewer のタブ（ViewerPaneView）と、ヘッダーの最近使ったタブ（PaneHeaderTabStrip）が使う。
+    <!-- 見出しの帯のタブに付く ×。Viewer のタブ（ViewerPaneView）と、ヘッダーのタブ（PaneHeaderTabStrip）が使う。
          そのままだと、2 段上の DockPanel にマウスが乗っている間だけ出る（出ていないときは幅も取らない）。 -->
     <Style x:Key="PaneHeaderTabClose" TargetType="Button">
         <Setter Property="DockPanel.Dock" Value="Right" />
@@ -1014,6 +1014,7 @@
     </Style>
 
     <Style x:Key="PaneHeaderTabButton" TargetType="Button">
+        <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource FgDim}" />
         <Setter Property="Focusable" Value="False" />
         <!-- 帯（Cursor=SizeAll）の十字を継がない -->
@@ -1021,7 +1022,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border Background="Transparent" Padding="8,0">
+                    <Border Background="{TemplateBinding Background}" Padding="8,0">
                         <ContentPresenter VerticalAlignment="Center" />
                     </Border>
                 </ControlTemplate>
@@ -1029,7 +1030,7 @@
         </Setter>
     </Style>
 
-    <!-- ペインの見出しに出す、最近使ったタブ（PaneHeaderTabs・§21.4）。見ているタブは本文の色＋アクセントの下線。
+    <!-- ペインの見出しに出すタブ（PaneHeaderTabs・§21.4）。空いている幅に収まるだけ並べ、ホイールで送る・掴んで並べ替える。見ているタブは本文の色＋アクセントの下線。
          × は名前の右端に重ねて出す（幅を足すと、マウスを乗せるたびに隣のタブが動く）。 -->
     <Style x:Key="PaneHeaderTabStrip" TargetType="ItemsControl">
         <Setter Property="Focusable" Value="False" />
@@ -1044,14 +1045,15 @@
         <Setter Property="ItemsPanel">
             <Setter.Value>
                 <ItemsPanelTemplate>
-                    <views:PaneHeaderTabPanel ShownCount="{Binding ShownCount, Mode=OneWayToSource}" />
+                    <views:PaneHeaderTabPanel ShownCount="{Binding ShownCount, Mode=OneWayToSource}"
+                                              MoveCommand="{Binding MoveCommand}" />
                 </ItemsPanelTemplate>
             </Setter.Value>
         </Setter>
         <Setter Property="ItemContainerStyle">
             <Setter.Value>
                 <Style TargetType="ContentPresenter">
-                    <Setter Property="views:PaneHeaderTabPanel.Rank" Value="{Binding Rank}" />
+                    <Setter Property="views:PaneHeaderTabPanel.IsActive" Value="{Binding Tab.IsActive}" />
                 </Style>
             </Setter.Value>
         </Setter>
@@ -1089,6 +1091,10 @@
                             <Setter TargetName="Tab" Property="Foreground" Value="{DynamicResource Fg}" />
                             <Setter TargetName="CloseHost" Property="Visibility" Value="Visible" />
                         </Trigger>
+                        <DataTrigger Binding="{Binding IsDragged}" Value="True">
+                            <Setter TargetName="Tab" Property="Background" Value="{DynamicResource BgAlt}" />
+                            <Setter TargetName="Tab" Property="Foreground" Value="{DynamicResource Fg}" />
+                        </DataTrigger>
                         <DataTrigger Binding="{Binding Tab.IsActive}" Value="True">
                             <Setter TargetName="Tab" Property="Foreground" Value="{DynamicResource Fg}" />
                             <Setter TargetName="Underline" Property="Background" Value="{DynamicResource Accent}" />

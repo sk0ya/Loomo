@@ -9,6 +9,11 @@ public partial class ShellWindow {
     private void OnPaneTitleMouseDown(object sender, MouseButtonEventArgs e) {
         if (sender is not FrameworkElement { Tag: string tag } || !Enum.TryParse<PaneKind>(tag, out var kind))
             return;
+        // ヘッダーのタブの上は、タブの並べ替え（PaneHeaderTabPanel）が受ける。ペインは印か空いている所を掴んで動かす。
+        if (PaneHeaderTabAt(e) is not null) {
+            DisarmTitleDrag();
+            return;
+        }
         // ドックでは中央も1枚なので、どの面もタイルの並べ替え対象ではない。
         // 代わりに「割り当てを変えるドラッグ」を仕込む（行き先は右帯の3区画）。
         if (_dockActive) {
