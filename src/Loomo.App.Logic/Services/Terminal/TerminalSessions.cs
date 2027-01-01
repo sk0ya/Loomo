@@ -173,7 +173,7 @@ internal sealed partial class TerminalSessions
             await Dispatcher.InvokeAsync(() => {
                 if (_tabs.CurrentTerminalWorkspace.AllTabs.All(tab => tab.Id != tabId))
                     return;
-                PaneActivity.ApplyClaudeTransition(tabId, _paneActivity.TerminalAgentDiscovered(tabId, session.SessionId, transcript, status));
+                PaneActivity.ApplyClaudeTransition(tabId, _paneActivity.TerminalAgentDiscovered(tabId, session.SessionId, transcript, status, session.StatusSince));
                 if (_activeTerminalTab?.Id == tabId)
                     ClaudeHooks.RefreshContext();
                 if (transcript is { Length: > 0 })

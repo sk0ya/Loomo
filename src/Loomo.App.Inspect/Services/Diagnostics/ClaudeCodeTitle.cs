@@ -20,8 +20,10 @@ internal enum ClaudeAgentState
 
 /// <summary>Claude Code が居るターミナルタブ1つ（§38.8）。</summary>
 /// <param name="Unseen">終わったターンを、そのタブでまだ見ていない。</param>
+/// <param name="SinceUtc">いまの状態になった時刻（§38.10.1）。分からなければ null。</param>
 internal sealed record ClaudeAgentTab(
-    Guid TabId, ClaudeAgentState State, string? Title, string? SessionId, string? TranscriptPath, long Stamp, bool Unseen = false)
+    Guid TabId, ClaudeAgentState State, string? Title, string? SessionId, string? TranscriptPath, long Stamp, bool Unseen = false,
+    DateTime? SinceUtc = null)
 {
     public static ClaudeAgentState StateOf(ClaudeCodeStatus status, bool approval, bool question, bool unseenTurn, bool asksReply)
         => approval ? (question ? ClaudeAgentState.Asking : ClaudeAgentState.NeedsApproval)

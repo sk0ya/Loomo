@@ -306,7 +306,7 @@
                                 </DockPanel>
                                 <!-- ターミナルの行だけの 2 行目（§24.53）：場所 (ブランチ) · 最後のコマンド ✓ · 3分前。
                                      見出しが同じシェル名で並んでも、どのタブで何を終えたかが一覧で分かる。 -->
-                                <!-- Claude Code が居る行は、先頭にその状態（承認待ち・質問あり・返事待ちかも・終わった・待機・作業中）を出す（§38.10・§38.12）。 -->
+                                <!-- Claude Code が居る行は、先頭にその状態（承認待ち・質問あり・返事待ちかも・終わった・待機・作業中）と、そうなってからの時間を出す（§38.10・§38.12）。 -->
                                 <TextBlock x:Name="EntrySummary"
                                            ToolTip="{Binding TerminalSummaryToolTip}"
                                            FontSize="{DynamicResource Fs11}" Foreground="{DynamicResource FgDim}"

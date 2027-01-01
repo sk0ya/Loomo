@@ -96,7 +96,7 @@ public static class TerminalTabSummary
         if (status.IsRunning)
         {
             lines.Add($"実行中: {status.RunningCommand ?? "（コマンド行は不明）"}");
-            lines.Add($"経過: {Elapsed(nowUtc - status.RunningSinceUtc!.Value)}");
+            lines.Add($"実行し始めてから: {Elapsed(nowUtc - status.RunningSinceUtc!.Value)}");
         }
         else if (status.LastRun is { } last)
         {
@@ -152,6 +152,15 @@ public static class TerminalTabSummary
             _ => $"{(int)elapsed.TotalHours}時間{elapsed.Minutes:00}分",
         };
     }
+
+    /// <summary>待っている時間（1 時間までは分、あとは時間・日）。秒は出さない——待ちの行がいくつも並ぶと、目の端で数字が動き続ける。1 分未満は null。</summary>
+    public static string? Minutes(TimeSpan elapsed) => elapsed switch
+    {
+        { TotalMinutes: < 1 } => null,
+        { TotalHours: < 1 } => $"{(int)elapsed.TotalMinutes}分",
+        { TotalDays: < 1 } => $"{(int)elapsed.TotalHours}時間",
+        _ => $"{(int)elapsed.TotalDays}日",
+    };
 
     /// <summary>終わってからの時間。</summary>
     public static string Ago(TimeSpan elapsed) => RelativeAgeText.WithinDay(elapsed) ?? $"{(int)elapsed.TotalDays}日前";

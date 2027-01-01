@@ -170,4 +170,64 @@ public sealed class ClaudeWaitingTabsTests
         row.AgentState = null;
         Assert.Equal("Loomo (main) · ▶ claude · 12分", row.RowSummary);
     }
+
+    [Fact]
+    public void 行は状態になってからの時間を出す_秒は作業中だけ()
+    {
+        var now = new DateTime(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var row = new TabEntryViewModel(Tab, TabEntryKind.Terminal, "Fix", false) { TerminalPlace = "Loomo (main)" };
+        string? Summary(ClaudeAgentState state, TimeSpan? elapsed)
+        {
+            row.SetAgent(Agent(Tab, state) with { SinceUtc = now - elapsed }, now);
+            return row.RowSummary;
+        }
+
+        Assert.Equal(" 3分12秒 · Loomo (main)", Summary(ClaudeAgentState.Working, new(0, 3, 12)));
+        Assert.Equal(" 5分 · Loomo (main)", Summary(ClaudeAgentState.NeedsApproval, new(0, 5, 40)));
+        Assert.Equal(" 2時間 · Loomo (main)", Summary(ClaudeAgentState.Waiting, new(2, 5, 40)));
+        Assert.Equal(" 3日 · Loomo (main)", Summary(ClaudeAgentState.Waiting, new(75, 0, 0)));
+        Assert.Equal(" · Loomo (main)", Summary(ClaudeAgentState.NeedsApproval, new(0, 0, 40)));
+        Assert.Equal(" · Loomo (main)", Summary(ClaudeAgentState.Working, null));   // いつからか分からない
+    }
+
+    [Fact]
+    public void 時間は状態が移ったときだけ数え直す()
+    {
+        var start = new DateTime(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var now = start;
+        var sut = new PaneActivityTracker(() => now);
+        int? Since() => sut.AgentTabs().Single().SinceUtc is { } since ? (int)(since - start).TotalMinutes : null;
+        void At(int minute, Action act) { now = start.AddMinutes(minute); act(); }
+
+        sut.TerminalCommandChanged(Tab, commandExecuted: true, commandDone: false, exitCode: null, paneWatched: true);
+        At(1, () => sut.TerminalTitleChanged(Tab, "◐ Fix", paneWatched: false));
+        At(2, () => sut.TerminalTitleChanged(Tab, "◑ Fix", paneWatched: false));   // 印が回っただけ
+        Assert.Equal(1, Since());
+        At(3, () => sut.TerminalProgramStatusChanged(Tab, [Claude(ProgramStatusState.Blocked)], paneWatched: false));
+        Assert.Equal((ClaudeAgentState.NeedsApproval, 3), (sut.AgentTabs().Single().State, Since()));
+        At(4, () => sut.TerminalProgramStatusChanged(Tab, [Claude(ProgramStatusState.Working)], paneWatched: false));
+        Assert.Equal(4, Since());
+        At(5, () => sut.TerminalProgramStatusChanged(Tab, [Claude(ProgramStatusState.Done)], paneWatched: false));
+        Assert.Equal((ClaudeAgentState.TurnEnded, 5), (sut.AgentTabs().Single().State, Since()));
+        At(6, () => sut.MarkTabSeen(Tab));   // 見ただけでは数え直さない
+        Assert.Equal((ClaudeAgentState.Waiting, 5), (sut.AgentTabs().Single().State, Since()));
+    }
+
+    [Fact]
+    public void 繋ぎ直したタブの時間は_Claude_の記録から取り_無ければ出さない()
+    {
+        var since = new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var sut = new PaneActivityTracker();
+        sut.TerminalTitleChanged(Tab, "◐ Fix", paneWatched: false);   // claude を打つところは見ていない
+        Assert.Null(sut.AgentTabs().Single().SinceUtc);
+
+        sut.TerminalAgentDiscovered(Tab, "s1", null, ClaudeCodeStatus.Idle, since);   // 別の状態の時刻は使わない
+        Assert.Null(sut.AgentTabs().Single().SinceUtc);
+        Assert.True(sut.TerminalAgentDiscovered(Tab, "s1", null, ClaudeCodeStatus.Working, since).ShouldRefresh);
+        Assert.Equal(since.UtcDateTime, sut.AgentTabs().Single().SinceUtc);
+
+        var parsed = sk0ya.Loomo.Services.ClaudeCode.ClaudeLiveSessions.Parse(
+            $$"""{"pid":1,"sessionId":"s1","cwd":"C:\\ws","status":"busy","statusUpdatedAt":{{since.ToUnixTimeMilliseconds()}}}""");
+        Assert.Equal(since, parsed!.StatusSince);
+    }
 }

@@ -138,9 +138,23 @@ public sealed partial class TabEntryViewModel : ObservableObject
     public bool IsAgentMaybeReply => AgentState == ClaudeAgentState.MaybeReply;
     public bool IsAgentTurnEnded => AgentState == ClaudeAgentState.TurnEnded;
 
-    /// <summary>2 行目の残り。Claude が居る行は場所だけ（「▶ claude · 12分」は状態の言い直しなので出さない）。</summary>
+    /// <summary>Claude がいまの状態になってからの時間（§38.10.1）。作業中は秒まで、ほかは分まで。分からない・1 分未満の待ちは null。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RowSummary))]
+    private string? _agentElapsed;
+
+    /// <summary>Claude の状態とその始まりを入れる（居なければ null）。</summary>
+    internal void SetAgent(ClaudeAgentTab? agent, DateTime nowUtc)
+    {
+        AgentState = agent?.State;
+        AgentElapsed = agent?.SinceUtc is not { } since ? null
+            : agent.State == ClaudeAgentState.Working ? TerminalTabSummary.Elapsed(nowUtc - since)
+            : TerminalTabSummary.Minutes(nowUtc - since);
+    }
+
+    /// <summary>2 行目の残り。Claude が居る行は、いまの状態になってからの時間と場所（「▶ claude」は状態の言い直しなので出さない）。</summary>
     public string? RowSummary => !HasAgent ? TerminalSummary
-        : string.IsNullOrEmpty(TerminalPlace) ? null : " · " + TerminalPlace;
+        : (AgentElapsed is { } elapsed ? " " + elapsed : "") + (string.IsNullOrEmpty(TerminalPlace) ? "" : " · " + TerminalPlace);
 
     /// <summary>行の見出し。状態を 2 行目に言葉で出すので、Claude のタイトルの印（◐ ✳）は外す。</summary>
     public string RowTitle => HasAgent ? ClaudeCodeTitle.Subject(Title) ?? Title : Title;
@@ -735,8 +749,8 @@ public sealed partial class TabsViewModel : ObservableObject
             CustomName = name,
             ColorKey = TerminalTabColors.Normalize(colorKey),
             Note = NormalizeNote(note),
-            AgentState = AgentStateOf(id),
         };
+        tab.SetAgent(_agents.GetValueOrDefault(id), DateTime.UtcNow);
         tab.SetFileIcon(TerminalIconIndex);
         Add(tab);
         TerminalTraceLog.Current?.Tab(id, "tab-add", name, tab.Title);
@@ -816,17 +830,28 @@ public sealed partial class TabsViewModel : ObservableObject
     }
 
     /// <summary>Claude Code の状態（§38.10）。ワークスペースを切り替えると行は作り直されるので、覚えておいて新しい行にも入れる。</summary>
-    private Dictionary<Guid, ClaudeAgentState> _agentStates = new();
+    private Dictionary<Guid, ClaudeAgentTab> _agents = new();
+
+    /// <summary>Claude Code の状態が入れ替わった（経過の時計を合わせる合図）。</summary>
+    internal event Action? AgentsChanged;
+
+    /// <summary>作業中の Claude が居る（経過を秒で進める）。</summary>
+    internal bool HasWorkingAgent => _agents.Values.Any(agent => agent.State == ClaudeAgentState.Working);
 
     /// <summary>ターミナルの行に Claude Code の状態を入れる（居ない行は外す）。</summary>
     internal void SetAgentStates(IReadOnlyList<ClaudeAgentTab> agents)
     {
-        _agentStates = agents.ToDictionary(agent => agent.TabId, agent => agent.State);
-        foreach (var tab in TerminalTabs)
-            tab.AgentState = AgentStateOf(tab.Id);
+        _agents = agents.ToDictionary(agent => agent.TabId);
+        TickAgents(DateTime.UtcNow);
+        AgentsChanged?.Invoke();
     }
 
-    private ClaudeAgentState? AgentStateOf(Guid id) => _agentStates.TryGetValue(id, out var state) ? state : null;
+    /// <summary>Claude の行の経過を進める。</summary>
+    internal void TickAgents(DateTime nowUtc)
+    {
+        foreach (var tab in TerminalTabs)
+            tab.SetAgent(_agents.GetValueOrDefault(tab.Id), nowUtc);
+    }
 
     public void AddEditorTab(Guid id, string? path, bool isModified, bool isActive)
     {

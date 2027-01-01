@@ -35,7 +35,7 @@ public partial class ShellWindow {
                 submenu.Items.Add(new Separator());
             previous = partner.Kind;
             // 同じ名前のシェルが並んでも選べるよう、場所などの 2 行目も添える。
-            var name = partner.HasTerminalSummary ? $"{partner.RowTitle} — {partner.RowSummary}" : partner.RowTitle;
+            var name = partner.HasTerminalSummary ? $"{partner.RowTitle} — {partner.AgentLabel}{partner.RowSummary}" : partner.RowTitle;
             var row = new StackPanel { Orientation = Orientation.Horizontal };
             row.Children.Add(new Image { Source = partner.Icon, Width = 16, Height = 16, Margin = new Thickness(0, 0, 6, 0) });
             row.Children.Add(new TextBlock { Text = name, MaxWidth = 360, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });

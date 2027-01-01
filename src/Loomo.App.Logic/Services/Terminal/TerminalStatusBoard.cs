@@ -113,6 +113,7 @@ internal sealed class TerminalStatusBoard(TabsViewModel tabs, IWorkspaceService 
     /// <summary>ワークスペースを切り替えると TABS の行は作り直されるので、覚えている様子を新しい行へ入れ直す。</summary>
     public void WireRows()
     {
+        tabs.AgentsChanged += EnsureTimer;
         tabs.TerminalTabs.CollectionChanged += (_, e) =>
         {
             if (e.NewItems is null)
@@ -126,11 +127,11 @@ internal sealed class TerminalStatusBoard(TabsViewModel tabs, IWorkspaceService 
         };
     }
 
-    /// <summary>「3分前」「1分23秒」を進める時計。走っているタブがあれば 1 秒ごと、無ければ 30 秒ごと。
+    /// <summary>「3分前」「1分23秒」を進める時計。走っているタブか作業中の Claude Code があれば 1 秒ごと、無ければ 30 秒ごと。
     /// 何も分かっていないうちは回さない。</summary>
     private void EnsureTimer()
     {
-        var interval = _status.Values.Any(s => s.IsRunning) ? TimeSpan.FromSeconds(1) : TimeSpan.FromSeconds(30);
+        var interval = _status.Values.Any(s => s.IsRunning) || tabs.HasWorkingAgent ? TimeSpan.FromSeconds(1) : TimeSpan.FromSeconds(30);
         if (_timer is null)
         {
             _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = interval };
@@ -147,6 +148,7 @@ internal sealed class TerminalStatusBoard(TabsViewModel tabs, IWorkspaceService 
         var now = DateTime.UtcNow;
         foreach (var (id, status) in _status)
             tabs.SetTerminalStatus(id, status, workspace.Folders, now);
+        tabs.TickAgents(now);
         Ticked?.Invoke(now);
         EnsureTimer();
     }

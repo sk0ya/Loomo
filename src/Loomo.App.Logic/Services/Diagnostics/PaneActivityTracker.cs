@@ -8,13 +8,17 @@ internal readonly record struct ProgramStatusTransition(
     ClaudeCodeTitleTransition Claude, bool HumanTurnStarted, bool ProgramsChanged);
 
 /// <summary>Terminal・IDE・AI の未確認活動状態と遷移を保持する。</summary>
-internal sealed class PaneActivityTracker
+internal sealed class PaneActivityTracker(Func<DateTime>? utcNow = null)
 {
-    private sealed class TerminalState
+    private readonly Func<DateTime> _utcNow = utcNow ?? (() => DateTime.UtcNow);
+
+    private sealed class TerminalState(Func<DateTime> utcNow)
     {
+        private ClaudeAgentState? _phase;
+
         public bool Running;
         public int? UnseenExitCode;
-        public ClaudeCodeStatus? Agent;
+        public ClaudeCodeStatus? Agent { get; set { field = value; TrackPhase(); } }
         public bool AgentUnseenTurn;
         public long AgentStamp;
         public bool AgentApproval;
@@ -22,9 +26,9 @@ internal sealed class PaneActivityTracker
         /// ペインを見ていても、裏のタブで終わったことには気づけない。</summary>
         public bool TabUnseenTurn;
         /// <summary>そのタブが承認を待っている（タブ単位・§38.10）。申告（OSC 7501）があれば、見ても答えるまで残す。</summary>
-        public bool TabApproval;
+        public bool TabApproval { get; set { field = value; TrackPhase(); } }
         /// <summary>待っているのが許可・認証でなく質問の答え（申告の kind・§38.12）。待っている間だけ意味を持つ。</summary>
-        public bool AgentQuestion;
+        public bool AgentQuestion { get; set { field = value; TrackPhase(); } }
         public string? SessionId;
         public string? TranscriptPath;
         /// <summary>Claude Code が付けた題（印を外したタイトル）。一覧に出す。</summary>
@@ -39,6 +43,21 @@ internal sealed class PaneActivityTracker
         public IReadOnlyList<ProgramStatusRecord> Programs = [];
         /// <summary>シェルのコマンドが最後に終わった時刻（OSC 133 D）。これより前の Claude の申告（落ちた Claude の done）は数えない。</summary>
         public DateTimeOffset LastCommandDoneAt;
+        /// <summary>Claude がいまの状態（作業中・承認待ち・質問あり・手が空いた）になった時刻（§38.10.1）。いつからか分からなければ null。</summary>
+        public DateTime? AgentSinceUtc;
+
+        /// <summary>状態が移った時刻を覚える。手が空いてからの「終わった（未読）」「返事待ちかも」「待機」は 1 つの状態として数える
+        /// （見ただけで 0 に戻さない）。居ると初めて分かったとき、claude を打つところを見ていなければ（常駐のシェルに繋ぎ直した）、
+        /// 状態はその前から続いているので時刻は分からないままにする。</summary>
+        private void TrackPhase()
+        {
+            ClaudeAgentState? phase = Agent is { } status
+                ? ClaudeAgentTab.StateOf(status, TabApproval, AgentQuestion, unseenTurn: false, asksReply: false) : null;
+            if (phase == _phase)
+                return;
+            AgentSinceUtc = phase is null || (_phase is null && !Running) ? null : utcNow();
+            _phase = phase;
+        }
     }
 
     private readonly Dictionary<Guid, TerminalState> _terminals = new();
@@ -48,7 +67,7 @@ internal sealed class PaneActivityTracker
         Guid tabId, bool commandExecuted, bool commandDone, int? exitCode, bool paneWatched)
     {
         if (!_terminals.TryGetValue(tabId, out var state))
-            _terminals[tabId] = state = new TerminalState();
+            _terminals[tabId] = state = new TerminalState(_utcNow);
         var next = PaneActivityPresentation.TerminalCommandChanged(
             state.Running, state.UnseenExitCode, commandExecuted, commandDone, exitCode, paneWatched);
         if (!next.ShouldRefresh)
@@ -91,7 +110,7 @@ internal sealed class PaneActivityTracker
         {
             if (status is null)
                 return default;
-            _terminals[tabId] = state = new TerminalState();
+            _terminals[tabId] = state = new TerminalState(_utcNow);
         }
         // claude がまだ実行中（OSC133 の C を見て D を見ていない）なのに印の無いタイトルが来たら、終了ではない
         // （claude の中で動いた別のプログラムがタイトルを書いた等）ので今の状態を保つ。終了は D で捨てる
@@ -132,7 +151,7 @@ internal sealed class PaneActivityTracker
         {
             if (claude is null && others.Count == 0)
                 return default;
-            _terminals[tabId] = state = new TerminalState();
+            _terminals[tabId] = state = new TerminalState(_utcNow);
         }
 
         var wasWaiting = state.Programs.Any(r => r.State == ProgramStatusState.Blocked);
@@ -199,7 +218,7 @@ internal sealed class PaneActivityTracker
         if (paneWatched && !markTab)
             return false;
         if (!_terminals.TryGetValue(tabId, out var state))
-            _terminals[tabId] = state = new TerminalState();
+            _terminals[tabId] = state = new TerminalState(_utcNow);
         if ((paneWatched || state.AgentApproval) && (!markTab || state.TabApproval))
             return false;
         if (!state.AgentReportsStatus)
@@ -214,7 +233,7 @@ internal sealed class PaneActivityTracker
     public void TerminalAgentSessionStarted(Guid tabId, string sessionId, string? transcriptPath)
     {
         if (!_terminals.TryGetValue(tabId, out var state))
-            _terminals[tabId] = state = new TerminalState();
+            _terminals[tabId] = state = new TerminalState(_utcNow);
         state.SessionId = sessionId;
         state.TranscriptPath = transcriptPath;
     }
@@ -224,10 +243,12 @@ internal sealed class PaneActivityTracker
     /// 分からなければ（タイトルの印も申告もまだ来ていない）Claude Code の書いた状態で始める——復元の直後、待機中の claude は
     /// 次にタイトルが変わるまで見えなかった（§38.7）。タイトルか申告がもう来ていれば、状態はそちらのまま。
     /// </summary>
-    public ClaudeCodeTitleTransition TerminalAgentDiscovered(Guid tabId, string sessionId, string? transcriptPath, ClaudeCodeStatus? status)
+    /// <param name="statusSince">その状態になった時刻（Claude Code の記録）。こちらで時刻が分かっていないときだけ使う（§38.10.1）。</param>
+    public ClaudeCodeTitleTransition TerminalAgentDiscovered(
+        Guid tabId, string sessionId, string? transcriptPath, ClaudeCodeStatus? status, DateTimeOffset? statusSince = null)
     {
         if (!_terminals.TryGetValue(tabId, out var state))
-            _terminals[tabId] = state = new TerminalState();
+            _terminals[tabId] = state = new TerminalState(_utcNow);
         var changed = state.SessionId != sessionId;
         state.SessionId = sessionId;
         state.TranscriptPath = transcriptPath;
@@ -235,6 +256,11 @@ internal sealed class PaneActivityTracker
         {
             state.Agent = known;
             state.AgentStamp = ++_agentClock;
+            changed = true;
+        }
+        if (statusSince is { } since && state.AgentSinceUtc is null && state.Agent == status && !state.TabApproval)
+        {
+            state.AgentSinceUtc = since.UtcDateTime;
             changed = true;
         }
         return new ClaudeCodeTitleTransition(state.Agent, state.AgentUnseenTurn, changed, false);
@@ -294,7 +320,7 @@ internal sealed class PaneActivityTracker
         {
             if (!progress.IsActive)
                 return false;
-            _terminals[tabId] = state = new TerminalState();
+            _terminals[tabId] = state = new TerminalState(_utcNow);
         }
         if (state.Progress == progress)
             return false;
@@ -309,7 +335,7 @@ internal sealed class PaneActivityTracker
         if (paneWatched)
             return false;
         if (!_terminals.TryGetValue(tabId, out var state))
-            _terminals[tabId] = state = new TerminalState();
+            _terminals[tabId] = state = new TerminalState(_utcNow);
         if (state.UnseenBell)
             return false;
         state.UnseenBell = true;
@@ -325,7 +351,7 @@ internal sealed class PaneActivityTracker
                 pair.Key, ClaudeAgentTab.StateOf(pair.Value.Agent!.Value, pair.Value.TabApproval, pair.Value.AgentQuestion,
                     pair.Value.TabUnseenTurn, AsksReply(pair.Key)),
                 pair.Value.AgentTitle, pair.Value.SessionId, pair.Value.TranscriptPath, pair.Value.AgentStamp,
-                pair.Value.TabUnseenTurn))
+                pair.Value.TabUnseenTurn, pair.Value.AgentSinceUtc))
             .OrderBy(tab => tab.State)
             .ThenByDescending(tab => tab.Stamp)
             .ToList();

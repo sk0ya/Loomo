@@ -49,7 +49,8 @@ public sealed class TabsScene : IScene
         return new TabsView { DataContext = _vm };
     }
 
-    private ClaudeAgentTab Agent(int index, ClaudeAgentState state) => new(_ids[index], state, null, null, null, 0);
+    private ClaudeAgentTab Agent(int index, ClaudeAgentState state) => new(_ids[index], state, null, null, null, 0,
+        SinceUtc: DateTime.UtcNow - (state == ClaudeAgentState.Working ? new TimeSpan(0, 3, 12) : new TimeSpan(index, 5, 0)));
 
     public IEnumerable<SceneStep> Steps(FrameworkElement root) =>
     [
