@@ -50,6 +50,10 @@ public partial class ShellWindow : IWorkspaceRoomView {
                 break;
         }
     }
+    private void OnSidebarClaudeNewRequested(object? sender, EventArgs e) {
+        EnsurePaneVisibleOrSwapTopLeft(PaneKind.Terminal);
+        _ = WorkStart.StartClaudeInNewTabAsync();
+    }
     // TABS の「新しいファイル…」：名前（拡張子）を決めてディスクに作り、エディタで開く。窓はツリーの「新規ファイル…」と同じ
     // （テンプレートも選べる・名前に拡張子を書けばその名前の空のファイル）。作る場所は NewEditorFileTarget。
     private async void OnSidebarEditorFileNewRequested(object? sender, TabEntryViewModel? near) {

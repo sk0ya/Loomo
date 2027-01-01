@@ -398,6 +398,8 @@ public sealed partial class TabsViewModel : ObservableObject
 
     /// <summary>「新しいタブで Claude Code を起動」：Terminal タブと同じフォルダーの新しいタブで起動する。</summary>
     public event EventHandler<TabEntryViewModel>? ClaudeInNewTabRequested;
+    /// <summary>行を選ばずに Claude Code を起こす（＋・空いている所・ターミナルの見出しの右クリック）。場所は前に出ているターミナルと同じ。</summary>
+    public event EventHandler? ClaudeNewRequested;
 
     /// <summary>「切り替えずに覗く」：Terminal タブの画面の末尾を見て 1 行送る（§24.108）。窓の中身は ShellWindow が作って <see cref="Peek"/> に入れる。</summary>
     public event EventHandler<TabEntryViewModel>? TerminalPeekRequested;
@@ -1207,6 +1209,10 @@ public sealed partial class TabsViewModel : ObservableObject
     [RelayCommand]
     private void NewTab(TabEntryKind kind)
         => TabNewRequested?.Invoke(this, kind);
+
+    [RelayCommand]
+    private void NewClaude()
+        => ClaudeNewRequested?.Invoke(this, EventArgs.Empty);
 
     [RelayCommand]
     private void NewEditorFile(TabEntryViewModel? near)

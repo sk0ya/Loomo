@@ -48,6 +48,18 @@ public sealed class TabsViewModelTests
     }
 
     [Fact]
+    public void 行を選ばずにClaudeCodeの起動を頼める()
+    {
+        var sut = Sut();
+        var requested = 0;
+        sut.ClaudeNewRequested += (_, _) => requested++;
+
+        sut.NewClaudeCommand.Execute(null);
+
+        Assert.Equal(1, requested);
+    }
+
+    [Fact]
     public void 隠した種別は並べないがタブは閉じない()
     {
         var sut = WithOneOfEach();

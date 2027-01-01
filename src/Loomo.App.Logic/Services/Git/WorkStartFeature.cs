@@ -105,8 +105,16 @@ internal sealed partial class WorkStartFeature
         var source = _terminalTabs.FirstOrDefault(t => t.Id == sourceTabId);
         if (source is null)
             return;   // メニューを開いている間に閉じられた
+        await StartClaudeNearAsync(source);
+    }
+
+    /// <summary>TABS の「＋」・空いている所・「ターミナル」の見出しから：前に出ているターミナルと同じフォルダーの新しいタブで
+    /// Claude Code を起こす（ターミナルが無ければワークスペースのフォルダー）。</summary>
+    public Task StartClaudeInNewTabAsync() => StartClaudeNearAsync(_tabs.ActiveTerminal);
+
+    private async Task StartClaudeNearAsync(TerminalTab? source) {
         var directory = WorkspaceSessionCoordinator.ResolveWorkingDirectory(
-            source.View.WorkingDirectory,
+            source?.View.WorkingDirectory,
             _activeWorkspace?.RootPath ?? _terminal.CurrentDirectory) ?? _terminal.CurrentDirectory;
         await StartClaudeInNewTabAsync(directory, "claude");
     }

@@ -278,6 +278,7 @@ public partial class ShellWindow : Window {
         vm.Tabs.TabRenameRequested += OnSidebarTabRenameRequested;
         vm.Tabs.TabNoteRequested += (_, entry) => EditTerminalTabNote(entry.Id);
         vm.Tabs.ClaudeInNewTabRequested += (_, entry) => _ = WorkStart.StartClaudeBesideTerminalTabAsync(entry.Id);
+        vm.Tabs.ClaudeNewRequested += OnSidebarClaudeNewRequested;
         vm.Tabs.TabColorChanged += OnSidebarTabColorChanged;
         vm.Workspaces.WorkspaceActivated += OnWorkspaceActivated;
         vm.Workspaces.WorkspaceRemoved += OnWorkspaceRemoved;

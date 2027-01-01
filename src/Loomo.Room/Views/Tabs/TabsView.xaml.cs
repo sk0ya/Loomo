@@ -14,6 +14,7 @@ public partial class TabsView : UserControl
         // 設定ボタン（⚙）とポップアップを同じ旗へ TwoWay で結んでいるので、何もしないと
         // 自分のボタンでは閉じられない（閉じた直後に開き直す）。理由は PopupReopenGuard に。
         PopupReopenGuard.Track(TabsSettingsPopup);
+        TabsScroll.ContextMenu = NewTabMenu;   // ＋ と同じメニュー
         DataContextChanged += (_, e) =>
         {
             if (e.OldValue is TabsViewModel old) old.PropertyChanged -= OnVmPropertyChanged;
@@ -51,10 +52,36 @@ public partial class TabsView : UserControl
     // ＋ は左クリックで種別メニューを開く（右クリック専用にすると押しても何も起きないボタンになる）。
     private void OnNewTabButtonClick(object sender, RoutedEventArgs e)
     {
-        NewTabMenu.DataContext = DataContext;
+        ShowNewTabItems(null);
         NewTabMenu.PlacementTarget = TabsNewButton;
         NewTabMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
         NewTabMenu.IsOpen = true;
+    }
+
+    // 一覧の右クリック（タブの行は自分のメニューが出る）：空いている所は全部、グループの見出しはその種別だけ。
+    // 棚の行は「新しく作る」相手ではないので出さない。
+    private void OnListContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        var at = (e.OriginalSource as FrameworkElement)?.DataContext;
+        if (at is ShelvedTabEntryViewModel)
+        {
+            e.Handled = true;
+            return;
+        }
+        ShowNewTabItems(at switch
+        {
+            TabKindRowViewModel group => group.Kind,
+            TabDomainGroupViewModel => TabEntryKind.Browser,
+            _ => null,
+        });
+    }
+
+    /// <summary>「新しい…」のメニューを、指定した種別の項目だけにする（null は全部）。</summary>
+    internal void ShowNewTabItems(TabEntryKind? kind)
+    {
+        NewTabMenu.DataContext = DataContext;
+        foreach (var item in NewTabMenu.Items.OfType<MenuItem>())
+            item.Visibility = kind is null || Equals(item.Tag, kind) ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>問い合わせ中の仮置き（XAML の最初の子が読む）。</summary>
