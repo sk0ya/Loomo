@@ -48,6 +48,13 @@ internal sealed class LoomoMcpFeature(
 
     private LoomoMcpServer? _server;
 
+    /// <summary><c>start_parallel_work</c> が開いたタブ（§38.13）。ここの会話には「さらに分けない」決まりを渡す。サーバーのスレッドからも読む。</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, byte> _splitTabs = new();
+
+    private readonly ClaudePeerNotices _peerNotices = new();
+
+    private bool ParallelWork => settings.ClaudeParallelWork;
+
     /// <summary>指摘を書いた・渡した（エディタの行の印を引き直す）。</summary>
     public event Action<VimEditorControl>? ReviewMarksChanged;
 
@@ -106,26 +113,106 @@ internal sealed class LoomoMcpFeature(
 
     /// <summary>UserPromptSubmit の答え：このセッションの知らせを添える（1 件は 2 回まで。返事が橋に届かなかった回の保険に、重複を許す）。
     /// 無ければ null（フックは何も書かない）。サーバーのスレッドから呼ばれる。</summary>
-    private JsonObject? NoteForPrompt(JsonObject hookEvent)
+    private JsonObject? NoteForPrompt(LoomoCaller caller, JsonObject hookEvent)
     {
         if ((string?)hookEvent["session_id"] is not { Length: > 0 } session)
             return null;
+        var texts = new List<string>();
         var taken = notes.Take(session);
-        if (taken.Count == 0)
-            return null;
-        window.Window.Dispatcher.BeginInvoke(() =>
+        if (taken.Count > 0)
         {
-            if (editors.ActiveTab is { IsRealized: true } active)
-                ReviewMarksChanged?.Invoke(active.Control);   // 渡した指摘の印は消す
-        });
-        return new JsonObject
-        {
-            ["hookSpecificOutput"] = new JsonObject
+            texts.Add(ClaudeNoteQueue.FormatContext(taken));
+            window.Window.Dispatcher.BeginInvoke(() =>
             {
-                ["hookEventName"] = "UserPromptSubmit",
-                ["additionalContext"] = ClaudeNoteQueue.FormatContext(taken),
-            },
-        };
+                if (editors.ActiveTab is { IsRealized: true } active)
+                    ReviewMarksChanged?.Invoke(active.Control);   // 渡した指摘の印は消す
+            });
+        }
+        if (ParallelWork && caller is { Tab: not null, Nested: false })
+        {
+            var peers = PeersOf(session, (string?)hookEvent["cwd"]);
+            if (_peerNotices.TakeNew(session, peers) && ClaudeParallelWork.PeersNote(peers) is { } note)
+                texts.Add(note);
+        }
+        return texts.Count == 0 ? null : HookContext("UserPromptSubmit", string.Join("\n\n", texts));
+    }
+
+    private static JsonObject HookContext(string hookEventName, string text) => new()
+    {
+        ["hookSpecificOutput"] = new JsonObject
+        {
+            ["hookEventName"] = hookEventName,
+            ["additionalContext"] = text,
+        },
+    };
+
+    // ───── 並行作業（§38.13） ─────
+
+    /// <summary>SessionStart の答え：作業を分ける目安（分けて始めた側には、その決まり）。人が向かっている claude にだけ渡す。</summary>
+    private JsonObject? GuideForSession(LoomoCaller caller, JsonObject hookEvent)
+    {
+        if ((string?)hookEvent["session_id"] is { Length: > 0 } session)
+            _peerNotices.Forget(session);
+        if (!ParallelWork || caller is not { Tab: { } tab, Nested: false })
+            return null;
+        return HookContext("SessionStart", _splitTabs.ContainsKey(tab) ? ClaudeParallelWork.SplitGuide() : ClaudeParallelWork.Guide());
+    }
+
+    /// <summary>同じリポジトリで動いている、ほかの Claude（別の部屋・Loomo の外のものも）。小さいファイルを読むだけで git は起こさない。</summary>
+    private static IReadOnlyList<ClaudePeer> PeersOf(string session, string? directory)
+        => ClaudeParallelWork.Peers(ClaudeLiveSessions.Read(), session, directory, GitWorkTreeHeads.Locate, IsClaudeProcess, DateTimeOffset.UtcNow);
+
+    private async Task<LoomoRoomResult> StartParallelWorkAsync(LoomoCaller? caller, string name, string brief, string? directory)
+    {
+        if (caller?.Tab is { } callerTab && _splitTabs.ContainsKey(callerTab))
+            return new LoomoRoomResult(false, "This session was itself split off from another one, so it cannot split further. Do the work yourself.");
+        directory ??= caller?.Tab is { } own ? terminals.AllTabs.FirstOrDefault(t => t.Id == own)?.View.WorkingDirectory : null;
+        if (WorkspaceLookup.Folder(workspace, directory) is not { } start)
+            return new LoomoRoomResult(false, "That folder is not in the user's workspace (or does not exist). Pass cwd.");
+        if (!panes.IsShown(PaneKind.Terminal))
+            return new LoomoRoomResult(false, "The terminal pane is not shown right now, so nothing was started. Do the work yourself.");
+
+        var self = caller?.Tab is { } id ? hooks.SessionOf(id) ?? "" : "";
+        string settingsFile;
+        try
+        {
+            var (repository, busy) = await Task.Run(() => (GitWorkTreeHeads.Locate(start), PeersOf(self, start).Count(peer => peer.Busy)));
+            if (repository is not { } found)
+                return new LoomoRoomResult(false, "That folder is not in a git repository, so the work cannot get its own worktree. Do it yourself.");
+            if (busy >= ClaudeParallelWork.MaxBusyPeers)
+                return new LoomoRoomResult(false, $"{busy} other Claude Code sessions are already working in this repository. Do the work yourself, one piece after another.");
+            if (Directory.Exists(Path.Combine(found.Root, ".claude", "worktrees", name)))
+                return new LoomoRoomResult(false, $"A worktree named {name} already exists. Choose another name.");
+            settingsFile = await Task.Run(WriteLaunchSettings);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new LoomoRoomResult(false, $"Could not prepare the new session: {ex.Message}");
+        }
+
+        var tab = await panes.KeepFocusAsync(() => Task.FromResult(terminals.OpenInBackground(start, name)));
+        TerminalTraceLog.Current?.Tab(tab.Id, "claude-split", name);
+        if (!await TerminalPrompt.WaitForFirstAsync(tab, TerminalPromptTimeout))
+        {
+            ToastService.Error($"Claude が作業「{name}」を分けようとしましたが、ターミナルの準備が間に合わず、始めていません");
+            return new LoomoRoomResult(false, "A new terminal tab was opened, but its shell did not become ready in time, so nothing was started.");
+        }
+        _splitTabs[tab.Id] = 0;   // claude が起きて SessionStart が届く前に
+        if (!tab.View.SendTerminalInput(ParallelWorkCommand.Line(name, brief, settingsFile) + "\r"))
+            return new LoomoRoomResult(false, "A new terminal tab was opened, but the session could not be started in it.");
+        ToastService.Info($"Claude が作業を分け、ターミナルの「{name}」で始めました");
+        return new LoomoRoomResult(true,
+            $"Starting another Claude Code session in the new terminal tab \"{name}\", on branch worktree-{name} in its own worktree. "
+            + "It reports to the user, not to you. Do not do that piece yourself.");
+    }
+
+    private static string WriteLaunchSettings()
+    {
+        var path = Path.Combine(LoomoDataPaths.Local, "claude", "parallel-work-settings.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        if (!File.Exists(path) || File.ReadAllText(path) != ClaudeParallelWork.LaunchSettings)
+            File.WriteAllText(path, ClaudeParallelWork.LaunchSettings);
+        return path;
     }
 
     /// <summary>このファイルに宛てた、まだ Claude に渡していない指摘の印（行ごと）。</summary>
@@ -409,16 +496,21 @@ internal sealed class LoomoMcpFeature(
         var count = 0;
         foreach (var pid in pids)
         {
-            try
-            {
-                using var process = System.Diagnostics.Process.GetProcessById(pid);
-                if (process.ProcessName is var name
-                    && (name.Equals("claude", StringComparison.OrdinalIgnoreCase) || name.Equals("node", StringComparison.OrdinalIgnoreCase)))
-                    count++;
-            }
-            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { }
+            if (IsClaudeProcess(pid))
+                count++;
         }
         return count;
+    }
+
+    private static bool IsClaudeProcess(int pid)
+    {
+        try
+        {
+            using var process = System.Diagnostics.Process.GetProcessById(pid);
+            return process.ProcessName is var name
+                && (name.Equals("claude", StringComparison.OrdinalIgnoreCase) || name.Equals("node", StringComparison.OrdinalIgnoreCase));
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { return false; }
     }
 
     /// <summary>フック（§45.3 P0a）。承認待ち・セッションの結び付けを UI へ渡す。UserPromptSubmit は知らせを添える。
@@ -431,13 +523,15 @@ internal sealed class LoomoMcpFeature(
         if (name is "UserPromptSubmit" or "Stop" && caller.Tab is { } turnTab && !caller.Nested)
             dispatcher.BeginInvoke(() => hooks.Receive(turnTab, hookEvent));
         if (name == "UserPromptSubmit")
-            return Task.FromResult(NoteForPrompt(hookEvent));
+            return Task.FromResult(NoteForPrompt(caller, hookEvent));
         if (name == "Stop")
             return Task.FromResult<JsonObject?>(null);
         if (name == "PreToolUse")
             return UnsavedNoteAsync(hookEvent);
         if (caller.Tab is { } tab && !caller.Nested)
             dispatcher.BeginInvoke(() => hooks.Receive(tab, hookEvent));
+        if (name == "SessionStart")
+            return Task.FromResult(GuideForSession(caller, hookEvent));
         return Task.FromResult<JsonObject?>(null);
     }
 
@@ -500,6 +594,10 @@ internal sealed class LoomoMcpFeature(
 
         public Task<LoomoRoomResult> OpenTerminalAsync(string? directory, string? command, string? name)
             => OnUi(() => feature.OpenTerminalAsync(directory, command, name));
+
+        public bool ParallelWorkEnabled => feature.ParallelWork;
+        public Task<LoomoRoomResult> StartParallelWorkAsync(LoomoCaller? caller, string name, string brief, string? directory)
+            => OnUi(() => feature.StartParallelWorkAsync(caller, name, brief, directory));
 
         public Task<LoomoRoomResult> ShowChangesAsync() => OnUi(feature.ShowChangesAsync);
     }

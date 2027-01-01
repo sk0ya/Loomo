@@ -50,6 +50,9 @@ internal sealed class ClaudeHooksFeature(
     private readonly ClaudeReplyReader _replies = new(
         paneActivity, tabId => terminals.AllTabs.Any(tab => tab.Id == tabId), ClaudeReplyJudge.AskAsync);
 
+    /// <summary>そのタブの Claude のセッション（分からなければ null）。</summary>
+    public string? SessionOf(Guid tabId) => paneActivity.AgentSessionOf(tabId)?.SessionId;
+
     public void Start()
     {
         try

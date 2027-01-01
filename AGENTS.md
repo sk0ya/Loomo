@@ -187,7 +187,8 @@ tools that **place things in front of the human** (`show_file` / `show_url` / `s
 read-only `viewer_guide` / `what_human_sees` / `browser_errors` (what the human is looking at; §45.5) / `grabble_notes` (the human's notes in the Grabble pane) / `template_guide` (the human's file templates, §3) / `terminal_output`
 (what the human ran in the visible terminals, the caller's own tab left out, secrets masked; listed only when the setting is on),
 plus `open_terminal` (a **new** terminal tab, not brought to the front, with at most one single-line command typed
-once its first prompt appears), and nothing else — no typing into an existing terminal tab, no closing tabs, no layout changes, no
+once its first prompt appears) and `start_parallel_work` (hands one independent piece of work to a new Claude Code session in its own worktree and
+new terminal tab, §38.13; listed only when the setting is on; always start it through this tool — plain `claude --worktree` branches from origin and loses unpushed commits), and nothing else — no typing into an existing terminal tab, no closing tabs, no layout changes, no
 focus stealing, no file-writing tools. Loomo never writes the
 user's Claude config for it; the user registers once via the palette command. Claude Code reaches it through the
 stdio bridge `src/Loomo.McpBridge` (copied to `%LOCALAPPDATA%/Loomo/mcp-bridge/`), which re-reads

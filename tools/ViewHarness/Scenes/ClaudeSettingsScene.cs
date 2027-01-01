@@ -18,7 +18,7 @@ public sealed class ClaudeSettingsScene : IScene
 
     public string Name => "claude-settings";
     public string Description => "設定の Claude Code 欄（本物の ClaudeCodeSettingsSection）：既定・項目を入れ替えた状態";
-    public Size Size => new(560, 440);
+    public Size Size => new(560, 540);
 
     public FrameworkElement Build()
     {
@@ -36,6 +36,7 @@ public sealed class ClaudeSettingsScene : IScene
     {
         var vm = _appearance!;
         yield return new SceneStep("terminal-on", () => vm.ClaudeReadsTerminalOutput = true);
+        yield return new SceneStep("parallel-off", () => vm.ClaudeParallelWork = false);
         yield return new SceneStep("ide-off", () => vm.ClaudeCodeIdeIntegration = false);
     }
 }

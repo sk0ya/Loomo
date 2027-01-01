@@ -39,6 +39,34 @@ public static class GitWorkTreeHeads
         return null;
     }
 
+    /// <summary>フォルダー → それを含むワークツリーの根と、リポジトリ本体の <c>.git</c>（ワークツリー同士で同じになる）。
+    /// Git の外・読めないときは null。</summary>
+    public static (string Root, string CommonDir)? Locate(string? directory)
+    {
+        if (string.IsNullOrWhiteSpace(directory))
+            return null;
+        try
+        {
+            for (var dir = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory)); !string.IsNullOrEmpty(dir); dir = Path.GetDirectoryName(dir))
+            {
+                var dotGit = Path.Combine(dir, ".git");
+                if (Directory.Exists(dotGit))
+                    return (dir, dotGit);
+                if (!File.Exists(dotGit))
+                    continue;
+                if (ReadGitDirPointer(dotGit, dir) is not { } gitDir)
+                    return null;
+                // ワークツリーの git ディレクトリには、本体の .git を指す commondir がある（サブモジュールには無い）。
+                var common = Path.Combine(gitDir, "commondir");
+                return (dir, Path.TrimEndingDirectorySeparator(File.Exists(common)
+                    ? Path.GetFullPath(Path.Combine(gitDir, File.ReadAllText(common).Trim()))
+                    : Path.GetFullPath(gitDir)));
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { }
+        return null;
+    }
+
     /// <summary><c>ref: refs/heads/feature/x</c> → <c>feature/x</c>。切り離した HEAD（ハッシュ）は null。</summary>
     public static string? BranchFromHead(string head)
     {

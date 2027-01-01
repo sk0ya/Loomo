@@ -69,6 +69,14 @@ public interface ILoomoRoomHost
     Task<LoomoRoomResult> OpenTerminalAsync(string? directory, string? command, string? name)
         => Task.FromResult(new LoomoRoomResult(false, "Not available in this build."));
 
+    /// <summary><c>start_parallel_work</c> を出すか（設定「独立した作業を Claude に並行して進めさせる」）。切の間は道具の一覧に出さない。</summary>
+    bool ParallelWorkEnabled => false;
+
+    /// <summary>独立した作業を 1 つ、別のワークツリーの新しい Claude に任せる（§38.13）。新しいタブに起動の 1 行だけを打つ
+    /// （前に出さない・フォーカスを奪わない）。引数の形は <see cref="LoomoMcpTools"/> が確かめてから渡す。</summary>
+    Task<LoomoRoomResult> StartParallelWorkAsync(LoomoCaller? caller, string name, string brief, string? directory)
+        => Task.FromResult(new LoomoRoomResult(false, "Not available in this build."));
+
     /// <summary>
     /// 橋が名乗った居場所（環境変数のタブ・claude から上へたどった PID）から、この Loomo の客か・どのタブかを決める
     /// （§45.3 P0b・P0c）。自分のタブのシェルが祖先に無ければ null——橋は次の Loomo へ尋ねる。サーバーのスレッドから呼ばれる。
@@ -247,7 +255,7 @@ public sealed class LoomoMcpServer : IDisposable
             case "ping":
                 return (200, Result(id, new JsonObject()));
             case "tools/list":
-                return (200, Result(id, new JsonObject { ["tools"] = LoomoMcpTools.List(_host.TerminalOutputEnabled) }));
+                return (200, Result(id, new JsonObject { ["tools"] = LoomoMcpTools.List(_host.TerminalOutputEnabled, _host.ParallelWorkEnabled) }));
             case "tools/call":
                 var outcome = await _tools.CallAsync(
                     parameters?["name"]?.GetValue<string>() ?? "", parameters?["arguments"] as JsonObject, caller).ConfigureAwait(false);
@@ -486,12 +494,13 @@ public sealed class LoomoMcpTools(ILoomoRoomHost host)
     public const string Instructions =
         "Loomo is the room (editor, browser, diff panes) the user is sitting in while talking to you. "
         + "These tools put something in front of the user so they can look at it; they never close or rearrange anything, "
-        + "and the only thing they type is the one command you give open_terminal, into the new tab it opens. "
+        + "and the only thing they type is one command line, into a new tab that open_terminal or start_parallel_work opens. "
         + "Use them sparingly, when pointing at a specific place is clearer than describing it: at most one or two per reply. "
         + "When the user asks for a small tool, view or dashboard inside the room, grow a \"viewer\": call viewer_guide, write the files it describes, then call show_viewer.";
 
     /// <summary>道具の一覧。<paramref name="includeTerminalOutput"/> が偽なら <c>terminal_output</c> を出さない（呼ばれて断るのではなく、見えない）。</summary>
-    public static JsonArray List(bool includeTerminalOutput = false)
+    /// <param name="includeParallelWork">偽なら <c>start_parallel_work</c> を出さない。</param>
+    public static JsonArray List(bool includeTerminalOutput = false, bool includeParallelWork = false)
     {
         var tools = BaseList();
         if (includeTerminalOutput)
@@ -500,6 +509,19 @@ public sealed class LoomoMcpTools(ILoomoRoomHost host)
                 + "(newest first; your own terminal tab is left out; secrets are masked; long output keeps its end). Read-only. "
                 + "Call it when the user refers to something they ran (\"the build failed\", \"fix the error from the tests\") instead of asking them to paste it.",
                 new JsonObject()));
+        if (includeParallelWork)
+            tools.Add(Tool("start_parallel_work",
+                "Hand one independent piece of the user's request to another Claude Code session, which starts right away in its own git worktree "
+                + "(branched from the current commit) in a new, visible terminal tab. Use it when the request contains two or more sizeable pieces "
+                + "that do not wait for each other and do not touch the same files; keep one piece yourself. Not for small or sequential work, "
+                + "and not for lookups whose result you need: nothing comes back to you, the other session reports to the user. "
+                + "Uncommitted changes are not carried over. Tell the user in one line what you handed over.",
+                new JsonObject
+                {
+                    ["name"] = new JsonObject { ["type"] = "string", ["description"] = "Short name for the worktree and tab: lowercase ASCII letters, digits and hyphens, at most 40 characters, e.g. \"fix-login-timeout\"." },
+                    ["brief"] = new JsonObject { ["type"] = "string", ["description"] = $"The whole task, self-contained, in the user's language (the other session cannot see this conversation): goal, where to look, decisions already made, what not to touch, when it is done. At most {ClaudeParallelWork.MaxBriefLength} characters; line breaks become spaces." },
+                    ["cwd"] = new JsonObject { ["type"] = "string", ["description"] = "Folder in the git repository to branch from: absolute, or relative to the workspace. Optional (the folder of your own terminal tab)." },
+                }, "name", "brief"));
         return tools;
     }
 
@@ -644,6 +666,10 @@ public sealed class LoomoMcpTools(ILoomoRoomHost host)
                     return await host.ShowViewerAsync(viewer).ConfigureAwait(false);
                 case "open_terminal":
                     return await OpenTerminalAsync(arguments).ConfigureAwait(false);
+                case "start_parallel_work":
+                    return host.ParallelWorkEnabled
+                        ? await StartParallelWorkAsync(arguments, caller).ConfigureAwait(false)
+                        : new LoomoRoomResult(false, "The user has turned parallel work off in Loomo's settings. Do the work yourself.");
                 case "show_diff":
                     return await ShowDiffAsync(arguments, caller).ConfigureAwait(false);
                 default:
@@ -654,6 +680,19 @@ public sealed class LoomoMcpTools(ILoomoRoomHost host)
         {
             return new LoomoRoomResult(false, $"Loomo could not do that: {ex.Message}");
         }
+    }
+
+    private Task<LoomoRoomResult> StartParallelWorkAsync(JsonObject? arguments, LoomoCaller? caller)
+    {
+        if (Blank(Text(arguments, "name")) is not { } name || !ClaudeParallelWork.IsValidName(name))
+            return Task.FromResult(new LoomoRoomResult(false, "name must be lowercase ASCII letters, digits and hyphens, at most 40 characters."));
+        if (Blank(Text(arguments, "brief")) is not { } brief)
+            return Task.FromResult(new LoomoRoomResult(false, "brief is required."));
+        // 改行とタブは起動の行を組むときに空白へ。そのほかの制御文字は端末への命令になりうるので断る。
+        if (brief.Length > ClaudeParallelWork.MaxBriefLength || brief.Any(c => char.IsControl(c) && c is not ('\r' or '\n' or '\t')))
+            return Task.FromResult(new LoomoRoomResult(false,
+                $"brief must be at most {ClaudeParallelWork.MaxBriefLength} characters, without control characters."));
+        return host.StartParallelWorkAsync(caller, name, brief.Replace('\t', ' '), Blank(Text(arguments, "cwd")));
     }
 
     /// <summary>打つのは 1 行だけ：改行・制御文字があれば断る（改行は Enter になり、2 つ目のコマンドが黙って走る）。</summary>

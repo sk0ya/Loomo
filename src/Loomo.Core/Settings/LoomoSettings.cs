@@ -61,6 +61,10 @@ public sealed class LoomoSettings
     /// 既定は切（出力には秘密が流れやすい。伏せはするが、読ませるかは人間が決める）。</summary>
     public bool ClaudeReadsTerminalOutput { get; set; } = false;
 
+    /// <summary>Loomo の中の Claude に、独立した作業を別のワークツリーの Claude へ分けさせる（§38.13）。分ける目安と、同じリポジトリで
+    /// 動いているほかの Claude をフックで知らせ、MCP の <c>start_parallel_work</c> を見せる。既定は ON。</summary>
+    public bool ClaudeParallelWork { get; set; } = true;
+
     /// <summary>Git ペインの下段「コミット詳細」（選択コミットの <c>git show --stat</c>）を表示するか。
     /// 既定は表示。Git ペインのタイトル領域のトグルからここへ書き戻され、次回起動でも保たれる。</summary>
     public bool GitCommitDetailVisible { get; set; } = true;

@@ -25,7 +25,7 @@ internal sealed class SettingsSync(
     private static readonly HashSet<string> OfAppearance =
     [
         "theme", "userTheme", "accentColor", "appearance", "paneOpenBehavior", "paneSubDirection", "persistentTerminalSessions",
-        "notifyLongTerminalCommands", "claudeCodeIdeIntegration", "claudeReadsTerminalOutput",
+        "notifyLongTerminalCommands", "claudeCodeIdeIntegration", "claudeReadsTerminalOutput", "claudeParallelWork",
     ];
 
     private readonly List<SingleFileWatcher> _watchers = [];

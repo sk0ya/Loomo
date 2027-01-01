@@ -92,6 +92,7 @@ public sealed partial class AppearanceViewModel : ObservableObject
     [ObservableProperty] private bool _notifyLongTerminalCommands;
     [ObservableProperty] private bool _claudeCodeIdeIntegration;
     [ObservableProperty] private bool _claudeReadsTerminalOutput;
+    [ObservableProperty] private bool _claudeParallelWork;
 
     /// <summary>アクセント上書きを反映中の再入を防ぐフラグ（コンボ選択 ⇄ AccentColor の往復ループ回避）。</summary>
     private bool _syncingAccent;
@@ -215,6 +216,7 @@ public sealed partial class AppearanceViewModel : ObservableObject
         _notifyLongTerminalCommands = _settings.NotifyLongTerminalCommands;
         _claudeCodeIdeIntegration = _settings.ClaudeCodeIdeIntegration;
         _claudeReadsTerminalOutput = _settings.ClaudeReadsTerminalOutput;
+        _claudeParallelWork = _settings.ClaudeParallelWork;
     }
 #pragma warning restore MVVMTK0034
 
@@ -359,6 +361,11 @@ public sealed partial class AppearanceViewModel : ObservableObject
         Change(_settings.ClaudeReadsTerminalOutput, value, v => _settings.ClaudeReadsTerminalOutput = v, value
             ? "ターミナルの出力を Claude が読めるようにしました（次に起動した claude から）"
             : "ターミナルの出力を Claude に読ませないようにしました", repaint: false);
+
+    partial void OnClaudeParallelWorkChanged(bool value) =>
+        Change(_settings.ClaudeParallelWork, value, v => _settings.ClaudeParallelWork = v, value
+            ? "独立した作業を Claude が並行して進めるようにしました（次に起動した claude から）"
+            : "Claude に作業を分けさせないようにしました（次に起動した claude から）", repaint: false);
 
     partial void OnClaudeCodeIdeIntegrationChanged(bool value) =>
         Change(_settings.ClaudeCodeIdeIntegration, value, v => _settings.ClaudeCodeIdeIntegration = v, value
