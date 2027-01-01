@@ -554,7 +554,7 @@ internal sealed partial class BoxWindow : Window, IBoxView
         if (SearchItem.Visibility != Visibility.Visible)
         {
             TabScroll.MaxWidth = Math.Max(120, free);
-            Resources["TabNameWidth"] = Math.Clamp(TabScroll.MaxWidth - 82, 44, 220);
+            Resources["TabNameWidth"] = Math.Clamp(TabScroll.MaxWidth - 58, 44, 220);
             return;
         }
         var box = SearchBox.Width + SearchBox.Margin.Right;
@@ -562,7 +562,7 @@ internal sealed partial class BoxWindow : Window, IBoxView
         SearchBox.Visibility = open && !_box.AtStart ? Visibility.Visible : Visibility.Collapsed;
         SearchButton.Visibility = open || _box.AtStart ? Visibility.Collapsed : Visibility.Visible;
         TabScroll.MaxWidth = Math.Max(120, free - (_box.AtStart ? 0 : open ? box : SearchButton.Width));
-        Resources["TabNameWidth"] = Math.Clamp(TabScroll.MaxWidth - 82, 44, 220);   // 82：印・× と余白
+        Resources["TabNameWidth"] = Math.Clamp(TabScroll.MaxWidth - 58, 44, 220);   // 58：印と余白
     }
 
     private void OnTabWheel(object sender, MouseWheelEventArgs e)

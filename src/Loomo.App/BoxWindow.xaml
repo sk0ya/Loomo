@@ -49,8 +49,8 @@
                     </ContextMenu>
                 </Border.ContextMenu>
                 <Grid>
-                    <!-- 最小幅は、重ねて出す × が短い名前のタブを覆い、選ぶつもりで閉じてしまわないため。 -->
-                    <Button x:Name="Name" MinHeight="26" MinWidth="76" Padding="8,0" Style="{StaticResource BranchMenuItem}"
+                    <!-- 閉じるボタンは置かない：選ぶつもりで部屋ごと閉じてしまわないため。閉じるのは中クリックか右クリックから。 -->
+                    <Button x:Name="Name" MinHeight="26" MinWidth="48" Padding="8,0" Style="{StaticResource BranchMenuItem}"
                             Foreground="{DynamicResource FgDim}" Click="OnTabClick"
                             AutomationProperties.Name="{Binding SpokenName}">
                         <StackPanel Orientation="Horizontal">
@@ -71,20 +71,9 @@
                                        MaxWidth="{DynamicResource TabNameWidth}" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
                     </Button>
-                    <!-- 選んでいないタブの × は、カーソルを載せたときだけ名前の端に重ねて出す（場所を空けておかない）。 -->
-                    <Border x:Name="Close" HorizontalAlignment="Right" CornerRadius="4" Background="{DynamicResource ActivityBarBg}"
-                            Visibility="Collapsed">
-                        <Button Width="20" Height="26" Style="{StaticResource IconButton}"
-                                ToolTip="閉じる" AutomationProperties.Name="閉じる" Click="OnTabClose">
-                            <Path Style="{StaticResource BarIcon}" Data="M0,0 L7,7 M0,7 L7,0" />
-                        </Button>
-                    </Border>
                 </Grid>
             </Border>
             <DataTemplate.Triggers>
-                <Trigger SourceName="Tab" Property="IsMouseOver" Value="True">
-                    <Setter TargetName="Close" Property="Visibility" Value="Visible" />
-                </Trigger>
                 <DataTrigger Binding="{Binding IsPaired}" Value="True">
                     <Setter TargetName="Paired" Property="Visibility" Value="Visible" />
                 </DataTrigger>
@@ -97,9 +86,6 @@
                 <DataTrigger Binding="{Binding IsActive}" Value="True">
                     <Setter TargetName="Tab" Property="Background" Value="{DynamicResource BgAlt}" />
                     <Setter TargetName="Name" Property="Foreground" Value="{DynamicResource Fg}" />
-                    <Setter TargetName="Name" Property="Padding" Value="8,0,24,0" />
-                    <Setter TargetName="Close" Property="Background" Value="Transparent" />
-                    <Setter TargetName="Close" Property="Visibility" Value="Visible" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding HasEnded}" Value="True">
                     <Setter TargetName="Name" Property="Opacity" Value="0.55" />

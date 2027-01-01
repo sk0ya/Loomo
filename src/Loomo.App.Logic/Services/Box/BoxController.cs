@@ -383,7 +383,7 @@ internal sealed partial class BoxController : IDisposable
         Select(room);
     }
 
-    /// <summary>タブの ×。その部屋だけを閉じる。最後の 1 つなら、ほかに Loomo の窓があるときは窓ごと閉じ、
+    /// <summary>その部屋だけを閉じる（タブの中クリック・右クリック・キー）。最後の 1 つなら、ほかに Loomo の窓があるときは窓ごと閉じ、
     /// 無ければ開始画面へ戻す。</summary>
     public void CloseRoom(BoxRoom room)
     {

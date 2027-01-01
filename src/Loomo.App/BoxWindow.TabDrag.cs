@@ -25,14 +25,8 @@ internal sealed partial class BoxWindow
     private Dictionary<int, int?> _boxOf = [];
     private int[] _otherBoxes = [];
 
-    private void OnTabPressed(object sender, MouseButtonEventArgs e)
-    {
-        // × の上から始まる動きはドラッグにしない。
-        for (var at = e.OriginalSource as DependencyObject; at is not null && at != sender; at = VisualTreeHelper.GetParent(at))
-            if (at is FrameworkElement { Name: "Close" })
-                return;
+    private void OnTabPressed(object sender, MouseButtonEventArgs e) =>
         (_pressed, _pressedAt) = (RoomOf(sender), e.GetPosition(this));
-    }
 
     protected override void OnPreviewMouseMove(MouseEventArgs e)
     {
