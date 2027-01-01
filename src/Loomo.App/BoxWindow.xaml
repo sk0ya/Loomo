@@ -122,8 +122,11 @@
                         </ContextMenu>
                     </Button.ContextMenu>
                     <StackPanel Orientation="Horizontal">
-                        <Image Width="18" Height="18" Source="/sk0ya.Loomo.Room;component/Assets/Loomo.ico"
-                               RenderOptions.BitmapScalingMode="HighQuality" />
+                        <!-- L の判子。テーマのアクセントの色に合わせて変わる。 -->
+                        <Grid Width="18" Height="18">
+                            <Rectangle Margin="1" RadiusX="2" RadiusY="2" Fill="{DynamicResource Accent}" />
+                            <Path Fill="{DynamicResource AccentFg}" Data="M5,4 V14 H13 V11 H8 V4 Z" />
+                        </Grid>
                         <Path Style="{StaticResource BarIcon}" VerticalAlignment="Center" Margin="6,1,0,0" Data="M0,0 L3.5,3.5 L7,0" />
                     </StackPanel>
                 </Button>
