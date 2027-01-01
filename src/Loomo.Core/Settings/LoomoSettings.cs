@@ -162,7 +162,7 @@ public enum FileMoveReferenceUpdate
 }
 
 /// <summary>箱のタイトルバーの項目（"running" など）の、ワークスペースのタブの左右の並びと、隠した項目。
-/// 空なら既定の並び。載っていない項目は既定の側の末尾に出る（アプリの更新で項目が増えても消えない）。</summary>
+/// 空なら既定の並び。載っていない項目は右の末尾に出る（アプリの更新で項目が増えても消えない）。</summary>
 public sealed class TitleBarSettings
 {
     public List<string> Left { get; set; } = [];

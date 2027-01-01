@@ -24,7 +24,7 @@ public sealed class TitleBarViewModel : ObservableObject
 {
     public const string Running = "running", WorkItems = "workitems", Files = "files", Search = "search", Tile = "tile";
 
-    private static readonly string[] DefaultLeft = [Running, WorkItems, Files], DefaultRight = [Search, Tile];
+    private static readonly string[] DefaultRight = [Running, WorkItems, Files, Search, Tile];
 
     private readonly LoomoSettings _settings;
     private readonly SettingsStore? _store;
@@ -132,14 +132,13 @@ public sealed class TitleBarViewModel : ObservableObject
         Changed?.Invoke();
     }
 
-    /// <summary>保存された並びに、知らない ID を捨て、まだ載っていない項目を既定の側の末尾へ足す。</summary>
+    /// <summary>保存された並びに、知らない ID を捨て、まだ載っていない項目を既定の側（右）の末尾へ足す。</summary>
     private void Arrange()
     {
         var placed = new HashSet<string>();
         List<string> Known(IEnumerable<string> ids) => ids.Where(id => Items.Any(i => i.Id == id) && placed.Add(id)).ToList();
         var left = Known(_settings.TitleBar.Left);
         var right = Known(_settings.TitleBar.Right);
-        left.AddRange(Known(DefaultLeft));
         right.AddRange(Known(DefaultRight));
         (Left, Right) = (left, right);
     }

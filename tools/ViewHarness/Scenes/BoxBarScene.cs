@@ -116,8 +116,8 @@ public sealed class BoxBarScene : IScene
         {
             ((TextBox)_window.FindName("SearchInput")).Clear();
             Show(("Loomo", true, false, false), ("Editor", false, false, false));
-            _titleBar.Move(TitleBarViewModel.Search, -1, _ => true);
-            _titleBar.Move(TitleBarViewModel.Running, 1, _ => true);
+            _titleBar.Place(TitleBarViewModel.Search, right: false, before: null);
+            _titleBar.Place(TitleBarViewModel.Files, right: false, before: null);
             _titleBar.Items[1].IsShown = false;
             Refresh();
         }),

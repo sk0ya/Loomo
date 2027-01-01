@@ -11,12 +11,12 @@ public sealed class TitleBarTests
     private static bool All(string id) => true;
 
     [Fact]
-    public void 既定は_一覧の3つがタブの左_検索と並べ方が右()
+    public void 既定は_全部がタブの右()
     {
         var sut = new TitleBarViewModel(new LoomoSettings());
 
-        Assert.Equal(["running", "workitems", "files"], sut.Left);
-        Assert.Equal(["search", "tile"], sut.Right);
+        Assert.Empty(sut.Left);
+        Assert.Equal(["running", "workitems", "files", "search", "tile"], sut.Right);
         Assert.All(sut.Items, item => Assert.True(item.IsShown));
     }
 
@@ -25,12 +25,12 @@ public sealed class TitleBarTests
     {
         var sut = new TitleBarViewModel(new LoomoSettings());
 
-        sut.Move("files", 1, All);
-        Assert.Equal(["running", "workitems"], sut.Left);
-        Assert.Equal(["files", "search", "tile"], sut.Right);
+        sut.Move("running", -1, All);
+        Assert.Equal(["running"], sut.Left);
+        Assert.Equal(["workitems", "files", "search", "tile"], sut.Right);
 
         sut.Move("files", 1, All);
-        Assert.Equal(["search", "files", "tile"], sut.Right);
+        Assert.Equal(["workitems", "search", "files", "tile"], sut.Right);
 
         Assert.False(sut.CanMove("running", -1, All));
         Assert.False(sut.CanMove("tile", 1, All));
@@ -43,9 +43,7 @@ public sealed class TitleBarTests
 
         Assert.False(sut.CanMove("search", 1, id => id != "tile"));
         sut.Move("search", -1, id => id != "files");
-        Assert.Equal(["running", "workitems", "files", "search"], sut.Left);
-        sut.Move("search", -1, id => id != "files");
-        Assert.Equal(["running", "search", "workitems", "files"], sut.Left);
+        Assert.Equal(["running", "search", "workitems", "files", "tile"], sut.Right);
     }
 
     [Fact]
@@ -53,8 +51,10 @@ public sealed class TitleBarTests
     {
         var sut = new TitleBarViewModel(new LoomoSettings());
         sut.Items.Single(i => i.Id == "tile").IsShown = false;
-        Assert.Equal(["search"], sut.ShownRight.Select(i => i.Id));
+        Assert.Equal(["running", "workitems", "files", "search"], sut.ShownRight.Select(i => i.Id));
 
+        foreach (var id in new[] { "running", "workitems", "files" })
+            sut.Place(id, right: false, before: null);
         sut.Place("tile", right: false, before: "running");
         Assert.Equal(["tile", "running", "workitems", "files"], sut.ShownLeft.Select(i => i.Id));
 
@@ -70,27 +70,27 @@ public sealed class TitleBarTests
     }
 
     [Fact]
-    public void 並びと出し入れはファイルに残り_知らない項目は捨て_増えた項目は既定の側へ足す()
+    public void 並びと出し入れはファイルに残り_知らない項目は捨て_増えた項目は右へ足す()
     {
         var path = Path.GetTempFileName();
         try
         {
             var settings = new LoomoSettings();
             var sut = new TitleBarViewModel(settings, new SettingsStore(path));
-            sut.Move("search", -1, All);
+            sut.Place("search", right: false, before: null);
             sut.Items.Single(i => i.Id == "workitems").IsShown = false;
 
             var loaded = new LoomoSettings();
             new SettingsStore(path).Load(loaded);
             var restored = new TitleBarViewModel(loaded);
-            Assert.Equal(["running", "workitems", "files", "search"], restored.Left);
+            Assert.Equal(["search"], restored.Left);
             Assert.False(restored.Items.Single(i => i.Id == "workitems").IsShown);
 
             loaded.TitleBar.Left = ["むかしの項目", "search"];
             loaded.TitleBar.Right = ["search"];
             var arranged = new TitleBarViewModel(loaded);
-            Assert.Equal(["search", "running", "workitems", "files"], arranged.Left);
-            Assert.Equal(["tile"], arranged.Right);
+            Assert.Equal(["search"], arranged.Left);
+            Assert.Equal(["running", "workitems", "files", "tile"], arranged.Right);
         }
         finally { File.Delete(path); }
     }
