@@ -52,7 +52,7 @@ public partial class TabsView : UserControl
     // ＋ は左クリックで種別メニューを開く（右クリック専用にすると押しても何も起きないボタンになる）。
     private void OnNewTabButtonClick(object sender, RoutedEventArgs e)
     {
-        ShowNewTabItems(null);
+        FillNewTabMenu(null);
         NewTabMenu.PlacementTarget = TabsNewButton;
         NewTabMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
         NewTabMenu.IsOpen = true;
@@ -68,7 +68,7 @@ public partial class TabsView : UserControl
             e.Handled = true;
             return;
         }
-        ShowNewTabItems(at switch
+        FillNewTabMenu(at switch
         {
             TabKindRowViewModel group => group.Kind,
             TabDomainGroupViewModel => TabEntryKind.Browser,
@@ -76,12 +76,52 @@ public partial class TabsView : UserControl
         });
     }
 
-    /// <summary>「新しい…」のメニューを、指定した種別の項目だけにする（null は全部）。</summary>
-    internal void ShowNewTabItems(TabEntryKind? kind)
+    /// <summary>「新しい…」のメニューの中身を入れる。種別を指定しなければ種別ごとの 4 つ（エディタ ▸・ブラウザ ▸・ターミナル ▸・Viewer）、
+    /// 指定すればその種別の中身だけを直接並べる。</summary>
+    internal void FillNewTabMenu(TabEntryKind? kind)
     {
-        NewTabMenu.DataContext = DataContext;
-        foreach (var item in NewTabMenu.Items.OfType<MenuItem>())
-            item.Visibility = kind is null || Equals(item.Tag, kind) ? Visibility.Visible : Visibility.Collapsed;
+        NewTabMenu.Items.Clear();
+        if (DataContext is not TabsViewModel vm) return;
+        if (kind is { } only)
+        {
+            foreach (var item in NewItems(vm, only)) NewTabMenu.Items.Add(item);
+            return;
+        }
+        foreach (var group in vm.Kinds)
+        {
+            var items = NewItems(vm, group.Kind);
+            if (group.Kind == TabEntryKind.Viewer)
+            {
+                foreach (var item in items) NewTabMenu.Items.Add(item);
+                continue;
+            }
+            var parent = new MenuItem { Header = group.Label };
+            foreach (var item in items) parent.Items.Add(item);
+            NewTabMenu.Items.Add(parent);
+        }
+    }
+
+    private static MenuItem[] NewItems(TabsViewModel vm, TabEntryKind kind)
+    {
+        var tab = new MenuItem { Header = "新しいタブ", Command = vm.NewTabCommand, CommandParameter = kind };
+        switch (kind)
+        {
+            case TabEntryKind.Editor:
+                // 名前（拡張子）を決めて、ディスクに作ってから開く。作る場所は前に出ているエディタのファイルの隣。
+                return [tab, new MenuItem { Header = "新しいファイル…（名前を決めて作る）", Command = vm.NewEditorFileCommand }];
+            case TabEntryKind.Terminal:
+                return [tab, new MenuItem
+                {
+                    Header = "新しいタブで Claude Code を起動", Command = vm.NewClaudeCommand,
+                    ToolTip = "前に出ているターミナルと同じフォルダーで起動します",
+                }];
+            case TabEntryKind.Viewer:
+                // パスを渡すと Loomo が見せ方を決める（§44.2）。押すと Viewer ペインに入力のカードが出る。
+                tab.Header = "新しい Viewer…（パスを指定して開く）";
+                return [tab];
+            default:
+                return [tab];
+        }
     }
 
     /// <summary>問い合わせ中の仮置き（XAML の最初の子が読む）。</summary>

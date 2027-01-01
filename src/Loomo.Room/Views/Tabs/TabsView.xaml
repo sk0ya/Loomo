@@ -642,9 +642,9 @@
                           AutomationProperties.AutomationId="TabsSettingsButton"
                           AutomationProperties.Name="TABS の設定" />
             <!-- 新しいタブ。どの種別かはここで選ぶ（並びは一覧と同じ エディタ → ブラウザ → ターミナル）。
-                 メニューは Click で開く——ContextMenu は視覚ツリーの外なので、開く側で DataContext を渡す。
+                 メニューは Click で開く。
                  同じメニューを一覧の空いている所の右クリックでも出し、グループの見出しの右クリックでは
-                 Tag がその種別の項目だけにする（OnListContextMenuOpening）。 -->
+                 その種別の中身だけを直接並べる（OnListContextMenuOpening）。 -->
             <Button x:Name="TabsNewButton" DockPanel.Dock="Right"
                     Style="{StaticResource TabsNewButton}"
                     VerticalAlignment="Center" Margin="4,0,0,0"
@@ -653,54 +653,8 @@
                     AutomationProperties.AutomationId="TabsNewButton"
                     AutomationProperties.Name="新しいタブ">
                 <Button.ContextMenu>
-                    <ContextMenu x:Name="NewTabMenu">
-                        <MenuItem Header="新しいエディタタブ" Tag="{x:Static vm:TabEntryKind.Editor}"
-                                  Command="{Binding NewTabCommand}"
-                                  CommandParameter="{x:Static vm:TabEntryKind.Editor}">
-                            <MenuItem.Icon>
-                                <Image Source="{Binding Kinds[0].Icon}" Width="16" Height="16" />
-                            </MenuItem.Icon>
-                        </MenuItem>
-                        <!-- 名前（拡張子）を決めて、ディスクに作ってから開く。作る場所は前に出ているエディタのファイルの隣。 -->
-                        <MenuItem Header="新しいファイル…（名前を決めて作る）" Tag="{x:Static vm:TabEntryKind.Editor}"
-                                  Command="{Binding NewEditorFileCommand}"
-                                  AutomationProperties.AutomationId="TabsNewEditorFileItem">
-                            <MenuItem.Icon>
-                                <Image Source="{Binding Kinds[0].Icon}" Width="16" Height="16" />
-                            </MenuItem.Icon>
-                        </MenuItem>
-                        <MenuItem Header="新しいブラウザタブ" Tag="{x:Static vm:TabEntryKind.Browser}"
-                                  Command="{Binding NewTabCommand}"
-                                  CommandParameter="{x:Static vm:TabEntryKind.Browser}">
-                            <MenuItem.Icon>
-                                <Image Source="{Binding Kinds[1].Icon}" Width="16" Height="16" />
-                            </MenuItem.Icon>
-                        </MenuItem>
-                        <MenuItem Header="新しいターミナルタブ" Tag="{x:Static vm:TabEntryKind.Terminal}"
-                                  Command="{Binding NewTabCommand}"
-                                  CommandParameter="{x:Static vm:TabEntryKind.Terminal}">
-                            <MenuItem.Icon>
-                                <Image Source="{Binding Kinds[2].Icon}" Width="16" Height="16" />
-                            </MenuItem.Icon>
-                        </MenuItem>
-                        <MenuItem Header="新しいタブで Claude Code を起動" Tag="{x:Static vm:TabEntryKind.Terminal}"
-                                  ToolTip="前に出ているターミナルと同じフォルダーで起動します"
-                                  Command="{Binding NewClaudeCommand}"
-                                  AutomationProperties.AutomationId="TabsNewClaudeItem">
-                            <MenuItem.Icon>
-                                <Image Source="{Binding Kinds[2].Icon}" Width="16" Height="16" />
-                            </MenuItem.Icon>
-                        </MenuItem>
-                        <!-- Viewer（§44.2）：パスを渡すと Loomo が見せ方を決める。押すと Viewer ペインに入力のカードが出る。 -->
-                        <MenuItem Header="新しい Viewer…（パスを指定して開く）" Tag="{x:Static vm:TabEntryKind.Viewer}"
-                                  Command="{Binding NewTabCommand}"
-                                  CommandParameter="{x:Static vm:TabEntryKind.Viewer}"
-                                  AutomationProperties.AutomationId="TabsNewViewerItem">
-                            <MenuItem.Icon>
-                                <Image Source="{Binding Kinds[3].Icon}" Width="16" Height="16" />
-                            </MenuItem.Icon>
-                        </MenuItem>
-                    </ContextMenu>
+                    <!-- 中身は開くときに入れる（FillNewTabMenu）。 -->
+                    <ContextMenu x:Name="NewTabMenu" />
                 </Button.ContextMenu>
             </Button>
             <TextBlock Style="{StaticResource PanelHeader}" Padding="0" Text="Tabs"
