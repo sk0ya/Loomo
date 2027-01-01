@@ -60,6 +60,12 @@ public sealed class TerminalTraceLog
     public void Box(string kind, string front, bool raised, bool giving, bool holds, bool boxTop, bool roomTop, long ms, int tries)
         => Append(JsonSerializer.Serialize(new { t = DateTime.UtcNow, kind, front, raised, giving, holds, boxTop, roomTop, ms, tries }));
 
+    /// <summary>映す部屋の入れ替え（§21.6.1）。長さは ms：<paramref name="held"/> は前の部屋を残した長さ、<paramref name="ms"/> は新しい部屋が
+    /// 描き終えたと返すまで。<paramref name="shown"/>・<paramref name="painted"/> は部屋が頼みを受けてから窓が出るまで・描き終えるまで
+    /// （<paramref name="ms"/> との差が、部屋の手が空くのを待った長さ。返事が無ければ書かない）。</summary>
+    public void RoomSwap(long held, long ms, long? shown, long? painted)
+        => Append(JsonSerializer.Serialize(new { t = DateTime.UtcNow, kind = "room-swap", held, ms, shown, painted }, SkipNull));
+
     /// <summary>積んだぶんを書き終えるまで待つ（テスト用）。</summary>
     internal void Flush()
     {

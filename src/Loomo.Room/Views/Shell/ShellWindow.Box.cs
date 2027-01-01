@@ -69,6 +69,29 @@ public partial class ShellWindow : IBoxedRoomView {
             BoxNative.YieldForeground(hwnd);   // 見えない部屋へ打たせない
     }
 
+    async Task<RoomDrawn> IBoxedRoomView.WhenDrawnAsync() {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var hwnd = new WindowInteropHelper(this).Handle;
+        // 「出て」と「描けたら教えて」は別の道で届くので、先に着くことがある。
+        while (!BoxNative.IsWindowVisible(hwnd) && clock.ElapsedMilliseconds < 2000)
+            await Task.Delay(5);
+        var shown = clock.ElapsedMilliseconds;
+        // 窓が出ると WPF は全部を描き直す。そのコマが画面に載るまで待つ（2 コマ待っても見た目は変わらず、切り替えが 20ms ほど遅れるだけだった）。
+        await NextFrameAsync();
+        await Task.Run(BoxNative.WaitComposed);
+        return new RoomDrawn(shown, clock.ElapsedMilliseconds);
+    }
+
+    private static Task NextFrameAsync() {
+        var done = new TaskCompletionSource();
+        void OnFrame(object? sender, EventArgs e) {
+            CompositionTarget.Rendering -= OnFrame;
+            done.TrySetResult();
+        }
+        CompositionTarget.Rendering += OnFrame;
+        return done.Task;
+    }
+
     void IBoxedRoomView.OpenWorkItem(WorkItemOrder order) {
         if (order.Start is { } ticket)
             _ = WorkStart.StartWorkOnTicketAsync(ticket);

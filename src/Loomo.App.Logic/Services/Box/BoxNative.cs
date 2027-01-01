@@ -14,7 +14,7 @@ internal static class BoxNative
     public const int WmActivate = 0x06, WmClose = 0x10, WmSetCursor = 0x20, WmMouseActivate = 0x21, WmWindowPosChanged = 0x47, WmDisplayChange = 0x7E,
         WmEnterSizeMove = 0x231, WmExitSizeMove = 0x232;
 
-    private const uint NoSize = 1, NoMove = 2, NoZOrder = 4, NoActivate = 0x10, Show = 0x40, NoOwnerZOrder = 0x200, Async = 0x4000;
+    private const uint NoSize = 1, NoMove = 2, NoZOrder = 4, NoActivate = 0x10, Show = 0x40, HideWindow = 0x80, NoOwnerZOrder = 0x200, Async = 0x4000;
     private const uint OrderOnly = NoSize | NoMove | NoActivate | NoOwnerZOrder;
     private static readonly IntPtr Topmost = new(-1), NotTopmost = new(-2);
 
@@ -24,7 +24,8 @@ internal static class BoxNative
         => SetWindowPos(window, IntPtr.Zero, at.Left, at.Top, at.Right - at.Left, at.Bottom - at.Top,
             NoZOrder | NoActivate | Async | (show ? Show : 0));
 
-    public static void Hide(IntPtr window) => ShowWindowAsync(window, 0);
+    /// <summary>隠す。最前面に上げてあっても下ろす（次に出したとき、最前面のまま居座らないように）。</summary>
+    public static void Hide(IntPtr window) => SetWindowPos(window, NotTopmost, 0, 0, 0, 0, OrderOnly | Async | HideWindow);
 
     /// <summary>窓を、もう 1 つの窓のすぐ下へ。</summary>
     public static void PutBelow(IntPtr window, IntPtr above) => SetWindowPos(window, above, 0, 0, 0, 0, OrderOnly | Async);
@@ -82,6 +83,11 @@ internal static class BoxNative
 
     /// <summary>その窓の、いちばん外の持ち主（ダイアログなら、出した窓）。</summary>
     public static IntPtr RootOwner(IntPtr window) => GetAncestor(window, 3);
+
+    /// <summary>描いたものが画面に載るまで待つ。</summary>
+    public static void WaitComposed() => _ = DwmFlush();
+
+    [DllImport("dwmapi.dll")] private static extern int DwmFlush();
 
     public static bool AnyButtonDown => GetAsyncKeyState(1) < 0 || GetAsyncKeyState(2) < 0;
     public static bool LeftButtonDown => GetAsyncKeyState(1) < 0;
@@ -148,7 +154,6 @@ internal static class BoxNative
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern IntPtr GetWindowLongPtr(IntPtr window, int index);
     [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr window, uint flags);
     [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
-    [DllImport("user32.dll")] private static extern bool ShowWindowAsync(IntPtr window, int command);
     [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr window, int message, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
     [DllImport("user32.dll")] private static extern bool FlashWindowEx(ref FlashInfo info);

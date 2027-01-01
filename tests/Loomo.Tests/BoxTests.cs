@@ -23,6 +23,24 @@ public sealed class BoxTests : IDisposable
     }
 
     [Fact]
+    public void 入れ替えの間は_前から映っていた部屋だけを残す()
+    {
+        static BoxRoom Room(bool visible, bool drawing = false)
+            => new() { Window = new IntPtr(1), Visible = visible, Drawing = drawing };
+        var before = Room(visible: true);
+        var halfDrawn = Room(visible: true, drawing: true);
+        var hidden = Room(visible: false);
+        var next = Room(visible: false);
+        BoxRoom[] rooms = [before, halfDrawn, hidden, next];
+
+        Assert.Equal([before], BoxController.Staying(rooms, [next]));
+        Assert.Empty(BoxController.Staying(rooms, [halfDrawn]));   // 新しく出す部屋が無ければ、待つものも無い
+        Assert.Empty(BoxController.Staying(rooms, []));            // 最小化
+        next.Window = IntPtr.Zero;                                 // まだ起きていない部屋は、いつ出るか分からない
+        Assert.Empty(BoxController.Staying(rooms, [next]));
+    }
+
+    [Fact]
     public void 並べると今の部屋が左_頼んだ部屋が右に映る()
     {
         var layout = Layout("a", "b", "c");

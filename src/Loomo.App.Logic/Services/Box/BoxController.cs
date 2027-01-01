@@ -324,6 +324,7 @@ internal sealed partial class BoxController : IDisposable
                 ?? throw new InvalidOperationException("部屋を起こせませんでした。");
             (room.Process, room.Window, room.HasEnded, room.Closing, room.Visible, room.Fullscreen, room.Spanned, room.Veiled, room.SentOthers)
                 = (process, IntPtr.Zero, false, false, false, false, false, false, []);
+            room.Leaving = room.Drawing = false;
             room.Quiet = room != Active;
             if (!room.Quiet)
                 BoxNative.AllowSetForegroundWindow(process.Id);
@@ -849,20 +850,21 @@ internal sealed partial class BoxController : IDisposable
             return;
         var shown = view.IsMinimized ? [] : _layout.Shown;
         var mirrored = new List<(IntPtr, ScreenRect)>();
+        var entering = new List<BoxRoom>();
+        BeginSwap(shown);
         for (var i = 0; i < shown.Count; i++)
         {
             if (shown[i] is not { IsUp: true, Fullscreen: false } room || view.Slot(i) is not { } slot)
                 continue;
             mirrored.Add((room.Window, slot));
             BoxNative.Place(room.Window, slot, show: !room.Visible);
+            if (!room.Visible)
+                entering.Add(room);
             room.Visible = true;
         }
-        // 前の部屋を隠すのは、新しい部屋を出してから（逆だと箱の地が一瞬見える）。
-        foreach (var room in _layout.Rooms.Where(r => r.IsUp && r.Visible && !shown.Contains(r)))
-        {
-            BoxNative.Hide(room.Window);
-            room.Visible = false;
-        }
+        if (entering.Count > 0)
+            _ = SwapAsync(entering);
+        HideUnshown(shown);
         Veil();
         if (!view.IsMinimized)
             _mirror.Show(view.Handle, mirrored);
@@ -898,7 +900,7 @@ internal sealed partial class BoxController : IDisposable
             return;
         }
         BoxNative.PutBelow(view.Handle, active.Window);
-        foreach (var room in Stacked.Where(r => r != active))
+        foreach (var room in Stacked.Where(r => r != active && !r.Leaving))
             BoxNative.PutBelow(room.Window, active.Window);
     }
 
@@ -908,7 +910,7 @@ internal sealed partial class BoxController : IDisposable
         if (_raised)
             return;
         _raised = true;
-        foreach (var room in Stacked.ToList())
+        foreach (var room in Stacked.OrderBy(r => r.Leaving).ToList())
             BoxNative.Raise(room.Window);
         _view?.KeepToolWindowsInFront(true);   // 設定の窓は、上げた部屋よりさらに上
     }
@@ -920,7 +922,7 @@ internal sealed partial class BoxController : IDisposable
         _raised = false;
         var front = BoxNative.GetForegroundWindow();
         var ownDialog = front != _view?.Handle && BoxNative.ProcessOf(front) == Environment.ProcessId && !BoxNative.IsTopmost(front);
-        foreach (var room in _layout.Rooms.Where(r => r is { IsUp: true, Fullscreen: false }))
+        foreach (var room in _layout.Rooms.Where(r => r is { IsUp: true, Fullscreen: false, Leaving: false }))
         {
             if (ownDialog)
                 BoxNative.Lower(room.Window, below: front);   // 箱が出した確認を部屋で隠さない（最前面からも外れる）
@@ -973,7 +975,7 @@ internal sealed partial class BoxController : IDisposable
             }
             return;
         }
-        if (room.Quiet && room != Active && !BoxNative.AnyButtonDown)
+        if (room.Leaving || room.Quiet && room != Active && !BoxNative.AnyButtonDown)
         {
             GiveForegroundSoon();
             return;

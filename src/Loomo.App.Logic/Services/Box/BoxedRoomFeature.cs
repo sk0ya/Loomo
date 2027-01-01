@@ -11,6 +11,8 @@ internal interface IBoxedRoomView
     void ApplySpan(bool on);
     /// <summary>窓を画面から見えなくする・戻す（焦点も中身もそのまま）。</summary>
     void ApplyVeil(bool on);
+    /// <summary>箱が出した窓が、画面に描き終えるまで待つ。</summary>
+    Task<RoomDrawn> WhenDrawnAsync();
     /// <summary>箱の Work Items で選んだ課題・PR を開く。</summary>
     void OpenWorkItem(WorkItemOrder order);
     /// <summary>箱の検索欄からの頼み（<see cref="RoomSearchAsk"/>）。</summary>
@@ -175,6 +177,8 @@ internal sealed class BoxedRoomFeature : IDisposable
             case BoxOps.Veil:
                 _view.ApplyVeil(text == "on");
                 break;
+            case BoxOps.Drawn:
+                return new InstanceRelay.Reply(true, Payload: BoxOps.Write(await _view.WhenDrawnAsync()));
             case BoxOps.Span:
                 _view.ApplySpan(text == "on");
                 break;

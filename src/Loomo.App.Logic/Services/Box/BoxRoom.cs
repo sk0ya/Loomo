@@ -48,6 +48,10 @@ public sealed partial class BoxRoom : ObservableObject
     internal DateTime LastActiveUtc { get; set; }
     /// <summary>部屋の窓が画面に出ているか（箱が出した・隠した記録）。</summary>
     internal bool Visible { get; set; }
+    /// <summary>もう映さないが、新しい部屋が描き終えるまで手前に残してある（<c>BoxController.Swap</c>）。</summary>
+    internal bool Leaving { get; set; }
+    /// <summary>出したばかりで、まだ描き終えていない。</summary>
+    internal bool Drawing { get; set; }
     /// <summary>ペインの全画面（F11）の間。箱は位置も重なりも触らない。</summary>
     internal bool Fullscreen { get; set; }
     /// <summary>選ばれないまま裏で起きた部屋。支度の途中で自分に焦点を当てて前面へ出てくることがあり、それを「選んだ」と受け取らない。</summary>

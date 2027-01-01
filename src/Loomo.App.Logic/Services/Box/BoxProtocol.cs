@@ -41,6 +41,8 @@ internal static class BoxOps
     public const string Workspace = "room.workspace";
     /// <summary>部屋の窓を覆う・戻す（on／off）。隠すのと違い、箱に敷いた写しには映り続ける。覆えるのは自分の窓だけなので部屋へ頼む。</summary>
     public const string Veil = "room.veil";
+    /// <summary>出した窓が描き終えたら返事をしてほしい（<see cref="RoomDrawn"/>）。</summary>
+    public const string Drawn = "room.drawn";
     /// <summary>この部屋のワークスペースからフォルダーを外す（パス）。</summary>
     public const string RemoveFolder = "room.removeFolder";
     /// <summary>全モニタへの最大化を始めた・終えた（on / off）。部屋はペインをモニタごとに分ける。</summary>
@@ -98,6 +100,9 @@ internal static class BoxCommand
     /// <summary>部屋の検索の画面で、このワークスペースだけに戻した。検索欄も合わせてほしい。</summary>
     public const string SearchHere = "searchHere";
 }
+
+/// <summary>部屋の窓が出て、描き終えるまで（頼みを受けてからの ms）。</summary>
+internal sealed record RoomDrawn(long Shown, long Painted);
 
 /// <summary>帯の検索欄からの頼み。</summary>
 /// <param name="Place">ほかのワークスペースも探すときの場所。null なら受け取った部屋のワークスペース。</param>
