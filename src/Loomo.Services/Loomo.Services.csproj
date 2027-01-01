@@ -212,6 +212,8 @@
          （2026-12-31 公開） -->
     <!-- 1.0.82: 使っていない公開 API と重複の整理。設定・プロファイル・セッションログを外したので、フォントを指定していないときは
          Cascadia Mono になり、%APPDATA%\ConPtyTerminal\logs への記録は書かれなくなる（2027-01-01 公開） -->
+    <!-- 1.0.83: IME で変換したあと Enter を押さずに次を打つと、打ちかけの英字まで確定されて送られるのを直す。確定した分だけを
+         シェルへ送り、仮入力は続ける（2027-01-01 公開） -->
     <!-- 版は Directory.Build.props の TerminalPackageVersion（常駐ホストと共有するため一か所）。参照は eng/LocalTerminal.props
          （-p:UseLocalTerminal=true でプロジェクト参照へ切り替わる）。 -->
   </ItemGroup>
