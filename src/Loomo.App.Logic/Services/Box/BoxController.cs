@@ -188,14 +188,19 @@ internal sealed partial class BoxController : IDisposable
     public bool TryClose()
     {
         if (!_closing)
-        {
-            Save();
-            _closing = true;
-        }
+            BeginClosing();
         var alive = _layout.Rooms.Where(r => r.Process is not null && !r.HasEnded).ToList();
         foreach (var room in alive)
             Close(room);
         return alive.Count == 0;
+    }
+
+    private void BeginClosing()
+    {
+        Save();
+        _closing = true;
+        // 部屋の窓が隠れると DWM が写しの中央にアイコンを描くので、閉じる前に写しを外す。
+        _mirror.Clear();
     }
 
     private void Close(BoxRoom room)
@@ -249,9 +254,8 @@ internal sealed partial class BoxController : IDisposable
     {
         if (_closing)
             return;
-        Save();
+        BeginClosing();
         _handoffTo = executable;
-        _closing = true;
         if (_layout.Rooms.All(r => r.Process is null))
         {
             _view?.Close();
@@ -287,6 +291,7 @@ internal sealed partial class BoxController : IDisposable
         (_closing, _handoffTo) = (false, null);
         foreach (var room in left)
             room.Closing = false;
+        Place();
         foreach (var folder in folders.Where(f => _layout.Rooms.All(r => !string.Equals(r.Folder, f, StringComparison.OrdinalIgnoreCase))))
             OpenFolder(folder, new ExternalOpenRequest(folder, [], []));
         AppointLead();
@@ -866,7 +871,7 @@ internal sealed partial class BoxController : IDisposable
             _ = SwapAsync(entering);
         HideUnshown(shown);
         Veil();
-        if (!view.IsMinimized)
+        if (!_closing && !view.IsMinimized)
             _mirror.Show(view.Handle, mirrored);
         var span = view.IsSpanned && shown.Count == 1;
         foreach (var room in _layout.Rooms.Where(r => r.IsUp))

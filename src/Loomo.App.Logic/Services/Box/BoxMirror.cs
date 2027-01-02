@@ -33,7 +33,9 @@ internal sealed class BoxMirror : IDisposable
         }
     }
 
-    public void Dispose()
+    public void Dispose() => Clear();
+
+    public void Clear()
     {
         foreach (var thumbnail in _thumbnails.Values)
             _ = DwmUnregisterThumbnail(thumbnail);
