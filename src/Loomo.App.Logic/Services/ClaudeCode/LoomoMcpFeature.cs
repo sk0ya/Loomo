@@ -148,14 +148,40 @@ internal sealed class LoomoMcpFeature(
 
     // ───── 並行作業（§38.13） ─────
 
-    /// <summary>SessionStart の答え：作業を分ける目安（分けて始めた側には、その決まり）。人が向かっている claude にだけ渡す。</summary>
+    /// <summary>常駐シェルは更新をまたぐので、会話が始まるたびに現在の部屋の配置を使う。</summary>
     private JsonObject? GuideForSession(LoomoCaller caller, JsonObject hookEvent)
     {
         if ((string?)hookEvent["session_id"] is { Length: > 0 } session)
             _peerNotices.Forget(session);
-        if (!ParallelWork || caller is not { Tab: { } tab, Nested: false })
+        return SessionGuide(caller, AppContext.BaseDirectory, ParallelWork, caller.Tab is { } tab && _splitTabs.ContainsKey(tab));
+    }
+
+    internal static JsonObject? SessionGuide(LoomoCaller caller, string appDirectory, bool parallelWork, bool split)
+    {
+        if (caller is not { Tab: not null, Nested: false })
             return null;
-        return HookContext("SessionStart", _splitTabs.ContainsKey(tab) ? ClaudeParallelWork.SplitGuide() : ClaudeParallelWork.Guide());
+
+        var guides = new List<string>();
+        if (parallelWork)
+            guides.Add(split ? ClaudeParallelWork.SplitGuide() : ClaudeParallelWork.Guide());
+
+        var directory = Path.Combine(appDirectory, "tools", "Understandability");
+        var exe = Path.Combine(directory, "Understandability.exe");
+        if (File.Exists(exe) && File.Exists(Path.Combine(directory, "knowledge.json")) &&
+            File.Exists(Path.Combine(directory, "Understandability.dll")))
+        {
+            var path = exe.Replace('\\', '/');
+            var bash = "'" + path.Replace("'", "'\\''") + "'";
+            var powershell = "& '" + path.Replace("'", "''") + "'";
+            guides.Add($"""
+                Loomo の C# 理解コスト検出器を使えます。対象リポジトリで変更のレビューや類似コードの確認を頼まれたら、次のコマンドで JSON を取得できます。
+                Bash: {bash} diff --limit 10
+                PowerShell: {powershell} diff --limit 10
+                diff は HEAD と作業ツリーを比較します。コミット間は diff HEAD~1 HEAD、個別解析は analyze <.cs/.csproj/.sln のパス> --limit 10、全コマンドは --help --json です。
+                Methods の増減・Relations の根拠行・Similarity の類似箇所を確認してください。点数は仮の重みです。終了コード 2 は Errors を確認してください。
+                """);
+        }
+        return guides.Count == 0 ? null : HookContext("SessionStart", string.Join("\n\n", guides));
     }
 
     /// <summary>同じリポジトリで動いている、ほかの Claude（別の部屋・Loomo の外のものも）。小さいファイルを読むだけで git は起こさない。</summary>

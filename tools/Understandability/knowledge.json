@@ -1,0 +1,23 @@
+{
+  "version": "1.0",
+  "knowledge": [
+    { "id":"csharp.method", "label":"メソッドと戻り値", "category":"言語", "weight":1, "syntax":["MethodDeclaration"] },
+    { "id":"csharp.generics", "label":"ジェネリクス", "category":"言語", "weight":2, "syntax":["GenericName","TypeParameterList"] },
+    { "id":"dotnet.task", "label":"Task の完了と失敗", "category":"標準ライブラリ", "weight":2, "symbols":["System.Threading.Tasks.Task","System.Threading.Tasks.Task<TResult>"] },
+    { "id":"csharp.async", "label":"非同期処理", "category":"言語", "weight":3, "requires":["csharp.method"], "syntax":["AwaitExpression","AsyncKeyword"] },
+    { "id":"csharp.lambda", "label":"ラムダ式", "category":"言語", "weight":1, "syntax":["SimpleLambdaExpression","ParenthesizedLambdaExpression","AnonymousMethodExpression"] },
+    { "id":"dotnet.linq", "label":"LINQ", "category":"標準ライブラリ", "weight":2, "symbols":["System.Linq.Enumerable","System.Linq.Queryable"] },
+    { "id":"csharp.ref", "label":"参照渡し", "category":"言語", "weight":2, "syntax":["RefKeyword","OutKeyword","RefExpression"] },
+    { "id":"csharp.exceptions", "label":"例外処理", "category":"言語", "weight":2, "syntax":["TryStatement","ThrowStatement","ThrowExpression"] },
+    { "id":"concurrency.shared", "label":"共有資源", "category":"原理", "weight":2 },
+    { "id":"concurrency.lock", "label":"排他制御", "category":"原理", "weight":3, "requires":["concurrency.shared"], "syntax":["LockStatement"], "symbols":["System.Threading.Monitor.Enter","System.Threading.Monitor.Exit"] },
+    { "id":"concurrency.semaphore", "label":"セマフォの許可数と解放", "category":"原理", "weight":3, "requires":["concurrency.shared"], "symbols":["System.Threading.SemaphoreSlim.WaitAsync","System.Threading.SemaphoreSlim.Wait","System.Threading.SemaphoreSlim.Release"] },
+    { "id":"resource.dispose", "label":"リソースの寿命", "category":"原理", "weight":2, "syntax":["UsingStatement","UsingKeyword"] },
+    { "id":"algorithm.recursion", "label":"直接再帰と停止条件", "category":"原理", "weight":3, "requires":["csharp.method"] }
+  ],
+  "relations": [
+    { "id":"async-permit", "weight":6, "members":["csharp.async","concurrency.semaphore","csharp.exceptions"], "reason":"待機が成功した後、途中の return や例外でも finally に到達する経路と、同じセマフォの解放を確認する。", "suggestion":"取得と解放の対応を一か所に保ち、キャンセル時と例外時の許可数を確認する。" },
+    { "id":"linq-lambda", "weight":1, "members":["dotnet.linq","csharp.lambda"], "reason":"LINQ 演算子が引数のラムダをいつ何回呼ぶかを追う。", "suggestion":"副作用を避け、条件の意味が不明なら述語に名前を付ける。" },
+    { "id":"async-dispose", "weight":3, "members":["csharp.async","resource.dispose"], "reason":"スコープ離脱時にも非同期の解放を待つ。", "suggestion":"解放の完了を待つ範囲と、例外時の動作を確認する。" }
+  ]
+}

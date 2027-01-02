@@ -6,6 +6,57 @@
     <ProjectReference Include="..\Loomo.Room\Loomo.Room.csproj" />
   </ItemGroup>
 
+  <!-- AI 用の独立 CLI。Roslyn と MSBuild は専用フォルダーに閉じ、本体からは参照しない。 -->
+  <PropertyGroup>
+    <IncludeComprehensionAnalyzer Condition="'$(IncludeComprehensionAnalyzer)' == ''">true</IncludeComprehensionAnalyzer>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(IncludeComprehensionAnalyzer)' == 'true'">
+    <ProjectReference Include="../../tools/Understandability/Understandability.csproj"
+                      ReferenceOutputAssembly="false" Private="false"
+                      GlobalPropertiesToRemove="OutputPath;OutDir;PublishDir;PublishReadyToRun" />
+  </ItemGroup>
+
+  <Target Name="CollectComprehensionAnalyzer" Condition="'$(IncludeComprehensionAnalyzer)' == 'true'">
+    <PropertyGroup>
+      <_AnalyzerDir>$(MSBuildThisFileDirectory)../../tools/Understandability/bin/$(Configuration)/net10.0/</_AnalyzerDir>
+    </PropertyGroup>
+    <Error Condition="!Exists('$(_AnalyzerDir)Understandability.exe')" Text="理解コスト検出器のビルド出力がありません。$(_AnalyzerDir)" />
+    <ItemGroup>
+      <_AnalyzerFile Include="$(_AnalyzerDir)**/*" Exclude="$(_AnalyzerDir)**/*.pdb;$(_AnalyzerDir)publish/**/*" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="CopyComprehensionAnalyzer" AfterTargets="Build"
+          Condition="'$(IncludeComprehensionAnalyzer)' == 'true'" DependsOnTargets="CollectComprehensionAnalyzer">
+    <Copy SourceFiles="@(_AnalyzerFile)" SkipUnchangedFiles="true"
+          DestinationFiles="@(_AnalyzerFile->'$(OutDir)tools/Understandability/%(RecursiveDir)%(Filename)%(Extension)')">
+      <Output TaskParameter="CopiedFiles" ItemName="FileWrites" />
+    </Copy>
+  </Target>
+
+  <Target Name="PublishTerminalHelpers" AfterTargets="ComputeFilesToPublish">
+    <ItemGroup>
+      <!-- 会話開始フックの橋と端末ホストも、通常のビルドと同じ位置にそろえる。 -->
+      <_TerminalHelper Include="$(OutDir)mcpbridge/**/*;$(OutDir)ptyhost/**/*" />
+      <ResolvedFileToPublish Include="@(_TerminalHelper)">
+        <RelativePath>$([MSBuild]::MakeRelative('$(TargetDir)', '%(_TerminalHelper.FullPath)'))</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+        <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
+
+  <Target Name="PublishComprehensionAnalyzer" AfterTargets="ComputeFilesToPublish"
+          Condition="'$(IncludeComprehensionAnalyzer)' == 'true'" DependsOnTargets="CollectComprehensionAnalyzer">
+    <ItemGroup>
+      <ResolvedFileToPublish Include="@(_AnalyzerFile)">
+        <RelativePath>tools/Understandability/%(_AnalyzerFile.RecursiveDir)%(_AnalyzerFile.Filename)%(_AnalyzerFile.Extension)</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+        <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
+
   <!-- git・ssh の資格情報の問いを Loomo へ取り次ぐ exe（§24.101）。GIT_ASKPASS／SSH_ASKPASS がこれを指す。
        参照は「一緒にビルドさせる」ためで、本体はそのアセンブリを使わない。apphost（.exe）は ProjectReference では運ばれないので明示的に置く。 -->
   <ItemGroup>

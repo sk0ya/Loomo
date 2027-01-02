@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using sk0ya.Loomo.App.Services;
 using sk0ya.Loomo.McpBridge;
 using sk0ya.Loomo.Services.ClaudeCode;
 
@@ -131,6 +132,35 @@ public sealed class ClaudeRoomLinkTests : IDisposable
         var (caller, hookEvent) = Assert.Single(host.Hooks);
         Assert.Equal(tab, caller.Tab);
         Assert.Equal("UserPromptSubmit", (string?)hookEvent["hook_event_name"]);
+    }
+
+    [Fact]
+    public async Task 会話開始で同梱の解析器を案内する_並行作業の設定には依存しない()
+    {
+        var tab = Guid.NewGuid();
+        var app = Path.Combine(_directory, "Loomo's room");
+        JsonObject? Guide(LoomoCaller caller, bool parallel = false) =>
+            LoomoMcpFeature.SessionGuide(caller, app, parallel, split: false);
+        Assert.Null(Guide(new(tab)));
+        var dir = Directory.CreateDirectory(Path.Combine(app, "tools", "Understandability")).FullName;
+        foreach (var name in new[] { "Understandability.exe", "Understandability.dll", "knowledge.json" })
+            File.WriteAllText(Path.Combine(dir, name), "");
+        Assert.Null(Guide(new(null)));
+        Assert.Null(Guide(new(tab, Nested: true)));
+        var both = Guide(new(tab), parallel: true)!.ToJsonString();
+        Assert.Contains("start_parallel_work", both);
+        Assert.Contains("Understandability.exe", both);
+        var host = new ShellHost { Shells = { [111] = tab }, HookOutput = Guide(new(tab)) };
+        using var server = Server(host, 1001, new HashSet<int> { 1001 });
+        server.Start();
+        var relay = new HookRelay(_endpoint, Context(ancestors: [40, 111]), TimeSpan.FromSeconds(3));
+        var result = await relay.RelayAsync("""{"hook_event_name":"SessionStart"}""", CancellationToken.None);
+        var output = JsonNode.Parse(result!)!["hookSpecificOutput"]!;
+        Assert.Equal("SessionStart", (string?)output["hookEventName"]);
+        var text = output["additionalContext"]!.GetValue<string>();
+        Assert.Contains("Loomo''s room/tools/Understandability/Understandability.exe' diff --limit 10", text);
+        Assert.Contains(@"Loomo'\''s room/tools/Understandability/Understandability.exe' diff --limit 10", text);
+        Assert.DoesNotContain("start_parallel_work", text);
     }
 
     [Fact]

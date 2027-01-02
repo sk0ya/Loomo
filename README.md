@@ -25,6 +25,9 @@ dotnet run --project src/Loomo.App/Loomo.App.csproj
 dotnet test
 ```
 
+通常のビルドと publish には AI 用の [理解コスト検出器](tools/Understandability/README.md) が含まれる。
+Claude Code 連携とフックが有効なら、Terminal ペインで新しく始めた会話に実行場所と使い方が届く。
+
 Claude Code と組み合わせるときは、Loomo のターミナルで `claude` を起動するだけでつながる。Claude が Loomo に画面を出せるようにするには、コマンドパレットで「Loomo の道具（MCP）を Claude Code に登録するコマンドをコピー」を選び、コピーされたコマンドを PowerShell で 1 回実行する。
 
 ## もっと詳しく

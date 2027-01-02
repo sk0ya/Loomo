@@ -16,7 +16,9 @@
 [CmdletBinding()]
 param(
     # スタートメニューのショートカットを作らない。
-    [switch]$NoShortcut
+    [switch]$NoShortcut,
+    # AI が呼び出す理解コスト検出器を専用フォルダーに同梱する。
+    [switch]$IncludeComprehensionAnalyzer = $true
 )
 
 $ErrorActionPreference = 'Stop'
@@ -31,7 +33,7 @@ $env:MSBUILDDISABLENODEREUSE = '1'
 # 残って下の /MIR で安定版にまで運ばれる。
 if (Test-Path $output) { Remove-Item $output -Recurse -Force }
 Write-Host "Release でビルドしています…" -ForegroundColor Cyan
-dotnet build (Join-Path $repo 'src\Loomo.App\Loomo.App.csproj') -c Release -nologo -v:minimal
+dotnet build (Join-Path $repo 'src\Loomo.App\Loomo.App.csproj') -c Release -nologo -v:minimal "-p:IncludeComprehensionAnalyzer=$($IncludeComprehensionAnalyzer.IsPresent)"
 if ($LASTEXITCODE -ne 0) { throw "ビルドに失敗しました（終了コード $LASTEXITCODE）。" }
 if (-not (Test-Path (Join-Path $output $exeName))) { throw "$output に $exeName がありません。" }
 
